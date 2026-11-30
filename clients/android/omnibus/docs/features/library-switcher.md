@@ -2,7 +2,7 @@
 
 | Version | Status | Last updated |
 |---|---|---|
-| 1.1.0 | Accepted | 2026-11-26 |
+| 1.2.0 | Accepted | 2026-11-30 |
 
 ## Summary
 
@@ -149,6 +149,7 @@ The screen runs in three stages:
 
 - This is the existing sign-in screen in a re-sign-in mode: the username is locked, and "Switch library" replaces "Use a different server" and "Register".
 - "Switch library" opens the switcher sheet. It shows only when other libraries are saved.
+- The sheet opened from re-sign-in offers "Add library" but not "Manage libraries", because Manage libraries opens inside a signed-in library.
 
 ## States and copy
 
@@ -223,6 +224,7 @@ The screen runs in three stages:
 - The account card MUST show the active library's monogram, name, username and host. Tapping it MUST open the switcher sheet.
 - Tapping a library in the sheet MUST switch to it at once, with no confirmation. Tapping the active library MUST only close the sheet.
 - Tapping a signed-out library MUST switch to it, and the switch MUST end on its re-sign-in screen.
+- The sheet opened from the re-sign-in screen MUST NOT offer "Manage libraries".
 
 ### Adding a library
 
@@ -387,6 +389,10 @@ The feature follows the layers in `docs/engineering/feature-layers.md`.
 ---
 
 ## Changelog
+
+**1.2.0** (2026-11-30)
+
+- The sheet opened from re-sign-in offers "Add library" but not "Manage libraries". Why: Manage libraries opens inside a signed-in library, so from a signed-out one it would bounce straight back to re-sign-in. A signed-out library can still be removed: switch to another library first, then remove it from Manage libraries.
 
 **1.1.0** (2026-11-26)
 

@@ -15,6 +15,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.omnibus.omnibus.feature.audiobook.player.PlayerRoute
 import com.omnibus.omnibus.feature.auth.ui.LoginScreenRoute
+import com.omnibus.omnibus.feature.auth.ui.ReSignInRoute
 import com.omnibus.omnibus.feature.libraries.switching.SwitchingRoute
 import com.omnibus.omnibus.feature.reader.ui.ReaderRoute
 import com.omnibus.omnibus.feature.scan.ScanRoute
@@ -28,10 +29,18 @@ import com.omnibus.omnibus.feature.shell.ui.SignedInShellRoute
 internal fun shouldLeaveForLogin(backstack: List<NavKey>, isSignedIn: Boolean?): Boolean =
     isSignedIn == false && SignedInShellRoute in backstack && backstack.lastOrNull() !is SwitchingRoute
 
-/** Replaces the whole stack with the sign-in screen. Adds before removing, so the stack is never empty. */
-internal fun MutableList<NavKey>.leaveForLogin() {
-    add(LoginScreenRoute)
-    removeAll { it != LoginScreenRoute }
+/**
+ * Replaces the whole stack with the sign-in screen, or with the re-sign-in screen for [reSignInLibraryId] when the
+ * active library has a username (#372). Adds before removing, so the stack is never empty.
+ */
+internal fun MutableList<NavKey>.leaveForLogin(reSignInLibraryId: String? = null) {
+    replaceAllWith(reSignInLibraryId?.let { ReSignInRoute(it) } ?: LoginScreenRoute)
+}
+
+/** Replaces the whole stack with [route]. Adds before removing, so the stack is never empty. */
+private fun MutableList<NavKey>.replaceAllWith(route: NavKey) {
+    add(route)
+    removeAll { it != route }
 }
 
 /**
@@ -62,8 +71,15 @@ internal fun MutableList<NavKey>.closeSwitching(route: SwitchingRoute) {
     if (lastOrNull() == route) removeAt(lastIndex)
 }
 
-/** Ends an Opening stage: the shell replaces the whole stack, so the reader lands on the Library tab with no history. */
-internal fun MutableList<NavKey>.finishOpening() {
+/**
+ * Ends an Opening stage: the shell replaces the whole stack, so the reader lands on the Library tab with no history.
+ * A switch to a signed-out library ([reSignInLibraryId] non-null) lands on its re-sign-in screen instead (#372).
+ */
+internal fun MutableList<NavKey>.finishOpening(reSignInLibraryId: String? = null) {
+    if (reSignInLibraryId != null) {
+        replaceAllWith(ReSignInRoute(reSignInLibraryId))
+        return
+    }
     // Adds the shell before removing anything, so the stack is never empty. A shell already in the stack is kept once.
     if (SignedInShellRoute !in this) add(SignedInShellRoute)
     removeAll { it != SignedInShellRoute }
@@ -103,19 +119,22 @@ internal fun MutableList<NavKey>.closePlayer(route: PlayerRoute) {
  *
  * @param backstack the root stack, which owns the screens' order.
  * @param isSignedIn null until the session is read; an explicit false sends the user to sign-in.
+ * @param reSignInLibraryId the active library when it has a username, so a session end goes to its re-sign-in screen
+ * instead of plain sign-in (#372). Null for plain sign-in.
  * @param entryProvider builds each destination's entry. Routes are declared in [MainActivity].
  */
 @Composable
 internal fun RootNavDisplay(
     backstack: MutableList<NavKey>,
     isSignedIn: Boolean?,
+    reSignInLibraryId: String? = null, // #372
     entryProvider: (NavKey) -> NavEntry<NavKey>,
 ) {
     // Null means the session hasn't been read yet, so only an explicit false leaves the shell. Keyed on the top too,
     // so a sign-out held back by a switch is acted on once the switching screen is gone.
     val top = backstack.lastOrNull()
-    LaunchedEffect(isSignedIn, top) {
-        if (shouldLeaveForLogin(backstack, isSignedIn)) backstack.leaveForLogin()
+    LaunchedEffect(isSignedIn, top, reSignInLibraryId) {
+        if (shouldLeaveForLogin(backstack, isSignedIn)) backstack.leaveForLogin(reSignInLibraryId)
     }
 
     // The shell, the reader and the player inset themselves, so the Scaffold must not pad them.

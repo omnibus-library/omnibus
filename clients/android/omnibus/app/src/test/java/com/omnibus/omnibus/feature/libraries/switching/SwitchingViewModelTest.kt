@@ -222,6 +222,29 @@ class SwitchingViewModelTest : DescribeSpec({
         }
     }
 
+    describe("opening on a signed-out library") {
+
+        it("#372 TC-13: opens with no sync, no commit and no failure, and clears the pending opening once") {
+            val mum = randomLibrary().copy(id = "mum", name = "Mum's library", username = "hoon", isActive = false)
+            val switch = TestLibrarySwitch()
+            val sync = TestLibrarySync()
+            val auth = TestAuthRepository().apply { signedIn.value = false }
+            val viewModel = sut(
+                route = SwitchingRoute("mum", atOpening = true),
+                libraries = TestLibrariesRepository(listOf(home(), mum)),
+                sync = sync,
+                librarySwitch = switch,
+                auth = auth,
+            )
+
+            viewModel.uiState.value.opened shouldBe true
+            viewModel.uiState.value.stage shouldBe SwitchingStage.Opening
+            switch.clears shouldBe 1
+            switch.commits.shouldBeEmpty()
+            sync.syncCalls shouldBe 0
+        }
+    }
+
     describe("the view model being cleared during a switch") {
 
         it("#369 TC-23: still completes the commit") {

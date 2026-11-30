@@ -4,10 +4,15 @@ import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -27,7 +32,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -35,15 +43,19 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.NavKey
 import com.omnibus.omnibus.R
+import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.feature.auth.LoginStatus
 import com.omnibus.omnibus.feature.auth.LoginUIState
 import com.omnibus.omnibus.feature.auth.LoginViewModel
 import com.omnibus.omnibus.feature.auth.isFailure
+import com.omnibus.omnibus.feature.libraries.displayName
 import com.omnibus.omnibus.ui.components.AdaptiveFormLayout
 import com.omnibus.omnibus.ui.components.FilledButton
 import com.omnibus.omnibus.ui.components.InlineError
@@ -52,6 +64,7 @@ import com.omnibus.omnibus.ui.components.ScreenHeader
 import com.omnibus.omnibus.ui.components.TextLinkButton
 import com.omnibus.omnibus.ui.theme.Motion
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
+import com.omnibus.omnibus.ui.theme.Radius
 import com.omnibus.omnibus.ui.theme.Spacing
 import com.omnibus.omnibus.ui.theme.monoTextStyle
 import com.omnibus.omnibus.ui.theme.uiTextStyle
@@ -60,7 +73,21 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object LoginScreenRoute : NavKey
 
+// #372
+/**
+ * The re-sign-in screen for a library whose session has ended. It always signs in to the active library; [libraryId]
+ * only keys the entry, so a restored stack keeps it (#372).
+ */
+@Serializable
+data class ReSignInRoute(val libraryId: String) : NavKey
+
 private enum class LoginMode { LOGIN, REGISTER }
+
+/** Test tags for the re-sign-in screen (#372). */
+internal object ReSignInTestTags {
+    const val USERNAME = "re-sign-in-username"
+    const val SWITCH_LIBRARY = "re-sign-in-switch-library"
+}
 
 
 abstract class LoginScreenAction {
@@ -70,11 +97,16 @@ abstract class LoginScreenAction {
     // #371
     /** Adding a library: the sign-in saved [libraryId], which switching now switches to. */
     data class LibraryAdded(val libraryId: String) : LoginScreenAction()
+
+    // #372
+    /** "Switch library" was tapped on re-sign-in, so the switcher sheet should open. */
+    data object SwitchLibrary : LoginScreenAction()
 }
 
 /**
  * Which sign-in this is (C14). [SignIn] signs in to the saved server. [Adding] signs in to [address], a library that
- * isn't saved yet (#371), and adds it. Sealed, so every `when` over it has to decide what a new mode does.
+ * isn't saved yet (#371), and adds it. [ReSignIn] signs in again to the active library, whose session has ended and
+ * whose username is locked (#372). Sealed, so every `when` over it has to decide what a new mode does.
  */
 sealed interface LoginScreenMode {
     /** Signs in to the saved server. */
@@ -82,6 +114,10 @@ sealed interface LoginScreenMode {
 
     /** Signs in to [address], which isn't a saved library, and adds it as one. */
     data class Adding(val address: String) : LoginScreenMode
+
+    // #372
+    /** Signs in again to the library [libraryId] (the active one), whose session has ended. */
+    data class ReSignIn(val libraryId: String) : LoginScreenMode
 }
 
 @Composable
@@ -119,13 +155,38 @@ fun LoginScreen(
                     currentAction(LoginScreenAction.LibraryAdded(added))
                 }
             }
+
+            // #372 Re-sign-in ignores a missing server: the active library has an address, and there is no Connect here.
+            is LoginScreenMode.ReSignIn -> if (uiState.loginStatus == LoginStatus.LOGGED_IN && awaitingLogin) {
+                awaitingLogin = false
+                currentAction(LoginScreenAction.Login)
+            }
         }
     }
 
-    // #371 Adding shows the address being added, not the saved one.
+    // #371 Adding shows the address being added, not the saved one. #372 re-sign-in shows the active library's.
     val shown = when (mode) {
         LoginScreenMode.SignIn -> uiState
         is LoginScreenMode.Adding -> uiState.copy(serverAddress = mode.address)
+        is LoginScreenMode.ReSignIn -> uiState.copy(serverAddress = uiState.activeLibrary?.address ?: uiState.serverAddress)
+    }
+
+    if (mode is LoginScreenMode.ReSignIn) {
+        ReSignInContent(
+            modifier = modifier,
+            uiState = shown,
+            library = uiState.activeLibrary,
+            onSignIn = { username, password ->
+                awaitingLogin = true
+                viewModel.attemptLogin(username, password)
+            },
+            onSwitchLibrary = if (uiState.hasOtherLibraries) {
+                { currentAction(LoginScreenAction.SwitchLibrary) }
+            } else {
+                null
+            },
+        )
+        return
     }
 
     LoginContent(
@@ -133,7 +194,7 @@ fun LoginScreen(
         onSignIn = { username, password ->
             awaitingLogin = true
             when (mode) {
-                LoginScreenMode.SignIn -> viewModel.attemptLogin(username, password)
+                LoginScreenMode.SignIn, is LoginScreenMode.ReSignIn -> viewModel.attemptLogin(username, password)
                 is LoginScreenMode.Adding -> viewModel.attemptAddLibrary(mode.address, username, password)
             }
         },
@@ -142,11 +203,43 @@ fun LoginScreen(
             when (mode) {
                 LoginScreenMode.SignIn -> viewModel.attemptRegister(username, password)
                 is LoginScreenMode.Adding -> viewModel.attemptRegisterNewLibrary(mode.address, username, password)
+                // Unreachable: re-sign-in shows no register row (#372).
+                is LoginScreenMode.ReSignIn -> Unit
             }
         },
         onChangeServer = {
             currentAction(LoginScreenAction.ChangeServer)
         }
+    )
+}
+
+/**
+ * The re-sign-in screen (#372): the sign-in form with the library's username locked, the body line that says the
+ * session has ended, and "Switch library" in place of "Use a different server" and "Register". It signs in with the
+ * locked username through [onSignIn].
+ *
+ * @param uiState The sign-in state, with the active library's address as its server address.
+ * @param library The active library, whose username is locked and whose name is in the body line. Null shows no name.
+ * @param onSignIn Called with the locked username and the typed password.
+ * @param onSwitchLibrary Called when "Switch library" is tapped. Null hides the link, when no other library is saved.
+ */
+@Composable
+internal fun ReSignInContent(
+    modifier: Modifier = Modifier,
+    uiState: LoginUIState,
+    library: Library?,
+    onSignIn: (username: String, password: String) -> Unit,
+    onSwitchLibrary: (() -> Unit)?,
+) {
+    LoginContent(
+        modifier = modifier,
+        uiState = uiState,
+        onSignIn = onSignIn,
+        onRegister = { _, _ -> },
+        onChangeServer = {},
+        lockedUsername = library?.username.orEmpty(),
+        sessionEndedName = library?.displayName(),
+        onSwitchLibrary = onSwitchLibrary,
     )
 }
 
@@ -157,7 +250,10 @@ private fun LoginContent(
     initialMode: LoginMode = LoginMode.LOGIN,
     onSignIn: (username: String, password: String) -> Unit,
     onRegister: (username: String, password: String) -> Unit,
-    onChangeServer: () -> Unit
+    onChangeServer: () -> Unit,
+    lockedUsername: String? = null, // #372: re-sign-in signs in as this account, and the username can't be edited
+    sessionEndedName: String? = null, // #372: the body line under the address, naming the library
+    onSwitchLibrary: (() -> Unit)? = null, // #372: re-sign-in's "Switch library", in the change-server slot
 ) {
     val palette = OmnibusTheme.palette
     val haptics = LocalHapticFeedback.current
@@ -172,7 +268,8 @@ private fun LoginContent(
     }
 
     val isBusy = uiState.loginStatus == LoginStatus.AUTH_PENDING
-    val canSubmit = username.isNotBlank() && password.isNotEmpty() && !isBusy
+    val signInName = lockedUsername ?: username // #372
+    val canSubmit = signInName.isNotBlank() && password.isNotEmpty() && !isBusy
     val errorMessage = when (uiState.loginStatus) {
         LoginStatus.INVALID_CREDENTIALS -> stringResource(R.string.login_error_invalid_credentials)
         LoginStatus.TOO_MANY_ATTEMPTS -> when (mode) {
@@ -194,13 +291,16 @@ private fun LoginContent(
     val submit = {
         if (canSubmit) {
             when (mode) {
-                LoginMode.LOGIN -> onSignIn(username, password)
+                LoginMode.LOGIN -> onSignIn(signInName, password)
                 LoginMode.REGISTER -> onRegister(username, password)
             }
         }
     }
 
-    LaunchedEffect(Unit) { usernameFocusRequester.requestFocus() }
+    // #372 A locked username leaves the password as the field to type in.
+    LaunchedEffect(Unit) {
+        if (lockedUsername == null) usernameFocusRequester.requestFocus() else passwordFocusRequester.requestFocus()
+    }
 
     LaunchedEffect(uiState.loginStatus) {
         when {
@@ -216,30 +316,34 @@ private fun LoginContent(
     }
 
     AdaptiveFormLayout(modifier = modifier) {
-        Header(mode = mode, serverAddress = uiState.serverAddress)
+        Header(mode = mode, serverAddress = uiState.serverAddress, sessionEndedName = sessionEndedName)
 
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            OmnibusTextField(
-                value = username,
-                onValueChange = { username = it },
-                placeholder = stringResource(R.string.login_username_placeholder),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    autoCorrectEnabled = false,
-                    imeAction = ImeAction.Next,
-                ),
-                keyboardActions = KeyboardActions(
-                    onNext = { passwordFocusRequester.requestFocus() }
-                ),
-                modifier = Modifier
-                    .focusRequester(usernameFocusRequester)
-                    .semantics {
-                        contentType = when (mode) {
-                            LoginMode.LOGIN -> ContentType.Username
-                            LoginMode.REGISTER -> ContentType.NewUsername
-                        }
-                    },
-            )
+            if (lockedUsername != null) {
+                LockedUsernameField(lockedUsername)
+            } else {
+                OmnibusTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    placeholder = stringResource(R.string.login_username_placeholder),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Next,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { passwordFocusRequester.requestFocus() }
+                    ),
+                    modifier = Modifier
+                        .focusRequester(usernameFocusRequester)
+                        .semantics {
+                            contentType = when (mode) {
+                                LoginMode.LOGIN -> ContentType.Username
+                                LoginMode.REGISTER -> ContentType.NewUsername
+                            }
+                        },
+                )
+            }
 
             OmnibusTextField(
                 value = password,
@@ -292,65 +396,126 @@ private fun LoginContent(
             ),
         )
 
-        Row(
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = when (mode) {
-                    LoginMode.LOGIN -> stringResource(R.string.login_no_account)
-                    LoginMode.REGISTER -> stringResource(R.string.login_have_account)
-                },
-                style = uiTextStyle(14, FontWeight.Normal, palette.ink2),
-            )
+        if (lockedUsername == null) {
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = when (mode) {
+                        LoginMode.LOGIN -> stringResource(R.string.login_no_account)
+                        LoginMode.REGISTER -> stringResource(R.string.login_have_account)
+                    },
+                    style = uiTextStyle(14, FontWeight.Normal, palette.ink2),
+                )
+                TextLinkButton(
+                    text = when (mode) {
+                        LoginMode.LOGIN -> stringResource(R.string.login_register)
+                        LoginMode.REGISTER -> stringResource(R.string.login_sign_in)
+                    },
+                    color = palette.accent,
+                    size = 14,
+                    onClick = {
+                        mode = when (mode) {
+                            LoginMode.LOGIN -> LoginMode.REGISTER
+                            LoginMode.REGISTER -> LoginMode.LOGIN
+                        }
+                        showError = false
+                    },
+                )
+            }
+
             TextLinkButton(
-                text = when (mode) {
-                    LoginMode.LOGIN -> stringResource(R.string.login_register)
-                    LoginMode.REGISTER -> stringResource(R.string.login_sign_in)
-                },
+                text = stringResource(R.string.login_change_server),
+                color = palette.ink3,
+                size = 13,
+                onClick = onChangeServer,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+        } else if (onSwitchLibrary != null) {
+            // #372: a 40dp text button, so it is raised to the 48dp touch target.
+            TextLinkButton(
+                text = stringResource(R.string.libraries_signed_out_switch),
                 color = palette.accent,
                 size = 14,
-                onClick = {
-                    mode = when (mode) {
-                        LoginMode.LOGIN -> LoginMode.REGISTER
-                        LoginMode.REGISTER -> LoginMode.LOGIN
-                    }
-                    showError = false
-                },
+                onClick = onSwitchLibrary,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .heightIn(min = 48.dp)
+                    .testTag(ReSignInTestTags.SWITCH_LIBRARY),
             )
         }
-
-        TextLinkButton(
-            text = stringResource(R.string.login_change_server),
-            color = palette.ink3,
-            size = 13,
-            onClick = onChangeServer,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
     }
     }
 
 @Composable
-private fun Header(mode: LoginMode, serverAddress: String) {
+private fun Header(mode: LoginMode, serverAddress: String, sessionEndedName: String?) {
     val palette = OmnibusTheme.palette
+    // #372 The re-sign-in body names the library under its address.
+    val sessionEnded = sessionEndedName?.let { stringResource(R.string.libraries_signed_out_body, it) }
 
     ScreenHeader(
         title = when (mode) {
             LoginMode.LOGIN -> stringResource(R.string.login_title)
             LoginMode.REGISTER -> stringResource(R.string.login_title_register)
         },
-        subtitle = if (serverAddress.isNotEmpty()) {
-            {
-                Text(
-                    text = serverAddress.removePrefix("http://"),
-                    style = monoTextStyle(13, palette.ink3),
-                )
+        subtitle = when {
+            sessionEnded != null -> {
+                {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        if (serverAddress.isNotEmpty()) {
+                            Text(
+                                text = serverAddress.removePrefix("http://"),
+                                style = monoTextStyle(13, palette.ink3),
+                            )
+                        }
+                        Text(
+                            text = sessionEnded,
+                            style = uiTextStyle(15, FontWeight.Normal, palette.ink2),
+                        )
+                    }
+                }
             }
-        } else {
-            null
+
+            serverAddress.isNotEmpty() -> {
+                {
+                    Text(
+                        text = serverAddress.removePrefix("http://"),
+                        style = monoTextStyle(13, palette.ink3),
+                    )
+                }
+            }
+
+            else -> null
         },
     )
+}
+
+/**
+ * The re-sign-in username: the library's username, shown filled and not editable (#372). It has no keyboard, focus or
+ * click, and TalkBack reads it once as "Username, ‹name›".
+ */
+@Composable
+private fun LockedUsernameField(username: String) {
+    val palette = OmnibusTheme.palette
+    val description = stringResource(R.string.libraries_signed_out_username_description, username)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(palette.bg2, RoundedCornerShape(Radius.md))
+            .padding(horizontal = 14.dp, vertical = 13.dp)
+            // The tag goes before clearAndSetSemantics, which would otherwise clear it.
+            .testTag(ReSignInTestTags.USERNAME)
+            .clearAndSetSemantics { contentDescription = description },
+    ) {
+        Text(
+            text = username,
+            style = uiTextStyle(16, FontWeight.Normal, palette.ink1),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable

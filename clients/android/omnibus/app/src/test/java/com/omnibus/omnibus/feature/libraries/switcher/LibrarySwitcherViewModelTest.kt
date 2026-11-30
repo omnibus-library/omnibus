@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
 import com.omnibus.omnibus.data.libraries.TestLibrariesRepository
+import com.omnibus.omnibus.data.libraries.TestLibrarySessions
 import com.omnibus.omnibus.data.libraries.randomLibrary
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
@@ -28,7 +29,7 @@ class LibrarySwitcherViewModelTest : DescribeSpec({
             val first = randomLibrary().copy(addedAt = 1, isActive = false)
             val open = randomLibrary().copy(addedAt = 2, isActive = true)
             val third = randomLibrary().copy(addedAt = 3, isActive = false)
-            val vm = LibrarySwitcherViewModel(TestLibrariesRepository(listOf(third, open, first)))
+            val vm = LibrarySwitcherViewModel(TestLibrariesRepository(listOf(third, open, first)), TestLibrarySessions())
 
             vm.uiState.test {
                 awaitItem().libraries shouldBe listOf(first, open, third)
@@ -38,7 +39,7 @@ class LibrarySwitcherViewModelTest : DescribeSpec({
         it("TC-2: follows the saved libraries as they change") {
             val open = randomLibrary().copy(addedAt = 1, isActive = true)
             val repository = TestLibrariesRepository(listOf(open))
-            val vm = LibrarySwitcherViewModel(repository)
+            val vm = LibrarySwitcherViewModel(repository, TestLibrarySessions())
 
             vm.uiState.test {
                 awaitItem().libraries shouldBe listOf(open)
@@ -54,11 +55,30 @@ class LibrarySwitcherViewModelTest : DescribeSpec({
             val repository = object : LibrariesRepository by TestLibrariesRepository() {
                 override fun getLibrariesFlow(): Flow<List<Library>> = flow { throw IOException("disk") }
             }
-            val vm = LibrarySwitcherViewModel(repository)
+            val vm = LibrarySwitcherViewModel(repository, TestLibrarySessions())
 
             vm.uiState.test {
                 awaitItem().libraries shouldBe emptyList()
                 expectNoEvents()
+            }
+        }
+    }
+
+    describe("the switcher's signed-out libraries") {
+        it("#372 TC-14: follows which libraries are signed out, and keeps the list in order") {
+            val first = randomLibrary().copy(addedAt = 1, isActive = true)
+            val second = randomLibrary().copy(addedAt = 2, isActive = false)
+            val sessions = TestLibrarySessions(setOf(first.id))
+            val vm = LibrarySwitcherViewModel(TestLibrariesRepository(listOf(second, first)), sessions)
+
+            vm.uiState.test {
+                awaitItem() shouldBe LibrarySwitcherUIState(listOf(first, second), setOf(first.id))
+
+                sessions.signedOut.value = setOf(first.id, second.id)
+                awaitItem() shouldBe LibrarySwitcherUIState(listOf(first, second), setOf(first.id, second.id))
+
+                sessions.signedOut.value = emptySet()
+                awaitItem() shouldBe LibrarySwitcherUIState(listOf(first, second), emptySet())
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.omnibus.omnibus.feature.libraries.switcher
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -51,12 +53,13 @@ internal object LibraryRowTestTags {
 
 /**
  * One library in a list: its monogram, its name and "‹username› · ‹host›", with a check when it is the open library.
- * The row is one TalkBack element that reads the name, username and host, and "current" as its state.
+ * The row is one TalkBack element that reads the name, username and host, and "current" and "signed out" as its state.
  *
  * @param library The library to show.
  * @param isCurrent Whether this is the library open in the app. It gets the accent tile and the check.
  * @param onClick Called when the row is tapped.
  * @param showCheck Whether the current library gets the check. Manage libraries shows a chevron instead.
+ * @param isSignedOut Whether the library has lost its session. It gets the "Signed out" pill (#372).
  * @param trailing Shown at the row's end, before the check, for tags such as "Signed out".
  */
 @Composable
@@ -66,6 +69,7 @@ fun LibraryRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     showCheck: Boolean = true,
+    isSignedOut: Boolean = false, // #372
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val palette = OmnibusTheme.palette
@@ -74,6 +78,8 @@ fun LibraryRow(
     val label = library.username?.let { stringResource(R.string.libraries_switcher_row_description, name, it, host) }
         ?: stringResource(R.string.libraries_switcher_row_description_no_username, name, host)
     val current = stringResource(R.string.libraries_switcher_row_current)
+    val signedOut = stringResource(R.string.libraries_signed_out_state) // #372
+    val state = listOfNotNull(current.takeIf { isCurrent }, signedOut.takeIf { isSignedOut }).joinToString(", ")
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -81,7 +87,7 @@ fun LibraryRow(
             .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = label
-                if (isCurrent) stateDescription = current
+                if (state.isNotEmpty()) stateDescription = state // #372
                 role = Role.Button
                 onClick { onClick(); true }
                 testTag = LibraryRowTestTags.row(library.id)
@@ -113,6 +119,7 @@ fun LibraryRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (isSignedOut) SignedOutTag() // #372
         trailing()
         if (isCurrent && showCheck) {
             Icon(
@@ -123,6 +130,20 @@ fun LibraryRow(
             )
         }
     }
+}
+
+/** The outlined "Signed out" pill on a signed-out library's row (#372). Part of the row's one TalkBack element. */
+@Composable
+private fun SignedOutTag() {
+    val palette = OmnibusTheme.palette
+    Text(
+        stringResource(R.string.libraries_signed_out_tag),
+        style = uiTextStyle(12, FontWeight.Medium, palette.ink2),
+        maxLines = 1,
+        modifier = Modifier
+            .border(0.5.dp, palette.line2, CircleShape)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    )
 }
 
 private val TILE: Dp = 40.dp

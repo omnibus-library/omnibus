@@ -7,11 +7,15 @@ import com.omnibus.omnibus.data.auth.AuthRegisterResult
 import com.omnibus.omnibus.data.auth.AuthRepository
 import com.omnibus.omnibus.data.auth.AuthSignInResult
 import com.omnibus.omnibus.data.configuration.ServerConfigurationRepository
+import com.omnibus.omnibus.data.libraries.Library
+import com.omnibus.omnibus.data.libraries.LibrariesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -21,6 +25,7 @@ import javax.inject.Inject
 class LoginViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     serverConfigRepo: ServerConfigurationRepository,
+    libraries: LibrariesRepository, // #372
 ) : ViewModel() {
 
     private val loginStatus = MutableStateFlow(LoginStatus.NOT_LOGGED_IN)
@@ -34,7 +39,10 @@ class LoginViewModel @Inject constructor(
             serverConfigRepo.getSavedServerConfigFlow(),
             loginStatus,
             addedLibraryId,
-        ) { serverAddress, status, added ->
+            // #372: re-sign-in names the active library, and "Switch library" shows with another one saved.
+            libraries.getActiveLibraryFlow().catch { emit(null) },
+            libraries.getLibrariesFlow().map { list -> list.any { !it.isActive } }.catch { emit(false) },
+        ) { serverAddress, status, added, active, hasOthers ->
 
             val loginStatus =
                 if (serverAddress.isNullOrBlank()) LoginStatus.MISSING_SERVER_CONFIG else status
@@ -43,6 +51,8 @@ class LoginViewModel @Inject constructor(
                 loginStatus = loginStatus,
                 serverAddress = serverAddress.orEmpty(),
                 addedLibraryId = added,
+                activeLibrary = active,
+                hasOtherLibraries = hasOthers,
             )
         }.stateIn(
             scope = viewModelScope,
@@ -206,6 +216,12 @@ data class LoginUIState(
     // #371
     /** The library a sign-in in adding mode saved, once [loginStatus] is LOGGED_IN. */
     val addedLibraryId: String? = null,
+    // #372
+    /** The active library: the one re-sign-in signs in to. Null when none is active. */
+    val activeLibrary: Library? = null,
+    // #372
+    /** Whether another saved library exists, so re-sign-in offers "Switch library". */
+    val hasOtherLibraries: Boolean = false,
 )
 
 enum class LoginStatus {

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.omnibus.omnibus.data.auth.AuthRepository
 import com.omnibus.omnibus.data.configuration.ServerConfigurationRepository
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
+import com.omnibus.omnibus.data.libraries.LibrarySessions
 import com.omnibus.omnibus.data.libraries.LibrarySwitch
 import com.omnibus.omnibus.data.libraries.PendingOpening
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,7 +26,8 @@ import javax.inject.Inject
  *
  * The saved server configuration is read once at launch. It is deliberately not observed after
  * that, so saving or changing the server later never changes [startDestination]. The session is
- * observed only so a session that ends returns to login.
+ * observed only so a session that ends returns to login, or to re-sign-in when the active library
+ * has a username (#372; see [reSignInLibraryId]).
  */
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -33,6 +35,7 @@ class MainViewModel @Inject constructor(
     authRepository: AuthRepository,
     librarySwitch: LibrarySwitch,
     libraries: LibrariesRepository,
+    sessions: LibrarySessions, // #372
 ) : ViewModel() {
 
     /** [StartDestination.Loading] until the saved server, the session and the pending opening have all been read. */
@@ -41,12 +44,17 @@ class MainViewModel @Inject constructor(
         authRepository.isSignedIn,
         librarySwitch.getPendingOpeningFlow(),
         libraries.getActiveLibraryFlow(),
-    ) { serverAddress, signedIn, pending, active ->
+        sessions.getSignedOutLibraryIdsFlow(), // #372
+    ) { serverAddress, signedIn, pending, active, signedOut ->
+        val signedOutActive = active?.id?.takeIf { it in signedOut } // #372
         val destination = when {
             serverAddress.isNullOrBlank() -> StartDestination.ServerConfiguration
             // #369: a restart for a switch reopens on the switching screen, once the target is the active library.
-            signedIn && pending != null && pending.libraryId == active?.id -> StartDestination.SwitchOpening(pending)
+            // #372: a switch to a signed-out library gets the same Opening stage, then lands on re-sign-in.
+            pending != null && pending.libraryId == active?.id && (signedIn || signedOutActive != null) ->
+                StartDestination.SwitchOpening(pending)
             signedIn -> StartDestination.SignedIn
+            signedOutActive != null -> StartDestination.ReSignIn(signedOutActive) // #372
             else -> StartDestination.Login
         }
         destination to pending
@@ -76,6 +84,22 @@ class MainViewModel @Inject constructor(
         initialValue = null,
     )
 
+    /**
+     * The library a session that ends while the app is in use goes back to: the active library, when it has a username
+     * (so re-sign-in can lock it), else null, which means plain sign-in (#372).
+     *
+     * It reads the username rather than the signed-out set, because a session end is seen only after its token is
+     * already gone. The username doesn't change on a 401, so this has no race with the token.
+     */
+    val reSignInLibraryId: StateFlow<String?> = libraries.getActiveLibraryFlow()
+        .map { active -> active?.takeIf { !it.username.isNullOrBlank() }?.id }
+        .catch { emit(null) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = null,
+        )
+
     init {
         viewModelScope.launch {
             // Once per ViewModel, so it survives rotation. The outcome reaches the UI through isSignedIn.
@@ -100,6 +124,9 @@ sealed interface StartDestination {
 
     /** A server and a session are saved, so the user can go straight to the signed-in shell. */
     data object SignedIn : StartDestination
+
+    /** The active library is signed out (#372): the app opens on its re-sign-in screen, which locks [libraryId]. */
+    data class ReSignIn(val libraryId: String) : StartDestination
 
     /** The app restarted for a library switch, so it opens on the switching screen's Opening stage (#369). */
     data class SwitchOpening(val pending: PendingOpening) : StartDestination

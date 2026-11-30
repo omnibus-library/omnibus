@@ -3,7 +3,11 @@ package com.omnibus.omnibus
 import androidx.navigation3.runtime.NavKey
 import com.omnibus.omnibus.feature.audiobook.player.PlayerRoute
 import com.omnibus.omnibus.feature.auth.ui.LoginScreenRoute
+import com.omnibus.omnibus.feature.auth.ui.ReSignInRoute
+import com.omnibus.omnibus.feature.libraries.add.AddLibraryConnectRoute
 import com.omnibus.omnibus.feature.configuration.ui.ServerConfigurationScreenRoute
+import com.omnibus.omnibus.feature.libraries.add.closeAddLibrary
+import com.omnibus.omnibus.feature.libraries.add.openAddLibrary
 import com.omnibus.omnibus.feature.libraries.switching.SwitchingRoute
 import com.omnibus.omnibus.feature.reader.ui.ReaderRoute
 import com.omnibus.omnibus.feature.scan.ScanRoute
@@ -145,6 +149,14 @@ class RootNavigationTest : DescribeSpec({
 
             stack shouldContainExactly listOf(LoginScreenRoute)
         }
+
+        it("#372 TC-9: leaveForLogin with a library replaces the reader with its re-sign-in screen") {
+            val stack = mutableListOf<NavKey>(SignedInShellRoute, ReaderRoute("a"))
+
+            stack.leaveForLogin("lib")
+
+            stack shouldContainExactly listOf(ReSignInRoute("lib"))
+        }
     }
 
     describe("which routes draw their own insets") {
@@ -247,6 +259,48 @@ class RootNavigationTest : DescribeSpec({
             stack.finishOpening()
 
             stack shouldContainExactly listOf(SignedInShellRoute)
+        }
+    }
+
+    describe("re-sign-in") {
+
+        // #372 TC-9
+        it("#372 TC-9: finishing an opening from a restarted root for a signed-out library leaves only its re-sign-in") {
+            val stack = mutableListOf<NavKey>(SwitchingRoute("lib", atOpening = true))
+
+            stack.finishOpening("lib")
+
+            stack shouldContainExactly listOf(ReSignInRoute("lib"))
+        }
+
+        it("#372 TC-9: finishing an opening over the shell for a signed-out library leaves only its re-sign-in") {
+            val stack = mutableListOf<NavKey>(SignedInShellRoute, SwitchingRoute("lib"))
+
+            stack.finishOpening("lib")
+
+            stack shouldContainExactly listOf(ReSignInRoute("lib"))
+        }
+
+        // #372 TC-10
+        it("#372 TC-10: a switch opened over re-sign-in pops back to it") {
+            val stack = mutableListOf<NavKey>(ReSignInRoute("a"))
+            val route = SwitchingRoute("b")
+
+            stack.openSwitching("b")
+            stack.closeSwitching(route)
+
+            stack shouldContainExactly listOf(ReSignInRoute("a"))
+        }
+
+        it("#372 TC-10: the add flow opened over re-sign-in pops back to it") {
+            val stack = mutableListOf<NavKey>(ReSignInRoute("a"))
+
+            stack.openAddLibrary()
+            stack shouldContainExactly listOf(ReSignInRoute("a"), AddLibraryConnectRoute)
+
+            stack.closeAddLibrary()
+
+            stack shouldContainExactly listOf(ReSignInRoute("a"))
         }
     }
 })

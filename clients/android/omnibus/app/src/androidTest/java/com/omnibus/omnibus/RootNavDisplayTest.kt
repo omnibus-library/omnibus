@@ -27,6 +27,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.feature.auth.ui.LoginScreenRoute
+import com.omnibus.omnibus.feature.auth.ui.ReSignInRoute
 import com.omnibus.omnibus.feature.bookdetail.BookDetailDestination
 import com.omnibus.omnibus.feature.bookdetail.BookDetailUIState
 import com.omnibus.omnibus.feature.audiobook.player.PlayerRoute
@@ -41,6 +42,7 @@ import org.junit.Test
 
 // TC-58 to TC-62 and TC-82. The shell, reader and sign-in screens are fakes with test tags, so the
 // navigation is what's under test. The real BookDetailScreenContent is used only for TC-62 (#93 TC-126).
+// #372 TC-11 and TC-12 cover a session end with and without a library to re-sign in to.
 class RootNavDisplayTest {
 
     @get:Rule
@@ -48,6 +50,7 @@ class RootNavDisplayTest {
 
     private val stack = mutableStateListOf<NavKey>(SignedInShellRoute)
     private val isSignedIn = mutableStateOf<Boolean?>(true)
+    private val reSignInLibraryId = mutableStateOf<String?>(null) // #372
 
     private fun setRoot(shell: @Composable () -> Unit = { TestShell() }) {
         rule.setContent {
@@ -55,6 +58,7 @@ class RootNavDisplayTest {
                 RootNavDisplay(
                     backstack = stack,
                     isSignedIn = isSignedIn.value,
+                    reSignInLibraryId = reSignInLibraryId.value,
                     entryProvider = entryProvider {
                         entry<SignedInShellRoute> { shell() }
                         entry<ReaderRoute> { key ->
@@ -67,6 +71,9 @@ class RootNavDisplayTest {
                         }
                         entry<LoginScreenRoute> {
                             Text("fake login", modifier = Modifier.testTag(FAKE_LOGIN))
+                        }
+                        entry<ReSignInRoute> {
+                            Text("fake re-sign-in", modifier = Modifier.testTag(FAKE_RE_SIGN_IN))
                         }
                         entry<SwitchingRoute> {
                             Text("fake switching", modifier = Modifier.testTag(FAKE_SWITCHING))
@@ -158,9 +165,24 @@ class RootNavDisplayTest {
         assertEquals(listOf<NavKey>(SignedInShellRoute), stack.toList())
     }
 
-    // TC-82
+    // TC-82 (rewritten by #372 TC-11: the active library has a username, so the session end goes to its re-sign-in)
     @Test
-    fun tc82_signOutWithTheReaderOpenGoesToLogin() {
+    fun tc82_signOutWithTheReaderOpenGoesToReSignIn() {
+        setRoot()
+        rule.runOnIdle { reSignInLibraryId.value = "lib" }
+        rule.runOnIdle { stack.openReader("book-1") }
+        rule.waitForIdle()
+
+        rule.runOnIdle { isSignedIn.value = false }
+        rule.waitForIdle()
+
+        rule.onNodeWithTag(FAKE_RE_SIGN_IN).assertIsDisplayed()
+        assertEquals(listOf<NavKey>(ReSignInRoute("lib")), stack.toList())
+    }
+
+    // #372 TC-12
+    @Test
+    fun issue372_tc12_signOutWithNoUsernameGoesToLogin() {
         setRoot()
         rule.runOnIdle { stack.openReader("book-1") }
         rule.waitForIdle()
@@ -211,6 +233,7 @@ class RootNavDisplayTest {
         const val FAKE_READER = "fake_reader"
         const val FAKE_PLAYER = "fake_player"
         const val FAKE_LOGIN = "fake_login"
+        const val FAKE_RE_SIGN_IN = "fake_re_sign_in"
         const val FAKE_SWITCHING = "fake_switching"
     }
 }

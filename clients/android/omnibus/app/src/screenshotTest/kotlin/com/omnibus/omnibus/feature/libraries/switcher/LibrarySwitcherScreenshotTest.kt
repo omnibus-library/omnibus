@@ -38,6 +38,22 @@ fun LibrarySwitcherPhone() {
     }
 }
 
+/** The sheet on a phone with the open library and "Mum's library" signed out: the outlined pill sits before the check (#372). */
+@PreviewTest
+@Preview(name = "Light", widthDp = 360, heightDp = 420)
+@Preview(name = "Dark", widthDp = 360, heightDp = 420, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun LibrarySwitcherSignedOut() {
+    Shot {
+        LibrarySwitcherContent(
+            libraries.take(3),
+            onLibraryClick = {},
+            modifier = Modifier.background(OmnibusTheme.palette.bg1).padding(top = Spacing.lg),
+            signedOutLibraryIds = setOf("home", "mum"),
+        )
+    }
+}
+
 /** The largest font scale on a narrow window: names stay one line and account lines wrap to two at most. */
 @PreviewTest
 @Preview(name = "Light", widthDp = 320, heightDp = 480, fontScale = 2f)

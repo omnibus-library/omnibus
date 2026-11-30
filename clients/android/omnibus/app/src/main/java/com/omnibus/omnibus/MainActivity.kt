@@ -21,6 +21,7 @@ import com.omnibus.omnibus.feature.auth.ui.LoginScreen
 import com.omnibus.omnibus.feature.auth.ui.LoginScreenAction
 import com.omnibus.omnibus.feature.auth.ui.LoginScreenMode
 import com.omnibus.omnibus.feature.auth.ui.LoginScreenRoute
+import com.omnibus.omnibus.feature.auth.ui.ReSignInRoute
 import com.omnibus.omnibus.feature.configuration.ui.ServerConfigurationScreen
 import com.omnibus.omnibus.feature.configuration.ui.ServerConfigurationScreenAction
 import com.omnibus.omnibus.feature.configuration.ui.ServerConfigurationScreenRoute
@@ -32,6 +33,7 @@ import com.omnibus.omnibus.feature.libraries.add.finishAddingLibrary
 import com.omnibus.omnibus.feature.libraries.add.openAddLibrary
 import com.omnibus.omnibus.feature.libraries.add.openAddLibrarySignIn
 import com.omnibus.omnibus.feature.libraries.add.switchFromAddLibrary
+import com.omnibus.omnibus.feature.libraries.switcher.LibrarySwitcherSheet
 import com.omnibus.omnibus.feature.libraries.switching.SwitchingRoute
 import com.omnibus.omnibus.feature.libraries.switching.SwitchingScreen
 import com.omnibus.omnibus.feature.reader.ui.ReaderRoute
@@ -59,6 +61,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val startDestination by viewModel.startDestination.collectAsState()
             val isSignedIn by viewModel.isSignedIn.collectAsState()
+            val reSignInLibraryId by viewModel.reSignInLibraryId.collectAsState() // #372
 
             val destination = startDestination
             val startRoute: NavKey? = when (destination) {
@@ -66,6 +69,7 @@ class MainActivity : ComponentActivity() {
                 StartDestination.ServerConfiguration -> ServerConfigurationScreenRoute
                 StartDestination.Login -> LoginScreenRoute
                 StartDestination.SignedIn -> SignedInShellRoute
+                is StartDestination.ReSignIn -> ReSignInRoute(destination.libraryId) // #372
                 is StartDestination.SwitchOpening -> SwitchingRoute(
                     toLibraryId = destination.pending.libraryId,
                     kind = destination.pending.kind,
@@ -77,7 +81,11 @@ class MainActivity : ComponentActivity() {
                 if (startRoute == null) {
                     LaunchScreen()
                 } else {
-                    OmnibusNavigation(startRoute = startRoute, isSignedIn = isSignedIn)
+                    OmnibusNavigation(
+                        startRoute = startRoute,
+                        isSignedIn = isSignedIn,
+                        reSignInLibraryId = reSignInLibraryId,
+                    )
                 }
             }
         }
@@ -85,7 +93,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun OmnibusNavigation(startRoute: NavKey, isSignedIn: Boolean?) {
+private fun OmnibusNavigation(startRoute: NavKey, isSignedIn: Boolean?, reSignInLibraryId: String?) {
     // Saveable, so after rotation or process death the restored stack wins over startRoute.
     val backstack = rememberNavBackStack(startRoute)
     // A book the scanner's "View book" chose, for the shell to open on its Library tab.
@@ -94,6 +102,7 @@ private fun OmnibusNavigation(startRoute: NavKey, isSignedIn: Boolean?) {
     RootNavDisplay(
         backstack = backstack,
         isSignedIn = isSignedIn,
+        reSignInLibraryId = reSignInLibraryId,
         entryProvider = entryProvider {
             entry<ServerConfigurationScreenRoute> {
                 ServerConfigurationScreen(onAction = { action ->
@@ -136,8 +145,28 @@ private fun OmnibusNavigation(startRoute: NavKey, isSignedIn: Boolean?) {
                 SwitchingScreen(
                     route = key,
                     onLeave = { backstack.closeSwitching(key) },
-                    onOpened = { backstack.finishOpening() },
+                    // #372: a switch to a signed-out library ends on its re-sign-in screen, not the shell.
+                    onOpened = { backstack.finishOpening(reSignInLibraryId.takeIf { isSignedIn == false }) },
                 )
+            }
+            // #372 Re-sign-in for the active, signed-out library, with the switcher hosted above it.
+            entry<ReSignInRoute> { key ->
+                var showSwitcher by rememberSaveable { mutableStateOf(false) }
+                LoginScreen(mode = LoginScreenMode.ReSignIn(key.libraryId), onAction = { action ->
+                    when (action) {
+                        // Leaves exactly the shell, as a sign-in from the Login screen does (R7).
+                        is LoginScreenAction.Login -> backstack.finishOpening()
+                        is LoginScreenAction.SwitchLibrary -> showSwitcher = true
+                    }
+                })
+                if (showSwitcher) {
+                    LibrarySwitcherSheet(
+                        onDismiss = { showSwitcher = false },
+                        onSwitchTo = { backstack.openSwitching(it) },
+                        onAddLibrary = { backstack.openAddLibrary() },
+                        showManageLibraries = false, // #372: Manage libraries opens in the shell, not from here
+                    )
+                }
             }
             // #371 Connect in adding mode, over the shell. Back and Close both leave it.
             entry<AddLibraryConnectRoute> {

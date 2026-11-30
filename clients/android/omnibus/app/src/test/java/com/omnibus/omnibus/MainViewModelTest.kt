@@ -7,13 +7,16 @@ import com.omnibus.omnibus.data.configuration.randomServerAddress
 import com.omnibus.omnibus.data.libraries.PendingOpening
 import com.omnibus.omnibus.data.libraries.SwitchKind
 import com.omnibus.omnibus.data.libraries.TestLibrariesRepository
+import com.omnibus.omnibus.data.libraries.TestLibrarySessions
 import com.omnibus.omnibus.data.libraries.TestLibrarySwitch
 import com.omnibus.omnibus.data.libraries.randomLibrary
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Exhaustive
 import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.enum
+import io.kotest.property.exhaustive.of
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +33,8 @@ class MainViewModelTest : DescribeSpec({
         authRepository: TestAuthRepository = TestAuthRepository(),
         librarySwitch: TestLibrarySwitch = TestLibrarySwitch(),
         libraries: TestLibrariesRepository = TestLibrariesRepository(),
-    ) = MainViewModel(serverRepository, authRepository, librarySwitch, libraries)
+        sessions: TestLibrarySessions = TestLibrarySessions(), // #372
+    ) = MainViewModel(serverRepository, authRepository, librarySwitch, libraries, sessions)
 
     /** Ways a saved marker can be stale at launch. */
     fun staleMarkerKinds() = Exhaustive.enum<StaleMarker>()
@@ -397,6 +401,127 @@ class MainViewModelTest : DescribeSpec({
                 )
 
                 authRepository.verifySessionCalls shouldBe 0
+            }
+        }
+    }
+
+    describe("re-sign-in") {
+
+        // #372 TC-5
+        context("when no session is stored") {
+            it("#372 TC-5: opens re-sign-in when the active library is signed out") {
+                val library = randomLibrary().copy(isActive = true, username = "hoon")
+                val authRepository = TestAuthRepository()
+                authRepository.signedIn.value = false
+
+                val viewModel = sut(
+                    TestServerConfigurationRepository(initialAddress = randomServerAddress()),
+                    authRepository,
+                    libraries = TestLibrariesRepository(listOf(library)),
+                    sessions = TestLibrarySessions(setOf(library.id)),
+                )
+
+                viewModel.startDestination.value shouldBe StartDestination.ReSignIn(library.id)
+            }
+        }
+
+        context("when a session is stored and only another library is signed out") {
+            it("#372 TC-5: opens the signed-in shell, as only the active library decides") {
+                val library = randomLibrary().copy(isActive = true, username = "hoon")
+                val other = randomLibrary().copy(isActive = false, username = "mum")
+                val authRepository = TestAuthRepository()
+                authRepository.signedIn.value = true
+
+                val viewModel = sut(
+                    TestServerConfigurationRepository(initialAddress = randomServerAddress()),
+                    authRepository,
+                    libraries = TestLibrariesRepository(listOf(library, other)),
+                    sessions = TestLibrarySessions(setOf(other.id)),
+                )
+
+                viewModel.startDestination.value shouldBe StartDestination.SignedIn
+            }
+        }
+
+        // #372 TC-6
+        context("when the active library has no username") {
+            it("#372 TC-6: opens login, as before") {
+                val library = randomLibrary().copy(isActive = true, username = null)
+                val authRepository = TestAuthRepository()
+                authRepository.signedIn.value = false
+
+                val viewModel = sut(
+                    TestServerConfigurationRepository(initialAddress = randomServerAddress()),
+                    authRepository,
+                    libraries = TestLibrariesRepository(listOf(library)),
+                )
+
+                viewModel.startDestination.value shouldBe StartDestination.Login
+            }
+        }
+
+        context("when no library is active") {
+            it("#372 TC-6: opens login, as before") {
+                val authRepository = TestAuthRepository()
+                authRepository.signedIn.value = false
+
+                val viewModel = sut(
+                    TestServerConfigurationRepository(initialAddress = randomServerAddress()),
+                    authRepository,
+                    libraries = TestLibrariesRepository(listOf(randomLibrary().copy(isActive = false))),
+                )
+
+                viewModel.startDestination.value shouldBe StartDestination.Login
+            }
+        }
+
+        // #372 TC-7
+        context("when a switch to the signed-out active library is pending") {
+            it("#372 TC-7: opens the switching screen's Opening stage for it, and leaves the marker alone") {
+                val library = randomLibrary().copy(isActive = true, username = "hoon")
+                val authRepository = TestAuthRepository()
+                authRepository.signedIn.value = false
+                val librarySwitch = TestLibrarySwitch()
+                librarySwitch.pending.value = PendingOpening(library.id, SwitchKind.Switch)
+
+                val viewModel = sut(
+                    TestServerConfigurationRepository(initialAddress = randomServerAddress()),
+                    authRepository,
+                    librarySwitch,
+                    TestLibrariesRepository(listOf(library)),
+                    TestLibrarySessions(setOf(library.id)),
+                )
+
+                viewModel.startDestination.value shouldBe
+                    StartDestination.SwitchOpening(PendingOpening(library.id, SwitchKind.Switch))
+                librarySwitch.clears shouldBe 0
+            }
+        }
+
+        // #372 TC-8
+        context("when the session ends while the app is in use") {
+            it("#372 TC-8: names the active library when it has a username") {
+                checkAll(Exhaustive.of("hoon", "  hoon  ")) { username ->
+                    val library = randomLibrary().copy(isActive = true, username = username)
+                    val viewModel = sut(libraries = TestLibrariesRepository(listOf(library)))
+
+                    viewModel.reSignInLibraryId.value shouldBe library.id
+                }
+            }
+
+            it("#372 TC-8: names nothing when the active library's username is null or blank") {
+                checkAll(Exhaustive.of<String?>(null, "", " ")) { username ->
+                    val library = randomLibrary().copy(isActive = true, username = username)
+                    val viewModel = sut(libraries = TestLibrariesRepository(listOf(library)))
+
+                    viewModel.reSignInLibraryId.value.shouldBeNull()
+                }
+            }
+
+            it("#372 TC-8: names nothing when no library is active") {
+                val viewModel = sut(libraries = TestLibrariesRepository(listOf(randomLibrary().copy(isActive = false))))
+
+                viewModel.reSignInLibraryId.value.shouldBeNull()
             }
         }
     }

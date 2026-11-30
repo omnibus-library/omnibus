@@ -7,6 +7,8 @@ import com.omnibus.omnibus.data.auth.AuthSignInResult
 import com.omnibus.omnibus.data.auth.TestAuthRepository
 import com.omnibus.omnibus.data.configuration.TestServerConfigurationRepository
 import com.omnibus.omnibus.data.configuration.randomServerAddress
+import com.omnibus.omnibus.data.libraries.TestLibrariesRepository
+import com.omnibus.omnibus.data.libraries.randomLibrary
 import com.omnibus.omnibus.testing.randomString
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -19,6 +21,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -34,7 +37,8 @@ class LoginViewModelTest : DescribeSpec({
     fun sut(
         authRepository: TestAuthRepository = TestAuthRepository(),
         serverConfigRepository: TestServerConfigurationRepository = TestServerConfigurationRepository(),
-    ) = LoginViewModel(authRepository, serverConfigRepository).also { vm ->
+        libraries: TestLibrariesRepository = TestLibrariesRepository(), // #372
+    ) = LoginViewModel(authRepository, serverConfigRepository, libraries).also { vm ->
         vm.viewModelScope.launch { vm.uiState.collect {} }
     }
 
@@ -279,6 +283,24 @@ class LoginViewModelTest : DescribeSpec({
                 vm.uiState.value.loginStatus shouldBe expected
                 vm.uiState.value.addedLibraryId.shouldBeNull()
             }
+        }
+    }
+
+    describe("the library re-sign-in signs in to") {
+        it("#372 TC-15: names the active library, and offers another only while one is saved") {
+            val active = randomLibrary().copy(isActive = true, username = "hoon")
+            val libraries = TestLibrariesRepository(listOf(active))
+            val vm = sut(libraries = libraries)
+
+            vm.uiState.value.activeLibrary shouldBe active
+            vm.uiState.value.hasOtherLibraries shouldBe false
+
+            val other = randomLibrary().copy(isActive = false)
+            libraries.libraries.update { it + other }
+            vm.uiState.value.hasOtherLibraries shouldBe true
+
+            libraries.libraries.update { list -> list.filterNot { it.id == other.id } }
+            vm.uiState.value.hasOtherLibraries shouldBe false
         }
     }
 })
