@@ -1,0 +1,37 @@
+schema: spec-driven
+
+context: |
+  This is a trial of OpenSpec. It covers only features that have no spec yet.
+  The specs in omnibus/docs/features/ and omnibus/docs/specs/ stay authoritative
+  for their features. Do not move, copy or restate them under openspec/. If a
+  change would alter behaviour one of them covers, stop and ask the user.
+
+  The Gradle project lives in omnibus/. Read omnibus/AGENTS.md and the documents
+  it links before planning; they are not at the repository root.
+
+  Match the iOS client's behaviour unless there is an Android-specific reason
+  not to. Where a document in omnibus/docs/design-system/ applies, it wins over
+  iOS. If iOS does not have the feature, say so instead of assuming parity.
+
+rules:
+  proposal:
+    - Name the GitHub issue the change comes from, without repeating its text.
+    - State what is out of scope.
+  specs:
+    - Describe only behaviour that someone who has not read the code can check by using the app. Put implementation detail in design.md.
+    - Use MUST or MUST NOT in the text of every requirement. A requirement with only SHOULD or MAY fails strict validation.
+    - Give exact on-screen copy for every state the feature can be in.
+    - Do not mention tickets, design files, other clients, phases or PR plans.
+    - Where the reason for a requirement is not obvious and matters, give it in one line.
+  design:
+    - Follow omnibus/docs/engineering/, and cite the existing code the change reuses.
+  tasks:
+    - Group tasks by PR, sliced as omnibus/docs/engineering/pull-requests.md defines (by user impact, never by layer).
+    - Put each slice's tests in the same group, following omnibus/docs/engineering/testing.md.
+
+operations:
+  archive:
+    guidance:
+      - Archive in the last PR of the change.
+      - Before archiving, run "openspec show <change> --diff" and check every MODIFIED requirement against the current main spec. Archiving overwrites newer wording without warning.
+      - After archiving, check the main spec's git diff for lost content. Text after the last requirement that is not under its own "##" heading is replaced along with that requirement.
