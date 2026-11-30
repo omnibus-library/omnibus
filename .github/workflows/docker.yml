@@ -84,7 +84,7 @@ jobs:
       # per-arch digest pushes.
       - name: Derive image labels
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
 
@@ -150,7 +150,7 @@ jobs:
       # imagetools step below.
       - name: Derive image metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
           flavor: |
