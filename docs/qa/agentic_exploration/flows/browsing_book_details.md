@@ -5,7 +5,7 @@
 | **Runs** | on its own |
 | **Owner-only** | no |
 | **Surfaces** | web, iOS |
-| **Actions** | `book.view`, `rating.set`, `status.set`, `nav.follow`, `ui.scroll_stops` |
+| **Actions** | `book.view`, `rating.set`, `status.set`, `nav.follow`, `ui.tab` |
 
 Open a book and look at it without reading it — the way you do when deciding
 whether to. This flow is the widest surface in the app and the most likely to
@@ -22,10 +22,11 @@ turn up something cosmetic that no assertion would catch.
    editors that open themselves on a click. Clicking a title and landing in an
    edit box is the table working as designed; it is **not** a broken row, and
    must not be journalled as one. In grid view, click the tile.
-2. Actually read the page. Cover, title, author, series, description, formats,
-   dates, identifiers, tags, genres, ratings, saved passages, suggestions.
+2. Actually read the page — the hero and every tab. Cover, title, author,
+   series, description, formats, dates, identifiers, tags, genres, ratings,
+   saved passages, suggestions.
    There is **no page count** on this page, and a chapter figure appears only
-   once a position exists ("Ch. 7 of 13" in the HOME section) — do not report
+   once a position exists ("Ch. 7" on the hero's progress bar) — do not report
    its absence on a book you have not opened.
 3. Ask of each thing: is this plausible? A publication year of 0101, a date in 1900,
    an author of "Unknown, Unknown", a description that is raw HTML, a cover
@@ -48,15 +49,17 @@ turn up something cosmetic that no assertion would catch.
        journalling, as an observation about that book rather than a failure;
      - the **file picker**, on a book with more than one file of a format —
        each entry opens the reader or player on that file;
-     - **"Open in reader"** on a saved passage in the highlights list — it must
-       open the reader *at that passage*, not at the start;
+     - **Open in book** on a saved passage on the Highlights & Journal tab —
+       it must open the reader *at that passage*, not at the start;
      - a **suggestion's** outward link, which leaves the app for Hardcover;
        journal that it opened the right book there and come back;
      - the physical pill's **find** link on a book with a paper copy;
-     - **Link Formats**, on a book with one format whose other format exists
-       as a separate book — it offers to join them. Read what it offers and
-       journal it; take it only if **you own both** books, the same rule as
-       [merging_books.md](merging_books.md).
+     - **Merge with…**, in the **More** menu and on the Files & Details tab
+       (shown to admins and readers with the edit permission, on a book with
+       files) — on a book whose other format exists as a separate book, it
+       lists candidates to join, marking one in the same series. Read what it
+       offers and journal it; take it only if **you own both** books, the same
+       rule as [merging_books.md](merging_books.md).
      Tag and genre chips are not links and go nowhere — that is correct. The
      export menu's downloads are for you to *see*, not to take: a download
      fetches a real file and Send to Kindle is on the rails. A book with
@@ -72,19 +75,15 @@ turn up something cosmetic that no assertion would catch.
      immersive-read invitation and the two separate positions. Reading
      position and listening position are independent; both showing is
      correct, and one moving because the other did is not.
-   - **Flip the scroll-stop layout.** The detail page has two shapes, chosen
-     by a per-reader preference (the Scroll stops toggle in the stage's
-     top-right corner, or Settings → Preferences on the web; iOS has one layout and no such setting): off
-     (the default) is one
-     continuous page with the sections introduced by rules; on snaps the page
-     section by section with a dot rail. Turn it on, come back to this book
-     if you left it, and confirm the page now snaps and the dot rail
-     is there. Read the same sections in the new layout — nothing should be
-     missing that the other layout had. Then turn it off again and confirm the
-     continuous page is back. Journal `ui.scroll_stops` with each change and
-     what you saw. Judge this on what the page *contains*, not on how the
-     snapping feels: whether every section is reachable, whether the dot rail
-     moves you between them, whether anything is clipped or doubled.
+   - **Walk the tabs.** On the web the page is a hero over four tabs —
+     **Overview**, **Reviews**, **Highlights & Journal** and **Files &
+     Details** (the last two read "Highlights" and "Files" in a narrow
+     window) — and only the open one is on the page. Open each and confirm it
+     holds what its name says, with nothing clipped or doubled; the arrow keys
+     move between tabs too. Journal `ui.tab` with what each held. Settings →
+     Preferences still carries a **Scroll stops** switch, but nothing on this
+     page reads it — there is one layout, whichever way it is set, and iOS has
+     no such setting — so leave it alone.
 5. Come back to the book and confirm the page is as you left it.
 
 ## Journal
@@ -92,9 +91,8 @@ turn up something cosmetic that no assertion would catch.
 `book.view` with the uuid and a short note of anything that looked off, even if
 you are not sure. `rating.set` and `status.set` with old and new values —
 these are per-user state the audit will check. `nav.follow` with what you
-clicked and where you landed, one per link. `ui.scroll_stops` with the value
-you set and which layout the page then showed; it is account configuration
-and the audit does not check it.
+clicked and where you landed, one per link. `ui.tab` with the tab and what it
+held; the audit does not check it.
 
 ## Pass
 
@@ -102,8 +100,7 @@ and the audit does not check it.
 - Every field is plausible for the book it describes.
 - Rating and read status take effect immediately and survive a reload.
 - Links go where their label says — every one you found, not just the first.
-- Both detail layouts show the same sections, and the toggle between them
-  sticks across a reload.
+- Every tab opens and shows what its name says.
 
 ## Fail
 
@@ -112,10 +109,10 @@ and the audit does not check it.
 - A link to an author or series that 404s, or shows an unrelated one.
 - A section that spins forever or shows an error.
 - Someone else's rating shown as yours.
-- "Open in reader" on a passage opens the book at the start, or a different
+- "Open in book" on a passage opens the book at the start, or a different
   passage.
-- A section present in one layout and missing, clipped or duplicated in the
-  other; or a toggle that does not change the layout after a reload.
+- A tab that is blank, clipped or duplicated, or shows another tab's
+  content.
 
 ## Sharp edges
 
@@ -129,9 +126,8 @@ and the audit does not check it.
   removes it) but do not necessarily put one **on**: marking a never-opened book
   as Reading adds nothing, because the surface is driven by reading progress.
   Both directions are correct.
-- The scroll-stop toggle is yours alone. Another agent seeing the other
-  layout on the same book is two settings, not one bug. Leave it **off** when
-  you are done, so the next flow you draw sees the default.
+- The open tab is not in the address: a reload, or coming back to the book,
+  opens on Overview again. Correct.
 - On iOS the series name is plain text, not a link, and there is no control
   that clears a rating (set and re-set work). Journal both as observations
   about the surface, not failures of the step.

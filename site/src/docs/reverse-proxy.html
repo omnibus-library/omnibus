@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>HTTPS and reverse proxies · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="HTTPS and reverse proxies · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Run Omnibus behind nginx, Caddy or Traefik for HTTPS: the settings to change, large uploads, real client addresses, Kobo sync, and example configs.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html" aria-current="page">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Administration</p>
+<!-- /docs:crumbs -->
+<h1>HTTPS and reverse proxies</h1>
+<p class="lede">Omnibus serves plain HTTP on one port. To reach it over HTTPS, or from outside your home, put a reverse proxy such as nginx, Caddy or Traefik in front of it: the proxy holds the certificate and passes requests through. A few settings change when you do.</p>
+
+<p>The examples on this page give Omnibus a host name of its own, <code>books.example.com</code>, served on the standard HTTPS port 443. Replace it with yours.</p>
+
+<h2 id="what-to-change">What to change in Omnibus</h2>
+<ol class="steps">
+  <li>
+    <p>In your compose file, set the address people will use and turn secure cookies on:</p>
+<pre><code>    environment:
+      OMNIBUS_PUBLIC_ORIGIN: "https://books.example.com"
+      OMNIBUS_SECURE_COOKIES: "1"            # or remove the line; on is the default</code></pre>
+  </li>
+  <li>
+    <p>Keep other machines from reaching Omnibus without going through the proxy. If the proxy runs on the same host, publish the port on the loopback address only:</p>
+<pre><code>    ports:
+      - "127.0.0.1:3000:3000"</code></pre>
+    <p>If the proxy runs in Docker on the same network as Omnibus, you can remove <code>ports:</code> altogether and point the proxy at <code>omnibus:3000</code>.</p>
+  </li>
+  <li><p>Run <code>docker compose up -d</code>, set up the proxy with one of the examples below, and open <code>https://books.example.com</code>.</p></li>
+</ol>
+<dl>
+  <div><dt><code>OMNIBUS_PUBLIC_ORIGIN</code></dt><dd>The address in the browser, exactly: <code>https://</code>, the host name, and a port only if it isn't 443. Omnibus refuses changes from a browser page whose address is neither listed here nor the <code>Host</code> the proxy passes on, so this is what keeps saving working behind a proxy that rewrites <code>Host</code>. It also gives the scheme and port to links Omnibus builds itself. Separate several addresses with commas.</dd></div>
+  <div><dt><code>OMNIBUS_SECURE_COOKIES</code></dt><dd>With secure cookies on, browsers send the sign-in cookie only over HTTPS. Signing in over plain <code>http://</code> stops working (except on <code>localhost</code>), so use the HTTPS address everywhere once you switch.</dd></div>
+</dl>
+<p>The proxy must also pass the original <code>Host</code> header and an <code>X-Forwarded-Proto</code> header. Omnibus builds some full links itself, such as the download and cover links it gives a Kobo, and reads the address and scheme from those two headers. Caddy and Traefik send both on their own; the nginx example sets them.</p>
+
+<h2 id="nginx">nginx</h2>
+<pre><code>server {
+    listen 443 ssl;
+    server_name books.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/books.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/books.example.com/privkey.pem;
+
+    client_max_body_size 0;      # no size limit on uploads (nginx's default is 1 MB)
+    proxy_read_timeout   600s;   # a big upload is scanned before Omnibus answers
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For   $remote_addr;
+    }
+
+    location = /metrics {
+        return 404;
+    }
+}
+
+server {
+    listen 80;
+    server_name books.example.com;
+    return 301 https://$host$request_uri;
+}</code></pre>
+<p>Change <code>127.0.0.1:3000</code> to <code>omnibus:3000</code> if nginx runs in Docker beside Omnibus, and the certificate paths to wherever yours are. Setting <code>X-Forwarded-For</code> to <code>$remote_addr</code> replaces anything a client sent in that header, which is what <a href="#client-addresses">real client addresses</a> needs.</p>
+
+<h2 id="caddy">Caddy</h2>
+<p>A short Caddyfile is enough, and Caddy fetches and renews the certificate itself:</p>
+<pre><code>books.example.com {
+    respond /metrics 404
+    reverse_proxy omnibus:3000
+}</code></pre>
+<p>Use <code>localhost:3000</code> instead of <code>omnibus:3000</code> if Caddy runs on the host rather than in Docker. Caddy's defaults already suit Omnibus: it puts no limit on upload size, passes the <code>Host</code> header, sets <code>X-Forwarded-For</code> and <code>X-Forwarded-Proto</code>, and ignores those headers when a client sends them itself.</p>
+
+<h2 id="traefik">Traefik</h2>
+<p>With Traefik watching Docker, add labels to the Omnibus service and remove its <code>ports:</code>:</p>
+<pre><code>services:
+  omnibus:
+    # …everything else as before, without ports:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.omnibus.rule=Host(`books.example.com`)"
+      - "traefik.http.routers.omnibus.entrypoints=websecure"
+      - "traefik.http.routers.omnibus.tls.certresolver=letsencrypt"
+      - "traefik.http.services.omnibus.loadbalancer.server.port=3000"</code></pre>
+<p><code>websecure</code> and <code>letsencrypt</code> are the names of the HTTPS entrypoint and certificate resolver in your own Traefik setup; use yours. Traefik v3 stops reading a request body after 60 seconds, which cuts off a large upload on a slow connection. Raise it on the entrypoint in Traefik's own configuration, for example with this command-line flag:</p>
+<pre><code>--entrypoints.websecure.transport.respondingTimeouts.readTimeout=600s</code></pre>
+
+<h2 id="large-uploads">Large uploads</h2>
+<p>When someone <a href="adding-books.html">adds a book from the app</a>, the whole file goes through the proxy, and an audiobook can be gigabytes. Omnibus then scans it into the library before it answers. Three things have to allow for that:</p>
+<ul>
+  <li><strong>Size.</strong> Omnibus sets no upload limit of its own unless you set <code>OMNIBUS_MAX_UPLOAD_BYTES</code>, so the proxy shouldn't either. nginx refuses anything over 1 MB until you set <code>client_max_body_size 0</code>. Caddy and Traefik set no limit.</li>
+  <li><strong>Time.</strong> A slow upload, and the scan after it, can take minutes. Raise nginx's <code>proxy_read_timeout</code> (60 seconds by default) and Traefik's <code>readTimeout</code> (60 seconds in v3). Caddy's defaults already allow it.</li>
+  <li><strong>Space.</strong> Omnibus stages each upload in its temporary folder before filing it, so that folder needs room for the largest file. Inside the container that's <code>/tmp</code>; set <code>TMPDIR</code> to a folder on a bigger volume if it fills up.</li>
+</ul>
+
+<h2 id="client-addresses">Real client addresses</h2>
+<p>Omnibus limits how often one address can try to sign in, search or upload. Behind a proxy, every request seems to come from the proxy, so the whole household shares one allowance: ten sign-in attempts a minute between everyone, for example. The log also shows the proxy's address instead of the reader's.</p>
+<p>To use each reader's real address instead, set:</p>
+<pre><code>      OMNIBUS_TRUST_FORWARDED_FOR: "1"</code></pre>
+<p>Omnibus then takes the address from the last entry in the <code>X-Forwarded-For</code> header, the one your proxy added. Turn it on only when all three are true:</p>
+<ul>
+  <li>exactly one proxy sits in front of Omnibus. Behind a chain, such as a CDN in front of nginx, the last entry is the inner proxy and everyone shares its allowance again;</li>
+  <li>the proxy replaces any <code>X-Forwarded-For</code> a client sends, as the nginx and Caddy examples above do;</li>
+  <li>nothing can reach Omnibus without going through the proxy, as <a href="#what-to-change">the ports step</a> arranges.</li>
+</ul>
+<aside class="callout warn">
+  <p>On a server people can reach directly, this setting lets anyone pretend to be a new address with every request, which defeats the sign-in limit and lets someone guess passwords without pause. Leave it off unless the three conditions hold.</p>
+</aside>
+
+<h2 id="kobo">Kobo and other ports</h2>
+<p>A Kobo leaves the port off the requests it sends. On port 443 that changes nothing. If your HTTPS address uses another port, such as <code>https://books.example.com:8443</code>, list that exact address in <code>OMNIBUS_PUBLIC_ORIGIN</code>; Omnibus takes the port for the Kobo's download and cover links from the entry with the same scheme and host.</p>
+<p>The sync URL under <strong>Settings › Devices</strong> is built from the address you have Omnibus open at. Open Omnibus at its HTTPS address before you copy it. A Kobo you set up before the switch keeps syncing to its old address until you change <code>api_endpoint</code> in its config file, as <a href="kobo.html">Kobo</a> describes.</p>
+
+<h2 id="keep-metrics-private">Keep /metrics private</h2>
+<p>If you turn on <a href="admin-health.html">Prometheus metrics</a>, keep <code>/metrics</code> off the public internet even though it needs a token. The examples above already answer 404 for it at the proxy (<code>location = /metrics</code> in nginx, <code>respond /metrics 404</code> in Caddy). Let Prometheus scrape the container directly on your own network instead.</p>
+
+<h2 id="if-it-doesnt-work">If something's wrong</h2>
+<dl>
+  <div><dt>Saving changes, or signing in again, answers 403</dt><dd><code>OMNIBUS_PUBLIC_ORIGIN</code> doesn't match the address in the browser, scheme and port included, and the proxy isn't passing the original <code>Host</code> header.</dd></div>
+  <div><dt>Signing in does nothing</dt><dd>You're on plain <code>http://</code> with secure cookies on. Use the HTTPS address, or set <code>OMNIBUS_SECURE_COOKIES</code> to <code>0</code> while you're still on HTTP.</dd></div>
+  <div><dt>Uploads fail straight away with 413</dt><dd>The proxy's size limit, usually nginx's <code>client_max_body_size</code>.</dd></div>
+  <div><dt>Large uploads fail after a minute or so with 504</dt><dd>The proxy's timeout: <code>proxy_read_timeout</code> in nginx, <code>readTimeout</code> in Traefik.</dd></div>
+  <div><dt>Readers get "too many requests" when signing in</dt><dd>Everyone shares the proxy's allowance. See <a href="#client-addresses">Real client addresses</a>.</dd></div>
+  <div><dt>A Kobo syncs but books won't download</dt><dd>The server's address uses a port other than 443 and isn't listed in <code>OMNIBUS_PUBLIC_ORIGIN</code>, or the proxy isn't passing <code>Host</code> and <code>X-Forwarded-Proto</code>.</dd></div>
+</dl>
+<p>More in <a href="troubleshooting.html">Troubleshooting</a>.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="admin-health.html"><small>Previous</small><span>Health, logs and metrics</span></a>
+  <a class="next" href="backups-and-updates.html"><small>Next</small><span>Backups and updates</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/reverse-proxy.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

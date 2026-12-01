@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Install with Docker · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Install with Docker · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Run Omnibus with Docker Compose: one container, two library folders, and a few lines to edit. Works on amd64 and arm64, including a Raspberry Pi.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html" aria-current="page">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Getting started</p>
+<!-- /docs:crumbs -->
+<h1>Install with Docker</h1>
+<p class="lede">Omnibus runs as one container on top of the folders you already have. You need Docker, a folder for Omnibus to keep its database in, and the paths to your ebooks and audiobooks.</p>
+
+<p>The image is <a href="https://hub.docker.com/r/sesloan/omnibus/tags"><code>sesloan/omnibus</code></a> on Docker Hub. It runs on amd64 and arm64, so a Raspberry Pi or a NAS works as well as a server, and it already contains everything the server needs: ffmpeg for audiobook streaming and kepubify for Kobo downloads. You don't need a copy of the source code.</p>
+
+<h2 id="before-you-start">Before you start</h2>
+<ul>
+  <li><strong>Docker with Compose.</strong> Docker Desktop includes it; on Linux, install the <code>docker-compose-plugin</code> package so <code>docker compose</code> works.</li>
+  <li><strong>Your library folders.</strong> One for ebooks (EPUB, PDF, CBZ) and one for audiobooks (M4B, MP3). A Calibre library folder works as it is. If you only have one kind, make an empty folder for the other.</li>
+  <li><strong>The address you'll open Omnibus at.</strong> <code>http://localhost:3000</code> on the same machine, or something like <code>http://192.168.1.10:3000</code> from other devices on your network.</li>
+</ul>
+
+<h2 id="quick-start">Quick start</h2>
+<ol class="steps">
+  <li>
+    <p>Make a folder for Omnibus and open a terminal in it:</p>
+<pre><code>mkdir omnibus &amp;&amp; cd omnibus</code></pre>
+  </li>
+  <li>
+    <p>Save this as <code>docker-compose.yml</code> in that folder:</p>
+<pre><code>services:
+  omnibus:
+    image: sesloan/omnibus:latest
+    container_name: omnibus
+    restart: unless-stopped
+
+    ports:
+      - "3000:3000"                            # host:container — change the left side if 3000 is taken
+
+    volumes:
+      - ./config:/config                       # database, covers, journal images — back this up
+      - ./cache:/cache                         # thumbnails and audio transcodes — safe to delete
+      - /path/to/your/ebooks:/books            # EDIT: your ebook folder
+      - /path/to/your/audiobooks:/audiobooks   # EDIT: your audiobook folder
+
+    environment:
+      PUID: "1000"                             # EDIT if `id -u` is not 1000
+      PGID: "1000"                             # EDIT if `id -g` is not 1000
+      OMNIBUS_PUBLIC_ORIGIN: "http://localhost:3000"   # EDIT: the address you open in the browser
+      OMNIBUS_SECURE_COOKIES: "0"              # 0 over plain http; 1 (or remove) behind HTTPS
+      EBOOK_LIBRARY_PATH: "/books"
+      AUDIOBOOK_LIBRARY_PATH: "/audiobooks"</code></pre>
+  </li>
+  <li>
+    <p>Change the lines marked <code>EDIT</code>. <a href="#what-to-edit">What each one means</a> is below.</p>
+  </li>
+  <li>
+    <p>Start it:</p>
+<pre><code>docker compose up -d</code></pre>
+  </li>
+  <li>
+    <p>Open the address you set in <code>OMNIBUS_PUBLIC_ORIGIN</code> and register. <strong>The first account you create is the admin.</strong> The first start scans both libraries, and books appear as the scan works through them. After that, a start rescans only a library that hasn't been scanned in the last hour. <a href="first-run.html">First run</a> walks through what to do next.</p>
+  </li>
+</ol>
+
+<h2 id="what-to-edit">What to edit</h2>
+<dl>
+  <div>
+    <dt>The two library paths</dt>
+    <dd>Replace <code>/path/to/your/ebooks</code> and <code>/path/to/your/audiobooks</code> with the folders on your machine. Leave the right-hand side (<code>/books</code>, <code>/audiobooks</code>) alone; that's where they appear inside the container. Point both at real folders, even if one is empty.</dd>
+  </div>
+  <div>
+    <dt><code>OMNIBUS_PUBLIC_ORIGIN</code></dt>
+    <dd>The exact address you type into the browser, scheme and port included. Kobo sync builds its download links from it, and behind a reverse proxy that rewrites the host name it's how Omnibus recognises sign-ins as its own: there, an address missing from it makes signing in fail with a 403. To reach Omnibus from more than one address, list them separated by commas: <code>http://localhost:3000,http://192.168.1.10:3000</code>.</dd>
+  </div>
+  <div>
+    <dt><code>PUID</code> and <code>PGID</code></dt>
+    <dd>The user and group Omnibus writes files as, so the database and cache end up owned by you rather than root. Run <code>id -u</code> and <code>id -g</code> to find yours.</dd>
+  </div>
+  <div>
+    <dt><code>OMNIBUS_SECURE_COOKIES</code></dt>
+    <dd><code>0</code> while you reach Omnibus over plain <code>http://</code>. Once it sits behind HTTPS, set it to <code>1</code> or remove the line. See <a href="reverse-proxy.html">HTTPS and reverse proxies</a>.</dd>
+  </div>
+</dl>
+
+<aside class="callout tip">
+  <p>Remove <strong>both</strong> <code>EBOOK_LIBRARY_PATH</code> and <code>AUDIOBOOK_LIBRARY_PATH</code> if you'd rather set the library folders in the app, under <strong>Administration › Sources</strong>. While they're set, they overwrite whatever the app has saved on every start.</p>
+</aside>
+
+<h2 id="the-volumes">What lives where</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Volume</th><th>What's in it</th><th>Back it up?</th></tr></thead>
+  <tbody>
+    <tr><td><code>/config</code></td><td>The database, covers you've uploaded, and journal images. Everyone's progress, shelves, highlights and settings live here.</td><td><strong>Yes.</strong> It can't be rebuilt.</td></tr>
+    <tr><td><code>/cache</code></td><td>Thumbnails and audiobook transcodes.</td><td>No. Omnibus rebuilds it.</td></tr>
+    <tr><td><code>/books</code>, <code>/audiobooks</code></td><td>Your libraries. Omnibus never changes, moves or renames a book file. It adds files only to save a <a href="formats.html#covers">cover image</a> beside a book that has none, or to add a book (an upload, or a finished <a href="book-requests.html">book request</a>), and removes them only when an admin deletes a book's files.</td><td>Your own backups, as before.</td></tr>
+  </tbody>
+</table></div>
+
+<p>Add <code>:ro</code> to a library mount (<code>/path/to/your/ebooks:/books:ro</code>) to make it read-only inside the container. Reading, syncing and editing still work, and covers are read from inside each file instead of saved beside it. Uploading books, finished book requests and deleting a book's files from disk don't work, since they need to write to the folder.</p>
+
+<h2 id="existing-compose">Adding it to an existing compose file</h2>
+<ul>
+  <li>Copy the <code>omnibus:</code> block into your <code>services:</code> section and make the same <code>EDIT</code> changes.</li>
+  <li><code>./config</code> and <code>./cache</code> are relative to the compose file. Use absolute paths if you prefer, for example <code>/srv/omnibus/config:/config</code>.</li>
+  <li>If port 3000 is taken, change the left side of <code>ports</code> (<code>"8090:3000"</code>) and change <code>OMNIBUS_PUBLIC_ORIGIN</code> to match.</li>
+</ul>
+
+<h2 id="docker-run">Without Compose</h2>
+<p>The same container as a single <code>docker run</code>:</p>
+<pre><code>docker run -d --name omnibus --restart unless-stopped \
+  -p 3000:3000 \
+  -v "$PWD/config:/config" \
+  -v "$PWD/cache:/cache" \
+  -v /path/to/your/ebooks:/books \
+  -v /path/to/your/audiobooks:/audiobooks \
+  -e PUID=1000 -e PGID=1000 \
+  -e OMNIBUS_PUBLIC_ORIGIN=http://localhost:3000 \
+  -e OMNIBUS_SECURE_COOKIES=0 \
+  -e EBOOK_LIBRARY_PATH=/books \
+  -e AUDIOBOOK_LIBRARY_PATH=/audiobooks \
+  sesloan/omnibus:latest</code></pre>
+
+<h2 id="versions">Choosing a version</h2>
+<p><code>latest</code> is always the newest release, and a new release ships with every change merged to the project. To stay on one version until you choose to move, pin its tag, for example <code>sesloan/omnibus:0.37.4</code>. The tags are listed on <a href="https://hub.docker.com/r/sesloan/omnibus/tags">Docker Hub</a> and the changes in each are in the <a href="https://github.com/omnibus-library/omnibus/releases">release notes</a>. <a href="backups-and-updates.html">Backups and updates</a> covers upgrading.</p>
+
+<h2 id="from-source">Building from source</h2>
+<ol class="steps">
+  <li><p>Clone <a href="https://github.com/omnibus-library/omnibus">the repository</a>.</p></li>
+  <li><p>In its <code>docker-compose.yml</code>, replace the <code>image:</code> line with <code>build: .</code></p></li>
+  <li><p>Run <code>docker compose up -d --build</code>. The first build compiles the whole server and takes a while.</p></li>
+</ol>
+
+<h2 id="if-it-doesnt-work">If it doesn't work</h2>
+<dl>
+  <div><dt>Signing in does nothing, or answers 403</dt><dd><code>OMNIBUS_SECURE_COOKIES</code> isn't <code>0</code> on plain http, so the browser drops the sign-in cookie. Behind a reverse proxy, <code>OMNIBUS_PUBLIC_ORIGIN</code> doesn't list the address in your browser's address bar.</dd></div>
+  <div><dt>The page won't load</dt><dd>The host port is taken, or you opened the container's port rather than the host's (the left side of <code>ports</code>).</dd></div>
+  <div><dt>The library is empty</dt><dd>The host paths on the left of <code>/books</code> and <code>/audiobooks</code> don't exist, or the <code>PUID</code> user can't read them.</dd></div>
+  <div><dt>Files are owned by root</dt><dd>Set <code>PUID</code> and <code>PGID</code> to your own IDs, then <code>chown</code> anything created before the change.</dd></div>
+</dl>
+<p>More in <a href="troubleshooting.html">Troubleshooting</a>.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="./"><small>Previous</small><span>Introduction</span></a>
+  <a class="next" href="first-run.html"><small>Next</small><span>First run</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/install.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

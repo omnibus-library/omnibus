@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>PDFs and comics · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="PDFs and comics · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="The PDF and comic (CBZ) readers on the web: turning pages, fit to width or height, highlights and bookmarks in PDFs, and how your place is kept.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html" aria-current="page">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Reading and listening</p>
+<!-- /docs:crumbs -->
+<h1>PDFs and comics</h1>
+<p class="lede">PDFs and comic archives (CBZ) open in page readers of their own, built for fixed pages rather than flowing text. Both keep your place page by page, and the PDF reader also takes highlights, notes and bookmarks.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone</li></ul>
+
+<h2 id="opening">Opening a PDF or a comic</h2>
+<p>On the book's page, press the large read button under the title (<strong>Start reading</strong>, <strong>Continue reading</strong> or <strong>Read again</strong>). Which reader it opens depends on the files the book has: an EPUB comes first, then a comic, then a PDF. So a book that is only a PDF opens in the PDF reader, and a book that is only a CBZ opens in the comic reader.</p>
+<p>For a book with both an EPUB and a PDF, the read button opens a short list, <strong>Choose which file to read</strong>, with both in it. The <strong>Files &amp; Details</strong> tab also has a <strong>Read</strong> button beside each PDF. The fan of covers at the top of the library opens the same reader as the read button.</p>
+<p>To leave either reader, press the <strong>‹</strong> back button at the top left. It takes you back to the page you came from, or to the book's page if you opened the reader from a link.</p>
+
+<h2 id="pdf-reader">The PDF reader</h2>
+<p>The PDF reader shows one page at a time, drawn from the PDF itself, with the text selectable.</p>
+<dl>
+  <div><dt>Turning pages</dt><dd>Press <kbd>←</kbd> or <kbd>→</kbd>, or click the <strong>‹</strong> and <strong>›</strong> buttons either side of the page. To go further, drag the <strong>Page slider</strong> in the footer; the label beside it reads <code>Page 12 of 240</code>.</dd></div>
+  <div><dt>Fit width and Fit height</dt><dd><strong>Fit height</strong>, the default, shows the whole page in the window. <strong>Fit width</strong> makes the page as wide as the window, which suits small print; scroll down to read the rest of the page. The choice lasts until you leave the reader.</dd></div>
+  <div><dt>Highlights and notes</dt><dd>Select text on the page and a row of colours appears, the same as in the ebook reader. Press <strong>Highlights and notes</strong> in the top bar to see them all, and tap a highlight on the page to open that list. <a href="highlights-and-bookmarks.html">Highlights and bookmarks</a> covers both.</dd></div>
+  <div><dt>Bookmarks</dt><dd>Press <strong>Bookmarks</strong>, then <strong>+ Bookmark</strong> to save the page you're on. It's listed as <code>Page 12</code>.</dd></div>
+  <div><dt>Esc</dt><dd>Closes the selection, the note you're writing or the open list. It doesn't leave the reader.</dd></div>
+</dl>
+<p>While the document loads, the reader says <strong>Setting the page</strong>. If it can't open the file, it says <strong>This PDF could not be opened.</strong>, with any detail underneath, and a <strong>Retry</strong> button.</p>
+
+<h2 id="comic-reader">The comic reader</h2>
+<p>The comic reader shows the pages of a CBZ archive one image at a time. It loads the pages either side of the one you're on in advance, so turning is quick.</p>
+<dl>
+  <div><dt>Turning pages</dt><dd><kbd>←</kbd> and <kbd>→</kbd>, the <strong>‹</strong> and <strong>›</strong> buttons, or the <strong>Page slider</strong> in the footer.</dd></div>
+  <div><dt>Fit width and Fit height</dt><dd><strong>Fit height</strong> (the default) shows the whole page; <strong>Fit width</strong> fills the width of the window and lets you scroll down a tall page.</dd></div>
+</dl>
+<p>Comics are images, so there's no text to select: the comic reader has no highlights, bookmarks or text settings. While it opens it says <strong>Taking it off the shelf</strong>; if the archive can't be read, <strong>This comic could not be opened.</strong> with a <strong>Retry</strong> button.</p>
+
+<h2 id="controls">Controls at a glance</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>To</th><th>PDF reader</th><th>Comic reader</th></tr></thead>
+  <tbody>
+    <tr><td>Turn a page</td><td><kbd>←</kbd> <kbd>→</kbd>, <strong>‹</strong> <strong>›</strong></td><td><kbd>←</kbd> <kbd>→</kbd>, <strong>‹</strong> <strong>›</strong></td></tr>
+    <tr><td>Jump far</td><td><strong>Page slider</strong></td><td><strong>Page slider</strong></td></tr>
+    <tr><td>Change the fit</td><td><strong>Fit width</strong>, <strong>Fit height</strong></td><td><strong>Fit width</strong>, <strong>Fit height</strong></td></tr>
+    <tr><td>Highlight, add a note</td><td>Select text</td><td>Not available</td></tr>
+    <tr><td>Bookmark a page</td><td><strong>Bookmarks</strong> › <strong>+ Bookmark</strong></td><td>Not available</td></tr>
+    <tr><td>Leave</td><td><strong>‹</strong> at the top left</td><td><strong>‹</strong> at the top left</td></tr>
+  </tbody>
+</table></div>
+<p>The web readers have no zoom of their own beyond the two fits. Your browser's zoom still works.</p>
+
+<h2 id="progress">Your place and progress</h2>
+<ul>
+  <li>Both readers save the page you're on every time it changes, to your account, so the book reopens at that page on any device.</li>
+  <li>Your progress is the page you're on out of the total, shown in the thin bar along the bottom and on the book's page.</li>
+  <li>Opening an unread PDF or comic marks it <strong>Reading</strong>; reaching the last page marks it <strong>Finished</strong>. You can change it yourself on the book's page, as described in <a href="reading.html#read-status">Reading and finished</a>.</li>
+  <li>Time with the reader open counts towards your <a href="stats-and-goals.html">reading stats</a>.</li>
+</ul>
+
+<h2 id="mixed-formats">A book in more than one format</h2>
+<p>If a book has more than one of EPUB, PDF and CBZ, they share one reading place. Open it in a different format from the one you last used and the reader starts at about the same point, worked out from how far through the book you were.</p>
+<p>A highlight made in the PDF stays with the PDF. The ebook reader lists it but can't jump to it, and the other way round.</p>
+
+<h2 id="other-devices">On other devices</h2>
+<ul>
+  <li><strong>iPhone and iPad.</strong> The app has its own PDF and comic readers, and can download both for reading offline. See <a href="ios.html">iPhone and iPad app</a>.</li>
+  <li><strong>Android.</strong> The app reads EPUB books; PDFs and comics open on the web. See <a href="android.html">Android app</a>.</li>
+  <li><strong>Kobo.</strong> A PDF-only or comic-only book goes to the Kobo as the file itself. Your place syncs as a percentage, and highlights don't sync, because a Kobo can't annotate PDFs or comics. See <a href="kobo.html">Kobo</a>.</li>
+  <li><strong>KOReader.</strong> PDF and CBZ annotations don't sync. See <a href="koreader.html">KOReader</a>.</li>
+</ul>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="reading.html"><small>Previous</small><span>Reading ebooks</span></a>
+  <a class="next" href="highlights-and-bookmarks.html"><small>Next</small><span>Highlights and bookmarks</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/pdfs-and-comics.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

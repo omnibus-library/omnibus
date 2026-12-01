@@ -1,0 +1,98 @@
+{
+  "groups": [
+    {
+      "title": "Getting started",
+      "pages": [
+        { "file": "index.html", "title": "Introduction" },
+        { "file": "install.html", "title": "Install with Docker" },
+        { "file": "first-run.html", "title": "First run" },
+        { "file": "household.html", "title": "Add your household" },
+        { "file": "apps-and-devices.html", "title": "Apps and devices" }
+      ]
+    },
+    {
+      "title": "Your library",
+      "pages": [
+        { "file": "browsing.html", "title": "Browsing the library" },
+        { "file": "search.html", "title": "Search" },
+        { "file": "book-pages.html", "title": "Book pages" },
+        { "file": "authors-series-tags.html", "title": "Authors, series and tags" },
+        { "file": "shelves.html", "title": "Shelves and smart shelves" },
+        { "file": "adding-books.html", "title": "Adding books" },
+        { "file": "physical-books.html", "title": "Physical books" },
+        { "file": "wishlists.html", "title": "Wishlists" },
+        { "file": "book-requests.html", "title": "Book requests" },
+        { "file": "editing-metadata.html", "title": "Editing metadata" },
+        { "file": "merging-and-deleting.html", "title": "Merging and deleting" }
+      ]
+    },
+    {
+      "title": "Reading and listening",
+      "pages": [
+        { "file": "reading.html", "title": "Reading ebooks" },
+        { "file": "pdfs-and-comics.html", "title": "PDFs and comics" },
+        { "file": "highlights-and-bookmarks.html", "title": "Highlights and bookmarks" },
+        { "file": "journal-and-reviews.html", "title": "Journal, ratings and reviews" },
+        { "file": "audiobooks.html", "title": "Listening to audiobooks" },
+        { "file": "ebook-and-audiobook.html", "title": "Ebook and audiobook together" },
+        { "file": "stats-and-goals.html", "title": "Stats and goals" }
+      ]
+    },
+    {
+      "title": "Mobile",
+      "pages": [
+        { "file": "ios.html", "title": "iPhone and iPad app" },
+        { "file": "ios-offline.html", "title": "Downloads and offline" },
+        { "file": "ios-widgets-carplay.html", "title": "Widgets, Siri and CarPlay" },
+        { "file": "android.html", "title": "Android app" },
+        { "file": "mobile-web.html", "title": "In a phone browser" }
+      ]
+    },
+    {
+      "title": "E-readers",
+      "pages": [
+        { "file": "kobo.html", "title": "Kobo" },
+        { "file": "koreader.html", "title": "KOReader" },
+        { "file": "kindle.html", "title": "Send to Kindle" },
+        { "file": "opds.html", "title": "OPDS catalog" }
+      ]
+    },
+    {
+      "title": "AI assistants",
+      "pages": [
+        { "file": "mcp.html", "title": "MCP server" }
+      ]
+    },
+    {
+      "title": "Your account",
+      "pages": [
+        { "file": "settings.html", "title": "Settings" },
+        { "file": "sessions-and-tokens.html", "title": "Sessions and API tokens" }
+      ]
+    },
+    {
+      "title": "Administration",
+      "pages": [
+        { "file": "admin-people.html", "title": "People and permissions" },
+        { "file": "admin-sources.html", "title": "Library sources" },
+        { "file": "admin-maintenance.html", "title": "Maintenance and tasks" },
+        { "file": "admin-metadata.html", "title": "Metadata providers" },
+        { "file": "admin-cleanup.html", "title": "Library cleanup" },
+        { "file": "admin-integrations.html", "title": "Integrations" },
+        { "file": "admin-notifications.html", "title": "Notifications" },
+        { "file": "admin-health.html", "title": "Health, logs and metrics" },
+        { "file": "reverse-proxy.html", "title": "HTTPS and reverse proxies" },
+        { "file": "backups-and-updates.html", "title": "Backups and updates" },
+        { "file": "configuration.html", "title": "Configuration reference" }
+      ]
+    },
+    {
+      "title": "Reference",
+      "pages": [
+        { "file": "rest-api.html", "title": "REST API" },
+        { "file": "formats.html", "title": "Supported formats" },
+        { "file": "troubleshooting.html", "title": "Troubleshooting" }
+      ]
+    }
+  ]
+}

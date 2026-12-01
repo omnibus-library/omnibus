@@ -42,7 +42,7 @@ rather than pressing on with unreliable evidence.
   means rewrite the command, not that the app is broken.
 - **A file input cannot be clicked.** Clicking one opens a native dialog nothing
   can see. Upload with
-  `page.getByTestId("add-books-file-input").setInputFiles("/abs/path.epub")`
+  `page.getByRole("dialog", { name: "Add a book" }).getByLabel("Choose files").setInputFiles("/abs/path.epub")`
   and then read the review form's fields. A file of any size is fine — a
   multi-part audiobook included.
 - **A promise you do not return fails on the *next* command.** A locator that
@@ -158,11 +158,10 @@ Each of these is intended, and each has been mistaken for a defect before:
 - **Re-running a check-in lookup on a book you already filed navigates
   straight to it** on the web, with no message; iOS shows an "Already on your
   shelf" card instead. Both are recognition, not silence.
-- **The book detail page has two layouts, chosen by a per-user setting.** With
-  scroll stops off (the default) it is one continuous page; with them on it
-  snaps section by section, with a dot rail down the side. Only one exists at
-  a time, and which one you see follows your own account page toggle — another
-  agent seeing the other layout is not a disagreement.
+- **The book detail page has one layout: a hero over four tabs** (Overview,
+  Reviews, Highlights & Journal, Files & Details). Settings → Preferences still
+  carries a Scroll stops switch from when it had two, but nothing on the page
+  reads it — flipping it changes nothing, and every agent sees the same tabs.
 - **The stats window pills move one band only.** Week / Month / Year /
   Lifetime govern the "In this window" band; the streak, the goals, the
   heatmap and the open-books list are standing figures and are *meant* to stay
@@ -189,10 +188,6 @@ Each of these is intended, and each has been mistaken for a defect before:
   read-status buttons then land on the backdrop and do nothing, while a control
   in the strip above the overlay still works, which reads as randomly dead
   controls. Close the entry with **✕ Close** before touching anything else.
-- **The dot rail does not tell the two book-detail layouts apart.**
-  `bdmq-dot-0…6` render in both; the container does — `#bdmq-flow` with
-  `.bdmq-flowlab` rules for the continuous layout, `#bdmq-snap` with
-  `.bdmq-sec` screens for the snapped one. Rule 04a already said so.
 - **The shelf name input has two different testids** — `shelf-name-input` on
   the create form, `edit-shelf-name` on the edit form — and the Kobo opt-in is
   a segmented pair of buttons (`edit-shelf-kobo-off` / `-on`) carrying

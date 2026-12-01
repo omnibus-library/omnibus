@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Shelves and smart shelves · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Shelves and smart shelves · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Make hand-picked and smart shelves in Omnibus, write smart shelf rules, add and remove books, share shelves with your household, and sync a shelf to a Kobo or KOReader.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html" aria-current="page">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Your library</p>
+<!-- /docs:crumbs -->
+<h1>Shelves and smart shelves</h1>
+<p class="lede">Shelves are your own lists of books. A hand-picked shelf holds the books you put on it; a smart shelf fills itself from rules, such as every unread fantasy book added this year. Each reader keeps their own, private unless they choose to share one with the household.</p>
+
+<h2 id="kinds">Three kinds of shelf</h2>
+<dl>
+  <div><dt>Hand-picked</dt><dd>You choose every book, and they stay in the order you added them.</dd></div>
+  <div><dt>Smart</dt><dd>You write conditions, and the shelf holds whichever books meet them at the moment you look. Tag a book, finish one, or add a new one to the library, and the shelf follows.</dd></div>
+  <div><dt>Wishlist</dt><dd>Every reader has one already. It fills itself from the books you add to your wishlist, and it can't be renamed, edited or deleted. See <a href="wishlists.html">Wishlists</a>.</dd></div>
+</dl>
+<p>Whether a shelf is hand-picked or smart is fixed when you make it.</p>
+
+<h2 id="where">Where shelves live</h2>
+<ul>
+  <li><strong>The Shelves page</strong>, from <strong>Shelves</strong> in the top bar, lists every shelf you can see, <a href="#shelves-page">grouped by owner</a>.</li>
+  <li><strong>The library page</strong> has a Shelves row above the books. Click a shelf there to show its books in place of the whole library. See <a href="browsing.html#shelf-row">Browsing the library</a>.</li>
+  <li><strong>Each shelf has its own page</strong>, opened from its card on the Shelves page or from the shelf's name on a book's page.</li>
+</ul>
+
+<h2 id="create">Make a shelf</h2>
+<ol class="steps">
+  <li><p>Press <strong>New shelf</strong>, on the Shelves page or in the library's Shelves row.</p></li>
+  <li><p>Type a name in <strong>Shelf name…</strong>. It can be up to 120 characters.</p></li>
+  <li><p>Choose <strong>Smart</strong> or <strong>Hand-picked</strong>. The form starts on Smart.</p></li>
+  <li><p>Choose <strong>Private</strong> or <strong>Public</strong>. The form starts on Private. <a href="#sharing">Sharing</a> explains the difference.</p></li>
+  <li>
+    <p>Fill it:</p>
+    <ul>
+      <li>For a <strong>smart</strong> shelf, write at least one condition (see <a href="#rules">Smart shelf rules</a>). The right of the form previews how many books match, such as <em>12 of 340 match</em>, with some of their covers.</li>
+      <li>For a <strong>hand-picked</strong> shelf, search with <strong>Search by title or author…</strong> and click covers to pick them. You can also leave it empty and add books later.</li>
+    </ul>
+  </li>
+  <li><p>Press <strong>Create</strong> (on a hand-picked shelf it counts your picks, <strong>Create · 5</strong>). From the Shelves page you land on the new shelf's own page.</p></li>
+</ol>
+<p>You can also start a smart shelf from the library's filters with <strong>Save as shelf</strong>; see <a href="browsing.html#save-as-shelf">Save filters as a smart shelf</a>.</p>
+
+<h2 id="rules">Smart shelf rules</h2>
+<p>A smart shelf is a list of conditions. The line above them, <strong>Match</strong> … <strong>of these conditions</strong>, decides how they combine: choose <strong>all</strong> to keep books that meet every condition, or <strong>any</strong> to keep books that meet at least one. A new shelf starts on all.</p>
+<ul>
+  <li>Press <strong>＋ Add condition</strong> for another row, and <strong>×</strong> on a row to remove it.</li>
+  <li>In each row, pick a field, then a comparison, then type or pick the value.</li>
+  <li>A shelf can have up to 50 conditions.</li>
+</ul>
+<div class="table-wrap"><table>
+  <thead><tr><th>Field</th><th>Comparisons</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Tag</strong>, <strong>Genre</strong>, <strong>Author</strong>, <strong>Series</strong></td><td>is, is not, contains, starts with</td><td>A name. Capitals don't matter.</td></tr>
+    <tr><td><strong>Rating</strong></td><td>is, is at least</td><td>Stars, from 0.5 to 5 in halves</td></tr>
+    <tr><td><strong>Reading status</strong></td><td>is</td><td>finished, reading or unread</td></tr>
+    <tr><td><strong>Format</strong></td><td>includes, contains, starts with</td><td>A format, such as <code>epub</code> or <code>m4b</code></td></tr>
+    <tr><td><strong>Year</strong></td><td>is, is at least</td><td>A year of publication, such as <code>2024</code></td></tr>
+    <tr><td><strong>Date added</strong>, <strong>Date updated</strong></td><td>in the last, between, before, after</td><td>A number of days, weeks, months or years; two dates; or one date</td></tr>
+  </tbody>
+</table></div>
+<p>A few things to know:</p>
+<ul>
+  <li><strong>Rating</strong> and <strong>Reading status</strong> use the shelf owner's ratings and statuses. A book its owner never marked counts as unread. On a public shelf, other readers see the books that match <em>the owner's</em> reading, not their own.</li>
+  <li><strong>Genre</strong> only matches genres added in Omnibus, since files never carry them.</li>
+  <li><strong>Date added</strong> is when the book arrived in the library. <strong>Date updated</strong> is when its file or details last changed. <em>Between</em> includes both dates.</li>
+  <li>A smart shelf's page has a <strong>Sort</strong> menu: <strong>Recently read</strong>, <strong>Title</strong>, <strong>Author</strong>, <strong>Series</strong>, <strong>Newest added</strong> and <strong>Recently updated</strong>.</li>
+</ul>
+<p>Some examples:</p>
+<ul>
+  <li>Unread fantasy added this year: <em>Genre is Fantasy</em>, <em>Reading status is unread</em>, <em>Date added in the last 1 years</em>, matching all.</li>
+  <li>Comfort reads: <em>Rating is at least 4.5</em>, <em>Reading status is finished</em>, matching all.</li>
+  <li>Something to listen to: <em>Format includes m4b</em>, <em>Format includes mp3</em>, matching any.</li>
+</ul>
+
+<h2 id="adding-books">Add and remove books</h2>
+<p>Only hand-picked shelves take books by hand; a smart shelf changes only through its rules, and a wishlist through your wishlist. You can add to your own shelves, and an admin can add to anyone's.</p>
+<dl>
+  <div><dt>From a book's page</dt><dd>Press <strong>Add to shelf</strong> (on the Overview tab, or in the <strong>⋯</strong> menu). Click a shelf to put the book on it, and click it again to take it off. See <a href="book-pages.html#shelves">Book pages</a>.</dd></div>
+  <div><dt>From the shelf's page</dt><dd>Press <strong>Add books</strong>, search, click the covers you want (books already on the shelf are marked <strong>On this shelf</strong>), and press the button that counts them, such as <strong>Add 3 books</strong>.</dd></div>
+  <div><dt>From the library page</dt><dd>Select the shelf in the Shelves row, then press <strong>Add books</strong> or the Add books tile at the end of the grid.</dd></div>
+  <div><dt>Many at once</dt><dd>An admin can tick rows in the library's table view and press <strong>Add to shelf</strong> in the bar that appears.</dd></div>
+</dl>
+<p>To take a book off, press the <strong>✕</strong> on its cover on the shelf's page (<strong>Remove from shelf</strong>), or the <strong>✕</strong> beside the shelf's name on the book's page. Removing a book from a shelf never removes it from the library.</p>
+
+<h2 id="shelf-page">A shelf's page</h2>
+<p>At the top: the kind, whether it's private or public, and how many books it holds; the name; <strong>Your shelf</strong> or <strong>Owned by</strong> and the owner; and, on a smart shelf, its conditions (<em>Books matching all of Tag is Cozy …</em>). <strong>Syncs to my devices</strong> shows when the shelf is going to your e-readers.</p>
+<p>Under that are the actions: <strong>Add books</strong> on a hand-picked shelf, <strong>Edit shelf</strong>, and <strong>⋯</strong> with <strong>Sync to my devices</strong> and <strong>Delete shelf</strong>. Then the books, with the same filter bar as the library page; it shares the library's filter, so a filter set on one applies on the other. <strong>← All shelves</strong> goes back to the Shelves page.</p>
+
+<h2 id="edit">Edit a shelf</h2>
+<ol class="steps">
+  <li><p>On the shelf's page, press <strong>Edit shelf</strong>. (On the library page, with the shelf selected, the pencil beside the count does the same.)</p></li>
+  <li><p>Change the name, <strong>Private</strong> or <strong>Public</strong>, <strong>Sync to my devices</strong> (<strong>Off</strong> or <strong>On</strong>), and, on a smart shelf, its conditions. The preview updates as you go.</p></li>
+  <li><p>Press <strong>Save</strong>.</p></li>
+</ol>
+<p>A shelf's kind can't be changed. Edit shelf doesn't change which books are on a hand-picked shelf; use <a href="#adding-books">Add books and ✕</a> for that.</p>
+
+<h2 id="delete">Delete a shelf</h2>
+<ol class="steps">
+  <li><p>On the shelf's page, press <strong>⋯</strong> and choose <strong>Delete shelf</strong>.</p></li>
+  <li><p>Omnibus asks <strong>Delete shelf?</strong> and reminds you that its books stay in your library. Press <strong>Delete</strong>.</p></li>
+</ol>
+<p>The shelf, its conditions and its list of books are gone for good; the books themselves are untouched. A wishlist can't be deleted.</p>
+
+<h2 id="sharing">Private and public</h2>
+<dl>
+  <div><dt>Private</dt><dd>Only you, and the server's admins, can see it.</dd></div>
+  <div><dt>Public</dt><dd>Everyone with an account can see it and open it: on the Shelves page under your name, in their library's Shelves row once it has books in it, and, for a hand-picked shelf, in the library's Shelf filter. They can't change it.</dd></div>
+</dl>
+<p>Someone else's shelf opens read-only, with a note such as <em>You can't edit this shelf — it belongs to Sam.</em> Only a shelf's owner or an admin can rename it, change its books or rules, or delete it. Admins see every reader's shelves, private ones included, and the Shelves page says so when it's showing them. Wishlists are always public.</p>
+
+<h3 id="shelves-page">The Shelves page</h3>
+<p>The Shelves page groups shelves by owner: <strong>Your shelves</strong> first, then each other reader's. The line under the heading counts them. To narrow it:</p>
+<ul>
+  <li>Type in <strong>Filter by shelf or owner…</strong>.</li>
+  <li>Pick a <strong>Kind</strong>: <strong>All</strong>, <strong>Smart</strong>, <strong>Hand-picked</strong> or <strong>Wishlists</strong>.</li>
+  <li>Pick an <strong>Owner</strong>: <strong>Everyone</strong>, <strong>You</strong>, or another reader (shown once someone else has a shelf you can see).</li>
+  <li><strong>Sort</strong> by <strong>A–Z</strong> or <strong>Most books</strong>. The sort is remembered in this browser.</li>
+</ul>
+
+<h2 id="devices">Sync to my devices</h2>
+<p>Kobo and KOReader don't receive your whole library, only the books on shelves set to sync. To send a shelf:</p>
+<ol class="steps">
+  <li><p>On the shelf's page, press <strong>⋯</strong> and choose <strong>Sync to my devices</strong>, or turn it <strong>On</strong> in <strong>Edit shelf</strong>.</p></li>
+  <li><p>Sync your Kobo, or KOReader, as usual. The shelf's books arrive.</p></li>
+</ol>
+<p>It's off for every shelf until you turn it on, and it sends the books to the shelf owner's devices. Turning it off stops the shelf's books syncing. A smart shelf is a good fit, since its books come and go on their own. Setting up the devices is covered in <a href="kobo.html">Kobo</a> and <a href="koreader.html">KOReader</a>.</p>
+
+<h2 id="mobile">On iPhone and Android</h2>
+<p>Both apps can show your shelves and open them; on a phone, a shelf opens on a screen of its own rather than filtering the library. See <a href="ios.html">iPhone and iPad app</a> and <a href="android.html">Android app</a>.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="authors-series-tags.html"><small>Previous</small><span>Authors, series and tags</span></a>
+  <a class="next" href="adding-books.html"><small>Next</small><span>Adding books</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/shelves.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

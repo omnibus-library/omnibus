@@ -67,11 +67,12 @@ the raw text you are reading here would not be the text you should type. Wrap
 the hidden words in two pipes either side, as the hint under the composer
 shows.
 
-**iOS renders inline syntax only.** Bold, italic, inline code, strikethrough,
-links and line breaks come out formatted there; headings, quotes, lists,
-checkboxes and spoilers stay on screen as the literal characters you typed.
-That is current behaviour on that surface, not a defect — do not report it.
-Everything below is a **web** criterion.
+**iOS renders all but three.** Bold, italic, inline code, strikethrough,
+links, line breaks, headings, quotes, bulleted and numbered lists and
+spoilers (hidden until tapped) come out formatted there; task-list
+checkboxes, images and tables come out as text. Those three are current
+behaviour on that surface, not a defect — do not report them. Everything
+below is a **web** criterion.
 
 Two worth deliberately trying on web, because each has been wrong before:
 
@@ -114,7 +115,8 @@ delete from a loss.
 - **On web**, a spoiler renders as literal `||` pipes, or reveals its text
   before it is activated.
 - **On web**, a checkbox is clickable, or a heading renders at body size.
-  (On iOS both are expected to be literal text — see above.)
+  (On iOS a checkbox is expected to be literal text — see above — but a
+  heading is not.)
 - Text is truncated, reordered, or has characters mangled.
 - An image uploads but does not display, displays on another entry, or keeps the
   `Add a caption` placeholder as its caption after you replaced it.
@@ -131,9 +133,10 @@ delete from a loss.
   line your caret is on. Seeing them while writing is correct, and only the
   **saved** entry is judged on rendering. Use the **Preview** tab if you want to
   see it rendered before publishing.
-- On iOS an entry may briefly show its markdown source before the server
-  returns the rendered version. That is deliberate — the client will not guess
-  at rendering it locally. Only a source view that **persists** is a finding.
+- iOS renders an entry from its markdown on the device rather than waiting
+  for the server's render, so a saved entry — even one queued offline — should
+  come out formatted at once. Markup left visible, beyond the three
+  exceptions above, is a finding.
 - Apostrophes and quotation marks are a rich source of real bugs. Include some
   on purpose and read the result carefully.
 - Long entries and entries with several images are worth trying occasionally;

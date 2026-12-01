@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Troubleshooting · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Troubleshooting · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Fixes for common Omnibus problems: signing in, empty libraries, scans, uploads behind a proxy, Kobo and KOReader sync, Send to Kindle, file ownership and logs.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html" aria-current="page">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Reference</p>
+<!-- /docs:crumbs -->
+<h1>Troubleshooting</h1>
+<p class="lede">Fixes for the problems people run into most, grouped by where they show up. Each entry says what you see, why it happens and what to change, with a link to the page that covers the topic in full.</p>
+
+<p>Most fixes involve your compose file. After changing it, apply the change with <code>docker compose up -d</code>. If nothing here matches, <a href="#logs">check the logs</a>, then ask for help.</p>
+
+<h2 id="signing-in">Signing in</h2>
+<dl>
+  <div><dt>Signing in seems to do nothing, and you land back on the sign-in page</dt><dd>The browser is dropping the session cookie because Omnibus marks it for HTTPS only and you're on plain <code>http://</code> at an address other than <code>localhost</code>. Set <code>OMNIBUS_SECURE_COOKIES: "0"</code> while you use plain http, and set it back to <code>1</code> (or remove it) once Omnibus is behind HTTPS. See <a href="reverse-proxy.html">HTTPS and reverse proxies</a>.</dd></div>
+  <div><dt>You can sign in, but saving anything fails with a 403 or "origin mismatch"</dt><dd>Omnibus checks that each change comes from the address it's being served at. A reverse proxy that rewrites the <code>Host</code> header breaks that check. Set <code>OMNIBUS_PUBLIC_ORIGIN</code> to the exact address in your browser's address bar, scheme and port included, such as <code>https://books.example.com</code>. List several addresses separated by commas. See <a href="install.html#what-to-edit">What to edit</a>.</dd></div>
+  <div><dt>"Wrong username or password."</dt><dd>Usernames aren't case-sensitive; passwords are. If you've forgotten your password, an admin can set a new one with <strong>Edit</strong> on your row in <strong>Administration › People</strong>, under <strong>Reset password</strong>. There's no email reset.</dd></div>
+  <div><dt>"Too many attempts. Wait a minute and try again."</dt><dd>Either too many sign-in attempts came from your address in a short time, or the account is locked: five wrong passwords in a row lock it for 15 minutes. Wait, or ask an admin to choose <strong>Unlock</strong> on your row in <strong>Administration › People</strong>.</dd></div>
+  <div><dt>"Registration is closed"</dt><dd>Registration closes as soon as the first account exists. An admin can create your account, or turn on <strong>Allow new users to register</strong> for a while. See <a href="household.html#making-accounts">Making accounts</a>.</dd></div>
+  <div><dt>Nobody can get into Administration</dt><dd>Omnibus won't let the last admin be removed or lose their admin rights, so this usually means the admin's password is forgotten. Make another account an admin with <code>OMNIBUS_INITIAL_ADMIN</code>, then reset the password from it. <a href="first-run.html#lost-admin-access">If you lose admin access</a> has the steps.</dd></div>
+</dl>
+
+<h2 id="reaching-the-server">Reaching the server</h2>
+<dl>
+  <div><dt>The page won't load</dt><dd>The host port is taken by something else, or you opened the container's port rather than the host's (the left side of <code>ports</code> in your compose file). Run <code>docker compose ps</code> to check the container is running, and <code>docker compose logs omnibus</code> to see why it stopped if it isn't.</dd></div>
+  <div><dt>It works on the server but not from a phone or another computer</dt><dd><code>localhost</code> only means the machine you're on. From another device, use the server's address on your network, such as <code>http://192.168.1.10:3000</code>, and add it to <code>OMNIBUS_PUBLIC_ORIGIN</code>. Over plain http, <code>OMNIBUS_SECURE_COOKIES</code> must be <code>0</code>, as above.</dd></div>
+  <div><dt>The Android app can't connect</dt><dd>Android only lets the app reach a server over HTTPS, so an address starting with <code>http://</code> fails. Put Omnibus behind HTTPS (see <a href="reverse-proxy.html">HTTPS and reverse proxies</a>) and connect with the <code>https://</code> address. Until then, use the web app in the phone's browser.</dd></div>
+</dl>
+
+<h2 id="library-and-scanning">Library and scanning</h2>
+<dl>
+  <div><dt>The library is empty</dt><dd>Open <strong>Administration › Sources</strong>. If a path says <strong>Couldn't read this folder</strong>, the folder isn't mounted at that path inside the container, or the <code>PUID</code> user can't read it. Check the left-hand side of the volume in your compose file and the folder's permissions. If the counts look right, the first scan may still be running: watch <strong>Administration › Maintenance</strong>. See <a href="first-run.html#the-first-scan">The first scan</a>.</dd></div>
+  <div><dt>The library page says "Configure your ebook library path in Administration › Sources."</dt><dd>No ebook folder is set. Set one under <strong>Administration › Sources</strong>, or set <code>EBOOK_LIBRARY_PATH</code> and <code>AUDIOBOOK_LIBRARY_PATH</code> in your compose file.</dd></div>
+  <div><dt>Library paths you saved keep changing back</dt><dd>While <code>EBOOK_LIBRARY_PATH</code> and <code>AUDIOBOOK_LIBRARY_PATH</code> are set in your compose file, they overwrite the saved paths on every start. Change them there, or remove both to manage the paths in the app.</dd></div>
+  <div><dt>New books don't appear</dt><dd>Omnibus doesn't watch the folders. It scans on start (if the last scan was over an hour ago), when the paths are saved, on the schedule under <strong>Administration › Sources</strong>, and when an admin chooses <strong>Scan library</strong> under <strong>Administration › Maintenance</strong>. If a scan doesn't pick a book up, check that its format is supported and that it isn't behind a symbolic link or inside a folder whose name starts with a dot. See <a href="formats.html#skipped">What Omnibus skips</a>.</dd></div>
+  <div><dt>"… books lost their files in this scan — check that your library path is mounted."</dt><dd>A scan found many books missing at once, which usually means a network share or drive wasn't mounted. Mount it and scan again; the books keep everything they had. If a scan would have marked more than a fifth of the library missing, Omnibus refuses it and leaves the books as they were.</dd></div>
+  <div><dt>The same book appears twice</dt><dd>The two files have differently spelled titles or authors, or they're two editions in the same format. An account with <strong>Edit metadata</strong> can merge them. See <a href="merging-and-deleting.html">Merging and deleting</a>.</dd></div>
+  <div><dt>Audiobooks, or another format, don't show in the library</dt><dd>Check that the audiobook folder is set under <strong>Administration › Sources</strong>. Then check <strong>Hidden formats</strong> under <strong>Settings › Preferences</strong>: a hidden format is left out of your <strong>All Books</strong> view, for you only.</dd></div>
+  <div><dt>A cover is missing or wrong</dt><dd><a href="formats.html#covers">Covers</a> explains where Omnibus looks. You can set a cover in the app without touching the file; see <a href="editing-metadata.html">Editing metadata</a>.</dd></div>
+</dl>
+
+<h2 id="reading-and-listening">Reading and listening</h2>
+<dl>
+  <div><dt>An audiobook won't play</dt><dd>Check <code>docker compose logs omnibus</code> for errors when you press play, and that the file plays in another player. Omnibus plays M4B, M4A and MP3; see <a href="audiobooks.html">Listening to audiobooks</a>. Outside the Docker image, the server needs <code>ffmpeg</code> on its path or in <code>OMNIBUS_FFMPEG_PATH</code>.</dd></div>
+  <div><dt>A large PDF has no cover, page count or search</dt><dd>PDFs over 512 MB are listed by file name only, and those over 128 MB aren't searchable inside. See <a href="formats.html#skipped">What Omnibus skips</a> for the settings that raise both limits.</dd></div>
+  <div><dt>Your place didn't carry over to another device</dt><dd>Phones and the web app save your place as you go; a Kobo only exchanges it when it syncs, and KOReader when a book opens or closes. Kindle and OPDS apps never send it. See <a href="apps-and-devices.html#keeping-your-place">How your place moves between them</a>.</dd></div>
+</dl>
+
+<h2 id="uploads">Uploads</h2>
+<dl>
+  <div><dt>There's no <strong>Upload book files</strong> in the <strong>Add</strong> menu</dt><dd>Your account doesn't have the <strong>Upload books</strong> permission. Ask an admin; see <a href="household.html#permissions">Roles and permissions</a>.</dd></div>
+  <div><dt>Big uploads fail behind a reverse proxy</dt><dd>The proxy is refusing large request bodies or timing out the transfer; nginx answers 413 for anything over 1 MB by default. In nginx, set <code>client_max_body_size 0</code> and raise <code>proxy_read_timeout</code>. In Traefik, raise the entrypoint's <code>transport.respondingTimeouts.readTimeout</code>. Caddy's defaults already allow it. Omnibus itself sets no size limit unless <code>OMNIBUS_MAX_UPLOAD_BYTES</code> is set. Uploads are staged in the server's temporary folder first, so it needs room for the largest one. See <a href="reverse-proxy.html">HTTPS and reverse proxies</a>.</dd></div>
+  <div><dt>Uploads fail, but reading works</dt><dd>Uploading writes the new file into your library folder. A library mounted read-only (<code>:ro</code>), or one the <code>PUID</code> user can't write to, can be read but not uploaded to.</dd></div>
+</dl>
+
+<h2 id="kobo">Kobo</h2>
+<dl>
+  <div><dt>The Kobo syncs, but no books arrive</dt><dd>Only shelves marked <strong>Sync to my devices</strong> go to your devices. Turn it on for at least one shelf, then choose <strong>Sync now</strong> on the Kobo. See <a href="shelves.html">Shelves and smart shelves</a>.</dd></div>
+  <div><dt>The Kobo can't reach Omnibus</dt><dd>The address in <code>api_endpoint</code> has to work from the Kobo's own Wi-Fi, so it can't be <code>localhost</code>. Copy the whole <strong>Wireless sync endpoint</strong> from <strong>Settings › Devices</strong> into <code>.kobo/Kobo/Kobo eReader.conf</code>, under <code>[OneStoreServices]</code>.</dd></div>
+  <div><dt>Books show on the Kobo but won't download</dt><dd>A Kobo leaves the port out of its requests, so Omnibus takes the port for download links from <code>OMNIBUS_PUBLIC_ORIGIN</code>. If the server isn't on port 80 or 443, list its address with the port there, such as <code>http://192.168.1.10:3000</code>.</dd></div>
+  <div><dt>Books arrive as plain EPUB rather than KEPUB</dt><dd>kepubify is missing or the conversion failed. The Docker image includes it; outside Docker, install it or set <code>OMNIBUS_KEPUBIFY_PATH</code>. The plain EPUB still reads fine, a little more slowly.</dd></div>
+  <div><dt>Highlights made in Omnibus don't appear on the Kobo</dt><dd>They're delivered once the Kobo has downloaded the book. Choose <strong>Sync now</strong> again after the book arrives. Highlights don't sync for PDFs and comics.</dd></div>
+</dl>
+<p>More in <a href="kobo.html">Kobo</a>.</p>
+
+<h2 id="koreader">KOReader</h2>
+<dl>
+  <div><dt>There's no Omnibus entry under <strong>Tools</strong></dt><dd>The <code>omnibus.koplugin</code> folder has to sit directly in KOReader's <code>plugins</code> folder (on a Kobo, <code>.adds/koreader/plugins</code>), and KOReader has to be restarted after you copy it.</dd></div>
+  <div><dt><strong>Settings › Devices</strong> shows "Last sync failed"</dt><dd>Choose <strong>Redownload plugin</strong> on that KOReader's row, replace the old plugin on the device with the new one, and sync again.</dd></div>
+  <div><dt>The sync says downloads were refused</dt><dd>Your account needs the <strong>Download</strong> permission to put books on a KOReader.</dd></div>
+  <div><dt>The device says it was removed</dt><dd>The KOReader was removed under <strong>Settings › Devices</strong>, which cancels its token. Add it again and download a new plugin.</dd></div>
+  <div><dt>Progress sync without the plugin doesn't find a book</dt><dd>KOReader matches books by a fingerprint of the file, so only EPUBs downloaded from Omnibus match. Books you copied over yourself, PDFs and comics don't. In KOReader, use <strong>Login</strong> rather than <strong>Register</strong>, with the password shown in Omnibus.</dd></div>
+</dl>
+<p>More in <a href="koreader.html">KOReader</a>.</p>
+
+<h2 id="kindle-and-ai">Send to Kindle and AI assistants</h2>
+<dl>
+  <div><dt>"email delivery is not configured on this server"</dt><dd>An admin needs to set up SMTP under <strong>Administration › Integrations</strong>. See <a href="admin-integrations.html">Integrations</a>.</dd></div>
+  <div><dt>Send to Kindle says the file is too large</dt><dd>Email delivery is limited to 50 MB. Download the book and upload it on Amazon's Send to Kindle page instead, which takes files up to 200 MB.</dd></div>
+  <div><dt>Omnibus says it sent the book, but it never reaches the Kindle</dt><dd>Amazon only accepts documents from addresses on your approved list. Add the server's sending address in your Amazon account's personal document settings. See <a href="kindle.html">Send to Kindle</a>.</dd></div>
+  <div><dt>Your AI assistant gets a 404 from <code>/mcp</code></dt><dd>The hosted MCP endpoint is off. An admin turns on <strong>Hosted MCP endpoint</strong> under <strong>Administration › Integrations</strong>. See <a href="mcp.html">MCP server</a>.</dd></div>
+</dl>
+
+<h2 id="files-and-permissions">Files and permissions</h2>
+<dl>
+  <div><dt>Files in <code>config</code> or <code>cache</code> are owned by root</dt><dd>Set <code>PUID</code> and <code>PGID</code> to your own user and group (<code>id -u</code> and <code>id -g</code>), restart, then <code>chown</code> anything created before the change.</dd></div>
+  <div><dt>Omnibus can't read a library folder</dt><dd>Omnibus reads the libraries as the <code>PUID</code> user. Give that user read access to the folders and everything in them, and write access too if you want uploads.</dd></div>
+</dl>
+
+<h2 id="logs">Where the logs are</h2>
+<ul>
+  <li><strong><code>docker compose logs omnibus</code></strong> shows the server's output, including errors at start-up. Add <code>-f</code> to follow it.</li>
+  <li><strong>Administration › Logs</strong> lets an admin browse the stored logs in the app, newest first, filtered by level, module and time.</li>
+  <li><strong>Administration › Health</strong> shows the last errors since the server started, the scan and task queue, and storage use.</li>
+  <li>The log files themselves are written daily as <code>omnibus.log.YYYY-MM-DD</code>, under <code>/cache/data/logs</code> in the Docker image, which is <code>cache/data/logs</code> beside your compose file. Set <code>RUST_LOG</code> to <code>debug</code> for more detail.</li>
+</ul>
+<p>See <a href="admin-health.html">Health, logs and metrics</a>.</p>
+
+<h2 id="still-stuck">Still stuck?</h2>
+<p>Ask on <a href="https://discord.gg/hb6Q3hWuq">Discord</a> or open an issue on <a href="https://github.com/omnibus-library/omnibus/issues">GitHub</a>. Say which version you're running (it's at the foot of the sign-in page and in the menu under your avatar), what you did, what you expected, and what the logs say around that time.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="formats.html"><small>Previous</small><span>Supported formats</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/troubleshooting.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

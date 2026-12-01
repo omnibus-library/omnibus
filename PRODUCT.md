@@ -19,7 +19,7 @@ Omnibus indexes the ebooks and audiobooks already on the owner's disk and gives 
 ## Positioning
 
 - **One book, every format.** An ebook and its audiobook are one record. Read forty pages, listen for an hour, and the position carries across: through the reader's own sync points first, then matching chapters, and by percentage when neither exists. Linking formats is opt-in.
-- **Your files, untouched.** The scanner only reads the library folders. Metadata edits are saved in the database and applied when a book is exported or sent out.
+- **Your files, untouched.** Omnibus never rewrites a book file; a scan only adds a cover image beside a book that has none. Metadata edits are saved in the database and written into the EPUB copies Omnibus hands out (downloads, OPDS, and books synced to a Kobo or KOReader); PDFs, and books sent with Send to Kindle, go out as the original file.
 - **Reach to every device.** A native iOS app, Kobo sync that serves KEPUB, KOReader progress sync, Send to Kindle over the owner's SMTP, and an Android app.
 - **Talk to your library.** A built-in MCP server lets the owner's own AI agent search, curate, merge and repair the library. It is off until an admin enables it.
 
@@ -33,7 +33,7 @@ Omnibus indexes the ebooks and audiobooks already on the owner's disk and gives 
 
 ## Capabilities and Constraints
 
-- Multi-user with per-account progress, shelves (including smart shelves), highlights, bookmarks, journal entries, reviews, reading goals and stats; household readers can opt in to share stats.
+- Multi-user with per-account progress, shelves (including smart shelves), highlights, bookmarks, journal entries, reviews, reading goals and stats; household readers share their stats with each other by default and can opt out.
 - Admin surfaces: library sources, maintenance, metadata providers, cleanup, people, integrations, health and logs.
 - Metadata is looked up from external providers, with every change previewed, applied and reversible.
 - Content state can be written offline and synced later; configuration and commands never queue offline.

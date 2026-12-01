@@ -114,6 +114,7 @@ entry with an empty result list.
   page says "No results for …". Step 6's criterion is about the page.
 - **On iOS**, search is its own tab, results render live under the field with
   no Enter and no results page, an overflowing section carries an `All N ›`
-  link rather than a count you can page through, and there is **no Genres
-  section at all** (#2515). Sort, view, the "On this page" rail and the
+  link rather than a count you can page through, and genres have both a
+  results section and a **Genres** tile among the browse tiles (#2515 is
+  fixed). Sort, view, the "On this page" rail and the
   keyboard steps have no iOS surface — mark them `uncertain`, not failed.

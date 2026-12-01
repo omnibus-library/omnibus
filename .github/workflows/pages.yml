@@ -33,6 +33,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The docs pages' chrome is stamped in, not built: refuse to publish a
+      # page whose chrome is stale or whose links point nowhere.
+      - name: Check docs pages
+        run: python3 scripts/site_docs.py check
+
       # No build step: site/src/ is what gets served. `.nojekyll` keeps Pages
       # from running Jekyll over it (which would drop any _-prefixed path).
       - name: Publish site/src to gh-pages

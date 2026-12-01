@@ -4,14 +4,12 @@
 |---|---|
 | **Runs** | on its own |
 | **Owner-only** | no; shelves are per-user |
-| **Surfaces** | web (create, select, edit, fill), iOS (create, fill, edit, delete) |
+| **Surfaces** | web (create, select, edit, fill, delete), iOS (create, fill, edit, delete) |
 | **Actions** | `shelf.create`, `shelf.select`, `shelf.edit`, `shelf.delete`, `shelf.add`, `shelf.remove` |
 
 Make a shelf and confirm it exists, is yours, and behaves when selected. Then
-change it, and — on iOS, for a shelf you made in this flow — take it away
-again. **The web has no shelf delete**: a web-made shelf stays on the rail
-until an iOS reader removes it, so choose its name as something you would be
-content to leave behind.
+change it, and — for a shelf you made in this flow — take it away again: on
+the web from the shelf's own page, on iOS from its card.
 
 ## ⚠️ Read this before you start
 
@@ -22,12 +20,13 @@ an "On this shelf · N" counter, and a Create button that becomes `Create · N`.
 Fill it there if you make a hand-picked shelf. Membership can then change from
 four places:
 
-- **A book's own page.** Its **More** stop shows every shelf holding the book as
-  a tile (a Smart shelf whose rule matches it too, marked Smart) and ends in an
-  **Add to shelf** tile that opens a picker of your hand-picked shelves, one
-  checkbox tile each: ticking a shelf adds the book, unticking it takes the
-  book off. The smart shelves already holding it sit apart under **Automatic**,
-  read-only.
+- **A book's own page.** Its **Overview** tab's **Shelves** row shows every
+  shelf of yours holding the book as a chip (a Smart shelf whose rule matches
+  it too), each linking to the shelf's page, with a × (**Take off …**) on a
+  hand-picked one, and ends in an **Add to shelf** chip that opens a picker of
+  your hand-picked shelves, one checkbox tile each: ticking a shelf adds the
+  book, unticking it takes the book off. The smart shelves already holding it
+  sit apart under **Automatic**, read-only.
 - **The landing table's bulk bar.** Tick rows and the bar offers **Add to
   shelf**, which puts every ticked row on the shelf you pick. It is admin-only,
   because the bar is.
@@ -61,6 +60,10 @@ shelf there, so here is exactly where it lives:
   choosing **Remove from shelf**. There is no visible remove button; the
   context menu is the whole control, and it appears only on hand-picked
   shelves — a Smart shelf's tiles do not offer it, correctly.
+- **Edit** or **delete** the shelf itself by **long-pressing its card** (on the
+  Shelves grid or the Library rail): the menu offers **Edit shelf** and
+  **Delete shelf**. The shelf screen's navigation bar also carries a pencil,
+  **Edit this shelf**, beside the `+`.
 
 ## Steps
 
@@ -117,39 +120,43 @@ control as missing when you are on iOS.
 9. Reload and confirm the shelf is still there. **(iOS)** Pull to refresh —
    both the Shelves grid and a shelf's own screen support it.
 10. **(iOS)** On the shelf's own screen, add two or three books with the `+`
-    (or **Add the first book**), and confirm they appear. Then long-press one,
+    (or the empty shelf's **Add books**), and confirm they appear. Then long-press one,
     choose **Remove from shelf**, and confirm it leaves the shelf but **not**
-    the library. **(web, hand-picked shelves only)** Open a book's page, go to
-    its **More** section, click **Add to shelf**, and tick the shelf; confirm
-    the book now shows the shelf as a tile and appears when you select the
-    shelf in the rail. Untick it and confirm it leaves the shelf but **not**
-    the library.
-11. **(web) Edit it.** Open **Edit shelf** (the pencil beside the facets) and
-    change **one** thing — the name, or the visibility, or on a Smart shelf
-    the rule. **iOS has no Edit shelf control** — a shelf's name and
-    visibility are fixed at creation there; journal `shelf.edit` as
-    `uncertain` saying so, and do not hunt. Save, and confirm the change on
+    the library. **(web, hand-picked shelves only)** Open a book's page, and on
+    its **Overview** tab click the **Add to shelf** chip in the Shelves row,
+    and tick the shelf; confirm the Shelves row now carries the shelf and the
+    book appears when you select the shelf in the rail. Untick it (or use the
+    chip's ×) and confirm it leaves the shelf but **not** the library.
+11. **Edit it.** **(web)** Open **Edit shelf** (the pencil beside the
+    facets, or the button on the shelf's own page). **(iOS)** Long-press the
+    card and choose **Edit shelf**, or tap the pencil on the shelf screen; the
+    sheet carries name, description, visibility and a Smart shelf's
+    conditions. Change **one** thing — the name, or the visibility, or on a
+    Smart shelf the rule. Save, and confirm the change on
     the rail or card and after a reload. On the web the form also carries a
     **Sync to my devices** Off/On toggle: read it and **leave it Off** — only a
-    Kobo agent's Kobo flows turn it on. The wishlist shelf has no Edit control
-    at all on the web, which is how it declines the opt-in; confirm that
-    once. Journal `shelf.edit` with before and after. The audit verifies a shelf by name, so a rename must carry both:
+    Kobo agent's Kobo flows turn it on. The wishlist shelf has no Edit pencil
+    on the landing, and on its own page Edit shelf and ⋯ are greyed out,
+    which is how it declines the opt-in; confirm that once. Journal `shelf.edit` with before and after. The audit verifies a shelf by name, so a rename must carry both:
     `old_name` for the name it had and `name` for the name it has now — the
     audit then stops looking for the old one and looks for the new one. A
     visibility or rule edit carries the unchanged `name`; the audit does not
     check visibility or rules, only that the shelf is there.
-12. **(iOS only) Delete it — only a shelf you created in this flow.** The
-    delete control is **Delete shelf** in the Shelves grid card's long-press
-    menu, and it runs on the single tap with no confirmation — journal that
-    as an observation. The card must go from the grid; pull to refresh and
-    confirm it stays gone. Then confirm every book that was on it is **still
-    in the library** — a shelf delete removes the shelf, never a book. Journal
-    `shelf.delete` with the name; the audit pops the matching `shelf.create`
-    and expects nothing. Never delete a shelf you did not create this flow,
-    and never the wishlist. **On the web this step does not exist**: Edit
-    shelf offers name, visibility, rules and the Kobo opt-in and nothing
-    else. Do not hunt for a delete; journal that the shelf remains, and end
-    the flow on the other criteria.
+12. **Delete it — only a shelf you created in this flow.** **(web)** Open the
+    shelf's own page (the rail's **All shelves →**, then its card), open its
+    **⋯** menu (More shelf actions) and choose **Delete shelf** — not **Sync
+    to my devices** above it, which stays Off. A **Delete shelf?** dialog
+    names the shelf and says its books stay; **Delete** removes it and returns
+    you to the shelves index. **(iOS)** Long-press the card on the Shelves
+    grid and choose **Delete shelf**; a confirmation names the shelf and says
+    its books stay, and its **Delete shelf** removes it. The shelf must go —
+    from the index and the rail on the web, from the grid on iOS — and stay
+    gone after a reload or a pull to refresh. Then confirm every book that
+    was on it is **still in the library** — a shelf delete removes the shelf,
+    never a book. Journal `shelf.delete` with the name; the audit pops the
+    matching `shelf.create` and expects nothing. Never delete a shelf you did
+    not create this flow, and never the wishlist (its ⋯ is greyed out on the
+    web, and its card has no menu on iOS).
 
 ## Journal
 
@@ -176,7 +183,7 @@ those, the create, the edit, and the delete are what the audit reconciles.
 - Added books appear and a removed book leaves the shelf but stays in the
   library — on iOS from the shelf screen, on the web from the book's page.
 - A Smart shelf holds exactly the books its rule previewed.
-- An edit sticks, and on iOS a delete removes the shelf and nothing else.
+- An edit sticks, and a delete removes the shelf and nothing else.
 
 ## Fail
 
@@ -192,7 +199,7 @@ those, the create, the edit, and the delete are what the audit reconciles.
   line — the web rail did in the last run; iOS cards carry none, so nothing
   there says whose shelf is whose.)
 - Removing a book from a shelf deletes the book. High severity.
-- Deleting a shelf (iOS) deletes a book. High severity.
+- Deleting a shelf deletes a book. High severity.
 - A Smart shelf's preview and its contents disagree.
 
 ## Sharp edges
@@ -214,8 +221,10 @@ though it disagreed with the documentation; it is one control in two states.
 
 ## What the New-shelf form carries that this document did not mention
 
-A **description** field, on both surfaces. It round-trips and renders under the
-meta line on the shelf's own screen. On iOS the grid *card* omits "Manual"
+A **description** field, on iOS only — the create and edit sheets carry it;
+the web's create and edit forms have none. It round-trips and renders under
+the meta line on the iOS shelf screen, and under the owner line on the web
+shelf page. On iOS the grid *card* omits "Manual"
 entirely — a hand-picked shelf reads "2 books · Public" where a smart one reads
 "3 books · Smart · Public" — so on a card, manual is confirmed by absence the
 same way private is.

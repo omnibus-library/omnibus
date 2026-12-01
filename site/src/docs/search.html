@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Search · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Search · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Search books, authors, series, tags, genres and settings in Omnibus with ⌘K or Ctrl K, narrow a search with author:, series:, tag: and genre:, and use the full results page.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html" aria-current="page">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Your library</p>
+<!-- /docs:crumbs -->
+<h1>Search</h1>
+<p class="lede">Search finds books, authors, series, tags and genres anywhere in the library, and takes you to a setting by name. It opens from any page with <kbd>⌘</kbd> <kbd>K</kbd>, or <kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux.</p>
+
+<h2 id="open">Open search</h2>
+<ul>
+  <li>Click <strong>Search</strong> in the top bar, or press <kbd>⌘</kbd> <kbd>K</kbd> / <kbd>Ctrl</kbd> <kbd>K</kbd> anywhere in Omnibus.</li>
+  <li>Start typing. Results appear under the box as you type, grouped by kind, with up to five in each group and a count of results across all of them.</li>
+  <li>Close it with <kbd>Esc</kbd>, the same shortcut again, or a click outside the box.</li>
+</ul>
+
+<h3 id="keyboard">From the keyboard</h3>
+<dl>
+  <div><dt><kbd>↓</kbd> <kbd>↑</kbd></dt><dd>Move through the results. The first press starts at the top (or, going up, at the bottom).</dd></div>
+  <div><dt><kbd>Enter</kbd></dt><dd>Open the highlighted result. With nothing highlighted, open the <a href="#results-page">full results page</a> for what you typed.</dd></div>
+  <div><dt><kbd>Esc</kbd></dt><dd>Close search.</dd></div>
+</dl>
+
+<h2 id="what-it-finds">What it finds</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Group</th><th>Matches</th><th>Opens</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Books</strong></td><td>Words in the title, the authors or the series</td><td>The <a href="book-pages.html">book's page</a></td></tr>
+    <tr><td><strong>Authors</strong></td><td>The author's name</td><td>The author's page</td></tr>
+    <tr><td><strong>Series</strong></td><td>The series name</td><td>The series page</td></tr>
+    <tr><td><strong>Tags</strong></td><td>The tag's name</td><td>Every book with that tag</td></tr>
+    <tr><td><strong>Genres</strong></td><td>The genre's name</td><td>Every book in that genre</td></tr>
+    <tr><td><strong>Settings</strong></td><td>A setting's name, or a word for it (try <em>dark mode</em>, <em>kobo</em> or <em>password</em>)</td><td>The section of Settings it lives in</td></tr>
+  </tbody>
+</table></div>
+<p>A book result shows its cover, authors, year and formats; an author or series shows how many books it has. Search uses what the library shows, so a title or author someone has corrected in Omnibus is found under the corrected value.</p>
+<p>Everyone sees their own settings in the <strong>Settings</strong> group. Admins also see the Administration sections, such as <em>Library folders</em> or <em>Server logs</em>. At most five settings show, so they never push the books out of view.</p>
+<aside class="callout note">
+  <p>Search covers the library's details, not what's inside the books. To find a passage in a book, open it and use <strong>Search in book</strong> in the reader (see <a href="reading.html">Reading ebooks</a>). Journal entries and shelves aren't searched either; the Shelves page has its own filter box (see <a href="shelves.html">Shelves and smart shelves</a>).</p>
+</aside>
+
+<h2 id="matching">How words match</h2>
+<ul>
+  <li><strong>For books, every word has to match</strong> somewhere in the title, the authors or the series, so <em>dune herbert</em> finds Frank Herbert's Dune.</li>
+  <li><strong>The last word matches as you type.</strong> <em>tolk</em> already finds Tolkien.</li>
+  <li><strong>Capitals and accents don't matter</strong> for books and authors, so <em>perez galdos</em> finds Pérez Galdós.</li>
+  <li><strong>Authors, series, tags and genres</strong> match when their name contains what you typed, so <em>sci</em> finds the tag Science Fiction.</li>
+  <li><strong>There's no spelling correction.</strong> A typo usually finds nothing.</li>
+</ul>
+<p>Book results are ranked by how well they match, with a match in the title counting for most. On the full results page, a query that names a tag moves the Tags group to the top.</p>
+
+<h3 id="narrowing">Narrowing to one field</h3>
+<p>Put a field name and a colon before a word to search only that field:</p>
+<dl>
+  <div><dt><code>author:</code></dt><dd><code>author:pratchett</code> finds books with Pratchett among the authors, not in the title.</dd></div>
+  <div><dt><code>series:</code></dt><dd><code>series:discworld</code> finds books in a series with that word in its name.</dd></div>
+  <div><dt><code>tag:</code></dt><dd><code>tag:fantasy</code> finds books with a tag named Fantasy. The whole name has to match, though capitals don't matter.</dd></div>
+  <div><dt><code>genre:</code></dt><dd>The same for genres.</dd></div>
+</dl>
+<p>Put quotes around a name with spaces: <code>tag:"science fiction"</code>. You can combine them with each other and with plain words. Each one narrows further, so <code>tag:fantasy tag:dragons</code> finds books with both tags.</p>
+
+<h2 id="results-page">The full results page</h2>
+<p>Press <kbd>Enter</kbd> without highlighting a result to open every result on a page of its own. Its address is <code>/search/</code> followed by your query, so you can bookmark it or send it to someone in your household.</p>
+<ul>
+  <li>The heading counts the results, and the line under it breaks them down: <em>3 titles · 1 author · …</em></li>
+  <li>What you searched for is highlighted wherever it appears in a result.</li>
+  <li>Each group shows five results. Press <strong>Show all</strong> to see the rest of a group, and <strong>Show fewer</strong> to fold it again. A very large group stops at its first 500 and asks you to narrow the search.</li>
+  <li><strong>On this page</strong>, at the side, jumps to each group.</li>
+  <li>Tags and genres appear as chips with their book counts. Click one to search for that tag or genre alone.</li>
+</ul>
+<p>When nothing matches, the page says <strong>No results for</strong> and repeats what you searched for.</p>
+
+<h2 id="tags-and-genres">Browsing a tag or genre</h2>
+<p>Tags and genres don't have pages of their own; search stands in for them. Clicking a tag or genre in search runs a <code>tag:</code> or <code>genre:</code> search for it, and the results page is headed with the name you clicked. To browse a tag as covers, use the <strong>Tag</strong> filter on the library page instead. <a href="authors-series-tags.html">Authors, series and tags</a> has more.</p>
+
+<h2 id="mobile">On iPhone and Android</h2>
+<p>Both apps have a Search tab, which is also where you find authors and series in them. See <a href="ios.html">iPhone and iPad app</a> and <a href="android.html">Android app</a>.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="browsing.html"><small>Previous</small><span>Browsing the library</span></a>
+  <a class="next" href="book-pages.html"><small>Next</small><span>Book pages</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/search.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>
