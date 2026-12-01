@@ -74,9 +74,9 @@ scripts/explore/provision.sh <N> --reader <k>   # N + 1 with --ios, + K with --k
 ```
 
 Tell `agent-k` in its brief that it is a **reader**: it will see no **Delete
-files…**, no other user's private shelves, and "You
-don't have permission to add books" on the add page — the criteria the
-catalog marks undecidable for admins become decidable for it. Every call sets
+files…**, no other user's private shelves, and no **Upload book files** in
+the nav's Add menu (upload has no page of its own to refuse at) — the
+criteria the catalog marks undecidable for admins become decidable for it. Every call sets
 each account's permissions to its role, so last run's reader is this run's
 admin again without anyone touching **Administration → People**.
 

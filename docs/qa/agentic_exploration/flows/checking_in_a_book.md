@@ -40,11 +40,10 @@ the baseline corpus.
      which), reached from a title match or an exact-edition ISBN. An
      **"Is this the book?"** interstitial comes first only when the ISBN you
      entered is on no book in the library; a matching edition goes straight
-     through. This path offers an **Edition note** at file time, on iOS as on
-   the web. A reader
-     whose upload permission is off cannot reach it without breaking the
-     corpus rule, so the paper-only path below is their only route to a copy
-     they can note and remove.
+     through. This path offers an **Edition note** at file time, on iOS as
+     on the web. A reader whose upload permission is off cannot reach it
+     without breaking the corpus rule, so the paper-only path below is their
+     only route to a copy they can note and remove.
    - **"I own it — add to my collection"** with no digital match — creates a
      paper-only book and its first copy. Take this path for a real book that
      is not in the library. This path offers **no note field**; the note is

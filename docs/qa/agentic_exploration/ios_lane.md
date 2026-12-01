@@ -55,9 +55,11 @@ its note, from the menu a tap on the highlight opens in the reader; a
 headings, lists, quotes and tappable spoilers as well as inline formatting;
 and, in a book's **⋯** menu, **Merge with…** (admins, and readers with the
 edit permission, on a book with files) and **Delete files…** / **Delete
-record…** (admins only), whose sheet can also un-record a physical copy. You
-own no books on this surface, so [start.md](start.md)'s ownership rule keeps
-those last two off-limits: note them, never use them.
+record…** (admins only), whose sheet can also un-record a physical copy.
+[start.md](start.md)'s ownership rule governs both: the only book this
+surface can make yours is a paper-only one you created at check-in, and
+[checking_in_a_book.md](flows/checking_in_a_book.md) says when its copy may
+go. Merge nothing here.
 
 The prime directive still holds: **you navigate by tapping**, never by deep link. The only URL you
 may send the app is the offline switch below, and that is a device control,

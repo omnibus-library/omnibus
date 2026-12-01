@@ -16,8 +16,9 @@ position, is written constantly and missed immediately when lost.
 
 A book with an audiobook format. Multi-file audiobooks are more interesting
 than single-file ones. The FORMATS column shows only `M4B`, but **the detail
-page's THE FILES section lists every file** — one `Audiobook · 298.2 MB` row
-for a single-file book — so read the count there before you open the player.
+page's Files & Details tab lists the files** under Files — one
+`M4B · 298.2 MB · 11 h 4 m` row for a single-file book — so read the count
+there before you open the player.
 Do not try to read it from inside: the Chapters panel lists chapter names, and
 on a book whose chapters are named "Odyssey - 1 … 22" that reads exactly like
 22 files when it is one. An agent in run r-20260908-02 reported crossing file

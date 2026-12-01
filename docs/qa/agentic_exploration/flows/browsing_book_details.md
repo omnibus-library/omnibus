@@ -54,10 +54,12 @@ turn up something cosmetic that no assertion would catch.
      - a **suggestion's** outward link, which leaves the app for Hardcover;
        journal that it opened the right book there and come back;
      - the physical pill's **find** link on a book with a paper copy;
-     - **Link Formats**, on a book with one format whose other format exists
-       as a separate book — it offers to join them. Read what it offers and
-       journal it; take it only if **you own both** books, the same rule as
-       [merging_books.md](merging_books.md).
+     - **Merge with…**, in the **More** menu and on the Files & Details tab
+       (shown to admins and readers with the edit permission, on a book with
+       files) — on a book whose other format exists as a separate book, it
+       lists candidates to join, marking one in the same series. Read what it
+       offers and journal it; take it only if **you own both** books, the same
+       rule as [merging_books.md](merging_books.md).
      Tag and genre chips are not links and go nowhere — that is correct. The
      export menu's downloads are for you to *see*, not to take: a download
      fetches a real file and Send to Kindle is on the rails. A book with
