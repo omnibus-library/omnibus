@@ -4,12 +4,16 @@ import com.omnibus.omnibus.data.auth.AuthSessionResult
 import com.omnibus.omnibus.data.auth.TestAuthRepository
 import com.omnibus.omnibus.data.configuration.TestServerConfigurationRepository
 import com.omnibus.omnibus.data.configuration.randomServerAddress
+import com.omnibus.omnibus.data.libraries.LibraryRemoval
 import com.omnibus.omnibus.data.libraries.PendingOpening
 import com.omnibus.omnibus.data.libraries.SwitchKind
 import com.omnibus.omnibus.data.libraries.TestLibrariesRepository
+import com.omnibus.omnibus.data.libraries.TestLibraryRemoval
 import com.omnibus.omnibus.data.libraries.TestLibrarySessions
 import com.omnibus.omnibus.data.libraries.TestLibrarySwitch
 import com.omnibus.omnibus.data.libraries.randomLibrary
+import com.omnibus.omnibus.testing.mockAndroidLog
+import com.omnibus.omnibus.testing.unmockAndroidLog
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -34,13 +38,20 @@ class MainViewModelTest : DescribeSpec({
         librarySwitch: TestLibrarySwitch = TestLibrarySwitch(),
         libraries: TestLibrariesRepository = TestLibrariesRepository(),
         sessions: TestLibrarySessions = TestLibrarySessions(), // #372
-    ) = MainViewModel(serverRepository, authRepository, librarySwitch, libraries, sessions)
+        libraryRemoval: LibraryRemoval = TestLibraryRemoval(), // #374
+    ) = MainViewModel(serverRepository, authRepository, librarySwitch, libraries, sessions, libraryRemoval)
 
     /** Ways a saved marker can be stale at launch. */
     fun staleMarkerKinds() = Exhaustive.enum<StaleMarker>()
 
-    beforeSpec { Dispatchers.setMain(UnconfinedTestDispatcher()) }
-    afterSpec { Dispatchers.resetMain() }
+    beforeSpec {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        mockAndroidLog() // #374: a removal that throws is logged
+    }
+    afterSpec {
+        Dispatchers.resetMain()
+        unmockAndroidLog()
+    }
 
     describe("the start destination") {
         context("when no server is saved") {
@@ -522,6 +533,101 @@ class MainViewModelTest : DescribeSpec({
                 val viewModel = sut(libraries = TestLibrariesRepository(listOf(randomLibrary().copy(isActive = false))))
 
                 viewModel.reSignInLibraryId.value.shouldBeNull()
+            }
+        }
+    }
+
+    // #374
+    describe("#374 removing the library a removal left behind") {
+
+        context("when the pending opening names a library that is no longer active") {
+
+            it("#374 RA-TC-30: removes that library") {
+                val removed = randomLibrary().copy(isActive = false)
+                val next = randomLibrary().copy(isActive = true)
+                val libraries = TestLibrariesRepository(listOf(removed, next))
+                val removal = TestLibraryRemoval(libraries)
+                val librarySwitch = TestLibrarySwitch()
+                librarySwitch.pending.value = PendingOpening(next.id, SwitchKind.RemoveActive, removedLibraryId = removed.id)
+
+                sut(
+                    serverRepository = TestServerConfigurationRepository(initialAddress = randomServerAddress()),
+                    librarySwitch = librarySwitch,
+                    libraries = libraries,
+                    libraryRemoval = removal,
+                )
+
+                removal.removeCalls shouldBe listOf(removed.id)
+            }
+
+            it("#374 RA-TC-31: holds the start destination at loading until the removal finishes") {
+                val removed = randomLibrary().copy(isActive = false)
+                val next = randomLibrary().copy(isActive = true)
+                val libraries = TestLibrariesRepository(listOf(removed, next))
+                val removal = TestLibraryRemoval(libraries).apply { removeGate = CompletableDeferred() }
+                val librarySwitch = TestLibrarySwitch()
+                librarySwitch.pending.value = PendingOpening(next.id, SwitchKind.RemoveActive, removedLibraryId = removed.id)
+                val viewModel = sut(
+                    serverRepository = TestServerConfigurationRepository(initialAddress = randomServerAddress()),
+                    librarySwitch = librarySwitch,
+                    libraries = libraries,
+                    libraryRemoval = removal,
+                )
+
+                viewModel.startDestination.value shouldBe StartDestination.Loading
+
+                removal.removeGate?.complete(Unit)
+
+                viewModel.startDestination.value shouldBe StartDestination.Login
+            }
+        }
+
+        context("when the removed library is still the active one") {
+
+            it("#374 RA-TC-32: removes nothing") {
+                val removed = randomLibrary().copy(isActive = true)
+                val next = randomLibrary().copy(isActive = false)
+                val libraries = TestLibrariesRepository(listOf(removed, next))
+                val removal = TestLibraryRemoval(libraries)
+                val librarySwitch = TestLibrarySwitch()
+                librarySwitch.pending.value = PendingOpening(next.id, SwitchKind.RemoveActive, removedLibraryId = removed.id)
+
+                sut(
+                    serverRepository = TestServerConfigurationRepository(initialAddress = randomServerAddress()),
+                    librarySwitch = librarySwitch,
+                    libraries = libraries,
+                    libraryRemoval = removal,
+                )
+
+                removal.removeCalls shouldBe emptyList()
+            }
+        }
+
+        context("when the removal throws") {
+
+            it("#374 RA-TC-33: still opens the switch the pending opening asks for") {
+                val removed = randomLibrary().copy(isActive = false)
+                val next = randomLibrary().copy(isActive = true)
+                val libraries = TestLibrariesRepository(listOf(removed, next))
+                val pending = PendingOpening(next.id, SwitchKind.RemoveActive, removedLibraryId = removed.id)
+                val librarySwitch = TestLibrarySwitch()
+                librarySwitch.pending.value = pending
+                val authRepository = TestAuthRepository().apply { signedIn.value = true }
+                val throwing = object : LibraryRemoval by TestLibraryRemoval(libraries) {
+                    override suspend fun remove(libraryId: String) {
+                        throw IllegalStateException("the removal failed")
+                    }
+                }
+
+                val viewModel = sut(
+                    serverRepository = TestServerConfigurationRepository(initialAddress = randomServerAddress()),
+                    authRepository = authRepository,
+                    librarySwitch = librarySwitch,
+                    libraries = libraries,
+                    libraryRemoval = throwing,
+                )
+
+                viewModel.startDestination.value shouldBe StartDestination.SwitchOpening(pending)
             }
         }
     }

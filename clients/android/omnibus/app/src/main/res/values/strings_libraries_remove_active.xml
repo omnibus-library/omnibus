@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Removing the library you're in (#374). -->
+    <string name="libraries_remove_active_announce">Removing %1$s</string>
+</resources>

@@ -37,6 +37,17 @@ class DefaultLibrarySwitch @Inject constructor(
                 libraries.setActive(targetLibraryId)
                 restarter.restart()
             }
+            // #374
+            SwitchKind.RemoveActive -> {
+                // The library active in this process is the one being removed; it is deleted only after the restart.
+                val removed = activeLibrary.id()
+                audiobook.stop()
+                withTimeoutOrNull(STOP_WAIT) { audiobook.state.first { it.book == null } }
+                pendingOpening.save(PendingOpening(targetLibraryId, kind, removedLibraryId = removed))
+                // No other library remains when the target is the removed one: leave none active, so the new process lands on Connect.
+                if (targetLibraryId == removed) libraries.deactivateAll() else libraries.setActive(targetLibraryId)
+                restarter.restart()
+            }
         }
     }
 

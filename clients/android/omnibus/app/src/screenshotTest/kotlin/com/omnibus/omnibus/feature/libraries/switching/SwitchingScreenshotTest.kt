@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import com.omnibus.omnibus.data.libraries.Library
+import com.omnibus.omnibus.data.libraries.SwitchKind
 import com.omnibus.omnibus.feature.libraries.displayName
 import com.omnibus.omnibus.feature.libraries.monogramOf
 import com.omnibus.omnibus.screenshot.Shot
@@ -27,6 +28,17 @@ private val work = Library(
     username = "hjames",
     addedAt = 2,
     lastUsedAt = 2,
+    isActive = false,
+)
+
+// #374
+private val reading = Library(
+    id = "reading",
+    address = "https://reading.example",
+    name = "Reading room",
+    username = null,
+    addedAt = 3,
+    lastUsedAt = 3,
     isActive = false,
 )
 
@@ -71,6 +83,57 @@ fun SwitchingFailed() {
                 current = home,
                 target = work,
                 bookcase = shelf(raised = home.id),
+            ),
+            onStay = {},
+            onSwitchAnyway = {},
+        )
+    }
+}
+
+// #374
+/** The removal's sync failed in place: the removal copy, Cancel and Remove anyway, over the still-current library. */
+@PreviewTest
+@Preview(name = "Light", widthDp = 411, heightDp = 891)
+@Preview(name = "Dark", widthDp = 411, heightDp = 891, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Wide", widthDp = 840, heightDp = 600)
+@Composable
+fun SwitchingRemoveFailed() {
+    Shot {
+        SwitchingScreenContent(
+            uiState = SwitchingUIState(
+                stage = SwitchingStage.SyncFailed,
+                current = home,
+                target = work,
+                bookcase = shelf(raised = home.id),
+                kind = SwitchKind.RemoveActive,
+            ),
+            onStay = {},
+            onSwitchAnyway = {},
+        )
+    }
+}
+
+// #374
+/** The frame after the removed spine has faded and the gap has closed: no status, nobody raised, no progress bar. */
+@PreviewTest
+@Preview(name = "Light", widthDp = 411, heightDp = 891)
+@Preview(name = "Dark", widthDp = 411, heightDp = 891, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun SwitchingRemoving() {
+    Shot {
+        SwitchingScreenContent(
+            uiState = SwitchingUIState(
+                stage = SwitchingStage.Removing,
+                current = home,
+                target = work,
+                bookcase = BookcaseState(
+                    spines = listOf(work, reading).map {
+                        BookcaseSpine(it.id, monogramOf(it.displayName()), SpineHeights.of(it.id))
+                    },
+                    raisedLibraryId = null,
+                    transition = BookcaseTransition.Still,
+                ),
+                kind = SwitchKind.RemoveActive,
             ),
             onStay = {},
             onSwitchAnyway = {},

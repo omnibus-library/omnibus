@@ -36,6 +36,7 @@ import com.omnibus.omnibus.feature.libraries.add.switchFromAddLibrary
 import com.omnibus.omnibus.feature.libraries.switcher.LibrarySwitcherSheet
 import com.omnibus.omnibus.feature.libraries.switching.SwitchingRoute
 import com.omnibus.omnibus.feature.libraries.switching.SwitchingScreen
+import com.omnibus.omnibus.feature.libraries.switching.openRemoveActive // #374
 import com.omnibus.omnibus.feature.reader.ui.ReaderRoute
 import com.omnibus.omnibus.feature.reader.ui.ReaderScreen
 import com.omnibus.omnibus.feature.scan.ScanRoute
@@ -139,6 +140,7 @@ private fun OmnibusNavigation(startRoute: NavKey, isSignedIn: Boolean?, reSignIn
                     onPendingScannedBookOpened = { pendingScannedBook = null },
                     onSwitchLibrary = { backstack.openSwitching(it) },
                     onAddLibrary = { backstack.openAddLibrary() },
+                    onRemoveActiveLibrary = { backstack.openRemoveActive(it) }, // #374
                 )
             }
             entry<SwitchingRoute> { key ->

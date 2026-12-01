@@ -2,7 +2,7 @@
 
 | Version | Status | Last updated |
 |---|---|---|
-| 1.2.0 | Accepted | 2026-11-30 |
+| 1.3.0 | Accepted | 2026-11-30 |
 
 ## Summary
 
@@ -123,6 +123,7 @@ The screen runs in three stages:
 - Spines are drawn in list order, filling each shelf from the left. Each spine's height is fixed for its library, so the bookcase looks the same every time.
 - The illuminated initial replaces the first letter of the name when the name starts with that letter. When the monogram is the Maltese cross, the full name follows the initial.
 - In the failure state the bookcase stays still and keeps showing the current library.
+- When the library being removed is the active one, its spine fades off its shelf and the spines after it on that shelf close the gap before the lift. While it fades, only the library's name shows, with no status.
 
 ### More libraries than one shelf holds
 
@@ -185,6 +186,7 @@ The screen runs in three stages:
 | Syncing | The active library is being synced. | "Syncing ‹current›" | None |
 | Opening | The new library is being opened. | "Opening ‹new›" | None |
 | Removing | The active library is being synced before removal. | "Syncing ‹current›" | None |
+| Removing, none left | The active library is being removed and no other library remains. | No status. TalkBack: "Removing ‹current›" | None |
 | Sync failed | The sync failed or took longer than 10 seconds. | Title: "Couldn't sync ‹current›". Body: "Some changes on this device haven't reached ‹current›. If you switch now, they may be lost." Buttons: "Stay on ‹current›", "Switch anyway". | "Stay on ‹current›" returns to where the reader was. "Switch anyway" continues. |
 | Remove sync failed | As above, while removing the active library. | Title: "Couldn't sync ‹current›". Body: "Some changes on this device haven't reached ‹current›. If you remove it now, they'll be lost." Buttons: "Cancel", "Remove anyway". | "Cancel" returns to the detail screen. "Remove anyway" continues. |
 
@@ -252,6 +254,7 @@ The screen runs in three stages:
 - The active library's spine MUST be raised and drawn in the accent colour.
 - The lift MUST take about 0.9 seconds: the current spine settles, then the new spine lifts, and the name and illuminated initial crossfade during the lift.
 - When a library has just been added, its spine MUST drop onto the end of the last shelf, taking about 0.45 seconds, before the lift. While remove-animations is on, the drop MUST happen in one step.
+- When the active library is removed, its spine MUST fade off its shelf, then the spines after it on that shelf MUST slide left to close the gap, taking about 0.45 seconds together, before the lift. Spines on later shelves MAY move to their new places in one step. While remove-animations is on, the fade and the gap closing MUST happen in one step.
 - When the bookcase doesn't fit the window, it MUST scroll to the new library's shelf before the lift.
 - The Opening stage MUST hold until the new library is ready, then crossfade into it.
 - There MUST be no way to skip the animation.
@@ -293,6 +296,7 @@ The screen runs in three stages:
 - The account card MUST be one focusable element announced as "‹name›, signed in as ‹username› on ‹host›. Switch library".
 - Each row in the sheet MUST announce its name, username, host, and "current" or "signed out" where those apply.
 - When the switching screen opens, TalkBack MUST announce "Switching to ‹new›", then each status change.
+- When the active library is removed and no library remains, TalkBack MUST announce "Removing ‹current›" instead.
 - The bookcase and the illuminated initial MUST be decorative and not focusable.
 - On Sync failed, focus MUST move to the failure title.
 - When the system's remove-animations setting is on, the lift MUST happen in one step and the name MUST crossfade. Nothing MUST slide or pan.
@@ -376,6 +380,7 @@ The feature follows the layers in `docs/engineering/feature-layers.md`.
 | Sync limit | 10s | Longest a sync runs before it counts as failed. |
 | Lift | 900ms | The settle and the lift together. |
 | Drop-in | 450ms | How long a newly added library's spine takes to drop onto the shelf. |
+| Fade-out | 450ms | How long a removed library's spine takes to fade off its shelf and the gap to close. |
 | Name length | 40 characters | Longest library name. |
 | Spine width | 30dp | Width of every spine. |
 | Spine gap | 7dp | Space between spines on a shelf. |
@@ -389,6 +394,10 @@ The feature follows the layers in `docs/engineering/feature-layers.md`.
 ---
 
 ## Changelog
+
+**1.3.0** (2026-11-30)
+
+- Adds the Fade-out constant (450ms), states that the removed spine fades and then the gap closes, in one step under remove-animations, and adds the "Removing ‹current›" announcement for when no library remains. Why: removing the library you're in fades its spine before the lift, and neither its timing nor what TalkBack says when nothing remains was specified.
 
 **1.2.0** (2026-11-30)
 

@@ -64,17 +64,27 @@ internal object LibraryDetailTestTags {
  *
  * @param libraryId The library to show.
  * @param onBack Called when the reader leaves, by the back arrow or because the library is gone.
+ * @param onRemoveActiveLibrary Called once when the reader confirms removing the active library, to open the switching
+ * screen (#374).
  */
 @Composable
 fun LibraryDetailScreen(
     libraryId: String,
     onBack: () -> Unit,
+    onRemoveActiveLibrary: (libraryId: String) -> Unit = {}, // #374
     modifier: Modifier = Modifier,
     viewModel: LibraryDetailViewModel = hiltViewModel<LibraryDetailViewModel, LibraryDetailViewModel.Factory>(
         creationCallback = { it.create(libraryId) },
     ),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    // #374
+    LaunchedEffect(uiState.removeActiveRequested) {
+        if (uiState.removeActiveRequested) {
+            onRemoveActiveLibrary(libraryId)
+            viewModel.removeActiveHandled()
+        }
+    }
     LibraryDetailScreenContent(
         uiState = uiState,
         onNameChange = viewModel::nameChanged,

@@ -107,5 +107,27 @@ class DefaultPendingOpeningStoreTest : DescribeSpec({
                 withStore(file) { it.getFlow().first().shouldBeNull() }
             }
         }
+
+        // #374
+        it("#374 RA-TC-26: reads back a removal's pending opening after the store is reopened") {
+            withPendingOpeningFile { file ->
+                val opening = PendingOpening("library-b", SwitchKind.RemoveActive, removedLibraryId = "library-a")
+                withStore(file) { it.save(opening) }
+
+                withStore(file) { it.getFlow().first() shouldBe opening }
+            }
+        }
+
+        it("#374 RA-TC-27: reads a null removed library after a plain opening replaces a removal's") {
+            withPendingOpeningFile { file ->
+                withStore(file) {
+                    it.save(PendingOpening("library-a", SwitchKind.RemoveActive, removedLibraryId = "library-c"))
+
+                    it.save(PendingOpening("library-b", SwitchKind.Switch))
+
+                    it.getFlow().first() shouldBe PendingOpening("library-b", SwitchKind.Switch)
+                }
+            }
+        }
     }
 })

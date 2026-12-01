@@ -35,6 +35,10 @@ enum class SwitchingStage {
     /** The sync failed or timed out; the reader chooses to stay or to switch anyway. */
     SyncFailed,
 
+    // #374
+    /** The removed library's spine is fading off its shelf and the gap is closing. */
+    Removing,
+
     /** Leaving the current library: the switch is being committed. */
     Lifting,
 
@@ -51,6 +55,7 @@ enum class SwitchingStage {
  * @property left Set once the reader has stayed on the current library, so the screen should close.
  * @property opened Set once the app has opened on the target library, so the screen should hand over to the shell.
  * @property bookcase The shelf of spines and what it is doing.
+ * @property kind The kind of switch; the screen picks the removal copy from it (#374).
  */
 data class SwitchingUIState(
     val stage: SwitchingStage? = null,
@@ -59,6 +64,7 @@ data class SwitchingUIState(
     val left: Boolean = false,
     val opened: Boolean = false,
     val bookcase: BookcaseState = BookcaseState(emptyList(), null, BookcaseTransition.Still),
+    val kind: SwitchKind = SwitchKind.Switch, // #374
 )
 
 /**
@@ -89,6 +95,10 @@ class SwitchingViewModel @AssistedInject constructor(
     /** Every library on the shelf, in list order, as the switch started. An added library drops onto its end. */
     private var shelf: List<Library> = emptyList()
 
+    // #374
+    /** The id to lift to and commit: the library picked to open, or the removed one when none remains. */
+    private var removalTarget: String? = null
+
     /** The screen's state. */
     val uiState: StateFlow<SwitchingUIState> = _uiState.asStateFlow()
 
@@ -101,6 +111,7 @@ class SwitchingViewModel @AssistedInject constructor(
                     SwitchKind.Switch -> switch()
                     // #371
                     SwitchKind.Add -> add()
+                    SwitchKind.RemoveActive -> removeActive() // #374
                 }
             }
         }
@@ -201,6 +212,72 @@ class SwitchingViewModel @AssistedInject constructor(
         delay(BOOKCASE_DROP_IN)
     }
 
+    // #374
+    /**
+     * The start of removing the active library: [switch]'s sync, with the most recently used other library as the
+     * target. With no other library, the target is the removed one, and [fadeOut] commits the removal itself.
+     */
+    private suspend fun removeActive() {
+        val all = libraries.getLibrariesFlow().first()
+        val current = all.firstOrNull { it.isActive }
+        if (current == null || current.id != route.toLibraryId) {
+            _uiState.update { it.copy(left = true) }
+            return
+        }
+        // maxByOrNull keeps the first of equal values, so a tie goes to the earlier library in list order.
+        val next = all.filterNot { it.id == current.id }.maxByOrNull { it.lastUsedAt }
+        removalTarget = next?.id ?: current.id
+        _uiState.update {
+            it.copy(
+                kind = SwitchKind.RemoveActive,
+                current = current,
+                target = next,
+                bookcase = bookcase(all, raisedId = current.id, transition = BookcaseTransition.Still),
+            )
+        }
+
+        if (!sync.hasUnsyncedChanges()) {
+            lift()
+            return
+        }
+        _uiState.update { it.copy(stage = SwitchingStage.Syncing) }
+        when (sync.syncActive()) {
+            LibrarySyncResult.Synced -> lift()
+            LibrarySyncResult.Failed -> _uiState.update { it.copy(stage = SwitchingStage.SyncFailed) }
+        }
+    }
+
+    // #374
+    /**
+     * Fades the removed spine off and closes its gap on its shelf. Returns whether a library is left to lift to; with
+     * none, commits the removal here and returns false, so the screen stays on [SwitchingStage.Removing].
+     */
+    private suspend fun fadeOut(): Boolean {
+        val removed = _uiState.value.current ?: return false
+        val all = _uiState.value.bookcase.spines
+        _uiState.update {
+            it.copy(
+                stage = SwitchingStage.Removing,
+                bookcase = it.bookcase.copy(raisedLibraryId = removed.id, transition = BookcaseTransition.FadeOut(removed.id)),
+            )
+        }
+        delay(BOOKCASE_FADE_OUT)
+        _uiState.update {
+            it.copy(
+                bookcase = BookcaseState(
+                    all.filterNot { spine -> spine.libraryId == removed.id },
+                    raisedLibraryId = null,
+                    transition = BookcaseTransition.Still,
+                ),
+            )
+        }
+        if (_uiState.value.target == null) {
+            persistScope.launch { librarySwitch.commit(removed.id, SwitchKind.RemoveActive) }
+            return false
+        }
+        return true
+    }
+
     /**
      * Lifts the new spine for [BookcaseGeometry.LIFT], then opens on the target and commits the switch. The wait runs on
      * [viewModelScope]; the commit runs on [persistScope], so once it has started, clearing this view model cannot stop it.
@@ -208,12 +285,15 @@ class SwitchingViewModel @AssistedInject constructor(
     private suspend fun lift() {
         // #371
         if (route.kind == SwitchKind.Add) dropIn()
+        // #374
+        if (route.kind == SwitchKind.RemoveActive && !fadeOut()) return
+        val to = removalTarget ?: route.toLibraryId // #374
         val from = _uiState.value.current?.id
-        val transition = if (from == null) BookcaseTransition.Still else BookcaseTransition.Lift(from, route.toLibraryId)
+        val transition = if (from == null) BookcaseTransition.Still else BookcaseTransition.Lift(from, to)
         _uiState.update {
             it.copy(
                 stage = SwitchingStage.Lifting,
-                bookcase = it.bookcase.copy(raisedLibraryId = route.toLibraryId, transition = transition),
+                bookcase = it.bookcase.copy(raisedLibraryId = to, transition = transition),
             )
         }
         delay(BookcaseGeometry.LIFT)
@@ -223,7 +303,7 @@ class SwitchingViewModel @AssistedInject constructor(
                 bookcase = it.bookcase.copy(transition = BookcaseTransition.Still),
             )
         }
-        persistScope.launch { librarySwitch.commit(route.toLibraryId, route.kind) }
+        persistScope.launch { librarySwitch.commit(to, route.kind) }
     }
 
     /** After the restart: waits for the target library and the session, then clears the pending opening. */

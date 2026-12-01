@@ -40,6 +40,8 @@ import com.omnibus.omnibus.feature.libraries.LibraryMonogram
 import com.omnibus.omnibus.feature.libraries.Monogram
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import kotlin.time.Duration
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /** One library's spine: its monogram and its height, fixed per library (see [SpineHeights]). */
 data class BookcaseSpine(val libraryId: String, val monogram: Monogram, val height: Dp)
@@ -56,11 +58,19 @@ sealed interface BookcaseTransition {
     // #371
     /** [libraryId]'s spine, just added, drops onto its slot from above. The raised spine stays raised. */
     data class DropIn(val libraryId: String) : BookcaseTransition
+
+    // #374
+    /** [libraryId]'s spine, being removed, fades off its shelf; then the spines after it on this shelf slide into its place. */
+    data class FadeOut(val libraryId: String) : BookcaseTransition
 }
 
 // #371
 /** How long a new library's spine takes to drop onto the shelf: half the lift. */
 internal val BOOKCASE_DROP_IN: Duration = BookcaseGeometry.LIFT / 2
+
+// #374
+/** How long a removed spine takes to fade, then the gap to close: half the lift, a quarter each. */
+internal val BOOKCASE_FADE_OUT: Duration = BookcaseGeometry.LIFT / 2
 
 /**
  * The bookcase's content: every library's spine in list order, the raised library, and the transition.
@@ -94,6 +104,8 @@ private val MONOGRAM_SIZE: Dp = 24.dp
 /**
  * The shelf of spines (#369): one spine per library, raised in accent when it is the active one. A lift settles the
  * raised spine, then raises the new one, in [BookcaseGeometry.LIFT]. Under remove-animations the lift is one step.
+ * A fade-out fades the removed spine, then closes its gap on its shelf, in [BOOKCASE_FADE_OUT]; one step under
+ * remove-animations (#374).
  *
  * Decorative: it has no text and no focus for TalkBack.
  */
@@ -103,12 +115,21 @@ fun Bookcase(state: BookcaseState, modifier: Modifier = Modifier) {
     val instant = removeAnimations()
     val raises = remember { SpineRaises() }
     val drops = remember { SpineDrops() }
+    val fades = remember { SpineFades() } // #374
+    val shifts = remember { SpineShifts() } // #374
 
     LaunchedEffect(state, instant) {
         // Any transition other than a drop lands a drop that was cut short, so no spine is left in the air.
         val dropping = (state.transition as? BookcaseTransition.DropIn)?.libraryId
         state.spines.forEach { spine ->
             if (spine.libraryId != dropping) drops.of(spine.libraryId).snapTo(1f)
+        }
+        // #374: a fade-out's fade and shift end where they should; any other transition puts them back in place.
+        if (state.transition !is BookcaseTransition.FadeOut) {
+            state.spines.forEach { spine ->
+                fades.of(spine.libraryId).snapTo(1f)
+                shifts.of(spine.libraryId).snapTo(0f)
+            }
         }
         when (val transition = state.transition) {
             BookcaseTransition.Still -> state.spines.forEach { spine ->
@@ -138,6 +159,26 @@ fun Bookcase(state: BookcaseState, modifier: Modifier = Modifier) {
                     drop.animateTo(1f, tween(BOOKCASE_DROP_IN.inWholeMilliseconds.toInt()))
                 }
             }
+            // #374
+            is BookcaseTransition.FadeOut -> {
+                state.spines.forEach { spine ->
+                    raises.of(spine.libraryId).snapTo(if (spine.libraryId == state.raisedLibraryId) 1f else 0f)
+                }
+                val index = state.spines.indexOfFirst { it.libraryId == transition.libraryId }
+                // Only this shelf's spines are here (BookcaseViewport splits shelves); a shelf without the spine does nothing.
+                val after = if (index < 0) emptyList() else state.spines.drop(index + 1)
+                val fade = fades.of(transition.libraryId)
+                if (instant) {
+                    fade.snapTo(0f)
+                    after.forEach { shifts.of(it.libraryId).snapTo(1f) }
+                } else {
+                    val quarter = (BOOKCASE_FADE_OUT / 2).inWholeMilliseconds.toInt()
+                    if (index >= 0) fade.animateTo(0f, tween(quarter))
+                    coroutineScope {
+                        after.forEach { spine -> launch { shifts.of(spine.libraryId).animateTo(1f, tween(quarter)) } }
+                    }
+                }
+            }
         }
     }
 
@@ -158,15 +199,20 @@ fun Bookcase(state: BookcaseState, modifier: Modifier = Modifier) {
                     val raise = raises.of(spine.libraryId, initialFraction(spine.libraryId, state))
                     val fraction = raise.value
                     val drop = drops.of(spine.libraryId, initialDrop(spine.libraryId, state)).value
+                    // #374: read only during a fade-out, so the first frame after the spine leaves the list never draws a stale shift.
+                    val fadingOut = state.transition as? BookcaseTransition.FadeOut
+                    val shift = if (fadingOut != null) shifts.of(spine.libraryId).value else 0f
+                    val fade = if (fadingOut?.libraryId == spine.libraryId) fades.of(spine.libraryId).value else 1f
+                    val alpha = drop * fade
                     val placed = Modifier.offset(
-                        x = slots[index].x,
+                        x = slots[index].x - (BookcaseGeometry.SPINE_WIDTH + BookcaseGeometry.SPINE_GAP) * shift,
                         y = SHELF_HEIGHT - PLANK_HEIGHT - spine.height - BookcaseGeometry.RAISE * fraction -
                             (spine.height + BookcaseGeometry.RAISE) * (1f - drop),
                     )
                     Spine(
                         spine = spine,
                         fraction = fraction,
-                        modifier = if (drop < 1f) placed.graphicsLayer { alpha = drop } else placed,
+                        modifier = if (alpha < 1f) placed.graphicsLayer { this.alpha = alpha } else placed,
                     )
                 }
             }
@@ -180,12 +226,14 @@ private fun initialFraction(libraryId: String, state: BookcaseState): Float = wh
     is BookcaseTransition.Lift -> if (libraryId == transition.fromId) 1f else 0f
     // #371
     is BookcaseTransition.DropIn -> if (libraryId == state.raisedLibraryId) 1f else 0f
+    // #374
+    is BookcaseTransition.FadeOut -> if (libraryId == state.raisedLibraryId) 1f else 0f
 }
 
 // #371
 /** Where a spine's drop starts: above its slot and transparent while it is dropping in, landed otherwise. */
 private fun initialDrop(libraryId: String, state: BookcaseState): Float = when (val transition = state.transition) {
-    BookcaseTransition.Still, is BookcaseTransition.Lift -> 1f
+    BookcaseTransition.Still, is BookcaseTransition.Lift, is BookcaseTransition.FadeOut -> 1f
     is BookcaseTransition.DropIn -> if (libraryId == transition.libraryId) 0f else 1f
 }
 
@@ -243,4 +291,22 @@ private class SpineDrops {
 
     fun of(libraryId: String, initial: Float = 1f): Animatable<Float, AnimationVector1D> =
         drops.getOrPut(libraryId) { Animatable(initial) }
+}
+
+// #374
+/** The fade of each spine, 1 on the shelf and 0 once a removed spine has faded, kept across recompositions. */
+private class SpineFades {
+    private val fades = mutableMapOf<String, Animatable<Float, AnimationVector1D>>()
+
+    fun of(libraryId: String, initial: Float = 1f): Animatable<Float, AnimationVector1D> =
+        fades.getOrPut(libraryId) { Animatable(initial) }
+}
+
+// #374
+/** The slide of each spine after a removed one, 0 in its slot and 1 one slot to the left, kept across recompositions. */
+private class SpineShifts {
+    private val shifts = mutableMapOf<String, Animatable<Float, AnimationVector1D>>()
+
+    fun of(libraryId: String, initial: Float = 0f): Animatable<Float, AnimationVector1D> =
+        shifts.getOrPut(libraryId) { Animatable(initial) }
 }

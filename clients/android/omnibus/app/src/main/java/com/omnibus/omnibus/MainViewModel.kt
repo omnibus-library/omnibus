@@ -1,19 +1,24 @@
 package com.omnibus.omnibus
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.omnibus.omnibus.data.auth.AuthRepository
 import com.omnibus.omnibus.data.configuration.ServerConfigurationRepository
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
+import com.omnibus.omnibus.data.libraries.LibraryRemoval
 import com.omnibus.omnibus.data.libraries.LibrarySessions
 import com.omnibus.omnibus.data.libraries.LibrarySwitch
 import com.omnibus.omnibus.data.libraries.PendingOpening
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -28,6 +33,8 @@ import javax.inject.Inject
  * that, so saving or changing the server later never changes [startDestination]. The session is
  * observed only so a session that ends returns to login, or to re-sign-in when the active library
  * has a username (#372; see [reSignInLibraryId]).
+ *
+ * A pending opening that names a removed library (#374) removes it before the start destination is decided.
  */
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -36,28 +43,45 @@ class MainViewModel @Inject constructor(
     librarySwitch: LibrarySwitch,
     libraries: LibrariesRepository,
     sessions: LibrarySessions, // #372
+    libraryRemoval: LibraryRemoval, // #374
 ) : ViewModel() {
 
     /** [StartDestination.Loading] until the saved server, the session and the pending opening have all been read. */
-    val startDestination: StateFlow<StartDestination> = combine(
-        serverConfigRepo.getSavedServerConfigFlow(),
-        authRepository.isSignedIn,
-        librarySwitch.getPendingOpeningFlow(),
-        libraries.getActiveLibraryFlow(),
-        sessions.getSignedOutLibraryIdsFlow(), // #372
-    ) { serverAddress, signedIn, pending, active, signedOut ->
-        val signedOutActive = active?.id?.takeIf { it in signedOut } // #372
-        val destination = when {
-            serverAddress.isNullOrBlank() -> StartDestination.ServerConfiguration
-            // #369: a restart for a switch reopens on the switching screen, once the target is the active library.
-            // #372: a switch to a signed-out library gets the same Opening stage, then lands on re-sign-in.
-            pending != null && pending.libraryId == active?.id && (signedIn || signedOutActive != null) ->
-                StartDestination.SwitchOpening(pending)
-            signedIn -> StartDestination.SignedIn
-            signedOutActive != null -> StartDestination.ReSignIn(signedOutActive) // #372
-            else -> StartDestination.Login
+    val startDestination: StateFlow<StartDestination> = flow {
+        // #374: a removal of the library that was active finishes here, in the new process, before any screen or cover
+        // cache opens. Only once the removed library is no longer active, so it never runs on the library in use.
+        val removedId = librarySwitch.getPendingOpeningFlow().first()?.removedLibraryId
+        if (removedId != null && libraries.getActiveLibraryFlow().first()?.id != removedId) {
+            try {
+                libraryRemoval.remove(removedId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to remove the library left by a removal", error)
+            }
         }
-        destination to pending
+        emitAll(
+            combine(
+                serverConfigRepo.getSavedServerConfigFlow(),
+                authRepository.isSignedIn,
+                librarySwitch.getPendingOpeningFlow(),
+                libraries.getActiveLibraryFlow(),
+                sessions.getSignedOutLibraryIdsFlow(), // #372
+            ) { serverAddress, signedIn, pending, active, signedOut ->
+                val signedOutActive = active?.id?.takeIf { it in signedOut } // #372
+                val destination = when {
+                    serverAddress.isNullOrBlank() -> StartDestination.ServerConfiguration
+                    // #369: a restart for a switch reopens on the switching screen, once the target is the active library.
+                    // #372: a switch to a signed-out library gets the same Opening stage, then lands on re-sign-in.
+                    pending != null && pending.libraryId == active?.id && (signedIn || signedOutActive != null) ->
+                        StartDestination.SwitchOpening(pending)
+                    signedIn -> StartDestination.SignedIn
+                    signedOutActive != null -> StartDestination.ReSignIn(signedOutActive) // #372
+                    else -> StartDestination.Login
+                }
+                destination to pending
+            },
+        )
     }
         .take(1)
         // A marker this launch doesn't use is stale (wrong library, signed out, no server): clear it so it never fires later.
@@ -108,6 +132,10 @@ class MainViewModel @Inject constructor(
                 authRepository.verifySession()
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "MainViewModel"
     }
 }
 

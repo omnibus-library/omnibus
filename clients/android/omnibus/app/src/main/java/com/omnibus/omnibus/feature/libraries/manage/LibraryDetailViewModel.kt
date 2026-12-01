@@ -29,16 +29,19 @@ import kotlinx.coroutines.launch
  * @property name The name field's current value.
  * @property isMissing Whether the list was read and has no such library, so the screen should leave.
  * @property removeState Where removing the library has got to.
+ * @property removeActiveRequested Set when the reader confirmed removing the active library, until the screen has
+ * opened the switching screen (#374).
  */
 data class LibraryDetailUIState(
     val library: Library? = null,
     val name: String = "",
     val isMissing: Boolean = false,
     val removeState: RemoveLibraryState = RemoveLibraryState.Hidden,
+    val removeActiveRequested: Boolean = false, // #374
 ) {
-    /** Whether Remove library is offered. The active library can't be removed here yet (#374). */
+    /** Whether Remove library is offered: for every library once read. The active one is removed on the switching screen (#374). */
     val canRemove: Boolean
-        get() = library != null && !library.isActive
+        get() = library != null
 
     /** The title: the field trimmed, or the host (with its port) when that is blank. Empty until the library is read. */
     val title: String
@@ -127,6 +130,11 @@ class LibraryDetailViewModel @AssistedInject constructor(
     /** Syncs the library for the confirmed removal, then removes it, or offers Remove anyway when the sync fails. */
     fun confirmRemove() {
         if (_uiState.value.removeState != RemoveLibraryState.Confirming) return
+        // #374: the active library is removed on the switching screen, after a restart; nothing is synced or removed here.
+        if (_uiState.value.library?.isActive == true) {
+            _uiState.update { it.copy(removeState = RemoveLibraryState.Hidden, removeActiveRequested = true) }
+            return
+        }
         setRemoveState(RemoveLibraryState.Syncing)
         persistScope.launch {
             when (removal.sync(libraryId)) {
@@ -134,6 +142,12 @@ class LibraryDetailViewModel @AssistedInject constructor(
                 LibrarySyncResult.Failed -> setRemoveState(RemoveLibraryState.SyncFailed)
             }
         }
+    }
+
+    // #374
+    /** Called once the screen has opened the switching screen for the active library's removal. */
+    fun removeActiveHandled() {
+        _uiState.update { it.copy(removeActiveRequested = false) }
     }
 
     /** Removes the library without its sync, after the sync failed and the reader chose to. */

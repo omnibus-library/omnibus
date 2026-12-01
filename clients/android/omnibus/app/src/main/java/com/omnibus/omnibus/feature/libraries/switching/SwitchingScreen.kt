@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.libraries.Library
+import com.omnibus.omnibus.data.libraries.SwitchKind
 import com.omnibus.omnibus.feature.libraries.displayName
 import com.omnibus.omnibus.feature.libraries.monogramOf
 import com.omnibus.omnibus.ui.components.FilledButton
@@ -118,7 +119,12 @@ internal fun SwitchingScreenContent(
     val shown = if (stage == SwitchingStage.Lifting || stage == SwitchingStage.Opening) uiState.target else uiState.current
     val currentName = uiState.current?.displayName().orEmpty()
     val targetName = uiState.target?.displayName().orEmpty()
-    val announcement = stringResource(R.string.libraries_switching_announce, targetName)
+    // #374: removing the last library has no library to switch to.
+    val announcement = if (uiState.kind == SwitchKind.RemoveActive && uiState.target == null) {
+        stringResource(R.string.libraries_remove_active_announce, currentName)
+    } else {
+        stringResource(R.string.libraries_switching_announce, targetName)
+    }
 
     Box(
         modifier
@@ -151,6 +157,7 @@ internal fun SwitchingScreenContent(
                 when (stage) {
                     SwitchingStage.SyncFailed -> SyncFailedContent(
                         currentName = currentName,
+                        removing = uiState.kind == SwitchKind.RemoveActive, // #374
                         onStay = onStay,
                         onSwitchAnyway = onSwitchAnyway,
                     )
@@ -252,16 +259,28 @@ private fun StatusContent(stage: SwitchingStage?, currentName: String, targetNam
     }
 }
 
-/** The sync-failed state, in place: the title takes focus, and the two choices are at least 48 dp tall. */
+/**
+ * The sync-failed state, in place: the title takes focus, and the two choices are at least 48 dp tall. With [removing],
+ * the removal copy: Cancel and Remove anyway (#374).
+ */
 @Composable
-private fun SyncFailedContent(currentName: String, onStay: () -> Unit, onSwitchAnyway: () -> Unit) {
+private fun SyncFailedContent(
+    currentName: String,
+    removing: Boolean,
+    onStay: () -> Unit,
+    onSwitchAnyway: () -> Unit,
+) {
     val palette = OmnibusTheme.palette
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         titleFocus.requestFocus()
     }
     Text(
-        text = stringResource(R.string.libraries_switching_failed_title, currentName),
+        text = if (removing) {
+            stringResource(R.string.libraries_remove_failed_title, currentName)
+        } else {
+            stringResource(R.string.libraries_switching_failed_title, currentName)
+        },
         style = displayTextStyle(26.sp, palette.ink0),
         textAlign = TextAlign.Center,
         modifier = Modifier
@@ -274,7 +293,11 @@ private fun SyncFailedContent(currentName: String, onStay: () -> Unit, onSwitchA
             .focusable(),
     )
     Text(
-        text = stringResource(R.string.libraries_switching_failed_body, currentName),
+        text = if (removing) {
+            stringResource(R.string.libraries_remove_failed_body, currentName)
+        } else {
+            stringResource(R.string.libraries_switching_failed_body, currentName)
+        },
         style = uiTextStyle(16, FontWeight.Normal, palette.ink2),
         textAlign = TextAlign.Center,
     )
@@ -283,7 +306,11 @@ private fun SyncFailedContent(currentName: String, onStay: () -> Unit, onSwitchA
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         FilledButton(
-            text = stringResource(R.string.libraries_switching_stay, currentName),
+            text = if (removing) {
+                stringResource(R.string.libraries_remove_cancel)
+            } else {
+                stringResource(R.string.libraries_switching_stay, currentName)
+            },
             onClick = onStay,
             modifier = Modifier
                 .fillMaxWidth()
@@ -291,7 +318,11 @@ private fun SyncFailedContent(currentName: String, onStay: () -> Unit, onSwitchA
                 .testTag(SwitchingTestTags.STAY),
         )
         FilledButton(
-            text = stringResource(R.string.libraries_switching_switch_anyway),
+            text = if (removing) {
+                stringResource(R.string.libraries_remove_anyway)
+            } else {
+                stringResource(R.string.libraries_switching_switch_anyway)
+            },
             onClick = onSwitchAnyway,
             prominent = false,
             modifier = Modifier

@@ -11,11 +11,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.data.libraries.Library
+import com.omnibus.omnibus.data.libraries.SwitchKind
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -123,6 +125,149 @@ class SwitchingScreenTest {
         rule.onNodeWithTag(SwitchingTestTags.SWITCH_ANYWAY).assertHeightIsAtLeast(48.dp)
         rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)).assertCountEquals(0)
     }
+
+    // #374
+    @Test
+    fun issue374_raTc37_removalFailureShowsTheRemovalCopy() {
+        rule.setContent {
+            OmnibusTheme {
+                SwitchingScreenContent(
+                    uiState = removalFailed(),
+                    onStay = {},
+                    onSwitchAnyway = {},
+                )
+            }
+        }
+
+        rule.onNodeWithTag(SwitchingTestTags.FAILURE_TITLE).assertTextEquals("Couldn't sync Home")
+        rule.onNodeWithText("Some changes on this device haven't reached Home. If you remove it now, they'll be lost.")
+            .assertIsDisplayed()
+        rule.onNodeWithTag(SwitchingTestTags.STAY).assertTextEquals("Cancel")
+        rule.onNodeWithTag(SwitchingTestTags.SWITCH_ANYWAY).assertTextEquals("Remove anyway")
+        rule.onAllNodesWithText("Stay on Home").assertCountEquals(0)
+    }
+
+    // #374
+    @Test
+    fun issue374_raTc39_cancelCallsStay() {
+        var stays = 0
+        var switches = 0
+        rule.setContent {
+            OmnibusTheme {
+                SwitchingScreenContent(
+                    uiState = removalFailed(),
+                    onStay = { stays++ },
+                    onSwitchAnyway = { switches++ },
+                )
+            }
+        }
+
+        rule.onNodeWithTag(SwitchingTestTags.STAY).performClick()
+
+        assertEquals(1, stays)
+        assertEquals(0, switches)
+    }
+
+    // #374
+    @Test
+    fun issue374_raTc39_removeAnywayCallsSwitchAnyway() {
+        var stays = 0
+        var switches = 0
+        rule.setContent {
+            OmnibusTheme {
+                SwitchingScreenContent(
+                    uiState = removalFailed(),
+                    onStay = { stays++ },
+                    onSwitchAnyway = { switches++ },
+                )
+            }
+        }
+
+        rule.onNodeWithTag(SwitchingTestTags.SWITCH_ANYWAY).performClick()
+
+        assertEquals(0, stays)
+        assertEquals(1, switches)
+    }
+
+    // #374
+    @Test
+    fun issue374_raTc40_backDoesNothingWhileRemoving() {
+        var stays = 0
+        var switches = 0
+        rule.setContent {
+            OmnibusTheme {
+                SwitchingScreenContent(
+                    uiState = SwitchingUIState(
+                        stage = SwitchingStage.Removing,
+                        current = home,
+                        target = null,
+                        kind = SwitchKind.RemoveActive,
+                    ),
+                    onStay = { stays++ },
+                    onSwitchAnyway = { switches++ },
+                )
+            }
+        }
+
+        pressBack()
+
+        assertEquals(0, stays)
+        assertEquals(0, switches)
+        assertFalse(rule.activity.isFinishing)
+    }
+
+    // #374
+    @Test
+    fun issue374_raTc41_paneTitleAnnouncesTheNextLibrary() {
+        rule.setContent {
+            OmnibusTheme {
+                SwitchingScreenContent(
+                    uiState = SwitchingUIState(
+                        stage = SwitchingStage.Syncing,
+                        current = home,
+                        target = work,
+                        kind = SwitchKind.RemoveActive,
+                    ),
+                    onStay = {},
+                    onSwitchAnyway = {},
+                )
+            }
+        }
+
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Switching to Work"))
+            .assertIsDisplayed()
+    }
+
+    // #374
+    @Test
+    fun issue374_raTc41_paneTitleAnnouncesTheRemovalWhenNoLibraryRemains() {
+        rule.setContent {
+            OmnibusTheme {
+                SwitchingScreenContent(
+                    uiState = SwitchingUIState(
+                        stage = SwitchingStage.Removing,
+                        current = home,
+                        target = null,
+                        kind = SwitchKind.RemoveActive,
+                    ),
+                    onStay = {},
+                    onSwitchAnyway = {},
+                )
+            }
+        }
+
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Removing Home")).assertIsDisplayed()
+        rule.onNodeWithTag(SwitchingTestTags.STATUS).assertTextEquals("")
+        rule.onAllNodesWithText("Removing Home").assertCountEquals(0)
+    }
+
+    /** The removal's sync failure, with the current library Home and the next one Work. */
+    private fun removalFailed() = SwitchingUIState(
+        stage = SwitchingStage.SyncFailed,
+        current = home,
+        target = work,
+        kind = SwitchKind.RemoveActive,
+    )
 }
 
 /** A library with fixed fields, so the screen under test shows the same copy every run. */

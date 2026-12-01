@@ -172,6 +172,18 @@ class DefaultLibrariesRepository @Inject constructor(
         }
     }
 
+    // #374
+    override suspend fun deactivateAll() {
+        withContext(ioDispatcher) {
+            if (!upgrade.ensureDone()) return@withContext
+            try {
+                dao.deactivateAll()
+            } catch (error: SQLException) {
+                Log.e(TAG, "Unable to deactivate the libraries", error)
+            }
+        }
+    }
+
     /** [name] trimmed and cut to [NAME_MAX_LENGTH] code points, so a surrogate pair is never split. */
     private fun cleanName(name: String): String {
         val trimmed = name.trim()

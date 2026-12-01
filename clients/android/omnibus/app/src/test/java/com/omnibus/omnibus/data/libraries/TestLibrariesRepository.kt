@@ -114,4 +114,13 @@ class TestLibrariesRepository(initial: List<Library> = emptyList()) : LibrariesR
         if (ServerAddress.normalize(address) == null) return null
         return libraries.value.firstOrNull { sameServerAddress(it.address, address) }
     }
+
+    // #374
+    /** How many times [deactivateAll] was called. */
+    var deactivations = 0
+
+    override suspend fun deactivateAll() {
+        deactivations++
+        libraries.update { list -> list.map { it.copy(isActive = false) } }
+    }
 }

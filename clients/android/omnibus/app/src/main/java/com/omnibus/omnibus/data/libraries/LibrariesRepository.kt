@@ -55,4 +55,11 @@ interface LibrariesRepository {
      * storage upgrade, and gives null if it fails. A storage failure is logged, not thrown.
      */
     suspend fun findByAddress(address: String): Library?
+
+    // #374
+    /**
+     * Leaves no library active, for removing the only library (#374). Rows are kept. Waits for the storage upgrade; a
+     * storage failure is logged, not thrown. Does not change [ActiveLibrary]: the removal restarts the process instead.
+     */
+    suspend fun deactivateAll()
 }

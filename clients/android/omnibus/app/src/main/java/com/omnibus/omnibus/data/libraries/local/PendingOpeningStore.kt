@@ -81,6 +81,9 @@ class DefaultPendingOpeningStore internal constructor(
                     preferences.toMutablePreferences().apply {
                         this[LIBRARY_ID] = opening.libraryId
                         this[KIND] = opening.kind.name
+                        // #374
+                        val removed = opening.removedLibraryId
+                        if (removed != null) this[REMOVED_LIBRARY_ID] = removed else remove(REMOVED_LIBRARY_ID)
                     }
                 }
             } catch (error: IOException) {
@@ -96,6 +99,7 @@ class DefaultPendingOpeningStore internal constructor(
                     preferences.toMutablePreferences().apply {
                         remove(LIBRARY_ID)
                         remove(KIND)
+                        remove(REMOVED_LIBRARY_ID) // #374
                     }
                 }
             } catch (error: IOException) {
@@ -108,7 +112,7 @@ class DefaultPendingOpeningStore internal constructor(
     private fun Preferences.toOpening(): PendingOpening? {
         val libraryId = this[LIBRARY_ID] ?: return null
         val kind = SwitchKind.entries.firstOrNull { it.name == this[KIND] } ?: return null
-        return PendingOpening(libraryId, kind)
+        return PendingOpening(libraryId, kind, this[REMOVED_LIBRARY_ID]) // #374
     }
 
     private companion object {
@@ -116,5 +120,6 @@ class DefaultPendingOpeningStore internal constructor(
         const val FILE_NAME = "pending_opening.preferences_pb"
         val LIBRARY_ID = stringPreferencesKey("library_id")
         val KIND = stringPreferencesKey("kind")
+        val REMOVED_LIBRARY_ID = stringPreferencesKey("removed_library_id") // #374
     }
 }

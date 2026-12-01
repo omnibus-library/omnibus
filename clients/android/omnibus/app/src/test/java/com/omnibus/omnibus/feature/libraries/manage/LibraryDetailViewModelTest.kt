@@ -221,20 +221,11 @@ class LibraryDetailViewModelTest : DescribeSpec({
         }
 
         context("when the library is active") {
-            it("TC-13: doesn't offer Remove library") {
+            it("#374 RA-TC-1: offers Remove library") {
                 val library = randomLibrary().copy(isActive = true)
                 val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)))
 
-                vm.uiState.value.canRemove shouldBe false
-            }
-
-            it("TC-13: ignores a tap on Remove library") {
-                val library = randomLibrary().copy(isActive = true)
-                val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)))
-
-                vm.removeClicked()
-
-                vm.uiState.value.removeState shouldBe RemoveLibraryState.Hidden
+                vm.uiState.value.canRemove shouldBe true
             }
         }
 
@@ -251,6 +242,52 @@ class LibraryDetailViewModelTest : DescribeSpec({
                 vm.removeClicked()
 
                 vm.uiState.value.removeState shouldBe RemoveLibraryState.Hidden
+            }
+        }
+    }
+
+    // #374
+    describe("removing the active library") {
+        context("when the reader confirms") {
+            it("#374 RA-TC-4: asks the switching screen to open, and closes the confirm dialog") {
+                val library = randomLibrary().copy(isActive = true)
+                val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)))
+
+                vm.removeClicked()
+                vm.confirmRemove()
+
+                vm.uiState.value.removeActiveRequested shouldBe true
+                vm.uiState.value.removeState shouldBe RemoveLibraryState.Hidden
+            }
+
+            it("#374 RA-TC-5: syncs nothing") {
+                val library = randomLibrary().copy(isActive = true)
+                val removal = TestLibraryRemoval()
+                val vm = sut(
+                    libraryId = library.id,
+                    repository = TestLibrariesRepository(listOf(library)),
+                    removal = removal,
+                )
+
+                vm.removeClicked()
+                vm.confirmRemove()
+
+                removal.syncCalls.shouldBeEmpty()
+            }
+
+            it("#374 RA-TC-5: removes nothing") {
+                val library = randomLibrary().copy(isActive = true)
+                val removal = TestLibraryRemoval()
+                val vm = sut(
+                    libraryId = library.id,
+                    repository = TestLibrariesRepository(listOf(library)),
+                    removal = removal,
+                )
+
+                vm.removeClicked()
+                vm.confirmRemove()
+
+                removal.removeCalls.shouldBeEmpty()
             }
         }
     }

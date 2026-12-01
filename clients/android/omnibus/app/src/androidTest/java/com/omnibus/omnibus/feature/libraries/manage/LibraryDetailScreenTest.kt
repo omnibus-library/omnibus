@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -20,7 +21,15 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.libraries.Library
+import com.omnibus.omnibus.data.libraries.LibrariesRepository
+import com.omnibus.omnibus.data.libraries.LibraryRemoval
+import com.omnibus.omnibus.data.libraries.LibrarySyncResult
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -198,5 +207,57 @@ class LibraryDetailScreenTest {
             assertEquals("The screen should leave once", 1, backs)
             assertEquals("A missing library saves nothing", 0, leaves)
         }
+    }
+
+    // #374 RA-TC-45 (R1, R2)
+    @Test
+    fun issue374_raTc45_confirmingTheActiveLibraryAsksForTheSwitchingScreen() {
+        val calls = mutableListOf<String>()
+        // Built outside the composition, as the screen's own factory would build it.
+        val viewModel = LibraryDetailViewModel(
+            libraryId = home.id,
+            libraries = libraryListOf(home),
+            persistScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+            removal = unusedRemoval(),
+        )
+        rule.setContent {
+            OmnibusTheme(darkTheme = true) {
+                LibraryDetailScreen(
+                    libraryId = home.id,
+                    onBack = {},
+                    onRemoveActiveLibrary = { calls += it },
+                    viewModel = viewModel,
+                )
+            }
+        }
+
+        // The library arrives from the view model's flow, so wait for the button it enables before tapping it.
+        rule.waitUntil(timeoutMillis = 5_000) {
+            rule.onAllNodesWithText(rule.activity.getString(R.string.libraries_remove_button)).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithText(rule.activity.getString(R.string.libraries_remove_button)).performClick()
+        rule.onNodeWithText(rule.activity.getString(R.string.libraries_remove_confirm)).performClick()
+
+        rule.runOnIdle { assertEquals(listOf(home.id), calls) }
+        rule.onNodeWithText("Remove Home?").assertDoesNotExist()
+    }
+
+    /** A library list that holds [library] alone. The calls this screen never makes throw, so a stray one fails loudly. */
+    private fun libraryListOf(library: Library): LibrariesRepository = object : LibrariesRepository {
+        override fun getLibrariesFlow(): Flow<List<Library>> = flowOf(listOf(library))
+        override fun getActiveLibraryFlow(): Flow<Library?> = error("unused")
+        override suspend fun add(address: String, activate: Boolean): Library? = error("unused")
+        override suspend fun remove(libraryId: String) = error("unused")
+        override suspend fun setUsername(libraryId: String, username: String) = error("unused")
+        override suspend fun rename(libraryId: String, name: String) = error("unused")
+        override suspend fun setActive(libraryId: String) = error("unused")
+        override suspend fun findByAddress(address: String): Library? = error("unused")
+        override suspend fun deactivateAll() = error("unused")
+    }
+
+    /** A removal that throws on any call: the active library must not reach it from this screen. */
+    private fun unusedRemoval(): LibraryRemoval = object : LibraryRemoval {
+        override suspend fun sync(libraryId: String): LibrarySyncResult = error("unused")
+        override suspend fun remove(libraryId: String) = error("unused")
     }
 }

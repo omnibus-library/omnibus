@@ -19,8 +19,11 @@ interface LibrarySwitch {
     suspend fun clearPendingOpening()
 }
 
-/** The library a restarted app reopens on, and the switch that asked for it. */
-data class PendingOpening(val libraryId: String, val kind: SwitchKind)
+/**
+ * The library a restarted app reopens on, and the switch that asked for it. [removedLibraryId] is the library a
+ * RemoveActive switch removes in the new process (#374).
+ */
+data class PendingOpening(val libraryId: String, val kind: SwitchKind, val removedLibraryId: String? = null)
 
 /** The kinds of switch. Each kind has its own branch in [DefaultLibrarySwitch.commit]. */
 @Serializable
@@ -29,4 +32,11 @@ enum class SwitchKind {
 
     /** A library was just added and signed in; switch to it. */
     Add,
+
+    // #374
+    /**
+     * The active library is being removed (#374): the target opens, and the removed library is deleted after the
+     * restart. The target is the removed library itself when no other remains.
+     */
+    RemoveActive,
 }
