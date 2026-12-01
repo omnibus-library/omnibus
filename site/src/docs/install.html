@@ -177,7 +177,7 @@
   </div>
   <div>
     <dt><code>OMNIBUS_PUBLIC_ORIGIN</code></dt>
-    <dd>The exact address you type into the browser, scheme and port included. If it doesn't match, signing in fails with a 403. To reach Omnibus from more than one address, list them separated by commas: <code>http://localhost:3000,http://192.168.1.10:3000</code>. Kobo sync also builds its download links from this value.</dd>
+    <dd>The exact address you type into the browser, scheme and port included. Kobo sync builds its download links from it, and behind a reverse proxy that rewrites the host name it's how Omnibus recognises sign-ins as its own: there, an address missing from it makes signing in fail with a 403. To reach Omnibus from more than one address, list them separated by commas: <code>http://localhost:3000,http://192.168.1.10:3000</code>.</dd>
   </div>
   <div>
     <dt><code>PUID</code> and <code>PGID</code></dt>
@@ -239,7 +239,7 @@
 
 <h2 id="if-it-doesnt-work">If it doesn't work</h2>
 <dl>
-  <div><dt>Signing in does nothing, or answers 403</dt><dd><code>OMNIBUS_PUBLIC_ORIGIN</code> doesn't match the address in your browser's address bar, or <code>OMNIBUS_SECURE_COOKIES</code> isn't <code>0</code> on plain http.</dd></div>
+  <div><dt>Signing in does nothing, or answers 403</dt><dd><code>OMNIBUS_SECURE_COOKIES</code> isn't <code>0</code> on plain http, so the browser drops the sign-in cookie. Behind a reverse proxy, <code>OMNIBUS_PUBLIC_ORIGIN</code> doesn't list the address in your browser's address bar.</dd></div>
   <div><dt>The page won't load</dt><dd>The host port is taken, or you opened the container's port rather than the host's (the left side of <code>ports</code>).</dd></div>
   <div><dt>The library is empty</dt><dd>The host paths on the left of <code>/books</code> and <code>/audiobooks</code> don't exist, or the <code>PUID</code> user can't read them.</dd></div>
   <div><dt>Files are owned by root</dt><dd>Set <code>PUID</code> and <code>PGID</code> to your own IDs, then <code>chown</code> anything created before the change.</dd></div>

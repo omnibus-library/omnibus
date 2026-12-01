@@ -128,7 +128,7 @@
       OMNIBUS_SECURE_COOKIES: "1"            # or remove the line; on is the default</code></pre>
   </li>
   <li>
-    <p>Stop other machines reaching Omnibus around the proxy. If the proxy runs on the same host, publish the port on the loopback address only:</p>
+    <p>Keep other machines from reaching Omnibus without going through the proxy. If the proxy runs on the same host, publish the port on the loopback address only:</p>
 <pre><code>    ports:
       - "127.0.0.1:3000:3000"</code></pre>
     <p>If the proxy runs in Docker on the same network as Omnibus, you can remove <code>ports:</code> altogether and point the proxy at <code>omnibus:3000</code>.</p>
