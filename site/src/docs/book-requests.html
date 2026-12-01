@@ -134,14 +134,14 @@
 <p>This part is for the admin. You need a running Prowlarr with at least one indexer, and one of qBittorrent, Transmission, SABnzbd or NZBGet.</p>
 <ol class="steps">
   <li>
-    <p>Add <code>OMNIBUS_BOOK_REQUESTS</code> to the Omnibus container's environment and restart it. It isn't a switch in Settings; until it's set, nothing about requests appears anywhere.</p>
-<pre><code>    environment:
+    <p>In the <code>omnibus</code> service of your <code>docker-compose.yml</code>, turn the feature on and mount the download client's completed-downloads folder, next to the lines already there. Here the client saves to <code>/downloads</code>, which is <code>/srv/downloads</code> on the host:</p>
+<pre><code>    volumes:
+      - /srv/downloads:/mnt/downloads          # the download client's completed folder
+    environment:
       OMNIBUS_BOOK_REQUESTS: "1"</code></pre>
   </li>
   <li>
-    <p>Let Omnibus see the download client's completed-downloads folder by mounting it into the Omnibus container. For a client that saves to <code>/downloads</code>, with that folder at <code>/srv/downloads</code> on the host:</p>
-<pre><code>    volumes:
-      - /srv/downloads:/mnt/downloads</code></pre>
+    <p>Restart with <code>docker compose up -d</code>. The setting is read when Omnibus starts; it isn't a switch in Settings, and until it's set nothing about requests appears anywhere.</p>
   </li>
   <li><p>Open <strong>Administration › Integrations</strong> and fill in the <strong>Book requests</strong> card (the fields are <a href="#settings">below</a>).</p></li>
   <li><p>Click <strong>Save request settings</strong>, then <strong>Test Prowlarr</strong> and the test button for your download client. The tests check what's saved, so save first.</p></li>
@@ -222,7 +222,7 @@
 <p>When an admin connects an ntfy server under <strong>Administration › Notifications</strong>, Omnibus sends a message whenever a request reaches <strong>Choose a version</strong> and the person who asked can't pick one, so someone who can knows to step in. See <a href="admin-notifications.html">Notifications</a>.</p>
 
 <h2 id="on-phones">On iPhone and Android</h2>
-<p>The iPhone app has the Requests list on the You tab, and its wishlists and book pages can start requests; see <a href="ios.html">iPhone and iPad app</a>. The Android app can start and follow requests too; see <a href="android.html">Android app</a>. The settings and permissions above are made in the web app.</p>
+<p>The iPhone app has the Requests list on the You tab, and its wishlists and book pages can start requests; see <a href="ios.html">iPhone and iPad app</a>. The Android app can start and follow requests too; see <a href="android.html">Android app</a>. Setting the feature up and giving permissions are done in the web app.</p>
 
 <h2 id="turning-it-off">Turning it off</h2>
 <p>Remove <code>OMNIBUS_BOOK_REQUESTS</code> and restart. The request pages, buttons and permissions disappear and Omnibus stops checking on downloads. The permissions you gave are remembered for when you turn it back on.</p>
