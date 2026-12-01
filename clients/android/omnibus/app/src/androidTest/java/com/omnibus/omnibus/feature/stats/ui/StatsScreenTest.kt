@@ -39,6 +39,8 @@ private class AnsweringStatsRepository(private val result: ReadingActivityResult
     @Volatile
     var calls = 0
 
+    override suspend fun savedActivity(): ReadingActivity? = null
+
     override suspend fun refresh(): ReadingActivityResult {
         calls++
         return result

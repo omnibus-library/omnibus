@@ -3,7 +3,10 @@ package com.omnibus.omnibus.data.stats
 /** The signed-in reader's stats. Each call answers with a result rather than an exception. */
 interface StatsRepository {
 
-    /** Loads the reader's reading activity from the server. */
+    /** The activity last loaded for the account signed in now, or null when none is saved. Makes no request. */
+    suspend fun savedActivity(): ReadingActivity?
+
+    /** Loads the reader's reading activity from the server, and saves it when that succeeds. */
     suspend fun refresh(): ReadingActivityResult
 }
 

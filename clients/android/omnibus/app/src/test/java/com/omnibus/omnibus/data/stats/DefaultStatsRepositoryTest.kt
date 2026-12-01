@@ -9,6 +9,9 @@ import com.omnibus.omnibus.testing.testOmnibusHttpClient
 import com.omnibus.omnibus.testing.unmockAndroidLog
 import com.omnibus.omnibus.testing.unreachableUrl
 import com.omnibus.omnibus.testing.withMockServer
+import com.omnibus.omnibus.testing.withScriptedServer
+import com.omnibus.omnibus.data.stats.local.TestReadingActivityStore
+import com.omnibus.omnibus.data.stats.local.randomActivityAccount
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeTypeOf
@@ -35,11 +38,13 @@ class DefaultStatsRepositoryTest : DescribeSpec({
         baseUrl: HttpUrl? = null,
         timeSource: TestTimeSource = TestTimeSource(randomLong()),
         zone: TimeZone = TimeZone.getTimeZone("UTC"),
+        store: TestReadingActivityStore = TestReadingActivityStore(),
     ) = DefaultStatsRepository(
         ioDispatcher = Dispatchers.Unconfined,
         omnibusHttpClient = testOmnibusHttpClient(baseUrl),
         timeSource = timeSource,
         deviceTimeZone = DeviceTimeZone { zone },
+        store = store,
     )
 
     /** The activity the server's answer [body] reads as. */
@@ -143,6 +148,76 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     activity.lastDay shouldBe day("2026-03-16")
                 }
             }
+        }
+    }
+
+    describe("saving what is loaded") {
+
+        context("when the library has an account") {
+
+            it("saves the activity as that account's") {
+                val account = randomActivityAccount()
+                val store = TestReadingActivityStore().apply { currentAccount = account }
+                withMockServer(reply(200, body("2026-03-15", "2026-03-15" to 60L))) { server ->
+                    val result = sut(server.url("/"), store = store).refresh()
+
+                    val activity = result.shouldBeTypeOf<ReadingActivityResult.Success>().activity
+                    store.saves shouldBe listOf(account to activity)
+                }
+            }
+
+            context("when the account changes while the request is on its way") {
+
+                it("saves the activity as the account that asked for it") {
+                    val asked = randomActivityAccount()
+                    val store = TestReadingActivityStore().apply { currentAccount = asked }
+                    withScriptedServer {
+                        script.answer(reply(200, body("2026-03-15"))) {
+                            store.currentAccount = asked.copy(username = "${asked.username}x")
+                        }
+
+                        sut(url, store = store).refresh()
+
+                        store.saves.map { it.first } shouldBe listOf(asked)
+                    }
+                }
+            }
+
+            context("when the load fails") {
+
+                it("saves nothing, whatever the failure") {
+                    checkAll(Exhaustive.of(reply(401), reply(500), reply(200, "{}"))) { response ->
+                        val store = TestReadingActivityStore().apply { currentAccount = randomActivityAccount() }
+                        withMockServer(response) { server ->
+                            sut(server.url("/"), store = store).refresh()
+
+                            store.saves shouldBe emptyList()
+                        }
+                    }
+                }
+            }
+        }
+
+        context("when the library has no known account") {
+
+            it("saves nothing") {
+                val store = TestReadingActivityStore()
+                withMockServer(reply(200, body("2026-03-15"))) { server ->
+                    sut(server.url("/"), store = store).refresh()
+
+                    store.saves shouldBe emptyList()
+                }
+            }
+        }
+    }
+
+    describe("the saved activity") {
+
+        it("is what the store holds") {
+            val activity = randomReadingActivity()
+            val store = TestReadingActivityStore().apply { stored = activity }
+
+            sut(store = store).savedActivity() shouldBe activity
         }
     }
 

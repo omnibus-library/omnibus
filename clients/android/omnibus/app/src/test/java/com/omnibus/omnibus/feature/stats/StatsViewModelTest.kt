@@ -279,6 +279,70 @@ class StatsViewModelTest : DescribeSpec({
         }
     }
 
+    describe("opening with saved activity") {
+
+        context("when the server has not answered") {
+
+            it("shows the saved chart") {
+                val saved = randomReadingActivity()
+                val repository = TestStatsRepository().apply { this.saved = saved }
+                val viewModel = sut(repository)
+
+                viewModel.load()
+
+                viewModel.uiState.value shouldBe StatsUIState(activity = saved)
+            }
+        }
+
+        context("when the load succeeds") {
+
+            it("replaces the saved chart") {
+                val saved = randomReadingActivity()
+                val fresh = saved.copy(lastDay = saved.lastDay + 1)
+                val repository = TestStatsRepository().apply { this.saved = saved }
+                repository.results += succeeds(fresh)
+                val viewModel = sut(repository)
+
+                viewModel.load()
+
+                viewModel.uiState.value shouldBe StatsUIState(activity = fresh)
+            }
+        }
+
+        context("when the load fails") {
+
+            it("keeps the saved chart with no error, whatever the cause") {
+                checkAll(Exhaustive.of(*FAILURES.toTypedArray())) { (result, _) ->
+                    val saved = randomReadingActivity()
+                    val repository = TestStatsRepository().apply { this.saved = saved }
+                    repository.results += result
+                    val viewModel = sut(repository)
+
+                    viewModel.load()
+
+                    viewModel.uiState.value shouldBe StatsUIState(activity = saved)
+                }
+            }
+        }
+    }
+
+    describe("a chart already on screen") {
+
+        context("when the saved activity differs from it") {
+
+            it("is not swapped for the saved one on a reload") {
+                val repository = TestStatsRepository()
+                val shown = randomReadingActivity()
+                val viewModel = loadedViewModel(repository, shown)
+                repository.saved = shown.copy(lastDay = shown.lastDay - 1)
+
+                viewModel.load()
+
+                viewModel.uiState.value.activity shouldBe shown
+            }
+        }
+    }
+
     describe("a failed first load") {
 
         it("has no activity") {

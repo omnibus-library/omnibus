@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Owns the Stats page. The screen calls [load] each time it comes on screen, so the view model loads nothing on its own.
- * Each load is tagged, so a superseded load never overwrites a newer one.
+ * While there is no chart, a load shows the saved one before it asks the server. Each load is tagged, so a superseded
+ * load never overwrites a newer one.
  */
 @HiltViewModel
 class StatsViewModel @Inject constructor(
@@ -47,10 +48,18 @@ class StatsViewModel @Inject constructor(
         loadJob?.cancel()
         _uiState.update { it.copy(loadFailure = it.loadFailure.takeIf { refreshing }, isRefreshing = refreshing) }
         loadJob = viewModelScope.launch {
+            if (_uiState.value.activity == null) showSaved(token)
             val result = statsRepository.refresh()
             if (token != loadToken) return@launch
             _uiState.update { it.applied(result).copy(isRefreshing = false) }
         }
+    }
+
+    /** Puts the saved chart up, if there is one, so it doesn't wait for the server. */
+    private suspend fun showSaved(token: Int) {
+        val saved = statsRepository.savedActivity() ?: return
+        if (token != loadToken) return
+        _uiState.update { it.copy(activity = saved, loadFailure = null) }
     }
 
     private fun StatsUIState.applied(result: ReadingActivityResult): StatsUIState = when (result) {
@@ -79,7 +88,7 @@ enum class StatsLoadFailure { Unreachable, WentWrong, SessionExpired }
 /**
  * What the Stats page shows.
  *
- * @property activity The last activity loaded, kept through failed reloads, or null before one has been.
+ * @property activity The activity last loaded or saved, kept through failed reloads, or null while there is neither.
  * @property loadFailure Why there is no activity, when a load failed with none on screen.
  * @property isRefreshing Whether a pull to refresh is in progress.
  */

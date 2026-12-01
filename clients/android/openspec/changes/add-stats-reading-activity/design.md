@@ -51,12 +51,13 @@ As on iOS, columns are 7 consecutive days counted from `asOfDay - 181`, not cale
 - Add `feature/stats/` with `StatsViewModel` and a `ui/StatsScreen.kt`, following `docs/engineering/feature-layers.md`.
 - The view model tags each load and cancels the one before, like `feature/series/SeriesDetailsViewModel.kt`. The UI state holds the activity, a load failure and the refreshing flag. A failure only becomes a screen state while there is no activity.
 - The screen asks for a load each time it resumes, using a lifecycle effect (`LocalLifecycleOwner` is already used in `feature/requests/PollWhileStarted.kt`). This covers the first open, a tab switch and a return to the app, so the view model doesn't also load from `init`. iOS reads this chart only on first open and pull to refresh, but it reloads the rest of its page on every return, and here the chart is the whole page.
+- The masthead stays put and the area under it scrolls, so the title is on screen in every state. Pull to refresh covers every state too. A pull keeps what is on screen, an error included, until the result arrives.
 - Reuse `ui/components/Masthead.kt`, and `LoadingStateView` and `ErrorStateView` from `ui/components/StateViews.kt`. Use `PullToRefreshBox` as in `feature/library/ui/LibraryScreen.kt`. The session message reuses `R.string.library_error_session_expired`. Other copy goes in a new `res/values/strings_stats.xml`.
 - The Stats entry keeps `ShellPaddedEntry`.
 
 ### Drawing the chart
 
-Draw the squares and month labels on a single `Canvas` inside `Modifier.horizontalScroll`. That is one layout node and one semantics node instead of 182 composables. The scroll state starts at its maximum, so it opens on the newest week, and being saveable it keeps the reader's position through rotation.
+Draw the squares and month labels on a single `Canvas` inside `Modifier.horizontalScroll`. That is one layout node and one semantics node instead of 182 composables. The scroll is reversed, so position zero is the newest week: the chart opens there, and being saveable the position survives rotation. Rejected: a forward scroll starting at its maximum. While the whole grid fits, that position is saved as zero, so narrowing the window would then show the oldest week.
 
 Sizes follow iOS: 11dp squares, 3dp gaps, 2.5dp corners, a 361dp grid. That is wider than a typical phone's content width, so scrolling is the normal case there. Shrinking the squares to fit was rejected: they would get hard to see, and it would break parity.
 
@@ -66,20 +67,22 @@ The grid is laid out left to right in every locale, so time always runs the same
 
 ### Saved activity goes in Room
 
-Add a `reading_activity` table, one row per library:
+Add a `reading_activity` table, one row per library and username:
 
 | Column | Meaning |
 |---|---|
-| `library_id` | Primary key, foreign key to `libraries.id`, cascades on delete |
-| `username` | The username the activity was loaded for |
+| `library_id` | Part of the primary key. Foreign key to `libraries.id`, cascades on delete |
+| `username` | Part of the primary key. The username the activity was loaded for |
 | `as_of_day` | The chart's last day |
 | `busiest_day_seconds` | The all-time peak |
 | `days` | The window's active days, as JSON |
 
+- The activity is a reader's own, so the key names the reader as well as the library. A username only names someone within its library. The app signs a library in to one account today, but this way a second account's load can't replace the first's. It doesn't make the app ready for several accounts per library: the per-book tables, pending changes included, record no user.
+- Rejected: the server's user id in place of the username. It is the better identifier, but the app doesn't save it, and an existing install that is offline would have none. Choosing the app's user identity belongs with a design for several accounts.
 - The days are always read and written together, so a row per day would add nothing.
 - Alternatives: a DataStore or JSON file per library. `local-storage.md` puts per-library data in the database, which also gives deletion with the library for free.
-- Sign-out keeps the library, and another user can then sign in to it. So the repository reads the library's id and username **before** the request and stores both with the answer. A read returns the row only when its username equals the library's current one. With no username recorded yet, nothing is saved or read.
-- Reads and writes use `readFromActiveLibrary` and `writeToActiveLibrary` (`data/libraries/ActiveLibrary.kt`). A write for a library removed during the request fails its foreign key and is dropped. A row whose JSON can't be decoded reads as absent.
+- A library keeps its data when its session ends. Signing back in is locked to the library's username (#414), but the data layer doesn't enforce that, and sign-in and the session check record whatever username the server returns. So the repository reads the library's id and username **before** the request and stores both with the answer. A read returns the row for the library's current username. With no username recorded yet, nothing is saved or read.
+- A `ReadingActivityStore` in `data/stats/local/` wraps the DAO, so the repository can be unit tested over a fake. Its reads use `readFromActiveLibrary` (`data/libraries/ActiveLibrary.kt`). Its write goes to the library read before the request rather than through `writeToActiveLibrary`, which would pick whichever is active by then. A write for a library removed during the request fails its foreign key and is dropped. A row whose JSON can't be decoded reads as absent.
 - The repository exposes `savedActivity()` and `refresh()`, where `refresh()` saves what it loads. The view model shows the saved value first and then refreshes.
 - The saved chart has no "offline" or age marker, as on iOS.
 
@@ -89,6 +92,7 @@ Delete `UnderConstructionPage.Stats`, its scene in `LibrarianScene.kt` and any d
 
 ## Risks / Trade-offs
 
+- [Rows are keyed by username, so a renamed account leaves its old row until the library is removed, and an account recreated under the same name matches the old one's row] → Accepted until the app saves a user id. A successful load replaces what is shown.
 - [The all-time response carries every figure the server computes, for one list] → Accepted. iOS makes the same request, and the server caches stats briefly.
 - [A saved chart can end days ago, and nothing says so] → Accepted for parity. Its right edge is the day it was loaded, so no day is drawn as empty without the data to say so.
 - [One unusually long day makes every other square faint] → Same as iOS. The 25% floor keeps any active day visible.

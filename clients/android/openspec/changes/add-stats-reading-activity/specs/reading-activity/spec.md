@@ -114,7 +114,7 @@ The page MUST load the activity again each time it comes on screen, including wh
 - **THEN** the refresh indicator goes away and the chart stays as it was
 
 ### Requirement: Saved activity
-The app MUST save the last successfully loaded activity on the device. When the reader opens the page, the saved chart MUST appear without waiting for the server, and a successful load MUST replace it. A saved chart MUST end on the day it ended when it was loaded, because the app doesn't know what happened after that.
+The app MUST save on the device the activity it last loaded successfully for each library and username. When the reader opens the page, the chart saved for the library and username in use MUST appear without waiting for the server, and a successful load MUST replace it. A saved chart MUST end on the day it ended when it was loaded, because the app doesn't know what happened after that.
 
 #### Scenario: Offline after an earlier visit
 - **WHEN** the reader has seen the chart before, closes the app, goes offline, and opens the Stats tab
@@ -125,15 +125,20 @@ The app MUST save the last successfully loaded activity on the device. When the 
 - **THEN** the chart updates to the newer activity
 
 ### Requirement: Saved activity belongs to one account
-Saved activity MUST only be shown for the library and username it was loaded for. Removing a library MUST delete its saved activity.
+Saved activity MUST only be shown for the library and username it was loaded for. Loading activity for one library or username MUST NOT replace what is saved for another. Removing a library MUST delete all of its saved activity.
+The reason is that activity is a reader's own, and the same username in two libraries isn't the same account.
 
 #### Scenario: Another library
 - **WHEN** the reader switches to a library whose activity has never been loaded, while offline
 - **THEN** no other library's chart is shown, and the page shows "Can't reach your server"
 
-#### Scenario: Another user on the same library
-- **WHEN** one user signs out, a different user signs in to the same library, and the activity can't be loaded
-- **THEN** the first user's chart is not shown
+#### Scenario: Each library keeps its own chart
+- **WHEN** the reader has seen the chart in two libraries, and the activity can't be loaded in either
+- **THEN** each library's Stats page shows the chart saved for that library
+
+#### Scenario: Another account on the same server
+- **WHEN** the reader removes a library, adds the same server with a different account, and the new account's activity can't be loaded
+- **THEN** the first account's chart is not shown
 
 ### Requirement: Screen reader summary
 A screen reader MUST read the chart as a single item, saying "Reading activity, last 26 weeks. N active days.", where N is the number of days in the chart with any reading or listening; with one such day it MUST say "1 active day". It MUST NOT stop on individual squares or on the legend.

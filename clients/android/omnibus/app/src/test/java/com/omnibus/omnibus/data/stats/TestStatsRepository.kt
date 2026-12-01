@@ -15,6 +15,11 @@ class TestStatsRepository : StatsRepository {
     /** When non-empty, the next call waits on the head after taking its result. */
     val gates = ArrayDeque<CompletableDeferred<Unit>>()
 
+    /** What [savedActivity] answers. */
+    var saved: ReadingActivity? = null
+
+    override suspend fun savedActivity(): ReadingActivity? = saved
+
     /** How many times [refresh] was called. */
     var refreshCalls = 0
         private set

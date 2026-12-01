@@ -9,6 +9,7 @@ import com.omnibus.omnibus.data.database.OmnibusDatabase
 import com.omnibus.omnibus.data.libraries.local.BookDao
 import com.omnibus.omnibus.data.libraries.local.LibrariesDao
 import com.omnibus.omnibus.data.progress.local.ReadingPositionDao
+import com.omnibus.omnibus.data.stats.local.ReadingActivityDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,7 +26,9 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): OmnibusDatabase =
-        Room.databaseBuilder(context, OmnibusDatabase::class.java, OmnibusDatabase.NAME).build()
+        Room.databaseBuilder(context, OmnibusDatabase::class.java, OmnibusDatabase.NAME)
+            .addMigrations(*OmnibusDatabase.MIGRATIONS)
+            .build()
 
     @Provides
     fun provideLibrariesDao(database: OmnibusDatabase): LibrariesDao = database.librariesDao()
@@ -41,6 +44,9 @@ object DatabaseModule {
 
     @Provides
     fun providePlaybackRateDao(database: OmnibusDatabase): PlaybackRateDao = database.playbackRateDao()
+
+    @Provides
+    fun provideReadingActivityDao(database: OmnibusDatabase): ReadingActivityDao = database.readingActivityDao()
 
     @Provides
     fun provideDismissedResumeOfferDao(database: OmnibusDatabase): DismissedResumeOfferDao =

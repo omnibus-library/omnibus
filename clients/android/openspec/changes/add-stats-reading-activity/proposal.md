@@ -10,7 +10,7 @@ There is no GitHub issue for this change yet.
 
 - The Stats tab's placeholder is replaced by a "Stats" page with an "Activity" chart. It covers the last 26 weeks (about six months), as on iOS, with one square per day, shaded by the time read and listened that day, with month labels and a Less/More legend.
 - The page has loading, error and retry states. The chart reloads when the page comes back on screen and on pull to refresh.
-- The last loaded chart is saved on the device for each library, and shown when the server can't be reached.
+- The last loaded chart is saved on the device for each library and username, and shown when the server can't be reached.
 - The chart follows the iOS client's, with two Android differences:
   - iOS hides the chart when the reader has no activity. It is the only content on this page, so Android shows an empty grid with a line of text instead.
   - Android gives screen readers a text summary of the chart.

@@ -3,6 +3,7 @@ package com.omnibus.omnibus.data.stats
 import android.util.Log
 import com.omnibus.omnibus.data.audiobook.position.DeviceTimeZone
 import com.omnibus.omnibus.data.network.OmnibusHttpClient
+import com.omnibus.omnibus.data.stats.local.ReadingActivityStore
 import com.omnibus.omnibus.data.stats.remote.StatsJson
 import com.omnibus.omnibus.data.stats.remote.StatsSummaryResponseDto
 import com.omnibus.omnibus.di.IoDispatcher
@@ -22,10 +23,22 @@ class DefaultStatsRepository @Inject constructor(
     private val omnibusHttpClient: OmnibusHttpClient,
     private val timeSource: TimeSource,
     private val deviceTimeZone: DeviceTimeZone,
+    private val store: ReadingActivityStore,
 ) : StatsRepository {
 
+    override suspend fun savedActivity(): ReadingActivity? = withContext(ioDispatcher) { store.read() }
+
     override suspend fun refresh(): ReadingActivityResult = withContext(ioDispatcher) {
-        val builder = omnibusHttpClient.request(STATS_PATH) ?: return@withContext ReadingActivityResult.NoServer
+        // Taken before the request, so the answer is filed under the account that asked for it, even if that changes.
+        val account = store.account()
+        val result = request()
+        if (account != null && result is ReadingActivityResult.Success) store.save(account, result.activity)
+        result
+    }
+
+    /** One GET of the stats, reduced to the activity or a [StatsError]. */
+    private suspend fun request(): ReadingActivityResult {
+        val builder = omnibusHttpClient.request(STATS_PATH) ?: return ReadingActivityResult.NoServer
         val now = timeSource.nowMillis()
         val zone = deviceTimeZone.current()
         // The server cuts the activity to the range, so only all time holds the whole chart and the busiest day. Without
@@ -36,7 +49,7 @@ class DefaultStatsRepository @Inject constructor(
             .build()
         val request = builder.url(url).get().build()
 
-        try {
+        return try {
             omnibusHttpClient.execute(request).use { response ->
                 when {
                     response.isSuccessful -> {
