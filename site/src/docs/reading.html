@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Reading ebooks in Omnibus.">
+<meta name="description" content="Read EPUB books in the browser: turning pages, contents and search, themes and text settings, and how your place is saved and picked up on another device.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,110 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Reading and listening</p>
+<p class="crumbs"><a href="./">Docs</a> › Reading and listening</p>
 <!-- /docs:crumbs -->
 <h1>Reading ebooks</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">The web reader opens EPUB books in the browser, keeps your place as you turn pages, and picks up where you left off on any device. This page covers turning pages, the contents and search, the display settings, and how Omnibus saves your place and marks a book finished.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone</li><li>Android</li></ul>
+
+<p>PDFs and comics open in their own readers, described in <a href="pdfs-and-comics.html">PDFs and comics</a>. Highlights, notes and bookmarks have <a href="highlights-and-bookmarks.html">a page of their own</a>.</p>
+
+<h2 id="opening-a-book">Opening a book</h2>
+<ol class="steps">
+  <li><p>Open the book's page from the library, an author, a series or a search.</p></li>
+  <li><p>Press the large read button under the title. It says <strong>Start reading</strong> for a book you haven't opened, <strong>Continue reading</strong> (or <strong>Continue · Chapter 7</strong>) for one you're part-way through, and <strong>Read again</strong> for one you've finished. If the book has more than one EPUB or PDF file, the button opens a short list, <strong>Choose which file to read</strong>; pick one.</p></li>
+  <li><p>The reader fills the window and shows <strong>Finding your place</strong> while the book loads. It opens where you left off, or at the start of a book you haven't read.</p></li>
+</ol>
+<p>The books you're in the middle of also sit in a fan of covers at the top of the library. Click the cover at the front to open it straight in the reader; click another cover to bring it forward. The menu behind your avatar in the top bar shows your latest book under <strong>NOW READING</strong> too. On the book page, the <strong>Files &amp; Details</strong> tab has a <strong>Read</strong> button beside each EPUB if you want one particular file.</p>
+<p>To leave, press <strong>Back to book</strong>, the arrow at the top left, or <kbd>Esc</kbd> when no panel is open. You return to the book's page.</p>
+<p>If the book fails to load, the reader says <strong>This book couldn’t be loaded.</strong> Press <strong>Retry</strong> to try again.</p>
+
+<h2 id="turning-pages">Turning pages</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>With</th><th>Previous page</th><th>Next page</th></tr></thead>
+  <tbody>
+    <tr><td>Keyboard</td><td><kbd>←</kbd></td><td><kbd>→</kbd></td></tr>
+    <tr><td>Mouse</td><td>The round arrow button at the left edge</td><td>The round arrow button at the right edge</td></tr>
+    <tr><td>Touch</td><td>Swipe right, or tap the left fifth of the page</td><td>Swipe left, or tap the right fifth of the page</td></tr>
+  </tbody>
+</table></div>
+<p>Once you've clicked into the text, <kbd>↑</kbd>, <kbd>K</kbd> and <kbd>H</kbd> also go back a page, and <kbd>↓</kbd>, <kbd>J</kbd> and <kbd>L</kbd> go forward. On a phone or a touch screen the arrow buttons are hidden and the page follows your finger as you drag it.</p>
+<p>In a wide window the reader shows two pages side by side, like an open book, so the page counter moves on by two with each turn. Switch to one page at a time under <a href="#display-settings">Page view</a>.</p>
+
+<h2 id="where-you-are">Seeing where you are</h2>
+<ul>
+  <li><strong>The top bar</strong> shows the book's title and the chapter you're in.</li>
+  <li><strong>The footer</strong> shows the page within the current chapter and how far through the whole book you are (<code>p. 4 of 18 · 37%</code>), and which chapter of how many (<code>Ch 6 of 24</code>). A thin bar along the bottom fills as you go.</li>
+  <li>A percentage with a tilde (<code>~37%</code>) is an estimate. The reader measures the whole book in the background when you first open it, and the figure becomes exact once that's done.</li>
+</ul>
+
+<h2 id="contents">Contents</h2>
+<p>Press <strong>Contents</strong>, the lines icon in the top bar, to see the book's table of contents. The chapter you're in is marked. Click any entry to jump there; the panel closes and the page shows <strong>Finding your place</strong> until the chapter has loaded. A book that has no table of contents says <strong>No table of contents.</strong></p>
+<p>If a chapter can't be opened, the reader says <strong>That section couldn’t be opened.</strong> and leaves you on the page you were reading.</p>
+
+<h2 id="search">Searching inside the book</h2>
+<ol class="steps">
+  <li><p>Press <strong>Search in book</strong>, the magnifier in the top bar.</p></li>
+  <li><p>Type a word or phrase and press <kbd>Enter</kbd>. The reader goes through the whole book and lists every match with its chapter and the text around it, under a count such as <strong>12 matches · in this book</strong>.</p></li>
+  <li><p>Click a match to go to it.</p></li>
+</ol>
+<p>This searches the text of the book you have open. The search at the top of the app looks for books, authors and series, not for words inside them; see <a href="search.html">Search</a>.</p>
+
+<h2 id="display-settings">Themes and text settings</h2>
+<p>Press <strong>Aa</strong> in the top bar to open the display settings. Every change shows on the page at once.</p>
+<dl>
+  <div><dt>Theme</dt><dd><strong>Dark</strong>, <strong>Black</strong>, <strong>Light</strong> or <strong>Sepia</strong>. This is the same setting as the theme for the rest of the app, so changing it here changes it everywhere in this browser.</dd></div>
+  <div><dt>Typeface</dt><dd><strong>Original</strong> keeps the fonts the publisher chose. The others replace them: <strong>Editorial</strong>, <strong>Classic</strong>, <strong>Modern</strong>, <strong>Sans</strong> and <strong>Mono</strong>. Each button shows a sample of its face.</dd></div>
+  <div><dt>Text size</dt><dd>The small and large <strong>A</strong> buttons make the text smaller or larger, one step at a time, between 12 and 32. It starts at 18.</dd></div>
+  <div><dt>Line spacing</dt><dd><strong>Tight</strong>, <strong>Cozy</strong> or <strong>Airy</strong>. <strong>Cozy</strong> is the default.</dd></div>
+  <div><dt>Margins</dt><dd><strong>Narrow</strong>, <strong>Normal</strong> or <strong>Wide</strong>: how much space sits either side of the text. <strong>Normal</strong> is the default.</dd></div>
+  <div><dt>Page view</dt><dd><strong>Two-page</strong> (the default) shows two pages side by side when the window is wide enough; <strong>Single</strong> always shows one. Phones always show one page, so this row is hidden there.</dd></div>
+  <div><dt>Justify text</dt><dd>Lines up both edges of each paragraph. Off by default.</dd></div>
+</dl>
+<p>Click outside the panel, press <strong>Aa</strong> again or press <kbd>Esc</kbd> to close it. Your choices apply to every book and are remembered in this browser, so another browser or device keeps its own.</p>
+
+<h2 id="immersive">Hiding the bars, and reading along</h2>
+<p>On a phone or a touch screen, tap the middle of the page to hide the top bar and the footer and leave the page to itself; on a phone the book's title and the page number stay on screen. Tap the middle again to bring the bars back. With a mouse, the bars stay in place.</p>
+<p>For a book you also have as an audiobook, <strong>Immersive</strong> opens the reader with the audiobook loaded in a bar along the bottom, so you can listen and read at the same time. Find it in the book page's <strong>More actions</strong> menu (the <strong>⋯</strong> button) or on the <strong>Files &amp; Details</strong> tab. <a href="ebook-and-audiobook.html#read-along">Reading along</a> explains how it works.</p>
+
+<h2 id="your-place">How your place is saved</h2>
+<p>Omnibus saves your place every time you turn a page or jump somewhere, not only when you leave, so closing the tab or losing the connection mid-chapter costs you nothing. Simply opening a book never moves your saved place; turning a page does.</p>
+<ul>
+  <li><strong>On another device.</strong> Your place is saved to your account on the server. Open the same book on your laptop, your phone or an e-reader and it opens where you stopped. If two devices disagree, the one you read on most recently wins, so an older position from a device that was offline doesn't pull you back.</li>
+  <li><strong>From a Kobo.</strong> A Kobo reports how far through the book you are as a percentage, not a precise spot. The web reader opens at the page that contains that percentage. See <a href="kobo.html">Kobo</a> and <a href="koreader.html">KOReader</a> for syncing with e-readers.</li>
+  <li><strong>On the book page.</strong> While you're reading a book, its page shows a progress bar with one segment per chapter, the percentage you've reached and, once you're a little way in, about how long is left at the pace you've kept. The fan of covers at the top of the library shows the percentage too.</li>
+  <li><strong>Just yours.</strong> Your place and your read status belong to your account. Other people in your household keep their own.</li>
+</ul>
+<p>For a book you have as both an ebook and an audiobook, each format keeps its own place unless you link them. <a href="ebook-and-audiobook.html">Ebook and audiobook together</a> explains linking, and what the <strong>Synced here</strong> button in the footer does.</p>
+<p>The time you spend with a book open in front of you counts towards your reading stats. Time while the tab is hidden behind another one doesn't. See <a href="stats-and-goals.html">Stats and goals</a>.</p>
+
+<h2 id="read-status">Reading and finished</h2>
+<p>Every book has a read status for you: <strong>Unread</strong>, <strong>Reading</strong> or <strong>Finished</strong>. Omnibus moves it for you as you read:</p>
+<ul>
+  <li>Opening an unread book marks it <strong>Reading</strong>.</li>
+  <li>Reaching the last page marks it <strong>Finished</strong>, which also takes it out of the fan of covers at the top of the library.</li>
+  <li>Opening a finished book again leaves it <strong>Finished</strong>.</li>
+</ul>
+<p>To set it yourself, press the status button on the book's page, beside the read button, and pick <strong>Unread</strong>, <strong>Reading</strong> or <strong>Finished</strong>. Beside <strong>Finished</strong>, the menu shows how long ago you finished. Once a book is <strong>Finished</strong>, its page shows a <strong>You finished</strong> card in place of the progress bar, with <strong>Leave a review</strong> if you haven't rated it yet, or the next book in its series if you have. Smart shelves that filter by read status update to match; see <a href="shelves.html">Shelves and smart shelves</a>.</p>
+
+<h2 id="shortcuts">Keyboard shortcuts</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Key</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous and next page</td></tr>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd>, <kbd>K</kbd> <kbd>J</kbd>, <kbd>H</kbd> <kbd>L</kbd></td><td>Previous and next page, once you've clicked into the text</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Closes the open popover or panel; with nothing open, goes back to the book's page</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>Runs the search, in the search panel</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="other-devices">On your phone and e-reader</h2>
+<ul>
+  <li><strong>iPhone and iPad.</strong> The app has its own reader with the same four themes and type settings, and can keep books for reading offline. On iPhone the reader closes with an <strong>X</strong>. See <a href="ios.html">iPhone and iPad app</a> and <a href="ios-offline.html">Downloads and offline</a>.</li>
+  <li><strong>Android.</strong> The app reads EPUB books in its own reader. See <a href="android.html">Android app</a>.</li>
+  <li><strong>A phone browser.</strong> The web reader works there too, with swipes and taps in place of the arrow buttons. See <a href="mobile-web.html">In a phone browser</a>.</li>
+  <li><strong>E-readers.</strong> <a href="kobo.html">Kobo</a> and <a href="koreader.html">KOReader</a> sync your place and read status both ways.</li>
+</ul>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">
