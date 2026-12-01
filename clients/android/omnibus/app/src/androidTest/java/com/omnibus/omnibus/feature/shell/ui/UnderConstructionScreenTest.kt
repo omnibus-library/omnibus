@@ -27,8 +27,5 @@ class UnderConstructionScreenTest {
     }
 
     @Test
-    fun statsPageMessageIsReachable() = assertMessageReachable(UnderConstructionPage.Stats)
-
-    @Test
     fun youPageMessageIsReachable() = assertMessageReachable(UnderConstructionPage.You)
 }

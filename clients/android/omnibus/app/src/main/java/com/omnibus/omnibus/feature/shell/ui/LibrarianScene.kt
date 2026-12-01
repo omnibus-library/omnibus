@@ -98,7 +98,6 @@ private fun spines(fromX: Float, toX: Float, base: Float, seed: Int, maxHeight: 
     }
 }
 
-private val StatsShelf = spines(26f, 240f, BOARD_UPPER, 5)
 private val YouShelves = spines(26f, 240f, BOARD_UPPER, 9) +
     spines(26f, 184f, BOARD_MIDDLE, 13, 40f) +
     spines(26f, 122f, BOARD_LOWER, 4, 40f)
@@ -117,26 +116,9 @@ internal fun DrawScope.drawLibrarianScene(
     scale(size.width / SCENE_WIDTH, size.height / SCENE_HEIGHT, pivot = Offset.Zero) {
         drawLine(colors.line, Offset(4f, FLOOR), Offset(260f, FLOOR), strokeWidth = 1.5f)
         when (page) {
-            UnderConstructionPage.Stats -> drawStatsScene(phase, colors)
             UnderConstructionPage.You -> drawYouScene(phase, colors, reservedLabel)
         }
     }
-}
-
-/** On a stool, topping up stacks of books that read as a bar chart. */
-private fun DrawScope.drawStatsScene(phase: Float, colors: SceneColors) {
-    drawBookcase(colors, BOARD_UPPER, BOARD_LOWER)
-    StatsShelf.forEach { drawSpine(it) }
-    drawBookStack(34f, BOARD_LOWER, 3, 1)
-    drawBookStack(78f, BOARD_LOWER, 5, 3)
-    drawBookStack(122f, BOARD_LOWER, 8, 5)
-    translate(top = -8f * (1f - shelvedAmount(phase))) {
-        drawLyingBook(122f, 91f, BookColors[0])
-    }
-    roundRect(colors.wood, 172f, 164f, 30f, 5f, 1.5f)
-    limb(colors.wood, 177f, 169f, 173f, FLOOR, 3f)
-    limb(colors.wood, 197f, 169f, 201f, FLOOR, 3f)
-    drawLibrarian(187f, 164f, phase, colors, Arm(-11f, -44f, -29f, -80f), Arm(11f, -44f, 14f, -30f))
 }
 
 /** Offering a book with the reader's own glyph on it to the empty slot being held for them. */
@@ -189,13 +171,6 @@ private fun DrawScope.drawUpright(x: Float, base: Float, width: Float, height: F
 private fun DrawScope.drawLyingBook(x: Float, base: Float, color: Color, width: Float = 34f) {
     roundRect(color, x, base - 9f, width, 8.4f, 1.2f)
     drawRect(SpineBand, Offset(x + width - 6f, base - 9f), Size(1.8f, 8.4f))
-}
-
-/** A slightly uneven stack, which is what makes it look hand-placed. */
-private fun DrawScope.drawBookStack(x: Float, base: Float, count: Int, seed: Int) {
-    repeat(count) { i ->
-        drawLyingBook(x + (i * 7 + seed) % 5 - 2f, base - i * 9f, BookColors[(i + seed) % BookColors.size])
-    }
 }
 
 private fun DrawScope.drawCart(x: Float, colors: SceneColors) {

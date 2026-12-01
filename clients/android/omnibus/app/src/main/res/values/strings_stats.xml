@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Stats tab (openspec reading-activity) -->
+<resources>
+    <string name="stats_title">Stats</string>
+    <!-- The chart's section label, shown in capitals. -->
+    <string name="stats_activity_label">Activity</string>
+    <!-- The ends of the chart's legend. -->
+    <string name="stats_activity_legend_less">Less</string>
+    <string name="stats_activity_legend_more">More</string>
+    <!-- Shown under the chart when none of its days has any activity. -->
+    <string name="stats_activity_empty">No reading or listening in the last 26 weeks.</string>
+    <!-- What TalkBack reads for the whole chart. %d is the number of days with activity. -->
+    <plurals name="stats_activity_a11y_summary">
+        <item quantity="one">Reading activity, last 26 weeks. %d active day.</item>
+        <item quantity="other">Reading activity, last 26 weeks. %d active days.</item>
+    </plurals>
+    <!-- The page's loading label. -->
+    <string name="stats_loading">Loading</string>
+    <!-- The state when the server cannot be reached. -->
+    <string name="stats_unreachable_title">Can\'t reach your server</string>
+    <string name="stats_unreachable_body">Check your connection, then try again.</string>
+    <!-- The state when the stats could not be loaded for another reason, and the heading when the session expired. -->
+    <string name="stats_went_wrong_title">Stats aren\'t loading</string>
+    <string name="stats_went_wrong_body">Your server couldn\'t load your stats. Try again in a moment.</string>
+    <!-- The error states' button. -->
+    <string name="stats_try_again">Try again</string>
+</resources>

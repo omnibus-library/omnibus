@@ -64,6 +64,7 @@ import com.omnibus.omnibus.feature.shell.ShellNavigator
 import com.omnibus.omnibus.feature.shell.ShellTab
 import com.omnibus.omnibus.feature.shell.StatsRoot
 import com.omnibus.omnibus.feature.shell.YouRoot
+import com.omnibus.omnibus.feature.stats.ui.StatsScreen
 import com.omnibus.omnibus.feature.you.YouScreen
 import com.omnibus.omnibus.ui.components.OmnibusTabBarItem
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
@@ -310,7 +311,7 @@ private fun SignedInShellContent(
                                 )
                             }
                         }
-                        entry<StatsRoot> { ShellPaddedEntry { UnderConstructionScreen(UnderConstructionPage.Stats) } }
+                        entry<StatsRoot> { ShellPaddedEntry { StatsScreen() } }
                         entry<YouRoot> {
                             ShellPaddedEntry {
                                 YouScreen(

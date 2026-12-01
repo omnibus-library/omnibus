@@ -8,15 +8,6 @@ import com.omnibus.omnibus.screenshot.Shot
 @PreviewTest
 @PreviewLightDark
 @Composable
-fun UnderConstructionStats() {
-    Shot {
-        UnderConstructionScreen(UnderConstructionPage.Stats)
-    }
-}
-
-@PreviewTest
-@PreviewLightDark
-@Composable
 fun UnderConstructionYou() {
     Shot {
         UnderConstructionScreen(UnderConstructionPage.You)
