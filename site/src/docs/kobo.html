@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,141 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › E-readers</p>
+<p class="crumbs"><a href="./">Docs</a> › E-readers</p>
 <!-- /docs:crumbs -->
 <h1>Kobo</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">There are two ways to get books onto a Kobo. Copy one book over a USB cable, or set up wireless sync so the Kobo keeps your shelves, your place and your highlights in step with Omnibus on its own.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>&nbsp;</th><th>Send over USB</th><th>Wireless sync</th></tr></thead>
+  <tbody>
+    <tr><td>What goes over</td><td>One book, as a file</td><td>Every book on the shelves you choose</td></tr>
+    <tr><td>Your place, read status, highlights</td><td>Stay on the Kobo</td><td>Sync both ways</td></tr>
+    <tr><td>Setup</td><td>None</td><td>One edit to a file on the Kobo</td></tr>
+    <tr><td>Can it change what's already on the Kobo?</td><td>No. It only adds a file.</td><td>Yes. Back the Kobo up first.</td></tr>
+  </tbody>
+</table></div>
+
+<p>Either way the book arrives as a KEPUB, Kobo's own kind of EPUB, which turns pages faster than a plain one. If your Kobo runs KOReader, see <a href="koreader.html">KOReader</a> instead; its plugin syncs the same shelves.</p>
+
+<h2 id="usb">Send one book over USB</h2>
+<p>The Kobo plugs into the computer you're browsing on, not the Omnibus server.</p>
+<ol class="steps">
+  <li><p>Open the book, go to its <strong>Files &amp; Details</strong> tab and click <strong>Send to Kobo</strong>. It's on the EPUB row and in the <strong>Export</strong> menu. A file ending in <code>.kepub.epub</code> downloads. The first time a book is sent, Omnibus converts it, which can take up to half a minute.</p></li>
+  <li><p>Connect the Kobo with a USB cable and tap <strong>Connect</strong> on its screen. It shows up on the computer as a drive.</p></li>
+  <li><p>Copy the file onto the Kobo drive. Any folder works; the Kobo looks through the whole drive.</p></li>
+  <li><p>Eject the Kobo safely, then unplug it. The book appears in its library under its own title.</p></li>
+</ol>
+<p>On iPhone and Android, open the book's <strong>More</strong> menu, choose <strong>Export…</strong>, then <strong>Send to Kobo</strong>. The phone saves the KEPUB (the iPhone hands it to the share sheet), and you copy it onto the Kobo from a computer as above.</p>
+<p>The file carries the title, authors and cover you've set in Omnibus. Sending needs the download permission on your account. Nothing comes back from a book copied this way: your place, finishing it and any highlights stay on the Kobo.</p>
+<aside class="callout tip"><p>Copying a file over USB can't delete or change anything already on your Kobo: not your books, highlights or notes. Omnibus only ever adds a file this way.</p></aside>
+
+<h3 id="plain-epub">If you get a plain EPUB</h3>
+<p>When the file ends in <code>.epub</code> rather than <code>.kepub.epub</code>, Omnibus couldn't convert the book. The Kobo reads a plain EPUB fine; pages just turn more slowly. Two things cause it:</p>
+<ul>
+  <li><strong>The conversion ran past about 25 seconds.</strong> It carries on in the background, so sending the same book again a minute later usually gives you the KEPUB.</li>
+  <li><strong>The server has no converter.</strong> Omnibus converts with kepubify, which the official Docker image includes. A server built from source needs kepubify installed, or <code>OMNIBUS_KEPUBIFY_PATH</code> pointing at it (see <a href="configuration.html">Configuration reference</a>).</li>
+</ul>
+
+<h2 id="wireless-sync">Wireless sync</h2>
+<p>With wireless sync, the Kobo talks to Omnibus over Wi-Fi the way it would talk to the Kobo store. The books on the shelves you choose appear in its library, and every sync carries your place, read status and highlights in both directions. Browsing and searching the Kobo store still work as before.</p>
+
+<h3 id="what-you-need">What you need</h3>
+<ul>
+  <li><strong>An Omnibus address the Kobo can reach on its own Wi-Fi.</strong> A network address such as <code>http://192.168.1.10:3000</code>, or your public HTTPS address; never <code>localhost</code>. The sync URL Omnibus gives you is built from the address in your browser, so open Omnibus at that address before you copy it.</li>
+  <li><strong>At least one shelf set to sync.</strong> Only shelves marked <strong>Sync to my devices</strong> go to the Kobo. Set one before the first sync, or the Kobo pulls an empty library.</li>
+  <li><strong>A USB cable, once,</strong> to edit one file on the Kobo.</li>
+  <li><strong>For an admin:</strong> if Omnibus runs on a port other than 80 or 443, the address the Kobo uses must be listed in <code>OMNIBUS_PUBLIC_ORIGIN</code>. The Kobo leaves the port off its requests, and Omnibus uses that list to put it back on the download links. See <a href="install.html#what-to-edit">What to edit</a>.</li>
+</ul>
+
+<aside class="callout warn"><p><strong>Back up your Kobo before the first sync.</strong> A sync that goes wrong can wipe the Kobo's highlights, notes, bookmarks, reading progress and books. Use <a href="https://github.com/omnibus-library/kobo-backup">kobo-backup</a> (which can also set the sync address for you) or <a href="https://github.com/karlicoss/kobuddy#usage">kobuddy</a>, or at least copy <code>.kobo/KoboReader.sqlite</code> off the Kobo over USB.</p></aside>
+
+<h3 id="set-up">Set it up</h3>
+<ol class="steps">
+  <li><p><strong>Choose shelves.</strong> Open a shelf of yours, click <strong>Edit shelf</strong>, set <strong>Sync to my devices</strong> to <strong>On</strong> and click <strong>Save</strong>. The option isn't on the form that creates a shelf, so make the shelf first, then edit it. <a href="#choosing-shelves">More on choosing shelves</a> below.</p></li>
+  <li><p><strong>Add the Kobo.</strong> Open <strong>Settings › Devices</strong>. In the <strong>Kobo</strong> card, type a <strong>Device name</strong> and click <strong>Add a Kobo</strong>. Its row shows a <strong>Wireless sync endpoint</strong>; click <strong>Copy URL</strong>. The URL works like a password for this one Kobo, so keep it to yourself, and add each Kobo separately.</p></li>
+  <li><p><strong>Connect the Kobo</strong> with a USB cable and tap <strong>Connect</strong> on its screen.</p></li>
+  <li>
+    <p><strong>Point it at Omnibus.</strong> On the Kobo drive, open <code>.kobo/Kobo/Kobo eReader.conf</code> in a plain text editor. Under the <code>[OneStoreServices]</code> heading, find the <code>api_endpoint=</code> line. Copy the address already there somewhere safe, so you can put it back later. Replace it with the URL you copied, then save the file:</p>
+<pre><code>[OneStoreServices]
+api_endpoint=http://192.168.1.10:3000/kobo/&lt;the rest of your URL&gt;</code></pre>
+    <p><code>.kobo</code> is a hidden folder. On a Mac, press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>.</kbd> in Finder to show it. On Windows, turn on <strong>Hidden items</strong> in File Explorer's <strong>View</strong> options.</p>
+  </li>
+  <li><p><strong>Eject the Kobo safely,</strong> unplug it, and run <strong>Sync now</strong> on the Kobo. The books on your synced shelves appear in its library.</p></li>
+</ol>
+<p>Each person in the household adds their own Kobo under their own account. A Kobo syncs as the account that added it: its shelves, its place in each book, its highlights.</p>
+
+<h2 id="what-syncs">What a sync carries</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>&nbsp;</th><th>Omnibus to Kobo</th><th>Kobo to Omnibus</th></tr></thead>
+  <tbody>
+    <tr><td>Books</td><td>Every book on your synced shelves. An EPUB goes as a KEPUB; a book that's only a comic (CBZ) or only a PDF goes as that file. Audiobooks never go.</td><td>No</td></tr>
+    <tr><td>Book details</td><td>Title, authors, series and number, description, language and cover, with your edits</td><td>No</td></tr>
+    <tr><td>Your place</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Read status</td><td>Unread, reading or finished</td><td>Unread, reading or finished</td></tr>
+    <tr><td>Highlights and notes</td><td>EPUB only</td><td>EPUB only</td></tr>
+    <tr><td>Reading time</td><td>No</td><td>Each sitting, counted in <a href="stats-and-goals.html">Stats</a></td></tr>
+    <tr><td>Star rating</td><td>No</td><td>Rating a book on the Kobo sets your rating; clearing it clears yours</td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="your-place">Your place</h3>
+<p>Read on the Kobo, then open the book on the web or your phone, and it opens where you stopped; it works the other way round too. For an EPUB, Omnibus translates between the Kobo's position and the web reader's, so both land on the same passage. When it can't place a position exactly, they meet at the same percentage. PDFs and comics always sync by percentage.</p>
+<p>When two devices disagree, the change that happened last wins, by when you made it on its own device rather than when it reached the server. If you've linked a book's ebook and audiobook and set them to follow each other, the Kobo opens where you stopped listening; see <a href="ebook-and-audiobook.html">Ebook and audiobook together</a>.</p>
+
+<h3 id="highlights">Highlights and notes</h3>
+<p>Highlights you make on the Kobo go up to Omnibus on the next sync. They show on the book's <strong>Highlights &amp; Journal</strong> tab, and in Omnibus's readers at the same words wherever Omnibus can work out the matching place. Highlights you make in Omnibus go down to the Kobo, and later recolours, note edits and deletes follow them. See <a href="highlights-and-bookmarks.html">Highlights and bookmarks</a> for making them.</p>
+<ul>
+  <li><strong>The Kobo has to hold the book.</strong> Highlights only go down for a book the Kobo has downloaded. After a book downloads, run <strong>Sync now</strong> again to bring its highlights across.</li>
+  <li><strong>Omnibus has to be sure of the place.</strong> A highlight from Omnibus is placed against the book's KEPUB. If the KEPUB can't be made yet, or the text at that spot doesn't match, the highlight stays in Omnibus rather than landing on the wrong words. It's tried again later.</li>
+  <li><strong>Colours.</strong> The Kobo has four highlight colours to Omnibus's five. Yellow, pink, blue and green on the Kobo become amber, rose, blue and green in Omnibus, and back. Violet shows as pink on the Kobo. On some Kobos every highlight sent from Omnibus arrives yellow; its text, note and place are still right.</li>
+  <li><strong>Not for PDFs or comics.</strong> The Kobo can't highlight them, so nothing syncs for those books.</li>
+</ul>
+
+<h2 id="choosing-shelves">Choosing what's on the Kobo</h2>
+<p>Wireless sync never sends your whole library, only the shelves you own that are marked <strong>Sync to my devices</strong>. The same shelves go to every Kobo and KOReader on your account. Turn it on or off from a shelf's page in either of two places:</p>
+<ul>
+  <li><strong>Edit shelf</strong>, then <strong>Sync to my devices</strong>: <strong>On</strong> or <strong>Off</strong>, then <strong>Save</strong>.</li>
+  <li>The shelf's <strong>⋯</strong> menu, where <strong>Sync to my devices</strong> is a checkmark.</li>
+</ul>
+<p>The Kobo follows your shelves on its next sync, never before:</p>
+<ul>
+  <li>Turn a shelf on, and its books arrive.</li>
+  <li>Turn a shelf off, or take a book off it, and the book leaves the Kobo's library, unless another synced shelf still holds it. A book on two synced shelves appears once.</li>
+  <li>A smart shelf works too. Its books change as the library does, and the Kobo follows.</li>
+  <li>An empty shelf can be turned on; nothing arrives until it has books.</li>
+  <li>Your wishlist can't be synced.</li>
+</ul>
+<p>Shelves themselves don't appear as collections on the Kobo; their books just join its library. <a href="shelves.html">Shelves and smart shelves</a> covers making shelves. The phone apps don't offer this setting; use the web app.</p>
+
+<h2 id="manage">Regenerate or remove a Kobo</h2>
+<p>Each Kobo you've added has a row in <strong>Settings › Devices › Kobo</strong>.</p>
+<dl>
+  <div><dt><strong>Copy URL</strong></dt><dd>Copies its sync URL again, for example after resetting the Kobo.</dd></div>
+  <div><dt><strong>Regenerate</strong></dt><dd>Gives the Kobo a new URL, and the old one stops working at once. Use it if the URL got out. The Kobo keeps its name and what it has already synced, but stops syncing until you put the new URL into its <code>Kobo eReader.conf</code> over USB. Omnibus asks you to confirm first.</dd></div>
+  <div><dt><strong>Remove</strong></dt><dd>The Kobo stops syncing with Omnibus. To sync it again, add it as a new device. Omnibus asks you to confirm first.</dd></div>
+</dl>
+<p>To stop syncing for good, remove the Kobo, then put the original <code>api_endpoint</code> address back in <code>Kobo eReader.conf</code> so the Kobo talks only to the Kobo store again.</p>
+
+<h2 id="limits">Limits and Kobo quirks</h2>
+<ul>
+  <li><strong>Nothing happens until the Kobo syncs.</strong> Changes in Omnibus wait for the Kobo's next sync.</li>
+  <li><strong>Edited details don't re-download the book.</strong> A new title, author or cover updates the Kobo's library entry on the next sync; the downloaded file stays as it is.</li>
+  <li><strong>A download that fails is tried again</strong> on the next sync.</li>
+  <li><strong>The first sync after a reset</strong> sends every synced book again, as it did the first time.</li>
+  <li><strong>Audiobooks</strong> never go to a Kobo, even on a synced shelf.</li>
+</ul>
+
+<h2 id="troubleshooting">Troubleshooting</h2>
+<dl>
+  <div><dt>The Kobo's library is empty after a sync</dt><dd>No shelf you own is set to <strong>Sync to my devices</strong>, the synced shelves are empty, or they hold only audiobooks.</dd></div>
+  <div><dt>The sync fails straight away</dt><dd>The Kobo can't reach the address in its URL. Check that it isn't <code>localhost</code>, that the Kobo is on a network that can reach the server, and that the <code>api_endpoint</code> line matches the URL exactly. If you've pressed <strong>Regenerate</strong> or <strong>Remove</strong>, the old URL no longer works.</dd></div>
+  <div><dt>Books appear but won't download</dt><dd>Omnibus runs on a port other than 80 or 443 and the Kobo's address isn't in <code>OMNIBUS_PUBLIC_ORIGIN</code>. An admin needs to add it and restart Omnibus.</dd></div>
+  <div><dt>A highlight from Omnibus never reaches the Kobo</dt><dd>Download the book on the Kobo, then sync again. If it still doesn't come, Omnibus couldn't be sure where it goes, or the server can't make KEPUBs; it stays in Omnibus.</dd></div>
+  <div><dt>Highlights from Omnibus all show yellow</dt><dd>A known limit on some Kobos. The text, note and place are unaffected.</dd></div>
+  <div><dt>A book copied over USB doesn't show up</dt><dd>Eject the Kobo before unplugging it; the Kobo looks for new books once it's ejected.</dd></div>
+</dl>
+<p>Still stuck? Ask on <a href="https://discord.gg/hb6Q3hWuq">Discord</a>, or see <a href="troubleshooting.html">Troubleshooting</a>.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

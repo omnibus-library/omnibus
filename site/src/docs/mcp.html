@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="MCP server in Omnibus.">
+<meta name="description" content="Connect an AI assistant to Omnibus over MCP: what its 51 tools can do, how it stays behind your place in a book, the hosted endpoint and the omnibus-mcp program, and what it is allowed to change.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,123 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › AI assistants</p>
+<p class="crumbs"><a href="./">Docs</a> › AI assistants</p>
 <!-- /docs:crumbs -->
 <h1>MCP server</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Omnibus has a built-in MCP server, so an AI assistant you already use, such as Claude, can work with your library: find books, read their text without running ahead of you, look over your reading, and help tidy shelves and metadata. It acts as you, with your account's permissions.</p>
+
+<h2 id="what-it-can-do">What an assistant can do</h2>
+<ul>
+  <li><strong>Find books.</strong> Browse and search the library by title, author, series, tag or genre, and look at any book's details and files, authors, series and shelves.</li>
+  <li><strong>Read them.</strong> List a book's chapters, read a chapter's text, and search the text of every book for a passage, with each find pointing back to its book and chapter. It can also show a book's maps and illustrations, and hand you a link to download the original image.</li>
+  <li><strong>Look at your reading.</strong> Your place in each book, what you're reading now, read status, highlights, bookmarks, journal entries, reviews, stats and reading sessions. It can read another household reader's stats only if they share them (see <a href="stats-and-goals.html">Stats and goals</a>).</li>
+  <li><strong>Curate shelves.</strong> Make hand-picked and smart shelves, trying a smart shelf's rules before it saves anything; rename them, change their books, rules or visibility, or turn <strong>Sync to my devices</strong> on or off.</li>
+  <li><strong>Fix metadata.</strong> Look a book up with the metadata providers, show you a before-and-after of the changes, apply them once you agree, and revert them later.</li>
+  <li><strong>Merge duplicates,</strong> and undo a merge.</li>
+  <li><strong>Track physical books.</strong> Look up ISBNs, check in a copy you own, edit copy notes, and manage your wishlist.</li>
+</ul>
+<p>It never changes your settings, your place in a book, or your highlights, and it can't touch the server's configuration or your API tokens.</p>
+
+<h2 id="spoilers">Staying behind your place</h2>
+<p>Omnibus knows how far you've read or listened in each book, and the tools that read book text use it:</p>
+<ul>
+  <li><strong>Searching text.</strong> Every passage the assistant finds is marked as before or past your place. It can ask Omnibus to leave out everything past your place; Omnibus then only tells it that there's a match further on, without showing it.</li>
+  <li><strong>Reading a chapter.</strong> The assistant can ask for the text to stop at your place. It ends there, and there's no way to page past it.</li>
+  <li><strong>When in doubt, it holds back.</strong> A passage Omnibus can't place counts as ahead of you, and if it can't tell where you are in a book, it gives no text at all rather than the whole chapter.</li>
+</ul>
+<p>Passages are placed at the start of their chapter, so the rest of a chapter you're partway through counts as read and can still appear. The chapter tool tells the assistant to stop at your place whenever you're partway through a book, but the assistant decides how to use these, so tell it when spoilers matter to you.</p>
+
+<h2 id="ways-to-connect">Two ways to connect</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>&nbsp;</th><th>Hosted endpoint</th><th><code>omnibus-mcp</code> program</th></tr></thead>
+  <tbody>
+    <tr><td>Runs</td><td>Inside your Omnibus server, at <code>/mcp</code></td><td>On the computer your assistant runs on</td></tr>
+    <tr><td>Turned on by</td><td>An admin, for the whole server</td><td>You; no admin switch needed</td></tr>
+    <tr><td>Signs in with</td><td>An API token</td><td>Your username and password</td></tr>
+    <tr><td>Suits</td><td>Clients that can send an <code>Authorization</code> header, such as Claude Code</td><td>Apps that start a local program, such as Claude Desktop</td></tr>
+  </tbody>
+</table></div>
+<p>Both offer the same tools and the same permissions.</p>
+
+<h2 id="hosted">Connect to the hosted endpoint</h2>
+<ol class="steps">
+  <li><p><strong>An admin switches it on.</strong> In <strong>Administration › Integrations</strong>, turn on <strong>Hosted MCP endpoint</strong>. It's off by default, and while it's off the address answers "not found". The card shows the endpoint's address, with a <strong>Copy URL</strong> button.</p></li>
+  <li><p><strong>Make an API token.</strong> In <strong>Settings › Sign-in &amp; security</strong>, under <strong>API tokens</strong>, give the token a name after the client that will hold it and click <strong>Create token</strong> (<strong>Create first token</strong> the first time). Copy the secret straight away: it's shown once. See <a href="sessions-and-tokens.html">Sessions and API tokens</a>.</p></li>
+  <li>
+    <p><strong>Connect your client.</strong> Under the new secret, <strong>Connect an MCP client</strong> shows a ready-made command for Claude Code, with your address and secret filled in. Copy it and run it in a terminal:</p>
+<pre><code>claude mcp add --transport http omnibus https://omnibus.example.com/mcp --header "Authorization: Bearer omni_…"</code></pre>
+    <p>For another client, add a streamable HTTP server at your address followed by <code>/mcp</code>, sending the header <code>Authorization: Bearer</code> and your token.</p>
+  </li>
+</ol>
+<p>Omnibus doesn't offer a sign-in (OAuth) flow for MCP. A client that can only connect to remote servers that way should use the <a href="#stdio">omnibus-mcp program</a> instead.</p>
+<p>A token works until you revoke it. Revoking it in <strong>API tokens</strong> cuts the client off at once.</p>
+
+<h2 id="stdio">Run the omnibus-mcp program</h2>
+<p><code>omnibus-mcp</code> is a small program your assistant app starts on your own computer. It signs in to any Omnibus server you can reach, so the hosted endpoint doesn't need to be on. There's no ready-made download; build it from the Omnibus source with a <a href="https://www.rust-lang.org/tools/install">Rust toolchain</a>:</p>
+<pre><code>git clone https://github.com/omnibus-library/omnibus
+cd omnibus
+cargo build --release -p omnibus-mcp</code></pre>
+<p>The program lands at <code>target/release/omnibus-mcp</code>. Tell it where your server is and who to sign in as, with these environment variables or the matching flags:</p>
+<dl>
+  <div><dt><code>OMNIBUS_MCP_URL</code> or <code>--url</code></dt><dd>Your Omnibus address, such as <code>http://192.168.1.10:3000</code>.</dd></div>
+  <div><dt><code>OMNIBUS_MCP_USERNAME</code> or <code>--username</code></dt><dd>Your Omnibus username.</dd></div>
+  <div><dt><code>OMNIBUS_MCP_PASSWORD</code> or <code>--password</code></dt><dd>Your Omnibus password.</dd></div>
+</dl>
+<p>In Claude Desktop, open <strong>Settings › Developer › Edit Config</strong> and add Omnibus to <code>claude_desktop_config.json</code>, then restart Claude Desktop. Other apps that start local MCP servers take the same details.</p>
+<pre><code>{
+  "mcpServers": {
+    "omnibus": {
+      "command": "/full/path/to/omnibus-mcp",
+      "env": {
+        "OMNIBUS_MCP_URL": "http://192.168.1.10:3000",
+        "OMNIBUS_MCP_USERNAME": "your-username",
+        "OMNIBUS_MCP_PASSWORD": "your-password"
+      }
+    }
+  }
+}</code></pre>
+<p>That file now holds your password, so keep it private. The program signs in when it starts and signs in again by itself if its session lapses after a week unused. It shows in your <strong>Sessions</strong> list under <strong>Settings › Sign-in &amp; security</strong>.</p>
+
+<h2 id="tools">The tools</h2>
+<p>51 tools in all. Your assistant sees their names and descriptions; you don't need to call them yourself.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Group</th><th>What they do</th><th>Tools</th></tr></thead>
+  <tbody>
+    <tr><td>Library</td><td>Browse and search the catalog by metadata; a book's details and files; authors, series, tags and genres; a count of what's on disk.</td><td>10</td></tr>
+    <tr><td>Shelves</td><td>List the shelves you can see, a shelf's books and rules, and which shelves hold a book.</td><td>3</td></tr>
+    <tr><td>Your reading</td><td>Your place, recent books, read status, highlights, bookmarks, reviews, journal entries, stats and reading sessions, and which household readers share their stats.</td><td>10</td></tr>
+    <tr><td>Book text</td><td>Chapters, a chapter's text, full-text search across the library, and a book's images.</td><td>5</td></tr>
+    <tr><td>Shelf curation</td><td>Preview a smart shelf's rules, create and update shelves, add and remove books, delete a shelf.</td><td>6</td></tr>
+    <tr><td>Physical books</td><td>Look up ISBNs and titles, check in a copy, list copies, edit or remove a copy, add to and remove from your wishlist.</td><td>9</td></tr>
+    <tr><td>Metadata repair</td><td>Read a book's current details, preview changes, apply them, revert to the file's own details, search the metadata providers, fetch a provider's full record.</td><td>6</td></tr>
+    <tr><td>Merging</td><td>Merge one book into another, and undo a merge.</td><td>2</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="permissions">Permissions and safety</h2>
+<p>The assistant can do exactly what your account can, and no more. An API token carries all of your account's permissions; <strong>API tokens</strong> lists them. Some tools need a particular one (see <a href="admin-people.html">People and permissions</a>):</p>
+<ul>
+  <li><strong>Edit permission</strong> (or admin) to change metadata, search the metadata providers, or merge books.</li>
+  <li><strong>Download permission</strong> for image download links. They stop working after 15 minutes and open that one image only.</li>
+  <li><strong>Admin</strong> to see the library folders' paths. Shelves can be changed only by their owner or an admin.</li>
+</ul>
+<p>Changes that reach the whole household, or that last, won't run until the assistant confirms you've agreed: applying or reverting metadata, merging or undoing a merge, deleting a shelf, checking in a copy, and removing one. A good assistant shows you the change and asks first; read what it proposes before you say yes.</p>
+<ul>
+  <li><strong>Can be undone:</strong> a merge, with the undo it hands back; metadata changes, by reverting the book to its file's own details. Reverting clears every edit on that book, including ones you made yourself in Omnibus.</li>
+  <li><strong>Can't be undone:</strong> deleting a shelf, and removing a physical copy. Checking in a copy also ties its ISBN to that book for future lookups.</li>
+  <li><strong>Seen by everyone:</strong> metadata changes, merges and physical copies are library-wide. Your shelves, wishlist and reading stay yours.</li>
+</ul>
+<aside class="callout note"><p>What the assistant reads, such as book text, your highlights or your stats, becomes part of your conversation with it, and goes wherever that conversation goes.</p></aside>
+
+<h2 id="troubleshooting">Troubleshooting</h2>
+<dl>
+  <div><dt>The hosted address answers 404</dt><dd>The <strong>Hosted MCP endpoint</strong> switch is off. Ask an admin to turn it on.</dd></div>
+  <div><dt>The hosted address answers 401</dt><dd>The client isn't sending a valid token. Check the <code>Authorization: Bearer</code> header, and that the token hasn't been revoked.</dd></div>
+  <div><dt><code>omnibus-mcp</code> says a value is missing</dt><dd>Set all three of <code>OMNIBUS_MCP_URL</code>, <code>OMNIBUS_MCP_USERNAME</code> and <code>OMNIBUS_MCP_PASSWORD</code>, or pass the matching flags.</dd></div>
+  <div><dt>A tool answers 403</dt><dd>Your account lacks the permission that tool needs.</dd></div>
+  <div><dt>An image link no longer opens</dt><dd>It expired after 15 minutes. Ask the assistant for the image again.</dd></div>
+</dl>
+<p>Still stuck? Ask on <a href="https://discord.gg/hb6Q3hWuq">Discord</a>, or see <a href="troubleshooting.html">Troubleshooting</a>.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

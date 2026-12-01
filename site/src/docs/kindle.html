@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Send to Kindle in Omnibus.">
+<meta name="description" content="Email books from Omnibus to your Kindle: what an admin sets up, adding your Kindle address, approving the sender at Amazon, sending a book, and the 50 MB limit.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,70 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › E-readers</p>
+<p class="crumbs"><a href="./">Docs</a> › E-readers</p>
 <!-- /docs:crumbs -->
 <h1>Send to Kindle</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Send to Kindle emails a book from Omnibus to your Kindle's own email address, through your server's mail settings. Amazon then delivers it to your Kindle like any document you email to it.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone</li><li>Android</li></ul>
+
+<p>It's a one-off copy. Your place, highlights and read status on the Kindle don't come back to Omnibus. To keep those in step on a Kindle, run <a href="koreader.html">KOReader</a> on it instead.</p>
+
+<h2 id="before-you-start">Before you start</h2>
+<p>Three things have to be in place, once each:</p>
+<ol class="steps">
+  <li><p><strong>An admin sets up email delivery</strong> for the whole server, under <strong>Administration › Integrations › Email delivery (SMTP)</strong>. See <a href="admin-integrations.html">Integrations</a>. Until then, the <strong>Kindle</strong> card in Settings says email delivery isn't set up; an admin sees a link straight to it.</p></li>
+  <li><p><strong>You add your Kindle's address</strong> to your account. <a href="#kindle-address">How</a> is below.</p></li>
+  <li><p><strong>You approve the library's sender address</strong> in your Amazon account, or Amazon silently drops what Omnibus sends. <a href="#approve-sender">How</a> is below.</p></li>
+</ol>
+
+<h2 id="kindle-address">Add your Kindle address</h2>
+<p>Every Kindle has its own Send-to-Kindle email address, ending in <code>@kindle.com</code>. You'll find it in your Amazon account under <strong>Manage Your Content and Devices › Preferences › Personal Document Settings</strong>.</p>
+<ol class="steps">
+  <li><p>In Omnibus, open <strong>Settings › Devices</strong>.</p></li>
+  <li><p>In the <strong>Kindle</strong> card, type the address into <strong>Kindle email</strong> and click <strong>Save Kindle email</strong>. The card then says a Kindle email is configured.</p></li>
+</ol>
+<p>On iPhone, it's on the <strong>You</strong> tab, under <strong>Send to Kindle</strong>: type the address into <strong>Kindle email</strong> and tap <strong>Save</strong>. The Android app sends books but doesn't edit the address yet, so save it on the web or iPhone first.</p>
+<p>To stop sending to that address, click <strong>Clear</strong> in the same card and confirm. Your Kindle address belongs to your account alone; everyone in the household sets their own.</p>
+
+<h2 id="approve-sender">Approve the sender at Amazon</h2>
+<p>Amazon only accepts documents from addresses you've approved. Once email delivery is set up, the <strong>Kindle</strong> card in <strong>Settings › Devices</strong> shows the address Omnibus sends from, with a <strong>Copy address</strong> button.</p>
+<ol class="steps">
+  <li><p>Copy the address from the <strong>Kindle</strong> card.</p></li>
+  <li><p>In your Amazon account, open <strong>Manage Your Content and Devices › Preferences › Personal Document Settings</strong>, or follow the <strong>approved senders</strong> link on the card.</p></li>
+  <li><p>Under <strong>Approved Personal Document E-mail List</strong>, add the address.</p></li>
+</ol>
+<p>Each reader approves it in their own Amazon account, but it's the same address for everyone on the server.</p>
+
+<h2 id="send-a-book">Send a book</h2>
+<ol class="steps">
+  <li><p>Open the book and go to its <strong>Files &amp; Details</strong> tab.</p></li>
+  <li><p>Click <strong>Send to Kindle</strong>, on the EPUB or PDF row or in the <strong>Export</strong> menu. The button reads <strong>Sending…</strong> while Omnibus hands the email to your mail server.</p></li>
+  <li><p>When it says <strong>Sent to your Kindle.</strong>, the email is on its way. Amazon delivers it to the Kindle after that, usually shortly.</p></li>
+</ol>
+<p>A book with several EPUB or PDF files lists each one under its format row, each with its own <strong>Send to Kindle</strong>. The <strong>Export</strong> menu sends the book's first EPUB, or its PDF if it has no EPUB.</p>
+<p>On iPhone and Android, open the book's <strong>More</strong> menu, choose <strong>Export…</strong>, and tap <strong>Send</strong> on the <strong>Send to Kindle</strong> row. If you haven't saved a Kindle address, the row says so; on iPhone, tapping it takes you to the <strong>You</strong> tab. Sending needs a connection; it isn't queued for later.</p>
+
+<h2 id="what-gets-sent">What gets sent</h2>
+<ul>
+  <li><strong>The EPUB,</strong> or the PDF for a book that has no EPUB. Amazon accepts both and converts the EPUB for the Kindle itself; Omnibus doesn't convert anything.</li>
+  <li><strong>Comics and audiobooks can't be sent.</strong> A comic-only or audiobook-only book has no Send to Kindle.</li>
+  <li><strong>The file exactly as it is in your library folder.</strong> Changes you've made to the title, authors or cover in Omnibus aren't written into it, so the Kindle shows the details the file itself carries.</li>
+  <li><strong>The email</strong> is titled with the file's name and says "Sent from your Omnibus library."</li>
+</ul>
+
+<h2 id="size-limit">Books over 50 MB</h2>
+<p>Amazon won't take an emailed file over 50 MB. For a larger book, Omnibus doesn't try: <strong>Send to Kindle</strong> becomes a link to Amazon's own Send to Kindle page instead, which accepts files up to 200 MB. Download the book from the <strong>Export</strong> menu, then upload it there. The phone apps do the same, with an <strong>Open</strong> button on the row.</p>
+
+<h2 id="troubleshooting">Troubleshooting</h2>
+<dl>
+  <div><dt>"Email delivery isn't set up on this server"</dt><dd>An admin needs to fill in <strong>Administration › Integrations › Email delivery (SMTP)</strong>. See <a href="admin-integrations.html">Integrations</a>.</dd></div>
+  <div><dt>"Send failed" asking you to add your Kindle email</dt><dd>Save your Kindle address in <strong>Settings › Devices</strong> first.</dd></div>
+  <div><dt>It says sent, but nothing arrives</dt><dd>The sender address isn't on your Amazon account's approved list, or the Kindle address has a typo. Check both, then send again.</dd></div>
+  <div><dt>"Send failed" with a mail server error</dt><dd>Omnibus couldn't hand the email to the mail server, or it gave up after 90 seconds. Ask your admin to check the settings with the test email on the <strong>Email delivery (SMTP)</strong> card.</dd></div>
+  <div><dt>"Could not confirm the send completed"</dt><dd>Omnibus lost track of the send. Check your Kindle before sending again, so you don't get two copies.</dd></div>
+  <div><dt>"Not a valid email address" when saving</dt><dd>Check the Kindle address for typos; it should look like <code>name@kindle.com</code>.</dd></div>
+</dl>
+<p>Still stuck? Ask on <a href="https://discord.gg/hb6Q3hWuq">Discord</a>, or see <a href="troubleshooting.html">Troubleshooting</a>.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">
