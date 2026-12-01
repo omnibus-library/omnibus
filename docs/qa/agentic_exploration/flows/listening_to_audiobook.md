@@ -101,7 +101,8 @@ position, file, and rate.
   agents lost time to the sharp edge that says otherwise.
 - **The shortest *timed* sleep option is 15 minutes**, so no timed sleep can
   be watched to fire inside a session's budget. "End of chapter" is the only
-  candidate, and on the web it is currently broken (#2494) while on iOS it
-  works — so a web agent's step 5 is expected to fail and an iOS agent's is
-  not. The sleep panel also offers a **Fade out volume** option this document
-  never mentioned, and the fade runs whether or not you choose it.
+  candidate, and it works on both surfaces — the web's version that never
+  paused (#2494) is fixed, so an armed timer that plays on past the chapter's
+  end is a fresh finding. The web's sleep panel also offers a **Fade out volume**
+  switch this document never mentioned; it is on by default and ramps the
+  last 30 seconds down, and turning it off stops the fade.

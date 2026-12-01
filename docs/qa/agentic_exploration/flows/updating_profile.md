@@ -95,7 +95,8 @@ renamed wishlist is reported as a shelf nothing journalled.
 - The Kobo section on this page lists devices. Leave it alone: the runner's
   `kobo.sh up` registered a Kobo agent's device there, and removing one cuts
   that device off.
-- The account page also holds the reading goals and the detail-page
-  scroll-stop toggle. Those belong to [viewing_stats.md](viewing_stats.md)
-  and [browsing_book_details.md](browsing_book_details.md) respectively; they
-  are yours to change, but change them in those flows, not this one.
+- The account page also holds the reading goals, which belong to
+  [viewing_stats.md](viewing_stats.md) — yours to change, but in that flow,
+  not this one — and a Scroll stops switch that nothing reads any more;
+  [browsing_book_details.md](browsing_book_details.md) leaves it alone, and so
+  does this flow.

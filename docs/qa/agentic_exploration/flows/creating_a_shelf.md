@@ -135,9 +135,9 @@ control as missing when you are on iOS.
     Smart shelf the rule. Save, and confirm the change on
     the rail or card and after a reload. On the web the form also carries a
     **Sync to my devices** Off/On toggle: read it and **leave it Off** — only a
-    Kobo agent's Kobo flows turn it on. The wishlist shelf has no Edit control
-    at all on the web, which is how it declines the opt-in; confirm that
-    once. Journal `shelf.edit` with before and after. The audit verifies a shelf by name, so a rename must carry both:
+    Kobo agent's Kobo flows turn it on. The wishlist shelf has no Edit pencil
+    on the landing, and on its own page Edit shelf and ⋯ are greyed out,
+    which is how it declines the opt-in; confirm that once. Journal `shelf.edit` with before and after. The audit verifies a shelf by name, so a rename must carry both:
     `old_name` for the name it had and `name` for the name it has now — the
     audit then stops looking for the old one and looks for the new one. A
     visibility or rule edit carries the unchanged `name`; the audit does not

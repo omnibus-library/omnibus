@@ -36,16 +36,28 @@ from the text you sent. A tap lands on whatever is *under* it, so after a
 swipe let the sheet stop moving before you aim.
 
 The surface has less than the web in a few places, and each is a known gap
-rather than a finding: no Edit shelf control (a shelf card's long-press menu
-offers only Delete shelf), and no member sort control on a shelf screen —
-that one belongs to the Android web shell's `/shelves/:id`, not here; no copy note and no
-remove-copy control for a physical copy; no delete for any book; no recolour
-and no note edit for a highlight, only create and delete; no image control in
-the journal or review composer; no Genres section in Search; no toast on a profile save
-(the sheet closes and the header updates); "reload" is `ios.sh relaunch`; and after sign-out the
-**Welcome back** screen keeps the server, with the connect step behind "Use a
-different server". The You tab's **User settings → Book details scroll stops** toggle
-exists, as on the web.
+rather than a finding: no member sort control on a shelf screen — that one
+belongs to the Android web shell's `/shelves/:id`, not here; no note on a
+physical copy once it is filed (the **Edition note** is offered only at
+check-in, on the in-library confirm) and no remove control on the copy row; no
+image control in the journal or review composer, and no rendering of images,
+tables or task-list checkboxes in an entry (they come out as text); no
+book-details scroll-stops switch under **User settings**; no toast on a
+profile save (the sheet closes and the header updates); "reload" is
+`ios.sh relaunch`; and after sign-out the **Welcome back** screen keeps the
+server, with the connect step behind "Use a different server".
+
+Earlier runs reported some things missing that the app now has: **Edit
+shelf** beside **Delete shelf** in a shelf card's long-press menu (and a
+pencil on the shelf screen); recolouring a highlight and adding or editing
+its note, from the menu a tap on the highlight opens in the reader; a
+**Genres** tile and results section in Search; a journal that renders
+headings, lists, quotes and tappable spoilers as well as inline formatting;
+and, in a book's **⋯** menu, **Merge with…** (admins, and readers with the
+edit permission, on a book with files) and **Delete files…** / **Delete
+record…** (admins only), whose sheet can also un-record a physical copy. You
+own no books on this surface, so [start.md](start.md)'s ownership rule keeps
+those last two off-limits: note them, never use them.
 
 The prime directive still holds: **you navigate by tapping**, never by deep link. The only URL you
 may send the app is the offline switch below, and that is a device control,
