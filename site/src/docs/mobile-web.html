@@ -121,7 +121,7 @@
 
 <h2 id="signing-in">Signing in from a phone</h2>
 <p>Open your server's address in the phone's browser, the same one you'd use from another computer on your network, such as <code>http://192.168.1.10:3000</code>. <code>localhost</code> won't work: on the phone, that means the phone.</p>
-<p>The browser signs in with a cookie, so the address has to be one your server accepts. <code>OMNIBUS_PUBLIC_ORIGIN</code> must list it exactly, scheme and port included, alongside any other addresses you use; if it doesn't, signing in fails with a 403. <a href="install.html#what-to-edit">What to edit</a> on the install page explains the setting, and <a href="reverse-proxy.html">HTTPS and reverse proxies</a> covers reaching Omnibus from outside your home.</p>
+<p>The browser signs in with a cookie, the same as on a computer. On your home network that needs nothing more. If you reach Omnibus through a reverse proxy that rewrites the host name, <code>OMNIBUS_PUBLIC_ORIGIN</code> must also list the address the phone uses, scheme and port included, or saving changes fails with a 403. <a href="install.html#what-to-edit">What to edit</a> on the install page explains the setting, and <a href="reverse-proxy.html">HTTPS and reverse proxies</a> covers reaching Omnibus from outside your home.</p>
 
 <h2 id="small-screens">What changes on a small screen</h2>
 <p>Below 720 pixels wide, which is most phones held upright, the layout tightens:</p>

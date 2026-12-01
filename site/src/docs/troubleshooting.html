@@ -133,6 +133,7 @@
 <dl>
   <div><dt>The page won't load</dt><dd>The host port is taken by something else, or you opened the container's port rather than the host's (the left side of <code>ports</code> in your compose file). Run <code>docker compose ps</code> to check the container is running, and <code>docker compose logs omnibus</code> to see why it stopped if it isn't.</dd></div>
   <div><dt>It works on the server but not from a phone or another computer</dt><dd><code>localhost</code> only means the machine you're on. From another device, use the server's address on your network, such as <code>http://192.168.1.10:3000</code>, and add it to <code>OMNIBUS_PUBLIC_ORIGIN</code>. Over plain http, <code>OMNIBUS_SECURE_COOKIES</code> must be <code>0</code>, as above.</dd></div>
+  <div><dt>The Android app can't connect</dt><dd>Android only lets the app reach a server over HTTPS, so an address starting with <code>http://</code> fails. Put Omnibus behind HTTPS (see <a href="reverse-proxy.html">HTTPS and reverse proxies</a>) and connect with the <code>https://</code> address. Until then, use the web app in the phone's browser.</dd></div>
 </dl>
 
 <h2 id="library-and-scanning">Library and scanning</h2>
