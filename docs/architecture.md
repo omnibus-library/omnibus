@@ -220,7 +220,9 @@ row shows in `/api/auth/sessions`.
 
 ## site/
 
-The marketing site at <https://omnibus-library.github.io/omnibus/>. Not a crate and
+The marketing site and the user documentation at
+<https://omnibus-library.github.io/omnibus/> (docs under
+[`/docs/`](https://omnibus-library.github.io/omnibus/docs/)). Not a crate and
 not part of any build — `site/src/` is plain HTML/CSS/JS copied verbatim to the
 `gh-pages` branch by [`.github/workflows/pages.yml`](../.github/workflows/pages.yml)
 on every push to `main` that touches it.
@@ -230,6 +232,7 @@ on every push to `main` that touches it.
 | `src/index.html` | The feature tour: hero, nine feature sections, why switch, the rest of the shelf, close. All copy is real markup, never baked into an image. |
 | `src/site.css` | From 1200px up, each section is a scaled copy of the 1440 desktop comp: positions are comp pixels times `--u`, one comp pixel at the current width. Below 1200px the page is the 390 phone comp's single column. |
 | `src/app.js` | Swaps the static release line in "What only Omnibus does" for the latest release tag and the last 30 days' commit count from the GitHub API, and walks the desktop shelf's books round their ellipse. The page reads the same without it, and the orbit stays still under `prefers-reduced-motion`. |
+| `src/docs/` | The user documentation: one HTML page per topic, with a contents bar on the left. Each page's chrome (the `<head>` links, header, contents bar, breadcrumb, previous/next pager and footer) sits between `<!-- docs:NAME -->` markers and is stamped from [`site/docs-nav.json`](../site/docs-nav.json) by [`scripts/site_docs.py`](../scripts/site_docs.py), so the pages stay plain HTML with no build step. `docs.css` carries the marketing site's type and palette (dark, with a paper palette under a light system preference); `docs.js` adds the phone drawer, the page filter, "On this page" and copy buttons, and every page reads the same without it. |
 | `src/shots/` | One transparent WebP per section and layout, `d-<section>` for desktop and `m-<section>` for phone, with the app screens and device frames already placed. The hero is the exception: `hero-cover.webp` is the bare cover, and its four pins are markup so they can float and light up in turn, top to bottom (still under `prefers-reduced-motion`). The shelf is the other: `shots/shelf/` holds one image per book, `d-*` for the desktop orbit and `m-*` for the phone stack, so each can move and wiggle on its own. |
 
 The comps live in the Omnibus Marketing Figma file (`eQi5qV6AvHAuhccDT7HXrS`), page
@@ -248,6 +251,13 @@ app's own OKLCH tone formula.
 
 Serve it locally with `python3 -m http.server 8000 --directory site/src`, and
 check both layouts: 1200px and up, and the phone column below it.
+
+To add, rename or reorder a docs page, edit `site/docs-nav.json`, then
+`just site-docs --create-missing` (it stubs any page the nav names but disk
+lacks) and write the page between its `<h1>` and `</article>`; never edit inside
+the markers. `just site-docs-check` reports stale chrome, pages missing from the
+nav, and relative links or `#anchors` that point nowhere; CI runs it in
+`script-tests.yml` and again before `pages.yml` publishes.
 
 ## Keeping this current
 

@@ -37,6 +37,7 @@ and admin recovery are all in the [Docker guide](docs/docker.md).
 | Doc | What it covers |
 |---|---|
 | [**Feature tour**](https://omnibus-library.github.io/omnibus/) | What Omnibus does, with screenshots |
+| [**User documentation**](https://omnibus-library.github.io/omnibus/docs/) | Getting started, the library, reading and listening, the mobile apps, e-readers, MCP, administration |
 | [**Deploy with Docker**](docs/docker.md) | Volumes, env vars, TLS, PUID/PGID, admin recovery |
 | [**Kobo sync & KEPUB**](docs/kobo.md) | Wired one-click transfer, wireless sync setup, two-way highlights |
 | [**KOReader plugin**](docs/koreader.md) | Install the Omnibus plugin, sync shelves to KOReader, the lane that tests it |
