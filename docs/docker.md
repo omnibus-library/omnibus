@@ -51,8 +51,9 @@ a copy of this repository to run it. A folder and a compose file are enough.
      browser. `http://localhost:3000` is right if you open it on the same
      machine. If you will open it from another device on your network, use that
      address instead, for example `http://192.168.1.10:3000`. You can list
-     several, separated by commas. If this does not match, logging in fails
-     with a 403.
+     several, separated by commas. Behind a reverse proxy that rewrites the
+     host name, an address missing from this list makes logging in fail with a
+     403.
    - **`PUID` and `PGID`**, if your user is not `1000`. Run `id -u` and `id -g`
      to check. Omnibus writes its database and cache as this user, so the files
      end up owned by you rather than root.
@@ -64,7 +65,8 @@ a copy of this repository to run it. A folder and a compose file are enough.
    ```
 
 5. Open the address you set in a browser and register. **The first account
-   created is the admin.** Omnibus scans both libraries on every start.
+   created is the admin.** The first start scans both libraries; after that, a
+   start rescans only a library that hasn't been scanned in the last hour.
 
 ## Already have a compose file?
 
@@ -79,9 +81,9 @@ a copy of this repository to run it. A folder and a compose file are enough.
 |---|---|
 | `./config:/config` | Database, covers, journal images. **Back this up.** |
 | `./cache:/cache` | Thumbnails and audio transcodes. Safe to delete. |
-| `/books`, `/audiobooks` | Your libraries. Add `:ro` to make them read-only (disables in-app uploads). |
+| `/books`, `/audiobooks` | Your libraries. Add `:ro` to make them read-only: uploads, finished book requests and deleting a book's files stop working, and covers are read from inside each file instead of saved beside it. |
 | `PUID`, `PGID` | Run as this user and group. Files land owned by you. |
-| `OMNIBUS_PUBLIC_ORIGIN` | The address you open in the browser. Must match, or login fails. Comma-separate several. Kobo sync also reads it. A Kobo leaves the port off its requests, so its download and cover links take the port from the entry with the same scheme and host. |
+| `OMNIBUS_PUBLIC_ORIGIN` | The address you open in the browser. Behind a proxy that rewrites the host, it must list that address, or login fails. Comma-separate several. Kobo sync also reads it. A Kobo leaves the port off its requests, so its download and cover links take the port from the entry with the same scheme and host. |
 | `OMNIBUS_SECURE_COOKIES` | `0` on plain http. `1` or removed behind HTTPS. |
 | `OMNIBUS_REACT` | No longer needed, and ignored: the image always serves the web client at `/`. Remove it whenever you like. |
 | `EBOOK_LIBRARY_PATH`, `AUDIOBOOK_LIBRARY_PATH` | Library folders inside the container. Leave as is. Remove **both** to set libraries in the app instead. |
@@ -92,7 +94,7 @@ More optional settings: [`.env.example`](../.env.example).
 
 - Back up `config`. It cannot be rebuilt.
 - Skip `cache`. Omnibus rebuilds it.
-- Your library folders are yours. Omnibus never moves or renames files in them.
+- Your library folders are yours. Omnibus never changes, moves or renames a book file in them. It only adds files (a cover image beside a book that has none, an upload, a finished book request) and deletes them only when an admin deletes a book's files.
 
 ## Behind a reverse proxy (HTTPS)
 
@@ -144,7 +146,8 @@ docker compose up -d
 
 ## Troubleshooting
 
-- **Login does nothing / 403.** `OMNIBUS_PUBLIC_ORIGIN` does not match your browser address, or `OMNIBUS_SECURE_COOKIES` is not `0` on plain http.
+- **Login does nothing.** `OMNIBUS_SECURE_COOKIES` is not `0` on plain http, so the browser drops the sign-in cookie.
+- **Login or saving answers 403.** Behind a reverse proxy that rewrites the host, `OMNIBUS_PUBLIC_ORIGIN` does not list the address in your browser.
 - **Page will not load.** The host port is taken, or you opened the container port instead of the host port.
 - **Library is empty.** The host paths on the left of `/books` and `/audiobooks` do not exist, or the `PUID` user cannot read them.
 - **Audiobooks will not play.** Check `docker compose logs omnibus` for transcode errors. Confirm the audiobook folder is not empty.
