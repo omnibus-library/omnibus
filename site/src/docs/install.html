@@ -199,11 +199,11 @@
   <tbody>
     <tr><td><code>/config</code></td><td>The database, covers you've uploaded, and journal images. Everyone's progress, shelves, highlights and settings live here.</td><td><strong>Yes.</strong> It can't be rebuilt.</td></tr>
     <tr><td><code>/cache</code></td><td>Thumbnails and audiobook transcodes.</td><td>No. Omnibus rebuilds it.</td></tr>
-    <tr><td><code>/books</code>, <code>/audiobooks</code></td><td>Your libraries. Omnibus never changes, moves or renames a file in them. It writes to them only to add a book (an upload, or a finished <a href="book-requests.html">book request</a>) and when an admin deletes a book's files.</td><td>Your own backups, as before.</td></tr>
+    <tr><td><code>/books</code>, <code>/audiobooks</code></td><td>Your libraries. Omnibus never changes, moves or renames a book file. It adds files only to save a <a href="formats.html#covers">cover image</a> beside a book that has none, or to add a book (an upload, or a finished <a href="book-requests.html">book request</a>), and removes them only when an admin deletes a book's files.</td><td>Your own backups, as before.</td></tr>
   </tbody>
 </table></div>
 
-<p>Add <code>:ro</code> to a library mount (<code>/path/to/your/ebooks:/books:ro</code>) to make it read-only inside the container. Reading, syncing and editing still work. Uploading books, finished book requests and deleting a book's files from disk don't, since they need to write to the folder.</p>
+<p>Add <code>:ro</code> to a library mount (<code>/path/to/your/ebooks:/books:ro</code>) to make it read-only inside the container. Reading, syncing and editing still work, and covers are read from inside each file instead of saved beside it. Uploading books, finished book requests and deleting a book's files from disk don't work, since they need to write to the folder.</p>
 
 <h2 id="existing-compose">Adding it to an existing compose file</h2>
 <ul>
