@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Backups and updates in Omnibus.">
+<meta name="description" content="What to back up, how to copy the database safely and restore it, how to update and pin a version, why rolling back needs a backup, and how to get admin rights back.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,110 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Administration</p>
+<p class="crumbs"><a href="./">Docs</a> › Administration</p>
 <!-- /docs:crumbs -->
 <h1>Backups and updates</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Everything your household does in Omnibus lives in one folder: the database, uploaded covers and journal images. Back that folder up and you can restore the whole server, or step back from an update that went wrong.</p>
+
+<h2 id="what-to-back-up">What to back up</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Folder</th><th>What's in it</th><th>Back it up?</th></tr></thead>
+  <tbody>
+    <tr><td><code>/config</code> (<code>./config</code> next to your compose file)</td><td><code>omnibus.db</code>, the database, with its <code>omnibus.db-wal</code> and <code>omnibus.db-shm</code> companions; <code>covers/</code>; <code>journal-images/</code>. Accounts, progress, shelves, highlights, journals, reviews and settings are all in the database.</td><td><strong>Yes.</strong> It can't be rebuilt.</td></tr>
+    <tr><td><code>/cache</code></td><td>Thumbnails, audiobook transcodes, converted and rebuilt EPUBs, and the log files.</td><td>No. Omnibus rebuilds it.</td></tr>
+    <tr><td>Your library folders</td><td>Your ebooks and audiobooks. Omnibus doesn't move, rename or rewrite them, but books uploaded from the app are added here.</td><td>Your own backups, as before.</td></tr>
+  </tbody>
+</table></div>
+<p>Keep a copy of your <code>docker-compose.yml</code> too, since it holds your settings. If you've moved the covers or journal images elsewhere with <code>OMNIBUS_COVERS_DIR</code> or <code>OMNIBUS_JOURNAL_IMAGES_DIR</code>, back those folders up as well.</p>
+<p>Omnibus has no backup button or export of its own; a copy of <code>/config</code> is the backup.</p>
+
+<h2 id="backup-stopped">Back up with the server stopped</h2>
+<p>The simplest safe backup. Omnibus is unavailable for the few seconds it takes.</p>
+<ol class="steps">
+  <li>
+    <p>In the folder with your compose file, stop Omnibus:</p>
+<pre><code>docker compose stop omnibus</code></pre>
+  </li>
+  <li>
+    <p>Copy the config folder, for example into a dated archive:</p>
+<pre><code>tar -czf omnibus-config-$(date +%F).tar.gz config</code></pre>
+  </li>
+  <li>
+    <p>Start it again:</p>
+<pre><code>docker compose start omnibus</code></pre>
+  </li>
+</ol>
+<p>Store the archive somewhere other than the machine Omnibus runs on.</p>
+
+<h2 id="backup-running">Back up while it runs</h2>
+<p>The database is SQLite, and recent changes sit in <code>omnibus.db-wal</code> until SQLite folds them in. Copying the files while Omnibus is writing can catch them half-way. To back up without stopping, let SQLite make the copy. The image doesn't include the <code>sqlite3</code> tool, so install it on the host (the <code>sqlite3</code> package on most Linux systems), then:</p>
+<pre><code>sqlite3 config/omnibus.db ".backup 'omnibus-backup.db'"
+tar -czf omnibus-files-$(date +%F).tar.gz config/covers config/journal-images</code></pre>
+<p>The first line writes a complete, consistent copy of the database to <code>omnibus-backup.db</code>, changes included. The second copies the covers and journal images beside it. Run it as a user that can read <code>config</code>.</p>
+
+<h2 id="restore">Restoring</h2>
+<ol class="steps">
+  <li><p>Stop Omnibus with <code>docker compose stop omnibus</code>.</p></li>
+  <li><p>Move the current <code>config</code> folder aside (<code>mv config config.old</code>) rather than deleting it, in case you need it.</p></li>
+  <li>
+    <p>Put the backup in its place. From a stopped-server archive:</p>
+<pre><code>tar -xzf omnibus-config-2026-11-30.tar.gz</code></pre>
+    <p>From a <code>.backup</code> copy, make a new <code>config</code> folder, copy the file in as <code>config/omnibus.db</code>, and extract the covers and journal images into it. Make sure no <code>omnibus.db-wal</code> or <code>omnibus.db-shm</code> from another copy sits beside it.</p>
+  </li>
+  <li>
+    <p>Give the files back to the user Omnibus runs as, the <code>PUID</code> and <code>PGID</code> from your compose file:</p>
+<pre><code>sudo chown -R 1000:1000 config</code></pre>
+  </li>
+  <li><p>Start Omnibus with <code>docker compose up -d</code>, using the same version as the backup or a newer one. Check <code>docker compose logs omnibus</code> and sign in.</p></li>
+</ol>
+<p>On a new machine, keep the library mounts at the same places inside the container (<code>/books</code> and <code>/audiobooks</code>) with the same files in them, so every book lines up with its record.</p>
+
+<h2 id="updating">Updating</h2>
+<ol class="steps">
+  <li><p>Take a backup. Updates can change the database in ways an older version can't read, so this is your way back (see <a href="#rolling-back">Rolling back</a>).</p></li>
+  <li>
+    <p>Pull the new image and recreate the container:</p>
+<pre><code>docker compose pull
+docker compose up -d</code></pre>
+  </li>
+  <li><p>Omnibus updates the database as it starts. After a large jump between versions the first start can take a little longer. Watch <code>docker compose logs -f omnibus</code> until it says it's listening, then sign in.</p></li>
+</ol>
+<p>A new release ships with every change merged to the project, so <code>latest</code> moves often. Each release's changes are in the <a href="https://github.com/omnibus-library/omnibus/releases">release notes</a>.</p>
+
+<h3 id="pinning">Staying on one version</h3>
+<p>To update only when you choose, use a version tag instead of <code>latest</code>:</p>
+<pre><code>    image: sesloan/omnibus:0.37.4</code></pre>
+<p>To move on, change the tag, then run <code>docker compose pull</code> and <code>docker compose up -d</code>. The tags are listed on <a href="https://hub.docker.com/r/sesloan/omnibus/tags">Docker Hub</a>. You can find the version a server is running in <code>version</code> from <code>/api/_health</code> (see <a href="admin-health.html">Health, logs and metrics</a>).</p>
+
+<h2 id="rolling-back">Rolling back</h2>
+<p>Database updates only go forward. Once a newer version has updated the database, an older version refuses to start on it, and its log says the database migrations failed. So going back to an older version means going back to a backup taken before the update:</p>
+<ol class="steps">
+  <li><p>Stop Omnibus.</p></li>
+  <li><p><a href="#restore">Restore</a> the <code>config</code> backup you took before updating.</p></li>
+  <li><p>Change <code>image:</code> to the version you were on before, such as <code>sesloan/omnibus:0.37.4</code>.</p></li>
+  <li><p>Run <code>docker compose up -d</code>.</p></li>
+</ol>
+<p>Anything your household did between the backup and the rollback, such as progress, highlights or new shelves, is lost. If you're unsure about an update, take the backup right before it.</p>
+
+<h2 id="locked-out">Getting admin rights back</h2>
+<p>Omnibus won't let you demote or delete the last admin, but you can still lose your way in: a forgotten password on the only admin account, or an admin who has left the household. You can make any existing account an admin from the compose file:</p>
+<ol class="steps">
+  <li>
+    <p>Add the account's username to <code>environment:</code>:</p>
+<pre><code>      OMNIBUS_INITIAL_ADMIN: "yourusername"</code></pre>
+  </li>
+  <li><p>Run <code>docker compose up -d</code>. As it starts, Omnibus makes that account an admin and logs a warning saying so. If no account has that username, nothing changes and the log says that instead.</p></li>
+  <li><p><strong>Remove the line</strong> and run <code>docker compose up -d</code> again. While it's set, it promotes that account on every start.</p></li>
+</ol>
+<p>This doesn't change any password. To get back into an admin account whose password is forgotten, promote another account you can sign in to, then set a new password for the first one in <strong>Administration › People</strong> (see <a href="admin-people.html">People and permissions</a>).</p>
+
+<h2 id="journal-images">Upgrading from an early release</h2>
+<p>Early releases kept journal images under <code>/cache</code>, which is meant to be safe to delete. They now live in <code>/config/journal-images</code>, and the first start after upgrading moves them there.</p>
+<ul>
+  <li>Look for the log line <code>relocated journal images out of the data dir default</code>. It reports <code>moved</code> and <code>found</code>; when the two are equal, the move is done.</li>
+  <li>If <code>moved</code> is lower than <code>found</code>, a <code>failed to relocate journal image</code> warning names each file that didn't move. Sort those out before you clear <code>/cache</code>.</li>
+  <li>If the cache was already cleared on an affected release, those images are gone, and their journal entries show a broken image.</li>
+</ul>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Authors, series and tags in Omnibus.">
+<meta name="description" content="Browse Omnibus by author, series, tag and genre: the Authors and Series lists, author photos, reading order and gaps, hiding a series from home, and finding books by tag.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,92 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Your library</p>
+<p class="crumbs"><a href="./">Docs</a> › Your library</p>
 <!-- /docs:crumbs -->
 <h1>Authors, series and tags</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Omnibus groups your books by who wrote them, which series they belong to, and how they're tagged. Authors and series each have a list with a page beside it, so you can work down the list while it keeps its place; tags and genres are reached through search and the library filter.</p>
+
+<h2 id="authors">Authors</h2>
+<p>Click <strong>Authors</strong> in the top bar. The list fills the left side, and the selected author's page the right. Until you pick one, the right side shows the author you read most recently, or the first in the list if you haven't read anything yet.</p>
+
+<h3 id="authors-list">The list</h3>
+<p>Each row has the author's name, surname first, a bar showing how much of their work in the library you've finished and are reading, and their book count. The count beside the <strong>Authors</strong> heading is the whole list.</p>
+<dl>
+  <div><dt><strong>Filter by name…</strong></dt><dd>Type part of a name to narrow the list. Accents don't matter.</dd></div>
+  <div><dt><strong>Surname</strong></dt><dd>A to Z by surname, with a letter rail to jump down the alphabet.</dd></div>
+  <div><dt><strong>Most books</strong></dt><dd>The authors with the most books in the library first.</dd></div>
+  <div><dt><strong>Recent</strong></dt><dd>The author you read most recently first. Authors you haven't read follow, by surname.</dd></div>
+  <div><dt><strong>Reading</strong></dt><dd>Keeps only authors with a book you're partway through. Its number says how many there are.</dd></div>
+</dl>
+<p>The sort you choose is remembered in this browser.</p>
+
+<h3 id="author-page">An author's page</h3>
+<ul>
+  <li>The header: their photo (or initial), name, and how many books and series they have in the library.</li>
+  <li><strong>Show in library</strong> takes you to the library page showing all of this author's books, using the library's Author filter. Clear the filter there to see everything again.</li>
+  <li>Your progress: one bar and a count of books finished, reading and unread, with the book you're in the middle of and a <strong>Resume</strong> button.</li>
+  <li>Their books, grouped by series, each group with a <strong>Series page</strong> link, then anything outside a series under <strong>Other works</strong>.</li>
+</ul>
+<p>A book with several authors appears under each of them.</p>
+
+<h3 id="author-photos">Author photos</h3>
+<p>Omnibus looks for each author's photo on Open Library by itself, in the background, so photos fill in over time. An admin can set one by hand:</p>
+<ol class="steps">
+  <li><p>Point at the photo (or initial) on the author's page and press <strong>Edit</strong>.</p></li>
+  <li><p>In <strong>Edit photo</strong>, do one of these:</p>
+    <ul>
+      <li>Paste a link to an image under <strong>Paste image URL</strong> and press <strong>Use URL</strong>.</li>
+      <li>Choose a JPEG, PNG, WebP or GIF under <strong>Upload from this device</strong>.</li>
+      <li>Press <strong>Scan for picture</strong> to ask Open Library again. If it has nothing, the dialog says so.</li>
+    </ul>
+  </li>
+</ol>
+<p>A photo you upload or link to wins over Open Library, and a later scan won't replace it. To ask Open Library again for every author at once, an admin can use <strong>Refetch author pictures</strong> in <strong>Administration › Maintenance</strong> (see <a href="admin-maintenance.html">Maintenance and tasks</a>); uploaded photos are kept.</p>
+
+<h3 id="delete-author">Deleting an author</h3>
+<p>Admins have a <strong>⋯</strong> button beside <strong>Show in library</strong> with <strong>Delete author…</strong>. It unlinks the name from all of its books and stops it being added back on future library scans. The books themselves stay. It's useful for a name that isn't really an author, such as a publisher a file listed in the author field.</p>
+<p>For the same person listed twice under slightly different spellings, an admin can merge the two in <strong>Administration › Cleanup</strong> (see <a href="admin-cleanup.html">Library cleanup</a>).</p>
+
+<h2 id="series">Series</h2>
+<p>Click <strong>Series</strong> in the top bar. It works like Authors: the list on the left, the series on the right, and the series you read most recently shown first.</p>
+
+<h3 id="series-list">The list</h3>
+<p>Each row has the series name and its main author, a bar for how far through it you are, and its book count.</p>
+<dl>
+  <div><dt><strong>Filter by name or author…</strong></dt><dd>Narrows the list to series whose name or author contains what you type.</dd></div>
+  <div><dt><strong>A–Z</strong>, <strong>Most books</strong>, <strong>Recent</strong></dt><dd>The same sorts as for authors. The choice is remembered in this browser.</dd></div>
+  <div><dt><strong>Reading</strong></dt><dd>Keeps only series with a book you're partway through.</dd></div>
+</dl>
+
+<h3 id="series-page">A series page</h3>
+<ul>
+  <li>The header: the first covers fanned out, the series name, its book count and authors.</li>
+  <li><strong>Show in library</strong> shows the series' books on the library page, through the library's Series filter.</li>
+  <li>Your progress: finished, reading and unread, and the book to open next. That's the one you're partway through, or else the first unread book in order. Its button says <strong>Resume</strong> or <strong>Start</strong>.</li>
+  <li><strong>Reading order</strong>: every book of the series in the library, in order, each captioned with its number and year (<em>Book 1 · 2016</em>).</li>
+</ul>
+<p>Books are ordered by their number in the series, and books without a number come last. When numbers are missing from the run, the heading says which: <em>Not in your library: #4, #6–8</em>. A series' name and a book's number come from the book's details; if one is wrong, correct it in the <a href="editing-metadata.html">metadata editor</a>.</p>
+
+<h3 id="series-home">Series on your home page</h3>
+<p>A series you're partway through is listed under <strong>Series in progress</strong> on the library page (see <a href="browsing.html#series-in-progress">Browsing the library</a>). On the series page:</p>
+<ul>
+  <li><strong>Hide from home</strong> takes it off that list. It comes back when you start a book in it you hadn't started.</li>
+  <li><strong>Show on home</strong> brings a hidden series back straight away.</li>
+</ul>
+<p>Hiding only changes your own home page.</p>
+
+<h2 id="tags-and-genres">Tags and genres</h2>
+<p>Tags mostly come from the books' files, which often carry subject keywords. Genres are only ever added in Omnibus. Readers with the edit permission, and admins, can add and remove both on a book's Overview tab (see <a href="book-pages.html#genres-tags">Book pages</a>); the files themselves are never changed.</p>
+<p>There's no separate page listing every tag. To browse by one:</p>
+<dl>
+  <div><dt>Search</dt><dd>Type the tag's name. It appears in the <strong>Tags</strong> group (genres in <strong>Genres</strong>), with a book count. Click it to see every book with that tag. You can also type <code>tag:fantasy</code> or <code>genre:"science fiction"</code> yourself. See <a href="search.html#tags-and-genres">Search</a>.</dd></div>
+  <div><dt>The library filter</dt><dd>On the library page, open the <strong>Tag</strong> or <strong>Genre</strong> filter, tick one or more, and press <strong>Apply</strong> to see their books as covers. You can exclude tags the same way. See <a href="browsing.html#filtering">Filtering</a>.</dd></div>
+  <div><dt>A smart shelf</dt><dd>A shelf with a rule such as <em>Tag is Cozy</em> stays up to date as books are tagged. See <a href="shelves.html#rules">Smart shelf rules</a>.</dd></div>
+</dl>
+<p>The tag and genre chips on a book's page aren't links.</p>
+
+<h2 id="mobile">On iPhone and Android</h2>
+<p>The apps have no Authors or Series tab; you find an author or a series through the Search tab. See <a href="ios.html">iPhone and iPad app</a> and <a href="android.html">Android app</a>.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

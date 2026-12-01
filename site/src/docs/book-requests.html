@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Book requests in Omnibus.">
+<meta name="description" content="The optional book requests feature: asking for an ebook or audiobook through your own Prowlarr and download client, request states, permissions, and how an admin sets it up.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,120 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Your library</p>
+<p class="crumbs"><a href="./">Docs</a> › Your library</p>
 <!-- /docs:crumbs -->
 <h1>Book requests</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Book requests let someone in the household ask Omnibus for an ebook or audiobook edition of a book. Omnibus searches through the admin's own Prowlarr, sends the chosen version to their download client, and adds the file to the library when it has finished. It's off until the person who runs the server turns it on.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone</li><li>Android</li></ul>
+
+<p>Omnibus comes with no sources of its own. It searches whichever indexers the admin has set up in Prowlarr, so what it can find depends entirely on those. Use it for books you're entitled to have, such as ones you've bought or that are in the public domain.</p>
+
+<h2 id="how-it-works">How a request works</h2>
+<p>A request fetches one digital format, ebook or audiobook, of one book. It isn't a wish: a <a href="wishlists.html">wishlist</a> entry is a lasting note that you'd like a print copy, while a request is a job that finishes. A request goes through four steps:</p>
+<ol class="steps">
+  <li><p><strong>Looking.</strong> Omnibus searches for versions of the book.</p></li>
+  <li><p><strong>Choose a version.</strong> Someone who can pick versions chooses one of those found.</p></li>
+  <li><p><strong>On its way.</strong> The download client fetches it, and Omnibus adds it to the library.</p></li>
+  <li><p><strong>Ready.</strong> The new format is part of the book: <strong>Ready to read</strong> or <strong>Ready to listen</strong>.</p></li>
+</ol>
+<p>A request can also end early as <strong>Stuck</strong> or <strong>Cancelled</strong>; see <a href="#following">Following a request</a>.</p>
+
+<h2 id="turning-it-on">Turning it on</h2>
+<p>This part is for the admin. You need a running Prowlarr with at least one indexer, and one of qBittorrent, Transmission, SABnzbd or NZBGet.</p>
+<ol class="steps">
+  <li>
+    <p>Add <code>OMNIBUS_BOOK_REQUESTS</code> to the Omnibus container's environment and restart it. It isn't a switch in Settings; until it's set, nothing about requests appears anywhere.</p>
+<pre><code>    environment:
+      OMNIBUS_BOOK_REQUESTS: "1"</code></pre>
+  </li>
+  <li>
+    <p>Let Omnibus see the download client's completed-downloads folder by mounting it into the Omnibus container. For a client that saves to <code>/downloads</code>, with that folder at <code>/srv/downloads</code> on the host:</p>
+<pre><code>    volumes:
+      - /srv/downloads:/mnt/downloads</code></pre>
+  </li>
+  <li><p>Open <strong>Administration › Integrations</strong> and fill in the <strong>Book requests</strong> card (the fields are <a href="#settings">below</a>).</p></li>
+  <li><p>Click <strong>Save request settings</strong>, then <strong>Test Prowlarr</strong> and the test button for your download client. The tests check what's saved, so save first.</p></li>
+  <li><p>Under <strong>Administration › People</strong>, give readers <strong>Ask for books</strong>, <strong>Pick versions</strong>, or both (see <a href="#permissions">Who can do what</a> and <a href="admin-people.html">People and permissions</a>).</p></li>
+</ol>
+
+<h3 id="settings">The Book requests card</h3>
+<dl>
+  <div><dt><strong>Prowlarr address</strong></dt><dd>Where Omnibus reaches Prowlarr, such as <code>http://prowlarr:9696</code>.</dd></div>
+  <div><dt><strong>Prowlarr API key</strong></dt><dd>From Prowlarr's settings. A key saved here wins; when none is saved, Omnibus uses <code>OMNIBUS_PROWLARR_API_KEY</code> from its environment instead.</dd></div>
+  <div><dt><strong>Download client</strong></dt><dd>qBittorrent, Transmission, SABnzbd or NZBGet, one at a time. A torrent client is only offered torrent versions, and a usenet client only usenet ones.</dd></div>
+  <div><dt>Address, username and password</dt><dd>How Omnibus signs in to the download client. SABnzbd has no username; its API key goes in the password field.</dd></div>
+  <div><dt>Category (or label, for Transmission)</dt><dd>Optional. The client files Omnibus's downloads under it. Leave it empty to use the client's default.</dd></div>
+  <div><dt><strong>Completed folder, as</strong> … <strong>sees it</strong></dt><dd>The finished-downloads folder as the download client names it, such as <code>/downloads</code>.</dd></div>
+  <div><dt><strong>The same folder, as Omnibus sees it</strong></dt><dd>Where that folder is mounted in the Omnibus container, such as <code>/mnt/downloads</code>. Fill in both folders or neither: leave both blank only when Omnibus sees the folder at the very path the client reports. Windows paths such as <code>D:\downloads</code> aren't supported.</dd></div>
+</dl>
+<p>Requests add files to your library, so the ebook library folder must be set up and writable for ebook requests, and the audiobook folder for audiobook requests. With Calibre set up (under <strong>Administration › Integrations</strong>, see <a href="admin-integrations.html">Integrations</a>), AZW3 and MOBI versions are offered too, and converted to EPUB before they're added.</p>
+
+<h2 id="permissions">Who can do what</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Who</th><th>What they can do</th></tr></thead>
+  <tbody>
+    <tr><td>Everyone signed in</td><td>See the Requests page and every request on it, whoever made it.</td></tr>
+    <tr><td><strong>Ask for books</strong></td><td>Start requests, and cancel their own.</td></tr>
+    <tr><td><strong>Pick versions</strong></td><td>Choose a version for anyone's request, try a stuck one again, swap a download for another version, cancel any request, and decide about a downloaded cover.</td></tr>
+    <tr><td>Admins</td><td>Everything above.</td></tr>
+  </tbody>
+</table></div>
+<p>Someone who can ask but not pick sees the versions found, with <strong>Waiting for someone who can pick versions.</strong> Each reader can start 10 requests in 10 minutes and have 5 under way at once; past that, Omnibus asks them to try again in a few minutes.</p>
+
+<h2 id="making-a-request">Making a request</h2>
+<dl>
+  <div>
+    <dt>From a book's page</dt>
+    <dd>On the <strong>Files &amp; Details</strong> tab, a format the library doesn't have shows <strong>Not in the library</strong> with a <strong>Request</strong> button.</dd>
+  </div>
+  <div>
+    <dt>From a wishlist</dt>
+    <dd>On the Wishlists page, <strong>Request</strong> offers <strong>Request ebook</strong> or <strong>Request audiobook</strong> for the formats the library lacks.</dd>
+  </div>
+  <div>
+    <dt>From the Requests page</dt>
+    <dd>Click <strong>Request</strong>, search by title, author or ISBN, and click <strong>Request</strong> beside the book. This starts an ebook request. A book the library doesn't have yet is added from the book catalogues, with no files, so the download has somewhere to go.</dd>
+  </div>
+</dl>
+<p>Each opens the request on the Requests page. If you already have a request going for that format of that book, you're taken to it instead of starting another.</p>
+
+<h2 id="following">Following a request</h2>
+<p>Open the menu under your avatar and choose <strong>Requests</strong>. Books are grouped by where their request stands: <strong>Needs you</strong> (versions waiting for you to choose, if you can pick), <strong>On its way</strong>, <strong>Looking</strong>, <strong>Stuck</strong>, <strong>Ready</strong> and <strong>Cancelled</strong>, which starts folded. Select a book to see its request, who asked for it, and its earlier requests.</p>
+<dl>
+  <div><dt><strong>Looking</strong></dt><dd>Searching for versions. A long search says <strong>Still searching for versions…</strong>; after two and a half minutes, someone who can pick versions is offered <strong>Try again</strong>.</dd></div>
+  <div><dt><strong>Choose a version</strong></dt><dd>The versions found, best match first. Four show at first, with a button to show the rest. Each shows its name, where it came from, its format, its size and how many seeds it has (or <strong>Usenet</strong>). Click <strong>Choose</strong> on the one you want. A version that would be converted says <strong>We'll convert it to EPUB</strong>.</dd></div>
+  <div><dt><strong>Version chosen</strong></dt><dd>Waiting for the download to start.</dd></div>
+  <div><dt><strong>On its way</strong></dt><dd>Downloading, with a progress bar, then being added to the library.</dd></div>
+  <div><dt><strong>Ready to read</strong> / <strong>Ready to listen</strong></dt><dd>The file is in the library, as a format of the book.</dd></div>
+  <div><dt><strong>Stuck</strong></dt><dd>With the reason: <strong>Couldn't find it</strong>, <strong>Stopped moving</strong> or <strong>Couldn't add it</strong>. Someone who can pick versions sees <strong>Try again</strong>: it searches again, goes back to the other versions after a stalled download, or retries only the adding when the download itself finished.</dd></div>
+  <div><dt><strong>Cancelled</strong></dt><dd>Someone cancelled it. The book's history keeps it, with <strong>Request again</strong>.</dd></div>
+</dl>
+
+<h3 id="downloaded-cover">A better cover</h3>
+<p>When a finished download brings a cover with more pixels than the book's own, someone who can pick versions sees both side by side, with <strong>Use the downloaded cover</strong> and <strong>Keep this one</strong>.</p>
+
+<h2 id="cancelling">Cancelling, or choosing another version</h2>
+<ul>
+  <li><strong>Cancel</strong> (or <strong>Cancel request</strong> while versions are on offer) marks the request cancelled straight away and shows <strong>Undo</strong> for a few seconds. Only after that is the download client told to stop. The person who asked, anyone who can pick versions, and admins can cancel. Once the download has completed, cancelling is no longer offered.</li>
+  <li><strong>Choose another</strong>, while a version is downloading, gives that version up and goes back to the others found. It's for people who can pick versions.</li>
+</ul>
+
+<h2 id="the-files">What happens to the downloaded files</h2>
+<ul>
+  <li><strong>Ebooks:</strong> the EPUB, or the PDF when there's no EPUB, is linked or copied into the ebook library, in a folder named from the book's author and title, and joins the book you asked for.</li>
+  <li><strong>Audiobooks:</strong> the M4B or M4A, or every MP3 of a release kept in one folder, goes into the audiobook library the same way. A release split across several folders, or made of several M4B files, can't be added and ends as <strong>Couldn't add it</strong>.</li>
+  <li><strong>Torrents</strong> are left where they are in the download client, so they can keep seeding; Omnibus never moves or removes them. <strong>Usenet</strong> jobs are removed from the client's queue and history once the book is added, and whether the client also deletes its completed folder is up to its own settings.</li>
+  <li><strong>Wishlists</strong> aren't touched. A wish is for print, so it stays until someone checks in a copy.</li>
+</ul>
+
+<h2 id="notifications">Notifications</h2>
+<p>When an admin connects an ntfy server under <strong>Administration › Notifications</strong>, Omnibus sends a message whenever a request reaches <strong>Choose a version</strong> and the person who asked can't pick one, so someone who can knows to step in. See <a href="admin-notifications.html">Notifications</a>.</p>
+
+<h2 id="on-phones">On iPhone and Android</h2>
+<p>The iPhone app has the Requests list on the You tab, and its wishlists and book pages can start requests; see <a href="ios.html">iPhone and iPad app</a>. The Android app can start and follow requests too; see <a href="android.html">Android app</a>. The settings and permissions above are made in the web app.</p>
+
+<h2 id="turning-it-off">Turning it off</h2>
+<p>Remove <code>OMNIBUS_BOOK_REQUESTS</code> and restart. The request pages, buttons and permissions disappear and Omnibus stops checking on downloads. The permissions you gave are remembered for when you turn it back on.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

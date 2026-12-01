@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Adding books in Omnibus.">
+<meta name="description" content="Every way books get into Omnibus: files in the library folders, uploads from the web app or a phone, what Omnibus reads from each file, and what happens when a book is already there.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,112 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Your library</p>
+<p class="crumbs"><a href="./">Docs</a> › Your library</p>
 <!-- /docs:crumbs -->
 <h1>Adding books</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Books reach Omnibus in two ways: files you put in the library folders, which Omnibus finds on its next scan, and files you upload from the web app or a phone. Either way, Omnibus reads the details from inside the file and leaves the file itself as it is.</p>
+<ul class="avail"><li class="avail-h">Upload works on</li><li>Web</li><li>iPhone</li><li>Android</li></ul>
+
+<h2 id="library-folders">Putting files in the library folders</h2>
+<p>Omnibus watches two folders: one for ebooks and one for audiobooks. An admin sets them under <strong>Administration › Sources</strong> (see <a href="admin-sources.html">Library sources</a>), or with <code>EBOOK_LIBRARY_PATH</code> and <code>AUDIOBOOK_LIBRARY_PATH</code> in a Docker install. Copy a book anywhere inside the right folder and it joins the library at the next scan.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Folder</th><th>What it picks up</th></tr></thead>
+  <tbody>
+    <tr><td>Ebook library</td><td>EPUB, PDF and CBZ files, in any subfolder.</td></tr>
+    <tr><td>Audiobook library</td><td>M4B, M4A and MP3 files. A single M4B or M4A is one book. A folder of MP3 files is one book, so give each MP3 audiobook a folder of its own.</td></tr>
+  </tbody>
+</table></div>
+<p>Any layout works, including a Calibre library's Author/Title folders, and nothing is moved or renamed. Other formats, such as MOBI and AZW3, are skipped: convert them to EPUB first, with Calibre for example. <a href="formats.html">Supported formats</a> has the details.</p>
+
+<h3 id="when-scans-run">When Omnibus notices new files</h3>
+<p>Omnibus doesn't watch the folders continuously. A new file shows up the next time one of these happens:</p>
+<ul>
+  <li>The server starts, and the last scan was more than an hour ago.</li>
+  <li>An admin saves the library settings under <strong>Administration › Sources</strong>, which rescans the ebook folder.</li>
+  <li>The <strong>Automatic rescan interval (hours)</strong> comes round. It's set under <strong>Administration › Sources</strong>; leave it blank to rescan only when asked.</li>
+  <li>An admin chooses <strong>Scan library</strong> under <strong>Administration › Maintenance</strong>, which looks through both folders at once (see <a href="admin-maintenance.html">Maintenance and tasks</a>).</li>
+</ul>
+
+<h3 id="moving-and-removing">Moving, renaming and removing files</h3>
+<ul>
+  <li><strong>Moving or renaming</strong> a file inside a library folder keeps the book. Omnibus recognises it at its new path by its size and date, or failing that by its title and author, and everyone's progress, highlights and reviews stay with it.</li>
+  <li><strong>Removing</strong> a file doesn't remove the book. It stays in the library without that file, with everyone's reading data intact, and the file reattaches if it comes back. To remove a book for good, an admin deletes it in the app: see <a href="merging-and-deleting.html#deleting">Deleting a book</a>.</li>
+  <li>If one scan would find more than a fifth of a library missing at once, Omnibus treats it as a folder that failed to mount and keeps the library as it was.</li>
+</ul>
+
+<h2 id="uploading">Uploading in the web app</h2>
+<p>Uploading copies a file from your computer into the library folder for you. It needs the <strong>Upload books</strong> permission, which an admin gives under <strong>Administration › People</strong> (admins have it already). Without it, the <strong>Add</strong> menu has no upload item.</p>
+<ol class="steps">
+  <li><p>Click <strong>Add</strong> in the top bar and choose <strong>Upload book files</strong>.</p></li>
+  <li>
+    <p>Drop a file on <strong>Drop a book here</strong>, or click <strong>Choose files</strong>. The file's extension decides what kind of book it is:</p>
+    <ul>
+      <li><strong>Ebook:</strong> one EPUB or PDF at a time.</li>
+      <li><strong>Audiobook:</strong> one M4B, M4A or MP4 file.</li>
+      <li><strong>Audiobook in parts:</strong> every MP3 of one book, chosen together.</li>
+    </ul>
+  </li>
+  <li><p>Omnibus reads the file and opens a review of what it found, with the same <strong>Details</strong>, <strong>Artwork</strong> and <strong>Identifiers</strong> tabs and <strong>Fetch metadata</strong> button as the metadata editor (see <a href="editing-metadata.html">Editing metadata</a>). Check the title and author, which are required, and fix anything that's wrong. Audiobooks often arrive with only a title and author, or neither, and the <strong>Series</strong> fields here are the easiest place to give one its series. When the file names several authors, the first is in the Author field and the rest are listed beneath it.</p></li>
+  <li><p>Click <strong>Add to library</strong>. The button shows how much has gone up.</p></li>
+  <li><p>When it's done, choose <strong>View book</strong>, or <strong>Add another book</strong> to start again.</p></li>
+</ol>
+<p>Nothing is added until you click <strong>Add to library</strong>. If you close the review or pick another file after changing something, Omnibus asks <strong>Discard this book? Nothing has been added yet.</strong> first.</p>
+
+<h3 id="where-uploads-go">Where an uploaded file goes</h3>
+<p>Omnibus saves the upload in the ebook or audiobook folder, in a folder named from the author and title you confirmed, lowercased and joined with hyphens:</p>
+<pre><code>ursula-k-le-guin/the-dispossessed/the-dispossessed.epub</code></pre>
+<p>MP3 parts go into one folder together, and an MP4 audiobook is saved as <code>.m4b</code>. If the folder is already taken, the new one gets a number, such as <code>the-dispossessed (2)</code>. The file itself is saved exactly as you uploaded it: the changes you made in the review are stored in the Omnibus database, like any later <a href="editing-metadata.html">metadata edit</a>.</p>
+
+<h3 id="upload-limits">Limits and refusals</h3>
+<dl>
+  <div>
+    <dt>Size</dt>
+    <dd>There is no size limit unless the admin sets <code>OMNIBUS_MAX_UPLOAD_BYTES</code> (in bytes). A file over it is refused with <strong>That file is larger than this server accepts.</strong> A reverse proxy in front of Omnibus can have a limit of its own; see <a href="reverse-proxy.html">HTTPS and reverse proxies</a>.</dd>
+  </div>
+  <div>
+    <dt>Read-only library folders</dt>
+    <dd>Uploading writes a new file into the library folder, so it fails on a read-only mount with a message asking for a read-write one. Everything else works; see <a href="install.html#the-volumes">What lives where</a>.</dd>
+  </div>
+  <div>
+    <dt>No library folder set</dt>
+    <dd>An ebook upload needs an ebook folder and an audiobook upload an audiobook folder. Without one, the upload is refused and asks an admin to set the path.</dd>
+  </div>
+  <div>
+    <dt>Formats it can't take</dt>
+    <dd>A file of another type is refused before it's sent. A damaged file, an MP4 that carries video, or a mix of an EPUB and audio files is refused with the reason.</dd>
+  </div>
+  <div>
+    <dt>A stalled connection</dt>
+    <dd>If the upload stops sending data for 30 seconds, Omnibus gives up on it and nothing is added. Try again on a steadier connection.</dd>
+  </div>
+</dl>
+
+<h2 id="on-phones">From iPhone or Android</h2>
+<ul>
+  <li><strong>iPhone:</strong> tap the add button at the top of the Library tab, or <strong>Add books</strong> on the You tab, then <strong>Upload a file</strong>. Pick an EPUB, PDF or audiobook from the phone or iCloud Drive, review the details and add it. Uploading needs a connection. See <a href="ios.html">iPhone and iPad app</a>.</li>
+  <li><strong>Android:</strong> open <strong>Add books</strong> and choose <strong>Upload a file</strong>. See <a href="android.html">Android app</a>.</li>
+</ul>
+<p>Both show the upload option only to someone with the <strong>Upload books</strong> permission.</p>
+
+<h2 id="what-omnibus-reads">What Omnibus reads from the file</h2>
+<p>Omnibus takes a book's details from inside the file, not from a Calibre <code>metadata.opf</code> beside it.</p>
+<ul>
+  <li><strong>EPUB:</strong> title, authors, description, publisher, publication date, language, identifiers such as the ISBN, subjects (as tags), series and the cover.</li>
+  <li><strong>Audiobooks:</strong> the title, the author (from the artist tag) and the embedded cover. For MP3 parts the title comes from the album tag, since each part's own title is a chapter name.</li>
+  <li><strong>Covers:</strong> an image beside the book, named <code>cover.jpg</code> (or <code>.jpeg</code>, <code>.png</code>) or with the same name as the book, is used in place of the cover inside an EPUB. When the folder is writable, Omnibus may save the cover it takes from an EPUB as an image next to it, so later scans are quicker.</li>
+</ul>
+<p>A file with no title inside it is listed under its file name. Files often carry garbled or missing details too. Fix them in the app: <a href="editing-metadata.html">Editing metadata</a> shows how, and how to fill gaps from Open Library, Google Books and Hardcover.</p>
+
+<h2 id="duplicates">When the book is already in the library</h2>
+<p>Omnibus treats a book, not a file, as the unit. When a new file's title and first author match exactly one book that doesn't have that format yet, the file joins that book as another format. This is how an ebook and its audiobook become one book. The match ignores case, accents and punctuation, but not different words: <em>Dune</em> never matches <em>Dune Messiah</em>.</p>
+<p>Omnibus doesn't guess. When two books match, or the book already has that format (a second EPUB, say), the new file becomes a separate entry. Merge the two, or delete the extra file: see <a href="merging-and-deleting.html">Merging and deleting</a>.</p>
+
+<h2 id="other-ways">Other ways a book arrives</h2>
+<div class="cards">
+  <a class="card" href="physical-books.html"><strong>Physical books</strong><span>Check in a print copy you own by its ISBN.</span></a>
+  <a class="card" href="wishlists.html"><strong>Wishlists</strong><span>Keep track of print books you'd like to have.</span></a>
+  <a class="card" href="book-requests.html"><strong>Book requests</strong><span>Ask the server to fetch an ebook or audiobook, when the admin has set it up.</span></a>
+</div>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

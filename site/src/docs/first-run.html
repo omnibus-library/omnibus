@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="First run in Omnibus.">
+<meta name="description" content="After installing Omnibus: create the admin account, let the first scan finish, check your library folders, and take the next steps most owners take.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html" aria-current="page">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,79 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Getting started</p>
+<p class="crumbs"><a href="./">Docs</a> › Getting started</p>
 <!-- /docs:crumbs -->
 <h1>First run</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Once the container is running, a few minutes of setup turn it into your library: create the admin account, let Omnibus scan your books, and check it found the folders you meant. Then bring in the household and connect your devices.</p>
+
+<h2 id="create-the-admin-account">Create the admin account</h2>
+<ol class="steps">
+  <li><p>Open the address you set in <code>OMNIBUS_PUBLIC_ORIGIN</code>, for example <code>http://localhost:3000</code>. Omnibus shows its sign-in page.</p></li>
+  <li><p>Under the <strong>Log in</strong> button, choose <strong>Create an account</strong>.</p></li>
+  <li><p>Pick a username and a password. The password needs at least 10 characters and can't be one of the most common passwords. The meter under it shows how strong it is.</p></li>
+  <li><p>Choose <strong>Create account</strong>. You're signed in and taken to the library.</p></li>
+</ol>
+<p>The first account on a new server becomes the administrator, with every permission. Creating it also closes registration, so nobody else who can reach the server can sign up on their own. To give the rest of the house accounts, see <a href="household.html">Add your household</a>.</p>
+
+<h2 id="the-first-scan">The first scan</h2>
+<p>When the server starts, it scans each library folder it hasn't scanned in the last hour, so on a new server it scans both. The scan walks every folder, opens each book once to read its title, authors, series and cover, and adds the books to the library when it finishes.</p>
+<ul>
+  <li><strong>How long it takes</strong> depends on the size of your library and the speed of the disk. A few hundred books take a minute or two. Thousands of books on a NAS or a Raspberry Pi can take a good deal longer the first time. Later scans only open files that are new or changed, so they're much quicker.</li>
+  <li><strong>To watch it</strong>, open the menu under your avatar, choose <strong>Administration</strong>, then <strong>Maintenance</strong>. While it runs, the card says <strong>Scanning library</strong> and counts the files it has found.</li>
+  <li><strong>If the library stays empty</strong> after the scan, check your folders as described <a href="#check-your-library-folders">below</a>.</li>
+</ul>
+
+<h3 id="keeping-up-to-date">Keeping the library up to date</h3>
+<p>After the first scan, Omnibus picks up new, changed and removed files:</p>
+<ul>
+  <li>when the server starts, if the last scan was more than an hour ago;</li>
+  <li>whenever an admin saves the library folders;</li>
+  <li>on a schedule, if you set one under <strong>Administration › Sources</strong>;</li>
+  <li>when an admin chooses <strong>Scan library</strong> under <strong>Administration › Maintenance</strong>.</li>
+</ul>
+<p>A book uploaded from the app is added as soon as the upload finishes; it doesn't wait for a scan. See <a href="adding-books.html">Adding books</a>.</p>
+
+<h2 id="check-your-library-folders">Check your library folders</h2>
+<p>Open <strong>Administration › Sources</strong>. The <strong>Library folders</strong> card shows where Omnibus looks for books, and counts what it finds under each path, for example "212 files found. 198 .epub found. 14 .pdf found."</p>
+<dl>
+  <div><dt><strong>Ebook library path</strong></dt><dd>The folder of EPUB, PDF and CBZ files, as the server sees it. With the Docker setup from <a href="install.html">Install with Docker</a>, that's <code>/books</code>.</dd></div>
+  <div><dt><strong>Audiobook library path</strong></dt><dd>The folder of M4B, M4A and MP3 files: <code>/audiobooks</code> with the Docker setup.</dd></div>
+  <div><dt><strong>Automatic rescan interval (hours)</strong></dt><dd>How often Omnibus looks for changes on its own, at least once an hour. Leave it blank to rescan only when the server starts and when you ask.</dd></div>
+</dl>
+<p>If a path shows <strong>Couldn't read this folder</strong>, either it doesn't exist inside the container or the user Omnibus runs as can't read it. Check the left-hand side of that volume in your compose file, and the <code>PUID</code> and <code>PGID</code> values.</p>
+<p>To change a folder, edit the path and choose <strong>Save library settings</strong>. Omnibus starts a scan straight away. <a href="admin-sources.html">Library sources</a> has the details.</p>
+<aside class="callout warn">
+  <p>While <code>EBOOK_LIBRARY_PATH</code> and <code>AUDIOBOOK_LIBRARY_PATH</code> are set in your compose file, they overwrite both paths every time the server starts. Change the paths there, or remove both variables to manage the folders here instead.</p>
+</aside>
+
+<h2 id="what-you-see-first">What you see first</h2>
+<p>Everyone lands on the library page after signing in. Along the top of the page:</p>
+<ul>
+  <li><strong>Library</strong>, <strong>Shelves</strong>, <strong>Authors</strong>, <strong>Series</strong> and <strong>Stats</strong>, the main sections.</li>
+  <li>Search, which also opens with <kbd>⌘</kbd> <kbd>K</kbd>, or <kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux.</li>
+  <li><strong>Add</strong>, for uploading book files, checking in a print copy you own, or adding a book to your wishlist. <strong>Upload book files</strong> only appears for accounts that may upload.</li>
+  <li>Your avatar, which opens a menu with the book you're reading now, <strong>Wishlists</strong>, <strong>Settings</strong> and, for admins, <strong>Administration</strong>.</li>
+</ul>
+<p>The page starts with a row of shelves, led by <strong>All Books</strong>, then the filter bar and your books as a cover grid or a table. Once you've started a book, a <strong>Continue reading</strong> or <strong>Continue listening</strong> card appears at the top, ready to pick up where you stopped. <a href="browsing.html">Browsing the library</a> covers the page in detail.</p>
+
+<h2 id="next-steps">Next steps</h2>
+<dl>
+  <div><dt>Bring in the household</dt><dd>Create an account for each person, or open registration for a while so they can make their own. See <a href="household.html">Add your household</a>.</dd></div>
+  <div><dt>Fill in missing details</dt><dd>Omnibus can look books up on Open Library, Google Books and Hardcover for missing details and covers. Open Library needs no setup. A free Google Books key and a Hardcover key go under <strong>Administration › Integrations</strong>. See <a href="admin-metadata.html">Metadata providers</a>.</dd></div>
+  <div><dt>Connect apps and devices</dt><dd>The iPhone and Android apps, Kobo and KOReader sync, Send to Kindle and OPDS. <a href="apps-and-devices.html">Apps and devices</a> compares them.</dd></div>
+  <div><dt>Set up email</dt><dd>Send to Kindle needs an SMTP server, set under <strong>Administration › Integrations</strong>. See <a href="admin-integrations.html">Integrations</a>.</dd></div>
+  <div><dt>Put it behind HTTPS</dt><dd>Do this before you open Omnibus to anything outside your home network. See <a href="reverse-proxy.html">HTTPS and reverse proxies</a>.</dd></div>
+  <div><dt>Plan your backups</dt><dd>Everything that can't be rebuilt lives in <code>/config</code>. See <a href="backups-and-updates.html">Backups and updates</a>.</dd></div>
+</dl>
+
+<h2 id="lost-admin-access">If you lose admin access</h2>
+<p>Omnibus won't let you remove the last administrator or take away their admin rights, so the usual way to lose access is a forgotten password. Another admin can set a new one from <strong>Administration › People</strong>. If you're the only admin, make another existing account an admin from the server:</p>
+<ol class="steps">
+  <li><p>Add <code>OMNIBUS_INITIAL_ADMIN: "theirusername"</code> to the <code>environment</code> section of your compose file. It must name an account that already exists.</p></li>
+  <li><p>Restart the container with <code>docker compose up -d</code>. That account is now an admin, and can reset your password with <strong>Edit</strong> on your row in <strong>Administration › People</strong>.</p></li>
+  <li><p><strong>Remove the line</strong> and restart again. While it's set, it makes that account an admin on every start.</p></li>
+</ol>
+<p>Five wrong passwords in a row lock an account for 15 minutes. An admin can lift the lock sooner with <strong>Unlock</strong> on that account's row. More in <a href="troubleshooting.html">Troubleshooting</a>.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

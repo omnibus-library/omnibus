@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="In a phone browser in Omnibus.">
+<meta name="description" content="Using the Omnibus web app in a phone's browser: signing in, how the layout changes on a small screen, touch gestures in the reader, listening, scanning barcodes, and when a native app is the better choice.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,63 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Mobile</p>
+<p class="crumbs"><a href="./">Docs</a> › Mobile</p>
 <!-- /docs:crumbs -->
 <h1>In a phone browser</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">The Omnibus web app works in any modern phone browser, with nothing to install. It's the same app you use on a computer, laid out for a small screen, with touch gestures in the reader.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li></ul>
+<p>Use it on a phone that has no native app, when your server isn't on HTTPS yet for the <a href="android.html">Android app</a>, or for the things the native apps leave to the web, such as your password, devices and administration.</p>
+
+<h2 id="signing-in">Signing in from a phone</h2>
+<p>Open your server's address in the phone's browser, the same one you'd use from another computer on your network, such as <code>http://192.168.1.10:3000</code>. <code>localhost</code> won't work: on the phone, that means the phone.</p>
+<p>The browser signs in with a cookie, so the address has to be one your server accepts. <code>OMNIBUS_PUBLIC_ORIGIN</code> must list it exactly, scheme and port included, alongside any other addresses you use; if it doesn't, signing in fails with a 403. <a href="install.html#what-to-edit">What to edit</a> on the install page explains the setting, and <a href="reverse-proxy.html">HTTPS and reverse proxies</a> covers reaching Omnibus from outside your home.</p>
+
+<h2 id="small-screens">What changes on a small screen</h2>
+<p>Below 720 pixels wide, which is most phones held upright, the layout tightens:</p>
+<ul>
+  <li><strong>The top bar</strong> keeps the Omnibus mark, the search button, <strong>Add</strong> and your account menu. The <strong>Shelves</strong>, <strong>Authors</strong>, <strong>Series</strong> and <strong>Stats</strong> links are hidden to make room.</li>
+  <li><strong>Your account menu</strong> (your picture or initials) holds the theme, what you're reading now, <strong>Wishlists</strong>, <strong>Requests</strong> when they're on, <strong>Settings</strong>, <strong>Administration</strong> for admins, and <strong>Sign out</strong>.</li>
+  <li><strong>Pages stack</strong> into one column, and dialogs fit the screen's width.</li>
+</ul>
+<p>To reach the sections the bar hides: the Library's shelves row has <strong>All shelves</strong>, search finds authors and series by name, and a book's page links to its author and series. You can also go straight to an address such as <code>/stats</code> or <code>/authors</code>, or turn the phone sideways if that makes the screen wide enough for the links to come back.</p>
+<p>Everything else works as it does on a computer: <a href="browsing.html">browsing</a>, <a href="search.html">search</a>, <a href="book-pages.html">book pages</a>, <a href="shelves.html">shelves</a>, <a href="stats-and-goals.html">stats</a> and <a href="settings.html">settings</a>. There are no keyboard shortcuts without a keyboard, so open search with the magnifying glass.</p>
+
+<h2 id="reading">Reading with your fingers</h2>
+<p>The reader drops its on-screen arrows on a phone and takes gestures instead:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Gesture</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td>Swipe sideways</td><td>The page follows your finger and turns once it's dragged far enough, or with a flick</td></tr>
+    <tr><td>Tap the outer fifth of the page, right or left</td><td>Next or previous page</td></tr>
+    <tr><td>Tap the middle</td><td>Show or hide the reader's bars</td></tr>
+    <tr><td>Press and hold, then drag the handles</td><td>Select text with the browser's own selection; a menu offers highlight colours, <strong>Note</strong>, <strong>Copy</strong> and <strong>Quote</strong></td></tr>
+  </tbody>
+</table></div>
+<p>The bars hold the same tools as on a computer: <strong>Contents</strong>, <strong>Search in book</strong>, display settings, highlights and notes, and bookmarks. <a href="reading.html">Reading ebooks</a> covers them, and <a href="pdfs-and-comics.html">PDFs and comics</a> the other two readers.</p>
+
+<h2 id="listening">Listening in the browser</h2>
+<p>Audiobooks stream from your server and play in the browser. Once you start one, a mini player follows you from page to page, so you can browse while you listen. Speed, chapters, bookmarks and the sleep timer are all there; see <a href="audiobooks.html">Listening to audiobooks</a>.</p>
+<p>The browser has to keep the page alive for the audio to keep going, so leave the tab open. Phones are stricter with browser tabs than with apps, which is the main reason to listen in a native app instead.</p>
+
+<h2 id="scanning">Scanning barcodes</h2>
+<p><strong>Add</strong> › <strong>Add a copy you own</strong> opens the barcode scanner in the browser, using the phone's camera. Browsers only let a page use the camera over HTTPS, so on a plain <code>http://</code> address the scanner says no camera is available; type the ISBN instead, or put Omnibus behind HTTPS. See <a href="physical-books.html">Physical books</a>.</p>
+
+<h2 id="home-screen">On your Home Screen</h2>
+<p>Omnibus doesn't install as a web app and has no offline mode in the browser. You can still add a shortcut to your Home Screen from the browser's share or menu button; it opens the site, which needs your server like any other tab.</p>
+
+<h2 id="native-or-browser">Browser or native app?</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th></th><th>Phone browser</th><th>iPhone and iPad app</th><th>Android app</th></tr></thead>
+  <tbody>
+    <tr><td>Install</td><td>Nothing to install</td><td>TestFlight invite</td><td>APK from GitHub</td></tr>
+    <tr><td>Server on plain http</td><td>Yes</td><td>Yes</td><td>No, HTTPS only</td></tr>
+    <tr><td>Read and listen offline</td><td>No</td><td>Yes, with downloads</td><td>No</td></tr>
+    <tr><td>Lock-screen and headphone controls</td><td>Whatever the browser offers</td><td>Yes, plus CarPlay</td><td>Yes</td></tr>
+    <tr><td>PDFs and comics</td><td>Yes</td><td>Yes</td><td>Not yet</td></tr>
+    <tr><td>Upload, edit and administer</td><td>Yes, everything</td><td>Upload, edit books, some server settings</td><td>Genres and tags; merge and delete for admins</td></tr>
+  </tbody>
+</table></div>
+<p>Many households use both: a native app for reading and listening, and the browser for the occasional setting. See <a href="ios.html">iPhone and iPad app</a> and <a href="android.html">Android app</a>.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

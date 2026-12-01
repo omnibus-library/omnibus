@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Supported formats in Omnibus.">
+<meta name="description" content="The file formats Omnibus reads (EPUB, PDF, CBZ, M4B, M4A and MP3), how files and folders become books, covers, what is skipped, and which client opens what.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,92 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Reference</p>
+<p class="crumbs"><a href="./">Docs</a> › Reference</p>
 <!-- /docs:crumbs -->
 <h1>Supported formats</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Omnibus reads EPUB, PDF and CBZ from your ebook folder, and M4B, M4A and MP3 from your audiobook folder. This page explains how those files become books, what Omnibus reads from them, what it skips, and which app or device can open each one.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Kind</th><th>Files</th><th>Folder</th><th>What Omnibus reads from the file</th></tr></thead>
+  <tbody>
+    <tr><td>Ebooks</td><td><code>.epub</code></td><td>Ebook library</td><td>Title, authors and contributors, series and number, description, publisher, date, language, subjects, identifiers such as the ISBN, and the cover.</td></tr>
+    <tr><td>PDFs</td><td><code>.pdf</code></td><td>Ebook library</td><td>The document's title, author, subject and keywords, the page count, the text for searching inside it, and the first page as the cover.</td></tr>
+    <tr><td>Comics</td><td><code>.cbz</code></td><td>Ebook library</td><td>Title, series, issue number and writer from a <code>ComicInfo.xml</code> inside the archive, if there is one. The pages are the PNG, JPEG, WebP and GIF images inside, in natural order; the first is the cover.</td></tr>
+    <tr><td>Audiobooks</td><td><code>.m4b</code>, <code>.m4a</code>, <code>.mp3</code></td><td>Audiobook library</td><td>The album tag as the title, the artist tag as the author, the length, embedded cover art, and chapter markers.</td></tr>
+  </tbody>
+</table></div>
+<p>Each folder is only searched for its own kind: an MP3 in the ebook folder, or an EPUB in the audiobook folder, is ignored. You set both folders under <strong>Administration › Sources</strong>; see <a href="admin-sources.html">Library sources</a>.</p>
+
+<h2 id="how-files-become-books">How files become books</h2>
+<p>Omnibus walks every folder inside your library folders, however deep, and doesn't need any particular layout. A Calibre library works as it is: the usual <code>Author/Title/</code> folders scan as they are, and the cover image Calibre keeps beside each book is used. Calibre's <code>metadata.opf</code> files are ignored. Omnibus reads the details from inside each book file instead.</p>
+<ul>
+  <li><strong>Ebooks, PDFs and comics</strong>: each file is a book.</li>
+  <li><strong>M4B and M4A</strong>: each file is a book, chapters included.</li>
+  <li><strong>MP3</strong>: all the MP3 files in one folder make one book, played in track-number order, then by file name. Keep each MP3 audiobook in a folder of its own.</li>
+  <li><strong>An audiobook split across several M4B files</strong> shows as several books until you <a href="merging-and-deleting.html">merge them</a>.</li>
+</ul>
+<p>When the details inside a file are missing, Omnibus falls back to names on disk. An audiobook with no album or artist tags takes its title from its folder and its author from the folder above, so <code>Mary Shelley/Frankenstein/</code> becomes <em>Frankenstein</em> by Mary Shelley. A comic or PDF with no title uses its file name.</p>
+
+<h3 id="formats-together">One book, several formats</h3>
+<p>When a new file has the same title and author as exactly one book Omnibus already has, and that book doesn't have that format yet, the file joins it. So the EPUB in your ebook folder and the M4B in your audiobook folder become one book with both formats. If the titles or authors are spelled differently, or there's more than one possible match, the file becomes a book of its own, and you can <a href="merging-and-deleting.html">merge the two</a>. A second EPUB of a book you already have, such as another edition, stays separate until you merge it too.</p>
+
+<h2 id="skipped">What Omnibus skips</h2>
+<ul>
+  <li><strong>Other file types</strong>, such as MOBI, AZW3, FB2, CBR, DjVu, FLAC or OGG. They're left alone, not listed.</li>
+  <li><strong>Folders whose name starts with a dot</strong>, and Synology's <code>@eaDir</code> folders.</li>
+  <li><strong>Symbolic links</strong>, to files or folders. Mount the real folder into the container instead.</li>
+  <li><strong>Very large PDFs.</strong> A PDF over 512 MB is listed by its file name only, with no cover, page count or text. One over 128 MB gets its cover and page count but no text, so searching inside it, its chapter list and its word count aren't available. An admin can raise both limits with <code>OMNIBUS_PDF_PARSE_MAX_BYTES</code> and <code>OMNIBUS_PDF_TEXT_MAX_BYTES</code>; see <a href="configuration.html">Configuration reference</a>.</li>
+</ul>
+<p>A damaged file doesn't stop a scan. The rest of the library is indexed as usual.</p>
+
+<h2 id="covers">Covers</h2>
+<p>For an ebook, PDF or comic, Omnibus uses the first cover it finds, in this order:</p>
+<ol>
+  <li>An image beside the book with the same name: <code>Dracula.jpg</code>, <code>.jpeg</code> or <code>.png</code> next to <code>Dracula.epub</code>.</li>
+  <li>A <code>cover.jpg</code>, <code>cover.jpeg</code> or <code>cover.png</code> in the same folder, which is what Calibre writes.</li>
+  <li>The cover inside the file: an EPUB's own cover image, a comic's first page, or a PDF's first page.</li>
+</ol>
+<p>When Omnibus takes the cover from inside the file and there's no image beside the book yet, it saves a copy next to it with the book's name, such as <code>Dracula.jpg</code>, so the next scan doesn't have to open the book again. An image that's already there is left alone unless it's empty or unreadable, and the book file itself is untouched. If the folder is read-only, nothing is saved and nothing breaks.</p>
+<p>Audiobooks use the cover art embedded in the audio file. A book with no cover anywhere gets a plain cover made from its title. You can replace any book's cover in the app, which doesn't touch the files; see <a href="editing-metadata.html">Editing metadata</a>.</p>
+
+<h2 id="when-files-change">When files change</h2>
+<ul>
+  <li><strong>New and changed files</strong> are picked up by the next scan. <a href="first-run.html#keeping-up-to-date">First run</a> lists when scans happen.</li>
+  <li><strong>Moved and renamed files</strong> keep their book, with everyone's progress, highlights and edits. Omnibus recognises a moved file by its size and modification time, or failing that by its title and author.</li>
+  <li><strong>A file that disappears</strong> leaves its book in place, and the book picks its file up again if it comes back to the same place. A book nobody has read, rated, shelved or wished for is cleared away after 30 days without its file.</li>
+  <li><strong>A library that suddenly looks empty</strong>, such as a network share that didn't mount, isn't taken at its word. Omnibus refuses a scan that would mark more than a fifth of a library's books missing at once, and leaves them as they were. A smaller drop still goes through, with a warning under <strong>Administration › Maintenance</strong> to check that the folder is mounted.</li>
+</ul>
+
+<h2 id="which-client-opens-what">Which app or device opens what</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Client</th><th>EPUB</th><th>PDF</th><th>CBZ</th><th>Audiobooks</th></tr></thead>
+  <tbody>
+    <tr><td><a href="reading.html">Web app</a> and <a href="mobile-web.html">phone browser</a></td><td>Reads</td><td>Reads</td><td>Reads</td><td>Plays</td></tr>
+    <tr><td><a href="ios.html">iPhone and iPad app</a></td><td>Reads</td><td>Reads</td><td>Reads</td><td>Plays</td></tr>
+    <tr><td><a href="android.html">Android app</a></td><td>Reads</td><td>—</td><td>—</td><td>Plays</td></tr>
+    <tr><td><a href="kobo.html">Kobo</a></td><td>Sent as KEPUB</td><td>Sent when there's no EPUB</td><td>Sent when there's no EPUB</td><td>—</td></tr>
+    <tr><td><a href="koreader.html">KOReader</a></td><td>Sent as EPUB</td><td>Sent when there's no EPUB</td><td>Sent when there's no EPUB</td><td>—</td></tr>
+    <tr><td><a href="kindle.html">Send to Kindle</a></td><td>Emailed</td><td>Emailed when there's no EPUB</td><td>—</td><td>—</td></tr>
+    <tr><td><a href="opds.html">OPDS app</a></td><td>Offered</td><td>Offered when there's no EPUB or CBZ</td><td>Offered when there's no EPUB</td><td>—</td></tr>
+  </tbody>
+</table></div>
+<p>A dash means that client doesn't receive or open that format. On a Kobo, highlights only sync for EPUBs, and the place in a PDF or comic syncs as a percentage. Every account can read and listen in the apps; saving a file to keep needs the <strong>Download</strong> permission. See <a href="household.html#permissions">Roles and permissions</a>.</p>
+
+<h2 id="kepub">KEPUB for Kobo</h2>
+<p>Kobo reads its own variant of EPUB, called KEPUB, with faster page turns. Omnibus converts a book's EPUB to KEPUB with kepubify when a Kobo syncs it or when you use <strong>Send to Kobo</strong>, and keeps the result so the next request is quick. The Docker image includes kepubify. If it's missing or the conversion fails, Omnibus sends the plain EPUB instead, which a Kobo also reads, a little more slowly. <strong>Send to Kobo</strong> needs the book to have an EPUB.</p>
+
+<h2 id="your-edits-in-downloads">Your edits in downloads</h2>
+<p>Edits to a book's details and cover live in Omnibus's database, not in the file. They're written into the copies Omnibus hands out where the format allows:</p>
+<ul>
+  <li><strong>Download EPUB</strong>, <strong>Send to Kobo</strong> and the books a Kobo syncs carry your edits to the book's details and cover.</li>
+  <li>KOReader shows your edits on the device with the next sync.</li>
+  <li>PDFs, comics and audiobooks are handed out as the original files.</li>
+</ul>
+<p>An admin can rebuild every edited EPUB's download at once with <strong>Bake overrides into EPUBs</strong> under <strong>Administration › Maintenance</strong>.</p>
+
+<h2 id="uploads">Uploading books</h2>
+<p>Accounts with the <strong>Upload books</strong> permission can add files from <strong>Add › Upload book files</strong>. Omnibus saves each upload in your library folder, in a folder named after its author and title, and adds it to the library straight away. An audio-only <code>.mp4</code> is saved as <code>.m4b</code>. See <a href="adding-books.html">Adding books</a>.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

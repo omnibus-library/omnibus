@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Book pages in Omnibus.">
+<meta name="description" content="Everything on an Omnibus book page: rating, read status, reading and listening, shelves, genres and tags, your reading record, reviews, highlights, files, downloads and details.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,132 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Your library</p>
+<p class="crumbs"><a href="./">Docs</a> › Your library</p>
 <!-- /docs:crumbs -->
 <h1>Book pages</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Every book has a page of its own: what the book is, where you are in it, what the household thought of it, and everything you can do with its files. One book can hold an ebook, an audiobook and a paper copy at once, and they all meet here.</p>
+
+<h2 id="opening">Opening a book's page</h2>
+<p>Click a book's cover almost anywhere in Omnibus: the library grid, a shelf, an author or series page, a search result. In the library's table view, click the small cover at the start of the row.</p>
+<p>The page has a header with the cover and the main actions, and four tabs under it: <strong>Overview</strong>, <strong>Reviews</strong>, <strong>Highlights &amp; Journal</strong> and <strong>Files &amp; Details</strong>. Move between tabs with a click, or with the arrow keys once a tab has focus.</p>
+<p>If a book has been <a href="merging-and-deleting.html">merged</a> into another, its old link still works and opens the book it was merged into.</p>
+
+<h2 id="header">The header</h2>
+<p>Beside the cover:</p>
+<ul>
+  <li>The title, and the authors, each linking to their page.</li>
+  <li>The series and the book's number in it (<em>The Expanse, book 3</em>). Click it to jump to the series on the Overview tab.</li>
+  <li>A line of facts: year, publisher, page count and language, whichever are known.</li>
+  <li>Your rating, and the household's.</li>
+  <li>Where you are in the book, and the buttons to read, listen, set your status and do more.</li>
+</ul>
+
+<h3 id="rating">Rating</h3>
+<p>The stars under the title are yours. Click a star, or its left half for a half star, to rate from half a star to five. Click your current rating again to clear it. With the stars focused, the arrow keys move in half stars. The line beside them says what you gave (<em>You rated it 4.5</em>).</p>
+<p>Once at least two readers have rated the book, a <strong>Household average</strong> appears next to your stars, with a count of reviews that opens the <a href="#reviews">Reviews tab</a>. Your rating is visible to the rest of the household there.</p>
+
+<h3 id="read-listen">Reading and listening</h3>
+<p>The large button opens the book where you left off, and its label tells you where that is:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>You are</th><th>Ebook, PDF or comic</th><th>Audiobook only</th></tr></thead>
+  <tbody>
+    <tr><td>Not started</td><td><strong>Start reading</strong></td><td><strong>Start listening</strong></td></tr>
+    <tr><td>Partway</td><td><strong>Continue · Chapter 7</strong>, or <strong>Continue reading</strong></td><td><strong>Continue listening</strong></td></tr>
+    <tr><td>Finished</td><td><strong>Read again</strong></td><td><strong>Listen again</strong></td></tr>
+  </tbody>
+</table></div>
+<p>It opens the EPUB reader, the PDF reader or the comic reader, whichever the book has (see <a href="reading.html">Reading ebooks</a> and <a href="pdfs-and-comics.html">PDFs and comics</a>). A book with an ebook and an audiobook has a second <strong>Listen</strong> button for the <a href="audiobooks.html">player</a>. When a book has several files of one kind, such as two editions or an audiobook in parts, the button opens a short list (<em>3 files · choose one</em>) to pick from.</p>
+<p>Above the buttons, once you've started, a bar shows how far you are, one segment per chapter, with how long is left: from the audiobook's running time, or from the pace you've kept so far. Before you start, a line says what the book is instead, such as <em>Ebook · 412 pages · Audiobook · 14 h 3 m</em>.</p>
+
+<h3 id="read-status">Read status</h3>
+<p>The status button beside them reads <strong>Unread</strong>, <strong>Reading</strong> or <strong>Finished</strong>. Click it and pick another. Finished also shows when you finished.</p>
+<p>Marking a book finished replaces the progress bar with a card saying <strong>You finished</strong> the book and what it took. It then offers one next step: <strong>Leave a review</strong> if you haven't rated it, otherwise <strong>Up next</strong> with the next book in the series. Your status is your own; it feeds your <a href="stats-and-goals.html">stats</a> and any smart shelf with a reading-status rule.</p>
+
+<h3 id="more-actions">More actions</h3>
+<p>The <strong>⋯</strong> button (<strong>More actions</strong>) holds:</p>
+<dl>
+  <div><dt><strong>Immersive</strong></dt><dd>For a book with both an ebook and an audiobook: opens the reader with the audiobook playing alongside. See <a href="ebook-and-audiobook.html">Ebook and audiobook together</a>.</dd></div>
+  <div><dt><strong>Add to shelf</strong></dt><dd>Puts the book on, or takes it off, your hand-picked shelves. See <a href="#shelves">Shelves</a> below.</dd></div>
+  <div><dt><strong>Edit metadata</strong></dt><dd>Opens the editor for the title, authors, cover and the rest. Saving needs the edit permission. See <a href="editing-metadata.html">Editing metadata</a>.</dd></div>
+  <div><dt><strong>Merge with…</strong></dt><dd>Folds this book's files into another book that's the same work. For admins and readers with the edit permission, on a book that has files. See <a href="merging-and-deleting.html">Merging and deleting</a>.</dd></div>
+  <div><dt><strong>Delete files…</strong></dt><dd>Admins only. On a book with no files, such as one tracked only as a paper copy, it reads <strong>Delete record…</strong>. See <a href="merging-and-deleting.html">Merging and deleting</a>.</dd></div>
+</dl>
+
+<h2 id="overview">Overview tab</h2>
+
+<h3 id="description">Description</h3>
+<p>The book's description, cut short with <strong>Show more</strong> when it's long. When a book has no description, or one under ten words, a <strong>Fetch Summary</strong> button asks the metadata sources the server is set up to use (Hardcover, Google Books or Open Library), one at a time, and saves the first summary it finds. Saving it is a metadata edit, so it needs the edit permission.</p>
+
+<h3 id="genres-tags">Genres and tags</h3>
+<p>Under the description are the book's <strong>Genres</strong> and <strong>Tags</strong>. Tags usually come from the book's file; genres are only ever added in Omnibus. If you're an admin or have the edit permission, both are editable here:</p>
+<ul>
+  <li>Type in <strong>Add genre</strong> or <strong>Add tag</strong> and pick a suggestion, or press <kbd>Enter</kbd> to add a new one.</li>
+  <li>Press the <strong>✕</strong> on one to remove it.</li>
+</ul>
+<p>Changes save straight away, are stored in Omnibus rather than in the file, and can move the book in or out of smart shelves. The chips aren't links; to see every book with a tag, use <a href="search.html#tags-and-genres">search</a> or the library's Tag filter.</p>
+
+<h3 id="shelves">Shelves</h3>
+<p><strong>Shelves</strong> lists your shelves that hold the book: hand-picked ones, smart ones whose rules match it, and your wishlist. Each links to the shelf.</p>
+<ul>
+  <li>Press <strong>✕</strong> on a hand-picked shelf to take the book off it.</li>
+  <li>Press <strong>Add to shelf</strong> to open the shelf picker. Click a shelf to put the book on it, and click again to take it off. Smart shelves that already hold the book are listed below under <strong>Automatic · follows each shelf's rules</strong>, and can't be changed here.</li>
+</ul>
+<p>The picker lists only hand-picked shelves you can change: your own, or everyone's if you're an admin. If you have none yet, make one first (see <a href="shelves.html">Shelves and smart shelves</a>).</p>
+
+<h3 id="your-reading">Your reading</h3>
+<p>The <strong>Your reading</strong> panel is your record with the book: when you started or finished it, total time over how many sittings, your pace, when you last read, your longest sitting, and roughly how much time is left. <strong>Show sessions</strong> opens your minutes a day over the last 14 days and a log of each sitting. Before you open the book it says no reading is recorded yet.</p>
+<p>Under it, <strong>Household</strong> lists other readers who've spent time in the book: how long, over how many sittings, and when they last read. Only readers who share their stats appear (see <a href="stats-and-goals.html#sharing">sharing stats</a>). The panel also lists the household's ratings.</p>
+
+<h3 id="related">Related books</h3>
+<ul>
+  <li><strong>The series</strong>: the series' covers in reading order, with <em>This book</em> and <em>Up next</em> marked, and a <strong>Series page</strong> link.</li>
+  <li><strong>More by</strong> the author: up to four more of their books in the library, and an <strong>Author page</strong> link.</li>
+  <li><strong>Readers who finished <em>this book</em> also read</strong>: suggestions from Hardcover. They open on Hardcover's website, since they're usually books you don't have. They need a Hardcover API key: until an admin adds one under <a href="admin-integrations.html">Integrations</a>, the panel says <strong>Suggestions are powered by Hardcover</strong>, with an <strong>Add Hardcover API key</strong> button for admins.</li>
+</ul>
+
+<h2 id="reviews">Reviews tab</h2>
+<p>Your review comes first: your stars, a <strong>Write review</strong> (or <strong>Edit review</strong>) button for text everyone in the household can read, private notes only you can see, and a button to delete the lot. Below it is every other reader who rated or reviewed the book, with spoilers blurred until clicked. <a href="journal-and-reviews.html">Journal, ratings and reviews</a> covers writing them.</p>
+
+<h2 id="highlights-journal">Highlights &amp; Journal tab</h2>
+<p>On one side, the passages you've highlighted in the book: open one in the reader at that spot, copy it, turn it into a quote card, or delete it. On the other, the household's journal entries about the book, and a way to write your own. See <a href="highlights-and-bookmarks.html">Highlights and bookmarks</a> and <a href="journal-and-reviews.html">Journal, ratings and reviews</a>.</p>
+
+<h2 id="files-details">Files &amp; Details tab</h2>
+
+<h3 id="files">Files</h3>
+<p>One row per format, such as <strong>Ebook</strong> (EPUB), <strong>PDF</strong> or <strong>Audiobook</strong> (M4B or MP3), with its size, running time and file name, and what you can do with it:</p>
+<dl>
+  <div><dt><strong>Read</strong> / <strong>Listen</strong></dt><dd>Opens that format.</dd></div>
+  <div><dt><strong>Send to Kindle</strong></dt><dd>Emails an EPUB or PDF to your Kindle. You set up your Kindle address first; see <a href="kindle.html">Send to Kindle</a>. Over 50 MB, it becomes <strong>Send to Kindle…</strong>, a link to Amazon's own upload page, which takes files up to 200 MB.</dd></div>
+  <div><dt><strong>Send to Kobo</strong></dt><dd>Downloads the book as a KEPUB to copy onto a Kobo over USB. To send books to a Kobo without a cable, see <a href="kobo.html">Kobo</a>.</dd></div>
+</dl>
+<p>A format with several files says how many (<em>EPUB · 2 editions</em>) and lists each underneath with its own buttons.</p>
+<p>The <strong>Export</strong> menu next to the files gathers the same actions plus the downloads: <strong>Download EPUB</strong> (or <strong>Download PDF</strong>), <strong>Download audiobook</strong>, <strong>Send to Kindle</strong> and <strong>Send to Kobo</strong>. Downloads need the download permission. A downloaded EPUB carries any corrections made in Omnibus to its details and cover; the file in the library stays as it was.</p>
+<p>When the book has both an ebook and an audiobook, a line says whether the two keep their own places or follow each other, with an <strong>Immersive</strong> button (see <a href="ebook-and-audiobook.html">Ebook and audiobook together</a>). If book requests are on and you may make them, a missing ebook or audiobook shows as <em>Not in the library</em> with a <strong>Request</strong> button (see <a href="book-requests.html">Book requests</a>).</p>
+
+<h3 id="physical-copies">Physical copies</h3>
+<p><strong>Physical copies</strong> lists each paper copy checked in for this book and whose collection it's in. Whoever checked a copy in, or an admin, can add a note to it or remove it. A <strong>Print wishlist</strong> row tracks the book on your wishlist if you'd like a copy. See <a href="physical-books.html">Physical books</a> and <a href="wishlists.html">Wishlists</a>.</p>
+
+<h3 id="details">Details</h3>
+<p><strong>Details</strong> lists the title, author, publisher, publication date, language, ISBN and any other identifiers, the book's UUID in Omnibus, and when it was added. A detail that's missing says <em>Not set</em> with an <strong>Add</strong> link that opens the editor at that field. Under the list are <strong>Edit metadata</strong>, and <strong>Merge with…</strong> and <strong>Delete files…</strong> for those allowed (see <a href="#more-actions">More actions</a>).</p>
+
+<h2 id="wishlist-books">Books you only wish for</h2>
+<p>A book on your wishlist that isn't in the library yet still has a page. The header says <strong>On your wishlist</strong> and how long you've been tracking it, and the read buttons are replaced by <strong>Find a copy</strong>, <strong>Add a copy you own</strong> and <strong>Remove from wishlist</strong>. A book known only from a paper copy says it has no ebook or audiobook files yet. See <a href="wishlists.html">Wishlists</a>.</p>
+
+<h2 id="who-sees-what">Who sees what</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>On this page</th><th>Who sees it</th></tr></thead>
+  <tbody>
+    <tr><td>Your rating and review text</td><td>Everyone in the household</td></tr>
+    <tr><td>Your private notes</td><td>Only you</td></tr>
+    <tr><td>Your read status, position and <strong>Your reading</strong> panel</td><td>Only you, on this page. While you share your stats, the household can see your open and finished books on your Stats page.</td></tr>
+    <tr><td>Your time in the book</td><td>The household, in their <strong>Household</strong> panel, while you share your stats</td></tr>
+    <tr><td>Your highlights</td><td>Only you</td></tr>
+    <tr><td>The <strong>Shelves</strong> list</td><td>Each reader sees their own shelves</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="mobile">On iPhone and Android</h2>
+<p>Both apps have a book page of their own, laid out for a phone. See <a href="ios.html">iPhone and iPad app</a> and <a href="android.html">Android app</a>.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

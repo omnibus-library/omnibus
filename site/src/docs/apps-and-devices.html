@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Apps and devices in Omnibus.">
+<meta name="description" content="Every way to use Omnibus, from the web and phone apps to Kobo, KOReader, Kindle, OPDS apps and AI assistants, and what each one can do.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,60 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Getting started</p>
+<p class="crumbs"><a href="./">Docs</a> › Getting started</p>
 <!-- /docs:crumbs -->
 <h1>Apps and devices</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">You can reach your library from a browser, the iPhone and Android apps, the e-reader you already own, or an AI assistant. This page shows what each one can do, so each reader in the house can pick what suits them.</p>
+
+<p>All of them talk to your own server, with your Omnibus username and password or a token made in your settings. There's nothing to sign up for anywhere else. Many people use two or three: the web app at a desk, a phone on the go, and an e-reader in bed.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Client</th><th>Read</th><th>Listen</th><th>Offline</th><th>Keeps your place</th><th>Highlights</th><th>Scan an ISBN</th></tr></thead>
+  <tbody>
+    <tr><td><a href="#in-a-browser">Web app</a></td><td>EPUB, PDF, comics</td><td>Yes</td><td>—</td><td>Yes</td><td>Yes</td><td>Camera, or type it</td></tr>
+    <tr><td><a href="mobile-web.html">Phone browser</a></td><td>EPUB, PDF, comics</td><td>Yes</td><td>—</td><td>Yes</td><td>Yes</td><td>Camera, or type it</td></tr>
+    <tr><td><a href="ios.html">iPhone and iPad app</a></td><td>EPUB, PDF, comics</td><td>Yes, and CarPlay</td><td>Downloads</td><td>Yes</td><td>Yes</td><td>Camera</td></tr>
+    <tr><td><a href="android.html">Android app</a></td><td>EPUB</td><td>Yes</td><td>—</td><td>Yes</td><td>Yes</td><td>Camera</td></tr>
+    <tr><td><a href="kobo.html">Kobo</a></td><td>EPUB (as KEPUB), PDF, comics</td><td>—</td><td>On the device</td><td>Yes, on each sync</td><td>EPUB, both ways</td><td>—</td></tr>
+    <tr><td><a href="koreader.html">KOReader</a></td><td>EPUB, PDF, comics</td><td>—</td><td>On the device</td><td>Yes, on open and close</td><td>EPUB, both ways</td><td>—</td></tr>
+    <tr><td><a href="kindle.html">Send to Kindle</a></td><td>EPUB or PDF, by email</td><td>—</td><td>On the Kindle</td><td>—</td><td>—</td><td>—</td></tr>
+    <tr><td><a href="opds.html">OPDS reading app</a></td><td>Whatever the app reads</td><td>—</td><td>Downloaded files</td><td>—</td><td>—</td><td>—</td></tr>
+    <tr><td><a href="mcp.html">AI assistant (MCP)</a></td><td>Searches and quotes the text</td><td>—</td><td>—</td><td>Knows it</td><td>Reads them</td><td>Looks one up</td></tr>
+  </tbody>
+</table></div>
+<p>A dash means the client doesn't do it. "Comics" means CBZ files. <a href="formats.html">Supported formats</a> shows which file each client receives.</p>
+
+<h2 id="in-a-browser">In a browser</h2>
+<p>The web app is the whole of Omnibus: the library, the ebook, PDF and comic readers, the audiobook player, shelves, stats, your settings and, for admins, <strong>Administration</strong>. Open your server's address in any current browser and sign in. It's where you set up everything else on this page.</p>
+<p>The same app works in a phone or tablet browser, laid out for the smaller screen, with nothing to install. See <a href="mobile-web.html">In a phone browser</a>. To scan a barcode with a browser, the browser needs permission to use the camera, and most browsers only give it on an <code>https://</code> address or <code>localhost</code>. Typing the ISBN always works.</p>
+
+<h2 id="phone-apps">Phone and tablet apps</h2>
+<dl>
+  <div><dt><a href="ios.html">iPhone and iPad</a></dt><dd>A native app for reading EPUBs, PDFs and comics and listening to audiobooks. It can <a href="ios-offline.html">download books and audiobooks</a> to read and listen with no connection, and sends what you did back to the server when it reconnects. It adds <a href="ios-widgets-carplay.html">Home Screen widgets, Siri and CarPlay</a>, and scans barcodes to check in print books or add them to a wishlist. The app is in testing through TestFlight; ask on <a href="https://discord.gg/hb6Q3hWuq">Discord</a> for an invite.</dd></div>
+  <div><dt><a href="android.html">Android</a></dt><dd>A native app for reading EPUBs and listening to audiobooks, with highlights and notes, ratings and reviews, stats, and a barcode scanner for print books.</dd></div>
+</dl>
+
+<h2 id="e-readers">E-readers</h2>
+<p>Kobo and KOReader carry the books on your shelves marked <strong>Sync to my devices</strong>, so you choose what goes onto them by shelving it. Set the shelves up first; see <a href="shelves.html">Shelves and smart shelves</a>.</p>
+<dl>
+  <div><dt><a href="kobo.html">Kobo</a></dt><dd>A Kobo can sync with Omnibus over Wi-Fi in place of the Kobo store. Your shelves appear in its library, EPUBs arrive as KEPUB for faster page turns, and your place, read status and highlights travel both ways on every sync. You can also copy a single book over USB with <strong>Send to Kobo</strong>, which sends nothing back. Add a Kobo under <strong>Settings › Devices</strong>.</dd></div>
+  <div><dt><a href="koreader.html">KOReader</a></dt><dd>KOReader runs on Kobo, Kindle, PocketBook and Android devices. The Omnibus plugin syncs your shelves when you choose <strong>Sync now</strong>, and keeps your place, read status and EPUB highlights in step when you open and close a book. Without the plugin, KOReader's own <strong>Progress sync</strong> can keep your place in EPUBs you downloaded from Omnibus. Add a KOReader under <strong>Settings › Devices</strong>.</dd></div>
+  <div><dt><a href="kindle.html">Send to Kindle</a></dt><dd>Omnibus emails a book's EPUB, or its PDF if it has no EPUB, to your Kindle address, up to 50 MB. It's one-way: nothing comes back from the Kindle. It needs an admin to set up email, and your Kindle address under <strong>Settings › Devices</strong>.</dd></div>
+  <div><dt><a href="opds.html">OPDS catalog</a></dt><dd>Most reading apps can browse an OPDS catalog. Add <code>https://your-server/opds</code> as a catalog, sign in with your Omnibus username and password, and browse by author, series, shelf or what's new, or search, then download. Omnibus offers each book's EPUB, else its CBZ, else its PDF. Books that are only audiobooks aren't listed. Nothing syncs back.</dd></div>
+</dl>
+
+<h2 id="ai-assistants">AI assistants</h2>
+<p>Omnibus includes an MCP server, so an AI assistant you already use can work with your library as you. It can search the library and the text of your books, read your progress, highlights and stats, build shelves, and propose metadata fixes that you can review and undo. It can do only what your account may do. The hosted endpoint is off until an admin turns on <strong>Hosted MCP endpoint</strong> under <strong>Administration › Integrations</strong>; you connect with an API token from <strong>Settings › Sign-in &amp; security</strong>. See <a href="mcp.html">MCP server</a>.</p>
+
+<h2 id="keeping-your-place">How your place moves between them</h2>
+<ul>
+  <li><strong>The web app and the phone apps</strong> save your place as you read and listen. Open the book anywhere else and it opens there.</li>
+  <li><strong>A Kobo</strong> sends and receives your place when it syncs.</li>
+  <li><strong>KOReader with the plugin</strong> fetches your latest place when a book opens, and sends it when the book closes, when the device sleeps, and on <strong>Sync now</strong>.</li>
+  <li><strong>Kindle and OPDS apps</strong> don't report back, so reading there doesn't move your place in Omnibus.</li>
+</ul>
+<p>When two devices disagree, the most recent change wins. An ebook and its audiobook can share one place once you link them; see <a href="ebook-and-audiobook.html">Ebook and audiobook together</a>.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

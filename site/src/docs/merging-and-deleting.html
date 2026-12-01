@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Merging and deleting in Omnibus.">
+<meta name="description" content="Merge two entries into one book without losing anyone&#x27;s reading, undo a merge, and delete files or a book from the library, with what each one removes.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,83 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Your library</p>
+<p class="crumbs"><a href="./">Docs</a> › Your library</p>
 <!-- /docs:crumbs -->
 <h1>Merging and deleting</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Sometimes one book ends up as two entries: its ebook and audiobook indexed separately, or the same book under two slightly different titles. Merging folds them into one without losing anyone's reading. Deleting removes files from your disk for good, so it's kept for admins.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone</li><li>Android</li></ul>
+
+<h2 id="merging">Merging two entries</h2>
+<p>Omnibus usually joins formats on its own: a new file whose title and first author match exactly one book without that format becomes another format of it (see <a href="adding-books.html#duplicates">When the book is already in the library</a>). It deliberately doesn't guess when the titles differ, when two books match, or when a book already has that format. Those are the cases to merge by hand.</p>
+<p>Merging needs the <strong>Edit metadata</strong> permission, or an admin account. It's offered on a book that has at least one file.</p>
+<ol class="steps">
+  <li><p>Open the page of the entry you want to keep. Its title, authors, series, cover and other details are the ones that stay.</p></li>
+  <li><p>Open <strong>More actions</strong> (the <strong>⋯</strong> button) and choose <strong>Merge with…</strong>. It's also on the <strong>Files &amp; Details</strong> tab, under <strong>Details</strong>.</p></li>
+  <li><p>Search your library by title, author or series. Each result shows its formats, and <strong>Same series</strong> when it shares this book's series.</p></li>
+  <li><p>Click the other entry. Omnibus says what will happen: the other entry's files, tags and reading progress move onto this one, and the other entry disappears.</p></li>
+  <li><p>Click <strong>Merge</strong>. A message says <strong>Books merged</strong>, with <strong>Undo</strong>.</p></li>
+</ol>
+
+<h3 id="what-a-merge-does">What a merge does</h3>
+<ul>
+  <li><strong>The book you started from wins.</strong> Its details and your edits to them stay. It gains the other entry's files, identifiers and tags.</li>
+  <li><strong>Everyone's reading comes along.</strong> Every reader's progress, highlights, bookmarks, journal entries, reading history and shelf places move onto the merged book, so nothing is lost for anyone in the household.</li>
+  <li><strong>Each format keeps its own place.</strong> Your position in the ebook and in the audiobook stay separate after a merge. To have one follow the other, see <a href="ebook-and-audiobook.html">Ebook and audiobook together</a>.</li>
+  <li><strong>Two reviews become one.</strong> When a reader reviewed both entries, they're combined: the more recent star rating, the review text from the newer review (or from whichever one had text), and both sets of private notes. Where a reader had a different read status on each, the newer one is kept.</li>
+  <li><strong>Old links still work.</strong> A link to the entry that went now opens the merged book.</li>
+</ul>
+
+<h3 id="undoing-a-merge">Undoing a merge</h3>
+<p>Click <strong>Undo</strong> in the message that appears after the merge. Omnibus splits the book back into the two entries it was made from, each with its own files, details, reviews and read statuses, and says <strong>Merge undone</strong>.</p>
+<ul>
+  <li>Undo is offered once, while you stay on that page. After you leave it, the app has no way to split the book again, so check the pair before you confirm.</li>
+  <li>If a reader has changed their review or read status on the merged book since, undo stops and says what's in the way rather than choosing for them.</li>
+  <li>A merge made by an AI assistant through the <a href="mcp.html">MCP server</a> can be undone by the assistant too, since it's given the handle for that merge.</li>
+</ul>
+
+<h2 id="deleting">Deleting a book</h2>
+<p>Deleting removes files from the library folder on your disk, and it can't be undone. Only admins can do it.</p>
+<ol class="steps">
+  <li><p>On the book's page, open <strong>More actions</strong> (<strong>⋯</strong>) and choose <strong>Delete files…</strong>. It's also on the <strong>Files &amp; Details</strong> tab. For a book with no files it reads <strong>Delete record…</strong>.</p></li>
+  <li><p>The dialog lists each of the book's files on disk, with its format, size and path, and any <strong>physical copies</strong>. Tick what to delete, or use <strong>Select all</strong>.</p></li>
+  <li><p>Click the delete button, which counts what you ticked. Omnibus shows what will happen before anything does.</p></li>
+  <li><p>Read the confirmation and click the button to go ahead. It reads <strong>Delete book</strong> when everything is going, and <strong>Delete record</strong> for a book with no files.</p></li>
+</ol>
+
+<h3 id="what-gets-deleted">What gets deleted</h3>
+<dl>
+  <div>
+    <dt>Some of the files</dt>
+    <dd>Each ticked file is deleted from disk, along with a cover image saved beside it and any folder left empty. The book stays in the library with what's left; deleting the EPUB of an ebook-and-audiobook book leaves the audiobook.</dd>
+  </div>
+  <div>
+    <dt>Physical copies</dt>
+    <dd>A copy has no file, so deleting one only removes the record of it.</dd>
+  </div>
+  <div>
+    <dt>Everything</dt>
+    <dd>When every file and copy is ticked, the book itself goes too, from the library, search and its author and series pages. So does every reader's data for it, and the confirmation counts it first, for example <strong>Also deleted: 3 highlights, 1 review.</strong> That covers highlights, journal entries, bookmarks, reading and listening sessions, reviews and shelf places.</dd>
+  </div>
+</dl>
+<aside class="callout warn"><p>Deleting a file needs a writable library folder. On a read-only mount the file stays on disk, so the next scan finds it and adds it to the library again.</p></aside>
+
+<h3 id="deleting-outside-omnibus">Removing a file yourself</h3>
+<p>If you delete or move a file out of the library folder yourself, Omnibus doesn't throw the book away. It keeps the entry, without that file, along with everyone's progress, highlights and reviews, and reattaches the file if it comes back. To clear an entry that's left with no files, use <strong>Delete record…</strong>.</p>
+
+<h3 id="without-admin">Without an admin account</h3>
+<ul>
+  <li>You can remove a physical copy you checked in, and a reader with <strong>Edit metadata</strong> can remove a paper-only book when its last copy goes. See <a href="physical-books.html#notes-and-removing">Physical books</a>.</li>
+  <li>Removing a book from your wishlist removes a wished-for book nobody else holds. See <a href="wishlists.html#removing">Wishlists</a>.</li>
+</ul>
+
+<h2 id="cleanup">Library cleanup</h2>
+<p>Duplicates also turn up one level up: the same author under two spellings, a series named two ways, two tags that mean the same thing. Admins review those under <strong>Administration › Cleanup</strong>, which suggests merges for authors, series and tags, and tidier forms of book titles, one card at a time. It doesn't merge books; do that from the book page as above. See <a href="admin-cleanup.html">Library cleanup</a>.</p>
+
+<h2 id="on-phones">On iPhone and Android</h2>
+<ul>
+  <li><strong>iPhone:</strong> the book page's More menu has <strong>Merge with…</strong> for editors and admins, and the delete option for admins, with the same choices and the same undo message after a merge. See <a href="ios.html">iPhone and iPad app</a>.</li>
+  <li><strong>Android:</strong> the book page's More menu has merge and delete for admins, while you're online. See <a href="android.html">Android app</a>.</li>
+</ul>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Integrations in Omnibus.">
+<meta name="description" content="Connect Omnibus to the services it can use: a mail server for Send to Kindle, Hardcover and Google Books keys, Calibre conversion, book requests and the hosted MCP endpoint.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,120 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Administration</p>
+<p class="crumbs"><a href="./">Docs</a> › Administration</p>
 <!-- /docs:crumbs -->
 <h1>Integrations</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Integrations is where an admin connects Omnibus to the outside services it can use: a mail server for Send to Kindle, two book-data services, Calibre for converting formats, book requests, and the endpoint AI assistants connect to. Every one is optional. Omnibus works without any of them.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li></ul>
+
+<h2 id="opening">Opening Integrations</h2>
+<p>You need an admin account. Open <strong>Administration</strong> from your user menu, then <strong>Integrations</strong> under <strong>Server</strong>. The page holds one card per service, in this order:</p>
+<ul>
+  <li><a href="#email">Email delivery (SMTP)</a></li>
+  <li><a href="#hardcover">Hardcover suggestions</a></li>
+  <li><a href="#google-books">Google Books lookup</a></li>
+  <li><a href="#book-requests">Book requests</a>, only while book requests are turned on</li>
+  <li><a href="#calibre">Calibre format conversion</a></li>
+  <li><a href="#mcp">Hosted MCP endpoint</a></li>
+</ul>
+<p>Every setting here is server-wide: it applies to everyone in the household, not only to you. Each card shows its state beside a dot, such as <strong>Configured · settings</strong> or <strong>Not connected</strong>. The middle word says where the value in use came from: <code>settings</code> when it's saved in Omnibus, <code>env</code> when it's read from an environment variable on the server. <a href="#environment">Set in the app or the environment</a> explains which wins.</p>
+<p>These cards are on the web only. On iPhone, <strong>You › Server settings</strong> holds the library paths, notifications and maintenance, but not integrations.</p>
+
+<h2 id="email">Email delivery (SMTP)</h2>
+<p>The mail server Omnibus sends email through. Today the only thing that sends email is <a href="kindle.html">Send to Kindle</a>, which mails a book to a reader's Kindle address. Until a mail server is set up, Send to Kindle can't deliver.</p>
+<dl>
+  <div><dt><strong>SMTP host</strong></dt><dd>Your provider's outgoing mail server, such as <code>smtp.example.com</code>.</dd></div>
+  <div><dt><strong>Port</strong></dt><dd>A number from 1 to 65535. Starts at 587.</dd></div>
+  <div><dt><strong>Security</strong></dt><dd><strong>STARTTLS (587)</strong> upgrades a plain connection to an encrypted one, which is what port 587 expects. <strong>TLS (465)</strong> is encrypted from the first byte, for port 465.</dd></div>
+  <div><dt><strong>Username</strong> and <strong>Password</strong></dt><dd>The login for the mail server. Leave both blank for a relay that needs no login. Many providers want an app password here rather than your account password. Once a password is saved the field shows <strong>•••• (unchanged)</strong>; leave it blank to keep the saved one.</dd></div>
+  <div><dt><strong>From address</strong></dt><dd>The address books are sent from. Readers add it to the approved senders on their Amazon account, as <a href="kindle.html">Send to Kindle</a> describes.</dd></div>
+</dl>
+<ol class="steps">
+  <li><p>Fill in the fields and choose <strong>Save SMTP settings</strong>. The status changes to <strong>Configured · settings</strong>.</p></li>
+  <li><p>Make sure your own account has a Kindle address, under <strong>Settings › Devices</strong>. The test email goes there.</p></li>
+  <li><p>Choose <strong>Send test email</strong>. Omnibus sends a short message with no book attached and waits for the mail server to accept it. You see <strong>Test email sent to your Kindle address.</strong>, or a message asking you to check the settings and your Kindle address.</p></li>
+</ol>
+<p>To remove the mail server, choose <strong>Clear…</strong> and confirm with <strong>Clear SMTP settings</strong>. The host, login and stored password are removed, and Send to Kindle stops working until a mail server is set up again.</p>
+
+<h2 id="hardcover">Hardcover suggestions</h2>
+<p><a href="https://hardcover.app">Hardcover</a> is a book-tracking service with a public API. With a Hardcover key, Omnibus can:</p>
+<ul>
+  <li>show <strong>Readers also enjoyed</strong> suggestions on <a href="book-pages.html">book pages</a>;</li>
+  <li>ask Hardcover first when someone fetches a book's summary;</li>
+  <li>try Hardcover last when an ISBN lookup finds nothing at Open Library or Google Books, and include it in title searches for metadata. It's the one source that knows a book's series.</li>
+</ul>
+<ol class="steps">
+  <li><p>Sign in at hardcover.app and copy the API token from your account settings.</p></li>
+  <li><p>Paste it into <strong>Hardcover API key</strong> and choose <strong>Save Hardcover key</strong>. The status changes to <strong>Connected</strong>, with the start and end of the key so you can tell which one is saved.</p></li>
+</ol>
+<p>The key is never shown again in full. To remove it, choose <strong>Clear…</strong>, then <strong>Remove Hardcover key</strong>. Suggestions stop until a new key is saved, and you'll need the original token to put it back.</p>
+
+<h2 id="google-books">Google Books lookup</h2>
+<p>Omnibus looks books up by ISBN when you <a href="physical-books.html">check in a physical book</a>, and by title when you search for metadata. Google Books answers without a key, but on a daily quota shared by everyone who calls it anonymously, which a home server runs through almost at once. A key of your own keeps lookups working. With a key, Omnibus asks Google Books first and Open Library second; without one, the other way round.</p>
+<ol class="steps">
+  <li><p>At <a href="https://console.cloud.google.com">console.cloud.google.com</a>, create a project, then go to <strong>APIs &amp; Services › Library</strong> and enable the <strong>Books API</strong>. It's free and needs no billing account.</p></li>
+  <li><p>Under <strong>Credentials</strong>, choose <strong>Create credentials › API key</strong>. Restrict the key to the Books API and leave the application restrictions unset: Omnibus calls Google from the server, not from a browser.</p></li>
+  <li><p>Paste the key into <strong>Google Books API key</strong> and choose <strong>Save Google Books key</strong>.</p></li>
+</ol>
+<p>To remove it, choose <strong>Clear…</strong>, then <strong>Remove Google Books key</strong>. Lookups go back to the shared quota.</p>
+
+<h2 id="calibre">Calibre format conversion</h2>
+<p>Omnibus can convert ebooks with <code>ebook-convert</code>, the command-line converter that comes with <a href="https://calibre-ebook.com">Calibre</a>. Today <a href="book-requests.html">book requests</a> use it: while it runs, a request search also offers AZW3 and MOBI versions and turns the one you pick into an EPUB before filing it. Without Calibre those versions aren't offered, and everything else works as usual.</p>
+<p>The card shows whether Omnibus found a working <code>ebook-convert</code>: <strong>Detected</strong> with where it came from and its path, or <strong>Not detected</strong>. Omnibus looks for it in this order: a path saved on this card, then the <code>OMNIBUS_EBOOK_CONVERT_PATH</code> environment variable, then <code>ebook-convert</code> on the server's <code>PATH</code>.</p>
+<h3 id="calibre-docker">Adding Calibre to the Docker image</h3>
+<p>The image leaves Calibre out because it would more than double the image's size, but it carries the system libraries Calibre's own Linux build needs.</p>
+<ol class="steps">
+  <li><p>Download Calibre's self-contained Linux tarball for your machine from <a href="https://calibre-ebook.com/download_linux">calibre-ebook.com</a>: <code>calibre-&lt;version&gt;-x86_64.txz</code> on most PCs and servers, <code>calibre-&lt;version&gt;-arm64.txz</code> on a Raspberry Pi or other arm64 machine.</p></li>
+  <li>
+    <p>Extract it into a folder next to your compose file:</p>
+<pre><code>mkdir -p calibre
+tar -xJf calibre-*-x86_64.txz -C calibre</code></pre>
+  </li>
+  <li>
+    <p>Mount that folder read-only and point Omnibus at it:</p>
+<pre><code>    volumes:
+      - ./calibre:/opt/calibre:ro
+    environment:
+      OMNIBUS_EBOOK_CONVERT_PATH: "/opt/calibre/ebook-convert"</code></pre>
+  </li>
+  <li><p>Run <code>docker compose up -d</code>. The card should now read <strong>Detected</strong>, with the path <code>/opt/calibre/ebook-convert</code>.</p></li>
+</ol>
+<p>Outside Docker, install Calibre the usual way for your system. A standard install puts <code>ebook-convert</code> on the <code>PATH</code>, and Omnibus finds it on its own.</p>
+<h3 id="calibre-path">Setting the path in the app</h3>
+<p>Instead of the environment variable, type the path into <strong>ebook-convert path</strong> and choose <strong>Save ebook-convert path</strong>. If nothing runs at that path, the path is still saved and the card says <strong>Path saved, but ebook-convert is not runnable there.</strong> Choose <strong>Use auto-detection</strong> to remove a saved path and go back to the environment variable or the <code>PATH</code>.</p>
+
+<h2 id="book-requests">Book requests</h2>
+<p>Book requests let readers ask for a digital copy of a book: Omnibus searches Prowlarr for versions, sends the chosen one to your download client, and files the finished download into the library. The feature is off unless the server starts with <code>OMNIBUS_BOOK_REQUESTS: "1"</code>, and this card only appears while it's on.</p>
+<p>The card holds the <strong>Prowlarr address</strong> and <strong>Prowlarr API key</strong>, the <strong>Download client</strong> (qBittorrent, Transmission, SABnzbd or NZBGet) with its address and login, an optional category, and the completed-downloads folder as the download client sees it and as Omnibus sees it. Save with <strong>Save request settings</strong>, then use <strong>Test Prowlarr</strong> and the test button for your download client; they check what is saved, so save first. <a href="book-requests.html">Book requests</a> walks through the setup and the folder mapping.</p>
+
+<h2 id="mcp">Hosted MCP endpoint</h2>
+<p>Omnibus has a built-in MCP server, so an AI assistant you use can search and look after the library on your behalf. The switch on this card turns it on or off for the whole server. It's off by default, and while it's off, <code>/mcp</code> answers 404.</p>
+<ol class="steps">
+  <li><p>Turn on the <strong>Hosted MCP endpoint</strong> switch. It reads <strong>enabled</strong> and the change applies straight away, with no restart.</p></li>
+  <li><p>Choose <strong>Copy URL</strong> to copy the endpoint's address, which is the address you have Omnibus open at followed by <code>/mcp</code>.</p></li>
+  <li><p>Each person who wants to connect an assistant creates an API token under <strong>Settings › Sign-in &amp; security</strong> (see <a href="sessions-and-tokens.html">Sessions and API tokens</a>). The assistant acts as that person, with their permissions.</p></li>
+</ol>
+<p><a href="mcp.html">MCP server</a> covers connecting an assistant and what it can do. Turning the switch off stops every assistant at once; their tokens keep working everywhere else.</p>
+
+<h2 id="environment">Set in the app or the environment</h2>
+<p>Most of these settings can also be given to the server as environment variables, which is handy when you set up a new server from a compose file. Where both exist, the value saved in the app wins:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Card</th><th>Environment variables</th></tr></thead>
+  <tbody>
+    <tr><td>Email delivery (SMTP)</td><td><code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_SECURITY</code>, <code>SMTP_USERNAME</code>, <code>SMTP_PASSWORD</code>, <code>SMTP_FROM_EMAIL</code></td></tr>
+    <tr><td>Hardcover suggestions</td><td><code>HARDCOVER_API_KEY</code></td></tr>
+    <tr><td>Google Books lookup</td><td><code>GOOGLE_BOOKS_API_KEY</code></td></tr>
+    <tr><td>Calibre format conversion</td><td><code>OMNIBUS_EBOOK_CONVERT_PATH</code></td></tr>
+    <tr><td>Book requests</td><td><code>OMNIBUS_PROWLARR_API_KEY</code> for the Prowlarr key only</td></tr>
+    <tr><td>Hosted MCP endpoint</td><td>None. Only the switch turns it on.</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li><strong>When nothing is saved</strong>, Omnibus copies the variable's value into its settings as it starts. From then on the card shows it as saved, and changes you make in the app stick.</li>
+  <li><strong>Clearing a value</strong> in the app falls back to the variable while it's set, and the next start copies it in again. To get rid of a value that came from a variable, remove the variable, run <code>docker compose up -d</code>, then clear it on the card.</li>
+  <li><strong>The Prowlarr key is the exception</strong>: it is never copied in. Omnibus uses <code>OMNIBUS_PROWLARR_API_KEY</code> only while no key is saved on the card, so removing the variable removes the key.</li>
+</ul>
+<p>The <a href="configuration.html">Configuration reference</a> lists every variable with its default.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

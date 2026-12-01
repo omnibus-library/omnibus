@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Add your household in Omnibus.">
+<meta name="description" content="Give everyone in the house their own Omnibus account: how accounts are made, what each permission allows, and what stays private or is shared.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html" aria-current="page">Add your household</a></li>
@@ -112,10 +112,81 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Getting started</p>
+<p class="crumbs"><a href="./">Docs</a> › Getting started</p>
 <!-- /docs:crumbs -->
 <h1>Add your household</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Everyone in the house can have their own account on the same library. Each person keeps their own place in every book, their own shelves, highlights and goals, and chooses what the rest of the household sees.</p>
+
+<h2 id="making-accounts">Making accounts</h2>
+<p>A new server closes registration as soon as the first account exists. After that, an admin either creates each account or opens registration for a while.</p>
+
+<h3 id="create-an-account">Create an account for someone</h3>
+<ol class="steps">
+  <li><p>Open the menu under your avatar, choose <strong>Administration</strong>, then <strong>People</strong>.</p></li>
+  <li><p>In the <strong>Accounts</strong> card, choose <strong>New user</strong>.</p></li>
+  <li><p>Enter a <strong>Username</strong> and a <strong>Password</strong>. The password needs at least 10 characters and can't be one of the most common passwords.</p></li>
+  <li><p>Under <strong>Permissions</strong>, tick what they may do. <strong>Download</strong> starts ticked; the rest start off. See <a href="#permissions">Roles and permissions</a>.</p></li>
+  <li><p>Choose <strong>Create user</strong>. Give them the username, the password and your server's address. They can change the password later under <strong>Settings › Sign-in &amp; security</strong>.</p></li>
+</ol>
+
+<h3 id="open-registration">Let people sign up themselves</h3>
+<ol class="steps">
+  <li><p>In <strong>Administration › People</strong>, turn on <strong>Allow new users to register</strong> in the <strong>Self-registration</strong> card. The line under it changes to "Anyone who can reach this server can create an account."</p></li>
+  <li><p>Each person opens your server's address and chooses <strong>Create an account</strong> under the sign-in form. They can also choose <strong>Register</strong> on the iPhone app's sign-in screen.</p></li>
+  <li><p>Turn the switch off again once everyone has joined. Accounts that already exist aren't affected.</p></li>
+</ol>
+<p>An account made this way can read, listen and download. It can't upload or edit books until an admin grants it. While registration is closed, the sign-up page says <strong>Registration is closed</strong> and asks the visitor to ask an administrator for an account.</p>
+<aside class="callout warn">
+  <p>Open registration lets anyone who can reach your server create an account. If Omnibus is reachable from the internet, keep it open only while you need it.</p>
+</aside>
+
+<h2 id="permissions">Roles and permissions</h2>
+<p>Every account can browse the whole library, read, listen, keep shelves, highlight, rate and review, write in a book's journal, and track stats. Permissions add the rest. An admin changes them with <strong>Edit</strong> on the person's row in <strong>Administration › People</strong>.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Permission</th><th>What it allows</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Administrator</strong></td><td>Everything below, plus <strong>Administration</strong>: library folders, metadata providers, integrations, people, server health and logs. Ticking it ticks the other permissions too.</td></tr>
+    <tr><td><strong>Upload books</strong></td><td>Add book files with <strong>Add › Upload book files</strong>.</td></tr>
+    <tr><td><strong>Edit metadata</strong></td><td>Change a book's details and cover, and merge duplicate books. Everyone sees these changes.</td></tr>
+    <tr><td><strong>Download</strong></td><td>Save book files to keep, including <strong>Send to Kobo</strong> over USB, set up a KOReader, and get books from an OPDS reading app. Reading and listening in Omnibus work without it.</td></tr>
+    <tr><td><strong>Ask for books</strong></td><td>Start a <a href="book-requests.html">book request</a>. Only shown when book requests are turned on.</td></tr>
+    <tr><td><strong>Pick versions</strong></td><td>Choose, retry or cancel any reader's request. Only shown when book requests are turned on.</td></tr>
+  </tbody>
+</table></div>
+<p>The full detail, including resetting passwords, unlocking, signing out devices and deleting accounts, is in <a href="admin-people.html">People and permissions</a>.</p>
+
+<h2 id="set-up-each-account">Setting up each account</h2>
+<p>Once someone has signed in, a few things in <strong>Settings</strong> are worth doing first:</p>
+<ul>
+  <li><strong>Profile</strong>: a display name and a picture. The household sees your display name beside anything you share, or your username if you haven't set one.</li>
+  <li><strong>Devices</strong>: a Kindle address for Send to Kindle, and any Kobo or KOReader you read on. See <a href="apps-and-devices.html">Apps and devices</a>.</li>
+  <li><strong>Goals</strong>: books a year, or pages and minutes a day. See <a href="stats-and-goals.html">Stats and goals</a>.</li>
+  <li><strong>Sign-in &amp; security</strong>: change the password an admin gave you.</li>
+</ul>
+<p><a href="settings.html">Settings</a> covers every section.</p>
+
+<h2 id="private-and-shared">What's private and what's shared</h2>
+<p>Each account starts private, apart from a few things meant for the household. Here's who sees what:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>What</th><th>Who sees it</th></tr></thead>
+  <tbody>
+    <tr><td>Your place in each book</td><td>Only you.</td></tr>
+    <tr><td>Highlights, notes and bookmarks</td><td>Only you.</td></tr>
+    <tr><td>Shelves</td><td>Only you, unless you set a shelf to <strong>Public</strong>. Then everyone can browse it. See <a href="shelves.html">Shelves and smart shelves</a>.</td></tr>
+    <tr><td>Your wishlist</td><td>Everyone, so the household can find or request a book for you. See <a href="wishlists.html">Wishlists</a>.</td></tr>
+    <tr><td>Ratings and reviews</td><td>Everyone, on the book's page. Once two readers have rated a book, its page shows the household average. <strong>Private notes</strong> on a review stay yours.</td></tr>
+    <tr><td>Journal entries</td><td>A draft is yours. A published entry joins the book's journal, which everyone reading it sees. See <a href="journal-and-reviews.html">Journal, ratings and reviews</a>.</td></tr>
+    <tr><td>Stats, streaks and goals</td><td>Shared with the household unless you turn sharing off.</td></tr>
+    <tr><td>Time spent in a book</td><td>Shown under <strong>Household</strong> on that book's page, for readers who share their stats.</td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="sharing-stats">Sharing your stats</h3>
+<p>Sharing is on for a new account. To turn it off, open <strong>Settings › Preferences</strong> and switch off <strong>Share stats with household</strong> under <strong>Privacy</strong>, or switch off <strong>Visible to your household</strong> on the Stats page. With it off, other readers can't open your stats, and you no longer appear in the <strong>Household</strong> section of a book's page.</p>
+<p>To look at someone else's stats, open <strong>Stats</strong> and choose them from the <strong>Stats for</strong> menu at the top. Only readers who share appear there. See <a href="stats-and-goals.html">Stats and goals</a>.</p>
+
+<h3 id="what-admins-can-see">What an admin can see</h3>
+<p>Private means private from the other readers. An administrator looks after the whole server, so they can see every shelf, including private ones, and can sign in as any account for up to an hour to help with a problem. The sign-up page says so before an account is created: "the server admin can see my reading list, ratings, journals on shared shelves, and audiobook play position."</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

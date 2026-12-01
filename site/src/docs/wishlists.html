@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Wishlists in Omnibus.">
+<meta name="description" content="Keep a list of print books you&#x27;d like, visible to the whole household: adding by search, scan or book page, finding a copy, and what happens when it arrives.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,78 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Your library</p>
+<p class="crumbs"><a href="./">Docs</a> › Your library</p>
 <!-- /docs:crumbs -->
 <h1>Wishlists</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">A wishlist is where you keep the print books you'd like but don't own yet: one you spotted in a shop, or one a friend recommended. Everyone in the household can see it, which makes it a handy gift list too.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone</li><li>Android</li></ul>
+
+<h2 id="what-it-is">What a wishlist is for</h2>
+<ul>
+  <li><strong>Each reader has their own.</strong> Your wishlist is yours alone to change; everyone else can read it.</li>
+  <li><strong>A wish is for a print copy.</strong> It stays on your list until someone checks in a physical copy of the book (see <a href="physical-books.html">Physical books</a>), however long that takes.</li>
+  <li><strong>The book doesn't have to be in the library.</strong> When you wish for a book Omnibus doesn't have, it adds a record for it with no files, taken from the book catalogues, so the wish has something to point at.</li>
+  <li><strong>It's also a shelf.</strong> Every reader's wishlist appears on the Shelves page as a shelf named after them, such as <em>Alex's Wishlist</em>. It fills itself from the list, so you can't add or remove books on it by hand. See <a href="shelves.html">Shelves and smart shelves</a>.</li>
+</ul>
+
+<h2 id="adding">Adding a book</h2>
+<h3 id="from-search">By searching</h3>
+<ol class="steps">
+  <li><p>Click <strong>Add</strong> in the top bar and choose <strong>Add to your wishlist</strong>. The Wishlists page opens with its search ready. (From the Wishlists page itself, click <strong>Add to wishlist</strong>.)</p></li>
+  <li><p>Type a title, an author or an ISBN. Results come from your library and from the book catalogues. A book the library already holds says so: <strong>in the library</strong>, <strong>print copy in the library</strong>, or <strong>on a wishlist</strong>.</p></li>
+  <li><p>Click <strong>Add</strong> beside the book. A message confirms it, with <strong>Undo</strong> if you picked the wrong one. If the book was already on your list, the message says so instead.</p></li>
+</ol>
+
+<h3 id="from-a-book-page">From a book's page</h3>
+<p>Open the book, choose the <strong>Files &amp; Details</strong> tab, and under <strong>Physical copies</strong> find the <strong>Print wishlist</strong> row. Click <strong>Add to physical wishlist</strong>. The row only appears while nobody in the household has a print copy.</p>
+
+<h3 id="from-check-in">While checking in a copy</h3>
+<p>When <strong>Add a copy you own</strong> finds a book the library doesn't have, one of its choices is <strong>Add to my wishlist</strong>. That's the quickest way to wish for a book you've just scanned in a shop. See <a href="physical-books.html#how-lookup-works">How a lookup works</a>.</p>
+
+<h3 id="on-phones">On iPhone and Android</h3>
+<ul>
+  <li><strong>iPhone:</strong> scan the barcode (<a href="physical-books.html#scanning">Scanning a barcode</a>) and choose to add the book to your wishlist, or open Wishlists from the You tab and search by title, author or ISBN. See <a href="ios.html">iPhone and iPad app</a>.</li>
+  <li><strong>Android:</strong> open <strong>Add books</strong> and choose <strong>Add to your wishlist</strong>, or scan a barcode. See <a href="android.html">Android app</a>.</li>
+</ul>
+<p>Adding a book needs a connection, since Omnibus looks it up first.</p>
+
+<h2 id="viewing">Viewing wishlists</h2>
+<p>Open the menu under your avatar and choose <strong>Wishlists</strong>. It opens on <strong>Your Wishlist</strong>.</p>
+<ul>
+  <li>Beside the list, <strong>Everyone</strong> and each reader are listed with how many books they want. Choose one to see their list. On a narrow screen, tap the page heading to switch.</li>
+  <li><strong>Everyone's Wishlists</strong> shows each wanted book once, with who wants it.</li>
+  <li>Each row shows the book, what the library already holds of it under <strong>In the library</strong> (for example an EPUB or an M4B, with a count when there's more than one), and when it was added.</li>
+</ul>
+<p>A book on your wishlist also says <strong>On your wishlist</strong> at the top of its page, with when you added it and how.</p>
+
+<h2 id="removing">Removing a book</h2>
+<ul>
+  <li><strong>On the Wishlists page,</strong> point at the row and click <strong>Remove</strong>. On a phone, tap <strong>Get</strong>, then <strong>Remove from wishlist</strong>. A message offers <strong>Undo</strong>.</li>
+  <li><strong>On the book's page,</strong> click <strong>Remove from wishlist</strong>. There's no undo here; add it again if you change your mind.</li>
+</ul>
+<p>You can only remove books from your own list. If nothing else holds the book, meaning no file, no print copy and nobody else's wish, the book's record goes with your entry, and so does the chance to undo.</p>
+
+<h2 id="finding-a-copy">Finding a copy</h2>
+<dl>
+  <div>
+    <dt><strong>Find a copy</strong></dt>
+    <dd>Opens an Amazon search for the book in a new tab, by its ISBN when it has one, otherwise by title and author.</dd>
+  </div>
+  <div>
+    <dt><strong>Request</strong></dt>
+    <dd>When the admin has turned on <a href="book-requests.html">book requests</a> and you have the <strong>Ask for books</strong> permission, <strong>Request</strong> offers <strong>Request ebook</strong> or <strong>Request audiobook</strong> for any format the library doesn't have yet, and opens the request.</dd>
+  </div>
+</dl>
+
+<h2 id="when-you-get-it">When the book arrives</h2>
+<ul>
+  <li><strong>A print copy:</strong> check it in with <strong>Add a copy you own</strong>. On a wished-for book's page that button has the ISBN filled in. Checking it in takes the book off your wishlist, and off everyone else's.</li>
+  <li><strong>The ebook or audiobook:</strong> the wish stays, since it's for print. The <strong>In the library</strong> column shows the new format, and the book reads like any other.</li>
+  <li><strong>A request:</strong> removing a book from your wishlist doesn't cancel a request for it, and a finished request doesn't clear the wish.</li>
+</ul>
+
+<h2 id="who-sees-what">Who sees your wishlist</h2>
+<p>Everyone with an account on your server can see every reader's wishlist, whether or not you share your reading stats. Only you can add to yours or remove from it.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

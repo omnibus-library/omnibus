@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Notifications in Omnibus.">
+<meta name="description" content="Send a push notification through ntfy when something in Omnibus needs a person, and set the public address those notifications link to.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,83 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Administration</p>
+<p class="crumbs"><a href="./">Docs</a> › Administration</p>
 <!-- /docs:crumbs -->
 <h1>Notifications</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Omnibus can tell your household when something needs a person, by posting to a topic on an <a href="https://ntfy.sh">ntfy</a> server. Anyone subscribed to that topic in the ntfy app gets a push notification on their phone or computer, with a link back into Omnibus.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone</li></ul>
+
+<h2 id="where">Where to find it</h2>
+<ul>
+  <li><strong>On the web:</strong> <strong>Administration › Notifications</strong>.</li>
+  <li><strong>On iPhone:</strong> <strong>You › Server settings</strong>, then <strong>Connections and public URL</strong> under <strong>Notifications</strong>.</li>
+</ul>
+<p>Only an admin can change these settings, and they apply to the whole server. There's no per-reader setting in Omnibus: a connection posts to one ntfy topic, and each person decides for themselves whether to subscribe to it in their ntfy app. The page needs a connection to the server; on iPhone the controls are greyed out while you're offline.</p>
+<p>Right now there's one thing Omnibus notifies about: a <a href="book-requests.html">book request</a> waiting for someone to pick a version. So notifications are mostly useful once book requests are turned on. <a href="#events">What sends a notification</a> has the details.</p>
+
+<h2 id="public-url">Public server URL</h2>
+<p>The address your household reaches Omnibus at, such as <code>https://books.example.com</code>. Omnibus uses it only for links it sends outside the app: tapping a notification opens the request at this address. Without it, notifications still arrive, just without a link.</p>
+<ol class="steps">
+  <li><p>Type the address into <strong>Public server URL</strong> (on iPhone, <strong>Public URL</strong>).</p></li>
+  <li><p>Choose <strong>Save public URL</strong> (on iPhone, <strong>Save</strong>). The status reads <strong>Saved here</strong>.</p></li>
+</ol>
+<p>The address must start with <code>http://</code> or <code>https://</code> and can't contain a username, password, query or <code>#</code> fragment. A path is kept, and a trailing slash is dropped. If Omnibus refuses an address, the reason appears under the field.</p>
+<p>To remove it, choose <strong>Clear saved URL</strong> (on iPhone, <strong>Clear</strong>). If the server has <code>OMNIBUS_PUBLIC_URL</code> set, that address takes over and the status reads <strong>Set by the server's environment (OMNIBUS_PUBLIC_URL)</strong>; otherwise it reads <strong>Not set</strong>.</p>
+<aside class="callout note">
+  <p>This isn't the same as <code>OMNIBUS_PUBLIC_ORIGIN</code>, the list of addresses Omnibus accepts sign-ins from (see <a href="install.html#what-to-edit">Install with Docker</a>). Setting one doesn't set the other.</p>
+</aside>
+
+<h2 id="ntfy">Before you start: ntfy</h2>
+<p>ntfy is a free, open-source service for sending push notifications. You can use the public server at <code>https://ntfy.sh</code> or <a href="https://docs.ntfy.sh/install/">run your own</a>. Each person who wants the notifications installs the ntfy app (Android, iPhone, or the web app) and subscribes to the topic you choose.</p>
+<p>On the public server, anyone who knows a topic's name can read it, so pick a name that's hard to guess, or turn off <strong>Include book and requester details</strong> on the connection. On your own ntfy server you can lock the topic down and give Omnibus an access token or a username and password.</p>
+
+<h2 id="add">Add a connection</h2>
+<ol class="steps">
+  <li><p>Choose <strong>Add connection</strong>. On iPhone, tap <strong>+</strong>, or <strong>Add a connection</strong> when there are none yet. The <strong>New ntfy connection</strong> form opens.</p></li>
+  <li><p>Fill in the fields below.</p></li>
+  <li><p>Choose <strong>Send test</strong> (on iPhone, <strong>Send a test</strong>) to check it before you save. See <a href="#test">Test a connection</a>.</p></li>
+  <li><p>Choose <strong>Save connection</strong> (on iPhone, <strong>Save</strong>). A new connection starts switched on.</p></li>
+</ol>
+<dl>
+  <div><dt><strong>Name</strong></dt><dd>What the connection is called in the list, such as "Phone" or "Family". Up to 100 characters.</dd></div>
+  <div><dt><strong>Server URL</strong></dt><dd>The ntfy server's address, such as <code>https://ntfy.sh</code>. A server under a path works too.</dd></div>
+  <div><dt><strong>Topic</strong></dt><dd>1 to 64 letters, digits, hyphens or underscores. Subscribe to this topic in the ntfy app to get the notifications.</dd></div>
+  <div><dt><strong>Sign-in</strong></dt><dd><strong>None</strong> for an open topic, <strong>Access token</strong> for an ntfy token, or <strong>Username and password</strong>. Once saved, a token or password is never shown again; leave the field blank when editing to keep it.</dd></div>
+  <div><dt><strong>Priority</strong></dt><dd>ntfy's five levels, from <strong>Min (1)</strong> to <strong>Urgent (5)</strong>. <strong>Default (3)</strong> is chosen to start with. The ntfy app decides how each level sounds and shows.</dd></div>
+  <div><dt><strong>Tags (optional)</strong></dt><dd>Separate tags with commas. A tag that names an emoji, such as <code>books</code>, shows as that emoji.</dd></div>
+  <div><dt><strong>Include book and requester details</strong></dt><dd>On to start with. Turned off, the message leaves out the book's title and who asked, for a topic other people can read.</dd></div>
+  <div><dt><strong>Send a notification when</strong></dt><dd>The events this connection is told about. <strong>A request needs a version picked</strong> is the only one, ticked for a new connection, and it's offered only while book requests are on.</dd></div>
+</dl>
+
+<h2 id="events">What sends a notification</h2>
+<p><strong>A request needs a version picked.</strong> When a reader asks for a book, Omnibus searches for versions. If the reader who asked isn't allowed to choose a version themselves, the request stops at <strong>Choose a version</strong> and waits for someone who is. That's when the notification goes out. It reads:</p>
+<pre><code>A request needs a version picked
+Ada asked for the ebook of “Dune” by Frank Herbert. 4 versions to choose from.</code></pre>
+<p>With <strong>Include book and requester details</strong> off, the second line is "A book request is waiting for someone to pick a version." instead. Tapping the notification opens the request in Omnibus at the <a href="#public-url">public server URL</a>, where you sign in as usual.</p>
+<p>If the version is picked, or the request is cancelled or deleted, before the notification has gone out, Omnibus drops it rather than send news that's no longer true. While book requests are turned off, a connection keeps the event ticked but nothing sends it.</p>
+
+<h2 id="test">Test a connection</h2>
+<p>There are two ways to send a test:</p>
+<ul>
+  <li><strong>Send test</strong> in the form (on iPhone, <strong>Send a test</strong>) sends the settings as they stand, without saving them. While editing, it uses the saved token or password if you left that field blank.</li>
+  <li>On the web, <strong>Test</strong> on a connection in the list sends to the saved connection as it is.</li>
+</ul>
+<p>The test arrives titled "Test notification from Omnibus", saying "This is a test. Notifications from Omnibus will arrive here." It links to the public server URL when one is set. Omnibus shows <strong>Test notification sent.</strong> once ntfy accepts it, or <strong>Test failed:</strong> with the reason, such as a wrong address or a refused token.</p>
+
+<h2 id="manage">Turn off, edit or delete a connection</h2>
+<p>Each connection in the list shows its name, where it posts (such as <code>ntfy.sh/omnibus-requests</code>), an <strong>On</strong>/<strong>Off</strong> switch, and how its last notification went: <strong>No deliveries yet</strong>, <strong>Delivered</strong> with how long ago, or <strong>Failed</strong> with the reason underneath.</p>
+<dl>
+  <div><dt>Turn it off</dt><dd>Flip its switch to <strong>Off</strong>. It sends nothing, and anything still waiting to go to it, retries included, is dropped. Turned back on, it sends only what happens from then on.</dd></div>
+  <div><dt>Edit it</dt><dd>Choose <strong>Edit</strong> (on iPhone, tap the connection, or touch and hold it and choose <strong>Edit</strong>), change the fields and save. Leave the token or password blank to keep the saved one. If you change the server URL, or the username, you have to type the token or password again, so a saved secret never goes to a new address.</dd></div>
+  <div><dt>Delete it</dt><dd>Choose <strong>Delete</strong> (on iPhone, touch and hold the connection and choose <strong>Delete</strong>), then <strong>Delete connection</strong>. Omnibus stops sending to it and drops anything still waiting. Nothing changes on the ntfy server, and anyone subscribed simply stops hearing from Omnibus.</dd></div>
+</dl>
+
+<h2 id="delivery">Delivery and retries</h2>
+<p>Notifications are queued and sent in the background, so a slow ntfy server never holds anything up, and a queued notification survives a restart. If ntfy can't be reached or answers with an error worth retrying, Omnibus tries again after 30 seconds, then waits twice as long each time, up to an hour between tries, or longer if ntfy asks it to wait. After about five hours (twelve tries) it gives up and the connection shows <strong>Failed</strong>. An error that retrying won't fix, such as a refused password, fails at once.</p>
+<p>Rarely, a notification can arrive twice: if the server stops just after ntfy accepted it, Omnibus sends it again when it starts. The record of each connection's deliveries is kept for 30 days.</p>
+
+<h2 id="environment">Setting the public URL from the environment</h2>
+<p>You can set the public server URL with the <code>OMNIBUS_PUBLIC_URL</code> environment variable instead, for example <code>OMNIBUS_PUBLIC_URL: "https://books.example.com"</code> in your compose file. The first time Omnibus starts with it set and nothing saved, it saves that address, and from then on the app's value wins. An address it can't accept is skipped with a warning in the log. Notification connections themselves can only be set up in the app.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">
