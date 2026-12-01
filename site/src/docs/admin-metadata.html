@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Metadata providers in Omnibus.">
+<meta name="description" content="Where Omnibus gets book details: the source order for each library, the three online providers (Open Library, Google Books, Hardcover) and what each is used for, and how to add their API keys.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,68 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Administration</p>
+<p class="crumbs"><a href="./">Docs</a> › Administration</p>
 <!-- /docs:crumbs -->
 <h1>Metadata providers</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">A book's details come from the file itself, from edits made in Omnibus, and, when someone asks, from three online catalogues. This page covers which of those wins, which catalogues Omnibus can ask and what for, and the keys two of them use.</p>
+
+<aside class="callout note"><p>The source order and the keys need an admin account. They're under <strong>Administration</strong>: <strong>Metadata</strong> in the <strong>Library</strong> group, and <strong>Integrations</strong> in the <strong>Server</strong> group.</p></aside>
+
+<h2 id="source-order">Source order</h2>
+<p>When the file says one thing and an edit in Omnibus says another, the <strong>Source order</strong> card under <strong>Administration › Metadata</strong> decides which one readers see. It has a list for the <strong>Ebook library</strong> and another for the <strong>Audiobook library</strong>, so each can work differently.</p>
+<p>Each list holds five sources. Lower items win: for each field, the last source in the list that has a value for it is used.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Source</th><th>What it is</th><th>Supplies details today</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Folder structure</strong></td><td>Where the file sits in the library.</td><td>No</td></tr>
+    <tr><td><strong>Embedded tags</strong></td><td>The metadata inside the book file: an EPUB's own title and authors, an audiobook's tags.</td><td>Yes</td></tr>
+    <tr><td><strong>OPF sidecar</strong></td><td>A separate <code>.opf</code> file beside the book.</td><td>No</td></tr>
+    <tr><td><strong>Manual edits (overrides)</strong></td><td>Changes made in Omnibus: in the metadata editor, by library cleanup, or as a bulk edit.</td><td>Yes</td></tr>
+    <tr><td><strong>Provider match (Hardcover)</strong></td><td>A match found on Hardcover.</td><td>No</td></tr>
+  </tbody>
+</table></div>
+<p>The default order, top to bottom, is the one above, so edits made in Omnibus win over the file.</p>
+<p>Only <strong>Embedded tags</strong> and <strong>Manual edits (overrides)</strong> supply details today. The other three are in the list so the order is ready for them, but where they sit changes nothing yet. In practice the choice is whether <strong>Manual edits</strong> sits below <strong>Embedded tags</strong> (edits win, the default) or above it (the file wins).</p>
+
+<h3 id="changing-the-order">Changing the order</h3>
+<ol class="steps">
+  <li><p>Use <strong>Up</strong> and <strong>Down</strong> beside a source to move it. Both libraries can be changed before saving.</p></li>
+  <li><p>Choose <strong>Save metadata order</strong>. The card says <strong>Metadata order saved.</strong> when it's done.</p></li>
+</ol>
+<p>The new order applies straight away. Nothing is deleted: putting the file ahead of your edits only hides them, and moving <strong>Manual edits</strong> back down brings them back. A library's order can only be saved once its folder is set under <a href="admin-sources.html">Sources</a>.</p>
+
+<h2 id="providers">The providers</h2>
+<p>Omnibus can ask three online catalogues about a book. The questions go from your server, and an answer never changes a book's details unless someone chooses to apply it.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Provider</th><th>Key</th><th>Used for</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Open Library</strong></td><td>None needed.</td><td>ISBN lookups, title searches, the metadata editor's search, summaries, author pictures, and filling in a series or first-published year another provider left out.</td></tr>
+    <tr><td><strong>Google Books</strong></td><td>Optional, but recommended.</td><td>ISBN lookups, title searches, the metadata editor's search and summaries. Without a key it shares a small anonymous daily allowance with everyone else and soon starts refusing.</td></tr>
+    <tr><td><strong>Hardcover</strong></td><td>Required. Without one, Hardcover is skipped.</td><td><strong>Readers also enjoyed</strong> on book pages, the metadata editor's search, title searches, summaries, and a last try for an ISBN the others don't know. It's the one provider that gives a book's series directly.</td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="where-providers-are-used">Where readers meet them</h3>
+<dl>
+  <div><dt>Editing a book</dt><dd>The metadata editor can search every configured provider and show a matching edition's details beside the current ones, field by field. <strong>Apply</strong> copies the changes you pick into the editor, and nothing is saved until you choose <strong>Done</strong>. The result is an edit in Omnibus, which can later be reverted to the file's own values; the file isn't touched. This needs the <strong>Edit metadata</strong> permission. See <a href="editing-metadata.html">Editing metadata</a>.</dd></div>
+  <div><dt>Checking in a physical book</dt><dd>Scanning or typing an ISBN tries the providers one at a time: Open Library then Google Books, or Google Books first once it has a key, then Hardcover. If none knows the ISBN, a title search asks all of them at once. See <a href="physical-books.html">Physical books</a>.</dd></div>
+  <div><dt>Fetching a summary</dt><dd>A book with a missing or very short description offers to fetch one from a provider. This needs the <strong>Edit metadata</strong> permission. See <a href="book-pages.html">Book pages</a>.</dd></div>
+  <div><dt>Readers also enjoyed</dt><dd>The suggestions on a book page come from Hardcover. Until a Hardcover key is set, that section shows a note about connecting Hardcover instead.</dd></div>
+  <div><dt>Author pictures</dt><dd>Come from Open Library. See <a href="admin-maintenance.html">Maintenance and tasks</a> to look them all up again.</dd></div>
+</dl>
+
+<h2 id="api-keys">API keys</h2>
+<p>Keys are set once for the whole server, under <strong>Administration › Integrations</strong>, in the <strong>Hardcover suggestions</strong> and <strong>Google Books lookup</strong> cards.</p>
+<ol class="steps">
+  <li><p>Paste the key into <strong>Hardcover API key</strong> or <strong>Google Books API key</strong> and save it.</p></li>
+  <li><p>The card then reads <strong>Connected</strong>, with where the key came from and a masked preview of it. Omnibus never shows the whole key again, so keep your own copy.</p></li>
+  <li><p>To remove a key, choose <strong>Clear…</strong> and confirm. Clearing the Hardcover key stops <strong>Readers also enjoyed</strong>; clearing the Google Books key puts ISBN lookups back on the anonymous allowance.</p></li>
+</ol>
+<dl>
+  <div><dt>Getting a Google Books key</dt><dd>It's free and needs no billing account. In the <a href="https://console.cloud.google.com/">Google Cloud console</a>, create a project, enable the <strong>Books API</strong> under <strong>APIs &amp; Services › Library</strong>, then make an API key under <strong>Credentials</strong>. Restrict it to the Books API and leave application restrictions unset, since your server calls Google directly.</dd></div>
+  <div><dt>Getting a Hardcover key</dt><dd>Use the API token from your account on <a href="https://hardcover.app">Hardcover</a>.</dd></div>
+</dl>
+<p>You can also set them with the <code>HARDCOVER_API_KEY</code> and <code>GOOGLE_BOOKS_API_KEY</code> environment variables. Unlike the library paths, a key saved in the app wins: the variable is only used when no key is saved, and clearing a saved key falls back to it. <a href="admin-integrations.html">Integrations</a> covers the rest of that section, and the <a href="configuration.html">Configuration reference</a> lists every variable.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

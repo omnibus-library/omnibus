@@ -165,7 +165,7 @@
 <pre><code>docker compose up -d</code></pre>
   </li>
   <li>
-    <p>Open the address you set in <code>OMNIBUS_PUBLIC_ORIGIN</code> and register. <strong>The first account you create is the admin.</strong> Omnibus scans both libraries every time it starts, so your books appear within a minute or two. <a href="first-run.html">First run</a> walks through what to do next.</p>
+    <p>Open the address you set in <code>OMNIBUS_PUBLIC_ORIGIN</code> and register. <strong>The first account you create is the admin.</strong> The first start scans both libraries, and books appear as the scan works through them. After that, a start rescans only a library that hasn't been scanned in the last hour. <a href="first-run.html">First run</a> walks through what to do next.</p>
   </li>
 </ol>
 
@@ -199,11 +199,11 @@
   <tbody>
     <tr><td><code>/config</code></td><td>The database, covers you've uploaded, and journal images. Everyone's progress, shelves, highlights and settings live here.</td><td><strong>Yes.</strong> It can't be rebuilt.</td></tr>
     <tr><td><code>/cache</code></td><td>Thumbnails and audiobook transcodes.</td><td>No. Omnibus rebuilds it.</td></tr>
-    <tr><td><code>/books</code>, <code>/audiobooks</code></td><td>Your libraries. Omnibus reads them and never moves, renames or rewrites a file in them.</td><td>Your own backups, as before.</td></tr>
+    <tr><td><code>/books</code>, <code>/audiobooks</code></td><td>Your libraries. Omnibus never changes, moves or renames a file in them. It writes to them only to add a book (an upload, or a finished <a href="book-requests.html">book request</a>) and when an admin deletes a book's files.</td><td>Your own backups, as before.</td></tr>
   </tbody>
 </table></div>
 
-<p>Add <code>:ro</code> to a library mount (<code>/path/to/your/ebooks:/books:ro</code>) to make it read-only inside the container. Everything still works except uploading books from the app, which needs to write the new file into the folder.</p>
+<p>Add <code>:ro</code> to a library mount (<code>/path/to/your/ebooks:/books:ro</code>) to make it read-only inside the container. Reading, syncing and editing still work. Uploading books, finished book requests and deleting a book's files from disk don't, since they need to write to the folder.</p>
 
 <h2 id="existing-compose">Adding it to an existing compose file</h2>
 <ul>

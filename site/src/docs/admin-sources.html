@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Library sources in Omnibus.">
+<meta name="description" content="Point Omnibus at your ebook and audiobook folders, set how often it rescans them, and understand what a scan does, how the library path environment variables override the app, and how read-only mounts behave.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,72 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Administration</p>
+<p class="crumbs"><a href="./">Docs</a> › Administration</p>
 <!-- /docs:crumbs -->
 <h1>Library sources</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Omnibus builds its library from two folders you already have: one of ebooks and one of audiobooks. <strong>Administration › Sources</strong> is where you tell it where they are and how often to look again. It only ever reads them.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone (paths only)</li></ul>
+
+<aside class="callout note"><p>Sources needs an admin account. Open your menu at the top right, choose <strong>Administration</strong>, then <strong>Sources</strong>. It's the first section, so <strong>Administration</strong> opens on it.</p></aside>
+
+<h2 id="setting-the-folders">Setting the library folders</h2>
+<ol class="steps">
+  <li><p>In the <strong>Library folders</strong> card, type the folder of your ebooks in <strong>Ebook library path</strong> and the folder of your audiobooks in <strong>Audiobook library path</strong>. Leave one blank if you only have one kind.</p></li>
+  <li><p>Choose <strong>Save library settings</strong>. The card says <strong>Library settings saved.</strong> when it's done.</p></li>
+</ol>
+<p>Under each path, Omnibus says what it can see there, such as <em>212 files found. 198 .epub found. 14 .pdf found.</em> If it reads <strong>Couldn't read this folder</strong>, the path is wrong or the server can't open it.</p>
+<p>These are paths as the server sees them. In Docker that means inside the container: <code>/books</code> and <code>/audiobooks</code> with the compose file from <a href="install.html#quick-start">Install with Docker</a>, not the folders on your host.</p>
+<p>The ebook folder picks up EPUB, PDF and CBZ files, and the audiobook folder M4B, M4A and MP3, in any folder layout. A Calibre library works as it is: Omnibus reads the metadata inside each file rather than Calibre's <code>metadata.opf</code>. See <a href="formats.html">Supported formats</a>.</p>
+<p>Saving starts a rescan of the ebook folder straight away. Audiobooks are picked up at the next rescan; to have them now, run <strong>Scan library</strong> under <a href="admin-maintenance.html">Maintenance</a>.</p>
+
+<h2 id="rescanning">When Omnibus rescans</h2>
+<ul>
+  <li><strong>On a schedule</strong>, if you set one. Type a whole number of hours in <strong>Automatic rescan interval (hours)</strong> and save; the smallest is 1. Leave it blank to rescan only when you ask. It's blank until you set it.</li>
+  <li><strong>When the server starts</strong>, for any library that hasn't been scanned in the last hour.</li>
+  <li><strong>When you save</strong> the library settings (the ebook library).</li>
+  <li><strong>When you ask</strong>, with <strong>Scan library</strong> under <a href="admin-maintenance.html">Maintenance</a>, which scans both folders.</li>
+</ul>
+<p>Books uploaded from the app don't need a rescan; see <a href="adding-books.html">Adding books</a>.</p>
+
+<h2 id="what-a-scan-does">What a scan does</h2>
+<p>A scan walks the folder, compares what it finds with the library, and changes only what's different. While it runs, <strong>Administration › Maintenance</strong> shows its progress, such as <em>Found 1204 — 3 new · 1 changed</em>.</p>
+<dl>
+  <div><dt>New files</dt><dd>Become books, with the title, authors, series, cover and other details read from inside the file.</dd></div>
+  <div><dt>Changed files</dt><dd>Are read again. Edits made in Omnibus stay on top; see <a href="admin-metadata.html">Metadata providers</a> for which wins.</dd></div>
+  <div><dt>Moved or renamed files</dt><dd>Are recognised when the size and modified time are unchanged, so the book keeps everyone's progress, shelves and highlights. If the size or modified time changed too, Omnibus falls back to matching on title and author.</dd></div>
+  <div><dt>Missing files</dt><dd>Don't delete the book. It stays, with every reader's progress, highlights and shelves, marked as missing its file. When the file comes back, the book picks it up again.</dd></div>
+</dl>
+<p>A scan also guards against a drive that has dropped off. If one scan would find more than a fifth of a library (and more than ten books) missing at once, it stops and changes nothing, since an unmounted drive or a permissions problem is likelier than a real mass deletion. Between a tenth and a fifth, it carries on but warns <em>… books lost their files in this scan — check that your library path is mounted.</em> A folder that can't be read at all, or suddenly reads completely empty, leaves the library as it was.</p>
+<p>After an ebook scan, Omnibus runs a few follow-up jobs on its own: covers, thumbnails, page and word counts, indexing book text for search, and looking for <a href="admin-cleanup.html">cleanup suggestions</a>. They're listed under <a href="admin-maintenance.html">Maintenance</a>.</p>
+
+<h3 id="what-a-scan-never-does">What a scan never does</h3>
+<p>A scan never moves, renames, rewrites or deletes a file. Changes you make in Omnibus, such as a corrected title or a new cover, are kept in its database and applied when a book is downloaded or sent to a device; the file on disk stays as it was.</p>
+
+<h2 id="moving-or-removing-a-library">Moving or removing a library</h2>
+<dl>
+  <div><dt>Moving to a new folder or disk</dt><dd>Copy the files, change the path, and save. Omnibus moves the existing library to the new path rather than starting a new one, so books keep their identity and everyone's progress, shelves and highlights, and the rescan finds their files at the new location. In Docker it's usually simpler to point the volume at the new folder and leave the path inside the container as it is.</dd></div>
+  <div><dt>Clearing a path</dt><dd>Empty the field and save. That library's books disappear from the library, but nothing is deleted: set the same path again and they come back with all their reading data.</dd></div>
+</dl>
+
+<h2 id="environment-variables">Setting the folders with environment variables</h2>
+<p>The standard Docker setup sets <code>EBOOK_LIBRARY_PATH</code> and <code>AUDIOBOOK_LIBRARY_PATH</code>. While they're set, they overwrite both saved paths <strong>every time the server starts</strong>, so a path changed in the app lasts only until the next restart. The rescan interval is kept.</p>
+<ul>
+  <li>Set both or neither. If only one is set, the other saved path is cleared on start, and that library's books disappear until it's set again.</li>
+  <li>To manage the folders in the app instead, remove both lines from your compose file and restart. The paths already saved stay as they were.</li>
+</ul>
+<p>Every variable is listed in the <a href="configuration.html">Configuration reference</a>.</p>
+
+<h2 id="read-only-folders">Read-only library folders</h2>
+<p>You can mount either library read-only by adding <code>:ro</code> to its volume line, for example <code>/path/to/your/ebooks:/books:ro</code>. Scanning, reading, listening, downloads, Kobo and KOReader sync and Send to Kindle all keep working, because they only read the folder. Downloaded copies that carry your edits are built in Omnibus's own cache, not in the library.</p>
+<p>Three things write into a library folder, and fail on a read-only mount:</p>
+<ul>
+  <li>Uploading a book from the app (<a href="adding-books.html">Adding books</a>).</li>
+  <li>A finished <a href="book-requests.html">book request</a>, which places the downloaded file in the library.</li>
+  <li>Deleting a book's files from its page, which an admin can do (<a href="merging-and-deleting.html">Merging and deleting</a>).</li>
+</ul>
+
+<h2 id="on-iphone">On iPhone</h2>
+<p>An admin can change the paths from the app: <strong>You › Server settings</strong>, then the <strong>Ebooks</strong> and <strong>Audiobooks</strong> fields under <strong>Library paths</strong>, and <strong>Save</strong>. The rescan interval is on the web only.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

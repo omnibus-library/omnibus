@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,10 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Your account</p>
+<p class="crumbs"><a href="./">Docs</a> › Your account</p>
 <!-- /docs:crumbs -->
 <h1>Settings</h1>
-<p class="lede">Settings is where your own account lives: how you appear to the rest of the household, how the library looks to you, your reading goals, your devices, and how you sign in. Nothing here changes what anyone else sees, except your name and picture.</p>
+<p class="lede">Settings is where your own account lives: how you appear to the rest of the household, how the library looks to you, your reading goals, your devices, and how you sign in. Almost everything here is yours alone; your name, your picture and whether you share your stats are the parts other readers see.</p>
 <ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone (most of it)</li></ul>
 
 <h2 id="opening-settings">Opening Settings</h2>
@@ -124,15 +124,15 @@
 <p>If you leave a section with changes you haven't saved, Omnibus asks <strong>Discard unsaved changes?</strong> first. Choose <strong>Keep editing</strong> to stay, or <strong>Discard</strong> to leave without saving.</p>
 
 <h2 id="finding-a-setting">Finding a setting from search</h2>
-<p>You don't have to remember which section a setting is in. Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux) and type what you're after: <em>theme</em>, <em>kindle</em>, <em>goal</em>, <em>token</em>, <em>dark mode</em>. Matching settings appear in their own group below the books, each with where it lives, such as <strong>Settings › Preferences</strong>. Choose one to open that section.</p>
+<p>You don't have to remember which section a setting is in. Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux) and type what you're after: <em>theme</em>, <em>kindle</em>, <em>goal</em>, <em>token</em>, <em>dark mode</em>. Matching settings appear in a group of their own, labelled <strong>Settings</strong>, after the books, authors and other library matches. Each shows where it lives, such as <strong>Settings › Preferences</strong>. Choose one to open that section.</p>
 <p>Search shows at most five settings at a time. Admins also see matching server settings, marked <strong>Administration › …</strong>; other readers only see their own.</p>
 
 <h2 id="profile">Profile</h2>
-<p>Your profile is how you appear across the library: on your journals, ratings and shelves, and on the stats other readers see when you share them.</p>
+<p>Your profile is how you appear to the other readers on your server.</p>
 <dl>
   <div>
     <dt><strong>Display name</strong></dt>
-    <dd>Up to 64 characters. Type a name and choose <strong>Save display name</strong>. Leave it empty to show your username instead. Your wishlist shelf is named after you (<em>Ada's Wishlist</em>), so it is renamed to match.</dd>
+    <dd>Shown on your journals, ratings and shelves. Up to 64 characters. Type a name and choose <strong>Save display name</strong>. Leave it empty to show your username instead. Your wishlist shelf is named after you (<em>Ada's Wishlist</em>), so it is renamed to match.</dd>
   </div>
   <div>
     <dt>Picture</dt>
@@ -179,7 +179,7 @@
     <tr><td><strong>Minutes a day</strong></td><td>Reading and listening together, on your own clock.</td><td>1 to 1,440</td></tr>
   </tbody>
 </table></div>
-<p>Type whole numbers and choose <strong>Save all</strong>. Leave a field empty for no goal. Clearing a goal keeps the progress you've already made toward it, so setting it again picks up where you were. <a href="stats-and-goals.html">Stats and goals</a> shows where your goals appear and how progress is counted.</p>
+<p>Type whole numbers and choose <strong>Save all</strong>. Leave a field empty for no goal. Clearing a goal keeps the progress you've already made toward it. <a href="stats-and-goals.html">Stats and goals</a> shows where your goals appear and how progress is counted.</p>
 
 <h2 id="devices">Devices</h2>
 <p>Devices holds the three ways Omnibus reaches an e-reader. Each has its own page with the full setup.</p>
@@ -211,7 +211,7 @@
   <li><strong>User settings</strong> has <strong>Stack series</strong>, <strong>Share stats with household</strong> and <strong>Leave out of my stats</strong>.</li>
   <li><strong>Send to Kindle</strong> and <strong>Hidden formats</strong> each have their own <strong>Save</strong> button.</li>
 </ul>
-<p>Your password, sessions, API tokens and e-reader devices are managed on the web only. Account settings never queue while you're offline: on iPhone they're unavailable until the app can reach your server again.</p>
+<p>Your password, sessions, API tokens, e-reader devices and the <strong>Scroll stops</strong> preference are on the web only. Account settings never queue while you're offline, so on iPhone the switches are unavailable until the app can reach your server again.</p>
 <p>The Android app doesn't have these settings yet. Open Omnibus in a browser on your phone or computer to change them; see <a href="mobile-web.html">In a phone browser</a>.</p>
 </article>
 <!-- docs:pager -->

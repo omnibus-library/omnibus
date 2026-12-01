@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="People and permissions in Omnibus.">
+<meta name="description" content="Manage accounts on your Omnibus server: open or close registration, create users, set permissions, reset passwords, unlock, sign in as a reader, delete an account, and recover admin access.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,112 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Administration</p>
+<p class="crumbs"><a href="./">Docs</a> › Administration</p>
 <!-- /docs:crumbs -->
 <h1>People and permissions</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Everyone in the household gets an account of their own, with their own progress, shelves and stats. <strong>Administration › People</strong> is where an admin decides who can make an account, what each account is allowed to do, and what happens when someone leaves.</p>
+
+<aside class="callout note"><p>Everything on this page needs an admin account. Open your menu at the top right and choose <strong>Administration</strong>, then <strong>People</strong> under <strong>Server</strong>. <strong>Switch user</strong> in the same menu goes straight there. The iPhone and Android apps don't manage accounts; use the web.</p></aside>
+
+<h2 id="the-first-account">The first account</h2>
+<p>The first account registered on a new server becomes its admin, with every permission. As soon as it exists, registration closes, so nobody else can sign up until you open it or make their account yourself. <a href="household.html">Add your household</a> walks through the first few accounts.</p>
+
+<h2 id="registration">Opening and closing registration</h2>
+<p>The <strong>Self-registration</strong> card has one switch, <strong>Allow new users to register</strong>.</p>
+<ul>
+  <li><strong>On:</strong> anyone who can reach this server can create an account. The sign-in page shows <strong>New here? Create an account</strong>.</li>
+  <li><strong>Off:</strong> only an admin can create accounts. The link disappears, and the registration page says <strong>Registration is closed</strong>.</li>
+</ul>
+<p>Someone who registers themselves gets the <strong>Download</strong> permission and nothing else. Open registration while the household signs up, then close it again, especially if the server is reachable from the internet.</p>
+
+<h2 id="accounts">The accounts list</h2>
+<p>The <strong>Accounts</strong> card lists everyone, oldest first, with your own row marked <strong>(you)</strong>.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Column</th><th>What it shows</th></tr></thead>
+  <tbody>
+    <tr><td><strong>User</strong></td><td>The username they sign in with.</td></tr>
+    <tr><td><strong>Permissions</strong></td><td><strong>Admin</strong> for an admin; otherwise a chip per permission (<strong>Upload</strong>, <strong>Edit</strong>, <strong>Download</strong>, and <strong>Ask</strong> and <strong>Pick</strong> while book requests are on), or a dash for none.</td></tr>
+    <tr><td><strong>Kindle</strong></td><td>Their Send to Kindle address, if they've saved one.</td></tr>
+    <tr><td><strong>Created</strong></td><td>When the account was made.</td></tr>
+    <tr><td><strong>Status</strong></td><td><strong>Active</strong>, or <strong>Locked</strong> after too many wrong passwords.</td></tr>
+    <tr><td><strong>Actions</strong></td><td><strong>Edit</strong>, <strong>Sessions</strong>, <strong>Impersonate</strong> and <strong>Delete</strong>.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="creating-a-user">Creating a user</h2>
+<ol class="steps">
+  <li><p>Choose <strong>New user</strong>.</p></li>
+  <li><p>Type a <strong>Username</strong> and a <strong>Password</strong>. Usernames are up to 64 characters and must be unique, ignoring case. Passwords need 10 to 128 characters and can't be a common one.</p></li>
+  <li><p>Tick the <strong>Permissions</strong> they should have. <strong>Download</strong> starts ticked.</p></li>
+  <li><p>Choose <strong>Create user</strong>, then give them their username and password. They can change the password themselves under <strong>Settings › Sign-in &amp; security</strong>, and their display name under <strong>Settings › Profile</strong>.</p></li>
+</ol>
+<p>This works whether registration is open or closed.</p>
+
+<h2 id="permissions">Permissions</h2>
+<p>Every account can browse the library, read and listen in the app, and keep its own progress, shelves, highlights, journal, goals and devices. Permissions add to that:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Permission</th><th>Chip</th><th>What it allows</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Administrator</strong></td><td>Admin</td><td>Everything, including all of <strong>Administration</strong>, deleting books and their files, library cleanup, author pictures, and managing other accounts.</td></tr>
+    <tr><td><strong>Upload books</strong></td><td>Upload</td><td>Adding book files to the library from the app. See <a href="adding-books.html">Adding books</a>.</td></tr>
+    <tr><td><strong>Edit metadata</strong></td><td>Edit</td><td>Library-wide changes everyone sees: editing a book's details and cover, looking books up at the metadata providers, fetching summaries, merging books, reordering an audiobook's files, and deleting a book that has no files. See <a href="editing-metadata.html">Editing metadata</a>.</td></tr>
+    <tr><td><strong>Download</strong></td><td>Download</td><td>Taking a copy away: downloading book files, downloading for offline use in the iPhone app, KEPUB downloads, downloads over <a href="opds.html">OPDS</a>, and the KOReader plugin and its books. Reading and streaming in the app don't need it.</td></tr>
+    <tr><td><strong>Ask for books</strong></td><td>Ask</td><td>Making <a href="book-requests.html">book requests</a>. Shown only while book requests are on.</td></tr>
+    <tr><td><strong>Pick versions</strong></td><td>Pick</td><td>Choosing, retrying or cancelling any reader's request. Shown only while book requests are on.</td></tr>
+  </tbody>
+</table></div>
+<p>Ticking <strong>Administrator</strong> ticks every other box and locks them, since an admin can do all of it anyway.</p>
+
+<h2 id="editing-a-user">Changing permissions or a password</h2>
+<ol class="steps">
+  <li><p>Choose <strong>Edit</strong> on their row. A dialog named after them opens with their current permissions.</p></li>
+  <li><p>Tick or untick permissions. To make someone an admin, tick <strong>Administrator</strong>; to stop, untick it.</p></li>
+  <li><p>To set a new password for them, type it in <strong>Reset password</strong>. Leave it blank to keep the current password.</p></li>
+  <li><p>Choose <strong>Save changes</strong>.</p></li>
+</ol>
+<p>The server applies new permissions to their very next request. A reset password signs them out on every device, and they sign in again with the new one; their API tokens keep working. Resetting your own password here signs you out too.</p>
+<p>There must always be at least one admin, so Omnibus refuses to remove the last one's <strong>Administrator</strong> permission.</p>
+
+<h2 id="locked-accounts">Locked accounts</h2>
+<p>Five wrong passwords in a row lock an account for 15 minutes, and its status shows <strong>Locked</strong>. If someone has simply mistyped and remembers their password, choose <strong>Unlock</strong> on their row to let them in straight away. If they've forgotten it, <a href="#editing-a-user">reset it</a>.</p>
+
+<h2 id="sessions-and-devices">Signing someone out</h2>
+<p>Choose <strong>Sessions</strong> on a row to see where that person is signed in.</p>
+<ul>
+  <li><strong>Sessions</strong> lists each browser and app signed in, with when it was last used.</li>
+  <li><strong>Devices</strong> lists the phones and other apps they've signed in from, with their kind and when each was last seen.</li>
+</ul>
+<p>Choose <strong>Revoke</strong> beside any of them. Revoking a session signs out that one browser or app. Revoking a device also ends every session tied to it. Readers can do the same for themselves; see <a href="sessions-and-tokens.html">Sessions and API tokens</a>.</p>
+
+<h2 id="impersonating">Seeing Omnibus as someone else</h2>
+<p><strong>Impersonate</strong> signs you in as that person for one hour, with exactly their permissions, so you can see what they see: a shelf that looks wrong to them, or a book they can't open.</p>
+<ul>
+  <li>Your own session ends when you start. Your menu shows <strong>Viewing as</strong> their name and how long is left.</li>
+  <li>Choose <strong>Return to</strong> your name in the menu, or <strong>Sign out</strong>, to come back as yourself. After the hour runs out, sign in again.</li>
+  <li>It works only in a browser, never on your own account, and not while you're already impersonating someone.</li>
+  <li>Anything you change while impersonating, you change as them.</li>
+  <li>It isn't hidden: while it lasts, the session appears in their own <strong>Sessions</strong> list marked <strong>Impersonated by</strong> you.</li>
+</ul>
+
+<h2 id="deleting-a-user">Deleting an account</h2>
+<ol class="steps">
+  <li><p>Choose <strong>Delete</strong> on their row.</p></li>
+  <li><p>Read the warning and choose <strong>Delete user</strong>.</p></li>
+</ol>
+<p>Deleting an account removes everything that was only theirs: reading progress, highlights, journal entries, shelves and sessions. Books they added stay in the library for everyone else. This can't be undone, so if you might want their history back, take a <a href="backups-and-updates.html">backup</a> first.</p>
+<p>Omnibus won't delete the last admin. If you delete your own account, you're signed out.</p>
+
+<h2 id="recovering-admin-access">Recovering admin access</h2>
+<p>If nobody can get into an admin account, for example because the only admin has forgotten their password, you can promote an existing account from outside the app with <code>OMNIBUS_INITIAL_ADMIN</code>.</p>
+<ol class="steps">
+  <li><p>Pick an account that someone can still sign in to. The variable never creates an account; it only promotes one that exists.</p></li>
+  <li><p>Add the variable to the <code>environment:</code> block of your <code>docker-compose.yml</code>, with that account's username:</p>
+<pre><code>      OMNIBUS_INITIAL_ADMIN: "ada"</code></pre></li>
+  <li><p>Restart with <code>docker compose up -d</code>. The account is an admin from then on.</p></li>
+  <li><p>Sign in as it and fix what needs fixing, such as resetting the old admin's password under <strong>Edit</strong>.</p></li>
+  <li><p>Remove the line and run <code>docker compose up -d</code> again.</p></li>
+</ol>
+<aside class="callout warn"><p>Remove <code>OMNIBUS_INITIAL_ADMIN</code> as soon as you're back in. While it's set, the named account is made an admin again on every start, even if you take the permission away. More recovery steps are in <a href="troubleshooting.html">Troubleshooting</a>.</p></aside>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

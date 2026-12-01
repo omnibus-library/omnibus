@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Library cleanup in Omnibus.">
+<meta name="description" content="Review Omnibus's suggested fixes for near-duplicate authors, series and tags, jammed-together tags and messy book titles: accept, reject or skip each one, and undo a change you just made.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,65 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Administration</p>
+<p class="crumbs"><a href="./">Docs</a> › Administration</p>
 <!-- /docs:crumbs -->
 <h1>Library cleanup</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Libraries gathered over years pick up near-duplicates: <em>Tolkien, J. R. R.</em> beside <em>J. R. R. Tolkien</em>, a series spelled two ways, a tag that's really five tags. Omnibus looks for these and suggests fixes, and an admin reviews them one card at a time. Nothing changes until you accept a suggestion.</p>
+
+<aside class="callout note"><p>Cleanup needs an admin account. Open your menu at the top right, choose <strong>Administration</strong>, then <strong>Cleanup</strong> under <strong>Library</strong>. The review pages are on the web only.</p></aside>
+
+<h2 id="what-it-looks-for">What it looks for</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Kind</th><th>Suggestion</th><th>What accepting does</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Authors</strong></td><td>Names that are the same author written differently.</td><td>Merges them into one, keeping the name on the most books.</td></tr>
+    <tr><td></td><td>Junk author records left behind by other tools.</td><td>Deletes the record, and stops the name coming back on the next scan.</td></tr>
+    <tr><td><strong>Series</strong></td><td>The same series written differently.</td><td>Merges them into one.</td></tr>
+    <tr><td><strong>Tags</strong></td><td>The same tag written differently.</td><td>Merges them into one.</td></tr>
+    <tr><td></td><td>Several tags jammed into one, such as <em>Fantasy; Adventure; Dragons</em>.</td><td>Splits it into its parts.</td></tr>
+    <tr><td><strong>Book titles</strong></td><td>A title carrying leftovers from a file name, such as an author or series prefix, or an edition note in parentheses at the end.</td><td>Gives the book the cleaned-up title, or your own wording.</td></tr>
+  </tbody>
+</table></div>
+<p>Cleanup is for authors, series, tags and titles. Two copies of the same book are a different job; see <a href="merging-and-deleting.html">Merging and deleting</a>.</p>
+
+<h2 id="finding-suggestions">Finding suggestions</h2>
+<p>The <strong>Suggested fixes</strong> card lists the four kinds, each with how many suggestions are <strong>pending</strong> and a <strong>Review</strong> button.</p>
+<p>Omnibus looks for new suggestions after every scan of the ebook library, so an import's duplicates turn up on their own. To look now, choose <strong>Run detection now</strong>; the counts update when it finishes.</p>
+<p>A suggestion you've accepted or rejected isn't suggested again, and one whose names have since gone from the library drops off the list.</p>
+
+<h2 id="reviewing">Reviewing suggestions</h2>
+<ol class="steps">
+  <li><p>Choose <strong>Review</strong> beside a kind. Its page opens, titled <strong>Review authors</strong>, <strong>Review series</strong>, <strong>Review tags</strong> or <strong>Review book titles</strong>, with how far through you are (<em>3 of 9</em>). Chips along the top switch to another kind and show its pending count.</p></li>
+  <li><p>Read the card. Its first line says what accepting does, such as <em>Merge these authors into one.</em>, and how many books it affects. On the left, struck through, is what would go: <strong>Merging away</strong>, <strong>Scanned title</strong>, <strong>Scanned tag</strong> or <strong>Record</strong>. On the right is what replaces it: <strong>Surviving name</strong>, <strong>Proposed title</strong> or <strong>Splits into</strong>. An author's photo shows when there is one.</p></li>
+  <li><p>Decide:</p>
+    <ul>
+      <li><strong>Accept (Y)</strong> applies the change at once and moves to the next card.</li>
+      <li><strong>Reject (N)</strong> leaves the library as it is, and the suggestion doesn't come back.</li>
+      <li><strong>Skip (Space)</strong> moves on without deciding. A skipped card comes back next time you open the queue.</li>
+    </ul>
+  </li>
+  <li><p>At the end, <strong>No suggestions pending.</strong> appears with a tally of what you did: accepted as proposed, accepted with your wording, rejected, skipped and undone.</p></li>
+</ol>
+<p>The keys work as soon as the page opens: <kbd>Y</kbd> accepts, <kbd>N</kbd> rejects and <kbd>Space</kbd> skips. They're ignored while you're typing in a field. A queue loads up to 50 suggestions at a time; open it again for the rest.</p>
+
+<h3 id="your-own-title">Using your own title</h3>
+<p>A book title card's <strong>Proposed title</strong> is a text field. Type over it to use your own wording; the label gains an <strong>edited</strong> tag and the button becomes <strong>Accept edited title (Y)</strong>. Press <kbd>Enter</kbd> in the field to accept. The other kinds can only be accepted as proposed.</p>
+
+<h2 id="what-changes">What accepting changes</h2>
+<dl>
+  <div><dt>A merge</dt><dd>Moves every affected book onto the surviving name, then removes the others. Omnibus remembers the merged-away names, so a later scan that reads one of them from a file files the book under the survivor instead of bringing the duplicate back. For authors, the best photo among them is kept.</dd></div>
+  <div><dt>A split</dt><dd>Replaces the jammed-together tag with one tag per part on every book that had it.</dd></div>
+  <div><dt>A title</dt><dd>Is saved as an edit in Omnibus, the same as changing the title in the <a href="editing-metadata.html">metadata editor</a>. The file keeps its own title.</dd></div>
+  <div><dt>A deleted author</dt><dd>Removes the record and blocks the name, so the next scan doesn't add it back.</dd></div>
+</dl>
+<p>None of these touches a file in your library.</p>
+
+<h2 id="undoing">Undoing a change</h2>
+<p>After you accept a card, a bar above the next one says what changed, such as <em>Merged into “J. R. R. Tolkien”.</em>, with <strong>Undo</strong>. Choose it to reverse the change exactly: <strong>Change undone. The library is back as it was.</strong> The suggestion goes back into the queue, so you can decide again.</p>
+<p>Undo reaches only the most recent change you applied, and only while you're still on the review page. Look at each card before you accept it, especially merges that affect many books.</p>
+
+<h2 id="addresses">Review page addresses</h2>
+<p>Each queue has its own address, handy for a bookmark: <code>/admin/cleanup/author</code>, <code>/admin/cleanup/series</code>, <code>/admin/cleanup/tag</code> and <code>/admin/cleanup/book_title</code>. Older links under <code>/settings/cleanup/</code> still work and lead to the same pages. A reader who isn't an admin can't open them.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

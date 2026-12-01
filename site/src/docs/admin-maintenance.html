@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Maintenance and tasks in Omnibus.">
+<meta name="description" content="The one-off maintenance jobs in Omnibus (scan library, refetch author pictures, extract audiobook chapters, bake overrides into EPUBs), when to run each, and how to read the live progress and the background task history.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -22,7 +22,7 @@
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
   <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
-  <a class="brand-docs" href="index.html">Docs</a>
+  <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
     <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
@@ -36,7 +36,7 @@
 <nav class="side" id="side" aria-label="Documentation">
   <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
   <div class="side-group"><p class="side-h">Getting started</p><ul>
-    <li><a href="index.html">Introduction</a></li>
+    <li><a href="./">Introduction</a></li>
     <li><a href="install.html">Install with Docker</a></li>
     <li><a href="first-run.html">First run</a></li>
     <li><a href="household.html">Add your household</a></li>
@@ -112,10 +112,79 @@
 <main class="doc" id="content">
 <article class="prose">
 <!-- docs:crumbs -->
-<p class="crumbs"><a href="index.html">Docs</a> › Administration</p>
+<p class="crumbs"><a href="./">Docs</a> › Administration</p>
 <!-- /docs:crumbs -->
 <h1>Maintenance and tasks</h1>
-<p class="lede">This page is being written.</p>
+<p class="lede">Omnibus does its slow work on a background worker: scanning folders, reading chapters, building covers and copies. <strong>Administration › Maintenance</strong> lets you start the few jobs that sometimes need a nudge, watch what the worker is doing, and look back at what it has done.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone (some jobs)</li></ul>
+
+<aside class="callout note"><p>Maintenance needs an admin account. Open your menu at the top right, choose <strong>Administration</strong>, then <strong>Maintenance</strong> under <strong>Library</strong>.</p></aside>
+
+<h2 id="running-a-job">Running a job</h2>
+<p>The <strong>Run a job</strong> card lists four jobs, each with a line saying what it does. Choose one and Omnibus queues it, then confirms with a line such as <strong>Library scan queued.</strong> Each job runs once and then stops. You can leave the page; the job carries on.</p>
+
+<h2 id="the-jobs">The jobs</h2>
+<dl>
+  <div>
+    <dt><strong>Scan library</strong></dt>
+    <dd>Looks through both library folders now for new, changed and removed books, instead of waiting for the next automatic rescan. Run it after adding or removing files by hand, or after setting the audiobook folder. It needs at least one library folder set. <a href="admin-sources.html#what-a-scan-does">What a scan does</a> explains what it changes.</dd>
+  </div>
+  <div>
+    <dt><strong>Refetch author pictures</strong></dt>
+    <dd>Looks up every author's photo on Open Library again. Pictures an admin set by hand are kept. Run it when many authors still show initials, since Open Library adds photos over time. Omnibus already looks up a missing picture on its own when someone opens that author's page.</dd>
+  </div>
+  <div>
+    <dt><strong>Extract audiobook chapters</strong></dt>
+    <dd>Reads chapter markers from audiobooks that were added before Omnibus recorded chapters. Run it once if an older audiobook shows no chapter list. It needs the audiobook folder set.</dd>
+  </div>
+  <div>
+    <dt><strong>Bake overrides into EPUBs</strong></dt>
+    <dd>Rebuilds the downloadable copy of every edited EPUB, so downloads and Kobo sync carry your metadata and covers. The files in your library aren't changed; the copies live in Omnibus's cache. A single book's copy is also built when someone downloads it, so this job is for getting every copy ready at once, for example after a large batch of edits. If some books fail, the result says which.</dd>
+  </div>
+</dl>
+
+<h2 id="watching-progress">Watching progress</h2>
+<p>Above the jobs, the card shows what the worker is doing right now. A running job shows its name and, where it can count, how far along it is, such as <strong>Scanning library (412 / 1204)</strong>, with the step it's on and the item it's working on. A scan adds what it has found so far, such as <em>Found 1204 — 3 new · 1 changed</em>. Work Omnibus starts on its own, such as a scheduled rescan, shows here too.</p>
+<p>A finished job stays on screen for a few seconds:</p>
+<ul>
+  <li>With a tick and a summary, such as <strong>Library scan</strong> <em>3 new · 1 removed</em>, or <em>no changes</em>.</li>
+  <li>With a warning, such as a scan that found many files gone (<em>… books lost their files in this scan — check that your library path is mounted.</em>) or a bake where some books failed.</li>
+  <li>As <strong>failed</strong>, with the reason.</li>
+</ul>
+
+<h2 id="recent-tasks">Recent tasks</h2>
+<p>The <strong>Recent tasks</strong> card is the worker's history: its 100 most recent runs, newest first. It survives a server restart, so it's the place to look when something happened overnight. Each line has:</p>
+<ul>
+  <li>When the run started.</li>
+  <li><strong>RUNNING</strong>, <strong>SUCCESS</strong> or <strong>FAILED</strong>.</li>
+  <li>What it was.</li>
+  <li>How long it took, or <em>running…</em>.</li>
+  <li>For a failed run, why it failed.</li>
+</ul>
+<p>Most of the history is work Omnibus does by itself. The names you'll see most:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Task</th><th>What starts it</th></tr></thead>
+  <tbody>
+    <tr><td>Library scan, Audiobook library scan</td><td>The schedule, a server start, saving the library folders, or <strong>Scan library</strong>.</td></tr>
+    <tr><td>Word count backfill, Page count backfill, Book fingerprint backfill, EPUB structure backfill, Cover backfill, Thumbnail backfill, Book text indexing</td><td>Each ebook scan, to fill in what new and changed books still need: word and page counts, the fingerprints KOReader sync matches books by, tables of contents, covers, thumbnails, and the book text that search reads.</td></tr>
+    <tr><td>Cleanup detection</td><td>Each ebook scan, or <strong>Run detection now</strong> under <a href="admin-cleanup.html">Cleanup</a>.</td></tr>
+    <tr><td>Audio transcode for streaming</td><td>Someone playing an audiobook that needs converting for the player.</td></tr>
+    <tr><td>Kobo conversion</td><td>A book being converted to KEPUB for a Kobo.</td></tr>
+    <tr><td>Format conversion</td><td>A book being converted to another format with Calibre.</td></tr>
+    <tr><td>Send to Kindle</td><td>A reader sending a book to their Kindle.</td></tr>
+    <tr><td>Author photo refetch, Audiobook chapter extraction, EPUB override bake</td><td>The jobs in <strong>Run a job</strong>.</td></tr>
+    <tr><td>Search index rebuild</td><td><strong>Rebuild search index</strong> on iPhone (below).</td></tr>
+  </tbody>
+</table></div>
+<p>A <strong>FAILED</strong> line that keeps coming back is worth a look in <strong>Administration › Logs</strong>; see <a href="admin-health.html">Health, logs and metrics</a>.</p>
+
+<h2 id="on-iphone">On iPhone</h2>
+<p>Admins have a shorter list in the app, under <strong>You › Server settings › Maintenance</strong>:</p>
+<dl>
+  <div><dt><strong>Reindex library</strong></dt><dd>Rescans the ebook folder only.</dd></div>
+  <div><dt><strong>Scan library</strong></dt><dd>The same as on the web: both folders.</dd></div>
+  <div><dt><strong>Rebuild search index</strong></dt><dd>Recreates the index that book search reads, from the library's current records. Use it if search results stop matching what's in the library.</dd></div>
+</dl>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">
