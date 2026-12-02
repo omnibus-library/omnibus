@@ -27,7 +27,9 @@ export type AdminSlug =
   | "maintenance"
   | "metadata"
   | "cleanup"
+  | "general"
   | "people"
+  | "sharing"
   | "integrations"
   | "notifications"
   | "health"
@@ -62,18 +64,22 @@ const SOURCES = admin("sources", "Sources", "Library");
 const MAINTENANCE = admin("maintenance", "Maintenance", "Library");
 const METADATA = admin("metadata", "Metadata", "Library");
 const CLEANUP = admin("cleanup", "Cleanup", "Library");
+const GENERAL = admin("general", "General", "Server");
 const PEOPLE = admin("people", "People", "Server");
+const SHARING = admin("sharing", "Sharing", "Server");
 const INTEGRATIONS = admin("integrations", "Integrations", "Server");
 const NOTIFICATIONS = admin("notifications", "Notifications", "Server");
 const HEALTH = admin("health", "Health", "Server");
 const LOGS = admin("logs", "Logs", "Server");
-/** The nine admin sections, in sidebar order: Library's four, then Server's five. */
+/** The eleven admin sections, in sidebar order: Library's four, then Server's seven. */
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
   SOURCES,
   MAINTENANCE,
   METADATA,
   CLEANUP,
+  GENERAL,
   PEOPLE,
+  SHARING,
   INTEGRATIONS,
   NOTIFICATIONS,
   HEALTH,
@@ -174,7 +180,12 @@ const SETTINGS_INDEX: readonly SettingsEntry[] = [
   entry(
     "Public server URL",
     ["public url", "address", "domain", "links"],
-    NOTIFICATIONS,
+    GENERAL,
+  ),
+  entry(
+    "Public reviews",
+    ["share", "sharing", "review links", "public link"],
+    SHARING,
   ),
   entry(
     "Notification connections",
@@ -230,6 +241,12 @@ export const PEOPLE_HREF = sectionHref(PEOPLE);
 
 /** Where the Integrations section opens, home of the Hardcover key. */
 export const INTEGRATIONS_HREF = sectionHref(INTEGRATIONS);
+
+/** Where the General section opens, home of the public server URL. */
+export const GENERAL_HREF = sectionHref(GENERAL);
+
+/** Where the Sharing section opens, home of the public reviews switch. */
+export const SHARING_HREF = sectionHref(SHARING);
 
 /** Where a setting sits, as copy names it: "Settings › Goals". */
 export const settingsPlace = ({ section }: SettingsEntry) =>

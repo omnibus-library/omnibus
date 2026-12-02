@@ -74,6 +74,7 @@
       "title": "Administration",
       "pages": [
         { "file": "admin-people.html", "title": "People and permissions" },
+        { "file": "admin-sharing.html", "title": "Server address and sharing" },
         { "file": "admin-sources.html", "title": "Library sources" },
         { "file": "admin-maintenance.html", "title": "Maintenance and tasks" },
         { "file": "admin-metadata.html", "title": "Metadata providers" },

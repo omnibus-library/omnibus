@@ -1203,6 +1203,67 @@
         }
       }
     },
+    "/api/admin/review-shares": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List shared reviews",
+        "description": "Every review a reader has shared by link, newest link first: who wrote it, the book,\nwhen the link was made and the link itself. A review whose link would open nothing,\nbecause its book is gone, isn't listed. Needs an admin account.",
+        "operationId": "get_shared_reviews",
+        "responses": {
+          "200": {
+            "description": "The shared reviews, newest link first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SharedReviewListing"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't an admin."
+          }
+        }
+      }
+    },
+    "/api/admin/review-shares/{review_id}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Stop sharing a reader's review",
+        "description": "Ends one reader's link for good, whoever made it. Their review stays as it is, and\nthey can share it again, which makes a new link. Needs an admin account.",
+        "operationId": "delete_shared_review",
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "description": "The shared review's `review_id`, from `GET /api/admin/review-shares`.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The link no longer opens."
+          },
+          "403": {
+            "description": "You aren't an admin."
+          },
+          "404": {
+            "description": "No shared review has that id."
+          }
+        }
+      }
+    },
     "/api/admin/rewrite-all-epubs": {
       "post": {
         "tags": [
@@ -7299,6 +7360,100 @@
         }
       }
     },
+    "/api/reviews/{uuid}/share": {
+      "get": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Get your review's share link",
+        "description": "Whether this server hands out links to reviews, and the link to your review of the\nbook if you made one. A server hands links out once an admin has turned review links\non and set its public URL; `blocked_by` says which of the two is missing.",
+        "operationId": "get_review_share",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether links are available, and your review's link if it has one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewShare"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Share your review",
+        "description": "Makes a link anyone can open, without an account, to read your review's stars and\ntext, with your name and the book's title, authors and cover. Your private notes are\nnever shown. A review keeps one link, so sharing it again returns the same one. The\nlink stops working when you or an admin stop sharing it, when you delete the review or\nleave it holding only private notes, and while review links are off or the server has\nno public URL.",
+        "operationId": "post_review_share",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your review's link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewShare"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book has that uuid."
+          },
+          "409": {
+            "description": "Review links are off, the server has no public URL for links to use, or your review of the book has no stars or text to share."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Stop sharing your review",
+        "description": "Your review's link stops working for good; sharing again makes a new one. Succeeds\nwhether or not the review was shared.",
+        "operationId": "delete_review_share",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Your review has no link."
+          }
+        }
+      }
+    },
     "/api/scan-library": {
       "post": {
         "tags": [
@@ -8251,6 +8406,57 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RegistrationStatus"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The setting is saved."
+          },
+          "403": {
+            "description": "You aren't an admin."
+          }
+        }
+      }
+    },
+    "/api/settings/review-links": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Check whether review links are on",
+        "description": "Whether readers may share a review by public link. Needs an admin account.",
+        "operationId": "get_review_links",
+        "responses": {
+          "200": {
+            "description": "Whether review links are on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewLinksStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't an admin."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Turn review links on or off",
+        "description": "Chooses whether readers may share a review by public link. Off is the default. Turning\nlinks off stops every link from opening at once and keeps each one, so turning them\nback on restores the links nobody stopped. Links also need the server's public URL,\nwhich `POST /api/settings/public-url` sets. Needs an admin account.",
+        "operationId": "post_review_links",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewLinksStatus"
               }
             }
           },
@@ -17129,6 +17335,18 @@
           }
         }
       },
+      "ReviewLinksStatus": {
+        "type": "object",
+        "description": "Whether readers may share a review by public link. `GET /api/settings/review-links`\nreturns it and `POST /api/settings/review-links` takes it.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "ReviewPatch": {
         "type": "object",
         "description": "The changes `PATCH /api/reviews/{uuid}` makes to your review of a book. A field left\nout stays as it is; `stars`, `body_md` or `notes_md` sent as null is cleared. Blank\ntext counts as null. A review left with no stars, text or notes is deleted.",
@@ -17160,6 +17378,45 @@
             "description": "The star rating, from 0.5 to 5 in half-star steps. Null clears the stars and keeps\nany text and notes."
           }
         }
+      },
+      "ReviewShare": {
+        "type": "object",
+        "description": "Your review's public link: whether this server hands links out, and yours if you made one.",
+        "required": [
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "Whether this server hands out links: an admin has turned review links on and set\nthe server's public URL. While false, no link opens, including one made earlier."
+          },
+          "blocked_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReviewShareBlock",
+                "description": "Why links are unavailable: `disabled` when an admin has them off, `no_public_url`\nwhen they are on but the server has no public URL. Null while `available` is true."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The link anyone can open to read your review's stars and text, never your private\nnotes. Null when you haven't shared the review, or while `available` is false."
+          }
+        }
+      },
+      "ReviewShareBlock": {
+        "type": "string",
+        "description": "Why a server isn't handing out review links.",
+        "enum": [
+          "disabled",
+          "no_public_url"
+        ]
       },
       "ReviewSummary": {
         "type": "object",
@@ -18079,6 +18336,59 @@
             "format": "int32",
             "description": "Hours between automatic rescans of both libraries, at least 1. When absent, the\nserver rescans only at startup or when `POST /api/scan-library` asks it to.",
             "minimum": 0
+          }
+        }
+      },
+      "SharedReviewListing": {
+        "type": "object",
+        "description": "One review a reader has shared by link, as an admin lists them.",
+        "required": [
+          "review_id",
+          "user_id",
+          "username",
+          "book_uuid",
+          "shared_at",
+          "shared_at_iso"
+        ],
+        "properties": {
+          "book_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The book's title, with any metadata edits applied. Null when the book has none."
+          },
+          "book_uuid": {
+            "type": "string"
+          },
+          "review_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Names the link to `DELETE /api/admin/review-shares/{review_id}`."
+          },
+          "shared_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the reader made the link, in Unix seconds."
+          },
+          "shared_at_iso": {
+            "type": "string",
+            "description": "The same moment as `shared_at`, as an ISO 8601 string in UTC."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The link itself. Null while review links are off or the server has no public URL,\nwhen it wouldn't open."
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string",
+            "description": "The reviewer's display name, or their username when they have none."
           }
         }
       },

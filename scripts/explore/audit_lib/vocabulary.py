@@ -74,6 +74,7 @@ SCOPE_METADATA = "metadata override — out of audit scope"
 SCOPE_LIBRARY = "library-wide edit, no single intent owns the value — out of audit scope"
 SCOPE_ACCOUNT = "account configuration — not in the audited per-user state set"
 SCOPE_DEVICE = "device-local file state — Omnibus keeps no copy the audit can read back"
+SCOPE_REVIEW = "review text, notes and share link — the agent checks them on the page; the audit reads back the stars"
 
 # Spelling variants of one noun. Plurals and the two spellings of read-status
 # are drift, not meaning.
@@ -86,6 +87,7 @@ NOUN_ALIASES = {
     "annotations": "highlight",
     "bookmarks": "bookmark",
     "journals": "journal",
+    "reviews": "review",
     "listen": "player",
     "audio": "player",
     "audiobook": "player",
@@ -148,6 +150,9 @@ NOUN_POLICY = {
     "settings": OUT_OF_SCOPE,
     "checkin": OUT_OF_SCOPE,
     "kindle": OUT_OF_SCOPE,
+    # sharing_a_review.md journals the stars as `rating.set`, which is audited;
+    # the text, the notes and the link are not read back.
+    "review": OUT_OF_SCOPE,
 }
 
 # Nouns spelled as two segments. Without this, `read-status.set` splits into
@@ -167,6 +172,7 @@ SCOPE_FOR_NOUN = {
     "settings": SCOPE_LIBRARY,
     "kindle": SCOPE_LIBRARY,
     "profile": SCOPE_ACCOUNT,
+    "review": SCOPE_REVIEW,
 }
 
 # (noun, verb) -> (kind, family, detail). Only writes and the non-write verbs
@@ -254,6 +260,8 @@ VERBS: dict[tuple[str, str], tuple[str, str | None, str | None]] = {
     ("checkin", "start"): (OBSERVATION, None, None),
     ("checkin", "lookup"): (OBSERVATION, None, None),
     ("checkin", "search"): (OBSERVATION, None, None),
+    # Opening a review's public link, with or without a session, is a look.
+    ("review", "open"): (OBSERVATION, None, None),
     # The Kobo lane's device actions (kobo_lane.md). A sync is the one write:
     # it fixes what the device library should hold. Agents never get `kobo.reset`,
     # so it stays unlisted and reads as a visible gap. `download` and

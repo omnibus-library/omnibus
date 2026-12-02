@@ -268,6 +268,14 @@ The most important object on any screen.
 - **Motion:** on hover it rises `translateY(-5px) scale(1.015)` over 0.35s `cubic-bezier(.2,.7,.2,1)` while its shadow deepens; on touch, a press dims it to 82% brightness.
 - **Missing cover:** a neutral plate with the author in spaced uppercase sans on top and the title in balanced serif below, both sized to the cover with container units.
 
+### Shared Review Page
+The one page a visitor with no account sees (`/share/reviews/{token}`), drawn by the server (`server/src/backend/share/page.{rs,css,js}`) rather than the web client, so it keeps its own copy of these tokens. It is the book page's stage carried outside the app, and where Omnibus is most playful.
+- **Stage:** dark in either scheme and tinted by the book: the cover's own art blurred and drifting behind it, the lamp's glow, and the book resting askew, leaning toward a fine pointer and hopping when tapped. A book with no cover gets the Neutral Plate. The book's `accent_color` is the page's accent, so each review looks like its book.
+- **Stars:** outlined, filled to the rating in the accent, landing one at a time. A review of four stars or more opens with the finishing burst (ribbons, squiggles and diamonds in the accent, cream and gold); a cooler one doesn't.
+- **Sheet:** a 22px card overlapping the stage, with the cloth ribbon marking the place (it swings when touched) and the stoat rising from behind its top edge (it ducks when touched). A few words are set large in the serif behind an opening quote mark; a long review opens on a drop cap in the accent; a squiggle closes it.
+- **Host note:** under the sheet, one dashed-rule line beside a small stoat saying the review lives in someone's own Omnibus, with a link, "Host your own Omnibus", to the Omnibus site. A visitor can dismiss it, and their browser remembers. It never covers the review, and a dead link's page doesn't carry it.
+- **Motion:** everything above sits under `prefers-reduced-motion: no-preference`, and the page reads the same with scripts off.
+
 ### Loading
 Every wait draws from the shared loading kit (`frontend-js/src/components/Loading/`), and the mark follows the shape being filled: the riffle for a page or a reader stage (the line for an audio stage), the line for a section or sheet, and the ring for a row or a busy button. Content whose shape is known gets skeletons instead. Marks breathe on a 1.7s beat, and loaders that would show for less than 160ms never appear. [Rule 12](.claude/rules/12-loading-states.md) is the full guide.
 

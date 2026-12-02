@@ -372,6 +372,10 @@ mod server {
             // handler instead takes `AuthUser` directly, which 401s an
             // unauthenticated request the same way an `/api/*` route does.
             .merge(backend::opds_router(state.clone()))
+            // Public review pages (`/share/reviews/{token}`): outside `/api/*`, so
+            // `require_auth` passes them through; the token is the only credential,
+            // and the router carries its own per-IP limit.
+            .merge(backend::share_router(state.clone()))
             // Hosted MCP endpoint (#2314). Also outside `/api/*` — the
             // handler gates itself on the admin `mcp_enabled` setting (404
             // when off) and authenticates the bearer per request; its tool

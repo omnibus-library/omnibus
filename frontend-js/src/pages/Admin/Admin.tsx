@@ -23,7 +23,9 @@ import { MaintenanceCard } from "./MaintenanceCard";
 import { McpCard } from "./McpCard";
 import { MetadataOrderCard } from "./MetadataOrderCard";
 import { NotificationConnectionsCard } from "./NotificationConnectionsCard";
+import { PublicReviewsCard } from "./PublicReviewsCard";
 import { PublicUrlCard } from "./PublicUrlCard";
+import { PublicUrlNote } from "./PublicUrlNote";
 import { RecentTasksCard } from "./RecentTasksCard";
 import { RegistrationCard } from "./RegistrationCard";
 import { RequestsCard } from "./RequestsCard";
@@ -68,7 +70,15 @@ function Integrations() {
 function Notifications() {
   return (
     <>
-      <PublicUrlCard />
+      {/* First, so a missing address is seen before a connection is set up to link nowhere. */}
+      <section className="card" data-testid="notification-links-card">
+        <h3>Links in notifications</h3>
+        <PublicUrlNote
+          testId="notification-links-url"
+          using="A notification’s link opens the request at"
+          without="Notifications still send, without a link to open."
+        />
+      </section>
       <NotificationConnectionsCard />
     </>
   );
@@ -80,7 +90,9 @@ const BODIES: Record<AdminSlug, ComponentType> = {
   maintenance: Maintenance,
   metadata: MetadataOrderCard,
   cleanup: CleanupCard,
+  general: PublicUrlCard,
   people: People,
+  sharing: PublicReviewsCard,
   integrations: Integrations,
   notifications: Notifications,
   health: HealthSection,

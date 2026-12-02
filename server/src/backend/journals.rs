@@ -220,6 +220,12 @@ pub(super) async fn post_journal_image(
     ),
 )]
 pub(super) async fn get_journal_image(_user: MediaAuthUser, Path(name): Path<String>) -> Response {
+    journal_image_response(name).await
+}
+
+/// An uploaded journal or review image by name, `404` when there is none: the body of
+/// [`get_journal_image`], for the routes that authorise the read some other way.
+pub(super) async fn journal_image_response(name: String) -> Response {
     // Sync `std::fs` read — run on the blocking pool.
     match tokio::task::spawn_blocking(move || db::journal_images::read_journal_image(&name)).await {
         Ok(Some((mime, bytes))) => (

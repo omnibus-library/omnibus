@@ -725,6 +725,46 @@ export function reviewHandlers(
   ];
 }
 
+/**
+ * Your review's link as `GET /api/reviews/:uuid/share` reads it: `POST` makes one where
+ * links are on, `DELETE` ends it. `blockedBy` is what stops the server handing links out.
+ */
+export function reviewShareHandlers(
+  initial: {
+    blockedBy?: "disabled" | "no_public_url" | null;
+    url?: string | null;
+  } = {},
+) {
+  const blocked_by = initial.blockedBy ?? null;
+  const available = blocked_by === null;
+  let url = initial.url ?? null;
+  let minted = 0;
+  const refusals = {
+    disabled: "review links are turned off on this server",
+    no_public_url: "this server has no public URL for review links to use",
+  };
+  return [
+    http.get("/api/reviews/:uuid/share", () =>
+      HttpResponse.json({
+        available,
+        blocked_by,
+        url: available ? url : null,
+      }),
+    ),
+    http.post("/api/reviews/:uuid/share", () => {
+      if (blocked_by !== null)
+        return new HttpResponse(refusals[blocked_by], { status: 409 });
+      minted += 1;
+      url ??= `https://books.example.com/share/reviews/token-${minted}`;
+      return HttpResponse.json({ available, blocked_by, url });
+    }),
+    http.delete("/api/reviews/:uuid/share", () => {
+      url = null;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ];
+}
+
 /** The passages `GET` lists and `DELETE` removes, starting at `initial`; each deleted id lands in `deleted`. */
 export function highlightsHandlers(
   initial: Highlight[],

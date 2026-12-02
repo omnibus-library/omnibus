@@ -17,6 +17,7 @@ import {
   fetchJournalEntries,
   fetchProgress,
   fetchReadStatus,
+  fetchReviewShare,
   fetchReviews,
   fetchShelves,
   fetchShelvesContaining,
@@ -72,6 +73,13 @@ export const reviewsQuery = (uuid: BookUuid) =>
   queryOptions({
     queryKey: ["book", uuid, "reviews"],
     queryFn: () => fetchReviews(uuid),
+  });
+
+/** Whether the server hands out review links, and the link to your review once you made one. */
+export const reviewShareQuery = (uuid: BookUuid) =>
+  queryOptions({
+    queryKey: ["book", uuid, "reviews", "share"],
+    queryFn: () => fetchReviewShare(uuid),
   });
 
 export const highlightsQuery = (uuid: BookUuid) =>
