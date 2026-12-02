@@ -1,5 +1,6 @@
 // The public review page's only script. The page reads without it; this adds the
-// spoiler reveal, the viewer's own date, and the touches that answer the reader:
+// spoiler reveal, the viewer's own date, dismissing the note about hosting
+// Omnibus, and the touches that answer the reader:
 // the book leaning toward the pointer and hopping when tapped, the ribbon's swing,
 // the stoat ducking behind the sheet.
 (function () {
@@ -32,6 +33,32 @@
       });
     }
   });
+
+  // The note about hosting Omnibus stays away for a visitor who dismissed it.
+  var host = document.querySelector(".host");
+  if (host) {
+    var DISMISSED = "omn.hostNoteDismissed";
+    // Storage can be blocked; the note then comes back on the next visit.
+    function stored() {
+      try {
+        return localStorage.getItem(DISMISSED) === "1";
+      } catch (error) {
+        return false;
+      }
+    }
+    var dismiss = host.querySelector(".host-dismiss");
+    if (stored()) {
+      host.hidden = true;
+    } else if (dismiss) {
+      dismiss.hidden = false;
+      dismiss.addEventListener("click", function () {
+        host.hidden = true;
+        try {
+          localStorage.setItem(DISMISSED, "1");
+        } catch (error) {}
+      });
+    }
+  }
 
   // Restarts a class-driven animation: off, a forced reflow, on again.
   function replay(element, name) {

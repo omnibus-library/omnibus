@@ -10,6 +10,10 @@ export class SharedReviewPage {
   readonly review: Locator;
   /** What every link that opens nothing shows instead. */
   readonly goneHeading: Locator;
+  /** The note under a review that Omnibus can be hosted, until the visitor dismisses it. */
+  readonly hostNote: Locator;
+  readonly hostLink: Locator;
+  readonly hostDismissButton: Locator;
 
   constructor(readonly page: Page) {
     // The stage's own title: a review's text may bring headings of its own.
@@ -20,11 +24,27 @@ export class SharedReviewPage {
     this.goneHeading = page.getByRole("heading", {
       name: "Nothing to read here",
     });
+    this.hostNote = page.getByRole("complementary", { name: "About Omnibus" });
+    this.hostLink = this.hostNote.getByRole("link", {
+      name: "Host your own Omnibus",
+    });
+    this.hostDismissButton = this.hostNote.getByRole("button", {
+      name: "Dismiss",
+    });
   }
 
   /** Opens `link`, the absolute address a reader copied, and returns the page's response. */
   async goto(link: string): Promise<Response | null> {
     return this.page.goto(link);
+  }
+
+  async reload(): Promise<void> {
+    await this.page.reload();
+  }
+
+  /** Dismisses the note about hosting Omnibus, which the browser then remembers. */
+  async dismissHostNote(): Promise<void> {
+    await this.hostDismissButton.click();
   }
 
   /** Everything the page prints, to show what it leaves out. */

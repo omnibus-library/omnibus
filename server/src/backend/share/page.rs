@@ -7,8 +7,9 @@
 //! The page is the book page's stage carried outside the app: the cover's own
 //! colours behind the book, which rests askew under the lamp; stars that land one
 //! at a time; a ribbon marking the review; a burst of ribbons for a review of four
-//! stars or more; the stoat looking over the top of the sheet. It reads without
-//! the script and holds still under reduced motion.
+//! stars or more; the stoat looking over the top of the sheet. Under the sheet a
+//! note the visitor can dismiss says Omnibus can be hosted and links to its site.
+//! It reads without the script and holds still under reduced motion.
 
 use std::fmt::Write as _;
 
@@ -23,6 +24,9 @@ const DROPCAP_CHARS: usize = 400;
 
 /// The rating, in half stars, from which the page opens with a burst: four stars.
 const BURST_HALF_STARS: i64 = 8;
+
+/// Where a visitor can read about Omnibus and how to host it.
+const SITE_URL: &str = "https://omnibus-library.github.io/omnibus/";
 
 const STYLE: &str = include_str!("page.css");
 const SCRIPT: &str = include_str!("page.js");
@@ -100,7 +104,13 @@ pub(super) fn review_page(view: &PageView) -> String {
             escape(view.page_url)
         );
     }
-    let body = format!("{}{}{}", stage(view), sheet(view), colophon());
+    let body = format!(
+        "{}{}{}{}",
+        stage(view),
+        sheet(view),
+        host_note(),
+        colophon()
+    );
     document(&head, &body, view.accent.and_then(safe_accent))
 }
 
@@ -314,6 +324,21 @@ fn monogram(reviewer: &str) -> String {
         .chars()
         .find(|c| c.is_alphanumeric())
         .map_or_else(|| "·".to_string(), |c| c.to_uppercase().collect())
+}
+
+/// The note under a review that Omnibus is something a visitor can host too.
+/// Its dismiss button starts hidden: only the script can honour it.
+fn host_note() -> String {
+    format!(
+        "<aside class=\"host\" aria-label=\"About Omnibus\">\n{stoat}\n\
+         <p>This review lives in someone’s own Omnibus, a home for the books they own. \
+         <a href=\"{SITE_URL}\" target=\"_blank\" rel=\"noopener noreferrer\">Host your own \
+         Omnibus<span aria-hidden=\"true\"> →</span></a></p>\n\
+         <button type=\"button\" class=\"host-dismiss\" aria-label=\"Dismiss\" hidden>\
+         <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 4l8 8M12 4l-8 8\"/></svg>\
+         </button>\n</aside>\n",
+        stoat = stoat(30),
+    )
 }
 
 fn colophon() -> &'static str {

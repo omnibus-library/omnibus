@@ -273,6 +273,7 @@ The one page a visitor with no account sees (`/share/reviews/{token}`), drawn by
 - **Stage:** dark in either scheme and tinted by the book: the cover's own art blurred and drifting behind it, the lamp's glow, and the book resting askew, leaning toward a fine pointer and hopping when tapped. A book with no cover gets the Neutral Plate. The book's `accent_color` is the page's accent, so each review looks like its book.
 - **Stars:** outlined, filled to the rating in the accent, landing one at a time. A review of four stars or more opens with the finishing burst (ribbons, squiggles and diamonds in the accent, cream and gold); a cooler one doesn't.
 - **Sheet:** a 22px card overlapping the stage, with the cloth ribbon marking the place (it swings when touched) and the stoat rising from behind its top edge (it ducks when touched). A few words are set large in the serif behind an opening quote mark; a long review opens on a drop cap in the accent; a squiggle closes it.
+- **Host note:** under the sheet, one dashed-rule line beside a small stoat saying the review lives in someone's own Omnibus, with a link, "Host your own Omnibus", to the Omnibus site. A visitor can dismiss it, and their browser remembers. It never covers the review, and a dead link's page doesn't carry it.
 - **Motion:** everything above sits under `prefers-reduced-motion: no-preference`, and the page reads the same with scripts off.
 
 ### Loading

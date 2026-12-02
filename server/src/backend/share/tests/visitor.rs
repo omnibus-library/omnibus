@@ -108,6 +108,26 @@ async fn share_page_gives_every_dead_link_the_same_404() {
 }
 
 #[tokio::test]
+async fn share_page_invites_the_visitor_to_host_omnibus_and_a_dead_link_does_not() {
+    let w = world(Some(PUBLIC)).await;
+    w.write(review(4.0, "Worth the walk.")).await;
+    let path = w.share().await;
+
+    let (_, _, html) = w.open(&path).await;
+    let (_, _, gone) = w.open("/share/reviews/never-made").await;
+
+    assert!(html.contains("<aside class=\"host\" aria-label=\"About Omnibus\">"));
+    // A new tab, telling the site nothing about the server it was opened from.
+    assert!(html.contains(
+        "<a href=\"https://omnibus-library.github.io/omnibus/\" target=\"_blank\" \
+         rel=\"noopener noreferrer\">Host your own Omnibus"
+    ));
+    // Hidden until the script that honours it runs.
+    assert!(html.contains("class=\"host-dismiss\" aria-label=\"Dismiss\" hidden>"));
+    assert!(!gone.contains("<aside"), "{gone}");
+}
+
+#[tokio::test]
 async fn share_page_stops_opening_while_the_public_url_is_unset() {
     let w = world(Some(PUBLIC)).await;
     w.write(review(4.0, "Good.")).await;

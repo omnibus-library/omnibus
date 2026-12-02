@@ -10,6 +10,8 @@ import { fixturesDir, seedLibrary } from "../utils/seed";
 // household figures.
 const SHARED_BOOK = FIXTURE_BOOKS.find((b) => b.slug === "middlemarch")!;
 
+const OMNIBUS_SITE = "https://omnibus-library.github.io/omnibus/";
+
 const REVIEW_TEXT = "Every thread pays off. Read it slowly.";
 const NOTES_TEXT = "Lend my copy to Sam, never to Alex.";
 
@@ -124,6 +126,18 @@ test.describe("review sharing", () => {
         readerAccount.username,
       );
       expect(await sharedReviewPage.bodyText()).not.toContain(NOTES_TEXT);
+    });
+
+    await test.step("dismiss the note about hosting Omnibus, for good", async () => {
+      await expect(sharedReviewPage.hostLink).toHaveAttribute(
+        "href",
+        OMNIBUS_SITE,
+      );
+      await sharedReviewPage.dismissHostNote();
+      await expect(sharedReviewPage.hostNote).toBeHidden();
+      await sharedReviewPage.reload();
+      await expect(sharedReviewPage.review).toContainText(REVIEW_TEXT);
+      await expect(sharedReviewPage.hostNote).toBeHidden();
     });
 
     await test.step("find the review in the admin's list and stop it", async () => {
