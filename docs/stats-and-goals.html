@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Stats and goals · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Stats and goals · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="The Omnibus Stats page explained: runs, goals, the period and standing figures, how days and time zones are counted, sharing stats with the household, and the chart builder.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html" aria-current="page">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Reading and listening</p>
+<!-- /docs:crumbs -->
+<h1>Stats and goals</h1>
+<p class="lede">The Stats page is a picture of your reading and listening: the run of days you're on, how you're doing against your goals, and what a week, a month or a year looked like. You can share it with the household, and look at theirs when they share.</p>
+
+<h2 id="opening">Opening Stats</h2>
+<p>Click <strong>Stats</strong> in the top bar. Until you've read or listened to something it says <strong>No reading activity yet</strong>. Figures can be up to about a minute behind, so a page you just turned may take a moment to count.</p>
+<p>Two tabs near the top choose what the page is about:</p>
+<dl>
+  <div><dt><strong>User</strong></dt><dd>Your reading. This is where the page opens, and most of this page describes it.</dd></div>
+  <div><dt><strong>Library</strong></dt><dd>The collection itself, the same for everyone: how many books, words, pages and hours of audio it holds, and how it breaks down by format, language, publisher, publication decade and genre. Nothing here depends on the period you pick.</dd></div>
+</dl>
+
+<h2 id="what-counts">What gets counted</h2>
+<dl>
+  <div><dt>Reading and listening time</dt><dd>The time a book is open in a reader, or an audiobook is playing.</dd></div>
+  <div><dt>Sittings</dt><dd>Time on one book with no break longer than 15 minutes. A sitting under a minute isn't counted as a sitting, but its time still counts.</dd></div>
+  <div><dt>Pages read</dt><dd>How far you moved through each book, measured against its length in pages. It's exact for some books and an estimate for others, and a book whose length isn't known adds nothing. Listening turns no pages.</dd></div>
+  <div><dt>Books finished</dt><dd>Books you marked <strong>Finished</strong>, counted once each on the day you finished them.</dd></div>
+  <div><dt>Active days</dt><dd>Days with any reading or listening.</dd></div>
+</dl>
+
+<h3 id="leave-out">Leaving books out</h3>
+<p>To keep some books out of your stats, say the picture books you read aloud, use a filter:</p>
+<ol class="steps">
+  <li><p>Open <strong>Settings › Preferences</strong>, and under <strong>Stats</strong> find <strong>Leave out of my stats</strong>.</p></li>
+  <li><p>Press <strong>Edit filters</strong>. Build a filter with the same buttons as the library's filter bar (Shelf, Tag, Genre, Author, Series, Format); see <a href="browsing.html#filtering">Filtering</a>.</p></li>
+  <li><p>Check the preview, which counts how many books the filter leaves out and lists them by series, then press <strong>Save</strong>.</p></li>
+</ol>
+<p>Those books stop counting everywhere in your stats, including what other readers see of them. To count them again, edit the filter and clear it.</p>
+
+<h2 id="top">The top of the page</h2>
+<p>The top of the page doesn't change with the period you pick.</p>
+<ul>
+  <li>Your run: how many days in a row you've read or listened, over a bar for each day of the last six weeks. A run that ended yesterday still counts until today is over, so you have all day to keep it going. When you aren't on one, it says <strong>No run right now</strong>.</li>
+  <li>Your yearly goal: a ring for the books you've finished this year against your target. It says how many are left to go, or <strong>Goal met</strong>. With no target it still shows how many you've finished so far.</li>
+  <li>Your daily goals: today's pages and minutes, against your targets when you've set them.</li>
+  <li><strong>Set goals</strong>, or <strong>Edit goals</strong> once you have some, opens <a href="#goals">Settings › Goals</a>.</li>
+</ul>
+
+<h2 id="window">In this window</h2>
+<p>The band headed <strong>In this window</strong> covers one period, chosen with the buttons beside it:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Button</th><th>Covers</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Week</strong></td><td>This week so far, from Monday</td></tr>
+    <tr><td><strong>Month</strong></td><td>This month so far, from the 1st. The page opens on this.</td></tr>
+    <tr><td><strong>Year</strong></td><td>This year so far, from 1 January</td></tr>
+    <tr><td><strong>Lifetime</strong></td><td>Everything you've tracked</td></tr>
+  </tbody>
+</table></div>
+<p>A week starts on Monday, so on a Monday the Week view holds one day. Only this band changes when you switch; the top of the page and the band below stay as they are.</p>
+
+<h3 id="tiles">The four tiles</h3>
+<p><strong>Finished</strong> (books), <strong>Pages read</strong>, <strong>Listening</strong> (time) and <strong>How you rated</strong> (your average stars). Each compares itself with the same stretch of the period before, so on the 10th of a month, Month compares against the 1st to the 10th of last month. The change shows as a percentage (in stars, for ratings), or as <em>new</em> or <em>flat</em>. Lifetime has nothing earlier to compare with, so it shows no change.</p>
+<p>Click a tile for more: the trend behind it, the comparison in words, and what it couldn't measure. Pages read adds your reading speed and when page tracking began; How you rated adds how your ratings spread across the stars; Finished lists the books and how long they were. Close it with <strong>✕</strong> or <kbd>Esc</kbd>.</p>
+
+<h3 id="window-cards">Below the tiles</h3>
+<dl>
+  <div><dt><strong>Your reading clock</strong></dt><dd>When in the day you read and listen, as a 24-hour dial, and which days of the week.</dd></div>
+  <div><dt><strong>Where the time went</strong></dt><dd>The genres of the books you spent time in, and how your time split between reading and listening. Books without a genre don't appear in the ring.</dd></div>
+  <div><dt>The standouts</dt><dd>The period's records: longest and shortest book, fastest read, longest sitting, biggest day, busiest week, most-read author and most-read subject.</dd></div>
+</dl>
+
+<h2 id="standing">Outside the window</h2>
+<p>The band headed <strong>Outside the window</strong> keeps the same figures whichever period you pick:</p>
+<dl>
+  <div><dt><strong>Every day of the last year</strong></dt><dd>A square for each day, darker the longer you read, with your current run outlined, and how many days you read.</dd></div>
+  <div><dt><strong>In progress</strong></dt><dd>The books you have open, with how far you are. Once the year is far enough along, it adds where your pace will take you: <em>At this pace you finish the year on 31 books</em>.</dd></div>
+  <div><dt><strong>Recently finished</strong></dt><dd>Your latest finished books and the stars you gave them.</dd></div>
+  <div><dt><strong>Books finished · trailing 12 months</strong></dt><dd>A bar for each of the last twelve months, ending with this one so far.</dd></div>
+</dl>
+
+<h2 id="goals">Goals</h2>
+<p>You can set three targets, any or none of them:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Goal</th><th>Counts</th><th>Range</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Books this year</strong></td><td>A book once, on the day you finish it</td><td>1 to 10,000</td></tr>
+    <tr><td><strong>Pages a day</strong></td><td>How far you move through your books, estimated in pages</td><td>1 to 2,000</td></tr>
+    <tr><td><strong>Minutes a day</strong></td><td>Reading and listening together</td><td>1 to 1,440</td></tr>
+  </tbody>
+</table></div>
+<ol class="steps">
+  <li><p>Open <strong>Settings › Goals</strong>, or press <strong>Set goals</strong> on the Stats page.</p></li>
+  <li><p>Type a whole number into each goal you want. Leave a field empty for no goal.</p></li>
+  <li><p>Press <strong>Save all</strong>.</p></li>
+</ol>
+<p>To drop a goal, empty its field and save. Clearing a goal, or changing it, keeps the progress you've already made: the books you've finished this year still count. Goals are your own; other readers looking at your stats see your progress against them but can't change them.</p>
+
+<h2 id="days-and-time-zones">Days and time zones</h2>
+<p>A "day" in your stats is a day on the clock of the device you're looking from. Your browser tells Omnibus its time zone, and every figure that depends on which day something happened is worked out on that one calendar: the run, active days, the year grid, today's goals, where this week, month and year begin, and the chart builder's days. That way, what you read this morning always counts toward today, wherever you are.</p>
+<p>It also means that if you travel, your history is redrawn on the new calendar. A late-night sitting can move to the next day, so a run can grow or shrink by a day. When you're home again it moves back.</p>
+<p>The reading clock works the other way: it places each sitting at the time of day it was where you read it, so an evening read on holiday stays in the evening. Older sittings recorded before Omnibus kept the time zone can't be placed on a clock, so they're left off it, and a line under the clock says how much time that is. They still count everywhere else.</p>
+<p>When you look at another reader's stats, the days are cut on your calendar, not theirs.</p>
+
+<h2 id="sharing">Sharing with the household</h2>
+<p>Your stats are shared with the other readers on the server by default. To change that, use the <strong>Visible to your household</strong> switch on your own Stats page, or <strong>Share stats with household</strong> in <strong>Settings › Preferences</strong> under Privacy. It saves straight away.</p>
+<p>While you share:</p>
+<ul>
+  <li>Other readers can open your Stats page: your run, goals, periods, open books and finished books.</li>
+  <li>Your time in a book appears in the <strong>Household</strong> panel on that book's page for readers who open it.</li>
+</ul>
+<p>Turn it off and both stop at once. Admins get no exception; an admin sees only the stats of readers who share. Books you've <a href="#leave-out">left out of your stats</a> are left out of what others see too.</p>
+
+<h3 id="reader-picker">Looking at someone else's stats</h3>
+<p>Once at least one other reader shares, a <strong>Stats for</strong> menu appears at the top of the page.</p>
+<ol class="steps">
+  <li><p>Press <strong>Stats for You</strong> and pick a reader.</p></li>
+  <li><p>The page shows their stats, headed with their name. Everything works as it does on yours, except that the sharing switch and the goals button are only on your own page.</p></li>
+  <li><p>Pick <strong>You</strong> to come back.</p></li>
+</ol>
+<p>If they stop sharing while you're looking, or you follow an old link, the page says <strong>This reader isn't sharing their stats</strong> and offers a way back to yours.</p>
+
+<h2 id="chart-builder">The chart builder</h2>
+<p>For questions the Stats page doesn't answer, the chart builder plots your own reading over time. Nothing in the app links to it, so open <code>/stats/chart</code> on your server's address, for example <code>http://localhost:3000/stats/chart</code>.</p>
+<ol class="steps">
+  <li>
+    <p>Under <strong>Measures</strong>, tick what to plot:</p>
+    <ul>
+      <li><strong>Books finished</strong> and <strong>Avg book length</strong> (per book finished)</li>
+      <li><strong>Avg rating</strong> (per rating)</li>
+      <li><strong>Reading minutes</strong>, <strong>Listening minutes</strong>, <strong>Sittings</strong> and <strong>Avg sitting length</strong> (per sitting)</li>
+      <li><strong>Pages read</strong> (per day read)</li>
+    </ul>
+  </li>
+  <li><p>Choose <strong>Group by</strong>: <strong>Daily</strong>, <strong>Weekly</strong>, <strong>Monthly</strong> or <strong>Yearly</strong>.</p></li>
+  <li><p>Choose the <strong>Period</strong>: <strong>Week</strong>, <strong>Month</strong>, <strong>Year</strong> or <strong>Lifetime</strong>. It opens on Monthly over this Year.</p></li>
+  <li><p>Optionally, <strong>Split</strong> <strong>By genre</strong>. That needs exactly one measure, and one counted per book finished.</p></li>
+</ol>
+<p>A chart has room for two scales, one on each side. Measures that share a unit, such as Reading minutes and Listening minutes, share a scale; once two units are in use, measures in a third are greyed out until you untick one. Point at a period to read its values, and drag across several to zoom in on them; <strong>Show all</strong> zooms back out. A legend and a table of the numbers sit under the chart. Nothing you build is saved.</p>
+
+<h2 id="mobile">On iPhone and Android</h2>
+<p>Both apps have a Stats tab. Its figures are worked out by the same server, so a run or a goal reads the same on every device. See <a href="ios.html">iPhone and iPad app</a> and <a href="android.html">Android app</a>.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="ebook-and-audiobook.html"><small>Previous</small><span>Ebook and audiobook together</span></a>
+  <a class="next" href="ios.html"><small>Next</small><span>iPhone and iPad app</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/stats-and-goals.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>
