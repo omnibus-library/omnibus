@@ -173,16 +173,61 @@ pub struct BookReviews {
     pub summary: Option<ReviewSummary>,
 }
 
+/// Why a server isn't handing out review links.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewShareBlock {
+    /// An admin hasn't turned review links on, or has turned them off.
+    Disabled,
+    /// Review links are on, but the server has no public URL to build them on.
+    NoPublicUrl,
+}
+
 /// Your review's public link: whether this server hands links out, and yours if you made one.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct ReviewShare {
-    /// Whether this server hands out links: only once an admin has set its public URL.
-    /// While false, no link opens, including one made earlier.
+    /// Whether this server hands out links: an admin has turned review links on and set
+    /// the server's public URL. While false, no link opens, including one made earlier.
     pub available: bool,
+    /// Why links are unavailable: `disabled` when an admin has them off, `no_public_url`
+    /// when they are on but the server has no public URL. Null while `available` is true.
+    pub blocked_by: Option<ReviewShareBlock>,
     /// The link anyone can open to read your review's stars and text, never your private
     /// notes. Null when you haven't shared the review, or while `available` is false.
+    pub url: Option<String>,
+}
+
+/// Whether readers may share a review by public link. `GET /api/settings/review-links`
+/// returns it and `POST /api/settings/review-links` takes it.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct ReviewLinksStatus {
+    pub enabled: bool,
+}
+
+/// One review a reader has shared by link, as an admin lists them.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct SharedReviewListing {
+    /// Names the link to `DELETE /api/admin/review-shares/{review_id}`.
+    pub review_id: i64,
+    pub user_id: i64,
+    /// The reviewer's display name, or their username when they have none.
+    pub username: String,
+    pub book_uuid: String,
+    /// The book's title, with any metadata edits applied. Null when the book has none.
+    pub book_title: Option<String>,
+    /// When the reader made the link, in Unix seconds.
+    pub shared_at: i64,
+    /// The same moment as `shared_at`, as an ISO 8601 string in UTC.
+    pub shared_at_iso: String,
+    /// The link itself. Null while review links are off or the server has no public URL,
+    /// when it wouldn't open.
     pub url: Option<String>,
 }
 

@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Send a push notification through ntfy when something in Omnibus needs a person, and set the public address those notifications link to.">
+<meta name="description" content="Send a push notification through ntfy when something in Omnibus needs a person, with a link back to it at the server's public address.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -86,6 +86,7 @@
   </ul></div>
   <div class="side-group"><p class="side-h">Administration</p><ul>
     <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
     <li><a href="admin-sources.html">Library sources</a></li>
     <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
     <li><a href="admin-metadata.html">Metadata providers</a></li>
@@ -126,18 +127,9 @@
 <p>Only an admin can change these settings, and they apply to the whole server. There's no per-reader setting in Omnibus: a connection posts to one ntfy topic, and each person decides for themselves whether to subscribe to it in their ntfy app. The page needs a connection to the server; on iPhone the controls are greyed out while you're offline.</p>
 <p>Right now there's one thing Omnibus notifies about: a <a href="book-requests.html">book request</a> waiting for someone to pick a version. So notifications are mostly useful once book requests are turned on. <a href="#events">What sends a notification</a> has the details.</p>
 
-<h2 id="public-url">Public server URL</h2>
-<p>The address your household reaches Omnibus at, such as <code>https://books.example.com</code>. Omnibus uses it only for links that leave the app: tapping a notification opens the request at this address, and a <a href="journal-and-reviews.html#sharing-a-review">review someone shares by link</a> opens there. Without it, notifications still arrive, just without a link, and nobody can share a review.</p>
-<p>Setting it also turns on review links, which anyone holding one can open without signing in. Clearing it turns every review link off at once; setting it again brings back the links that weren't stopped.</p>
-<ol class="steps">
-  <li><p>Type the address into <strong>Public server URL</strong> (on iPhone, <strong>Public URL</strong>).</p></li>
-  <li><p>Choose <strong>Save public URL</strong> (on iPhone, <strong>Save</strong>). The status reads <strong>Saved here</strong>.</p></li>
-</ol>
-<p>The address must start with <code>http://</code> or <code>https://</code> and can't contain a username, password, query or <code>#</code> fragment. A path is kept, and a trailing slash is dropped. If Omnibus refuses an address, the reason appears under the field.</p>
-<p>To remove it, choose <strong>Clear saved URL</strong> (on iPhone, <strong>Clear</strong>). If the server has <code>OMNIBUS_PUBLIC_URL</code> set, that address takes over and the status reads <strong>Set by the server's environment (OMNIBUS_PUBLIC_URL)</strong>; otherwise it reads <strong>Not set</strong>.</p>
-<aside class="callout note">
-  <p>This isn't the same as <code>OMNIBUS_PUBLIC_ORIGIN</code>, the list of addresses Omnibus accepts sign-ins from (see <a href="install.html#what-to-edit">Install with Docker</a>). Setting one doesn't set the other.</p>
-</aside>
+<h2 id="public-url">Links in notifications</h2>
+<p>A notification's link opens the request at the server's public URL, the address your household reaches Omnibus at. On the web it's set in <strong>Administration › General</strong>; see <a href="admin-sharing.html#public-url">Server address and sharing</a>. On iPhone it's on this screen, as <strong>Public URL</strong>.</p>
+<p>At the top of the Notifications section, <strong>Links in notifications</strong> shows the address in use, with <strong>Change it in General</strong>. If none is set it says <strong>No public server URL is set</strong>: notifications still arrive, just without a link.</p>
 
 <h2 id="ntfy">Before you start: ntfy</h2>
 <p>ntfy is a free, open-source service for sending push notifications. You can use the public server at <code>https://ntfy.sh</code> or <a href="https://docs.ntfy.sh/install/">run your own</a>. Each person who wants the notifications installs the ntfy app (Android, iPhone, or the web app) and subscribes to the topic you choose.</p>
@@ -189,7 +181,7 @@ Ada asked for the ebook of “Dune” by Frank Herbert. 4 versions to choose fro
 <p>Rarely, a notification can arrive twice: if the server stops just after ntfy accepted it, Omnibus sends it again when it starts. The record of each connection's deliveries is kept for 30 days.</p>
 
 <h2 id="environment">Setting the public URL from the environment</h2>
-<p>You can set the public server URL with the <code>OMNIBUS_PUBLIC_URL</code> environment variable instead, for example <code>OMNIBUS_PUBLIC_URL: "https://books.example.com"</code> in your compose file. The first time Omnibus starts with it set and nothing saved, it saves that address, and from then on the app's value wins. An address it can't accept is skipped with a warning in the log. Notification connections themselves can only be set up in the app.</p>
+<p>The public server URL can come from the <code>OMNIBUS_PUBLIC_URL</code> environment variable instead; see <a href="admin-sharing.html#environment">Server address and sharing</a>. Notification connections themselves can only be set up in the app.</p>
 </article>
 <!-- docs:pager -->
 <nav class="pager" aria-label="Previous and next page">

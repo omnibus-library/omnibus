@@ -65,6 +65,10 @@ const SMTP_SECURITY_KEY: &str = "smtp_security";
 /// missing row reads as disabled, so a fresh install exposes no MCP surface.
 const MCP_ENABLED_KEY: &str = "mcp_enabled";
 
+/// `settings` KV key for the public review links switch. A missing row reads
+/// as off, so a fresh install serves no review to a signed-out visitor.
+const REVIEW_LINKS_ENABLED_KEY: &str = "review_links_enabled";
+
 /// Errors returned by the settings data layer.
 #[derive(Debug, thiserror::Error)]
 pub enum SettingsError {
@@ -84,21 +88,46 @@ pub enum SettingsError {
 /// `/mcp` handler (no cache), so flipping the toggle takes effect without a
 /// restart. Default (no row) is **off**.
 pub async fn mcp_enabled(pool: &SqlitePool) -> Result<bool, SettingsError> {
-    let v: Option<String> = sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
-        .bind(MCP_ENABLED_KEY)
-        .fetch_optional(pool)
-        .await?;
-    Ok(v.as_deref() == Some("1"))
+    flag(pool, MCP_ENABLED_KEY).await
 }
 
 /// Enable or disable the hosted `/mcp` endpoint (admin-only write at the
 /// HTTP layer).
 pub async fn set_mcp_enabled(pool: &SqlitePool, enabled: bool) -> Result<(), SettingsError> {
+    set_flag(pool, MCP_ENABLED_KEY, enabled).await
+}
+
+/// Whether readers may share a review by public link. Read per request by the
+/// share routes, so the switch turns every link off, or back on, at once.
+/// Default (no row) is **off**.
+pub async fn review_links_enabled(pool: &SqlitePool) -> Result<bool, SettingsError> {
+    flag(pool, REVIEW_LINKS_ENABLED_KEY).await
+}
+
+/// Allow or stop public review links (admin-only write at the HTTP layer).
+/// Turning them off keeps every link's token, so turning them on restores them.
+pub async fn set_review_links_enabled(
+    pool: &SqlitePool,
+    enabled: bool,
+) -> Result<(), SettingsError> {
+    set_flag(pool, REVIEW_LINKS_ENABLED_KEY, enabled).await
+}
+
+/// A switch stored as `1` / `0`; a missing row reads as off.
+async fn flag(pool: &SqlitePool, key: &str) -> Result<bool, SettingsError> {
+    let v: Option<String> = sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
+        .bind(key)
+        .fetch_optional(pool)
+        .await?;
+    Ok(v.as_deref() == Some("1"))
+}
+
+async fn set_flag(pool: &SqlitePool, key: &str, enabled: bool) -> Result<(), SettingsError> {
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )
-    .bind(MCP_ENABLED_KEY)
+    .bind(key)
     .bind(if enabled { "1" } else { "0" })
     .execute(pool)
     .await?;

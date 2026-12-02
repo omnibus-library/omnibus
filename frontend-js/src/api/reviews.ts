@@ -1,12 +1,17 @@
+import { queryOptions } from "@tanstack/react-query";
 import type { BookUuid, UserId } from "./core";
 import { ok, send } from "./core";
 import {
   getBookReviews,
   getDeleteReviewShareUrl,
   getDeleteReviewUrl,
+  getDeleteSharedReviewUrl,
   getPatchReviewUrl,
+  getPostReviewLinksUrl,
   getPostReviewShareUrl,
+  getReviewLinks,
   getReviewShare,
+  getSharedReviews,
 } from "./generated/omnibus";
 import type {
   AttributedReview as AttributedReviewWire,
@@ -14,6 +19,7 @@ import type {
   ReviewPatch,
   ReviewShare as ReviewShareWire,
   Review as ReviewWire,
+  SharedReviewListing as SharedReviewWire,
   ReviewSummary as SummaryWire,
 } from "./generated/schemas";
 import {
@@ -129,9 +135,17 @@ export async function deleteReview(uuid: BookUuid): Promise<void> {
   await send(getDeleteReviewUrl(encodeURIComponent(uuid)), "DELETE");
 }
 
-/** Your review's public link: whether the server hands links out, and yours once you made one. */
+/**
+ * Your review's public link: whether the server hands links out, why not when it doesn't
+ * (`disabled`: an admin has review links off; `no_public_url`: the server has no public
+ * address to build them on), and yours once you made one.
+ */
 function toReviewShare(wire: ReviewShareWire) {
-  return { available: wire.available, url: wire.url ?? null };
+  return {
+    available: wire.available,
+    blockedBy: wire.blocked_by ?? null,
+    url: wire.url ?? null,
+  };
 }
 
 export type ReviewLink = ReturnType<typeof toReviewShare>;
@@ -154,4 +168,42 @@ export async function shareReview(uuid: BookUuid): Promise<ReviewLink> {
 /** Ends your review's link for good; sharing again makes a new one. */
 export async function stopSharingReview(uuid: BookUuid): Promise<void> {
   await send(getDeleteReviewShareUrl(encodeURIComponent(uuid)), "DELETE");
+}
+
+// The admin's side of review links. Every query key starts with "admin".
+
+/** Whether readers may share a review by public link. */
+export const reviewLinksQuery = queryOptions({
+  queryKey: ["admin", "review-links"],
+  queryFn: async () => ok(await getReviewLinks()),
+});
+
+/** Turns review links on or off for the whole server. */
+export async function setReviewLinksEnabled(enabled: boolean) {
+  await send(getPostReviewLinksUrl(), "POST", { enabled });
+}
+
+/** One review a reader has shared by link, as the admin's list shows it. */
+function toSharedReview(wire: SharedReviewWire) {
+  return {
+    reviewId: wire.review_id,
+    reader: { id: wire.user_id as UserId, name: wire.username },
+    bookUuid: wire.book_uuid as BookUuid,
+    bookTitle: wire.book_title ?? null,
+    sharedAt: wire.shared_at,
+    url: wire.url ?? null,
+  };
+}
+
+export type SharedReview = ReturnType<typeof toSharedReview>;
+
+/** Every review shared by link, newest link first. */
+export const sharedReviewsQuery = queryOptions({
+  queryKey: ["admin", "review-shares"],
+  queryFn: async () => ok(await getSharedReviews()).map(toSharedReview),
+});
+
+/** Ends one reader's link for good; they can share again, on a new link. */
+export async function stopSharedReview(reviewId: number): Promise<void> {
+  await send(getDeleteSharedReviewUrl(reviewId), "DELETE");
 }

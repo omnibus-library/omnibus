@@ -11,7 +11,7 @@ import { ConfirmModal } from "../../components/ConfirmModal/ConfirmModal";
 import { CopyGlyph } from "../../components/Glyphs/Glyphs";
 import { BusyLabel, Loading } from "../../components/Loading/Loading";
 import { useCurrentUser } from "../../session";
-import { NOTIFICATIONS_HREF } from "../../settingsIndex";
+import { GENERAL_HREF, SHARING_HREF } from "../../settingsIndex";
 import { reviewShareQuery } from "./queries";
 
 const TITLE_ID = "bd-share-title";
@@ -109,26 +109,41 @@ function SharedLink({
   );
 }
 
+// What stands between this server and a review link, and where an admin lifts it.
+const BLOCKS = {
+  disabled: {
+    why: "Review links are turned off on this server.",
+    admin: "Turn them on in Administration › Sharing.",
+    reader: "An admin can turn them on in Administration › Sharing.",
+    to: SHARING_HREF,
+    action: "Open Sharing settings",
+  },
+  no_public_url: {
+    why: "Review links are built on this server’s public address, and it doesn’t have one yet.",
+    admin: "Set it in Administration › General.",
+    reader: "An admin sets it in Administration › General.",
+    to: GENERAL_HREF,
+    action: "Set the public URL",
+  },
+} as const;
+
 /** Why there is no link to make here, and for an admin, where to fix that. */
-function Unavailable() {
+function Unavailable({ blockedBy }: { blockedBy: ReviewLink["blockedBy"] }) {
   const { isAdmin } = useCurrentUser();
+  const block = BLOCKS[blockedBy ?? "disabled"];
   return (
     <>
       <p className="del-copy" data-testid="review-share-unavailable">
-        Review links are built on this server’s public address, and it doesn’t
-        have one yet.{" "}
-        {isAdmin
-          ? "Set it in Administration › Notifications."
-          : "An admin sets it in Administration › Notifications."}
+        {block.why} {isAdmin ? block.admin : block.reader}
       </p>
       {isAdmin && (
         <div className="del-actions">
           <ButtonLink
-            to={NOTIFICATIONS_HREF}
+            to={block.to}
             variant="primary"
-            data-testid="review-share-set-url"
+            data-testid="review-share-settings"
           >
-            Set the public URL
+            {block.action}
           </ButtonLink>
         </div>
       )}
@@ -138,8 +153,8 @@ function Unavailable() {
 
 /**
  * The Share dialog of your review: it makes a link anyone can open to read your stars and
- * text, shows the link with Copy and the share sheet, and stops it. Where the server has no
- * public address it says so, and points an admin at the setting.
+ * text, shows the link with Copy and the share sheet, and stops it. Where the server isn't
+ * handing links out it says which setting is missing, and points an admin at it.
  */
 export function ShareReviewDialog({
   uuid,
@@ -213,7 +228,7 @@ export function ShareReviewDialog({
             />
           )
         ) : !data.available ? (
-          <Unavailable />
+          <Unavailable blockedBy={data.blockedBy} />
         ) : data.url ? (
           <SharedLink
             url={data.url}

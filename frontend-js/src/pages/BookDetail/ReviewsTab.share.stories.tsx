@@ -3,6 +3,7 @@ import { HttpResponse, http } from "msw";
 import { expect, fn, waitFor, within } from "storybook/test";
 import { type BookDetail, toBookDetail } from "../../api";
 import type { Review } from "../../api/generated/schemas";
+import { storyClient } from "../../testing/AppHarness";
 import {
   bookDetailHandlers,
   hanging,
@@ -16,6 +17,7 @@ import {
   aWireReview,
   WIRE_ADA,
 } from "../../testing/wire";
+import { reviewShareQuery } from "./queries";
 import { ReviewsTab } from "./ReviewsTab";
 import { useMyRating } from "./useMyRating";
 // The page brings the tab's styles.
@@ -24,6 +26,7 @@ import "./BookPage.css";
 
 const LINK = "https://books.example.com/share/reviews/token-1";
 const SHARE = "/api/reviews/:uuid/share";
+const shareReads: string[] = [];
 
 const MINE: Review = aWireReview({
   stars: 4,
@@ -192,35 +195,96 @@ export const ASpoilerReviewIsToldThePageHidesIt: Story = {
   },
 };
 
-export const WithoutAPublicUrlAReaderIsToldWhoSetsIt: Story = {
-  parameters: { user: { ...WIRE_ADA, is_admin: false } },
+const READER = { ...WIRE_ADA, is_admin: false };
+const ADMIN = { ...WIRE_ADA, is_admin: true };
+
+export const AReaderGetsTheLinkToolWhereLinksAreOn: Story = {
+  parameters: { user: READER },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByTestId("review-share")).toBeVisible();
+  },
+};
+
+export const AReaderGetsNoLinkToolWhileLinksAreOff: Story = {
+  parameters: { user: READER },
   beforeEach({ msw }) {
-    msw.use(...reviewShareHandlers({ available: false }));
+    shareReads.length = 0;
+    msw.use(
+      // First, so it sees the read and passes it on to the fake below.
+      http.get(SHARE, ({ request }) => {
+        shareReads.push(request.url);
+      }),
+      ...reviewShareHandlers({ blockedBy: "disabled" }),
+    );
+  },
+  play: async ({ canvas }) => {
+    await canvas.findByTestId("my-review-text");
+    // The answer has come, and it offers nothing a reader can use or turn on.
+    await waitFor(() => expect(shareReads).toHaveLength(1));
+    await expect(canvas.queryByTestId("review-share")).not.toBeInTheDocument();
+    await expect(canvas.getByTestId("review-write")).toBeVisible();
+  },
+};
+
+export const WhileLinksAreOffAnAdminIsSentToTheSwitch: Story = {
+  parameters: { user: ADMIN },
+  beforeEach({ msw }) {
+    msw.use(...reviewShareHandlers({ blockedBy: "disabled" }));
   },
   play: async ({ canvas, userEvent }) => {
     const dialog = await openShare(canvas, userEvent);
     await expect(
       await within(dialog).findByTestId("review-share-unavailable"),
-    ).toHaveTextContent("An admin sets it in Administration › Notifications.");
+    ).toHaveTextContent(
+      "Review links are turned off on this server. Turn them on in Administration › Sharing.",
+    );
     await expect(
-      within(dialog).queryByTestId("review-share-set-url"),
-    ).not.toBeInTheDocument();
+      within(dialog).getByRole("link", { name: "Open Sharing settings" }),
+    ).toHaveAttribute("href", "/admin?section=sharing");
     await expect(
       within(dialog).queryByTestId("review-share-create"),
     ).not.toBeInTheDocument();
   },
 };
 
-export const WithoutAPublicUrlAnAdminIsSentToTheSetting: Story = {
-  parameters: { user: { ...WIRE_ADA, is_admin: true } },
+export const WithoutAPublicUrlAnAdminIsSentToTheAddress: Story = {
+  parameters: { user: ADMIN },
   beforeEach({ msw }) {
-    msw.use(...reviewShareHandlers({ available: false }));
+    msw.use(...reviewShareHandlers({ blockedBy: "no_public_url" }));
   },
   play: async ({ canvas, userEvent }) => {
     const dialog = await openShare(canvas, userEvent);
     await expect(
-      await within(dialog).findByTestId("review-share-set-url"),
-    ).toHaveAttribute("href", "/admin?section=notifications");
+      await within(dialog).findByTestId("review-share-unavailable"),
+    ).toHaveTextContent(
+      "it doesn’t have one yet. Set it in Administration › General.",
+    );
+    await expect(
+      within(dialog).getByRole("link", { name: "Set the public URL" }),
+    ).toHaveAttribute("href", "/admin?section=general");
+  },
+};
+
+export const ADeletedReviewForgetsItsLink: Story = {
+  beforeEach({ msw }) {
+    msw.use(...reviewShareHandlers({ url: LINK }));
+  },
+  play: async ({ canvas, userEvent, args }) => {
+    const key = reviewShareQuery(args.book.uuid).queryKey;
+    await canvas.findByTestId("review-share");
+    await waitFor(() =>
+      expect(storyClient().getQueryData(key)).toMatchObject({ url: LINK }),
+    );
+
+    await userEvent.click(canvas.getByTestId("review-delete"));
+    const confirm = await canvas.findByTestId("review-delete-modal");
+    await userEvent.click(within(confirm).getByTestId("review-delete-confirm"));
+
+    // The server dropped the link with the review; a new review must not open on the old one.
+    await waitFor(() =>
+      expect(storyClient().getQueryData(key)).toBeUndefined(),
+    );
+    await expect(canvas.queryByTestId("review-share")).not.toBeInTheDocument();
   },
 };
 

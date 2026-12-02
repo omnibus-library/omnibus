@@ -115,8 +115,20 @@ test.describe("administration page", () => {
       await adminPage.openSection("notifications");
       await adminPage.assertDisplayedFor("notifications");
       const { notifications } = adminPage;
-      await expect(notifications.publicUrlCard).toBeVisible();
+      await expect(notifications.linksNote).toBeVisible();
       await expect(notifications.connectionsCard).toBeVisible();
+    });
+
+    await test.step("open general", async () => {
+      await adminPage.openSection("general");
+      await adminPage.assertDisplayedFor("general");
+      await expect(adminPage.general.publicUrlCard).toBeVisible();
+    });
+
+    await test.step("open sharing", async () => {
+      await adminPage.openSection("sharing");
+      await adminPage.assertDisplayedFor("sharing");
+      await expect(adminPage.sharing.card).toBeVisible();
     });
 
     await test.step("open people", async () => {

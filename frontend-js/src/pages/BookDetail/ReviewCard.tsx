@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { BookUuid, MyReview } from "../../api";
 import {
@@ -10,6 +11,8 @@ import {
   TrashGlyph,
 } from "../../components/Glyphs/Glyphs";
 import { nowSecs } from "../../format";
+import { useCurrentUser } from "../../session";
+import { reviewShareQuery } from "./queries";
 import { RenderedMarkdown } from "./RenderedMarkdown";
 import { ReviewComposer } from "./ReviewComposer";
 import { starsMeta } from "./rating";
@@ -173,6 +176,19 @@ export function ReviewCard({
   // A link shows the stars and the text, so notes alone have nothing to share.
   const shareable =
     mine != null && (mine.stars !== null || mine.bodyMd !== null);
+  const client = useQueryClient();
+  const shareQuery = reviewShareQuery(uuid);
+  const share = useQuery({ ...shareQuery, enabled: shareable });
+  // A review that stops being shareable has lost its link on the server too,
+  // so the cached one goes: the next shareable review reads its own afresh.
+  const shareKey = shareQuery.queryKey;
+  useEffect(() => {
+    if (!shareable) client.removeQueries({ queryKey: shareKey });
+  }, [shareable, client, shareKey]);
+  // A reader gets the tool only where a link can be made. An admin keeps it
+  // either way, since its dialog names the setting that is missing.
+  const { isAdmin } = useCurrentUser();
+  const offersShare = shareable && (isAdmin || share.data?.available === true);
   const hasWriting = mine?.bodyMd != null || mine?.notesMd != null;
   const writeLabel = hasWriting ? "Edit review" : "Write review";
   return (
@@ -184,7 +200,7 @@ export function ReviewCard({
       <div className="bd-review-mine-head">
         <div className="bd-review-tools">
           {/* The saved review is what a link shows, so not while a draft is open over it. */}
-          {shareable && !composing && (
+          {offersShare && !composing && (
             <button
               type="button"
               className="bd-review-tool"

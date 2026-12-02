@@ -28,7 +28,7 @@ import "./Admin.css";
 const ERROR_ID = "public-url-error";
 const HINT_ID = "public-url-hint";
 
-/** The address the server links to from notifications: the URL saved here, or where the one in effect came from. */
+/** The address every link that leaves the app is built on: the URL saved here, or where the one in effect came from. */
 export function PublicUrlCard() {
   const queryClient = useQueryClient();
   const current = useQuery(publicUrlQuery);
@@ -117,10 +117,10 @@ export function PublicUrlCard() {
     <section className="card" data-testid="public-url-card">
       <h3>Public server URL</h3>
       <p className="subtitle">
-        The address your household reaches Omnibus at. Links in notifications
-        open the request there, and a shared review’s link is built on it;
-        without it, notifications still send without a link, and no review link
-        opens.
+        The address your household reaches Omnibus at, and the one every link
+        that leaves the app is built on: the link in a notification, and the
+        link to a review a reader shares. Without it, notifications still send
+        without a link, and no review link opens.
       </p>
       {/* novalidate, so the server's own reason for refusing an address is the one shown */}
       <form className="settings-form" noValidate onSubmit={submit}>

@@ -171,6 +171,35 @@ async fn get_settings_propagates_db_error_when_pool_is_closed() {
 }
 
 #[tokio::test]
+async fn review_links_enabled_defaults_off_and_round_trips() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    // Default OFF: a fresh install serves no review to a signed-out visitor.
+    assert!(!review_links_enabled(&pool).await.unwrap());
+
+    set_review_links_enabled(&pool, true).await.unwrap();
+    assert!(review_links_enabled(&pool).await.unwrap());
+    // Its own switch: the MCP one beside it stays as it was.
+    assert!(!mcp_enabled(&pool).await.unwrap());
+
+    set_review_links_enabled(&pool, false).await.unwrap();
+    assert!(!review_links_enabled(&pool).await.unwrap());
+}
+
+#[tokio::test]
+async fn review_links_enabled_propagates_a_db_error_when_the_pool_is_closed() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    pool.close().await;
+    assert!(matches!(
+        review_links_enabled(&pool).await.unwrap_err(),
+        SettingsError::Db(_)
+    ));
+    assert!(matches!(
+        set_review_links_enabled(&pool, true).await.unwrap_err(),
+        SettingsError::Db(_)
+    ));
+}
+
+#[tokio::test]
 async fn mcp_enabled_defaults_off_and_round_trips() {
     let pool = init_db("sqlite::memory:").await.unwrap();
     // Default OFF: a fresh install exposes no MCP surface.

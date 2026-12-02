@@ -1,14 +1,17 @@
 //! Review share links: `/api/reviews/{uuid}/share` makes, reads and stops the
 //! reader's public link to their own review, and `/share/reviews/{token}` is the
 //! page the link opens, outside the `/api/*` auth gate, with the book's cover and
-//! the review's own images served beside it under the same token.
+//! the review's own images served beside it under the same token. The admin's
+//! half is here too: the switch that allows links, and the list of every shared
+//! review with a stop for each.
 //!
-//! Links resolve only while an admin has set the server's public URL. It is the
-//! address every link is built on (the one the browser used may be a LAN address
-//! the recipient can't reach), and setting it is what says the server is meant to
-//! be reached from outside, so clearing it turns every link off at once. A token
-//! that opens nothing answers exactly like one never minted, and the public routes
-//! carry their own per-IP budget, the only limit an anonymous reader meets.
+//! Links resolve only while an admin has turned them on **and** the server has a
+//! public URL. The switch is the decision that reviews may be read from outside;
+//! the URL is only the address links are built on (the one the browser used may
+//! be a LAN address the recipient can't reach). Either one missing turns every
+//! link off at once without forgetting it. A token that opens nothing answers
+//! exactly like one never minted, and the public routes carry their own per-IP
+//! budget, the only limit an anonymous reader meets.
 
 use std::{sync::Arc, time::Duration};
 
@@ -24,9 +27,9 @@ use omnibus_db::{
     journals::markdown::{plain_text, IMAGE_URL_PREFIX},
     reviews::shares::{self, ShareError, SharedReview},
 };
-use omnibus_shared::ReviewShare;
+use omnibus_shared::{ReviewLinksStatus, ReviewShare, ReviewShareBlock, SharedReviewListing};
 
-use crate::auth::AuthUser;
+use crate::auth::{AdminUser, AuthUser};
 use crate::rate_limit::{rate_limit_by_ip, RateLimiter};
 
 use super::{covers, internal, journals, AppState};
@@ -47,7 +50,8 @@ const SHARE_PATH: &str = "/share/reviews";
 /// Get your review's share link
 ///
 /// Whether this server hands out links to reviews, and the link to your review of the
-/// book if you made one. A server hands links out once an admin sets its public URL.
+/// book if you made one. A server hands links out once an admin has turned review links
+/// on and set its public URL; `blocked_by` says which of the two is missing.
 #[utoipa::path(
     get,
     path = "/api/reviews/{uuid}/share",
@@ -62,17 +66,13 @@ pub(super) async fn get_review_share(
     State(state): State<AppState>,
     Path(uuid): Path<String>,
 ) -> Response {
-    let base = match public_url(&state).await {
-        Ok(Some(base)) => base,
-        Ok(None) => return Json(unavailable()).into_response(),
+    let base = match sharing(&state).await {
+        Ok(Ok(base)) => base,
+        Ok(Err(block)) => return Json(blocked(block)).into_response(),
         Err(response) => return response,
     };
     match shares::get_share_token(&state.pool, user.id, &uuid).await {
-        Ok(token) => Json(ReviewShare {
-            available: true,
-            url: token.map(|t| link(&base, &t)),
-        })
-        .into_response(),
+        Ok(token) => Json(open(token.map(|t| link(&base, &t)))).into_response(),
         Err(e) => internal("get_share_token", e),
     }
 }
@@ -82,8 +82,9 @@ pub(super) async fn get_review_share(
 /// Makes a link anyone can open, without an account, to read your review's stars and
 /// text, with your name and the book's title, authors and cover. Your private notes are
 /// never shown. A review keeps one link, so sharing it again returns the same one. The
-/// link stops working when you stop sharing, delete the review, or leave it holding only
-/// private notes, and while the server has no public URL.
+/// link stops working when you or an admin stop sharing it, when you delete the review or
+/// leave it holding only private notes, and while review links are off or the server has
+/// no public URL.
 #[utoipa::path(
     post,
     path = "/api/reviews/{uuid}/share",
@@ -92,7 +93,7 @@ pub(super) async fn get_review_share(
     responses(
         (status = 200, description = "Your review's link.", body = ReviewShare),
         (status = 404, description = "No book has that uuid."),
-        (status = 409, description = "The server has no public URL for links to use, or your review of the book has no stars or text to share."),
+        (status = 409, description = "Review links are off, the server has no public URL for links to use, or your review of the book has no stars or text to share."),
     ),
 )]
 pub(super) async fn post_review_share(
@@ -100,13 +101,9 @@ pub(super) async fn post_review_share(
     State(state): State<AppState>,
     Path(uuid): Path<String>,
 ) -> Response {
-    let base = match public_url(&state).await {
-        Ok(Some(base)) => base,
-        Ok(None) => return (
-            StatusCode::CONFLICT,
-            "this server has no public URL; an admin sets one in Administration › Notifications",
-        )
-            .into_response(),
+    let base = match sharing(&state).await {
+        Ok(Ok(base)) => base,
+        Ok(Err(block)) => return (StatusCode::CONFLICT, refusal(block)).into_response(),
         Err(response) => return response,
     };
     let fresh = match shares::new_token() {
@@ -114,11 +111,7 @@ pub(super) async fn post_review_share(
         Err(e) => return internal("new share token", e),
     };
     match shares::share_review(&state.pool, user.id, &uuid, &fresh).await {
-        Ok(token) => Json(ReviewShare {
-            available: true,
-            url: Some(link(&base, &token)),
-        })
-        .into_response(),
+        Ok(token) => Json(open(Some(link(&base, &token)))).into_response(),
         Err(ShareError::BookNotFound) => (StatusCode::NOT_FOUND, "book not found").into_response(),
         Err(e @ ShareError::NothingToShare) => {
             (StatusCode::CONFLICT, e.to_string()).into_response()
@@ -146,6 +139,127 @@ pub(super) async fn delete_review_share(
     match shares::unshare_review(&state.pool, user.id, &uuid).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => internal("unshare_review", e),
+    }
+}
+
+/// Check whether review links are on
+///
+/// Whether readers may share a review by public link. Needs an admin account.
+#[utoipa::path(
+    get,
+    path = "/api/settings/review-links",
+    tag = "Admin",
+    responses(
+        (status = 200, description = "Whether review links are on.", body = ReviewLinksStatus),
+        (status = 403, description = "You aren't an admin."),
+    ),
+)]
+pub(super) async fn get_review_links(_admin: AdminUser, State(state): State<AppState>) -> Response {
+    match db::review_links_enabled(&state.pool).await {
+        Ok(enabled) => Json(ReviewLinksStatus { enabled }).into_response(),
+        Err(error) => internal("read review links enabled", error),
+    }
+}
+
+/// Turn review links on or off
+///
+/// Chooses whether readers may share a review by public link. Off is the default. Turning
+/// links off stops every link from opening at once and keeps each one, so turning them
+/// back on restores the links nobody stopped. Links also need the server's public URL,
+/// which `POST /api/settings/public-url` sets. Needs an admin account.
+#[utoipa::path(
+    post,
+    path = "/api/settings/review-links",
+    tag = "Admin",
+    request_body = ReviewLinksStatus,
+    responses(
+        (status = 204, description = "The setting is saved."),
+        (status = 403, description = "You aren't an admin."),
+    ),
+)]
+pub(super) async fn post_review_links(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    Json(status): Json<ReviewLinksStatus>,
+) -> Response {
+    match db::set_review_links_enabled(&state.pool, status.enabled).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(error) => internal("set review links enabled", error),
+    }
+}
+
+/// List shared reviews
+///
+/// Every review a reader has shared by link, newest link first: who wrote it, the book,
+/// when the link was made and the link itself. A review whose link would open nothing,
+/// because its book is gone, isn't listed. Needs an admin account.
+#[utoipa::path(
+    get,
+    path = "/api/admin/review-shares",
+    tag = "Admin",
+    responses(
+        (status = 200, description = "The shared reviews, newest link first.", body = Vec<SharedReviewListing>),
+        (status = 403, description = "You aren't an admin."),
+    ),
+)]
+pub(super) async fn get_shared_reviews(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+) -> Response {
+    // A link is shown only while it would open, so the list never hands out a dead one.
+    let base = match sharing(&state).await {
+        Ok(base) => base.ok(),
+        Err(response) => return response,
+    };
+    let shares = match shares::list_shares(&state.pool).await {
+        Ok(shares) => shares,
+        Err(e) => return internal("list_shares", e),
+    };
+    let mut listings = Vec::with_capacity(shares.len());
+    for share in shares {
+        // One read per link, for the title with its metadata edits; a household has few.
+        let book_title = match db::get_book_by_uuid(&state.pool, &share.book_uuid).await {
+            Ok(book) => book.and_then(|b| b.title),
+            Err(e) => return internal("get_book_by_uuid", e),
+        };
+        listings.push(SharedReviewListing {
+            review_id: share.review_id,
+            user_id: share.user_id,
+            username: share.reviewer,
+            book_uuid: share.book_uuid,
+            book_title,
+            shared_at: share.shared_at,
+            shared_at_iso: omnibus_shared::to_iso8601(share.shared_at),
+            url: base.as_deref().map(|b| link(b, &share.token)),
+        });
+    }
+    Json(listings).into_response()
+}
+
+/// Stop sharing a reader's review
+///
+/// Ends one reader's link for good, whoever made it. Their review stays as it is, and
+/// they can share it again, which makes a new link. Needs an admin account.
+#[utoipa::path(
+    delete,
+    path = "/api/admin/review-shares/{review_id}",
+    tag = "Admin",
+    params(("review_id" = i64, Path, description = "The shared review's `review_id`, from `GET /api/admin/review-shares`.")),
+    responses(
+        (status = 204, description = "The link no longer opens."),
+        (status = 403, description = "You aren't an admin."),
+        (status = 404, description = "No shared review has that id."),
+    ),
+)]
+pub(super) async fn delete_shared_review(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    Path(review_id): Path<i64>,
+) -> Response {
+    match shares::stop_share(&state.pool, review_id).await {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => (StatusCode::NOT_FOUND, "no shared review has that id").into_response(),
+        Err(e) => internal("stop_share", e),
     }
 }
 
@@ -240,7 +354,7 @@ async fn review_image(
 /// The public URL and the review `token` names, or `None` while sharing is off or the
 /// token opens nothing.
 async fn shared(state: &AppState, token: &str) -> Result<Option<(String, SharedReview)>, Response> {
-    let Some(base) = public_url(state).await? else {
+    let Ok(base) = sharing(state).await? else {
         return Ok(None);
     };
     match shares::load_shared_review(&state.pool, token).await {
@@ -249,17 +363,42 @@ async fn shared(state: &AppState, token: &str) -> Result<Option<(String, SharedR
     }
 }
 
-/// The server's public URL, `None` while an admin hasn't set one.
-async fn public_url(state: &AppState) -> Result<Option<String>, Response> {
-    db::effective_public_url(&state.pool)
+/// The public URL links are built on, or what stops this server handing links out:
+/// the admin's switch first, since without it the address doesn't matter.
+async fn sharing(state: &AppState) -> Result<Result<String, ReviewShareBlock>, Response> {
+    let enabled = db::review_links_enabled(&state.pool)
         .await
-        .map_err(|e| internal("effective_public_url", e))
+        .map_err(|e| internal("review_links_enabled", e))?;
+    if !enabled {
+        return Ok(Err(ReviewShareBlock::Disabled));
+    }
+    let base = db::effective_public_url(&state.pool)
+        .await
+        .map_err(|e| internal("effective_public_url", e))?;
+    Ok(base.ok_or(ReviewShareBlock::NoPublicUrl))
 }
 
-fn unavailable() -> ReviewShare {
+fn open(url: Option<String>) -> ReviewShare {
+    ReviewShare {
+        available: true,
+        blocked_by: None,
+        url,
+    }
+}
+
+fn blocked(block: ReviewShareBlock) -> ReviewShare {
     ReviewShare {
         available: false,
+        blocked_by: Some(block),
         url: None,
+    }
+}
+
+/// Why a share was refused, as the reader is told.
+fn refusal(block: ReviewShareBlock) -> &'static str {
+    match block {
+        ReviewShareBlock::Disabled => "review links are turned off on this server",
+        ReviewShareBlock::NoPublicUrl => "this server has no public URL for review links to use",
     }
 }
 

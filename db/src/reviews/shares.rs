@@ -5,9 +5,10 @@
 //!
 //! A link lasts until the reader stops sharing, deletes the review, or leaves
 //! it holding only notes; the first two go through here or the foreign key's
-//! cascade, the last through [`unshare_in`] from `update_review`. Whether a link
-//! resolves at all is the server's call, which serves them only while an admin
-//! has set a public URL.
+//! cascade, the last through [`unshare_in`] from `update_review`. An admin can
+//! list every link and stop any of them. Whether a link resolves at all is the
+//! server's call, which serves them only while an admin has turned review links
+//! on and set a public URL.
 
 use base64::engine::{general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use sqlx::{Row, SqlitePool};
@@ -53,6 +54,23 @@ pub struct SharedReview {
     /// When the stars, text or spoiler flag last changed, in Unix seconds.
     pub updated_at: i64,
 }
+
+/// One live link, as the admin's list of shared reviews shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShareListing {
+    /// The shared review's row id, which names the link to [`stop_share`].
+    pub review_id: i64,
+    pub user_id: i64,
+    /// The reviewer's display name, or their username when they have none.
+    pub reviewer: String,
+    pub book_uuid: String,
+    pub token: String,
+    /// When the link was made, in Unix seconds.
+    pub shared_at: i64,
+}
+
+/// Hard cap on how many links the admin list returns, a defensive ceiling.
+pub const LIST_SHARES_LIMIT: i64 = 1_000;
 
 /// A fresh link token: 16 bytes from the OS CSPRNG, base64url without padding.
 pub fn new_token() -> Result<String, getrandom::Error> {
@@ -195,4 +213,46 @@ pub async fn load_shared_review(
         spoiler: row.try_get("spoiler")?,
         updated_at: row.try_get("updated_at")?,
     }))
+}
+
+/// Every link that opens a review, newest first: the admin's view of what the
+/// server shows to anyone holding a link. Leaves out what [`load_shared_review`]
+/// would refuse, so the list and the public pages agree.
+pub async fn list_shares(pool: &SqlitePool) -> Result<Vec<ShareListing>, ShareError> {
+    let rows = sqlx::query(
+        "SELECT s.review_id, r.user_id, COALESCE(u.display_name, u.username) AS reviewer,
+                r.book_uuid, s.token, s.created_at
+           FROM review_shares s
+           JOIN reviews r ON r.id = s.review_id
+           JOIN users u ON u.id = r.user_id
+          WHERE (r.half_stars IS NOT NULL OR r.body_md IS NOT NULL)
+            AND EXISTS (SELECT 1 FROM books b WHERE b.uuid = r.book_uuid)
+          ORDER BY s.created_at DESC, s.review_id DESC
+          LIMIT ?",
+    )
+    .bind(LIST_SHARES_LIMIT)
+    .fetch_all(pool)
+    .await?;
+    rows.iter()
+        .map(|row| {
+            Ok(ShareListing {
+                review_id: row.try_get("review_id")?,
+                user_id: row.try_get("user_id")?,
+                reviewer: row.try_get("reviewer")?,
+                book_uuid: row.try_get("book_uuid")?,
+                token: row.try_get("token")?,
+                shared_at: row.try_get("created_at")?,
+            })
+        })
+        .collect()
+}
+
+/// Stop the link of the review `review_id`, whoever wrote it: the admin's stop.
+/// Returns whether there was one; the reader can share again, on a new link.
+pub async fn stop_share(pool: &SqlitePool, review_id: i64) -> Result<bool, ShareError> {
+    let stopped = sqlx::query("DELETE FROM review_shares WHERE review_id = ?")
+        .bind(review_id)
+        .execute(pool)
+        .await?;
+    Ok(stopped.rows_affected() > 0)
 }

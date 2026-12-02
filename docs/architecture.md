@@ -147,10 +147,11 @@ too:
   by a per-image HMAC link (`backend::ebooks::images`).
 - `/share/reviews/{token}` (with its `/cover` and `/images/{name}`) — a
   reader's public link to their own review, authenticated by nothing but the
-  random token, and only while the public server URL is set. It shows the
-  review's stars and text and the book, never notes; the image route serves
-  only images that review's text embeds. Its own per-IP limit, since anyone can
-  call it (`backend::share`).
+  random token, and only while an admin has review links on (off by default)
+  and the public server URL is set. It shows the review's stars and text and
+  the book, never notes; the image route serves only images that review's text
+  embeds. Its own per-IP limit, since anyone can call it. An admin lists every
+  link and can stop any (`backend::share`).
 
 An admin can impersonate another account: a one-hour cookie session of the target
 that carries `impersonator_id` (`auth::impersonation`). Stopping, or signing out of

@@ -86,6 +86,7 @@
   </ul></div>
   <div class="side-group"><p class="side-h">Administration</p><ul>
     <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
     <li><a href="admin-sources.html">Library sources</a></li>
     <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
     <li><a href="admin-metadata.html">Metadata providers</a></li>
@@ -140,7 +141,7 @@
     <tr><td>Hardcover key</td><td><code>HARDCOVER_API_KEY</code></td></tr>
     <tr><td>Google Books key</td><td><code>GOOGLE_BOOKS_API_KEY</code></td></tr>
     <tr><td>Calibre path</td><td><code>OMNIBUS_EBOOK_CONVERT_PATH</code></td></tr>
-    <tr><td>Public server URL</td><td><code>OMNIBUS_PUBLIC_URL</code></td><td><strong>Administration › Notifications</strong></td></tr>
+    <tr><td>Public server URL</td><td><code>OMNIBUS_PUBLIC_URL</code></td><td><strong>Administration › General</strong></td></tr>
     <tr><td>Prowlarr API key</td><td><code>OMNIBUS_PROWLARR_API_KEY</code></td><td><strong>Administration › Integrations</strong></td><td>The app. The variable is used only while no key is saved, and is never copied in.</td></tr>
     <tr><td>Book requests on or off</td><td><code>OMNIBUS_BOOK_REQUESTS</code></td><td>None</td><td>Only the variable.</td></tr>
     <tr><td>Hosted MCP endpoint</td><td>None</td><td><strong>Administration › Integrations</strong></td><td>Only the app.</td></tr>
@@ -220,7 +221,7 @@
 
 <h2 id="notifications">Notifications</h2>
 <dl>
-  <div><dt><code>OMNIBUS_PUBLIC_URL</code></dt><dd>The address readers reach Omnibus at, used for links in notifications, such as <code>https://books.example.com</code>. An absolute <code>http</code> or <code>https</code> URL with no username, password, query or fragment; an address it can't accept is skipped with a warning. The app wins; see <a href="admin-notifications.html#public-url">Notifications</a>. Unrelated to <code>OMNIBUS_PUBLIC_ORIGIN</code>.</dd></div>
+  <div><dt><code>OMNIBUS_PUBLIC_URL</code></dt><dd>The address readers reach Omnibus at, used for links in notifications and for reviews shared by link, such as <code>https://books.example.com</code>. An absolute <code>http</code> or <code>https</code> URL with no username, password, query or fragment; an address it can't accept is skipped with a warning. The app wins; see <a href="admin-sharing.html#public-url">Server address and sharing</a>. Unrelated to <code>OMNIBUS_PUBLIC_ORIGIN</code>.</dd></div>
 </dl>
 
 <h2 id="book-requests">Book requests</h2>

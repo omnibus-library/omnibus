@@ -38,9 +38,11 @@ import {
   RegistrationStatus,
   type RequestsSettingsStatus,
   RequestsSettingsUpdate,
+  ReviewLinksStatus,
   type SessionView,
   SetHardcoverKey,
   Settings,
+  type SharedReviewListing,
   type SmtpConfigStatus,
   SmtpConfigUpdate,
   type SuggestionCard,
@@ -698,6 +700,62 @@ export function mcpHandlers(
   ];
 }
 
+/** One review shared by link, as `GET /api/admin/review-shares` lists it. */
+export function aWireSharedReview(
+  overrides: Partial<SharedReviewListing> = {},
+): SharedReviewListing {
+  return {
+    review_id: 7,
+    user_id: 3,
+    username: "Grace",
+    book_uuid: "ec8495e8-0ce8-4cb1-8c1d-b646b0a717e0",
+    book_title: "Piranesi",
+    shared_at: 1_760_400_000,
+    shared_at_iso: "2025-10-14T00:00:00Z",
+    url: "https://books.example.com/share/reviews/token-7",
+    ...overrides,
+  };
+}
+
+/**
+ * The public reviews switch and the list under it: `GET`/`POST /api/settings/review-links`,
+ * `GET /api/admin/review-shares` and its `DELETE`, which removes the row. Each saved switch
+ * value lands in `saved`, each stopped `review_id` in `stopped`.
+ */
+export function reviewLinksHandlers(
+  initial: { enabled?: boolean; shared?: SharedReviewListing[] } = {},
+  { saved = [], stopped = [] }: { saved?: boolean[]; stopped?: number[] } = {},
+) {
+  let enabled = initial.enabled ?? false;
+  let shared = initial.shared ?? [];
+  return [
+    http.get("/api/settings/review-links", () =>
+      HttpResponse.json({ enabled }),
+    ),
+    http.post("/api/settings/review-links", async ({ request }) => {
+      enabled = ReviewLinksStatus.parse(await request.json()).enabled;
+      saved.push(enabled);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    // A link is listed with its address only while it would open, as on the server.
+    http.get("/api/admin/review-shares", () =>
+      HttpResponse.json(
+        shared.map((s) => ({ ...s, url: enabled ? s.url : null })),
+      ),
+    ),
+    http.delete("/api/admin/review-shares/:id", ({ params }) => {
+      const id = Number(params.id);
+      if (!shared.some((s) => s.review_id === id))
+        return new HttpResponse("no shared review has that id", {
+          status: 404,
+        });
+      stopped.push(id);
+      shared = shared.filter((s) => s.review_id !== id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ];
+}
+
 /** What `GET /api/settings/public-url` reports for a URL saved through the API. */
 export function aWirePublicUrl(
   overrides: Partial<PublicUrlStatus> = {},
@@ -1028,6 +1086,7 @@ export function adminHandlers() {
     ...ebookConvertHandlers(aWireEbookConvert()),
     ...mcpHandlers(false),
     ...publicUrlHandlers(aWirePublicUrl()),
+    ...reviewLinksHandlers({ enabled: true, shared: [aWireSharedReview()] }),
     ...notificationHandlers([aWireNotificationConnection()]),
     getGetAdminHealthMockHandler200(() => aWireAdminHealth()),
     logsHandler(() => aWireLogPage()),

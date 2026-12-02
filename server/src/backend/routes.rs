@@ -216,6 +216,9 @@ fn engagement_routes() -> OpenApiRouter<AppState> {
             share::post_review_share,
             share::delete_review_share
         ))
+        .routes(routes!(share::get_review_links, share::post_review_links))
+        .routes(routes!(share::get_shared_reviews))
+        .routes(routes!(share::delete_shared_review))
         .routes(routes!(read_status::put_read_status))
         .routes(routes!(read_status::get_read_status))
 }

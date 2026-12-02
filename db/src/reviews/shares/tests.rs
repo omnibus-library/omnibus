@@ -1,7 +1,8 @@
 //! Unit tests for `reviews::shares`: minting and reusing a link, the
 //! `BookNotFound` / `NothingToShare` / pool-closed failures, what a link shows,
-//! and every way a link ends: stopping, deleting the review, leaving it with
-//! only notes, and the merge that drops it as the redundant copy.
+//! every way a link ends (stopping, deleting the review, leaving it with only
+//! notes, the merge that drops it as the redundant copy), and the admin's list
+//! and stop.
 
 use omnibus_shared::ReviewPatch;
 
@@ -310,4 +311,94 @@ async fn a_merge_that_drops_the_shared_copy_ends_its_link() {
 
     // The source row was the redundant copy; its link went with it.
     assert_eq!(load_shared_review(&pool, "t").await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn list_shares_names_each_link_newest_first() {
+    let (pool, alice, uuid) = setup().await;
+    let bob = seed_user(&pool, "bob").await;
+    sqlx::query("UPDATE users SET display_name = 'Bob B.' WHERE id = ?")
+        .bind(bob)
+        .execute(&pool)
+        .await
+        .unwrap();
+    review(&pool, alice, &uuid, stars_and_text(4.0, "Good.")).await;
+    review(&pool, bob, &uuid, stars_and_text(2.0, "Meh.")).await;
+    share_review(&pool, alice, &uuid, "alices").await.unwrap();
+    share_review(&pool, bob, &uuid, "bobs").await.unwrap();
+    sqlx::query("UPDATE review_shares SET created_at = 1000 WHERE token = 'alices'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE review_shares SET created_at = 2000 WHERE token = 'bobs'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let shares = list_shares(&pool).await.unwrap();
+
+    let seen: Vec<_> = shares
+        .iter()
+        .map(|s| (s.reviewer.as_str(), s.token.as_str(), s.shared_at))
+        .collect();
+    assert_eq!(seen, [("Bob B.", "bobs", 2000), ("alice", "alices", 1000)]);
+    assert_eq!(shares[0].user_id, bob);
+    assert_eq!(shares[0].book_uuid, uuid);
+}
+
+#[tokio::test]
+async fn list_shares_leaves_out_a_link_whose_book_is_gone() {
+    let (pool, user, uuid) = setup().await;
+    review(&pool, user, &uuid, stars_and_text(4.0, "Good.")).await;
+    share_review(&pool, user, &uuid, "t").await.unwrap();
+
+    sqlx::query("DELETE FROM books WHERE uuid = ?")
+        .bind(&uuid)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    // The page answers 404 for it, so the list doesn't call it public.
+    assert_eq!(list_shares(&pool).await.unwrap(), []);
+    assert_eq!(load_shared_review(&pool, "t").await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn list_shares_propagates_a_db_error_when_the_pool_is_closed() {
+    let (pool, _, _) = setup().await;
+    pool.close().await;
+    let err = list_shares(&pool).await.unwrap_err();
+    assert!(matches!(err, ShareError::Sqlx(_)), "got: {err:?}");
+}
+
+#[tokio::test]
+async fn stop_share_ends_one_readers_link_and_leaves_the_others() {
+    let (pool, alice, uuid) = setup().await;
+    let bob = seed_user(&pool, "bob").await;
+    review(&pool, alice, &uuid, stars_and_text(4.0, "Good.")).await;
+    review(&pool, bob, &uuid, stars_and_text(2.0, "Meh.")).await;
+    share_review(&pool, alice, &uuid, "alices").await.unwrap();
+    share_review(&pool, bob, &uuid, "bobs").await.unwrap();
+    let alices = list_shares(&pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|s| s.user_id == alice)
+        .unwrap();
+
+    assert!(stop_share(&pool, alices.review_id).await.unwrap());
+
+    assert_eq!(load_shared_review(&pool, "alices").await.unwrap(), None);
+    assert!(load_shared_review(&pool, "bobs").await.unwrap().is_some());
+    // The review itself is untouched, and she can share it again on a new link.
+    assert_eq!(
+        share_review(&pool, alice, &uuid, "fresh").await.unwrap(),
+        "fresh"
+    );
+}
+
+#[tokio::test]
+async fn stop_share_reports_false_when_there_is_no_such_link() {
+    let (pool, _, _) = setup().await;
+    assert!(!stop_share(&pool, 4242).await.unwrap());
 }

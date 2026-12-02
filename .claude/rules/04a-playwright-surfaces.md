@@ -192,6 +192,8 @@ matches it there; a version's name is a `link` (`pageLinkOf`) when the source ga
 a page; Show more hides choosable versions past the first four (tried ones always
 show).
 
+**A review's Share tool is not always there.** `ReviewsComponent.shareButton` shows for a reader only while review links are on and a public URL is set (`publicReviewLinks`); an admin always gets it. The page a link opens is server-rendered HTML with no React root, so `SharedReviewPage` is not a `BasePage`.
+
 **The filter bar and what reads its saved filter** (the facets, their menus,
 the shelf lens and `/shelves/:id` states) have their own file:
 [04c-playwright-filters.md](04c-playwright-filters.md).

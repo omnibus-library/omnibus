@@ -86,6 +86,7 @@
   </ul></div>
   <div class="side-group"><p class="side-h">Administration</p><ul>
     <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
     <li><a href="admin-sources.html">Library sources</a></li>
     <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
     <li><a href="admin-metadata.html">Metadata providers</a></li>
@@ -162,15 +163,16 @@
 
 <h3 id="sharing-a-review">Sharing a review by link</h3>
 <p>You can send your review to someone who doesn't use your Omnibus. A link opens a page with your stars, your review text, your name and the book's title, authors and cover. Your private notes are never on it, and nothing else on your server is.</p>
+<p>Nothing is public until you make a link. An admin also has to allow it first; see the note below.</p>
 <ol class="steps">
-  <li><p>On the <strong>Reviews</strong> tab, press the link icon, <strong>Share review</strong>, on your card. It's there once your review has stars or text.</p></li>
+  <li><p>On the <strong>Reviews</strong> tab, press the link icon, <strong>Share review</strong>, on your card. It's there once your review has stars or text and your server allows review links.</p></li>
   <li><p>Press <strong>Create link</strong>.</p></li>
   <li><p>Press <strong>Copy link</strong> and paste it wherever you like, or press <strong>Share…</strong> to use your device's share sheet where the browser offers one.</p></li>
 </ol>
 <p>Anyone who has the link can read the review, including anyone it's passed on to. Chat apps show a preview with the book's cover, your stars and the start of your review. If you marked the review <strong>Contains spoilers</strong>, the preview leaves the text out and the page keeps it hidden behind <strong>Show review</strong>. A <code>||spoiler||</code> inside the text stays blurred until it's clicked, and reads as <strong>[spoiler]</strong> in the preview.</p>
 <p>The page always shows your review as it is now, so an edit appears there too. Your review keeps the same link: press <strong>Share review</strong> again to copy it. To end it, press <strong>Share review</strong>, then <strong>Stop sharing</strong>; the link then opens a page saying there's nothing to read, and sharing again makes a new link. Deleting the review, or leaving it with only private notes, ends the link for good too.</p>
 <aside class="callout note">
-  <p>Links are built on the server's <a href="admin-notifications.html#public-url">public server URL</a>, so they work only once an admin has set one, and only for people who can reach that address. Until then the dialog says so. Clearing the public URL turns every review link off until it's set again.</p>
+  <p>Review links are off until an admin turns on <strong>Allow review links</strong> and sets the server's public URL; see <a href="admin-sharing.html#public-reviews">Server address and sharing</a>. Until both are done you won't see the link icon. An admin can see every shared review and stop any link, and turning review links off stops them all until they're turned back on. A link only works for people who can reach your server's public address.</p>
 </aside>
 
 <h2 id="household-reviews">Reading the household's reviews</h2>

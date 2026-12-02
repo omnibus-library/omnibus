@@ -1,13 +1,16 @@
 //! Tests for review share links: making, reading and stopping a link through
-//! `/api/reviews/{uuid}/share`, and the public page a signed-out visitor opens:
-//! what it shows and never shows, its cover and image routes, the one answer
-//! every dead link gets, the public-URL switch and the per-IP budget.
+//! `/api/reviews/{uuid}/share`; the public page a signed-out visitor opens (what
+//! it shows and never shows, its cover and image routes, the one answer every
+//! dead link gets, the per-IP budget); the two things a link needs, the admin's
+//! switch and the public URL; and the admin's list of shared reviews and stop.
 
 use axum::http::{HeaderMap, StatusCode};
 use axum::Router;
 use omnibus_db::journal_images::journal_images_dir;
 use omnibus_db::test_support::EnvVarGuard;
-use omnibus_shared::{ReviewPatch, ReviewShare};
+use omnibus_shared::{
+    ReviewLinksStatus, ReviewPatch, ReviewShare, ReviewShareBlock, SharedReviewListing,
+};
 use tower::ServiceExt;
 
 use crate::backend::test_support::*;
@@ -18,7 +21,7 @@ use super::*;
 const PUBLIC: &str = "https://books.example.com";
 const IMAGE: &str = "6f1c2b9a-3d4e-4f5a-8b6c-7d8e9f0a1b2c.png";
 
-/// One server with a book, a reader and the public URL `public`.
+/// One server with review links on, a book, a reader and the public URL `public`.
 struct World {
     app: Router,
     pages: Router,
@@ -35,6 +38,7 @@ async fn world(public: Option<&str>) -> World {
     let (app, state, pool) = fixture().await;
     let pages = share_router(state.with_rate_limits(RateLimits::Disabled));
     db::set_public_url(&pool, public).await.unwrap();
+    db::set_review_links_enabled(&pool, true).await.unwrap();
     let (_, uuid) = seed_book_with_uuid(&pool, "/lib", "Piranesi").await;
     let (user, token) = reader(&pool, "alice").await;
     World {
@@ -126,6 +130,7 @@ async fn get_review_share_is_available_with_no_link_until_shared() {
         share,
         ReviewShare {
             available: true,
+            blocked_by: None,
             url: None
         }
     );
@@ -154,9 +159,87 @@ async fn get_review_share_says_links_are_unavailable_without_a_public_url() {
         share,
         ReviewShare {
             available: false,
+            blocked_by: Some(ReviewShareBlock::NoPublicUrl),
             url: None
         }
     );
+}
+
+#[tokio::test]
+async fn get_review_share_says_links_are_disabled_until_an_admin_turns_them_on() {
+    let w = world(Some(PUBLIC)).await;
+    w.write(review(4.0, "Good.")).await;
+    let path = w.share().await;
+
+    db::set_review_links_enabled(&w.pool, false).await.unwrap();
+    let share: ReviewShare = body_json(w.call("GET").await).await;
+
+    // The switch outranks the address, and the link made earlier isn't handed out.
+    assert_eq!(
+        share,
+        ReviewShare {
+            available: false,
+            blocked_by: Some(ReviewShareBlock::Disabled),
+            url: None
+        }
+    );
+    let (status, _, _) = w.open(&path).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn review_links_are_off_on_a_fresh_server() {
+    let _env = EnvVarGuard::set("OMNIBUS_PUBLIC_URL", None);
+    let (app, _state, pool) = fixture().await;
+    db::set_public_url(&pool, Some(PUBLIC)).await.unwrap();
+    let (_, uuid) = seed_book_with_uuid(&pool, "/lib", "Piranesi").await;
+    let (_, token) = reader(&pool, "alice").await;
+
+    let res = app
+        .oneshot(request(
+            "GET",
+            &format!("/api/reviews/{uuid}/share"),
+            Some(&token),
+            None,
+        ))
+        .await
+        .unwrap();
+
+    let share: ReviewShare = body_json(res).await;
+    assert_eq!(share.blocked_by, Some(ReviewShareBlock::Disabled));
+}
+
+#[tokio::test]
+async fn post_review_share_refuses_with_409_while_links_are_off() {
+    let w = world(Some(PUBLIC)).await;
+    w.write(review(4.0, "Good.")).await;
+    db::set_review_links_enabled(&w.pool, false).await.unwrap();
+
+    let res = w.call("POST").await;
+
+    assert_eq!(res.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        body_text(res).await,
+        "review links are turned off on this server"
+    );
+    assert_eq!(shares::list_shares(&w.pool).await.unwrap(), []);
+}
+
+#[tokio::test]
+async fn share_page_comes_back_when_links_are_turned_on_again() {
+    let w = world(Some(PUBLIC)).await;
+    w.write(review(4.0, "Good.")).await;
+    let path = w.share().await;
+
+    db::set_review_links_enabled(&w.pool, false).await.unwrap();
+    let (off, _, _) = w.open(&path).await;
+    let (cover_off, _, _) = w.open(&format!("{path}/cover")).await;
+    db::set_review_links_enabled(&w.pool, true).await.unwrap();
+    let (on, _, _) = w.open(&path).await;
+
+    assert_eq!(off, StatusCode::NOT_FOUND);
+    assert_eq!(cover_off, StatusCode::NOT_FOUND);
+    assert_eq!(on, StatusCode::OK);
 }
 
 #[tokio::test]
@@ -462,4 +545,183 @@ fn star_glyphs_spell_halves_with_a_half_sign() {
     assert_eq!(page::star_glyphs(9), "★★★★½");
     assert_eq!(page::star_glyphs(1), "½");
     assert_eq!(page::star_glyphs(10), "★★★★★");
+}
+
+// ── The admin's switch, list and stop ──────────────────────────────
+
+const LINKS: &str = "/api/settings/review-links";
+const SHARES: &str = "/api/admin/review-shares";
+
+impl World {
+    async fn admin(&self) -> String {
+        admin_token(&self.pool).await
+    }
+
+    async fn as_user(
+        &self,
+        method: &str,
+        uri: &str,
+        token: &str,
+        body: Option<serde_json::Value>,
+    ) -> axum::response::Response {
+        self.app
+            .clone()
+            .oneshot(request(method, uri, Some(token), body))
+            .await
+            .unwrap()
+    }
+}
+
+#[tokio::test]
+async fn review_links_setting_is_admin_only() {
+    let w = world(Some(PUBLIC)).await;
+    let on = Some(serde_json::json!({ "enabled": true }));
+
+    for (method, body) in [("GET", None), ("POST", on)] {
+        let anon = w
+            .app
+            .clone()
+            .oneshot(request(method, LINKS, None, body.clone()))
+            .await
+            .unwrap();
+        assert_eq!(anon.status(), StatusCode::UNAUTHORIZED, "{method}");
+        let reader = w.as_user(method, LINKS, &w.token, body).await;
+        assert_eq!(reader.status(), StatusCode::FORBIDDEN, "{method}");
+    }
+}
+
+#[tokio::test]
+async fn review_links_setting_round_trips_and_gates_sharing() {
+    let w = world(Some(PUBLIC)).await;
+    let admin = w.admin().await;
+    w.write(review(4.0, "Good.")).await;
+
+    let off = Some(serde_json::json!({ "enabled": false }));
+    let res = w.as_user("POST", LINKS, &admin, off).await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+
+    let status: ReviewLinksStatus = body_json(w.as_user("GET", LINKS, &admin, None).await).await;
+    assert_eq!(status, ReviewLinksStatus { enabled: false });
+    assert_eq!(w.call("POST").await.status(), StatusCode::CONFLICT);
+
+    let on = Some(serde_json::json!({ "enabled": true }));
+    w.as_user("POST", LINKS, &admin, on).await;
+    assert_eq!(w.call("POST").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn review_links_setting_answers_500_when_the_db_fails() {
+    let w = world(Some(PUBLIC)).await;
+    let admin = w.admin().await;
+    sqlx::query("DROP TABLE settings")
+        .execute(&w.pool)
+        .await
+        .unwrap();
+
+    let res = w.as_user("GET", LINKS, &admin, None).await;
+
+    assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+}
+
+#[tokio::test]
+async fn shared_reviews_list_is_admin_only() {
+    let w = world(Some(PUBLIC)).await;
+
+    let anon = w
+        .app
+        .clone()
+        .oneshot(request("GET", SHARES, None, None))
+        .await
+        .unwrap();
+    let reader = w.as_user("GET", SHARES, &w.token, None).await;
+    let stop = w
+        .as_user("DELETE", &format!("{SHARES}/1"), &w.token, None)
+        .await;
+
+    assert_eq!(anon.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(reader.status(), StatusCode::FORBIDDEN);
+    assert_eq!(stop.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn shared_reviews_list_names_the_reviewer_the_book_and_the_link() {
+    let w = world(Some(PUBLIC)).await;
+    let admin = w.admin().await;
+    w.write(review(4.0, "Good.")).await;
+    let path = w.share().await;
+
+    let res = w.as_user("GET", SHARES, &admin, None).await;
+
+    assert_eq!(res.status(), StatusCode::OK);
+    let list: Vec<SharedReviewListing> = body_json(res).await;
+    assert_eq!(list.len(), 1);
+    let listing = &list[0];
+    assert_eq!(listing.user_id, w.user);
+    assert_eq!(listing.username, "alice");
+    assert_eq!(listing.book_uuid, w.uuid);
+    assert_eq!(listing.book_title.as_deref(), Some("Piranesi"));
+    assert_eq!(listing.url, Some(format!("{PUBLIC}{path}")));
+    assert_eq!(
+        listing.shared_at_iso,
+        omnibus_shared::to_iso8601(listing.shared_at)
+    );
+}
+
+#[tokio::test]
+async fn shared_reviews_list_keeps_a_link_but_not_its_address_while_links_cannot_open() {
+    let w = world(Some(PUBLIC)).await;
+    let admin = w.admin().await;
+    w.write(review(4.0, "Good.")).await;
+    w.share().await;
+
+    db::set_review_links_enabled(&w.pool, false).await.unwrap();
+    let off: Vec<SharedReviewListing> =
+        body_json(w.as_user("GET", SHARES, &admin, None).await).await;
+    db::set_review_links_enabled(&w.pool, true).await.unwrap();
+    db::set_public_url(&w.pool, None).await.unwrap();
+    let no_url: Vec<SharedReviewListing> =
+        body_json(w.as_user("GET", SHARES, &admin, None).await).await;
+
+    assert_eq!(off.len(), 1);
+    assert_eq!(off[0].url, None);
+    assert_eq!(no_url.len(), 1);
+    assert_eq!(no_url[0].url, None);
+}
+
+#[tokio::test]
+async fn an_admin_stops_a_readers_link_and_the_reader_can_share_again() {
+    let w = world(Some(PUBLIC)).await;
+    let admin = w.admin().await;
+    w.write(review(4.0, "Good.")).await;
+    let path = w.share().await;
+    let list: Vec<SharedReviewListing> =
+        body_json(w.as_user("GET", SHARES, &admin, None).await).await;
+    let stop = format!("{SHARES}/{}", list[0].review_id);
+
+    let res = w.as_user("DELETE", &stop, &admin, None).await;
+
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let (status, _, _) = w.open(&path).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let after: Vec<SharedReviewListing> =
+        body_json(w.as_user("GET", SHARES, &admin, None).await).await;
+    assert_eq!(after, []);
+    // A second stop finds nothing, and the reader's next share is a new link.
+    let again = w.as_user("DELETE", &stop, &admin, None).await;
+    assert_eq!(again.status(), StatusCode::NOT_FOUND);
+    assert_ne!(w.share().await, path);
+}
+
+#[tokio::test]
+async fn shared_reviews_list_answers_500_when_the_db_fails() {
+    let w = world(Some(PUBLIC)).await;
+    let admin = w.admin().await;
+    sqlx::query("DROP TABLE review_shares")
+        .execute(&w.pool)
+        .await
+        .unwrap();
+
+    let res = w.as_user("GET", SHARES, &admin, None).await;
+
+    assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }

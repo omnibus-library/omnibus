@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { CleanupSectionComponent } from "../components/CleanupSectionComponent";
+import { GeneralSectionComponent } from "../components/GeneralSectionComponent";
 import { HealthSectionComponent } from "../components/HealthSectionComponent";
 import { IntegrationsSectionComponent } from "../components/IntegrationsSectionComponent";
 import { LibrarySectionComponent } from "../components/LibrarySectionComponent";
@@ -7,6 +8,7 @@ import { LogsSectionComponent } from "../components/LogsSectionComponent";
 import { MaintenanceSectionComponent } from "../components/MaintenanceSectionComponent";
 import { MetadataSectionComponent } from "../components/MetadataSectionComponent";
 import { NotificationsSectionComponent } from "../components/NotificationsSectionComponent";
+import { SharingSectionComponent } from "../components/SharingSectionComponent";
 import { UsersSectionComponent } from "../components/UsersSectionComponent";
 import { SettingsShellPage } from "./SettingsShellPage";
 
@@ -16,7 +18,9 @@ export type AdminSection =
   | "maintenance"
   | "metadata"
   | "cleanup"
+  | "general"
   | "people"
+  | "sharing"
   | "integrations"
   | "notifications"
   | "health"
@@ -28,7 +32,9 @@ export class AdminPage extends SettingsShellPage<AdminSection> {
   readonly maintenance: MaintenanceSectionComponent;
   readonly metadata: MetadataSectionComponent;
   readonly cleanup: CleanupSectionComponent;
+  readonly general: GeneralSectionComponent;
   readonly users: UsersSectionComponent;
+  readonly sharing: SharingSectionComponent;
   readonly integrations: IntegrationsSectionComponent;
   readonly notifications: NotificationsSectionComponent;
   readonly health: HealthSectionComponent;
@@ -48,7 +54,9 @@ export class AdminPage extends SettingsShellPage<AdminSection> {
     this.maintenance = new MaintenanceSectionComponent(page);
     this.metadata = new MetadataSectionComponent(page);
     this.cleanup = new CleanupSectionComponent(page);
+    this.general = new GeneralSectionComponent(page);
     this.users = new UsersSectionComponent(page);
+    this.sharing = new SharingSectionComponent(page);
     this.integrations = new IntegrationsSectionComponent(page);
     this.notifications = new NotificationsSectionComponent(page);
     this.health = new HealthSectionComponent(page);

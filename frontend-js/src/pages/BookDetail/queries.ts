@@ -75,13 +75,11 @@ export const reviewsQuery = (uuid: BookUuid) =>
     queryFn: () => fetchReviews(uuid),
   });
 
-/** Your review's public link; under the reviews' key, so every review write reads it again. */
+/** Whether the server hands out review links, and the link to your review once you made one. */
 export const reviewShareQuery = (uuid: BookUuid) =>
   queryOptions({
     queryKey: ["book", uuid, "reviews", "share"],
     queryFn: () => fetchReviewShare(uuid),
-    // Dropped once the dialog closes: a link a delete has since ended must never flash back.
-    gcTime: 0,
   });
 
 export const highlightsQuery = (uuid: BookUuid) =>
