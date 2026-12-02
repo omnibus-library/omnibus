@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.18](https://github.com/omnibus-library/omnibus-android/compare/v0.1.17...v0.1.18) (2026-12-01)
+
+
+### Features
+
+* **libraries:** keep signed-out libraries and sign back in to them ([#414](https://github.com/omnibus-library/omnibus-android/issues/414)) ([d8fa15e](https://github.com/omnibus-library/omnibus-android/commit/d8fa15e202ff9818e9adf3a1fb0414af7284fc38))
+* **libraries:** remove the library you're in ([#417](https://github.com/omnibus-library/omnibus-android/issues/417)) ([5247099](https://github.com/omnibus-library/omnibus-android/commit/524709989679668ae82986336abe106f45eb8589))
+* **stats:** show the reading activity chart on the Stats tab ([#418](https://github.com/omnibus-library/omnibus-android/issues/418)) ([e73cd46](https://github.com/omnibus-library/omnibus-android/commit/e73cd469fbf8a6f57deff9dd2748c27f827a13cb))
+* **stats:** show the saved reading activity chart offline ([#419](https://github.com/omnibus-library/omnibus-android/issues/419)) ([b12c3eb](https://github.com/omnibus-library/omnibus-android/commit/b12c3eb6c2e761a464a4b68750c3b801684a63b2))
+
 ## [0.1.17](https://github.com/omnibus-library/omnibus-android/compare/v0.1.16...v0.1.17) (2026-11-26)
 
 
