@@ -263,12 +263,13 @@ pub(super) async fn delete_shared_review(
     }
 }
 
-/// The public review pages: the page a link opens, its book's cover and the review's
-/// images, under their own per-IP budget.
+/// The public review pages: the page a link opens, its book's cover, the review's
+/// images and the stoat that signs it, under their own per-IP budget.
 pub fn share_router(state: AppState) -> Router {
     let limiter = RateLimiter::with_policy(SHARE_RATE_LIMIT_WINDOW, SHARE_RATE_LIMIT_MAX)
         .with_limits(state.rate_limits());
     Router::new()
+        .route("/share/stoat.png", get(stoat))
         .route("/share/reviews/{token}", get(review_page))
         .route("/share/reviews/{token}/cover", get(review_cover))
         .route("/share/reviews/{token}/images/{name}", get(review_image))
@@ -277,6 +278,26 @@ pub fn share_router(state: AppState) -> Router {
             rate_limit_by_ip,
         ))
         .with_state(state)
+}
+
+/// Omnibus's mark, the one file the web client's sign-in pages show too.
+const STOAT_PNG: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../frontend-js/src/assets/omnibus-stoat.png"
+));
+
+/// `GET /share/stoat.png`: the stoat that signs the pages off. Not gated: it is the
+/// brand mark, the same for every link and for none.
+async fn stoat() -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        STOAT_PNG,
+    )
+        .into_response()
 }
 
 /// `GET /share/reviews/{token}`: the review, or the one page every dead link gets.
@@ -315,6 +336,7 @@ async fn review_page(State(state): State<AppState>, Path(token): Path<String>) -
         updated_at: review.updated_at,
         page_url: &page_url,
         has_cover: book.cover_url.is_some(),
+        accent: book.accent.as_deref(),
     };
     html(StatusCode::OK, page::review_page(&view))
 }

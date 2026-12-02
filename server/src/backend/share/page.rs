@@ -1,14 +1,57 @@
 //! The HTML of the public review page: one self-contained document, its styles
-//! inline, with the Open Graph tags a chat app's link preview reads, since an
-//! unfurler runs no script. Every value is escaped here except the review's body,
-//! which arrives already sanitized by the journal pipeline. Its one script reveals
-//! an inline spoiler and puts the date in the viewer's own calendar; without it
-//! the page still reads, with the date in UTC.
+//! (`page.css`) and script (`page.js`) inline, with the Open Graph tags a chat
+//! app's link preview reads, since an unfurler runs no script. Every value is
+//! escaped here except the review's body, which arrives already sanitized by the
+//! journal pipeline.
+//!
+//! The page is the book page's stage carried outside the app: the cover's own
+//! colours behind the book, which rests askew under the lamp; stars that land one
+//! at a time; a ribbon marking the review; a burst of ribbons for a review of four
+//! stars or more; the stoat looking over the top of the sheet. It reads without
+//! the script and holds still under reduced motion.
 
 use std::fmt::Write as _;
 
 /// How many characters of the review a link preview's description carries.
 const EXCERPT_CHARS: usize = 200;
+
+/// A review up to this many characters is set large, as the line someone would quote.
+const SHORT_CHARS: usize = 140;
+
+/// A review from this many characters opens on a drop cap.
+const DROPCAP_CHARS: usize = 400;
+
+/// The rating, in half stars, from which the page opens with a burst: four stars.
+const BURST_HALF_STARS: i64 = 8;
+
+const STYLE: &str = include_str!("page.css");
+const SCRIPT: &str = include_str!("page.js");
+
+const FONTS: &str = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400..700;1,400..700&amp;family=Instrument+Sans:ital,wght@0,400..700;1,400..700&amp;family=Space+Mono&amp;display=swap";
+
+/// The five-point star the book page draws (`StarShape` in the web client).
+const STAR: &str = "M12 2.8 14.8 8.6l6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z";
+
+/// The burst's pieces, as the book page scatters them when a book is finished
+/// (`PIECES` in `HeroCover.tsx`): a shape, a tone and where it lands.
+const PIECES: [(&str, &str, &str); 16] = [
+    ("squiggle", "gold", "translate(214 24) rotate(12)"),
+    ("ribbon", "accent", "translate(262 14) rotate(-24)"),
+    ("ribbon", "cream", "translate(318 30) rotate(36)"),
+    ("squiggle", "accent", "translate(352 46) rotate(-18)"),
+    ("ribbon", "deep", "translate(34 128) rotate(-58)"),
+    ("squiggle", "cream", "translate(18 222) rotate(84)"),
+    ("ribbon", "accent", "translate(46 318) rotate(30)"),
+    ("diamond", "gold", "translate(30 410)"),
+    ("ribbon", "cream", "translate(394 112) rotate(22)"),
+    ("squiggle", "accent", "translate(404 204) rotate(-62)"),
+    ("ribbon", "gold", "translate(392 300) rotate(58)"),
+    ("diamond", "deep", "translate(400 398)"),
+    ("diamond", "accent", "translate(70 60)"),
+    ("squiggle", "gold", "translate(120 452) rotate(20)"),
+    ("ribbon", "accent", "translate(236 452) rotate(-14)"),
+    ("squiggle", "cream", "translate(330 456) rotate(-20)"),
+];
 
 /// Everything the page shows, already decided by the handler.
 pub(super) struct PageView<'a> {
@@ -27,6 +70,8 @@ pub(super) struct PageView<'a> {
     pub page_url: &'a str,
     /// Whether the book has a cover for `{page_url}/cover` to serve.
     pub has_cover: bool,
+    /// The colour picked from the cover, as `oklch(L C H)`, which tints the page.
+    pub accent: Option<&'a str>,
 }
 
 /// The review page.
@@ -55,66 +100,27 @@ pub(super) fn review_page(view: &PageView) -> String {
             escape(view.page_url)
         );
     }
-
-    let mut body = String::from("<main class=\"sheet\">\n<header class=\"book\">\n");
-    if view.has_cover {
-        // Relative, so it resolves under a sub-path proxy too.
-        let _ = writeln!(
-            body,
-            "<img class=\"cover\" src=\"{}/cover\" alt=\"\">",
-            escape(last_segment(view.page_url))
-        );
-    }
-    let _ = write!(
-        body,
-        "<div>\n<p class=\"kicker\">A review of</p>\n<h1>{title}</h1>\n",
-        title = escape(view.title)
-    );
-    if !view.authors.is_empty() {
-        let _ = writeln!(body, "<p class=\"by\">by {}</p>", escape(view.authors));
-    }
-    let _ = write!(
-        body,
-        "</div>\n</header>\n<article aria-label=\"{label}\">\n\
-         <p class=\"meta\"><strong>{reviewer}</strong> · <time datetime=\"{iso}\">{date}</time></p>\n",
-        label = escape(&format!("{}’s review", view.reviewer)),
-        reviewer = escape(view.reviewer),
-        iso = omnibus_shared::to_iso8601(view.updated_at),
-        date = utc_date(view.updated_at),
-    );
-    if let Some(half_stars) = view.half_stars {
-        body.push_str(&stars_markup(half_stars));
-    }
-    match view.body_html {
-        Some(html) if view.spoiler => {
-            let _ = write!(
-                body,
-                "<details class=\"veil\">\n<summary><span>This review gives away the story.</span> \
-                 <span class=\"reveal\">Show review</span></summary>\n\
-                 <div class=\"text\">{html}</div>\n</details>\n"
-            );
-        }
-        Some(html) => {
-            let _ = writeln!(body, "<div class=\"text\">{html}</div>");
-        }
-        None => {}
-    }
-    body.push_str("</article>\n<footer>Shared from Omnibus</footer>\n</main>\n");
-    document(&head, &body)
+    let body = format!("{}{}{}", stage(view), sheet(view), colophon());
+    document(&head, &body, view.accent.and_then(safe_accent))
 }
 
 /// The page for a link that opens nothing: never made, stopped, or of a review
 /// that is gone. One answer for all of them, so the page says nothing about which.
 pub(super) fn gone_page() -> String {
-    let body = "<main class=\"sheet gone\">\n<h1>Nothing to read here</h1>\n\
-                <p>This link doesn’t open a review. The person who shared it may have \
-                stopped sharing it, or removed the review.</p>\n</main>\n";
-    document("<title>Nothing to read here</title>\n", body)
+    let body = format!(
+        "<main class=\"lost\">\n{stoat}\n<div>\n<h1>Nothing to read here</h1>\n\
+         <p>This link doesn’t open a review. The person who shared it may have \
+         stopped sharing it, or removed the review.</p>\n</div>\n</main>\n",
+        stoat = stoat(72),
+    );
+    document("<title>Nothing to read here</title>\n", &body, None)
 }
 
-fn document(head: &str, body: &str) -> String {
+fn document(head: &str, body: &str, accent: Option<&str>) -> String {
+    // The book's own colour, when it has one, in place of the house amber.
+    let tint = accent.map_or_else(String::new, |a| format!(" style=\"--accent:{a}\""));
     format!(
-        "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
+        "<!doctype html>\n<html lang=\"en\"{tint}>\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
          <meta name=\"robots\" content=\"noindex, nofollow\">\n\
          <meta name=\"referrer\" content=\"no-referrer\">\n\
@@ -122,6 +128,215 @@ fn document(head: &str, body: &str) -> String {
          <link rel=\"stylesheet\" href=\"{FONTS}\">\n<style>{STYLE}</style>\n</head>\n\
          <body>\n{body}<script>{SCRIPT}</script>\n</body>\n</html>\n"
     )
+}
+
+/// The stage: the cover's colours behind the book, the title and the stars.
+fn stage(view: &PageView) -> String {
+    // Relative, so it resolves under a sub-path proxy too.
+    let cover = format!("{}/cover", escape(last_segment(view.page_url)));
+    let backdrop = if view.has_cover {
+        format!("<div class=\"drift\"><img src=\"{cover}\" alt=\"\"></div>")
+    } else {
+        "<div class=\"drift is-plain\"></div>".to_string()
+    };
+    let mut info = format!(
+        "<p class=\"kicker\">{reviewer}’s review of</p>\n<h1>{title}</h1>\n",
+        reviewer = escape(view.reviewer),
+        title = escape(view.title),
+    );
+    if !view.authors.is_empty() {
+        let _ = writeln!(info, "<p class=\"by\">by {}</p>", escape(view.authors));
+    }
+    if let Some(half_stars) = view.half_stars {
+        info.push_str(&rating_markup(half_stars));
+    }
+    format!(
+        "<div class=\"stage\">\n<div class=\"backdrop\" aria-hidden=\"true\">{backdrop}\
+         <div class=\"warm\"></div><div class=\"shade\"></div></div>\n\
+         <header class=\"hero\">\n{book}<div class=\"info\">\n{info}</div>\n</header>\n</div>\n",
+        book = book(view, &cover),
+    )
+}
+
+/// The book on the stage: its cover, or the neutral plate without one, and the
+/// burst a review of four stars or more opens with.
+fn book(view: &PageView, cover: &str) -> String {
+    let front = if view.has_cover {
+        format!(
+            "<img class=\"cover\" src=\"{cover}\" alt=\"Cover of {title}\" width=\"300\" height=\"450\">",
+            title = escape(view.title),
+        )
+    } else {
+        format!(
+            "<div class=\"plate\"><span class=\"plate-author\">{authors}</span>\
+             <span class=\"plate-title\">{title}</span></div>",
+            authors = escape(view.authors),
+            title = escape(view.title),
+        )
+    };
+    let burst = if view.half_stars.is_some_and(|h| h >= BURST_HALF_STARS) {
+        burst_markup()
+    } else {
+        String::new()
+    };
+    format!(
+        "<div class=\"book\" data-shape=\"portrait\">\n<div class=\"hop\"><div class=\"tilt\">\
+         <div class=\"front\">{front}</div></div></div>\n<div class=\"floor\"></div>\n{burst}</div>\n"
+    )
+}
+
+fn burst_markup() -> String {
+    let pieces: String = PIECES
+        .iter()
+        .map(|(kind, tone, at)| {
+            let shape = match *kind {
+                "ribbon" => "M0 0h7v22l-3.5-4L0 22z",
+                "squiggle" => "M0 0c5-7 11-7 14 0s9 7 14 0",
+                _ => "M0 4 4 0 8 4 4 8z",
+            };
+            format!(
+                "<g class=\"piece\"><path class=\"piece-{kind} is-{tone}\" d=\"{shape}\" transform=\"{at}\"/></g>"
+            )
+        })
+        .collect();
+    format!(
+        "<svg class=\"burst\" viewBox=\"0 0 460 514\" preserveAspectRatio=\"none\" \
+         aria-hidden=\"true\">{pieces}</svg>\n"
+    )
+}
+
+/// Five stars filled to the rating, named for a screen reader, and the figure beside them.
+fn rating_markup(half_stars: i64) -> String {
+    let stars: String = (0..5)
+        .map(|slot| {
+            let class = match half_stars - slot * 2 {
+                i64::MIN..=0 => "off",
+                1 => "half",
+                _ => "on",
+            };
+            format!(
+                "<span class=\"star {class}\" style=\"--i:{slot}\">\
+                 <svg viewBox=\"0 0 24 24\"><path d=\"{STAR}\"/></svg>\
+                 <svg class=\"fill\" viewBox=\"0 0 24 24\"><path d=\"{STAR}\"/></svg></span>"
+            )
+        })
+        .collect();
+    let figure = fmt_stars(half_stars);
+    format!(
+        "<div class=\"rating\">\n<p class=\"stars\" role=\"img\" \
+         aria-label=\"Rated {figure} out of 5\">{stars}</p>\n\
+         <p class=\"score\" aria-hidden=\"true\">{figure} out of 5</p>\n</div>\n"
+    )
+}
+
+/// The sheet: who wrote the review and when, then the review, under a ribbon.
+fn sheet(view: &PageView) -> String {
+    let mut article = format!(
+        "<article aria-label=\"{label}\">\n<p class=\"meta\">\
+         <span class=\"monogram\" aria-hidden=\"true\">{monogram}</span>\
+         <span class=\"who\"><strong>{reviewer}</strong>\
+         <time datetime=\"{iso}\">{date}</time></span></p>\n",
+        label = escape(&format!("{}’s review", view.reviewer)),
+        monogram = escape(&monogram(view.reviewer)),
+        reviewer = escape(view.reviewer),
+        iso = omnibus_shared::to_iso8601(view.updated_at),
+        date = utc_date(view.updated_at),
+    );
+    match view.body_html {
+        Some(html) => {
+            let text = format!(
+                "<div class=\"{class}\">{html}</div>\n{ENDMARK}",
+                class = text_class(html, view.plain_text.unwrap_or_default()),
+            );
+            if view.spoiler {
+                let _ = write!(
+                    article,
+                    "<details class=\"veil\">\n<summary><span>This review gives away the story.</span> \
+                     <span class=\"reveal\">Show review</span></summary>\n{text}</details>\n"
+                );
+            } else {
+                article.push_str(&text);
+            }
+        }
+        None => article.push_str("<p class=\"rated-only\">Rated, with no written review.</p>\n"),
+    }
+    article.push_str("</article>\n");
+    // The stoat rises from behind the sheet, as it rises from its book in the mark.
+    let perch = format!(
+        "<span class=\"perch\" aria-hidden=\"true\">{}</span>\n",
+        stoat(60)
+    );
+    format!(
+        "<main class=\"sheet\">\n<div class=\"card\">\n{perch}{RIBBON}{article}</div>\n</main>\n"
+    )
+}
+
+/// The cloth ribbon the book page's tabs hang, marking the review.
+const RIBBON: &str = "<span class=\"bookmark\" aria-hidden=\"true\">\
+<svg viewBox=\"0 0 22 46\" preserveAspectRatio=\"none\">\
+<path class=\"cloth\" d=\"M0 0H22V46L11 38L0 46Z\"/>\
+<path d=\"M0 0H22V4H0Z\" fill=\"#000\" fill-opacity=\"0.35\"/>\
+<path d=\"M3.5 6V41M18.5 6V41\" stroke=\"#fff\" stroke-opacity=\"0.18\" stroke-width=\"1\" \
+stroke-dasharray=\"2 2\"/></svg></span>\n";
+
+/// Three of the burst's squiggles in a row, closing the review.
+const ENDMARK: &str = "<svg class=\"endmark\" viewBox=\"0 0 84 14\" aria-hidden=\"true\">\
+<path d=\"M2 9c5-7 11-7 14 0s9 7 14 0M30 9c5-7 11-7 14 0s9 7 14 0M58 9c5-7 11-7 14 0s9 7 10 2\"/>\
+</svg>\n";
+
+/// How the review's text is set: a few words large, a long review on a drop
+/// cap, anything else plainly. Only a body that is one paragraph of words is
+/// set large, and only one opening on a word takes the cap.
+fn text_class(html: &str, plain: &str) -> &'static str {
+    let chars = plain.chars().count();
+    let one_paragraph = html.matches("<p>").count() == 1
+        && html.trim_end().ends_with("</p>")
+        && html.starts_with("<p>")
+        && !["<img", "<ul", "<ol", "<blockquote", "<pre", "<h"]
+            .iter()
+            .any(|tag| html.contains(tag));
+    let opens_on_a_word = html
+        .strip_prefix("<p>")
+        .and_then(|rest| rest.chars().next())
+        .is_some_and(char::is_alphanumeric);
+    if chars > 0 && chars <= SHORT_CHARS && one_paragraph {
+        "text is-short"
+    } else if chars >= DROPCAP_CHARS && opens_on_a_word {
+        "text has-dropcap"
+    } else {
+        "text"
+    }
+}
+
+/// The reviewer's initial, for the round badge beside their name.
+fn monogram(reviewer: &str) -> String {
+    reviewer
+        .chars()
+        .find(|c| c.is_alphanumeric())
+        .map_or_else(|| "·".to_string(), |c| c.to_uppercase().collect())
+}
+
+fn colophon() -> &'static str {
+    "<footer class=\"colophon\">Shared from Omnibus</footer>\n"
+}
+
+/// The stoat, Omnibus's mark, served beside the pages at `/share/stoat.png`.
+fn stoat(size: u32) -> String {
+    format!(
+        "<img class=\"stoat\" src=\"../stoat.png\" alt=\"\" width=\"{size}\" height=\"{size}\">"
+    )
+}
+
+/// The cover's accent if it is exactly an `oklch(…)` of numbers, the only shape
+/// let into the page's inline style.
+pub(super) fn safe_accent(raw: &str) -> Option<&str> {
+    let inner = raw.strip_prefix("oklch(")?.strip_suffix(')')?;
+    let plain = !inner.is_empty()
+        && inner.len() <= 40
+        && inner
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '.' | ' ' | '%'));
+    plain.then_some(raw)
 }
 
 /// What a link preview says under the title: the stars, then the opening of the
@@ -158,24 +373,6 @@ pub(super) fn star_glyphs(half_stars: i64) -> String {
         out.push('½');
     }
     out
-}
-
-/// Five stars filled to the rating, named for a screen reader.
-fn stars_markup(half_stars: i64) -> String {
-    let slots: String = (0..5)
-        .map(|slot| {
-            let class = match half_stars - slot * 2 {
-                i64::MIN..=0 => "off",
-                1 => "half",
-                _ => "on",
-            };
-            format!("<span class=\"{class}\">★</span>")
-        })
-        .collect();
-    format!(
-        "<p class=\"stars\" role=\"img\" aria-label=\"Rated {} out of 5\">{slots}</p>\n",
-        fmt_stars(half_stars)
-    )
 }
 
 /// A rating in stars without a trailing `.0`: 9 half stars reads "4.5", 8 reads "4".
@@ -215,62 +412,3 @@ pub(super) fn escape(text: &str) -> String {
 fn last_segment(url: &str) -> &str {
     url.rsplit('/').next().unwrap_or(url)
 }
-
-const FONTS: &str = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400..700;1,400..700&amp;family=Instrument+Sans:ital,wght@0,400..700;1,400..700&amp;family=Space+Mono&amp;display=swap";
-
-// The house tokens from `frontend-js/src/styles/theme.css`: dark by default, light when asked.
-const STYLE: &str = r#"
-:root{--bg-0:oklch(0.135 0.006 70);--bg-1:oklch(0.175 0.008 70);--bg-2:oklch(0.215 0.01 70);--line-2:oklch(0.3 0.01 70 / 0.3);--ink-0:oklch(0.97 0.006 80);--ink-1:oklch(0.82 0.01 75);--ink-2:oklch(0.62 0.012 70);--ink-3:oklch(0.48 0.012 70);--accent:oklch(0.78 0.13 65);--off:oklch(0.3 0.01 70);color-scheme:dark}
-@media (prefers-color-scheme: light){:root{--bg-0:oklch(0.985 0.003 75);--bg-1:oklch(0.965 0.004 75);--bg-2:oklch(0.94 0.006 75);--line-2:oklch(0.4 0.01 70 / 0.1);--ink-0:oklch(0.17 0.006 70);--ink-1:oklch(0.36 0.008 70);--ink-2:oklch(0.52 0.01 70);--ink-3:oklch(0.5 0.01 70);--accent:oklch(0.6 0.13 60);--off:oklch(0.88 0.006 75);color-scheme:light}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg-0);color:var(--ink-1);font:16px/1.6 "Instrument Sans",ui-sans-serif,-apple-system,system-ui,sans-serif}
-.sheet{max-width:680px;margin:0 auto;padding:48px 20px 64px}
-.book{display:flex;gap:20px;align-items:flex-end;padding-bottom:24px;border-bottom:1px solid var(--line-2)}
-.cover{width:96px;height:auto;border-radius:3px 6px 6px 3px;box-shadow:0 18px 40px -18px rgba(0,0,0,.6);flex:0 0 auto}
-.kicker,footer{font:10.5px/1.4 "Space Mono",ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:0 0 6px}
-h1{font:600 clamp(28px,6vw,40px)/1.05 "Cormorant Garamond","EB Garamond",Georgia,serif;letter-spacing:-.005em;color:var(--ink-0);margin:0}
-.by{margin:8px 0 0;color:var(--ink-2)}
-article{padding:24px 0}
-.meta{margin:0 0 6px;color:var(--ink-2);font-size:14px}
-.meta strong{color:var(--ink-0);font-weight:600}
-.stars{margin:0 0 16px;font-size:24px;letter-spacing:2px;line-height:1}
-.stars .on{color:var(--accent)}.stars .off{color:var(--off)}
-.stars .half{background:linear-gradient(90deg,var(--accent) 50%,var(--off) 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.text{color:var(--ink-1)}
-.text :first-child{margin-top:0}
-.text a{color:var(--accent)}
-.text img{max-width:100%;height:auto;border-radius:8px}
-.text figure{margin:16px 0}.text figcaption{color:var(--ink-3);font-size:14px;margin-top:6px}
-.text blockquote{margin:16px 0;padding-left:16px;border-left:2px solid var(--accent);font-family:"Cormorant Garamond",Georgia,serif;font-size:20px;color:var(--ink-0)}
-.spoiler{cursor:pointer;border-radius:3px;background:var(--bg-2);-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.spoiler-text{filter:blur(5px);transition:filter .12s ease}
-.spoiler:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.spoiler.revealed{cursor:auto;background:transparent}.spoiler.revealed .spoiler-text{filter:none}
-.veil summary{cursor:pointer;list-style:none;padding:14px 16px;border:1px dashed var(--line-2);border-radius:10px;background:var(--bg-1);color:var(--ink-2)}
-.veil summary::-webkit-details-marker{display:none}
-.veil .reveal{color:var(--accent);margin-left:6px}
-.veil[open] summary{display:none}
-footer{border-top:1px solid var(--line-2);padding-top:16px;margin:0}
-.gone h1{margin-bottom:12px}
-@media (prefers-reduced-motion: reduce){.spoiler-text{transition:none}}
-"#;
-
-const SCRIPT: &str = r#"
-document.querySelectorAll('.spoiler').forEach(function (s) {
-  function reveal() {
-    s.classList.add('revealed');
-    s.setAttribute('aria-expanded', 'true');
-    s.removeAttribute('aria-label');
-    var t = s.querySelector('.spoiler-text');
-    if (t) t.removeAttribute('aria-hidden');
-  }
-  s.addEventListener('click', reveal);
-  s.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); reveal(); }
-  });
-});
-document.querySelectorAll('time[datetime]').forEach(function (t) {
-  var d = new Date(t.getAttribute('datetime'));
-  if (!isNaN(d)) t.textContent = d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
-});
-"#;

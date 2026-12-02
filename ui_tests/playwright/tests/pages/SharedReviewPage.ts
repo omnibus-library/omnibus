@@ -12,7 +12,10 @@ export class SharedReviewPage {
   readonly goneHeading: Locator;
 
   constructor(readonly page: Page) {
-    this.bookTitle = page.getByRole("heading", { level: 1 });
+    // The stage's own title: a review's text may bring headings of its own.
+    this.bookTitle = page
+      .getByRole("banner")
+      .getByRole("heading", { level: 1 });
     this.review = page.getByRole("article");
     this.goneHeading = page.getByRole("heading", {
       name: "Nothing to read here",
