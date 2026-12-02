@@ -1,6 +1,6 @@
 # Tasks
 
-Two PRs in one `gh stack`, in this order. Gradle commands run from `omnibus/`. Write tests as `omnibus/docs/engineering/testing.md` says. Run instrumented tests only with `ANDROID_SERIAL` set to an emulator, and don't pin a screen size in them.
+Two PRs in one `gh stack`, in this order. Gradle commands run from the repository root. Write tests as `docs/engineering/testing.md` says. Run instrumented tests only with `ANDROID_SERIAL` set to an emulator, and don't pin a screen size in them.
 
 ## 1. PR 1: The Stats tab shows the reading activity chart
 
@@ -18,7 +18,7 @@ Two PRs in one `gh stack`, in this order. Gradle commands run from `omnibus/`. W
 - [x] 2.1 Add the `reading_activity` table and DAO, schema version 2, the 1→2 migration and the exported `2.json`, and update the `OmnibusDatabase` KDoc. Verify with instrumented tests for the migration keeping existing rows, the expected table list, and deleting a library deleting its rows.
 - [x] 2.2 Save each successful load and add `savedActivity()`, keyed by the library and username read before the request. Verify with instrumented tests of the store for: a round trip, nothing returned for another library or username, each username of a library keeping its own row, no account without a username, and an undecodable row reading as absent. Verify with JVM tests of the repository over a fake store for: nothing saved without an account, the account from before the request being used when it changes mid-request, and a failed load saving nothing.
 - [x] 2.3 Show the saved activity in `StatsViewModel` before refreshing. Verify with JVM tests for: the saved chart shown while the load is pending, replaced on success, and kept with no error on each failure.
-- [x] 2.4 Update `omnibus/docs/engineering/local-storage.md` to 1.2.0 as design.md's Migration Plan lists. Verify that its table list matches `2.json` for the new table.
+- [x] 2.4 Update `docs/engineering/local-storage.md` to 1.2.0 as design.md's Migration Plan lists. Verify that its table list matches `2.json` for the new table.
 - [x] 2.5 Run `./gradlew test lint assembleDebug`, the screenshot tests and the database and stats instrumented tests, and confirm they pass. On an emulator, load the chart, force-stop the app, turn networking off, and confirm the chart is shown on reopening.
 
 ## Workflow follow-up

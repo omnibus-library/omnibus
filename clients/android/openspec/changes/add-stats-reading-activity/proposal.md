@@ -32,12 +32,12 @@ There is no GitHub issue for this change yet.
 
 ### Modified Capabilities
 
-None. `openspec/specs/` has no specs yet, and no spec under `omnibus/docs/features/` or `omnibus/docs/specs/` covers the Stats tab.
+None. `openspec/specs/` has no specs yet, and no spec under `docs/features/` or `docs/specs/` covers the Stats tab.
 
 ## Impact
 
 - **App code:** a new stats data package and stats feature package; the Stats entry in `SignedInShellScreen`; removal of the Stats half of the under-construction placeholder (page, illustration, strings, tests and screenshot reference).
 - **Server API:** reads the existing `GET /api/stats`. No server change.
 - **Database:** `OmnibusDatabase` gets a new table and moves from schema version 1 to 2, with a migration and its test.
-- **Documents:** `omnibus/docs/engineering/local-storage.md` lists what the device stores, so it needs the new table and a version bump.
+- **Documents:** `docs/engineering/local-storage.md` lists what the device stores, so it needs the new table and a version bump.
 - **Dependencies:** none added.

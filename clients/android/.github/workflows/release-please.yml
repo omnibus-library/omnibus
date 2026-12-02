@@ -66,7 +66,6 @@ jobs:
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
 
       - name: Build signed release APK
-        working-directory: omnibus
         env:
           OMNIBUS_RELEASE_KEYSTORE: ${{ runner.temp }}/release.jks
           OMNIBUS_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -76,7 +75,7 @@ jobs:
 
       - name: Verify APK signature and version
         run: |
-          APK=omnibus/app/build/outputs/apk/release/app-release.apk
+          APK=app/build/outputs/apk/release/app-release.apk
           if [ ! -f "$APK" ]; then
             echo "::error::$APK is missing, so the build was not signed. Check the RELEASE_* secrets."
             exit 1
@@ -89,7 +88,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp omnibus/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/omnibus-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/omnibus-$VERSION.apk"
           gh release upload "$TAG" "$RUNNER_TEMP/omnibus-$VERSION.apk" --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Remove keystore

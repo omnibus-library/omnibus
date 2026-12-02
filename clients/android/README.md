@@ -26,7 +26,7 @@ If `publish-apk` fails (for example a missing secret), fix the cause and re-run 
 
 `feat`, `fix`, `perf` and `revert` commits appear in the changelog. To force a specific version, add a `Release-As: X.Y.Z` footer to a commit on `main`. Going to 1.0.0 is done this way.
 
-The version lives on one line of `omnibus/app/build.gradle.kts` (the `appVersionName` line marked `x-release-please-version`), and release-please rewrites it in each release PR. Never edit it, `versionName` or `versionCode` by hand. `versionCode` is derived as `major * 10000 + minor * 100 + patch` (0.1.0 is 100, 1.2.3 is 10203), so minor and patch must stay below 100; the build fails otherwise.
+The version lives on one line of `app/build.gradle.kts` (the `appVersionName` line marked `x-release-please-version`), and release-please rewrites it in each release PR. Never edit it, `versionName` or `versionCode` by hand. `versionCode` is derived as `major * 10000 + minor * 100 + patch` (0.1.0 is 100, 1.2.3 is 10203), so minor and patch must stay below 100; the build fails otherwise.
 
 ### Signing
 
@@ -56,7 +56,7 @@ Never commit the keystore (`*.jks` and `*.keystore` are git-ignored).
 - **Held by:** _TODO(repo admin): name the person who holds the keystore and its passwords._
 - **Backed up at:** _TODO(repo admin): where the keystore and passwords are backed up (for example a password manager entry)._
 
-To build a signed release locally, run from `omnibus/` with the four values in the environment. Without them, `assembleRelease` produces an unsigned `app-release-unsigned.apk`, and debug builds and tests never need them.
+To build a signed release locally, run from the repository root with the four values in the environment. Without them, `assembleRelease` produces an unsigned `app-release-unsigned.apk`, and debug builds and tests never need them.
 
 ```bash
 OMNIBUS_RELEASE_KEYSTORE=/absolute/path/to/omnibus-release.jks \

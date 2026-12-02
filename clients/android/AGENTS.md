@@ -26,7 +26,7 @@ When adding or changing a feature, check how iOS does it first and match it unle
 ## Layout
 
 ```
-omnibus/
+.
 ├── app/src/main/java/com/omnibus/omnibus/   # App source (UI theme lives in ui/theme/)
 ├── app/src/test/                            # JVM unit tests
 ├── app/src/androidTest/                     # Instrumented tests
@@ -40,7 +40,7 @@ omnibus/
 
 ## Commands
 
-Run from the `omnibus/` directory:
+Run from the repository root:
 
 ```bash
 ./gradlew assembleDebug          # Build a debug APK
@@ -51,7 +51,7 @@ Run from the `omnibus/` directory:
 ./gradlew lint                   # Run Android lint
 ```
 
-Releases are automated with release-please; see [Releases](../README.md#releases) in the repo README. Never edit `appVersionName`, `versionName` or `versionCode` in `app/build.gradle.kts` by hand.
+Releases are automated with release-please; see [Releases](README.md#releases) in the repo README. Never edit `appVersionName`, `versionName` or `versionCode` in `app/build.gradle.kts` by hand.
 
 ## Specs
 
