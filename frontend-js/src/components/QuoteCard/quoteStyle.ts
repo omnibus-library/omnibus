@@ -122,17 +122,28 @@ export function wrapLines(
   if (lines.length <= maxLines) return lines;
 
   const kept = lines.slice(0, maxLines);
-  let last = Array.from(kept[maxLines - 1] ?? "");
-  while (last.length > 0 && measure(`${last.join("")}…`) > maxWidth) {
-    last = last.slice(0, -1);
-  }
-  kept[maxLines - 1] = `${last.join("").trimEnd()}…`;
+  kept[maxLines - 1] = ellipsize(measure, kept[maxLines - 1] ?? "", maxWidth);
   return kept;
 }
 
-// The smallest a passage shrinks to, as a share of its stepped size, before it is clamped.
-const MIN_PASSAGE_SCALE = 0.55;
-const PASSAGE_SHRINK = 0.92;
+/** Ends `line` in an ellipsis, trimming it by code point until the whole still fits `maxWidth`. */
+export function ellipsize(
+  measure: (text: string) => number,
+  line: string,
+  maxWidth: number,
+): string {
+  let chars = Array.from(line);
+  while (chars.length > 0 && measure(`${chars.join("")}…`) > maxWidth) {
+    chars = chars.slice(0, -1);
+  }
+  return `${chars.join("").trimEnd()}…`;
+}
+
+/** The smallest a passage shrinks to, as a share of its stepped size, before it is clamped. */
+export const MIN_PASSAGE_SCALE = 0.55;
+
+/** How much each step of the fit shrinks the passage. */
+export const PASSAGE_SHRINK = 0.92;
 
 /**
  * Wraps a passage at the largest size from `startPx` down to a floor at which it fits `maxLinesAt`
