@@ -80,3 +80,40 @@
     gap: 40px;
   }
 }
+
+/* The Share dialog: the link in a field you can select, then the ways to send it. */
+.bd-share-link {
+  display: grid;
+  gap: 6px;
+}
+.bd-share-link-k {
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.bd-share-link input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--bg-2);
+  color: var(--ink-0);
+  font: inherit;
+  font-size: 13px;
+}
+.bd-share-link input:focus-visible {
+  outline: 2px solid color-mix(in oklch, var(--accent) 55%, transparent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+.bd-share-actions {
+  align-items: center;
+}
+.bd-share-spacer {
+  flex: 1;
+}
+.bd-share-stopped {
+  color: var(--ink-1);
+}

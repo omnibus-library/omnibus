@@ -54,7 +54,12 @@ export function ReviewsTab({
             <h2>Your review</h2>
           </div>
           {/* The card is the labelled region, "Your review", itself. */}
-          <ReviewCard uuid={book.uuid} mine={data.mine} rating={rating} />
+          <ReviewCard
+            uuid={book.uuid}
+            title={book.title}
+            mine={data.mine}
+            rating={rating}
+          />
         </div>
         {!nobody && (
           <section aria-labelledby="bp-household-reviews-title">

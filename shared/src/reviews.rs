@@ -173,6 +173,19 @@ pub struct BookReviews {
     pub summary: Option<ReviewSummary>,
 }
 
+/// Your review's public link: whether this server hands links out, and yours if you made one.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct ReviewShare {
+    /// Whether this server hands out links: only once an admin has set its public URL.
+    /// While false, no link opens, including one made earlier.
+    pub available: bool,
+    /// The link anyone can open to read your review's stars and text, never your private
+    /// notes. Null when you haven't shared the review, or while `available` is false.
+    pub url: Option<String>,
+}
+
 /// The changes `PATCH /api/reviews/{uuid}` makes to your review of a book. A field left
 /// out stays as it is; `stars`, `body_md` or `notes_md` sent as null is cleared. Blank
 /// text counts as null. A review left with no stars, text or notes is deleted.

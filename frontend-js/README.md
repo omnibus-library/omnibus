@@ -54,8 +54,9 @@ open tab and whose panels turn like a page (a View Transition, with a CSS fallba
 and no motion under reduced motion). Overview holds the description, editable
 genre and tag chips, your reading and the household's time in the book (from
 `GET /api/books/{uuid}/household`), and related books. Reviews has your review
-(one-tap stars, public text and private notes, a spoiler flag) and a card for each
-household reader. Highlights & Journal has quote cards that flip to a shareable
+(one-tap stars, public text and private notes, a spoiler flag, and a Share dialog that
+makes, copies and stops a public link to it once an admin has set the server's public
+URL) and a card for each household reader. Highlights & Journal has quote cards that flip to a shareable
 face beside the journal's entries, and Files & Details has each file's name,
 size and length with Send to Kindle and Kobo, Export, the sync line, physical
 copies and the wishlist, the details with an Add link on each one that is unset,

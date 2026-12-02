@@ -231,6 +231,9 @@ export const PEOPLE_HREF = sectionHref(PEOPLE);
 /** Where the Integrations section opens, home of the Hardcover key. */
 export const INTEGRATIONS_HREF = sectionHref(INTEGRATIONS);
 
+/** Where the Notifications section opens, home of the public server URL. */
+export const NOTIFICATIONS_HREF = sectionHref(NOTIFICATIONS);
+
 /** Where a setting sits, as copy names it: "Settings › Goals". */
 export const settingsPlace = ({ section }: SettingsEntry) =>
   `${section.area === "settings" ? "Settings" : "Administration"} › ${section.label}`;

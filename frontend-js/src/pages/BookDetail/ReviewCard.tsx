@@ -4,11 +4,16 @@ import {
   ConfirmBody,
   ConfirmModal,
 } from "../../components/ConfirmModal/ConfirmModal";
-import { PencilGlyph, TrashGlyph } from "../../components/Glyphs/Glyphs";
+import {
+  LinkGlyph,
+  PencilGlyph,
+  TrashGlyph,
+} from "../../components/Glyphs/Glyphs";
 import { nowSecs } from "../../format";
 import { RenderedMarkdown } from "./RenderedMarkdown";
 import { ReviewComposer } from "./ReviewComposer";
 import { starsMeta } from "./rating";
+import { ShareReviewDialog } from "./ShareReviewDialog";
 import { StarPicker } from "./StarPicker";
 import type { MyRating } from "./useMyRating";
 
@@ -113,13 +118,16 @@ function DeleteReviewModal({
   );
 }
 
-/** Your review card, always first: a head row with the pencil (write or edit) and the trash can (delete), the one-tap stars, then your text and private notes. */
+/** Your review card, always first: a head row with the link (share), the pencil (write or edit) and the trash can (delete), the one-tap stars, then your text and private notes. */
 export function ReviewCard({
   uuid,
+  title,
   mine,
   rating,
 }: {
   uuid: BookUuid;
+  /** The book's title, for the share sheet. */
+  title: string;
   mine: MyReview | null;
   /** The page's one queue of writes to your review, shared with the hero's stars. */
   rating: MyRating;
@@ -161,6 +169,10 @@ export function ReviewCard({
       composer.current?.querySelector<HTMLElement>('[role="textbox"]')
     )?.focus();
   }, [confirming]);
+  const [sharing, setSharing] = useState(false);
+  // A link shows the stars and the text, so notes alone have nothing to share.
+  const shareable =
+    mine != null && (mine.stars !== null || mine.bodyMd !== null);
   const hasWriting = mine?.bodyMd != null || mine?.notesMd != null;
   const writeLabel = hasWriting ? "Edit review" : "Write review";
   return (
@@ -171,6 +183,19 @@ export function ReviewCard({
     >
       <div className="bd-review-mine-head">
         <div className="bd-review-tools">
+          {/* The saved review is what a link shows, so not while a draft is open over it. */}
+          {shareable && !composing && (
+            <button
+              type="button"
+              className="bd-review-tool"
+              data-testid="review-share"
+              aria-label="Share review"
+              title="Share review"
+              onClick={() => setSharing(true)}
+            >
+              <LinkGlyph />
+            </button>
+          )}
           {/* An open editor already is what the pencil would open. */}
           {!composing && (
             <button
@@ -220,6 +245,14 @@ export function ReviewCard({
         <div className="bd-review-mine-body">
           {mine && <MyReviewWriting mine={mine} />}
         </div>
+      )}
+      {sharing && mine && (
+        <ShareReviewDialog
+          uuid={uuid}
+          title={title}
+          spoiler={mine.spoiler}
+          onClose={() => setSharing(false)}
+        />
       )}
       {confirming && (
         <DeleteReviewModal

@@ -725,6 +725,34 @@ export function reviewHandlers(
   ];
 }
 
+/** Your review's link as `GET /api/reviews/:uuid/share` reads it: `POST` makes one where links are on, `DELETE` ends it. */
+export function reviewShareHandlers(
+  initial: { available?: boolean; url?: string | null } = {},
+) {
+  const available = initial.available ?? true;
+  let url = initial.url ?? null;
+  let minted = 0;
+  return [
+    http.get("/api/reviews/:uuid/share", () =>
+      HttpResponse.json({ available, url: available ? url : null }),
+    ),
+    http.post("/api/reviews/:uuid/share", () => {
+      if (!available)
+        return new HttpResponse(
+          "this server has no public URL; an admin sets one in Administration › Notifications",
+          { status: 409 },
+        );
+      minted += 1;
+      url ??= `https://books.example.com/share/reviews/token-${minted}`;
+      return HttpResponse.json({ available, url });
+    }),
+    http.delete("/api/reviews/:uuid/share", () => {
+      url = null;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ];
+}
+
 /** The passages `GET` lists and `DELETE` removes, starting at `initial`; each deleted id lands in `deleted`. */
 export function highlightsHandlers(
   initial: Highlight[],

@@ -122,7 +122,8 @@ code generates it; nobody writes it by hand.
   TypeScript error there.
 
 Left out: Kobo, KOReader (its plugin and its
-built-in `/kosync` progress sync) and OPDS, whose formats their clients fix. Conventions are in
+built-in `/kosync` progress sync) and OPDS, whose formats their clients fix, and
+the public review pages (`/share/reviews/*`), which are HTML for a browser. Conventions are in
 [rule 13](../.claude/rules/13-openapi.md).
 
 ## Auth boundary
@@ -144,6 +145,12 @@ too:
 - `/mcp` — a bearer token, gated per request on the admin `mcp_enabled` setting.
 - `/api/ebooks/{uuid}/images/signed` — exempted from the gate and authenticated
   by a per-image HMAC link (`backend::ebooks::images`).
+- `/share/reviews/{token}` (with its `/cover` and `/images/{name}`) — a
+  reader's public link to their own review, authenticated by nothing but the
+  random token, and only while the public server URL is set. It shows the
+  review's stars and text and the book, never notes; the image route serves
+  only images that review's text embeds. Its own per-IP limit, since anyone can
+  call it (`backend::share`).
 
 An admin can impersonate another account: a one-hour cookie session of the target
 that carries `impersonator_id` (`auth::impersonation`). Stopping, or signing out of

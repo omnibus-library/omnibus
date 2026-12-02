@@ -118,8 +118,9 @@ export function PublicUrlCard() {
       <h3>Public server URL</h3>
       <p className="subtitle">
         The address your household reaches Omnibus at. Links in notifications
-        open the request there; without it, notifications still send, just
-        without a link.
+        open the request there, and a shared review’s link is built on it;
+        without it, notifications still send without a link, and no review link
+        opens.
       </p>
       {/* novalidate, so the server's own reason for refusing an address is the one shown */}
       <form className="settings-form" noValidate onSubmit={submit}>

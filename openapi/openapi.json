@@ -7299,6 +7299,100 @@
         }
       }
     },
+    "/api/reviews/{uuid}/share": {
+      "get": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Get your review's share link",
+        "description": "Whether this server hands out links to reviews, and the link to your review of the\nbook if you made one. A server hands links out once an admin sets its public URL.",
+        "operationId": "get_review_share",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether links are available, and your review's link if it has one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewShare"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Share your review",
+        "description": "Makes a link anyone can open, without an account, to read your review's stars and\ntext, with your name and the book's title, authors and cover. Your private notes are\nnever shown. A review keeps one link, so sharing it again returns the same one. The\nlink stops working when you stop sharing, delete the review, or leave it holding only\nprivate notes, and while the server has no public URL.",
+        "operationId": "post_review_share",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your review's link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewShare"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book has that uuid."
+          },
+          "409": {
+            "description": "The server has no public URL for links to use, or your review of the book has no stars or text to share."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Stop sharing your review",
+        "description": "Your review's link stops working for good; sharing again makes a new one. Succeeds\nwhether or not the review was shared.",
+        "operationId": "delete_review_share",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Your review has no link."
+          }
+        }
+      }
+    },
     "/api/scan-library": {
       "post": {
         "tags": [
@@ -17158,6 +17252,26 @@
             ],
             "format": "float",
             "description": "The star rating, from 0.5 to 5 in half-star steps. Null clears the stars and keeps\nany text and notes."
+          }
+        }
+      },
+      "ReviewShare": {
+        "type": "object",
+        "description": "Your review's public link: whether this server hands links out, and yours if you made one.",
+        "required": [
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "Whether this server hands out links: only once an admin has set its public URL.\nWhile false, no link opens, including one made earlier."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The link anyone can open to read your review's stars and text, never your private\nnotes. Null when you haven't shared the review, or while `available` is false."
           }
         }
       },

@@ -2,17 +2,24 @@ import type { BookUuid, UserId } from "./core";
 import { ok, send } from "./core";
 import {
   getBookReviews,
+  getDeleteReviewShareUrl,
   getDeleteReviewUrl,
   getPatchReviewUrl,
+  getPostReviewShareUrl,
+  getReviewShare,
 } from "./generated/omnibus";
 import type {
   AttributedReview as AttributedReviewWire,
   BookReviewsOutput as BookReviewsWire,
   ReviewPatch,
+  ReviewShare as ReviewShareWire,
   Review as ReviewWire,
   ReviewSummary as SummaryWire,
 } from "./generated/schemas";
-import { Review as ReviewSchema } from "./generated/schemas";
+import {
+  Review as ReviewSchema,
+  ReviewShare as ReviewShareSchema,
+} from "./generated/schemas";
 
 /** The screen's shape of the reader's own review, private notes included. */
 export function toReview(wire: ReviewWire) {
@@ -120,4 +127,31 @@ export async function saveReview(
 /** Removes your stars, text and notes together. */
 export async function deleteReview(uuid: BookUuid): Promise<void> {
   await send(getDeleteReviewUrl(encodeURIComponent(uuid)), "DELETE");
+}
+
+/** Your review's public link: whether the server hands links out, and yours once you made one. */
+function toReviewShare(wire: ReviewShareWire) {
+  return { available: wire.available, url: wire.url ?? null };
+}
+
+export type ReviewLink = ReturnType<typeof toReviewShare>;
+
+/** Whether you can share your review of the book, and its link if you have. */
+export async function fetchReviewShare(uuid: BookUuid): Promise<ReviewLink> {
+  return toReviewShare(ok(await getReviewShare(encodeURIComponent(uuid))));
+}
+
+/** Makes the link to your review, or hands back the one it has; the server's reason on a refusal. */
+export async function shareReview(uuid: BookUuid): Promise<ReviewLink> {
+  // `send`, not the generated fetcher, so a 409 surfaces the server's sentence.
+  const res = await send(
+    getPostReviewShareUrl(encodeURIComponent(uuid)),
+    "POST",
+  );
+  return toReviewShare(ReviewShareSchema.parse(await res.json()));
+}
+
+/** Ends your review's link for good; sharing again makes a new one. */
+export async function stopSharingReview(uuid: BookUuid): Promise<void> {
+  await send(getDeleteReviewShareUrl(encodeURIComponent(uuid)), "DELETE");
 }
