@@ -16,10 +16,19 @@ exclusion in the hand-back — a silent one reads as a flow that ran.
   from an earlier run. Before the run, count each agent's owned uuids:
   `scripts/explore/owned.sh agent-N | tr ',' '\n' | wc -l`. For an agent with
   none, pass `--exclude-for agent-N=merging_books`.
+- **`sharing_a_review` needs review links on.** They are an admin's switch
+  plus the public server URL, and off on a fresh instance. Ask as the admin,
+  about any book: `explore::curl -b "$EXPLORE_JAR"
+  "$EXPLORE_URL/api/reviews/<a book uuid>/share"`. On `"available":false`,
+  pass `--exclude sharing_a_review` and name its `blocked_by` (`disabled` or
+  `no_public_url`) in the hand-back. **Never turn them on for a run**: it
+  makes part of the library readable without signing in, which is the
+  instance owner's call.
 - **The iOS agent needs nothing extra.** `--ios` draws it only from flows
   whose doc lists iOS, so `adding_book`, `merging_books` and
   `deleting_a_book` — web-only, with no ownership guard on that surface —
-  never reach it; its `excluded` lists them as `surface ios`.
+  and `sharing_a_review`, which the apps cannot start, never reach it; its
+  `excluded` lists them as `surface ios`.
 - **Kobo agents need nothing extra.** Their pool comes from the Surfaces rows
   too, so a web-only flow never reaches them (`surface kobo`), and a pool
   shorter than `--flows-per-agent` is drawn whole and reported as `capped`.

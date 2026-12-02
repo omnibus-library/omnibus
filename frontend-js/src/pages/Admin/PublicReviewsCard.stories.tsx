@@ -57,7 +57,7 @@ export const OnWithSharedReviews: Story = {
     const toggle = await canvas.findByRole("switch", { name: SWITCH });
     await waitFor(() => expect(toggle).toBeChecked());
     await expect(canvas.getByTestId("review-links-note")).toHaveTextContent(
-      "Readers can make a link to their own review, and the links listed below open.",
+      "Readers can share their own reviews by link.",
     );
     await expect(canvas.getByTestId("review-links-url")).toHaveTextContent(
       "Review links are built on https://books.example.com.",
@@ -78,19 +78,19 @@ export const OnWithSharedReviews: Story = {
   },
 };
 
-export const OffByDefaultSaysNothingOpens: Story = {
+export const OffByDefaultSaysLinksDoNotWork: Story = {
   beforeEach: withLinks({ enabled: false, shared: [GRACE] }),
   play: async ({ canvas }) => {
     const toggle = await canvas.findByRole("switch", { name: SWITCH });
     await waitFor(() => expect(toggle).toBeEnabled());
     await expect(toggle).not.toBeChecked();
     await expect(canvas.getByTestId("review-links-note")).toHaveTextContent(
-      "No review link opens, and readers can’t make one.",
+      "Readers can’t share reviews, and existing links don’t work until this is turned back on.",
     );
     // A link made earlier is still listed, without an address that would open nothing.
     const row = await canvas.findByRole("listitem", { name: /Piranesi/ });
     await expect(row).toHaveTextContent(
-      "Its link opens once review links are on and a public server URL is set.",
+      "This link will work once review links are on and a public server URL is set.",
     );
     await expect(
       within(row).queryByRole("link", { name: /share\/reviews/ }),
@@ -156,7 +156,7 @@ export const WarnsWhenNoPublicUrlIsSet: Story = {
     const note = await canvas.findByTestId("review-links-url");
     await waitFor(() =>
       expect(note).toHaveTextContent(
-        "No public server URL is set. Review links can’t be made or opened until it is.",
+        "No public server URL is set. Review links won’t work until one is.",
       ),
     );
     await expect(

@@ -149,6 +149,13 @@
   <div><dt>A cover is missing or wrong</dt><dd><a href="formats.html#covers">Covers</a> explains where Omnibus looks. You can set a cover in the app without touching the file; see <a href="editing-metadata.html">Editing metadata</a>.</dd></div>
 </dl>
 
+<h2 id="sharing-reviews">Sharing a review by link</h2>
+<dl>
+  <div><dt>There's no Share review icon on my review</dt><dd>The icon appears once your review has stars or text, an admin has turned on <strong>Allow review links</strong>, and the server has a public URL. An admin always sees the icon, and its dialog says which of the two settings is missing. See <a href="admin-sharing.html#public-reviews">Server address and sharing</a>.</dd></div>
+  <div><dt>The link opens "Nothing to read here"</dt><dd>The link was stopped by you or an admin, the review was deleted or left with only private notes, review links are turned off, or the public URL was cleared. A stopped link never works again; share the review again to get a new one.</dd></div>
+  <div><dt>The link works for me but not for the person I sent it to</dt><dd>Links are built on the <a href="admin-sharing.html#public-url">public server URL</a>, so the other person must be able to reach that address. An address that only works on your home network won't open from outside it.</dd></div>
+</dl>
+
 <h2 id="reading-and-listening">Reading and listening</h2>
 <dl>
   <div><dt>An audiobook won't play</dt><dd>Check <code>docker compose logs omnibus</code> for errors when you press play, and that the file plays in another player. Omnibus plays M4B, M4A and MP3; see <a href="audiobooks.html">Listening to audiobooks</a>. Outside the Docker image, the server needs <code>ffmpeg</code> on its path or in <code>OMNIBUS_FFMPEG_PATH</code>.</dd></div>

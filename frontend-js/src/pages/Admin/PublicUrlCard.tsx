@@ -119,8 +119,8 @@ export function PublicUrlCard() {
       <p className="subtitle">
         The address your household reaches Omnibus at, and the one every link
         that leaves the app is built on: the link in a notification, and the
-        link to a review a reader shares. Without it, notifications still send
-        without a link, and no review link opens.
+        link to a review a reader shares. Without it, notifications are still
+        sent, just without a link, and review links don’t work.
       </p>
       {/* novalidate, so the server's own reason for refusing an address is the one shown */}
       <form className="settings-form" noValidate onSubmit={submit}>

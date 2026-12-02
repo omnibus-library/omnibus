@@ -63,7 +63,9 @@ test.describe("review sharing", () => {
         section.flipLinks(),
       );
       await expect(section.linksSwitch).not.toBeChecked();
-      await expect(section.linksNote).toContainText("No review link opens");
+      await expect(section.linksNote).toContainText(
+        "Readers can’t share reviews",
+      );
     });
 
     await test.step("reload and find them still off", async () => {

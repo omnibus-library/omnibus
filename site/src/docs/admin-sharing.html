@@ -130,7 +130,7 @@
 <p>The address your household reaches Omnibus at, such as <code>https://books.example.com</code>. Omnibus uses it only for links that leave the app, where the address in your own browser might be one nobody else can reach:</p>
 <ul>
   <li><strong>Notifications.</strong> Tapping a <a href="admin-notifications.html">notification</a> opens the request at this address. Without it, notifications still arrive, just without a link.</li>
-  <li><strong>Public reviews.</strong> A <a href="journal-and-reviews.html#sharing-a-review">review shared by link</a> is built on it. Without it, no review link can be made or opened.</li>
+  <li><strong>Public reviews.</strong> A <a href="journal-and-reviews.html#sharing-a-review">review shared by link</a> is built on it. Without it, review links don't work: readers can't make one, and existing ones don't open.</li>
 </ul>
 <p>Each of those screens shows the address in use, or a warning that none is set, with a link back to <strong>General</strong>.</p>
 <ol class="steps">
@@ -148,6 +148,7 @@
 
 <h2 id="public-reviews">Public reviews</h2>
 <p>A reader can share their own review with someone outside the household by making a link to it. Anyone holding the link can read that review's stars and text, with the reader's name and the book's title, authors and cover, without an account. Private notes are never shown, and a link opens nothing else on your server. <a href="journal-and-reviews.html#sharing-a-review">Sharing a review by link</a> describes what readers and their recipients see.</p>
+<p>Under the review, the page carries a short note that it comes from someone's own Omnibus, with a link to the Omnibus website. A visitor can dismiss it, and nothing about your server is sent to that site.</p>
 <p>This is off until you turn it on, because it lets part of your library be read without signing in.</p>
 <ol class="steps">
   <li><p>Set the <a href="#public-url">public server URL</a>, if it isn't set. The <strong>Public reviews</strong> card says <strong>No public server URL is set</strong> until it is.</p></li>

@@ -29,6 +29,7 @@ Surfaces row, stops the draw.
 | [searching_the_library](searching_the_library.md) | on its own | no | — |
 | [wishlist](wishlist.md) | on its own | no | — |
 | [creating_a_shelf](creating_a_shelf.md) | on its own | no | — |
+| [sharing_a_review](sharing_a_review.md) | on its own | no — your own review | — |
 | [checking_in_a_book](checking_in_a_book.md) | on its own | removing a copy: yes | — |
 | [updating_profile](updating_profile.md) | on its own | own account | — |
 | [syncing_a_kobo](syncing_a_kobo.md) | on its own | no — your own shelves and device | — |
@@ -55,12 +56,14 @@ always gets.
 Surfaces no flow reaches. Each is a decision, not an oversight; an agent that
 finds itself on one of them has wandered off a flow.
 
-- **Administration at `/admin` (sources, metadata, cleanup, people,
-  integrations, health and logs) and the cleanup review.** All
+- **Administration at `/admin` (general, sharing, sources, metadata, cleanup,
+  people, integrations, health and logs) and the cleanup review.** All
   instance-wide configuration or admin tooling. One edit breaks the run for
   every other agent, so they are on the rails in
   [start.md](../start.md#rails). Admin coverage needs a scratch instance of
-  its own, not a flow here.
+  its own, not a flow here. That includes the review-links switch and the
+  admin's list of shared reviews; the reader's half is
+  [sharing_a_review](sharing_a_review.md).
 - **User management** — creating, editing, promoting or deleting users. Same
   reason; and `provision.sh` already owns the accounts.
 - **Send to Kindle and Send to Kobo (the download).** They deliver real files

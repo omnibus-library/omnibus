@@ -23,8 +23,8 @@ import "./Admin.css";
 
 const SWITCH_NOTES = {
   unknown: "Checking whether review links are on…",
-  on: "Readers can make a link to their own review, and the links listed below open.",
-  off: "No review link opens, and readers can’t make one. Links made earlier are kept, and open again if this is turned back on.",
+  on: "Readers can share their own reviews by link.",
+  off: "Readers can’t share reviews, and existing links don’t work until this is turned back on.",
 };
 
 const titleOf = (shared: SharedReview) => shared.bookTitle ?? "Untitled";
@@ -148,8 +148,8 @@ function SharedRow({
           </p>
         ) : (
           <p className="shared-row-link is-closed">
-            Its link opens once review links are on and a public server URL is
-            set.
+            This link will work once review links are on and a public server URL
+            is set.
           </p>
         )}
         <p className="shared-row-when">
@@ -310,7 +310,7 @@ export function PublicReviewsCard() {
       <PublicUrlNote
         testId="review-links-url"
         using="Review links are built on"
-        without="Review links can’t be made or opened until it is."
+        without="Review links won’t work until one is."
       />
       <SharedReviews />
     </section>
