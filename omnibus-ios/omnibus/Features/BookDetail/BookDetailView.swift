@@ -73,6 +73,7 @@ struct BookDetailView: View {
     @State private var chipEditing: ChipEditKind?
     /// What the review sheet is open on, when it is.
     @State private var reviewTarget: ReviewComposerTarget?
+    @State private var sharingReview = false
     /// The entry open in the journal drawer.
     @State private var openJournal: JournalEntry?
     /// The passage being turned into a card, driving the quote sheet.
@@ -258,6 +259,13 @@ struct BookDetailView: View {
                 ) { patch in
                     model.reviewSaves += 1
                     Task { await model.patchReview(patch, uuid: uuid) }
+                }
+            }
+        }
+        .sheet(isPresented: $sharingReview) {
+            if let book = model.book {
+                ShareReviewSheet(book: book, spoiler: reviewState.review?.spoiler == true) {
+                    model.reviewShare = $0
                 }
             }
         }
@@ -570,7 +578,13 @@ struct BookDetailView: View {
                     jumpClearance: Self.tabStrip + 16
                 )
             case .reviews:
-                BookReviewsTab(book: book, model: model, onCompose: composeReview)
+                BookReviewsTab(
+                    book: book,
+                    model: model,
+                    onCompose: composeReview,
+                    isAdmin: app.user?.isAdmin == true,
+                    onShare: { sharingReview = true }
+                )
             case .highlights:
                 BookHighlightsTab(
                     book: book,

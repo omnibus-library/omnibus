@@ -2,7 +2,8 @@
 //  Wire mirrors of `shared/src/reviews.rs` — one review per reader per book:
 //  half stars, public Markdown text, private notes and a spoiler flag — plus
 //  the field-level patch the book page writes and the optimistic replica
-//  patch that shows a queued write before the server has seen it.
+//  patch that shows a queued write before the server has seen it, and the
+//  public link a review can be shared by.
 //
 //  The patch is JSON merge-patch shaped: a field left out stays as it is and a
 //  field sent as `null` is cleared. Swift's synthesized `Encodable` can only
@@ -290,5 +291,34 @@ extension BookReviews {
         var next = self
         next.mine = nil
         return next
+    }
+}
+
+// MARK: - Sharing
+
+/// Why a server isn't handing out review links. A reason this build doesn't
+/// know reads as `disabled`: either way there is no link to make.
+enum ReviewShareBlock: String, Codable, Equatable, Sendable {
+    case disabled
+    case noPublicURL = "no_public_url"
+
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = ReviewShareBlock(rawValue: raw) ?? .disabled
+    }
+}
+
+/// Your review's public link: whether the server hands links out, and yours
+/// if you made one.
+struct ReviewShare: Codable, Equatable, Sendable {
+    var available: Bool
+    /// Why links are unavailable; `nil` while `available` is true.
+    var blockedBy: ReviewShareBlock?
+    /// `nil` when you haven't shared the review, or while links are unavailable.
+    var url: String?
+
+    enum CodingKeys: String, CodingKey {
+        case available, url
+        case blockedBy = "blocked_by"
     }
 }

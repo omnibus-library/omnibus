@@ -43,7 +43,7 @@ enum NotificationsFlow {
     }
 
     static let publicURLExplainer =
-        "Links in notifications open the request at this address. Without one, notifications still send, with no link."
+        "Links in notifications open the request at this address, and review links are built on it. Without one, notifications still send, with no link, and reviews can't be shared."
 
     /// Where the URL in effect comes from. A source this build doesn't know claims none.
     static func sourceLine(_ status: PublicURLStatus) -> String {

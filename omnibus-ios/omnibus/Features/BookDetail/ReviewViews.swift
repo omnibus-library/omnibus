@@ -146,6 +146,9 @@ struct BookReviewsTab: View {
     let model: BookDetailModel
     /// Opens the review sheet, once your review is known.
     var onCompose: () -> Void
+    var isAdmin = false
+    /// Opens the share sheet for your review.
+    var onShare: () -> Void = {}
 
     @Environment(\.palette) private var palette
 
@@ -178,8 +181,12 @@ struct BookReviewsTab: View {
 
             MyReviewCard(
                 state: cardState,
+                offersShare: ReviewSharing.offersShare(
+                    review: cardState.review, isAdmin: isAdmin, share: model.reviewShare
+                ),
                 onStars: { stars in write(.stars(stars)) },
                 onCompose: onCompose,
+                onShare: onShare,
                 onDelete: { Task { await model.deleteReview(uuid: book.uuid) } }
             )
 
@@ -187,6 +194,13 @@ struct BookReviewsTab: View {
                 household
                     .padding(.top, 30)
             }
+        }
+        // Whether a link can be made, read again whenever the review gains or
+        // loses what a link shows.
+        .task(id: ReviewSharing.isShareable(cardState.review)) {
+            await model.loadReviewShare(
+                uuid: book.uuid, shareable: ReviewSharing.isShareable(cardState.review)
+            )
         }
     }
 
@@ -283,12 +297,15 @@ enum ReviewCardState: Equatable {
 // MARK: - Your card
 
 /// Your review: stars that save on tap, your text and private notes, and a
-/// pencil and a trash can in the header. Nothing else is a control — the
-/// spoiler flag is set in the editor, alongside the text it describes.
+/// link, a pencil and a trash can in the header. Nothing else is a control —
+/// the spoiler flag is set in the editor, alongside the text it describes.
 struct MyReviewCard: View {
     let state: ReviewCardState
+    /// Whether the header carries the link that shares your review.
+    var offersShare = false
     var onStars: (Double) -> Void
     var onCompose: () -> Void
+    var onShare: () -> Void = {}
     var onDelete: () -> Void
 
     @Environment(\.palette) private var palette
@@ -437,8 +454,8 @@ struct MyReviewCard: View {
         .accessibilityIdentifier("review-prompt")
     }
 
-    /// The heading, then the pencil and — once there is a review to remove —
-    /// the trash at the far edge.
+    /// The heading, then the link where your review can be shared, the pencil
+    /// and — once there is a review to remove — the trash at the far edge.
     private var header: some View {
         HStack(spacing: 0) {
             Text("Your review")
@@ -446,6 +463,15 @@ struct MyReviewCard: View {
                 .foregroundStyle(palette.ink0Color)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Spacing.sm)
+            if offersShare {
+                iconButton(
+                    "link", label: "Share review",
+                    identifier: "review-share", tint: palette.ink0Color
+                ) {
+                    Haptics.tap()
+                    onShare()
+                }
+            }
             iconButton(
                 "pencil", label: DetailReviews.composeLabel(review),
                 identifier: "review-compose", tint: palette.ink0Color

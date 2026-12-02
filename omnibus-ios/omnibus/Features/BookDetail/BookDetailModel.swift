@@ -15,6 +15,9 @@ final class BookDetailModel {
     /// Why the last reviews read settled with nothing to show, if it did —
     /// so the card says so instead of loading on. Cleared when a read starts.
     var reviewsFailure: ReviewsReadFailure?
+    /// Whether the server hands out review links, and yours if you made one;
+    /// `nil` while unknown, and while your review has nothing to share.
+    var reviewShare: ReviewShare?
     var readStatus: ReadStatus = .unread
     /// Whether `readStatus` is an answer rather than the unread it starts on.
     var readStatusKnown = false
@@ -230,6 +233,20 @@ final class BookDetailModel {
         reviewsFailure = ReviewsReadFailure.classify(
             failure, answered: answered, cancelled: Task.isCancelled
         )
+    }
+
+    /// Read whether your review can be shared, and its link. A review with
+    /// nothing a link shows has lost any link on the server, so the answer
+    /// goes too. A failed read keeps the last answer rather than guessing.
+    func loadReviewShare(uuid: String, shareable: Bool) async {
+        guard shareable else {
+            reviewShare = nil
+            return
+        }
+        guard let fresh = try? await ReviewShareService.read(uuid: uuid),
+              !Task.isCancelled
+        else { return }
+        reviewShare = fresh
     }
 
     /// Fetches keyed on facts only the book record carries — the series, the
