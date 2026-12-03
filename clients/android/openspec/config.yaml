@@ -16,5 +16,6 @@ operations:
   archive:
     guidance:
       - Archive in the last PR of the change.
+      - Before archiving, run the openspec-verify-change skill on the change. Don't archive while any scenario lacks a test or that check couldn't run.
       - Before archiving, run "openspec show <change> --diff" and check every MODIFIED requirement against the current main spec. Archiving overwrites newer wording without warning.
       - After archiving, check the main spec's git diff for lost content. Text after the last requirement that is not under its own "##" heading is replaced along with that requirement.
