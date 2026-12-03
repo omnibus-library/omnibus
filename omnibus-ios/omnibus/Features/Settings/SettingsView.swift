@@ -50,6 +50,7 @@ struct LinksSummary: Equatable {
 }
 
 struct SettingsView: View {
+    @Environment(AppState.self) private var app
     @Environment(\.palette) private var palette
 
     @State private var ebookPath = ""
@@ -316,14 +317,18 @@ struct SettingsView: View {
     }
 
     /// Each part answers on its own, so a server without review links still
-    /// shows its public URL; a part that fails keeps the row's plain words.
+    /// shows its public URL. A failed URL read shows the last answer known, a
+    /// save on the URL's screen included; any other failed part keeps the
+    /// row's plain words.
     private func readLinks() async {
         async let url = try? NotificationService.publicURL()
         async let enabled = try? ReviewShareService.links()
         async let shared = try? ReviewShareService.shared()
         let (status, on, list) = await (url, enabled, shared)
-        guard status != nil || on != nil else { return }
-        links = LinksSummary(publicURL: status?.url, enabled: on?.enabled, shared: list?.count)
+        if let status { app.publicURL = status }
+        let known = app.publicURL
+        guard known != nil || on != nil else { return }
+        links = LinksSummary(publicURL: known?.url, enabled: on?.enabled, shared: list?.count)
     }
 
     private func save() async {

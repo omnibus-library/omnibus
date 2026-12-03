@@ -89,6 +89,11 @@ final class NotificationsModel {
         }
     }
 
+    /// Takes the public URL another screen saved or read; a read that answers replaces it.
+    func adopt(_ status: PublicURLStatus) {
+        publicURL = status
+    }
+
     // MARK: - Connections
 
     /// Turns a connection on or off in place; a refusal turns it back and says why.

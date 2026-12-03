@@ -39,6 +39,8 @@ final class PublicURLModel {
     private(set) var isSaving = false
     /// True from a landed save until the field is edited again.
     private(set) var saved = false
+    /// Handed every landed save's answer, for the screens that show the URL.
+    var onSaved: (PublicURLStatus) -> Void = { _ in }
 
     /// The field's value as last seeded, so a refresh doesn't overwrite typing.
     private var seededText = ""
@@ -88,7 +90,10 @@ final class PublicURLModel {
             status = fresh
             seededText = Self.fieldText(fresh)
             text = seededText
+            // Unchanged text skips `didSet`, so a failed try's error is cleared here.
+            error = nil
             saved = true
+            onSaved(fresh)
         } catch {
             self.error = Self.message(error)
         }
@@ -97,6 +102,8 @@ final class PublicURLModel {
     /// The server's own words for a refused address (422), in the screen's.
     nonisolated static func message(_ error: Error) -> String {
         switch error as? APIError {
+        case .http(status: 404, _)?:
+            "The public server URL isn\u{2019}t available on this server. Updating the server adds it."
         case .http(status: 403, _)?: "Only an admin can change the public server URL."
         case let api?: api.errorDescription ?? "Something went wrong."
         case nil: error.localizedDescription

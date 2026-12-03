@@ -68,7 +68,14 @@ struct NotificationsView: View {
         .sheet(item: $sheet) { target in
             sheetView(target)
         }
-        .task { await model.load() }
+        .task {
+            // The URL's own screen may have saved since; a failed read keeps that answer.
+            if let known = app.publicURL { model.adopt(known) }
+            await model.load()
+        }
+        .onChange(of: model.publicURL) { _, fresh in
+            if let fresh { app.publicURL = fresh }
+        }
     }
 
     private var content: some View {
