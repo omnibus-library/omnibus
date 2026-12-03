@@ -1,7 +1,7 @@
 //  NotificationsModelTests.swift
 //  The Notifications screen and its sheet against a hand-written fake of
-//  their API: what a load shows, how the public URL and a row's switch save
-//  and fail, and how a save and a test settle.
+//  their API: what a load shows, how a row's switch saves and fails, and how
+//  a save and a test settle. The public URL's field is `PublicURLModelTests`.
 
 import Foundation
 import Testing
@@ -19,7 +19,6 @@ private let noneStatus = PublicURLStatus(url: nil, source: .none)
 /// A `NotificationsAPI` whose every call fails unless the test gives it an answer.
 func fakeNotificationsAPI(
     publicURL: @escaping @Sendable () async throws -> PublicURLStatus = { throw FakeFailure() },
-    setPublicURL: @escaping @Sendable (String?) async throws -> PublicURLStatus = { _ in throw FakeFailure() },
     connections: @escaping @Sendable () async throws -> NotificationConnections = { throw FakeFailure() },
     create: @escaping @Sendable (NotificationConnectionInput) async throws -> NotificationConnection = { _ in throw FakeFailure() },
     update: @escaping @Sendable (Int64, NotificationConnectionInput) async throws -> NotificationConnection = { _, _ in throw FakeFailure() },
@@ -28,7 +27,7 @@ func fakeNotificationsAPI(
     test: @escaping @Sendable (NotificationTest) async throws -> Void = { _ in throw FakeFailure() }
 ) -> NotificationsAPI {
     NotificationsAPI(
-        publicURL: publicURL, setPublicURL: setPublicURL, connections: connections,
+        publicURL: publicURL, connections: connections,
         create: create, update: update, setEnabled: setEnabled, delete: delete, test: test
     )
 }
@@ -61,15 +60,8 @@ struct NotificationsModelTests {
         #expect(model.isLoaded)
         #expect(model.connections == saved)
         #expect(model.availableEvents == [.requestNeedsChooser])
-        #expect(model.publicURLText == "https://b.example")
-        #expect(!model.isPublicURLEdited)
+        #expect(model.publicURL?.url == "https://b.example")
         #expect(model.failure == nil)
-    }
-
-    @Test func anEnvironmentURLDoesNotFillTheField() async {
-        let model = await loadedModel(status: PublicURLStatus(url: "https://env.example", source: .env), connections: [])
-        #expect(model.publicURLText.isEmpty)
-        #expect(model.publicURL?.source == .env)
     }
 
     @Test func aFailedFirstLoadShowsTheFailureAndNothingElse() async {
@@ -95,71 +87,30 @@ struct NotificationsModelTests {
         #expect(model.failure == nil)
     }
 
-    @Test func aRefreshDoesNotOverwriteWhatIsBeingTyped() async {
-        let model = await loadedModel(status: PublicURLStatus(url: "https://a.example", source: .settings), connections: [])
-        model.publicURLText = "https://typing"
+    @Test func aFailedRefreshKeepsAURLSavedOnItsOwnScreen() async throws {
+        let calls = CallCounter()
+        let saved = try savedConnections()
+        let model = NotificationsModel(api: fakeNotificationsAPI(
+            publicURL: {
+                if await calls.next() == 1 { return noneStatus }
+                throw FakeFailure()
+            },
+            connections: { list(saved) }
+        ))
         await model.load()
-        #expect(model.publicURLText == "https://typing")
+        model.adopt(PublicURLStatus(url: "https://books.example", source: .settings))
+        await model.load()
+        #expect(model.publicURL?.url == "https://books.example")
+        #expect(model.failure == nil)
     }
 
-    // MARK: - Public URL
-
-    @Test func aRefusedURLShowsTheServersReasonAndKeepsWhatWasTyped() async {
-        let model = await loadedModel(connections: []) { api in
-            var api = api
-            api.setPublicURL = { _ in
-                throw APIError.http(status: 422, message: "public url must start with http:// or https://")
-            }
-            return api
-        }
-        model.publicURLText = "ftp://books"
-        await model.savePublicURL()
-        #expect(model.publicURLError == "public url must start with http:// or https://")
-        #expect(model.publicURLText == "ftp://books")
-        #expect(!model.publicURLSaved)
-        #expect(model.publicURL == noneStatus)
-
-        model.publicURLText = "https://books"
-        #expect(model.publicURLError == nil)
-    }
-
-    @Test func aSavedURLTakesTheServersNormalisedValue() async {
-        let sent = Sent<String?>()
-        let model = await loadedModel(connections: []) { api in
-            var api = api
-            api.setPublicURL = { url in
-                await sent.record(url)
-                return PublicURLStatus(url: "https://books.example", source: .settings)
-            }
-            return api
-        }
-        model.publicURLText = "  https://books.example/  "
-        await model.savePublicURL()
-        #expect(await sent.values == ["https://books.example/"])
-        #expect(model.publicURLText == "https://books.example")
-        #expect(model.publicURLSaved)
-        #expect(!model.isPublicURLEdited)
-
-        model.publicURLText = "https://other"
-        #expect(!model.publicURLSaved)
-    }
-
-    @Test func clearingSendsNilAndEmptiesTheField() async {
-        let sent = Sent<String?>()
+    @Test func aRefreshThatAnswersReplacesAnAdoptedURL() async throws {
         let model = await loadedModel(
-            status: PublicURLStatus(url: "https://b.example", source: .settings), connections: []
-        ) { api in
-            var api = api
-            api.setPublicURL = { url in
-                await sent.record(url)
-                return PublicURLStatus(url: nil, source: .none)
-            }
-            return api
-        }
-        await model.clearPublicURL()
-        #expect(await sent.values == [nil])
-        #expect(model.publicURLText.isEmpty)
-        #expect(model.publicURL?.source == PublicURLSource.none)
+            status: PublicURLStatus(url: "https://b.example", source: .settings), connections: try savedConnections()
+        )
+        model.adopt(PublicURLStatus(url: "https://old.example", source: .settings))
+        await model.load()
+        #expect(model.publicURL?.url == "https://b.example")
     }
 
     // MARK: - A row's switch

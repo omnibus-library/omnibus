@@ -1,7 +1,8 @@
 //  NotificationsView.swift
-//  Admin Notifications, pushed from Server settings: the server's public URL,
-//  which notification links open, and the ntfy connections it posts to — each
-//  with a switch that saves in place and how its last delivery went.
+//  Admin Notifications, pushed from Server settings: a note on the public URL
+//  their links open at (set on its own screen), then the ntfy connections the
+//  server posts to — each with a switch that saves in place and how its last
+//  delivery went.
 //
 //  Live configuration, never queued (rule 08): every write is disabled while
 //  offline, and the add/edit sheet is `NtfyConnectionSheet`.
@@ -67,13 +68,17 @@ struct NotificationsView: View {
         .sheet(item: $sheet) { target in
             sheetView(target)
         }
-        .task { await model.load() }
+        .task {
+            // The URL's own screen may have saved since; a failed read keeps that answer.
+            if let known = app.publicURL { model.adopt(known) }
+            await model.load()
+        }
     }
 
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                publicURLSection
+                linksNote
                 connectionsSection
                 if !isOnline {
                     Text("You\u{2019}re offline. Notification settings need a connection to the server.")
@@ -90,70 +95,23 @@ struct NotificationsView: View {
         .refreshTask { await model.load() }
     }
 
-    // MARK: - Public URL
+    // MARK: - Links
 
-    @ViewBuilder
-    private var publicURLSection: some View {
-        let status = model.publicURL ?? PublicURLStatus(url: nil, source: .none)
-        VStack(alignment: .leading, spacing: Spacing.md) {
-            SectionLabel("Public server URL")
-
-            Text(NotificationsFlow.publicURLExplainer)
+    /// The address a notification's link opens at, and the way to change it.
+    private var linksNote: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            SectionLabel("Links in notifications")
+            Text(NotificationsFlow.linksNote(model.publicURL ?? PublicURLStatus(url: nil, source: .none)))
                 .font(.ui(13))
-                .foregroundStyle(palette.ink2Color)
+                .foregroundStyle(model.publicURL?.url == nil ? palette.warnColor : palette.ink2Color)
                 .fixedSize(horizontal: false, vertical: true)
-
-            Plate {
-                PlateField(
-                    label: "Public URL",
-                    text: Bindable(model).publicURLText,
-                    isFirst: true,
-                    keyboard: .URL,
-                    identifier: "notifications.publicURL.field",
-                    // A URL in effect that isn't saved here is shown, not offered for editing.
-                    placeholder: status.source == .settings
-                        ? "https://books.example.com" : status.url ?? "https://books.example.com",
-                    capitalization: .never
-                )
+                .accessibilityIdentifier("notifications.linksNote")
+            NavigationLink(value: Destination.publicServerURL) {
+                Text(model.publicURL?.url == nil ? "Set the public server URL" : "Change the public server URL")
+                    .font(.ui(13.5, weight: .medium))
+                    .foregroundStyle(palette.accentColor)
             }
-
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {
-                Text(model.publicURLError ?? NotificationsFlow.sourceLine(status))
-                    .font(.ui(12))
-                    .foregroundStyle(model.publicURLError == nil ? palette.ink3Color : palette.badColor)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier(
-                        model.publicURLError == nil ? "notifications.publicURL.source" : "notifications.publicURL.error"
-                    )
-
-                Spacer(minLength: 0)
-
-                if status.source == .settings {
-                    let clearOff = !isOnline || model.isSavingPublicURL
-                    Button("Clear") { Task { await model.clearPublicURL() } }
-                        .font(.ui(13.5, weight: .medium))
-                        .foregroundStyle(palette.ink2Color)
-                        .opacity(clearOff ? 0.45 : 1)
-                        .disabled(clearOff)
-                        .accessibilityIdentifier("notifications.publicURL.clear")
-                }
-
-                let saveOff = !model.isPublicURLEdited || !isOnline || model.isSavingPublicURL
-                Button(model.publicURLSaved ? "Saved" : "Save") {
-                    Task {
-                        await model.savePublicURL()
-                        model.publicURLError == nil ? Haptics.success() : Haptics.warning()
-                    }
-                }
-                .font(.ui(13.5, weight: .semibold))
-                .foregroundStyle(model.publicURLSaved ? palette.okColor : palette.accentColor)
-                // A text button keeps its colour when disabled; "Saved" is a state, not an idle button.
-                .opacity(saveOff && !model.publicURLSaved ? 0.45 : 1)
-                .disabled(model.publicURLSaved || saveOff)
-                .contentTransition(.numericText())
-                .animation(Motion.snap, value: model.publicURLSaved)
-                .accessibilityIdentifier("notifications.publicURL.save")
-            }
+            .accessibilityIdentifier("notifications.publicURL")
         }
     }
 

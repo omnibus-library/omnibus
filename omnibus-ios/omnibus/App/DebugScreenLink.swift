@@ -70,6 +70,7 @@ final class DebugScreenLink {
         case "genres": return .genres
         case "settings": return .settings
         case "notifications": return .notifications
+        case "public-url": return .publicServerURL
         case "goals": return .readingGoals
         case "stats-exclusions": return .statsExclusions
         case "downloads": return .downloads
