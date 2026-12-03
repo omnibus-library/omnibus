@@ -1,8 +1,8 @@
 //! `declare_sync_point` mechanics apart from CFI precision (covered in
 //! `cfi`): auto-confirming a single-file link with follow on, leaving an
-//! existing link's follow setting alone, the three ways a declaration can
-//! be refused, and the accumulate-vs-replace rule for anchors declared
-//! close together.
+//! existing link's follow setting alone, re-confirming a stale single-file
+//! link, the ways a declaration can be refused, and the accumulate-vs-replace
+//! rule for anchors declared close together.
 
 use omnibus_shared::cross_format::{CrossFormatLinkMode, DeclareSyncPoint};
 use omnibus_shared::ProgressFormat;
@@ -10,7 +10,10 @@ use omnibus_shared::ProgressFormat;
 use crate::init_db;
 
 use super::super::*;
-use super::{declare_audio, epub_percent_update, seed_dual_book, seed_user};
+use super::{
+    add_audio_file, audio_update, declare_audio, declare_epub, epub_percent_update,
+    replace_audio_file, seed_dual_book, seed_user,
+};
 
 #[tokio::test]
 async fn declare_sync_point_records_the_anchor_and_turns_follow_on() {
@@ -217,4 +220,175 @@ async fn declare_sync_point_accumulates_nearby_anchors() {
         "a re-sync 1% away must accumulate, not replace: {:?}",
         link.user_anchors
     );
+}
+
+#[tokio::test]
+async fn declare_sync_point_relinks_a_stale_single_file_link_and_starts_its_anchors_afresh() {
+    // A web reader has no alignment sheet: on a single-file book, "Synced
+    // here" is the only way back from a replaced audio file.
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (book_id, uuid, audio) = seed_dual_book(&pool, &[1_000.0]).await;
+    progress::upsert_progress(&pool, user, &epub_percent_update(&uuid, 40, 1_000))
+        .await
+        .unwrap();
+    declare_sync_point(&pool, user, &declare_audio(&uuid, None, 500.0))
+        .await
+        .unwrap();
+    assert!(set_follow(&pool, user, &uuid, false).await.unwrap());
+    // Listening saved on the file the rescan is about to replace.
+    progress::upsert_progress(
+        &pool,
+        user,
+        &audio_update(&uuid, 300.0, Some(audio[0]), 2_000),
+    )
+    .await
+    .unwrap();
+    replace_audio_file(&pool, book_id, audio[0]).await;
+    let stale = get_link(&pool, user, &uuid).await.unwrap().unwrap();
+    assert!(link_is_stale(&pool, book_id, &stale).await.unwrap());
+
+    let link = declare_sync_point(&pool, user, &declare_epub(&uuid, 0.25))
+        .await
+        .unwrap();
+
+    assert!(!link_is_stale(&pool, book_id, &link).await.unwrap());
+    assert_eq!(link.mode, CrossFormatLinkMode::Sequence);
+    assert!(!link.follow, "a re-link keeps the reader's follow setting");
+    // Only the new pair: the old one measured the replaced file.
+    assert_eq!(link.user_anchors.len(), 1);
+    let (t, s) = link.user_anchors[0];
+    assert!((t - 0.25).abs() < 1e-9);
+    assert!((s - 300.0).abs() < 1e-9);
+}
+
+#[tokio::test]
+async fn declare_sync_point_keeps_refusing_a_stale_multi_file_link() {
+    // Several files can come back in a different order; only the
+    // alignment sheet may re-confirm those.
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (book_id, uuid, audio) = seed_dual_book(&pool, &[600.0, 400.0]).await;
+    upsert_link(&pool, user, &uuid, CrossFormatLinkMode::Sequence, None)
+        .await
+        .unwrap();
+    progress::upsert_progress(&pool, user, &epub_percent_update(&uuid, 10, 1_000))
+        .await
+        .unwrap();
+    let before = get_link(&pool, user, &uuid).await.unwrap().unwrap();
+    let new_id = replace_audio_file(&pool, book_id, audio[0]).await;
+
+    let err = declare_sync_point(&pool, user, &declare_audio(&uuid, Some(new_id), 100.0))
+        .await
+        .unwrap_err();
+
+    assert!(matches!(err, CrossFormatError::AudioSetMismatch));
+    let after = get_link(&pool, user, &uuid).await.unwrap().unwrap();
+    assert_eq!(
+        after, before,
+        "a refused declaration must leave the link as it was"
+    );
+}
+
+#[tokio::test]
+async fn declare_sync_point_refuses_to_pair_another_narration_with_the_primary() {
+    // A narrations timeline holds the primary alone, so a row on the other
+    // recording is off it but very much alive: its seconds measure a
+    // different reading and must not be filed against the primary.
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid, audio) = seed_dual_book(&pool, &[600.0, 400.0]).await;
+    upsert_link(
+        &pool,
+        user,
+        &uuid,
+        CrossFormatLinkMode::Narrations,
+        Some(audio[0]),
+    )
+    .await
+    .unwrap();
+    progress::upsert_progress(
+        &pool,
+        user,
+        &audio_update(&uuid, 200.0, Some(audio[1]), 1_000),
+    )
+    .await
+    .unwrap();
+
+    let err = declare_sync_point(&pool, user, &declare_epub(&uuid, 0.25))
+        .await
+        .unwrap_err();
+
+    assert!(matches!(err, CrossFormatError::CounterpartMissing));
+}
+
+#[tokio::test]
+async fn declare_sync_point_will_not_place_a_listening_row_on_a_file_that_merged_its_parts() {
+    // Two parts consolidated into one file: 100s into the second part is
+    // 700s into the new file, so the row's seconds can't be carried over.
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (book_id, uuid, audio) = seed_dual_book(&pool, &[600.0, 400.0]).await;
+    upsert_link(&pool, user, &uuid, CrossFormatLinkMode::Sequence, None)
+        .await
+        .unwrap();
+    progress::upsert_progress(
+        &pool,
+        user,
+        &audio_update(&uuid, 100.0, Some(audio[1]), 1_000),
+    )
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM book_files WHERE format = 'M4B'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    add_audio_file(&pool, book_id, "whole.m4b", 0, 1_000.0).await;
+    let before = get_link(&pool, user, &uuid).await.unwrap().unwrap();
+
+    let err = declare_sync_point(&pool, user, &declare_epub(&uuid, 0.70))
+        .await
+        .unwrap_err();
+
+    assert!(matches!(err, CrossFormatError::CounterpartMissing));
+    let after = get_link(&pool, user, &uuid).await.unwrap().unwrap();
+    assert_eq!(
+        after, before,
+        "a refused declaration must leave the link as it was"
+    );
+}
+
+#[tokio::test]
+async fn declare_sync_point_will_not_carry_a_removed_narration_onto_the_one_left() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid, audio) = seed_dual_book(&pool, &[600.0, 400.0]).await;
+    upsert_link(
+        &pool,
+        user,
+        &uuid,
+        CrossFormatLinkMode::Narrations,
+        Some(audio[0]),
+    )
+    .await
+    .unwrap();
+    progress::upsert_progress(
+        &pool,
+        user,
+        &audio_update(&uuid, 200.0, Some(audio[0]), 1_000),
+    )
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM book_files WHERE id = ?")
+        .bind(audio[0])
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let err = declare_sync_point(&pool, user, &declare_epub(&uuid, 0.25))
+        .await
+        .unwrap_err();
+
+    // Seconds into one reading say nothing about where the other one is.
+    assert!(matches!(err, CrossFormatError::CounterpartMissing));
 }

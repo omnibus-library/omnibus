@@ -47,7 +47,7 @@ pub enum CrossFormatResumeState {
     /// You have never linked this book's formats, so sync is off.
     NotLinked,
     /// The audio files changed after you linked the formats. Sync is paused until you link
-    /// them again.
+    /// them again, or, for a book with one audio file, declare a sync point.
     LinkStale,
     /// The formats are linked, but the other format has no newer position, or it can't be
     /// mapped.
@@ -197,7 +197,7 @@ pub struct AlignmentLink {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub primary_book_file_id: Option<i64>,
     /// Whether the audio files changed since you confirmed the link. Sync is paused until
-    /// you confirm it again.
+    /// you confirm it again, or, for a book with one audio file, declare a sync point.
     pub stale: bool,
     /// When you confirmed the link, in Unix seconds.
     pub confirmed_at: i64,

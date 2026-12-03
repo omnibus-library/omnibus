@@ -520,17 +520,49 @@ export const SyncUnlinked: Story = {
   },
 };
 
+const STALE_LINK = {
+  confirmed_at: 1,
+  stale: true,
+  follow: true,
+  mode: "sequence",
+} as const;
+
 export const SyncStale: Story = {
+  args: { book: DUAL },
+  beforeEach({ msw }) {
+    msw.use(getGetAlignmentMockHandler200({ ...ALIGNED, link: STALE_LINK }));
+  },
+  play: async ({ canvas }) => {
+    // One audio file: a sync point re-links it, so the line says where to press.
+    await expect(
+      await canvas.findByText(
+        "⇄ the audiobook files changed since you linked — sync is paused · press Synced here in the reader or player to link again",
+      ),
+    ).toHaveAttribute("role", "status");
+  },
+};
+
+export const SyncStaleMultiFile: Story = {
   args: { book: DUAL },
   beforeEach({ msw }) {
     msw.use(
       getGetAlignmentMockHandler200({
         ...ALIGNED,
-        link: { confirmed_at: 1, stale: true, follow: true, mode: "sequence" },
+        audio_files: [
+          ...ALIGNED.audio_files,
+          {
+            book_file_id: 22,
+            duration_seconds: 3_600,
+            chapter_starts: [],
+            label: "b.m4b",
+          },
+        ],
+        link: STALE_LINK,
       }),
     );
   },
   play: async ({ canvas }) => {
+    // Several files need the alignment confirmed, which Synced here can't do.
     await expect(
       await canvas.findByText(
         "⇄ the audiobook files changed since you linked — sync is paused",
