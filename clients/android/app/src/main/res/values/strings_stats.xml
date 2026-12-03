@@ -2,8 +2,8 @@
 <!-- The Stats tab (openspec reading-activity) -->
 <resources>
     <string name="stats_title">Stats</string>
-    <!-- The chart's section label, shown in capitals. -->
-    <string name="stats_activity_label">Activity</string>
+    <!-- The label in the top left of the reading activity card, shown in capitals. -->
+    <string name="stats_activity_label">Reading Activity</string>
     <!-- The ends of the chart's legend. -->
     <string name="stats_activity_legend_less">Less</string>
     <string name="stats_activity_legend_more">More</string>

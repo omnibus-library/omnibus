@@ -111,11 +111,11 @@ class StatsScreenTest {
     }
 
     @Test
-    fun labelsTheChartInCapitals() {
+    fun labelsTheCardInCapitals() {
         setContent(StatsUIState(activity = activity()))
 
         assertTitled()
-        rule.onNode(isHeading() and hasText("ACTIVITY")).assertIsDisplayed()
+        rule.onNode(isHeading() and hasText("READING ACTIVITY")).assertIsDisplayed()
     }
 
     @Test

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -24,8 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -43,7 +40,6 @@ import com.omnibus.omnibus.ui.components.LoadingStateView
 import com.omnibus.omnibus.ui.components.Masthead
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Spacing
-import com.omnibus.omnibus.ui.theme.monoTextStyle
 import com.omnibus.omnibus.ui.theme.uiTextStyle
 
 /** Test tags for the Stats page, so UI tests can find its parts. */
@@ -143,7 +139,7 @@ private fun StatsError(title: Int, message: Int, onRetry: () -> Unit) {
     )
 }
 
-/** The "Activity" label, the chart, its legend, and a line saying so when the chart is empty. */
+/** The reading activity card, and under it a line saying so when the chart in it is empty. */
 @Composable
 private fun ActivitySection(activity: ReadingActivity) {
     val palette = OmnibusTheme.palette
@@ -151,16 +147,10 @@ private fun ActivitySection(activity: ReadingActivity) {
     val inset = Modifier.padding(horizontal = Spacing.screen)
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 40.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = Spacing.md, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            text = stringResource(R.string.stats_activity_label).uppercase(),
-            style = monoTextStyle(10.5.sp, palette.ink2).copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
-            modifier = inset.semantics { heading() },
-        )
-        ActivityChart(grid = grid, contentPadding = PaddingValues(horizontal = Spacing.screen))
-        ActivityLegend(inset)
+        ActivityCard(grid = grid, modifier = inset)
         if (grid.activeDays == 0) {
             Text(
                 text = stringResource(R.string.stats_activity_empty),

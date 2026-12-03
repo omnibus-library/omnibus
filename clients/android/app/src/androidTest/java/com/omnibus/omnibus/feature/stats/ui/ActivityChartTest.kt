@@ -50,17 +50,7 @@ class ActivityChartTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private fun bounds(tag: String): DpRect = with(rule.onNodeWithTag(tag).fetchSemanticsNode()) {
-        // The grid's own place, not clipped to what the scroller shows of it.
-        with(rule.density) {
-            DpRect(
-                left = positionInRoot.x.toDp(),
-                top = positionInRoot.y.toDp(),
-                right = (positionInRoot.x + size.width).toDp(),
-                bottom = (positionInRoot.y + size.height).toDp(),
-            )
-        }
-    }
+    private fun bounds(tag: String): DpRect = rule.boundsOf(tag)
 
     private fun scroller() = bounds(ActivityChartTestTags.SCROLLER)
 

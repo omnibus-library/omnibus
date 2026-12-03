@@ -2,12 +2,12 @@ package com.omnibus.omnibus.feature.stats.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -29,6 +30,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.drawText
@@ -42,12 +44,16 @@ import com.omnibus.omnibus.feature.stats.ActivityGrid
 import com.omnibus.omnibus.feature.stats.activityOpacity
 import com.omnibus.omnibus.ui.theme.OmnibusPalette
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
+import com.omnibus.omnibus.ui.theme.Radius
+import com.omnibus.omnibus.ui.theme.Spacing
 import com.omnibus.omnibus.ui.theme.monoTextStyle
 import com.omnibus.omnibus.ui.theme.uiTextStyle
 import kotlin.math.max
 
-/** Test tags for the chart, so UI tests can find its parts. */
+/** Test tags for the chart and its card, so UI tests can find their parts. */
 internal object ActivityChartTestTags {
+    const val CARD = "activity-chart-card"
+    const val LABEL = "activity-chart-label"
     const val SCROLLER = "activity-chart-scroller"
     const val GRID = "activity-chart-grid"
     const val LEGEND = "activity-chart-legend"
@@ -58,6 +64,9 @@ private val GAP = 3.dp
 private val CELL_CORNER = 2.5.dp
 private val LABEL_GAP = 5.dp
 private val LEGEND_CELL = 9.dp
+
+/** Space between the card's label, chart and legend. */
+private val CARD_GAP = 10.dp
 
 /** The legend's five steps, as shares of the busiest day. */
 private val LEGEND_SHARES = listOf(0, 1, 2, 3, 4)
@@ -70,18 +79,16 @@ private fun cellColor(palette: OmnibusPalette, opacity: Float): Color =
     if (opacity > 0f) palette.accent.copy(alpha = opacity) else palette.bg2.copy(alpha = 0.75f)
 
 /**
- * The reading activity grid under its month labels. When it is wider than the space it has, it scrolls sideways and
- * opens on the newest week. A screen reader reads it as one item.
+ * The reading activity grid under its month labels. It is as wide as its squares, or as wide as the space it has if
+ * that is less. When it is wider than that space, it scrolls sideways and opens on the newest week. A screen reader
+ * reads it as one item.
  *
  * It runs left to right in every locale, so time always runs the same way.
- *
- * @param contentPadding Space beside the grid that scrolls with it, so the grid can scroll to the screen's edges.
  */
 @Composable
 internal fun ActivityChart(
     grid: ActivityGrid,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(),
 ) {
     val palette = OmnibusTheme.palette
     val measurer = rememberTextMeasurer()
@@ -107,15 +114,14 @@ internal fun ActivityChart(
     }
     val size = with(density) { Modifier.size(width.toDp(), height.toDp()) }
 
-    Box(modifier.fillMaxWidth()) {
+    Box(modifier) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Box(
                 Modifier
                     .testTag(ActivityChartTestTags.SCROLLER)
                     // Reversed, so zero is the newest week: the chart opens there, and a position saved while the whole
                     // grid fitted still means the newest week in a narrower window.
-                    .horizontalScroll(rememberScrollState(), reverseScrolling = true)
-                    .padding(contentPadding),
+                    .horizontalScroll(rememberScrollState(), reverseScrolling = true),
             ) {
                 Canvas(
                     size
@@ -143,16 +149,17 @@ internal fun ActivityChart(
     }
 }
 
-/** The key under the chart, from an empty day to the busiest. It means nothing read aloud, so it has no semantics. */
+/**
+ * The key under the chart, from an empty day to the busiest. It means nothing read aloud, so it has no semantics. It is
+ * only as wide as its content, so the caller places its trailing edge under the chart's.
+ */
 @Composable
 internal fun ActivityLegend(modifier: Modifier = Modifier) {
     val palette = OmnibusTheme.palette
     val textStyle = uiTextStyle(10.sp, FontWeight.Normal, palette.ink3)
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics { testTag = ActivityChartTestTags.LEGEND },
-        horizontalArrangement = Arrangement.spacedBy(LABEL_GAP, Alignment.End),
+        modifier = modifier.clearAndSetSemantics { testTag = ActivityChartTestTags.LEGEND },
+        horizontalArrangement = Arrangement.spacedBy(LABEL_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(R.string.stats_activity_legend_less), style = textStyle)
@@ -167,5 +174,37 @@ internal fun ActivityLegend(modifier: Modifier = Modifier) {
             )
         }
         Text(stringResource(R.string.stats_activity_legend_more), style = textStyle)
+    }
+}
+
+/**
+ * The card around the reading activity: its "Reading Activity" label in the top left corner, the [ActivityChart] under
+ * it, and the legend under that with its trailing edge under the chart's.
+ *
+ * The card is only as wide as its content, and no wider than the space it has. The chart is what scrolls sideways,
+ * inside the card, so the card, the label and the legend stay put.
+ */
+@Composable
+internal fun ActivityCard(grid: ActivityGrid, modifier: Modifier = Modifier) {
+    val palette = OmnibusTheme.palette
+    val shape = RoundedCornerShape(Radius.lg)
+    Column(
+        modifier
+            .testTag(ActivityChartTestTags.CARD)
+            .clip(shape)
+            .background(palette.bg1)
+            .border(1.dp, palette.line, shape)
+            .padding(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(CARD_GAP),
+    ) {
+        Text(
+            text = stringResource(R.string.stats_activity_label).uppercase(),
+            style = monoTextStyle(10.5.sp, palette.ink2).copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+            modifier = Modifier
+                .testTag(ActivityChartTestTags.LABEL)
+                .semantics { heading() },
+        )
+        ActivityChart(grid)
+        ActivityLegend(Modifier.align(Alignment.End))
     }
 }
