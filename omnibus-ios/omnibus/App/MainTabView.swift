@@ -26,6 +26,7 @@ enum Destination: Hashable {
     case settings
     case notifications
     case publicServerURL
+    case reviewLinks
     case readingGoals
     case statsExclusions
     case downloads
@@ -426,6 +427,8 @@ struct DestinationRouter: ViewModifier {
                 NotificationsView()
             case .publicServerURL:
                 PublicServerURLView()
+            case .reviewLinks:
+                ReviewLinksView()
             case .readingGoals:
                 ReadingGoalsView()
             case .statsExclusions:

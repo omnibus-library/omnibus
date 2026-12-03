@@ -71,6 +71,7 @@ final class DebugScreenLink {
         case "settings": return .settings
         case "notifications": return .notifications
         case "public-url": return .publicServerURL
+        case "review-links": return .reviewLinks
         case "goals": return .readingGoals
         case "stats-exclusions": return .statsExclusions
         case "downloads": return .downloads
