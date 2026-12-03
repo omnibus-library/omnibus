@@ -77,6 +77,8 @@ final class ReviewShareModel {
     /// Moved by every read and by every change that lands; an answer to an
     /// older read is stale and dropped.
     private var generation = 0
+    /// The generation `error` was set at: only a read asked after it clears it.
+    private var errorAt = 0
     private let api: ReviewShareAPI
 
     init(uuid: String, api: ReviewShareAPI = .live) {
@@ -93,8 +95,9 @@ final class ReviewShareModel {
     }
 
     /// Reads the link, superseding any read in flight, and answers whether this
-    /// read's answer is the one shown. A failure is shown only while nothing has
-    /// answered; a cancelled read leaves it to the next one.
+    /// read's answer is the one shown. An answer clears an older make or stop
+    /// failure, and the stopped note once a link is back. A failure is shown
+    /// only while nothing has answered; a cancelled read leaves it to the next one.
     @discardableResult
     func load() async -> Bool {
         generation += 1
@@ -106,6 +109,8 @@ final class ReviewShareModel {
             isLoading = false
             share = fresh
             loadFailed = false
+            if errorAt < mine { error = nil }
+            if fresh.url != nil { stopped = false }
             return true
         } catch {
             guard generation == mine else { return false }
@@ -132,15 +137,16 @@ final class ReviewShareModel {
             return true
         } catch {
             guard case .http(status: 409, _)? = error as? APIError else {
-                self.error = Self.message(error)
+                fail(Self.message(error))
                 return false
             }
-            // Unread, the server's own sentence is the best reason there is.
+            // Set after the re-read, which would otherwise clear it.
             guard await load() else {
-                self.error = Self.message(error)
+                // Unread, the server's own sentence is the best reason there is.
+                fail(Self.message(error))
                 return false
             }
-            if share?.available == true { self.error = ReviewShareCopy.nothingToShare }
+            if share?.available == true { fail(ReviewShareCopy.nothingToShare) }
             return false
         }
     }
@@ -159,7 +165,7 @@ final class ReviewShareModel {
             stopped = true
             return true
         } catch {
-            self.error = Self.message(error)
+            fail(Self.message(error))
             return false
         }
     }
@@ -172,6 +178,11 @@ final class ReviewShareModel {
         loadFailed = false
         stopped = false
         error = nil
+    }
+
+    private func fail(_ message: String) {
+        error = message
+        errorAt = generation
     }
 
     /// Drops the answer of any read in flight: it was asked before this change.

@@ -66,6 +66,8 @@ struct ShareReviewSheet: View {
         // Read on every opening: the link may have been stopped, links turned
         // off, or the public URL changed since. What's known stays up meanwhile.
         .task { await model.load() }
+        // "Copied" spoke of the old link, not the one now shown.
+        .onChange(of: model.share?.url) { copied = false }
         .task(id: copies) {
             guard copies > 0 else { return }
             do {

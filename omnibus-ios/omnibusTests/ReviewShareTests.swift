@@ -209,6 +209,51 @@ struct ReviewShareModelTests {
         #expect(model.share == nil)
     }
 
+    @Test func aFreshReadClearsAFailedStopsMessage() async {
+        let model = ReviewShareModel(uuid: "b1", api: fakeShareAPI(
+            status: { _ in made }, stop: { _ in throw FakeFailure() }
+        ))
+        await model.load()
+        #expect(!(await model.stop()))
+        #expect(model.error != nil)
+        #expect(await model.load())
+        #expect(model.error == nil)
+        #expect(model.share?.url == link)
+    }
+
+    @Test func aFreshReadClearsTheStoppedNoteOnlyOnceALinkIsBack() async {
+        let calls = Calls()
+        let model = ReviewShareModel(uuid: "b1", api: fakeShareAPI(status: { _ in
+            await calls.next() == 2 ? open : made
+        }))
+        await model.load()
+        #expect(await model.stop())
+        await model.load()
+        #expect(model.stopped)
+        await model.load()
+        #expect(!model.stopped)
+        #expect(model.share?.url == link)
+    }
+
+    @Test func aReadAskedBeforeAStopFailedKeepsItsMessage() async {
+        let gate = Gate()
+        let calls = Calls()
+        let model = ReviewShareModel(uuid: "b1", api: fakeShareAPI(
+            status: { _ in
+                if await calls.next() == 2 { await gate.wait() }
+                return made
+            },
+            stop: { _ in throw FakeFailure() }
+        ))
+        await model.load()
+        let reread = Task { await model.load() }
+        while await calls.count < 2 { await Task.yield() }
+        #expect(!(await model.stop()))
+        await gate.open()
+        #expect(await reread.value)
+        #expect(model.error == "boom")
+    }
+
     @Test func aReviewThatStopsBeingShareableForgetsItsLink() async {
         let model = ReviewShareModel(uuid: "b1", api: fakeShareAPI(status: { _ in made }))
         await model.load()
