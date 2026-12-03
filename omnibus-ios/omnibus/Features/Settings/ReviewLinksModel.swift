@@ -114,6 +114,11 @@ final class ReviewLinksModel {
         }
     }
 
+    /// Takes the public URL another screen saved or read; a read that answers replaces it.
+    func adopt(_ status: PublicURLStatus) {
+        publicURL = status
+    }
+
     /// Turns links on or off in place; a refusal turns the switch back and says why.
     /// The list is read again after, since each row's link shows only while it would open.
     func setEnabled(_ on: Bool) async {

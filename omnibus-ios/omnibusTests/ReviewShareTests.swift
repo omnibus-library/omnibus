@@ -289,6 +289,33 @@ struct ReviewLinksModelTests {
         #expect(model.failure == "boom")
     }
 
+    @Test func aFailedRefreshKeepsAURLSavedOnItsOwnScreen() async {
+        let calls = CallCounter()
+        let model = ReviewLinksModel(api: ReviewLinksAPI(
+            links: { ReviewLinksStatus(enabled: true) },
+            setLinks: { _ in },
+            publicURL: {
+                if await calls.next() == 1 { return PublicURLStatus(url: "https://old.example", source: .settings) }
+                throw FakeFailure()
+            },
+            shared: { [listing(1)] },
+            stop: { _ in }
+        ))
+        await model.load()
+        model.adopt(PublicURLStatus(url: "https://books.example", source: .settings))
+        await model.load()
+        #expect(model.publicURL?.url == "https://books.example")
+        #expect(model.failure == nil)
+    }
+
+    @Test func aRefreshThatAnswersReplacesAnAdoptedURL() async {
+        let model = ReviewLinksModel(api: fakeLinksAPI(url: "https://b.example"))
+        await model.load()
+        model.adopt(PublicURLStatus(url: "https://old.example", source: .settings))
+        await model.load()
+        #expect(model.publicURL?.url == "https://b.example")
+    }
+
     @Test func turningLinksOffRereadsTheList() async {
         let sent = Sent<Bool>()
         let calls = CallCounter()

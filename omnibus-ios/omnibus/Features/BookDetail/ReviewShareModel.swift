@@ -69,7 +69,7 @@ final class ReviewShareModel {
     private(set) var isLoading = false
     private(set) var isCreating = false
     private(set) var isStopping = false
-    /// True from a landed stop until a new link is made.
+    /// True from a landed stop until a link is made here or a read finds one.
     private(set) var stopped = false
     /// Why the last make or stop failed.
     private(set) var error: String?
