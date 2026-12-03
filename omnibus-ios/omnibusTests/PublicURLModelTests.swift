@@ -119,12 +119,62 @@ struct PublicURLModelTests {
             return answer
         }))
         var handed: [PublicURLStatus] = []
-        model.onSaved = { handed.append($0) }
+        model.onAnswer = { handed.append($0) }
         model.text = "https://books.example"
         await model.save()
         #expect(handed.isEmpty)
         await model.save()
         #expect(handed == [answer])
+    }
+
+    @Test func aLandedReadHandsItsAnswerOnAndAFailedOneDoesNot() async {
+        let answer = PublicURLStatus(url: "https://b.example", source: .settings)
+        let calls = CallCounter()
+        let model = PublicURLModel(api: fakePublicURLAPI(read: {
+            if await calls.next() == 1 { throw FakeFailure() }
+            return answer
+        }))
+        var handed: [PublicURLStatus] = []
+        model.onAnswer = { handed.append($0) }
+        await model.load()
+        #expect(handed.isEmpty)
+        await model.load()
+        #expect(handed == [answer])
+    }
+
+    @Test func aFailedFirstLoadShowsTheLastKnownURLInsteadOfTheFailure() async {
+        let known = PublicURLStatus(url: "https://b.example", source: .settings)
+        let model = PublicURLModel(api: fakePublicURLAPI(read: { throw FakeFailure() }))
+        var handed: [PublicURLStatus] = []
+        model.onAnswer = { handed.append($0) }
+        await model.load(fallback: known)
+        #expect(model.status == known)
+        #expect(model.text == "https://b.example")
+        #expect(!model.isEdited)
+        #expect(model.failure == nil)
+        #expect(handed.isEmpty)
+    }
+
+    @Test func aServerRefusalOnTheFirstLoadShowsWhyEvenWithALastKnownURL() async {
+        let known = PublicURLStatus(url: "https://b.example", source: .settings)
+        let model = PublicURLModel(api: fakePublicURLAPI(read: { throw APIError.http(status: 403, message: "") }))
+        await model.load(fallback: known)
+        #expect(model.status == nil)
+        #expect(model.failure == "Only an admin can change the public server URL.")
+    }
+
+    @Test func aFailedClearAfterALandedSaveDropsTheSavedTick() async {
+        let calls = CallCounter()
+        let model = await loadedModel(api: fakePublicURLAPI(save: { _ in
+            if await calls.next() == 2 { throw FakeFailure() }
+            return PublicURLStatus(url: "https://books.example", source: .settings)
+        }))
+        model.text = "https://books.example"
+        await model.save()
+        #expect(model.saved)
+        await model.clear()
+        #expect(model.error == "boom")
+        #expect(!model.saved)
     }
 
     @Test func aSaveAfterAFailedOneClearsTheError() async {

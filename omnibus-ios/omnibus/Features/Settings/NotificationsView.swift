@@ -73,9 +73,6 @@ struct NotificationsView: View {
             if let known = app.publicURL { model.adopt(known) }
             await model.load()
         }
-        .onChange(of: model.publicURL) { _, fresh in
-            if let fresh { app.publicURL = fresh }
-        }
     }
 
     private var content: some View {
