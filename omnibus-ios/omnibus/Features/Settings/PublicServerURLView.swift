@@ -29,7 +29,7 @@ struct PublicServerURLView: View {
             } else if let status = model.status {
                 content(status)
             } else if let failure = model.failure {
-                ErrorStateView(message: failure) { Task { await model.load() } }
+                ErrorStateView(message: failure) { Task { await model.load(fallback: app.publicURL) } }
             } else {
                 LoadingView()
             }
@@ -38,8 +38,8 @@ struct PublicServerURLView: View {
         .navigationTitle("Public server URL")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            model.onSaved = { app.publicURL = $0 }
-            await model.load()
+            model.onAnswer = { app.publicURL = $0 }
+            await model.load(fallback: app.publicURL)
         }
     }
 

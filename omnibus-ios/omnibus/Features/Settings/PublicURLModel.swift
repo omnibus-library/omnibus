@@ -39,8 +39,8 @@ final class PublicURLModel {
     private(set) var isSaving = false
     /// True from a landed save until the field is edited again.
     private(set) var saved = false
-    /// Handed every landed save's answer, for the screens that show the URL.
-    var onSaved: (PublicURLStatus) -> Void = { _ in }
+    /// Handed every landed read's and save's answer, for the screens that show the URL.
+    @ObservationIgnored var onAnswer: (PublicURLStatus) -> Void = { _ in }
 
     /// The field's value as last seeded, so a refresh doesn't overwrite typing.
     private var seededText = ""
@@ -55,8 +55,9 @@ final class PublicURLModel {
     /// Whether the field differs from what the server last said, so there is something to save.
     var isEdited: Bool { text != seededText }
 
-    /// Reads the URL in effect. A failure shows only while nothing is on screen.
-    func load() async {
+    /// Reads the URL in effect. A failed first read shows `fallback`, the last
+    /// answer known, and only without one says why.
+    func load(fallback: PublicURLStatus? = nil) async {
         let started = epoch
         do {
             let fresh = try await api.read()
@@ -64,9 +65,15 @@ final class PublicURLModel {
             guard epoch == started else { return }
             seed(fresh)
             failure = nil
+            onAnswer(fresh)
         } catch {
-            if isCancellation(error) { return }
-            if status == nil { failure = Self.message(error) }
+            if isCancellation(error) || status != nil { return }
+            if let fallback {
+                seed(fallback)
+                failure = nil
+            } else {
+                failure = Self.message(error)
+            }
         }
     }
 
@@ -93,9 +100,10 @@ final class PublicURLModel {
             // Unchanged text skips `didSet`, so a failed try's error is cleared here.
             error = nil
             saved = true
-            onSaved(fresh)
+            onAnswer(fresh)
         } catch {
             self.error = Self.message(error)
+            saved = false
         }
     }
 
