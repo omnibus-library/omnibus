@@ -39,7 +39,7 @@ final class PublicURLModel {
     private(set) var isSaving = false
     /// True from a landed save until the field is edited again.
     private(set) var saved = false
-    /// Handed every landed read's and save's answer, for the screens that show the URL.
+    /// Handed each landed save, and each read that lands after the last save.
     @ObservationIgnored var onAnswer: (PublicURLStatus) -> Void = { _ in }
 
     /// The field's value as last seeded, so a refresh doesn't overwrite typing.
@@ -55,8 +55,8 @@ final class PublicURLModel {
     /// Whether the field differs from what the server last said, so there is something to save.
     var isEdited: Bool { text != seededText }
 
-    /// Reads the URL in effect. A failed first read shows `fallback`, the last
-    /// answer known, and only without one says why.
+    /// Reads the URL in effect. A first read that gets no server answer shows
+    /// `fallback`, the last answer known; a server's refusal still says why.
     func load(fallback: PublicURLStatus? = nil) async {
         let started = epoch
         do {
@@ -68,7 +68,7 @@ final class PublicURLModel {
             onAnswer(fresh)
         } catch {
             if isCancellation(error) || status != nil { return }
-            if let fallback {
+            if let fallback, !Self.isServerAnswer(error) {
                 seed(fallback)
                 failure = nil
             } else {
@@ -116,6 +116,12 @@ final class PublicURLModel {
         case let api?: api.errorDescription ?? "Something went wrong."
         case nil: error.localizedDescription
         }
+    }
+
+    /// True when the server answered, so its refusal says more than a stale value would.
+    private nonisolated static func isServerAnswer(_ error: Error) -> Bool {
+        if case .http? = error as? APIError { return true }
+        return false
     }
 
     /// Only a value saved here fills the field: an environment value isn't one to edit.

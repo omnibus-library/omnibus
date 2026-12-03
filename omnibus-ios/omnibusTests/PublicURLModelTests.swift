@@ -155,6 +155,14 @@ struct PublicURLModelTests {
         #expect(handed.isEmpty)
     }
 
+    @Test func aServerRefusalOnTheFirstLoadShowsWhyEvenWithALastKnownURL() async {
+        let known = PublicURLStatus(url: "https://b.example", source: .settings)
+        let model = PublicURLModel(api: fakePublicURLAPI(read: { throw APIError.http(status: 403, message: "") }))
+        await model.load(fallback: known)
+        #expect(model.status == nil)
+        #expect(model.failure == "Only an admin can change the public server URL.")
+    }
+
     @Test func aFailedClearAfterALandedSaveDropsTheSavedTick() async {
         let calls = CallCounter()
         let model = await loadedModel(api: fakePublicURLAPI(save: { _ in
