@@ -6,18 +6,6 @@ Shows the signed-in reader, on the Stats tab, a calendar grid of how much they r
 
 ## Requirements
 
-### Requirement: Stats page
-The Stats tab MUST show a page titled "Stats" with a section labelled "Activity" (shown in capitals) that holds the reading activity chart. The title MUST stay on screen in every state of the page. The page MUST scroll vertically when it is taller than the window.
-
-#### Scenario: Opening the tab
-- **WHEN** the reader selects the Stats tab and the activity loads
-- **THEN** the page shows the title "Stats", the label "ACTIVITY" and the chart
-- **AND** no "UNDER CONSTRUCTION" text or illustration is shown
-
-#### Scenario: Short window
-- **WHEN** the page is shown on a phone held sideways
-- **THEN** the reader can scroll to reach the whole chart and its legend
-
 ### Requirement: Days shown
 The chart MUST show one square for each of the 182 days ending today, in 26 columns of 7. Days MUST run oldest first, top to bottom and then left to right, so today is the bottom square of the last column. A day MUST start and end at midnight in the device's time zone.
 
