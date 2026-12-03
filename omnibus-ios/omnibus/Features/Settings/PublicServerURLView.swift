@@ -37,7 +37,10 @@ struct PublicServerURLView: View {
         .background(ScreenBackground())
         .navigationTitle("Public server URL")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await model.load() }
+        .task {
+            model.onSaved = { app.publicURL = $0 }
+            await model.load()
+        }
     }
 
     private func content(_ status: PublicURLStatus) -> some View {

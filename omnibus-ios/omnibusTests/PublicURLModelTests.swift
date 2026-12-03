@@ -111,6 +111,43 @@ struct PublicURLModelTests {
         #expect(model.error == "Only an admin can change the public server URL.")
     }
 
+    @Test func aLandedSaveHandsItsAnswerOnAndAFailedOneDoesNot() async {
+        let answer = PublicURLStatus(url: "https://books.example", source: .settings)
+        let calls = CallCounter()
+        let model = await loadedModel(api: fakePublicURLAPI(save: { _ in
+            if await calls.next() == 1 { throw FakeFailure() }
+            return answer
+        }))
+        var handed: [PublicURLStatus] = []
+        model.onSaved = { handed.append($0) }
+        model.text = "https://books.example"
+        await model.save()
+        #expect(handed.isEmpty)
+        await model.save()
+        #expect(handed == [answer])
+    }
+
+    @Test func aSaveAfterAFailedOneClearsTheError() async {
+        let calls = CallCounter()
+        let model = await loadedModel(api: fakePublicURLAPI(save: { _ in
+            if await calls.next() == 1 { throw FakeFailure() }
+            return PublicURLStatus(url: "https://books.example", source: .settings)
+        }))
+        model.text = "https://books.example"
+        await model.save()
+        #expect(model.error == "boom")
+        await model.save()
+        #expect(model.error == nil)
+        #expect(model.saved)
+    }
+
+    @Test func aServerWithoutTheRouteSaysUpdatingItAddsIt() async {
+        let model = PublicURLModel(api: fakePublicURLAPI(read: { throw APIError.http(status: 404, message: "") }))
+        await model.load()
+        #expect(model.failure
+            == "The public server URL isn\u{2019}t available on this server. Updating the server adds it.")
+    }
+
     @Test func notificationsNameTheAddressTheirLinksOpenAt() {
         #expect(NotificationsFlow.linksNote(PublicURLStatus(url: "https://b.example", source: .settings))
             == "A notification\u{2019}s link opens the request at https://b.example.")

@@ -32,6 +32,10 @@ final class AppState {
     /// on the You tab.
     private(set) var serverVersion: String?
 
+    /// The public server URL as last read or saved, so a screen whose re-read
+    /// fails still shows a save made on the URL's own screen.
+    var publicURL: PublicURLStatus?
+
     private static let themeKey = "omnibus.theme"
 
     #if DEBUG
@@ -254,6 +258,7 @@ final class AppState {
         await Connectivity.shared.refreshPendingCount()
         ServerURLStore.clear()
         serverURL = nil
+        publicURL = nil
         await APIClient.shared.configure(baseURL: nil)
         phase = .needsServer
         // The Home Screen is outside the app's sandbox, so a snapshot left

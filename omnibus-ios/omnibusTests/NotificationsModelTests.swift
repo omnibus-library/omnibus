@@ -87,6 +87,32 @@ struct NotificationsModelTests {
         #expect(model.failure == nil)
     }
 
+    @Test func aFailedRefreshKeepsAURLSavedOnItsOwnScreen() async throws {
+        let calls = CallCounter()
+        let saved = try savedConnections()
+        let model = NotificationsModel(api: fakeNotificationsAPI(
+            publicURL: {
+                if await calls.next() == 1 { return noneStatus }
+                throw FakeFailure()
+            },
+            connections: { list(saved) }
+        ))
+        await model.load()
+        model.adopt(PublicURLStatus(url: "https://books.example", source: .settings))
+        await model.load()
+        #expect(model.publicURL?.url == "https://books.example")
+        #expect(model.failure == nil)
+    }
+
+    @Test func aRefreshThatAnswersReplacesAnAdoptedURL() async throws {
+        let model = await loadedModel(
+            status: PublicURLStatus(url: "https://b.example", source: .settings), connections: try savedConnections()
+        )
+        model.adopt(PublicURLStatus(url: "https://old.example", source: .settings))
+        await model.load()
+        #expect(model.publicURL?.url == "https://b.example")
+    }
+
     // MARK: - A row's switch
 
     @Test func aSwitchSendsOnlyWhetherItIsOnAndTakesTheServersAnswer() async throws {

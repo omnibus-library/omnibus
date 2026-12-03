@@ -46,6 +46,7 @@ struct LinksSummary: Equatable {
 }
 
 struct SettingsView: View {
+    @Environment(AppState.self) private var app
     @Environment(\.palette) private var palette
 
     @State private var ebookPath = ""
@@ -300,10 +301,12 @@ struct SettingsView: View {
         }
     }
 
-    /// A failed read keeps the row's plain words.
+    /// A failed read shows the last answer known, a save on the URL's screen
+    /// included, or keeps the row's plain words when there is none.
     private func readLinks() async {
-        guard let status = try? await NotificationService.publicURL() else { return }
-        links = LinksSummary(publicURL: status.url)
+        if let status = try? await NotificationService.publicURL() { app.publicURL = status }
+        guard let known = app.publicURL else { return }
+        links = LinksSummary(publicURL: known.url)
     }
 
     private func save() async {
