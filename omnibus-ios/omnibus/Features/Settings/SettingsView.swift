@@ -1,6 +1,7 @@
 //  SettingsView.swift
-//  Admin-only server settings: library paths, the way in to notifications,
-//  and index maintenance.
+//  Admin-only server settings: library paths, the way in to the public URL
+//  every link that leaves the server is built on, the way in to
+//  notifications, and index maintenance.
 
 import SwiftUI
 
@@ -39,6 +40,11 @@ struct LibraryPathsLoad: Equatable {
     }
 }
 
+/// What Server settings' Links rows say: the public URL in effect, nil when none is set.
+struct LinksSummary: Equatable {
+    var publicURL: String?
+}
+
 struct SettingsView: View {
     @Environment(\.palette) private var palette
 
@@ -48,6 +54,9 @@ struct SettingsView: View {
     @State private var isSaving = false
     @State private var status: String?
     @State private var isError = false
+    /// What the Links rows say, read on every appearance so coming back from
+    /// either screen shows its change. Nil until a read answers.
+    @State private var links: LinksSummary?
 
     var body: some View {
         Group {
@@ -57,6 +66,7 @@ struct SettingsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
                         paths
+                        linksGroup
                         notifications
                         maintenance
                         if let status { statusLine(status) }
@@ -73,6 +83,7 @@ struct SettingsView: View {
         .navigationTitle("Server settings")
         .navigationBarTitleDisplayMode(.inline)
         .task { if load.needsLoad { await read() } }
+        .task { await readLinks() }
     }
 
     /// A filesystem path is long, monospaced, and edited whole — a trailing
@@ -143,6 +154,28 @@ struct SettingsView: View {
         }
     }
 
+    /// The setting every link that leaves the server depends on.
+    private var linksGroup: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            SectionLabel("Links")
+
+            VStack(spacing: 0) {
+                NavigationLink(value: Destination.publicServerURL) {
+                    rowLabel(
+                        "Public server URL",
+                        detail: links.map { $0.publicURL ?? "Not set. Notification and review links need it." }
+                            ?? "The address links to this server are built on.",
+                        icon: "globe", isFirst: true, chevron: true,
+                        warn: links != nil && links?.publicURL == nil
+                    )
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityIdentifier("settings-public-url")
+                RecordRule()
+            }
+        }
+    }
+
     private var notifications: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             SectionLabel("Notifications")
@@ -150,8 +183,8 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 NavigationLink(value: Destination.notifications) {
                     rowLabel(
-                        "Connections and public URL",
-                        detail: "Where the server sends alerts through ntfy, and the address their links open.",
+                        "Connections",
+                        detail: "Where the server sends alerts through ntfy.",
                         icon: "bell", isFirst: true, chevron: true
                     )
                 }
@@ -206,7 +239,8 @@ struct SettingsView: View {
     }
 
     private func rowLabel(
-        _ title: String, detail: String, icon: String, isFirst: Bool, chevron: Bool = false
+        _ title: String, detail: String, icon: String, isFirst: Bool, chevron: Bool = false,
+        warn: Bool = false
     ) -> some View {
         VStack(spacing: 0) {
             if !isFirst { Hairline() }
@@ -223,7 +257,7 @@ struct SettingsView: View {
                         .foregroundStyle(palette.ink0Color)
                     Text(detail)
                         .font(.ui(11.5))
-                        .foregroundStyle(palette.ink3Color)
+                        .foregroundStyle(warn ? palette.warnColor : palette.ink3Color)
                         .multilineTextAlignment(.leading)
                 }
 
@@ -264,6 +298,12 @@ struct SettingsView: View {
         } catch {
             load.failed(error)
         }
+    }
+
+    /// A failed read keeps the row's plain words.
+    private func readLinks() async {
+        guard let status = try? await NotificationService.publicURL() else { return }
+        links = LinksSummary(publicURL: status.url)
     }
 
     private func save() async {
