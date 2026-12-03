@@ -31,9 +31,9 @@ When adding or changing a feature, check how iOS does it first and match it unle
 ├── app/src/test/                            # JVM unit tests
 ├── app/src/androidTest/                     # Instrumented tests
 ├── app/src/screenshotTest/                  # Compose preview screenshot tests
-├── docs/conventions/                        # Rules for project documents, such as specs
+├── openspec/specs/                          # Specs, the source of truth for each feature
+├── openspec/changes/                        # Proposed spec changes, not yet built
 ├── docs/engineering/                        # Engineering guidelines (read these)
-├── docs/features/                           # Feature specs, the source of truth for each feature
 ├── docs/design-system/                      # Design-system rules for UI components (read these)
 └── gradle/libs.versions.toml                # Version catalog
 ```
@@ -55,7 +55,7 @@ Releases are automated with release-please; see [Releases](README.md#releases) i
 
 ## Specs
 
-[Specs](docs/conventions/specs.md) sets the rules and template for specs. A feature with a spec in `docs/features/` is built to that spec: it wins over iOS and over any ticket. When code and spec disagree, fix one of them in the same PR and bump the spec's version.
+Specs live in `openspec/specs/` and follow the OpenSpec workflow. A feature with a spec is built to that spec: it wins over iOS and over any ticket. Contribution starts with a spec proposal: don't change behavior in code without a spec change agreed first, unless you are correcting an implementation that doesn't follow an existing spec. [Contributing](docs/engineering/contributing.md) sets out the rules.
 
 ## Engineering Guidelines
 
@@ -63,6 +63,7 @@ Follow the documents in `docs/engineering/`:
 
 - [Architecture](docs/engineering/architecture.md): MVVM, uni-directional data flow (state flows up from data layers to the UI, events flow down from the UI to data layers), and standard concurrency best practices.
 - [Feature Layers](docs/engineering/feature-layers.md): Screen (Compose) → ViewModel → Repository → Data sources, with conventions per layer. The login feature is the reference implementation.
+- [Contributing](docs/engineering/contributing.md): Spec first. Behavior changes start as an OpenSpec proposal, and code follows an agreed spec change. The only code change without one corrects an implementation that doesn't follow an existing spec.
 - [Commits](docs/engineering/commits.md): Never commit directly to `main`; work on a branch and merge via pull request. Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#specification).
 - [Pull Requests](docs/engineering/pull-requests.md): Each PR delivers one meaningful change to the user experience. Split features by user impact, never by architecture layer. Deliver a multi-PR feature as one linear `gh stack`.
 - [Local Storage](docs/engineering/local-storage.md): Where data lives on the device. Data that belongs to a library goes in the Room database, scoped by library id; secrets, shared settings and binary caches stay outside it. Read it before storing anything new.
