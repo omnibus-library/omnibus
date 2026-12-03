@@ -2,12 +2,23 @@ schema: spec-driven
 
 context: |
   Read AGENTS.md and the documents it links before planning.
+
+  UI mockups: while exploring or proposing a change, work out whether it alters
+  the UI or UX. If it does:
+  - Render a mockup or sample of the altered UI, show it to the user, and wait
+    for their approval before writing specs or design.md. Revise it until they
+    approve.
+  - Cover each state the change adds or alters, in light and dark, and wide
+    windows where the layout differs.
+  - The change needs a design.md, even where OpenSpec would treat it as optional.
+  - If a later revision alters the approved UI, get a new render approved.
   
 rules:
   proposal:
   specs:
   design:
     - Follow docs/engineering/, and cite the existing code the change reuses.
+    - If the change alters UI or UX, save the approved renders as PNGs in the change's mockups/ folder and embed them here with relative links.
   tasks:
     - Group tasks by PR, sliced as docs/engineering/pull-requests.md defines (by user impact, never by layer).
     - Put each slice's tests in the same group, following docs/engineering/testing.md.
