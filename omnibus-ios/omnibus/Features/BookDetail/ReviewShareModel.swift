@@ -34,6 +34,7 @@ enum ReviewShareCopy {
     static let stopped = "Sharing stopped. The old link no longer opens your review."
     static let loadFailed = "Couldn\u{2019}t check whether your review can be shared."
     static let offline = "You\u{2019}re offline. Sharing needs a connection to the server."
+    static let nothingToShare = "Your review has no stars or text to share yet."
 
     /// Why there is no link to make, and for an admin, where that is changed.
     static func unavailable(_ block: ReviewShareBlock?, isAdmin: Bool) -> String {
@@ -73,6 +74,9 @@ final class ReviewShareModel {
     /// Why the last make or stop failed.
     private(set) var error: String?
 
+    /// Moved by every read and by every change that lands; an answer to an
+    /// older read is stale and dropped.
+    private var generation = 0
     private let api: ReviewShareAPI
 
     init(uuid: String, api: ReviewShareAPI = .live) {
@@ -88,22 +92,32 @@ final class ReviewShareModel {
         isAdmin || share?.available == true
     }
 
-    /// Reads the link. A failure is shown only while nothing has answered; a
-    /// cancelled read leaves it to the next one.
-    func load() async {
-        guard !isLoading else { return }
+    /// Reads the link, superseding any read in flight, and answers whether this
+    /// read's answer is the one shown. A failure is shown only while nothing has
+    /// answered; a cancelled read leaves it to the next one.
+    @discardableResult
+    func load() async -> Bool {
+        generation += 1
+        let mine = generation
         isLoading = true
-        defer { isLoading = false }
         do {
-            share = try await api.status(uuid)
+            let fresh = try await api.status(uuid)
+            guard generation == mine else { return false }
+            isLoading = false
+            share = fresh
             loadFailed = false
+            return true
         } catch {
-            if isCancellation(error) { return }
-            if share == nil { loadFailed = true }
+            guard generation == mine else { return false }
+            isLoading = false
+            if !isCancellation(error), share == nil { loadFailed = true }
+            return false
         }
     }
 
-    /// Makes the link. Answers whether it landed.
+    /// Makes the link. Answers whether it landed. A 409 means the server
+    /// stopped handing links out or the review lost its text, so the status is
+    /// read again and the sheet says which in its own words.
     @discardableResult
     func create() async -> Bool {
         guard !isBusy else { return false }
@@ -111,11 +125,22 @@ final class ReviewShareModel {
         error = nil
         defer { isCreating = false }
         do {
-            share = try await api.share(uuid)
+            let made = try await api.share(uuid)
+            supersedeReads()
+            share = made
             stopped = false
             return true
         } catch {
-            self.error = Self.message(error)
+            guard case .http(status: 409, _)? = error as? APIError else {
+                self.error = Self.message(error)
+                return false
+            }
+            // Unread, the server's own sentence is the best reason there is.
+            guard await load() else {
+                self.error = Self.message(error)
+                return false
+            }
+            if share?.available == true { self.error = ReviewShareCopy.nothingToShare }
             return false
         }
     }
@@ -129,6 +154,7 @@ final class ReviewShareModel {
         defer { isStopping = false }
         do {
             try await api.stop(uuid)
+            supersedeReads()
             share?.url = nil
             stopped = true
             return true
@@ -141,10 +167,17 @@ final class ReviewShareModel {
     /// Forgets the link: the review stopped being shareable, and the server
     /// dropped its link with it.
     func reset() {
+        supersedeReads()
         share = nil
         loadFailed = false
         stopped = false
         error = nil
+    }
+
+    /// Drops the answer of any read in flight: it was asked before this change.
+    private func supersedeReads() {
+        generation += 1
+        isLoading = false
     }
 
     nonisolated static func message(_ error: Error) -> String {

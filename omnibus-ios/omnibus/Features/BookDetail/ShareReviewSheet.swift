@@ -21,6 +21,8 @@ struct ShareReviewSheet: View {
     @Environment(\.openDestination) private var openDestination
     @State private var height: CGFloat = 300
     @State private var copied = false
+    /// Counts Copy taps, so each tap restarts the one timer that clears "Copied".
+    @State private var copies = 0
     private var connectivity = Connectivity.shared
 
     init(model: ReviewShareModel, title: String, spoiler: Bool) {
@@ -61,7 +63,16 @@ struct ShareReviewSheet: View {
         .presentationBackground(palette.bg1Color)
         .animation(Motion.snap, value: model.share)
         .animation(Motion.snap, value: model.stopped)
-        .task { if model.share == nil { await model.load() } }
+        // Read on every opening: the link may have been stopped, links turned
+        // off, or the public URL changed since. What's known stays up meanwhile.
+        .task { await model.load() }
+        .task(id: copies) {
+            guard copies > 0 else { return }
+            do {
+                try await Task.sleep(for: .seconds(1.5))
+                copied = false
+            } catch {}
+        }
     }
 
     private var heading: some View {
@@ -183,10 +194,7 @@ struct ShareReviewSheet: View {
                 UIPasteboard.general.url = url
                 Haptics.success()
                 copied = true
-                Task {
-                    try? await Task.sleep(for: .seconds(1.5))
-                    copied = false
-                }
+                copies += 1
             } label: {
                 Label(copied ? "Copied" : "Copy link", systemImage: copied ? "checkmark" : "doc.on.doc")
                     .contentTransition(.symbolEffect(.replace))

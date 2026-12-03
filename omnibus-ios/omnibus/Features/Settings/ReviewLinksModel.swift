@@ -48,13 +48,15 @@ enum ReviewLinksCopy {
         "The link stops working for good. \(shared.username) can share the review again, which makes a new link."
     }
 
-    /// Server settings' row: whether links are on, and how many are out.
-    static func summary(enabled: Bool, count: Int) -> String {
+    /// Server settings' row: whether links are on, and how many are out when
+    /// that is known.
+    static func summary(enabled: Bool, count: Int?) -> String {
         guard enabled else { return "Off \u{00B7} readers can\u{2019}t share reviews" }
         switch count {
+        case nil: return "On \u{00B7} readers can share reviews"
         case 0: return "On \u{00B7} no reviews shared"
         case 1: return "On \u{00B7} 1 review shared"
-        default: return "On \u{00B7} \(count) reviews shared"
+        case let count?: return "On \u{00B7} \(count) reviews shared"
         }
     }
 }
@@ -75,7 +77,8 @@ final class ReviewLinksModel {
     /// What the last landed stop did, for the line under the list.
     private(set) var notice: String?
 
-    /// Moved by every write that lands; a read started before one is stale.
+    /// Moved when a write starts and again when it lands; a read started before
+    /// either is stale.
     private var epoch = 0
     static let loadAttempts = 3
     private let api: ReviewLinksAPI
@@ -97,7 +100,8 @@ final class ReviewLinksModel {
                 async let list = api.shared()
                 let (freshLinks, freshURL, freshList) = try await (links, url, list)
                 guard epoch == started else { continue }
-                enabled = freshLinks.enabled
+                // A switch still being written outranks what the server said before it.
+                if !isToggling { enabled = freshLinks.enabled }
                 publicURL = freshURL
                 shares = freshList
                 failure = nil
@@ -117,11 +121,13 @@ final class ReviewLinksModel {
         isToggling = true
         toggleError = nil
         enabled = on
+        epoch += 1
         do {
             try await api.setLinks(on)
             epoch += 1
             isToggling = false
-            if let list = try? await api.shared() { shares = list }
+            let started = epoch
+            if let list = try? await api.shared(), epoch == started { shares = list }
         } catch {
             enabled = was
             toggleError = Self.message(error)

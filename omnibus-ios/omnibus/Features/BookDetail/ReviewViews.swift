@@ -158,6 +158,7 @@ struct BookReviewsTab: View {
     @Environment(\.palette) private var palette
     @State private var share: ReviewShareModel
     @State private var isSharing = false
+    private var connectivity = Connectivity.shared
 
     init(book: Book, model: BookDetailModel, onCompose: @escaping () -> Void) {
         self.book = book
@@ -211,9 +212,23 @@ struct BookReviewsTab: View {
             }
         }
         // A review that stops being shareable has lost its link on the server
-        // too, so the one held here goes and the next is read afresh.
+        // too, so the one held here goes, an open sheet with it, and the next
+        // is read afresh.
         .task(id: shareable) {
-            if shareable { await share.load() } else { share.reset() }
+            if shareable {
+                await share.load()
+            } else {
+                isSharing = false
+                share.reset()
+            }
+        }
+        // A reader's tool waits on a read that answered, so one that failed
+        // offline gets another go the moment the connection is back.
+        .onChange(of: connectivity.isOnline) { wasOnline, isOnline in
+            guard shareable, DetailReviews.rereadsOnReconnect(
+                wasOnline: wasOnline, isOnline: isOnline, known: share.share != nil
+            ) else { return }
+            Task { await share.load() }
         }
         .sheet(isPresented: $isSharing) {
             ShareReviewSheet(model: share, title: book.displayTitle, spoiler: cardState.review?.spoiler == true)

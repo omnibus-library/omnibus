@@ -106,9 +106,9 @@ struct ReviewLinksView: View {
     private var urlNote: some View {
         if let url = model.publicURL?.url {
             NavigationLink(value: Destination.publicServerURL) {
-                (Text("Built on ")
-                    + Text(url).font(.monoUI(12)).foregroundColor(palette.ink0Color)
-                    + Text(". Change it").foregroundColor(palette.accentColor))
+                let address = Text(verbatim: url).font(.monoUI(12)).foregroundColor(palette.ink0Color)
+                let change = Text(". Change it").foregroundColor(palette.accentColor)
+                Text("Built on \(address)\(change)")
                     .font(.ui(12.5))
                     .foregroundStyle(palette.ink3Color)
                     .multilineTextAlignment(.leading)
@@ -205,9 +205,12 @@ struct ReviewLinksView: View {
             HStack(alignment: .center, spacing: Spacing.md) {
                 VStack(alignment: .leading, spacing: 3) {
                     NavigationLink(value: Destination.book(uuid: shared.bookUUID)) {
-                        (Text(ReviewLinksCopy.title(shared)).font(.ui(15, weight: .semibold)).foregroundColor(palette.ink0Color)
-                            + Text(" reviewed by ").font(.ui(15)).foregroundColor(palette.ink2Color)
-                            + Text(shared.username).font(.ui(15, weight: .semibold)).foregroundColor(palette.ink0Color))
+                        let title = Text(verbatim: ReviewLinksCopy.title(shared))
+                            .font(.ui(15, weight: .semibold)).foregroundColor(palette.ink0Color)
+                        let by = Text(" reviewed by ").font(.ui(15)).foregroundColor(palette.ink2Color)
+                        let name = Text(verbatim: shared.username)
+                            .font(.ui(15, weight: .semibold)).foregroundColor(palette.ink0Color)
+                        Text("\(title)\(by)\(name)")
                             .multilineTextAlignment(.leading)
                     }
                     .buttonStyle(.plain)

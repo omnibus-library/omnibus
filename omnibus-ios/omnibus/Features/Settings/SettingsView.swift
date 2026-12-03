@@ -42,11 +42,24 @@ struct LibraryPathsLoad: Equatable {
 
 /// What Server settings' Links rows say: the public URL in effect, whether
 /// review links are on, and how many reviews are shared. A part is nil when
-/// its read failed.
+/// its read failed, and an unknown part never reads as a missing one.
 struct LinksSummary: Equatable {
-    var publicURL: String?
+    var publicURL: PublicURLStatus?
     var enabled: Bool?
     var shared: Int?
+
+    /// The public URL row's detail, or nil to keep its plain words.
+    var urlDetail: String? {
+        publicURL.map { $0.url ?? "Not set. Notification and review links need it." }
+    }
+
+    /// Only a read that answered with no URL warns.
+    var urlMissing: Bool { publicURL != nil && publicURL?.url == nil }
+
+    /// The Review links row's detail, or nil to keep its plain words.
+    var reviewDetail: String? {
+        enabled.map { ReviewLinksCopy.summary(enabled: $0, count: shared) }
+    }
 }
 
 struct SettingsView: View {
@@ -168,10 +181,9 @@ struct SettingsView: View {
                 NavigationLink(value: Destination.publicServerURL) {
                     rowLabel(
                         "Public server URL",
-                        detail: links.map { $0.publicURL ?? "Not set. Notification and review links need it." }
-                            ?? "The address links to this server are built on.",
+                        detail: links?.urlDetail ?? "The address links to this server are built on.",
                         icon: "globe", isFirst: true, chevron: true,
-                        warn: links != nil && links?.publicURL == nil
+                        warn: links?.urlMissing == true
                     )
                 }
                 .buttonStyle(PressableStyle())
@@ -179,9 +191,7 @@ struct SettingsView: View {
                 NavigationLink(value: Destination.reviewLinks) {
                     rowLabel(
                         "Review links",
-                        detail: links.flatMap { summary in
-                            summary.enabled.map { ReviewLinksCopy.summary(enabled: $0, count: summary.shared ?? 0) }
-                        } ?? "Whether readers can share a review by link.",
+                        detail: links?.reviewDetail ?? "Whether readers can share a review by link.",
                         icon: "link", isFirst: false, chevron: true
                     )
                 }
@@ -328,7 +338,7 @@ struct SettingsView: View {
         if let status { app.publicURL = status }
         let known = app.publicURL
         guard known != nil || on != nil else { return }
-        links = LinksSummary(publicURL: known?.url, enabled: on?.enabled, shared: list?.count)
+        links = LinksSummary(publicURL: known, enabled: on?.enabled, shared: list?.count)
     }
 
     private func save() async {
