@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.19](https://github.com/omnibus-library/omnibus-android/compare/v0.1.18...v0.1.19) (2026-12-03)
+
+
+### Features
+
+* **stats:** show the reading activity chart in a card ([#425](https://github.com/omnibus-library/omnibus-android/issues/425)) ([94331bc](https://github.com/omnibus-library/omnibus-android/commit/94331bc4e8fddf7f960c18e29a29474597dd18dd))
+
 ## [0.1.18](https://github.com/omnibus-library/omnibus-android/compare/v0.1.17...v0.1.18) (2026-12-01)
 
 
