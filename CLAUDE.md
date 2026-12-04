@@ -33,7 +33,7 @@ Numbered rules in [.claude/rules/](.claude/rules/), applied in order. Follow the
 
 **Design:** [DESIGN.md](DESIGN.md) is the web client's visual system — tokens, type, depth, components, do's and don'ts. Read it before any UI change; `.impeccable/design.json` is its machine-readable sidecar. [PRODUCT.md](PRODUCT.md) holds the product truth behind it (users, positioning, principles), and [omnibus-ios/PRODUCT.md](omnibus-ios/PRODUCT.md) adds what is specific to iOS.
 
-**Line-count cap:** every file in `CLAUDE.md`, `AGENTS.md`, and `.claude/` stays under ~200 lines. Split by topic when it grows past that — enforced by rule 99.
+**Line-count cap:** every file in `CLAUDE.md`, `AGENTS.md`, and `.claude/` stays under ~200 lines (the generated `openspec*` skills are exempt). Split by topic when it grows past that — enforced by rule 99.
 
 **Path-scoped rules:** a topic rule opens with `paths:` frontmatter, so Claude Code loads it only once a matching file is touched; only 01, 02, 03, 05, 98 and 99 load every session. Give a new topic rule the same — Claude Code warns once the always-loaded instruction files pass 120k chars in total.
 
@@ -49,6 +49,7 @@ Auto-discoverable skills in [.claude/skills/](.claude/skills/) — Claude Code l
 - [kobo-validate](.claude/skills/kobo-validate/SKILL.md) — hands-on Kobo sync checks with `mock-kobo serve`'s control API, against a dev server or omnibus-test, cross-client interleavings included.
 - [koreader-validate](.claude/skills/koreader-validate/SKILL.md) — hands-on KOReader sync checks with a real KOReader in Docker (`just koreader --local`, or `--plugin` against a remote server).
 - [ios-validate](.claude/skills/ios-validate/SKILL.md) — screenshot tours of the native iOS app: a scratch server, a simulator per worktree, screens opened by DEBUG deep link.
+- [openspec](.agents/skills/openspec/SKILL.md) and its `openspec-*` siblings — spec-driven planning: `/openspec-propose` writes a change's proposal, spec deltas, design and tasks under [openspec/](openspec/), `/openspec-apply-change` builds it, `/openspec-archive-change` folds it into `openspec/specs/`. Generated into `.agents/skills/` (where Codex reads them; `.claude/skills/` symlinks them) by the `openspec` CLI in the default shell — regenerate with `openspec update`, never hand-edit. Repo context and task rules live in [openspec/config.yaml](openspec/config.yaml).
 
 ### Browser tools
 
