@@ -77,7 +77,9 @@ async fn wire_replaces_a_previous_mock_wiring() {
 
     run(&origin, DownloadClientKind::Qbittorrent).await.unwrap();
 
-    assert!(calls(&stub).contains(&"PUT /api/admin/requests/settings".to_string()));
+    assert!(calls(&stub)
+        .iter()
+        .any(|t| t == "PUT /api/admin/requests/settings"));
 }
 
 #[tokio::test]

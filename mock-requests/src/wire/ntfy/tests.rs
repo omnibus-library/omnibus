@@ -153,7 +153,9 @@ async fn wire_leaves_a_connection_of_its_name_that_is_not_the_mocks_and_keeps_th
             "{case}: {ntfy:?}"
         );
         assert!(saves(&calls).is_empty(), "{case}");
-        assert!(calls.contains(&"PUT /api/admin/requests/settings".to_string()));
+        assert!(calls
+            .iter()
+            .any(|t| t == "PUT /api/admin/requests/settings"));
         assert_eq!(calls.last().unwrap(), "POST /api/auth/logout");
     }
 }

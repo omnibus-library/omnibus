@@ -109,7 +109,7 @@ async fn get_author_for_paths_excludes_books_indexed_under_another_library() {
         .iter()
         .filter_map(|b| b.title.clone())
         .collect();
-    assert!(!titles.contains(&"Elsewhere".to_string()));
+    assert!(!titles.iter().any(|t| t == "Elsewhere"));
     assert_eq!(scoped.books.len(), 3);
     assert_eq!(scoped.book_count, 3, "book_count follows the same scope");
 }
@@ -298,11 +298,11 @@ async fn get_author_omits_a_wishlist_only_book_and_counts_a_checked_in_one() {
         .filter_map(|b| b.title.clone())
         .collect();
     assert!(
-        titles.contains(&"Owned".to_string()),
+        titles.iter().any(|t| t == "Owned"),
         "a checked-in copy is in the library"
     );
     assert!(
-        !titles.contains(&"Wanted".to_string()),
+        !titles.iter().any(|t| t == "Wanted"),
         "a wish is not a book the library holds: {titles:?}"
     );
     assert_eq!(
