@@ -97,6 +97,34 @@ fn add_physical_only_request_validate_rejects_an_invalid_meta() {
 }
 
 #[test]
+fn add_physical_only_request_validate_rejects_a_meta_with_no_isbn() {
+    let req = AddPhysicalOnlyRequest {
+        meta: ExternalBookMeta {
+            isbn13: None,
+            ..valid_meta()
+        },
+        note: None,
+    };
+    let err = req
+        .validate()
+        .expect_err("a record with no ISBN must be refused");
+    assert!(err.contains("isbn13"), "got: {err}");
+}
+
+#[test]
+fn add_physical_only_request_validate_rejects_a_meta_with_a_blank_isbn() {
+    let req = AddPhysicalOnlyRequest {
+        meta: ExternalBookMeta {
+            isbn13: Some("  ".into()),
+            ..valid_meta()
+        },
+        note: None,
+    };
+    let err = req.validate().expect_err("a blank ISBN must be refused");
+    assert!(err.contains("isbn13"), "got: {err}");
+}
+
+#[test]
 fn add_physical_only_request_validate_rejects_an_oversized_note() {
     let req = AddPhysicalOnlyRequest {
         meta: valid_meta(),

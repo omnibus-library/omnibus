@@ -206,7 +206,8 @@ impl CheckInRequest {
 }
 
 /// A book the library doesn't have, to add as a physical copy only. The server creates a
-/// book with no files and checks in its first copy.
+/// book with no files and checks in its first copy. `meta` needs an `isbn13`, since a
+/// copy is filed by its ISBN; a record without one is refused.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct AddPhysicalOnlyRequest {
@@ -216,9 +217,18 @@ pub struct AddPhysicalOnlyRequest {
 }
 
 impl AddPhysicalOnlyRequest {
-    /// Delegates field-length checks to [`ExternalBookMeta::validate`], plus
-    /// the request's own `note` cap. Handlers translate `Err(_)` into 400.
+    /// Refuses a `meta` with no ISBN, then delegates field-length checks to
+    /// [`ExternalBookMeta::validate`], plus the request's own `note` cap. Handlers
+    /// translate `Err(_)` into 400.
     pub fn validate(&self) -> Result<(), String> {
+        if self
+            .meta
+            .isbn13
+            .as_deref()
+            .is_none_or(|v| v.trim().is_empty())
+        {
+            return Err("meta.isbn13 is required to check in a copy".into());
+        }
         self.meta.validate()?;
         validate_note(&self.note)
     }
