@@ -126,10 +126,10 @@ async fn search_by_title_ranks_the_most_read_exact_match_first_across_providers(
     assert!(results.len() > 8, "got {} rows", results.len());
     assert_eq!(results[0].authors, vec!["Suzanne Collins".to_string()]);
     assert_eq!(results[0].source, MetadataProvider::OpenLibrary);
-    assert_eq!(results[0].isbn13, isbn(1, 1));
+    assert_eq!(results[0].isbn13.as_deref(), Some(isbn(1, 1).as_str()));
     let authorless = results
         .iter()
-        .position(|m| m.isbn13 == isbn(2, 0))
+        .position(|m| m.isbn13.as_deref() == Some(isbn(2, 0).as_str()))
         .expect("the authorless Google row is still offered");
     let last_exact = results
         .iter()
@@ -198,7 +198,7 @@ async fn search_by_title_merges_every_configured_provider_when_a_key_is_configur
         .await
         .unwrap();
 
-    let mut isbns: Vec<_> = results.iter().map(|m| m.isbn13.as_str()).collect();
+    let mut isbns: Vec<_> = results.iter().filter_map(|m| m.isbn13.as_deref()).collect();
     isbns.sort_unstable();
     let mut expected = [open_library_isbn.as_str(), ISBN13];
     expected.sort_unstable();
@@ -314,4 +314,28 @@ async fn search_by_title_offers_google_rows_ranked_past_the_cap_when_the_capped_
         .iter()
         .all(|m| m.source == MetadataProvider::GoogleBooks));
     assert_eq!(requests_to(&server, "editions.json").await, 10);
+}
+
+const ISBN13_A: &str = "9780306406157";
+
+#[test]
+fn dedupe_by_isbn_drops_a_repeated_isbn_and_keeps_every_row_without_one() {
+    let with_isbn = |title: &str, isbn: &str| ExternalBookMeta {
+        isbn13: Some(isbn.into()),
+        ..crate::test_support::external_meta(title)
+    };
+    let without_isbn = |title: &str| ExternalBookMeta {
+        isbn13: None,
+        ..crate::test_support::external_meta(title)
+    };
+
+    let kept = dedupe_by_isbn(vec![
+        with_isbn("First", ISBN13_A),
+        without_isbn("Bare One"),
+        with_isbn("Repeat", ISBN13_A),
+        without_isbn("Bare Two"),
+    ]);
+
+    let titles: Vec<_> = kept.iter().map(|m| m.title.as_str()).collect();
+    assert_eq!(titles, ["First", "Bare One", "Bare Two"]);
 }

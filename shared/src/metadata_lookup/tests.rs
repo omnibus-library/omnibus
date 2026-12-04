@@ -5,7 +5,7 @@ use super::*;
 
 fn valid_meta() -> ExternalBookMeta {
     ExternalBookMeta {
-        isbn13: "9780141439518".into(),
+        isbn13: Some("9780141439518".into()),
         title: "Pride and Prejudice".into(),
         authors: vec!["Jane Austen".into()],
         year: Some("1813".into()),
@@ -150,7 +150,7 @@ fn edition() -> ProviderEdition {
 
 #[test]
 fn provider_edition_narrows_to_external_book_meta_carrying_every_shared_field() {
-    let meta = ExternalBookMeta::try_from(edition()).expect("the fixture carries an ISBN");
+    let meta = ExternalBookMeta::from(edition());
     // The check-in payload is the same record — attribution included — minus
     // the handle only the picker needs.
     assert_eq!(
@@ -363,15 +363,40 @@ fn edition_hydrate_request_validate_rejects_an_oversized_isbn13() {
 }
 
 #[test]
-fn provider_edition_without_an_isbn_cannot_narrow_to_the_check_in_payload() {
-    // The check-in wire contract stays frozen while the picker's loosens: its
-    // `isbn13` is a non-optional `String`, mirrored non-optionally in the iOS
-    // decoder, so a candidate with none is skipped rather than given a blank.
+fn provider_edition_without_an_isbn_narrows_to_a_record_with_no_isbn() {
     let candidate = ProviderEdition {
         isbn13: None,
         ..edition()
     };
-    assert_eq!(ExternalBookMeta::try_from(candidate), Err(NoIsbn));
+    let meta = ExternalBookMeta::from(candidate);
+    assert_eq!(meta.isbn13, None);
+    assert_eq!(meta.title, "Pride and Prejudice");
+}
+
+#[test]
+fn external_book_meta_leaves_the_isbn_key_out_of_the_wire_when_it_has_none() {
+    let meta = ExternalBookMeta {
+        isbn13: None,
+        ..valid_meta()
+    };
+    let wire = serde_json::to_value(&meta).expect("a record serializes");
+    assert!(wire.get("isbn13").is_none(), "got: {wire}");
+}
+
+#[test]
+fn external_book_meta_deserializes_a_record_with_no_isbn_key() {
+    let wire = serde_json::json!({
+        "title": "Flowers of Esthelm",
+        "authors": ["pirateaba"],
+        "year": null,
+        "pages": null,
+        "publisher": null,
+        "description": null,
+        "cover_url": null,
+        "source": "open_library",
+    });
+    let meta: ExternalBookMeta = serde_json::from_value(wire).expect("isbn13 is optional");
+    assert_eq!(meta.isbn13, None);
 }
 
 #[test]

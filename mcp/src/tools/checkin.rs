@@ -269,7 +269,7 @@ impl OmnibusMcp {
         &self,
         Parameters(p): Parameters<ResolveMetadataParams>,
     ) -> Result<Json<IsbnResolution>, ErrorData> {
-        let isbn = p.meta.isbn13.clone();
+        let isbn = p.meta.isbn13.clone().unwrap_or_default();
         let req = ResolveMetaRequest { meta: p.meta };
         let outcome: ScanOutcome = self
             .client

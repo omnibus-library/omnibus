@@ -114,7 +114,7 @@ async fn resolve_meta_close_match_via_norm_without_a_provider_round_trip() {
         } => {
             assert_eq!(book.uuid, "u1");
             assert!(others.is_empty());
-            assert_eq!(scanned.isbn13, ISBN);
+            assert_eq!(scanned.isbn13.as_deref(), Some(ISBN));
         }
         other => panic!("expected CloseMatch, got {other:?}"),
     }
@@ -135,8 +135,39 @@ async fn resolve_meta_not_in_library_when_nothing_matches() {
     .unwrap();
     assert!(matches!(
         outcome,
-        ScanOutcome::NotInLibrary { online } if online.isbn13 == ISBN
+        ScanOutcome::NotInLibrary { online } if online.isbn13.as_deref() == Some(ISBN)
     ));
+}
+
+#[tokio::test]
+async fn resolve_meta_close_match_by_title_and_author_when_the_pick_has_no_isbn() {
+    let pool = pool().await;
+    seed_book(&pool, "u1", "Effective Java", "Joshua Bloch", None).await;
+    let server = MockServer::start().await;
+    // A pick with no ISBN gives the exact rung and enrichment nothing to ask, so the
+    // server must see no request at all.
+    Mock::given(wiremock::matchers::any())
+        .respond_with(ResponseTemplate::new(500))
+        .expect(0)
+        .mount(&server)
+        .await;
+    let pick = omnibus_shared::ExternalBookMeta {
+        isbn13: None,
+        ..picked_meta("Effective Java", "Joshua Bloch", ISBN)
+    };
+
+    let outcome = resolve_meta(&pool, USER_ID, &pick, &config_for(&server))
+        .await
+        .unwrap();
+
+    match outcome {
+        ScanOutcome::CloseMatch { book, scanned, .. } => {
+            assert_eq!(book.uuid, "u1");
+            assert_eq!(scanned.isbn13, None);
+        }
+        other => panic!("expected CloseMatch, got {other:?}"),
+    }
+    server.verify().await;
 }
 
 #[tokio::test]

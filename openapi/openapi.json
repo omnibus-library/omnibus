@@ -13932,9 +13932,8 @@
       },
       "ExternalBookMeta": {
         "type": "object",
-        "description": "Book metadata from an external provider. Only `isbn13`, `title` and `source` are\nalways set, and providers differ on the rest. `cover_url` points at the provider's\nimage, which the server downloads only when it creates a book from this metadata, for a\nwishlist entry, a physical copy or a request.",
+        "description": "Book metadata from an external provider. Only `title` and `source` are always set,\nand providers differ on the rest. `cover_url` points at the provider's\nimage, which the server downloads only when it creates a book from this metadata, for a\nwishlist entry, a physical copy or a request.",
         "required": [
-          "isbn13",
           "title",
           "authors",
           "source"
@@ -13974,8 +13973,11 @@
             "description": "The edition's physical format as the provider names it, such as `Paperback`."
           },
           "isbn13": {
-            "type": "string",
-            "description": "The ISBN-13 that matched, as 13 digits with no hyphens."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ISBN-13 that matched, as 13 digits with no hyphens. Absent for a whole work or\na book that has none. A check-in search never returns a record without one."
           },
           "pages": {
             "type": [

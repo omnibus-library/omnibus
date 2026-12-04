@@ -118,7 +118,7 @@ pub async fn search_provider_by_title(
             unresolved
                 .into_iter()
                 .filter(|row| !row.provider_ref.starts_with("/works/"))
-                .filter_map(|row| ExternalBookMeta::try_from(row).ok()),
+                .filter_map(narrow_to_check_in),
         );
         metas = dedupe_by_isbn(metas);
         metas.truncate(SEARCH_LIMIT);
@@ -175,14 +175,12 @@ async fn climb(
             continue;
         }
         match providers::run(rung.provider, config, query).await {
-            // The ladder hands callers the frozen check-in payload, not the
-            // picker's richer candidate; an ISBN lookup's candidate always
-            // names its edition, so nothing is dropped here.
+            // The ladder hands callers the lean record, not the picker's richer
+            // candidate; an ISBN lookup's candidate always names its edition, so
+            // nothing is dropped here.
             Ok(found) => {
-                let narrowed: Vec<ExternalBookMeta> = found
-                    .into_iter()
-                    .filter_map(|e| ExternalBookMeta::try_from(e).ok())
-                    .collect();
+                let narrowed: Vec<ExternalBookMeta> =
+                    found.into_iter().filter_map(narrow_to_check_in).collect();
                 if !narrowed.is_empty() {
                     return Ok(narrowed);
                 }
@@ -215,7 +213,7 @@ async fn resolve_for_check_in(
 ) -> anyhow::Result<Option<ExternalBookMeta>> {
     let is_work = candidate.provider_ref.starts_with("/works/");
     if !is_work && candidate.isbn13.is_some() {
-        return Ok(ExternalBookMeta::try_from(candidate).ok());
+        return Ok(narrow_to_check_in(candidate));
     }
     // A re-read of a Google Books row would find the same identifiers.
     if !is_work && candidate.source != MetadataProvider::Hardcover {
@@ -232,7 +230,7 @@ async fn resolve_for_check_in(
         // Best-effort: a failed resolve is the same miss as an unresolvable row.
         return Ok(
             match providers::by_ref(candidate.source, config, &candidate.provider_ref).await {
-                Ok(detail) => detail.and_then(|d| ExternalBookMeta::try_from(d).ok()),
+                Ok(detail) => detail.and_then(narrow_to_check_in),
                 Err(e) => {
                     tracing::warn!("{:?} edition resolve failed: {e:#}", candidate.source);
                     None
@@ -254,19 +252,31 @@ async fn resolve_for_check_in(
     candidate.isbn13 = Some(edition.isbn13);
     candidate.publisher = edition.publisher;
     candidate.pages = edition.pages;
-    let Ok(mut meta) = ExternalBookMeta::try_from(candidate) else {
+    let Some(mut meta) = narrow_to_check_in(candidate) else {
         return Ok(None);
     };
     meta.format = edition.format;
     Ok(Some(meta))
 }
 
+/// A candidate as the check-in payload, or `None` without an ISBN-13: check-in
+/// stores the ISBN per physical copy, and installed iOS decodes `isbn13` as a
+/// non-optional `String`, so a record without one must never reach it.
+fn narrow_to_check_in(candidate: ProviderEdition) -> Option<ExternalBookMeta> {
+    candidate.isbn13.is_some().then(|| candidate.into())
+}
+
 /// Drop repeat editions (Google Books in particular answers the same ISBN
-/// more than once), keeping first-seen order.
+/// more than once), keeping first-seen order. A row without an ISBN has nothing to
+/// repeat, so it is always kept.
 fn dedupe_by_isbn(results: Vec<ExternalBookMeta>) -> Vec<ExternalBookMeta> {
     let mut seen = std::collections::HashSet::new();
     results
         .into_iter()
-        .filter(|m| seen.insert(m.isbn13.clone()))
+        .filter(|m| {
+            m.isbn13
+                .as_ref()
+                .is_none_or(|isbn| seen.insert(isbn.clone()))
+        })
         .collect()
 }

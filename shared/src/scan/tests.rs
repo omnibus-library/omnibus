@@ -5,7 +5,7 @@ use crate::metadata_lookup::MetadataProvider;
 
 fn valid_meta() -> ExternalBookMeta {
     ExternalBookMeta {
-        isbn13: "9780141439518".into(),
+        isbn13: Some("9780141439518".into()),
         title: "Pride and Prejudice".into(),
         authors: vec!["Jane Austen".into()],
         year: Some("1813".into()),

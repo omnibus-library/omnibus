@@ -187,7 +187,8 @@ export function CheckIn() {
             onScan={toStage({ kind: "scan" })}
             onPick={(meta) =>
               pick.mutate(meta, {
-                onSuccess: (outcome) => arrive(outcome, meta.isbn13, "search"),
+                onSuccess: (outcome) =>
+                  arrive(outcome, meta.isbn13 ?? "", "search"),
               })
             }
             onError={setError}
@@ -247,7 +248,7 @@ export function CheckIn() {
               setStage({
                 kind: "confirm",
                 book,
-                isbn: stage.scanned.isbn13,
+                isbn: stage.scanned.isbn13 ?? "",
                 wishlisted: false,
                 anotherWish: false,
                 via: stage.via,
@@ -265,7 +266,7 @@ export function CheckIn() {
             via={stage.via}
             busy={busy}
             onOwnIt={(meta) => ownIt.mutate(meta)}
-            onLink={() => toLink(stage.online.isbn13, stage.via)}
+            onLink={() => toLink(stage.online.isbn13 ?? "", stage.via)}
             onWishlist={(req) =>
               wishlist.mutate({ req, title: req.meta?.title ?? "" })
             }
