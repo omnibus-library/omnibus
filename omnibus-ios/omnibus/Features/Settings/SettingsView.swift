@@ -1,7 +1,7 @@
 //  SettingsView.swift
-//  Admin-only server settings: library paths, the way in to the public URL
-//  every link that leaves the server is built on, the way in to
-//  notifications, and index maintenance.
+//  Admin-only server settings: library paths, the ways in to the links that
+//  leave the server (its public URL and review links) and to notifications,
+//  and index maintenance.
 
 import SwiftUI
 
@@ -40,9 +40,26 @@ struct LibraryPathsLoad: Equatable {
     }
 }
 
-/// What Server settings' Links rows say: the public URL in effect, nil when none is set.
+/// What Server settings' Links rows say: the public URL in effect, whether
+/// review links are on, and how many reviews are shared. A part is nil when
+/// its read failed, and an unknown part never reads as a missing one.
 struct LinksSummary: Equatable {
-    var publicURL: String?
+    var publicURL: PublicURLStatus?
+    var enabled: Bool?
+    var shared: Int?
+
+    /// The public URL row's detail, or nil to keep its plain words.
+    var urlDetail: String? {
+        publicURL.map { $0.url ?? "Not set. Notification and review links need it." }
+    }
+
+    /// Only a read that answered with no URL warns.
+    var urlMissing: Bool { publicURL != nil && publicURL?.url == nil }
+
+    /// The Review links row's detail, or nil to keep its plain words.
+    var reviewDetail: String? {
+        enabled.map { ReviewLinksCopy.summary(enabled: $0, count: shared) }
+    }
 }
 
 struct SettingsView: View {
@@ -155,7 +172,7 @@ struct SettingsView: View {
         }
     }
 
-    /// The setting every link that leaves the server depends on.
+    /// The two settings every link that leaves the server depends on.
     private var linksGroup: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             SectionLabel("Links")
@@ -164,14 +181,22 @@ struct SettingsView: View {
                 NavigationLink(value: Destination.publicServerURL) {
                     rowLabel(
                         "Public server URL",
-                        detail: links.map { $0.publicURL ?? "Not set. Notification and review links need it." }
-                            ?? "The address links to this server are built on.",
+                        detail: links?.urlDetail ?? "The address links to this server are built on.",
                         icon: "globe", isFirst: true, chevron: true,
-                        warn: links != nil && links?.publicURL == nil
+                        warn: links?.urlMissing == true
                     )
                 }
                 .buttonStyle(PressableStyle())
                 .accessibilityIdentifier("settings-public-url")
+                NavigationLink(value: Destination.reviewLinks) {
+                    rowLabel(
+                        "Review links",
+                        detail: links?.reviewDetail ?? "Whether readers can share a review by link.",
+                        icon: "link", isFirst: false, chevron: true
+                    )
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityIdentifier("settings-review-links")
                 RecordRule()
             }
         }
@@ -301,12 +326,19 @@ struct SettingsView: View {
         }
     }
 
-    /// A failed read shows the last answer known, a save on the URL's screen
-    /// included, or keeps the row's plain words when there is none.
+    /// Each part answers on its own, so a server without review links still
+    /// shows its public URL. A failed URL read shows the last answer known, a
+    /// save on the URL's screen included; any other failed part keeps the
+    /// row's plain words.
     private func readLinks() async {
-        if let status = try? await NotificationService.publicURL() { app.publicURL = status }
-        guard let known = app.publicURL else { return }
-        links = LinksSummary(publicURL: known.url)
+        async let url = try? NotificationService.publicURL()
+        async let enabled = try? ReviewShareService.links()
+        async let shared = try? ReviewShareService.shared()
+        let (status, on, list) = await (url, enabled, shared)
+        if let status { app.publicURL = status }
+        let known = app.publicURL
+        guard known != nil || on != nil else { return }
+        links = LinksSummary(publicURL: known, enabled: on?.enabled, shared: list?.count)
     }
 
     private func save() async {
