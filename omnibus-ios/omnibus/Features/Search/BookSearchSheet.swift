@@ -210,7 +210,7 @@ struct BookSearchSheet<Control: View>: View {
         case let .online(meta, _):
             let plate = BookCover(
                 identity: CoverIdentity(
-                    uuid: meta.isbn13, title: meta.title, author: meta.authors.first, hasCover: false
+                    uuid: meta.isbn13 ?? "", title: meta.title, author: meta.authors.first, hasCover: false
                 ),
                 size: .sm, cornerRadius: 4
             )
@@ -284,7 +284,7 @@ struct BookSearchSheet<Control: View>: View {
     private func searchProviders(_ text: String) async {
         do {
             let response: ScanSearchResponse = try await APIClient.shared.post(
-                "/api/scan/search", body: ScanSearchRequest(query: text)
+                "/api/scan/search", body: ScanSearchRequest(query: text, purpose: .request)
             )
             guard !Task.isCancelled else { return }
             online = .done(response.results.map { BookSearchHit.online($0, lookup: nil) })
