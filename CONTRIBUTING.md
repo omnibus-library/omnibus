@@ -92,7 +92,7 @@ update in it is a dev dependency or a GitHub Action. The config is
 [`renovate.json`](renovate.json); the Dependency Dashboard issue lists what is
 pending.
 
-Two pins move with a Nix input, so Renovate lists them under **Pending
+Three pins move with a Nix input, so Renovate lists them under **Pending
 Approval** and never bumps them. Bump each by hand, all parts in one PR:
 
 - **Playwright:** `@playwright/test` in `ui_tests/playwright/package.json`,
@@ -104,6 +104,8 @@ Approval** and never bumps them. Bump each by hand, all parts in one PR:
 - **nixpkgs-unstable:** the rev in `flake.nix`. fenix follows it, so a bump
   moves the Rust toolchain, and it also carries node, pnpm and the cargo
   tools, so set `packageManager` in both pnpm projects to its pnpm.
+- **OpenSpec:** the `nixpkgs-openspec` rev in `flake.nix`, then run
+  `openspec update` and commit the regenerated `.agents/skills/`.
 
 A major Swift package update waits there too: raise its requirement in Xcode's
 package settings along with the pin in `Package.resolved`.

@@ -72,6 +72,12 @@
       "automerge": false
     },
     {
+      "description": "nixpkgs-openspec carries the openspec CLI; after a bump, regenerate .agents/skills/ with `openspec update`.",
+      "matchDepNames": ["nixpkgs-openspec"],
+      "dependencyDashboardApproval": true,
+      "automerge": false
+    },
+    {
       "description": "pnpm comes from nixpkgs-unstable; packageManager only records its version.",
       "matchDepTypes": ["packageManager"],
       "dependencyDashboardApproval": true
