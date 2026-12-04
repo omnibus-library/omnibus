@@ -1,0 +1,16 @@
+schema: spec-driven
+
+# Only constraints an agent cannot infer by reading the code. The house
+# rules live in CLAUDE.md and .claude/rules/ — point at them, never copy them.
+context: |
+  Omnibus is a self-hosted ebook/audiobook library: a Rust server (axum + SQLite), the React web client (frontend-js/), a native iOS app (omnibus-ios/) and Kobo/KOReader device sync, all over one /api/* REST contract.
+  Designs and tasks follow CLAUDE.md and its numbered rules in .claude/rules/.
+  A requirement names the clients it binds (web, iOS, Kobo, KOReader, REST API); the Android app lives in another repo.
+
+rules:
+  design:
+    - Read DESIGN.md before proposing any web UI change, and omnibus-ios/PRODUCT.md for iOS
+  tasks:
+    - Each task names the tests that prove it, at the lowest level per .claude/rules/03-unit-testing.md
+    - A change to an /api/* route or a shared/ wire type ends with `just openapi-gen`
+    - A new SQL migration follows .claude/rules/06-migrations.md

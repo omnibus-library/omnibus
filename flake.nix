@@ -13,18 +13,23 @@
     # the npm @playwright/test pin, and nothing else should be dragged along
     # for that. Bump this rev and `@playwright/test` together, never apart.
     nixpkgs-playwright.url = "github:NixOS/nixpkgs/319e4cebef10cbb636c6ea392137b52ad105336a";
+    # Pinned solely for `openspec`, the CLI the OpenSpec skills shell out to.
+    # Kept apart so bumping it never moves the Rust toolchain or node; re-run
+    # `openspec update` after a bump so the generated skills match the CLI.
+    nixpkgs-openspec.url = "github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c";
     fenix = {
       url = "github:nix-community/fenix";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-playwright, flake-utils, fenix }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-playwright, nixpkgs-openspec, flake-utils, fenix }:
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = import nixpkgs { inherit system; };
         pkgs-unstable = import nixpkgs-unstable { inherit system; };
         pkgs-playwright = import nixpkgs-playwright { inherit system; };
+        pkgs-openspec = import nixpkgs-openspec { inherit system; };
 
         # Slim core Rust toolchain.
         rustCore = fenix.packages.${system}.combine [
@@ -100,6 +105,9 @@
           # shells out via OMNIBUS_KEPUBIFY_PATH). In slim so `just test` and
           # CI always run the real-conversion round trip rather than skip it.
           pkgs.kepubify
+          # Spec-driven change planning (`openspec/`); in slim because the
+          # agent skills under .agents/skills/ call it from the editor shell.
+          pkgs-openspec.openspec
         ];
 
         # Web extras: node + pnpm + ffmpeg. Node + pnpm build the
@@ -193,6 +201,9 @@
               export PORT=$((3010 + (_ws_hash % 90) * 10))
             fi
           fi
+
+          # The openspec CLI phones home with usage stats unless told not to.
+          export OPENSPEC_TELEMETRY="''${OPENSPEC_TELEMETRY:-0}"
 
           # Source per-repo .env last so it can override any default set
           # above. Look in the worktree root (resolved via git so
