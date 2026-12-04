@@ -12,8 +12,8 @@ use axum::{
 use omnibus_db::{self as db, MetadataLookupError, PhysicalError, ScanError};
 use omnibus_shared::{
     AddPhysicalOnlyRequest, BookRef, CheckInRequest, GoogleBooksKeyStatus, ResolveMetaRequest,
-    ResolveRequest, ScanOutcome, ScanSearchRequest, ScanSearchResponse, SetGoogleBooksKey,
-    WishlistAddRequest,
+    ResolveRequest, ScanOutcome, ScanSearchPurpose, ScanSearchRequest, ScanSearchResponse,
+    SetGoogleBooksKey, WishlistAddRequest,
 };
 
 use super::{internal, AppState};
@@ -91,7 +91,8 @@ pub(super) async fn post_resolve(
 ///
 /// Searches the metadata providers by free text, for when an ISBN resolves to
 /// `unresolved`. Pass the result the reader picks to `POST /api/scan/resolve-meta`. An
-/// empty list means the providers answered and none matched.
+/// empty list means the providers answered and none matched. Set `purpose` to `request`
+/// for a book request or a wishlist pick: the answer then keeps books with no ISBN.
 #[utoipa::path(
     post,
     path = "/api/scan/search",
@@ -116,7 +117,14 @@ pub(super) async fn post_search(
         Ok(c) => c,
         Err(e) => return internal("scan_search_provider_keys", e),
     };
-    match db::search_provider_by_title(&config, req.query.trim()).await {
+    let query = req.query.trim();
+    let searched = match req.purpose {
+        ScanSearchPurpose::CheckIn => db::search_provider_by_title(&config, query).await,
+        ScanSearchPurpose::Request => {
+            db::search_provider_by_title_for_request(&config, query).await
+        }
+    };
+    match searched {
         Ok(results) => Json(ScanSearchResponse { results }).into_response(),
         Err(e) => scan_error("scan_search", e.into()),
     }

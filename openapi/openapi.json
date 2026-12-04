@@ -7649,7 +7649,7 @@
           "Physical books"
         ],
         "summary": "Search the providers by title",
-        "description": "Searches the metadata providers by free text, for when an ISBN resolves to\n`unresolved`. Pass the result the reader picks to `POST /api/scan/resolve-meta`. An\nempty list means the providers answered and none matched.",
+        "description": "Searches the metadata providers by free text, for when an ISBN resolves to\n`unresolved`. Pass the result the reader picks to `POST /api/scan/resolve-meta`. An\nempty list means the providers answered and none matched. Set `purpose` to `request`\nfor a book request or a wishlist pick: the answer then keeps books with no ISBN.",
         "operationId": "search_providers_by_title",
         "requestBody": {
           "content": {
@@ -17701,6 +17701,14 @@
         ],
         "description": "What an ISBN, or a picked title-search result, matched, and so what a client can\noffer next. `kind` says which case it is. A `close_match` is never acted on by\nitself. The reader confirms it before anything is written."
       },
+      "ScanSearchPurpose": {
+        "type": "string",
+        "description": "What a title search is for, which sets the rows it returns. `check_in` returns only\nrows with an `isbn13`, each resolved to one printing of the book, and leaves out a book\nwhose providers name no printing. `request` asks each provider once and returns its rows\nas they are, so a row has no `isbn13` when the provider names a whole work or the book\nhas none.",
+        "enum": [
+          "check_in",
+          "request"
+        ]
+      },
       "ScanSearchRequest": {
         "type": "object",
         "description": "Free text to search the metadata providers for, up to 200 characters. It is the\nfallback when an ISBN lookup comes back `unresolved`.",
@@ -17708,6 +17716,10 @@
           "query"
         ],
         "properties": {
+          "purpose": {
+            "$ref": "#/components/schemas/ScanSearchPurpose",
+            "description": "What the search is for. Left out, it is a `check_in` search."
+          },
           "query": {
             "type": "string"
           }

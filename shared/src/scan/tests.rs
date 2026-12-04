@@ -248,6 +248,7 @@ fn resolve_request_validate_rejects_an_oversized_isbn() {
 fn scan_search_request_validate_accepts_a_well_formed_query() {
     let req = ScanSearchRequest {
         query: "The Name of the Wind".into(),
+        purpose: ScanSearchPurpose::CheckIn,
     };
     assert!(req.validate().is_ok());
 }
@@ -256,6 +257,7 @@ fn scan_search_request_validate_accepts_a_well_formed_query() {
 fn scan_search_request_validate_rejects_a_blank_query() {
     let req = ScanSearchRequest {
         query: "   ".into(),
+        purpose: ScanSearchPurpose::CheckIn,
     };
     let err = req.validate().expect_err("blank query must be rejected");
     assert!(err.contains("query"), "got: {err}");
@@ -265,11 +267,27 @@ fn scan_search_request_validate_rejects_a_blank_query() {
 fn scan_search_request_validate_rejects_an_oversized_query() {
     let req = ScanSearchRequest {
         query: "x".repeat(SEARCH_QUERY_MAX_LEN + 1),
+        purpose: ScanSearchPurpose::CheckIn,
     };
     let err = req
         .validate()
         .expect_err("oversized query must be rejected");
     assert!(err.contains("query"), "got: {err}");
+}
+
+#[test]
+fn scan_search_request_decodes_without_a_purpose_as_a_check_in_search() {
+    let req: ScanSearchRequest =
+        serde_json::from_value(serde_json::json!({ "query": "dune" })).unwrap();
+    assert_eq!(req.purpose, ScanSearchPurpose::CheckIn);
+}
+
+#[test]
+fn scan_search_request_decodes_a_request_purpose() {
+    let req: ScanSearchRequest =
+        serde_json::from_value(serde_json::json!({ "query": "dune", "purpose": "request" }))
+            .unwrap();
+    assert_eq!(req.purpose, ScanSearchPurpose::Request);
 }
 
 #[test]

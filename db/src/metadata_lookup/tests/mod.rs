@@ -10,6 +10,7 @@ mod googlebooks_provider;
 mod hardcover_provider;
 mod hydrate;
 mod openlibrary_provider;
+mod request_search;
 mod title_merge;
 
 use std::time::Duration;

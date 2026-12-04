@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use omnibus_shared::{
     BookRef, CheckInRequest, ExternalBookMeta, PhysicalCopy, ResolveMetaRequest, ResolveRequest,
-    ScanOutcome, ScanSearchRequest, ScanSearchResponse, UpdateCopyNoteRequest, WishlistAddRequest,
-    WishlistRemoval, WishlistSource,
+    ScanOutcome, ScanSearchPurpose, ScanSearchRequest, ScanSearchResponse, UpdateCopyNoteRequest,
+    WishlistAddRequest, WishlistRemoval, WishlistSource,
 };
 
 use crate::client::ClientError;
@@ -253,7 +253,10 @@ impl OmnibusMcp {
         &self,
         Parameters(p): Parameters<SearchMetadataParams>,
     ) -> Result<Json<ScanSearchResponse>, ErrorData> {
-        let req = ScanSearchRequest { query: p.query };
+        let req = ScanSearchRequest {
+            query: p.query,
+            purpose: ScanSearchPurpose::CheckIn,
+        };
         Ok(Json(
             self.client
                 .write_json(Method::POST, "/api/scan/search", Some(&req))

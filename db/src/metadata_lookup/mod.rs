@@ -1,11 +1,13 @@
-//! Server-side book-metadata resolution against the external providers. Three
-//! shapes for three questions: the **ladder** ([`search_provider_by_isbn`])
+//! Server-side book-metadata resolution against the external providers. Four
+//! shapes for four questions: the **ladder** ([`search_provider_by_isbn`])
 //! walks providers in order and returns the first good answer, right for a
 //! scanned barcode; the **title search** ([`search_provider_by_title`]) asks
 //! every provider at once, ranks the merged pile and resolves one edition per
-//! row it returns, right for a reader typing a title; the **fan-out**
-//! ([`search_all_providers`]) keeps answers attributed and un-collapsed, right
-//! for the editor's edition picker.
+//! row it returns, right for a reader typing a title; the **request search**
+//! ([`search_provider_by_title_for_request`]) ranks the same pile but resolves
+//! nothing, so a book with no ISBN stays in it, right for a request or wishlist
+//! pick; the **fan-out** ([`search_all_providers`]) keeps answers attributed and
+//! un-collapsed, right for the editor's edition picker.
 
 mod config;
 pub(crate) mod cover;
@@ -32,7 +34,7 @@ pub use throttle::ThrottleTracker;
 
 use omnibus_shared::isbn::{normalize_isbn, IsbnError};
 use omnibus_shared::metadata_lookup::{
-    ExternalBookMeta, MetadataProvider, ProviderEdition, ProviderSearchStatus,
+    ExternalBookMeta, MetadataProvider, ProviderEdition, ProviderSearchSource, ProviderSearchStatus,
 };
 
 /// Max rows a title search returns, and the page size asked of each provider upstream.
@@ -97,10 +99,7 @@ pub async fn search_provider_by_title(
     }))
     .await;
 
-    let terminal = providers::ladder(config)
-        .into_iter()
-        .find(|rung| rung.terminal)
-        .map(|rung| rung.provider);
+    let terminal = terminal_provider(config);
     let mut metas = Vec::new();
     let mut terminal_error = None;
     for (source, outcome) in resolved {
@@ -126,11 +125,53 @@ pub async fn search_provider_by_title(
     if !metas.is_empty() {
         return Ok(metas);
     }
-    // Empty: an error only when the last-resort catalog (the ladder's terminal
-    // provider) failed or is cooling down, so no other provider's outage, and
-    // Hardcover's never, turns a miss into one.
-    let search_error = searched
-        .sources
+    empty_answer(terminal, searched.sources, terminal_error)
+}
+
+/// Search the providers by title text for a book request or a wishlist pick. Asks
+/// every configured provider once and returns the top [`SEARCH_LIMIT`] ranked rows as
+/// they came. Nothing is resolved to a printing, so a row may have no ISBN. An Open
+/// Library work's `isbn` list spans every printing, so its ISBN is dropped.
+pub async fn search_provider_by_title_for_request(
+    config: &MetadataLookupConfig,
+    query: &str,
+) -> Result<Vec<ExternalBookMeta>, MetadataLookupError> {
+    let searched = search_all_providers(config, &SearchQuery::from_text(query), None).await;
+    let metas: Vec<ExternalBookMeta> = relevance::rank_merged(searched.editions)
+        .into_iter()
+        .take(SEARCH_LIMIT)
+        .map(|row| {
+            let is_work = row.provider_ref.starts_with("/works/");
+            let mut meta = ExternalBookMeta::from(row);
+            if is_work {
+                meta.isbn13 = None;
+            }
+            meta
+        })
+        .collect();
+    if metas.is_empty() {
+        return empty_answer(terminal_provider(config), searched.sources, None);
+    }
+    Ok(metas)
+}
+
+/// The ladder's last-resort catalog: the one provider whose failure makes a miss an error.
+fn terminal_provider(config: &MetadataLookupConfig) -> Option<MetadataProvider> {
+    providers::ladder(config)
+        .into_iter()
+        .find(|rung| rung.terminal)
+        .map(|rung| rung.provider)
+}
+
+/// What an empty title search answers: an error only when the terminal catalog failed
+/// (`resolve_error`, or its row in `sources`) or is cooling down, so no other provider's
+/// outage, and Hardcover's never, turns a miss into one.
+fn empty_answer(
+    terminal: Option<MetadataProvider>,
+    sources: Vec<ProviderSearchSource>,
+    resolve_error: Option<anyhow::Error>,
+) -> Result<Vec<ExternalBookMeta>, MetadataLookupError> {
+    let search_error = sources
         .into_iter()
         .filter(|row| Some(row.provider) == terminal)
         .find_map(|row| match row.status {
@@ -141,7 +182,7 @@ pub async fn search_provider_by_title(
             )),
             _ => None,
         });
-    match terminal_error.or(search_error) {
+    match resolve_error.or(search_error) {
         Some(e) => Err(MetadataLookupError::Provider(e)),
         None => Ok(Vec::new()),
     }

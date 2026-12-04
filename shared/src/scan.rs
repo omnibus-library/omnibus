@@ -108,12 +108,29 @@ pub const NOTE_MAX_LEN: usize = 4096;
 /// real book title while still bounding the provider request.
 pub const SEARCH_QUERY_MAX_LEN: usize = 200;
 
+/// What a title search is for, which sets the rows it returns. `check_in` returns only
+/// rows with an `isbn13`, each resolved to one printing of the book, and leaves out a book
+/// whose providers name no printing. `request` asks each provider once and returns its rows
+/// as they are, so a row has no `isbn13` when the provider names a whole work or the book
+/// has none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ScanSearchPurpose {
+    #[default]
+    CheckIn,
+    Request,
+}
+
 /// Free text to search the metadata providers for, up to 200 characters. It is the
 /// fallback when an ISBN lookup comes back `unresolved`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct ScanSearchRequest {
     pub query: String,
+    /// What the search is for. Left out, it is a `check_in` search.
+    #[serde(default)]
+    pub purpose: ScanSearchPurpose,
 }
 
 impl ScanSearchRequest {
