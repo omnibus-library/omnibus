@@ -437,6 +437,78 @@ async fn api_sync_point_declares_and_conflicts_map_to_409() {
     assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
 }
 
+/// The resume state the audio side reads for `uuid`.
+async fn resume_state(app: &axum::Router, uuid: &str, token: &str) -> CrossFormatResumeState {
+    let res = app
+        .clone()
+        .oneshot(get_with_bearer(
+            &format!("/api/books/{uuid}/cross-format-resume?target=audio"),
+            token,
+        ))
+        .await
+        .unwrap();
+    body_json(res).await.state
+}
+
+#[tokio::test]
+async fn api_sync_point_relinks_a_single_file_book_whose_audio_changed() {
+    let (app, _state, pool) = fixture().await;
+    let user = auth_test_support::create_user(&pool, "alice").await;
+    let token = auth_test_support::bearer_token(&pool, user.id).await;
+    let (book_id, uuid) = seed_book_with_uuid(&pool, "/lib", "Dual").await;
+    let audio = attach_audio(&pool, book_id).await;
+    db::cross_format::upsert_link(&pool, user.id, &uuid, CrossFormatLinkMode::Sequence, None)
+        .await
+        .unwrap();
+    db::progress::upsert_progress(
+        &pool,
+        user.id,
+        &ProgressUpdate {
+            book_uuid: uuid.clone(),
+            format: ProgressFormat::Epub,
+            epub_cfi: None,
+            audio_position_seconds: None,
+            progress_percent: Some(40),
+            kobo_location: None,
+            book_file_id: None,
+            client_updated_at: Some(1_000),
+        },
+    )
+    .await
+    .unwrap();
+    // The file is replaced on disk, so the link reads as stale.
+    sqlx::query("UPDATE book_files SET mtime_epoch = 4242 WHERE id = ?")
+        .bind(audio)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        resume_state(&app, &uuid, &token).await,
+        CrossFormatResumeState::LinkStale
+    );
+
+    let body = serde_json::json!({
+        "book_uuid": "ignored",
+        "format": "audio",
+        "audio_seconds": 300.0,
+    });
+    let res = app
+        .clone()
+        .oneshot(post_json_with_bearer(
+            &format!("/api/books/{uuid}/sync-point"),
+            &token,
+            &body,
+        ))
+        .await
+        .unwrap();
+
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    assert_ne!(
+        resume_state(&app, &uuid, &token).await,
+        CrossFormatResumeState::LinkStale
+    );
+}
+
 #[tokio::test]
 async fn api_cross_format_follow_flips_and_conflicts_without_a_link() {
     let (app, _state, pool) = fixture().await;

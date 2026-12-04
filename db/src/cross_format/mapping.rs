@@ -73,6 +73,14 @@ pub(super) fn snapshot_json(files: &[AudioFile]) -> String {
     serde_json::to_string(&entries).unwrap_or_else(|_| "[]".to_string())
 }
 
+/// The scan keys a snapshot recorded, in ordinal order; empty for one this
+/// module didn't write.
+pub(super) fn snapshot_scan_keys(snapshot: &str) -> Vec<String> {
+    serde_json::from_str::<Vec<SnapshotEntry>>(snapshot)
+        .map(|entries| entries.into_iter().map(|e| e.scan_key).collect())
+        .unwrap_or_default()
+}
+
 /// Whether the book's current audio file set no longer matches what the
 /// user confirmed — a replaced, added, or removed file pauses mapping.
 pub async fn link_is_stale(
