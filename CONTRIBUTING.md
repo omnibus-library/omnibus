@@ -104,8 +104,10 @@ Approval** and never bumps them. Bump each by hand, all parts in one PR:
 - **nixpkgs-unstable:** the rev in `flake.nix`. fenix follows it, so a bump
   moves the Rust toolchain, and it also carries node, pnpm and the cargo
   tools, so set `packageManager` in both pnpm projects to its pnpm.
-- **OpenSpec:** the `nixpkgs-openspec` rev in `flake.nix`, then run
-  `openspec update` and commit the regenerated `.agents/skills/`.
+- **OpenSpec:** the `nixpkgs-openspec` rev in `flake.nix`. Pick a nixpkgs rev
+  whose `nix eval --raw github:NixOS/nixpkgs/<rev>#openspec.version` is the
+  version you want, then run `openspec update` inside `nix develop` and commit
+  the regenerated `.agents/skills/`.
 
 A major Swift package update waits there too: raise its requirement in Xcode's
 package settings along with the pin in `Package.resolved`.

@@ -74,6 +74,7 @@
     {
       "description": "nixpkgs-openspec carries the openspec CLI; after a bump, regenerate .agents/skills/ with `openspec update`.",
       "matchDepNames": ["nixpkgs-openspec"],
+      "groupName": "openspec",
       "dependencyDashboardApproval": true,
       "automerge": false
     },

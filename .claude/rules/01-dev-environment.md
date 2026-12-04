@@ -9,7 +9,7 @@ nix develop                 # also works; spawns a bash subshell
 
 ## Shells
 
-The flake exposes four purpose-built shells so daily cargo work doesn't pay for the node toolchain (node, pnpm), Playwright or audit tooling — the slim shell's `openspec` brings only its own node runtime. Pick the smallest one that has what you need:
+The flake exposes four purpose-built shells so daily cargo work doesn't pay for the node toolchain (node, pnpm), Playwright or audit tooling — the slim shell's `openspec` comes from its own nixpkgs input and carries its own node runtime (not on PATH). Pick the smallest one that has what you need:
 
 | Shell | Headline tools | When to use |
 |---|---|---|
