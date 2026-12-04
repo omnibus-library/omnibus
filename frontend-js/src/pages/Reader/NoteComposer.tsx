@@ -26,14 +26,13 @@ export function NoteComposer({
           className="rd-note-input"
           data-testid="reader-note-input"
           aria-label="Note"
-          placeholder="Add a note… (markdown ok)"
+          placeholder="Add a note…"
           // biome-ignore lint/a11y/noAutofocus: the composer exists to take the note
           autoFocus
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
         <div className="rd-note-actions">
-          <span className="rd-note-hint">markdown ok</span>
           <div className="rd-note-buttons">
             <Button variant="ghost" size="sm" onClick={onClose}>
               Cancel

@@ -150,6 +150,12 @@ export const NoteOpensTheComposerAndSavesTheNote: Story = {
 
     const composer = await canvas.findByTestId("reader-note-composer");
     await expect(composer).toHaveTextContent(`“${PASSAGE}”`);
+    // A note is shown as plain text everywhere, so the composer promises nothing richer.
+    await expect(canvas.getByTestId("reader-note-input")).toHaveAttribute(
+      "placeholder",
+      "Add a note…",
+    );
+    await expect(composer).not.toHaveTextContent(/markdown/i);
     await expect(r.annotationWrites[0]).toMatchObject({
       body: { color: "amber" },
     });

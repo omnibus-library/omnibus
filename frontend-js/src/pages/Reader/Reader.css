@@ -729,13 +729,8 @@
 .rd-note-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   margin-top: 12px;
-}
-.rd-note-hint {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--ink-3);
 }
 .rd-note-buttons {
   display: flex;
