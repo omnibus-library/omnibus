@@ -165,10 +165,7 @@ struct KeptLineRow: View {
             }
 
             if let note = highlight.note?.nilIfBlank {
-                Text(note)
-                    .font(.ui(15))
-                    .foregroundStyle(palette.ink1Color)
-                    .fixedSize(horizontal: false, vertical: true)
+                JournalBody(md: note, face: .interface)
                     .padding(.top, 8)
             }
 

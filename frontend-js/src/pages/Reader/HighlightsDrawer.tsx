@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Highlight, HighlightColor } from "../../api";
 import { classes } from "../../classes";
 import { Loading } from "../../components/Loading/Loading";
+import { RenderedMarkdown } from "../BookDetail/RenderedMarkdown";
 import {
   type AnnotationBridge,
   HIGHLIGHT_COLORS,
@@ -35,7 +36,7 @@ export function HighlightRow({
   onEditNote,
   onJump,
 }: RowProps) {
-  const { anchor, color, note, text } = highlight;
+  const { anchor, color, note, noteHtml, text } = highlight;
   return (
     <div
       className="rd-hl-row"
@@ -51,7 +52,11 @@ export function HighlightRow({
       >
         {`“${text ?? "(highlighted passage)"}”`}
       </button>
-      {note !== null && <div className="rd-hl-note">{note}</div>}
+      {note !== null && (
+        <div className="rd-hl-note">
+          <RenderedMarkdown html={noteHtml} md={note} />
+        </div>
+      )}
       <div className="rd-hl-swatches" data-testid="reader-highlight-swatches">
         {HIGHLIGHT_COLORS.map((swatch) => (
           <button

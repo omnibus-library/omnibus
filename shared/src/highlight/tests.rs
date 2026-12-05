@@ -92,6 +92,7 @@ fn highlight_serializes_an_anchorless_row_with_an_explicit_null_cfi() {
         epub_cfi_range: None,
         color: HighlightColor::Rose,
         note: None,
+        note_html: None,
         text: Some("quote".into()),
         client_id: Some("kobo-uuid".into()),
         created_at: 5,

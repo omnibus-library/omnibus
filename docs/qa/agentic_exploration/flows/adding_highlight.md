@@ -81,3 +81,6 @@ highlights changed.
   `fail` unless the result is plainly wrong.
 - Another agent's highlights on the same book are invisible to you by design.
   Seeing none from anyone else is correct.
+- A note is shown as rendered Markdown in the drawer and on the detail page, so
+  typed `*`, `#` or `||` disappear and a spoiler is blurred; **Edit note** shows
+  the raw text you typed. Check the typed text there, not in the rendered note.

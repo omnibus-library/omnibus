@@ -65,8 +65,11 @@ pub struct Highlight {
     #[serde(default)]
     pub epub_cfi_range: Option<String>,
     pub color: HighlightColor,
-    /// The note on the highlight. Null when it has none.
+    /// The note on the highlight, as Markdown. Null when it has none.
     pub note: Option<String>,
+    /// `note` rendered to HTML, with unsafe markup removed. Null when the highlight has no note.
+    #[serde(default)]
+    pub note_html: Option<String>,
     /// The highlighted text. Null for a few highlights made by old versions of Omnibus.
     #[serde(default)]
     pub text: Option<String>,

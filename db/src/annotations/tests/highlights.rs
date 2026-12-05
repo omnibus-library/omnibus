@@ -1,7 +1,8 @@
 //! The web-path highlight CRUD: create round trip and `BookNotFound`,
 //! listing isolated by user and book with its hard cap and covering-index
-//! plan, color and note updates, delete, the `NotFound` variants for
-//! another user's row, and the DB-failure path.
+//! plan, color and note updates, a note's markdown rendered and sanitised,
+//! delete, the `NotFound` variants for another user's row, and the
+//! DB-failure path.
 
 use super::super::*;
 use super::{seed, seed_user};
@@ -28,6 +29,7 @@ async fn create_highlight_round_trips_fields() {
     assert_eq!(h.color, HighlightColor::Blue);
     assert_eq!(h.text.as_deref(), Some("the quoted passage"));
     assert!(h.note.is_none());
+    assert!(h.note_html.is_none());
     assert!(h.created_at > 0);
 }
 
@@ -190,6 +192,39 @@ async fn update_highlight_note_sets_and_clears() {
         .await
         .unwrap();
     assert!(list[0].note.is_none());
+}
+
+#[tokio::test]
+async fn list_highlights_renders_note_markdown_to_sanitised_html() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid) = seed(&pool, "/lib", "Book A").await;
+    let h = create_highlight(
+        &pool,
+        user,
+        &CreateHighlight {
+            client_id: None,
+            book_uuid: uuid.clone(),
+            epub_cfi_range: "epubcfi(/6/4)".into(),
+            color: HighlightColor::Green,
+            text: None,
+        },
+    )
+    .await
+    .unwrap();
+    let note = "**bold** <script>alert(1)</script>";
+
+    update_highlight_note(&pool, user, h.id, Some(note))
+        .await
+        .unwrap();
+    let list = list_highlights(&pool, user, &uuid, AnnotationOrder::Chronological)
+        .await
+        .unwrap();
+
+    assert_eq!(list[0].note.as_deref(), Some(note));
+    let html = list[0].note_html.as_deref().unwrap();
+    assert!(html.contains("<strong>bold</strong>"), "{html}");
+    assert!(!html.contains("<script"), "{html}");
 }
 
 #[tokio::test]

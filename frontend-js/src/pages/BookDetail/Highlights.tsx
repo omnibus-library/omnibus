@@ -18,6 +18,7 @@ import { formatLongDate } from "../../format";
 import { EmptyNote } from "./EmptyNote";
 import { highlightLocator, readerDeepLink } from "./highlightAnchors";
 import { alignmentQuery, highlightsQuery, useWish } from "./queries";
+import { RenderedMarkdown } from "./RenderedMarkdown";
 import type { Chapter } from "./readout";
 import "./HighlightsJournal.css";
 
@@ -66,7 +67,7 @@ function HighlightCard({
   onSaveImage,
   onDelete,
 }: CardProps) {
-  const { anchor, color, note, text } = highlight;
+  const { anchor, color, note, noteHtml, text } = highlight;
   const locator = anchor && highlightLocator(anchor, chapters);
   const date = formatLongDate(highlight.createdAt);
   const author = book.authors[0];
@@ -96,9 +97,9 @@ function HighlightCard({
         >
           <blockquote>{text ?? "(highlighted passage)"}</blockquote>
           {note && (
-            <p className="bp-quote-note" data-testid="highlight-note">
-              {note}
-            </p>
+            <div className="bp-quote-note" data-testid="highlight-note">
+              <RenderedMarkdown html={noteHtml} md={note} />
+            </div>
           )}
           <p className="bp-quote-meta" data-testid="highlight-meta">
             {locator ? `${locator} · ${date}` : date}
