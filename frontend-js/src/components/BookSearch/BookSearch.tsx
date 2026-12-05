@@ -166,11 +166,11 @@ function Section({
         <ul className="bsearch-results">
           {hits.map((hit, i) => (
             <Result
-              // A record may have no ISBN, and the list is only ever replaced whole.
+              // A record carries no provider handle, so its cover or title tells a swapped list's rows apart.
               key={
                 hit.kind === "library"
                   ? hit.book.uuid
-                  : `${hit.meta.source}-${i}`
+                  : `${hit.meta.source}-${hit.meta.cover_url ?? hit.meta.title}-${i}`
               }
               hit={hit}
               offer={offer(hit)}
