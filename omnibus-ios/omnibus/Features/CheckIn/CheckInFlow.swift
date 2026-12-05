@@ -204,9 +204,9 @@ enum CheckInFlow {
     static func linkISBN(for outcome: ScanOutcome, typed: String) -> String? {
         switch outcome {
         case let .notInLibrary(online):
-            return online.isbn13.nilIfBlank
+            return online.isbn13?.nilIfBlank
         case let .closeMatch(_, scanned):
-            return scanned.isbn13.nilIfBlank
+            return scanned.isbn13?.nilIfBlank
         case .unresolved:
             return typed.nilIfBlank
         case .alreadyOwned, .onWishlist, .inLibraryUnowned:

@@ -166,11 +166,11 @@ function Section({
         <ul className="bsearch-results">
           {hits.map((hit, i) => (
             <Result
-              // Providers can return one ISBN twice, and the list is only ever replaced whole.
+              // A record carries no provider handle, so its cover or title tells a swapped list's rows apart.
               key={
                 hit.kind === "library"
                   ? hit.book.uuid
-                  : `${hit.meta.source}-${hit.meta.isbn13}-${i}`
+                  : `${hit.meta.source}-${hit.meta.cover_url ?? hit.meta.title}-${i}`
               }
               hit={hit}
               offer={offer(hit)}
@@ -209,7 +209,7 @@ function useBookSearch(text: string) {
   });
   const online = useQuery({
     queryKey: ["wishlist-search", "online", query],
-    queryFn: () => searchProviders(query),
+    queryFn: () => searchProviders(query, "request"),
     enabled: searching && !isIsbn,
   });
   if (!searching) return null;

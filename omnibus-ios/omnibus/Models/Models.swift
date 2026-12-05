@@ -2291,7 +2291,9 @@ struct ScanBook: Codable, Hashable, Sendable {
 }
 
 struct ExternalBookMeta: Codable, Hashable, Sendable {
-    var isbn13: String
+    /// Absent for a whole work or a book with no ISBN; a check-in search never
+    /// returns a record without one.
+    var isbn13: String?
     var title: String
     var authors: [String]
     var year: String?
@@ -2322,6 +2324,14 @@ struct ExternalBookMeta: Codable, Hashable, Sendable {
 /// resolves to `unresolved`.
 struct ScanSearchRequest: Codable, Sendable {
     var query: String
+    /// Left out, the server answers a check-in search: ISBN-bearing rows only.
+    var purpose: ScanSearchPurpose? = nil
+}
+
+/// What a title search is for. `request` also returns books with no ISBN; the
+/// check-in search leaves the field out, which the server reads as `check_in`.
+enum ScanSearchPurpose: String, Codable, Sendable {
+    case request
 }
 
 /// The search answer: provider candidates, each complete enough to feed

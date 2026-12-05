@@ -375,9 +375,9 @@ async fn store_pages(
 }
 
 /// Canonicalize `meta.isbn13` (untrusted wire input) to a 13-digit ISBN, or
-/// `None` if it doesn't validate — better to store no identifier than a bad one.
+/// `None` if it is absent or doesn't validate — better to store no identifier than a bad one.
 fn canonical_isbn(meta: &ExternalBookMeta) -> Option<String> {
-    normalize_isbn(&meta.isbn13).ok()
+    normalize_isbn(meta.isbn13.as_deref()?).ok()
 }
 
 /// Exact-identifier rung: the book carrying this ISBN in `book_identifiers`, or

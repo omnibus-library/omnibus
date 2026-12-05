@@ -17,7 +17,7 @@ fn start_from(kind: RequestKind, title: &str) -> StartRequestFromMeta {
     StartRequestFromMeta {
         kind,
         meta: ExternalBookMeta {
-            isbn13: "9781635575637".into(),
+            isbn13: Some("9781635575637".into()),
             title: title.into(),
             authors: vec!["Susanna Clarke".into()],
             year: None,

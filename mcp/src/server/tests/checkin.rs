@@ -53,7 +53,7 @@ struct WriteStub {
 
 fn provider_meta(source: MetadataProvider) -> ExternalBookMeta {
     ExternalBookMeta {
-        isbn13: "9780306406157".into(),
+        isbn13: Some("9780306406157".into()),
         title: "Voyage of the Beagle".into(),
         authors: vec!["Charles Darwin".into()],
         year: None,

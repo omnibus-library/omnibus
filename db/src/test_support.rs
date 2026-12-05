@@ -1088,7 +1088,7 @@ pub async fn count_rows(pool: &SqlitePool, sql: &str) -> i64 {
 /// A provider's record of `title` by Susanna Clarke, with no cover to fetch.
 pub fn external_meta(title: &str) -> omnibus_shared::ExternalBookMeta {
     omnibus_shared::ExternalBookMeta {
-        isbn13: "9781635575637".into(),
+        isbn13: Some("9781635575637".into()),
         title: title.into(),
         authors: vec!["Susanna Clarke".into()],
         year: Some("2020".into()),

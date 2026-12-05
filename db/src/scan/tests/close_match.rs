@@ -50,7 +50,7 @@ async fn resolve_close_match_via_online_then_norm() {
             // one older clients already decode.
             assert!(others.is_empty());
             assert_eq!(scanned.source, MetadataProvider::OpenLibrary);
-            assert_eq!(scanned.isbn13, ISBN);
+            assert_eq!(scanned.isbn13.as_deref(), Some(ISBN));
         }
         other => panic!("expected CloseMatch, got {other:?}"),
     }
