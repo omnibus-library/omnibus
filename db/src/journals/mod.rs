@@ -260,13 +260,10 @@ pub(crate) async fn cleanup_orphaned_images(pool: &SqlitePool, candidates: HashS
     }
 }
 
-/// Narrow `candidates` to the names no journal entry, no review (text or
-/// notes) and no highlight note still embeds — all share the one image store —
-/// counting a review a merge not yet undone holds only in its snapshot, since
-/// undo restores it.
-/// Matched on the full embed path so a bare-name substring can't false-positive.
-/// Returns the raw `sqlx::Error` for each caller to handle: [`cleanup_orphaned_images`]
-/// swallows and logs, `deletion::purge::orphaned_images` propagates.
+/// Narrow `candidates` to the names no journal entry, review (text or notes) or
+/// highlight note still embeds — all share the one image store — counting a review
+/// a merge not yet undone holds only in its snapshot, since undo restores it.
+/// Returns the raw `sqlx::Error` for each caller to handle.
 pub(crate) async fn unreferenced_image_names(
     pool: &SqlitePool,
     candidates: impl IntoIterator<Item = String>,
@@ -290,6 +287,7 @@ pub(crate) async fn unreferenced_image_names(
     Ok(candidates
         .into_iter()
         .filter(|name| {
+            // The full embed path, so a bare-name substring can't false-positive.
             let embed = format!("{}{name}", markdown::IMAGE_URL_PREFIX);
             !bodies.iter().any(|body| body.contains(&embed))
         })
