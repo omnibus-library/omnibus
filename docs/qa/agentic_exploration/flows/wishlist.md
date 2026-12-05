@@ -34,8 +34,9 @@ fail.
    candidates you were shown.
 4. Pick the right one, or say none of them match if none do.
 5. When offered what to do with it, choose to add it to your wishlist.
-6. Confirm it lands there — on your wishlist shelf in the rail, and on the
-   book's own page, whose header reads ON YOUR WISHLIST. Then revisit the same
+6. Confirm it lands there — on your Wishlists page (web: the avatar menu →
+   **Wishlists**; iOS: the You tab → **Wishlists**), and on the book's own
+   page, whose header reads ON YOUR WISHLIST. Then revisit the same
    book **from a different page**: on the web, picking the candidate again
    opens a check-in confirm that says the book is on your wishlist (the
    candidate list carries no marker); on iOS the confirmation screen says ON
@@ -50,10 +51,10 @@ fail.
 titles and authors, in order. `wishlist.add` with the chosen title and author;
 the ISBN is not shown at add time and appears only on the entry's own page
 afterwards, so add it to a later `wishlist.add.verify`. Put the book's uuid in
-`target` — read it from the shelf tile or the entry page's address, since the
-confirmation card shows none — because that is what the audit looks for on
-your wishlist shelf; without it the entry is journalled but not checked.
-`wishlist.remove` with the same.
+`target` — read it from the entry page's address, since the confirmation card
+shows none — because that is what the audit looks for on your Wishlists page;
+without it the entry is journalled but not checked. `wishlist.remove` with the
+same.
 
 ## Pass
 
@@ -69,9 +70,10 @@ your wishlist shelf; without it the entry is journalled but not checked.
 - A book already in the library is offered as a wishlist candidate rather than
   being recognised as owned.
 - The entry lands with the wrong metadata, or with none.
-- **Your own** wishlist shelf shows another user's entries. **High severity**
-  — wishlists are per-user. Every reader's wishlist *shelf* is listed for
-  everyone, marked Public; that is by design and not this criterion.
+- **Your own** wishlist shows another user's entries. **High severity** —
+  wishlists are per-user. The Wishlists page also offers another reader's list
+  and everyone's merged, one pick away; that is by design and not this
+  criterion.
 - Removing an entry removes a different one.
 
 ## Sharp edges
@@ -92,11 +94,8 @@ your wishlist shelf; without it the entry is journalled but not checked.
   before it has anything to save. **The iOS agent must not attempt this while
   offline.**
 
-## Three things this document did not say
+## Two things this document did not say
 
-- **The wishlist shelf does not exist on the rail until your first add**, and
-  the rail's chip and count stay stale after an add until a full reload
-  (#2523). Confirm the entry from its own book page, not from the chip.
 - **Removing an entry navigates away** to the library home.
 - **"Add a copy you own"** is the entry page's most prominent action and
   the natural next step for this flow's own framing. It opens the check-in

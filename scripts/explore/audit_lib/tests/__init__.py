@@ -18,7 +18,7 @@ from importlib import import_module
 
 # One module per topic; `load_tests` gathers them so both entry points above
 # still run the whole suite.
-TOPICS = ("test_vocabulary", "test_fold", "test_compare", "test_replay", "test_inputs")
+TOPICS = ("test_vocabulary", "test_fold", "test_compare", "test_replay", "test_inputs", "test_state")
 
 
 def load_tests(loader: unittest.TestLoader, tests: unittest.TestSuite, pattern: str | None) -> unittest.TestSuite:

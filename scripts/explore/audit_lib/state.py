@@ -94,7 +94,7 @@ class ActorState:
         return self._memo("bookmarks", uuid, lambda: self.client.get_json(f"/api/bookmarks/book/{uuid}", []) or [])
 
     def shelves(self) -> list[dict[str, Any]]:
-        """Shelves owned by this actor, wishlist included."""
+        """Shelves owned by this actor."""
         rows = self._memo("shelves", "", lambda: self.client.get_json("/api/shelves", []) or [])
         return [s for s in rows if self.client.user_id is None or s.get("owner_user_id") == self.client.user_id]
 
@@ -128,11 +128,13 @@ class ActorState:
         return [str(detail.get("name")) for detail, _ in self.kobo_synced() if detail.get("kind") == "smart"]
 
     def wishlist(self) -> list[str]:
-        """Book uuids on this actor's wishlist shelf."""
-        for shelf in self.shelves():
-            if shelf.get("kind") == "wishlist":
-                return self.shelf_members(int(shelf["id"]))
-        return []
+        """Book uuids on this actor's wishlist, newest first."""
+
+        def fetch() -> list[str]:
+            rows = self.client.get_json("/api/wishlists", []) or []
+            return [str(uuid) for row in rows if (uuid := _row_uuid(row.get("book") or {}))]
+
+        return self._memo("wishlist", "", fetch)
 
     def library(self) -> list[str]:
         """Every book uuid in the library — shared, not per-user."""

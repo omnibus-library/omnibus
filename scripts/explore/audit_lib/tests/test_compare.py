@@ -164,44 +164,6 @@ class ClaimsTests(unittest.TestCase):
         self.assertEqual([(f.kind, f.target) for f in found], [(compare.UNEXPECTED, other)])
 
 
-
-class WishlistRenameTests(unittest.TestCase):
-    """#2519: a display-name change renames the wishlist, which read as an unexplained shelf."""
-
-    @staticmethod
-    def _baseline(*shelves: str) -> dict:
-        return {"library": [], "actors": {"agent-4": {"books": {}, "shelves": list(shelves)}}}
-
-    def test_a_display_name_change_claims_the_wishlist_it_renames(self) -> None:
-        # r-20260908-02 agent-4 and agent-3, and the older `new_display_name` shape.
-        for params in (
-            {"field": "display_name", "old": "(empty, fell back to username explorer-4)", "new": "Rowan Beckett"},
-            {"old_display_name": None, "new_display_name": "  Rowan Beckett "},
-        ):
-            _, unver, _, claims = expectations.expectations_for("agent-4", [entry("profile.update", params=params)])
-            self.assertEqual(len(unver), 1, params)
-            state = FakeState(shelves=[{"name": "Rowan Beckett's Wishlist", "kind": "wishlist"}])
-            baseline = self._baseline("explorer-4's Wishlist")
-            self.assertEqual(compare.unexpected("agent-4", state, baseline, claims), [], params)
-
-    def test_a_wishlist_named_for_nobody_the_journal_renamed_is_still_reported(self) -> None:
-        entries = [
-            entry("profile.update", seq=1, params={"new": "Rowan Beckett"}),
-            entry("avatar.replace", seq=2, params={"source_filename": "cover.jpg"}),
-        ]
-        _, _, _, claims = expectations.expectations_for("agent-4", entries)
-        self.assertFalse(claims.shelf_any)
-        state = FakeState(shelves=[{"name": "Marguerite Ashby's Wishlist", "kind": "wishlist"}])
-        found = compare.unexpected("agent-4", state, self._baseline("explorer-4's Wishlist"), claims)
-        self.assertEqual([f.observed for f in found], ['shelf "Marguerite Ashby\'s Wishlist"'])
-
-    def test_a_wishlist_an_earlier_run_renamed_is_not_unexpected(self) -> None:
-        # The baseline is captured before this run, so an earlier rename is in it.
-        state = FakeState(shelves=[{"name": "Rosalind Fenwick's Wishlist", "kind": "wishlist"}])
-        baseline = self._baseline("Rosalind Fenwick's Wishlist")
-        self.assertEqual(compare.unexpected("agent-4", state, baseline, claims_of()), [])
-
-
 class KoboLibraryCompareTests(unittest.TestCase):
     def _expect(self, books: Any) -> expectations.Expectation:
         return expectations.Expectation("agent-4", 3, "kobo_library", "Kobo library", None, "x", frozenset(books))
