@@ -284,6 +284,8 @@ test.describe("shelves index", () => {
       ownShelf,
     }) => {
       const { id } = readerAccount;
+      // The owner chips only show once two readers hold a shelf each.
+      await ownShelf("E2E Owner Filter");
       await ownShelf("E2E Owner Filter", { visibility: "public" }, "reader");
 
       await test.step("pick the reader", async () => {

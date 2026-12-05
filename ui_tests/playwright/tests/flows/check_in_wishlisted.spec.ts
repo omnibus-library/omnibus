@@ -77,18 +77,18 @@ test.describe("wishlist check-in", () => {
       ]);
     });
 
-    await test.step("check the book is off the wishlist", async () => {
-      await wishlistsPage.goto();
-      await expect(wishlistsPage.heading).toBeVisible();
-      await expect(wishlistsPage.row(wish.title)).toHaveCount(0);
-    });
-
     await test.step("check the book page follows the check-in", async () => {
       await overlay.close();
       await expect(bookDetailPage.addCopyLink).toHaveCount(0);
       await bookDetailPage.openTab("Files & Details");
       await expect(bookDetailPage.physicalCopy.cards).toHaveCount(1);
       await expect(bookDetailPage.physicalCopy.cards).toContainText("by you");
+    });
+
+    await test.step("check the book is off the wishlist", async () => {
+      await wishlistsPage.goto();
+      await expect(wishlistsPage.heading).toBeVisible();
+      await expect(wishlistsPage.row(wish.title)).toHaveCount(0);
     });
   });
 
