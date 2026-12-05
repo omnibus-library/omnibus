@@ -5,7 +5,7 @@
 
 use omnibus_shared::metadata_lookup::MetadataProvider;
 use serde_json::json;
-use wiremock::matchers::{method, path, path_regex, query_param};
+use wiremock::matchers::{method, path, path_regex};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::super::*;
@@ -14,7 +14,8 @@ use super::hardcover_provider::{
 };
 use super::{
     all_keyed_config_for, config_for, gb_search_hit, keyed_config_for, mount_gb_search,
-    mount_ol_search, with_check_digit, GB_PATH, ISBN13, OL_SEARCH_PATH, QUERY,
+    mount_gb_title, mount_ol_search, mount_ol_title, requests_to, with_check_digit, GB_PATH,
+    ISBN13, OL_SEARCH_PATH, QUERY,
 };
 
 const HUNGER_GAMES: &str = "The Hunger Games";
@@ -22,24 +23,6 @@ const HUNGER_GAMES: &str = "The Hunger Games";
 /// A distinct, valid ISBN-13 for row `i` of a fixture family (`group` 0-9).
 fn isbn(group: u32, i: u32) -> String {
     with_check_digit(&format!("97800{group}{i:06}"))
-}
-
-async fn mount_ol_title(server: &MockServer, docs: Vec<serde_json::Value>) {
-    Mock::given(method("GET"))
-        .and(path(OL_SEARCH_PATH))
-        .and(query_param("title", HUNGER_GAMES))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "docs": docs })))
-        .mount(server)
-        .await;
-}
-
-async fn mount_gb_title(server: &MockServer, items: Vec<serde_json::Value>) {
-    Mock::given(method("GET"))
-        .and(path(GB_PATH))
-        .and(query_param("q", HUNGER_GAMES))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "items": items })))
-        .mount(server)
-        .await;
 }
 
 /// An Open Library work, and the editions.json answer that gives it one ISBN.
@@ -80,18 +63,6 @@ fn gb_row(i: u32, title: &str, author: Option<&str>) -> serde_json::Value {
     json!({ "id": format!("gb{i}"), "volumeInfo": info })
 }
 
-async fn requests_to(server: &MockServer, needle: &str) -> usize {
-    server
-        .received_requests()
-        .await
-        .unwrap()
-        .iter()
-        .filter(|r| {
-            r.url.path().contains(needle) || String::from_utf8_lossy(&r.body).contains(needle)
-        })
-        .count()
-}
-
 #[tokio::test]
 async fn search_by_title_ranks_the_most_read_exact_match_first_across_providers() {
     let server = MockServer::start().await;
@@ -105,10 +76,10 @@ async fn search_by_title_ranks_the_most_read_exact_match_first_across_providers(
         477,
     )
     .await;
-    mount_ol_title(&server, vec![egan, trilogy, collins]).await;
+    mount_ol_title(&server, HUNGER_GAMES, vec![egan, trilogy, collins]).await;
     let mut gb_rows = vec![gb_row(0, HUNGER_GAMES, None)];
     gb_rows.extend((1..=6).map(|i| gb_row(i, HUNGER_GAMES, Some(&format!("Author {i}")))));
-    mount_gb_title(&server, gb_rows).await;
+    mount_gb_title(&server, HUNGER_GAMES, gb_rows).await;
     let mut lit_kit = hc_search_document();
     lit_kit["title"] = json!(HUNGER_GAMES);
     lit_kit["author_names"] = json!(["LitKit"]);
@@ -153,9 +124,10 @@ async fn search_by_title_resolves_editions_only_for_the_rows_it_returns() {
     for work in 4..=10 {
         docs.push(ol_work(&server, work, "The Hunger Games Companion", "Fan", 5).await);
     }
-    mount_ol_title(&server, docs).await;
+    mount_ol_title(&server, HUNGER_GAMES, docs).await;
     mount_gb_title(
         &server,
+        HUNGER_GAMES,
         (0..10)
             .map(|i| gb_row(i, HUNGER_GAMES, Some("Gb Author")))
             .collect(),
@@ -246,9 +218,10 @@ async fn search_by_title_reports_a_provider_error_when_the_terminal_provider_is_
 #[tokio::test]
 async fn search_by_title_makes_no_edition_request_for_a_google_row_without_an_isbn() {
     let server = MockServer::start().await;
-    mount_ol_title(&server, Vec::new()).await;
+    mount_ol_title(&server, HUNGER_GAMES, Vec::new()).await;
     mount_gb_title(
         &server,
+        HUNGER_GAMES,
         vec![json!({ "id": "gbOther", "volumeInfo": {
             "title": HUNGER_GAMES,
             "authors": ["Suzanne Collins"],
@@ -282,7 +255,7 @@ async fn search_by_title_offers_google_rows_ranked_past_the_cap_when_the_capped_
         .respond_with(ResponseTemplate::new(500))
         .mount(&server)
         .await;
-    mount_ol_title(&server, docs).await;
+    mount_ol_title(&server, HUNGER_GAMES, docs).await;
     let hits: Vec<_> = (0..10)
         .map(|i| {
             let mut doc = hc_search_document();
@@ -299,6 +272,7 @@ async fn search_by_title_offers_google_rows_ranked_past_the_cap_when_the_capped_
         .await;
     mount_gb_title(
         &server,
+        HUNGER_GAMES,
         (0..10)
             .map(|i| gb_row(i, "The Hunger Games Companion", Some("Gb Author")))
             .collect(),

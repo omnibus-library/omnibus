@@ -438,6 +438,39 @@ async fn mount_gb_search(server: &MockServer, body: serde_json::Value) {
         .await;
 }
 
+/// Mount Open Library's search to answer `docs` for a search of `title`.
+async fn mount_ol_title(server: &MockServer, title: &str, docs: Vec<serde_json::Value>) {
+    Mock::given(method("GET"))
+        .and(path(OL_SEARCH_PATH))
+        .and(query_param("title", title))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "docs": docs })))
+        .mount(server)
+        .await;
+}
+
+/// Mount Google Books' search to answer `items` for a search of `title`.
+async fn mount_gb_title(server: &MockServer, title: &str, items: Vec<serde_json::Value>) {
+    Mock::given(method("GET"))
+        .and(path(GB_PATH))
+        .and(query_param("q", title))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "items": items })))
+        .mount(server)
+        .await;
+}
+
+/// How many requests the server saw whose path or body contains `needle`.
+async fn requests_to(server: &MockServer, needle: &str) -> usize {
+    server
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .filter(|r| {
+            r.url.path().contains(needle) || String::from_utf8_lossy(&r.body).contains(needle)
+        })
+        .count()
+}
+
 #[tokio::test]
 async fn search_by_title_maps_open_library_docs_and_skips_isbnless_ones() {
     let server = MockServer::start().await;

@@ -3,7 +3,7 @@
 
 use omnibus_shared::metadata_lookup::MetadataProvider;
 use serde_json::json;
-use wiremock::matchers::{method, path, query_param};
+use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::super::*;
@@ -11,29 +11,12 @@ use super::hardcover_provider::{
     hc_book, hc_search_document, mount_hc_books, mount_hc_search, ID_QUERY_MARKER,
 };
 use super::{
-    all_keyed_config_for, config_for, gb_search_hit, mount_gb_search, mount_ol_editions,
-    mount_ol_search, ol_work_hit, GB_PATH, ISBN13, OL_SEARCH_PATH, QUERY,
+    all_keyed_config_for, config_for, gb_search_hit, mount_gb_search, mount_gb_title,
+    mount_ol_editions, mount_ol_search, mount_ol_title, ol_work_hit, requests_to, GB_PATH, ISBN13,
+    QUERY,
 };
 
 const FLOWERS: &str = "Flowers of Esthelm";
-
-async fn mount_ol_flowers(server: &MockServer, docs: serde_json::Value) {
-    Mock::given(method("GET"))
-        .and(path(OL_SEARCH_PATH))
-        .and(query_param("title", FLOWERS))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "docs": docs })))
-        .mount(server)
-        .await;
-}
-
-async fn mount_gb_flowers(server: &MockServer, items: serde_json::Value) {
-    Mock::given(method("GET"))
-        .and(path(GB_PATH))
-        .and(query_param("q", FLOWERS))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "items": items })))
-        .mount(server)
-        .await;
-}
 
 /// A Google Books volume of `FLOWERS` whose only identifier is not an ISBN.
 fn gb_flowers_without_isbn(id: &str, publisher: &str) -> serde_json::Value {
@@ -71,17 +54,18 @@ async fn search_for_request_makes_one_call_per_configured_provider() {
 #[tokio::test]
 async fn search_for_request_lists_an_open_library_work_whose_only_identifier_is_an_asin() {
     let server = MockServer::start().await;
-    mount_ol_flowers(
+    mount_ol_title(
         &server,
-        json!([{
+        FLOWERS,
+        vec![json!({
             "key": "/works/OL99W",
             "title": FLOWERS,
             "author_name": ["pirateaba"],
             "isbn": ["B0DN7M3P6X"],
-        }]),
+        })],
     )
     .await;
-    mount_gb_flowers(&server, json!([])).await;
+    mount_gb_title(&server, FLOWERS, Vec::new()).await;
 
     let results = search_provider_by_title_for_request(&config_for(&server), FLOWERS)
         .await
@@ -92,13 +76,7 @@ async fn search_for_request_lists_an_open_library_work_whose_only_identifier_is_
     assert_eq!(results[0].authors, vec!["pirateaba".to_string()]);
     assert_eq!(results[0].isbn13, None);
     assert_eq!(results[0].source, MetadataProvider::OpenLibrary);
-    let asked_for_editions = server
-        .received_requests()
-        .await
-        .unwrap()
-        .iter()
-        .any(|r| r.url.path().contains("editions.json"));
-    assert!(!asked_for_editions);
+    assert_eq!(requests_to(&server, "editions.json").await, 0);
 }
 
 #[tokio::test]
@@ -136,13 +114,14 @@ async fn search_for_request_keeps_a_google_editions_isbn() {
 #[tokio::test]
 async fn search_for_request_keeps_two_rows_without_an_isbn_apart() {
     let server = MockServer::start().await;
-    mount_ol_flowers(&server, json!([])).await;
-    mount_gb_flowers(
+    mount_ol_title(&server, FLOWERS, Vec::new()).await;
+    mount_gb_title(
         &server,
-        json!([
+        FLOWERS,
+        vec![
             gb_flowers_without_isbn("gb-a", "First Press"),
             gb_flowers_without_isbn("gb-b", "Second Press"),
-        ]),
+        ],
     )
     .await;
 
