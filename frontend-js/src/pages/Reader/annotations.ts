@@ -124,10 +124,36 @@ export function useHighlights(uuid: BookUuid, bridge: AnnotationBridge) {
     } catch {
       return;
     }
+    // The old note's html must not show under the new note while the server renders it.
     mapHeld((list) =>
-      list.map((h) => (h.id === highlight.id ? { ...h, note } : h)),
+      list.map((h) =>
+        h.id === highlight.id ? { ...h, note, noteHtml: null } : h,
+      ),
     );
     setTarget(null);
+    await adoptRendering(highlight.id);
+  }
+
+  /** Takes the server's rendering of a saved note onto its held row, unless the note was changed again meanwhile; a failed read leaves the note shown as written. */
+  async function adoptRendering(id: number) {
+    let saved: Highlight[];
+    try {
+      saved = await client.fetchQuery({
+        ...highlightsQuery(uuid),
+        staleTime: 0,
+      });
+    } catch {
+      return;
+    }
+    const fetched = saved.find((h) => h.id === id);
+    if (fetched === undefined) return;
+    mapHeld((list) =>
+      list.map((h) =>
+        h.id === id && h.note === fetched.note
+          ? { ...h, noteHtml: fetched.noteHtml }
+          : h,
+      ),
+    );
   }
 
   /** Recolors a passage once the server has it, so a refused change leaves the row and the painted color as they were. */
