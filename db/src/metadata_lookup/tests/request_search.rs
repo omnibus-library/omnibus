@@ -13,7 +13,7 @@ use super::hardcover_provider::{
 use super::{
     all_keyed_config_for, config_for, gb_search_hit, mount_gb_search, mount_gb_title,
     mount_ol_editions, mount_ol_search, mount_ol_title, ol_work_hit, requests_to, GB_PATH, ISBN13,
-    QUERY,
+    OL_SEARCH_PATH, QUERY,
 };
 
 const FLOWERS: &str = "Flowers of Esthelm";
@@ -48,7 +48,11 @@ async fn search_for_request_makes_one_call_per_configured_provider() {
         .unwrap();
 
     assert!(!results.is_empty());
-    assert_eq!(server.received_requests().await.unwrap().len(), 3);
+    assert_eq!(requests_to(&server, OL_SEARCH_PATH).await, 1);
+    assert_eq!(requests_to(&server, GB_PATH).await, 1);
+    assert_eq!(requests_to(&server, "query_type").await, 1);
+    assert_eq!(requests_to(&server, "editions.json").await, 0);
+    assert_eq!(requests_to(&server, ID_QUERY_MARKER).await, 0);
 }
 
 #[tokio::test]
