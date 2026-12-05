@@ -2328,9 +2328,9 @@ struct ScanSearchRequest: Codable, Sendable {
     var purpose: ScanSearchPurpose? = nil
 }
 
-/// What a title search is for. `request` also returns books with no ISBN.
+/// What a title search is for. `request` also returns books with no ISBN; the
+/// check-in search leaves the field out, which the server reads as `check_in`.
 enum ScanSearchPurpose: String, Codable, Sendable {
-    case checkIn = "check_in"
     case request
 }
 
