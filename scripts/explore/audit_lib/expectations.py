@@ -27,8 +27,7 @@ once a later `ok` `<action>.verify` on the same subject confirms it.
 state slots it addressed — judged or not. `unexpected` findings subtract
 these: a write the audit declined to judge usually still landed, and
 re-reporting it as "state nothing journalled" would contradict the very
-journal line that names it. A display-name change claims the wishlist shelf
-the server renames with it.
+journal line that names it.
 """
 
 from __future__ import annotations
@@ -78,10 +77,6 @@ COLOUR_SYNONYMS = {
 
 # The surface whose journal may name a book by title instead of uuid.
 TITLE_KEYED_SURFACE = "ios"
-
-# Appended to the owner's display name for their wishlist shelf's name, as
-# `WISHLIST_NAME_SUFFIX` in db/src/shelves/provision.rs spells it.
-WISHLIST_NAME_SUFFIX = "'s Wishlist"
 
 # Trailing qualifiers that report a write stuck — not an attempt, not a look.
 CONFIRMING = frozenset({"verify", "verified", "verification", "check", "checked", "recheck"})
@@ -867,13 +862,6 @@ def _claim(claims: Claims, entry: Entry, cls: vocabulary.Classification) -> None
         family = UNKNOWN_NOUN_FAMILY.get(noun)
         if family and uuid is not UNPARSED:
             claims.slots.add((family, uuid))
-
-    if cls.kind == vocabulary.OUT_OF_SCOPE and noun == "profile":
-        # Account configuration, but a display-name change renames the
-        # reader's wishlist shelf with it (db::auth::set_display_name).
-        name = _first_parsable((_get(entry.params, "new_display_name", "display_name", "new"),), parse_text)
-        if name is not UNPARSED:
-            claims.shelf_names.add(f"{str(name).strip()}{WISHLIST_NAME_SUFFIX}")
 
 
 def _subject(entry: Entry) -> str | None:

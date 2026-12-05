@@ -35,8 +35,8 @@ four places:
 - **The shelf's own page**, reached from the rail's **All shelves →** link and
   then the shelf's card, which has **Add books** too.
 
-A **Smart** shelf and the wishlist are never a target of any of these, and
-neither is a shelf you may not change. There is still no add-to-shelf control
+A **Smart** shelf is never a target of any of these, and neither is a shelf
+you may not change. There is still no add-to-shelf control
 on a grid tile or in the command palette, and **Edit shelf** edits no
 membership — name, visibility, rules and the Kobo opt-in only. **Do not spend
 the flow hunting for a control on those surfaces.**
@@ -54,8 +54,8 @@ shelf there, so here is exactly where it lives:
   shelf with the back button.
 - **Add** books with the `+` in that shelf screen's navigation bar, or with the
   **Add books** button an empty hand-picked shelf offers in its place. Your
-  own shelves are listed first on the grid, after your wishlist — a new one
-  appears near the top, not at the end.
+  own shelves are listed first on the grid — a new one appears near the top,
+  not at the end.
 - **Remove** a book by **long-pressing its tile** on the shelf screen and
   choosing **Remove from shelf**. There is no visible remove button; the
   context menu is the whole control, and it appears only on hand-picked
@@ -135,9 +135,7 @@ control as missing when you are on iOS.
     Smart shelf the rule. Save, and confirm the change on
     the rail or card and after a reload. On the web the form also carries a
     **Sync to my devices** Off/On toggle: read it and **leave it Off** — only a
-    Kobo agent's Kobo flows turn it on. The wishlist shelf has no Edit pencil
-    on the landing, and on its own page Edit shelf and ⋯ are greyed out,
-    which is how it declines the opt-in; confirm that once. Journal `shelf.edit` with before and after. The audit verifies a shelf by name, so a rename must carry both:
+    Kobo agent's Kobo flows turn it on. Journal `shelf.edit` with before and after. The audit verifies a shelf by name, so a rename must carry both:
     `old_name` for the name it had and `name` for the name it has now — the
     audit then stops looking for the old one and looks for the new one. A
     visibility or rule edit carries the unchanged `name`; the audit does not
@@ -155,8 +153,7 @@ control as missing when you are on iOS.
     was on it is **still in the library** — a shelf delete removes the shelf,
     never a book. Journal `shelf.delete` with the name; the audit pops the
     matching `shelf.create` and expects nothing. Never delete a shelf you did
-    not create this flow, and never the wishlist (its ⋯ is greyed out on the
-    web, and its card has no menu on iOS).
+    not create this flow.
 
 ## Journal
 
@@ -209,9 +206,6 @@ those, the create, the edit, and the delete are what the audit reconciles.
   The two surfaces genuinely differ here; neither is the other one broken.
 - A **Smart** shelf fills by rule, so being unable to add a book to it by hand
   is correct on every surface.
-- Your display name is denormalised into the wishlist shelf's name. It has been
-  observed updating in the same render as a profile save, so a *stale* name
-  there is worth journalling as a real observation rather than shrugging off.
 
 ## The Create button's label
 

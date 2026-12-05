@@ -320,7 +320,7 @@ test.describe("shelves on the library page", () => {
         await expect(editor.rulePreviewCount).toContainText("2 of");
       });
 
-      // The modal always states the device sync toggle's value for a non-system shelf.
+      // The modal always states the device sync toggle's value.
       await test.step("save it", async () => {
         await expectMutation(
           shelves.update(shelf.id, {

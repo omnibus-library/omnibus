@@ -67,14 +67,11 @@ test.describe("physical collection", () => {
         await expectMutation(physical.wishlistAdd(), () => wishlist.add());
       });
 
-      // The row turns into the tracking card, and the Overview's shelf chips
-      // hold the viewer's Wishlist off the same wishlist read.
+      // The row turns into the tracking card.
       await test.step("check the book shows as wished for", async () => {
         await expect(wishlist.coverBadge).toBeVisible();
         await expect(wishlist.card).toBeVisible();
         await expect(wishlist.findCopyLink).toBeVisible();
-        await bookDetailPage.openTab("Overview");
-        await expect(wishlist.shelfTile).toBeVisible();
       });
     });
 
@@ -91,9 +88,6 @@ test.describe("physical collection", () => {
         await bookDetailPage.goto(uuid);
         await bookDetailPage.openTab(FILES_TAB);
         await expect(wishlist.card).toBeVisible();
-        await bookDetailPage.openTab("Overview");
-        await expect(wishlist.shelfTile).toBeVisible();
-        await bookDetailPage.openTab(FILES_TAB);
       });
 
       await test.step("remove it from the wishlist", async () => {
@@ -105,9 +99,6 @@ test.describe("physical collection", () => {
 
       await test.step("check the book offers the wishlist again", async () => {
         await expect(wishlist.addButton).toBeVisible();
-        await bookDetailPage.openTab("Overview");
-        // Other shelves (a smart shelf matching the book) may stay.
-        await expect(wishlist.shelfTile).toHaveCount(0);
       });
     });
 

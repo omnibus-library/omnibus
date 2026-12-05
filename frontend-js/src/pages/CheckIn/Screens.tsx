@@ -522,8 +522,8 @@ export function SuccessScreen({
       )}
       {bookUuid === null && (
         <p className="check-in-why">
-          Wishlisted books have no files — they'll appear on your wishlist shelf
-          until someone adds a copy.
+          Wishlisted books have no files — they'll stay on your wishlist until
+          someone adds a copy.
         </p>
       )}
       <div className="settings-actions">

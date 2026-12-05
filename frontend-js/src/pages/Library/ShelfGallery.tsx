@@ -14,7 +14,6 @@ import {
   CaretRightGlyph,
   ChevronRightGlyph,
   CogGlyph,
-  HeartGlyph,
   PlusGlyph,
 } from "../../components/Glyphs/Glyphs";
 import { Skeleton } from "../../components/Loading/Loading";
@@ -56,8 +55,7 @@ function Peek({ covers, glyph }: { covers: BookUuid[]; glyph?: ReactNode }) {
 }
 
 function badgeFor(kind: Shelf["kind"]): ReactNode {
-  if (kind === "smart") return <CogGlyph />;
-  return kind === "wishlist" ? <HeartGlyph /> : null;
+  return kind === "smart" ? <CogGlyph /> : null;
 }
 
 function ShelfEntry({

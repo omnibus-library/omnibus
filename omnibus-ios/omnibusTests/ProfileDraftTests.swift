@@ -3,8 +3,7 @@
 //
 //  The normalization matters twice over: blank means *clear the display name*
 //  (reverting every byline to the username), and an unchanged value must not
-//  fire a write at all — a no-op POST still renames the wishlist shelf
-//  server-side.
+//  fire a write at all — a no-op POST still costs a round trip and a refresh.
 
 import Foundation
 import Testing
@@ -37,8 +36,8 @@ import Testing
     }
 
     @Test func treatsAWhitespaceOnlyEditOfAnAbsentNameAsUnchanged() {
-        // Blank over already-absent sends nothing: the write would be a no-op
-        // that still re-derives the wishlist shelf name server-side.
+        // Blank over already-absent sends nothing: the write would change
+        // nothing.
         let draft = ProfileDraft(original: nil, edited: "   ")
         #expect(draft.normalizedName == nil)
         #expect(!draft.nameChanged)

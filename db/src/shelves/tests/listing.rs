@@ -9,12 +9,8 @@ use omnibus_shared::{
 
 use super::super::*;
 use super::{make_user, manual_req, smart_req, tag_rule};
-use crate::physical::add_wishlist_entry;
 use crate::pool::init_db;
-use crate::test_support::{
-    seed_discovery_fixture, seed_minimal_books, uuid_by_title, wishlist_shelf_id,
-};
-use omnibus_shared::physical::WishlistSource;
+use crate::test_support::{seed_discovery_fixture, seed_minimal_books, uuid_by_title};
 
 #[tokio::test]
 async fn list_visible_scopes_by_owner_public_and_admin() {
@@ -299,7 +295,7 @@ async fn list_visible_shelves_caps_manual_cover_uuids_at_four_cover_bearing_memb
 }
 
 #[tokio::test]
-async fn list_visible_shelves_returns_smart_and_wishlist_cover_uuids() {
+async fn list_visible_shelves_returns_smart_cover_uuids() {
     let (pool, _covers) = seed_discovery_fixture().await;
     let owner = make_user(&pool, "owner", false).await;
     // Every fixture book except Saga Two gets a cover; the smart mosaic must
@@ -318,34 +314,14 @@ async fn list_visible_shelves_returns_smart_and_wishlist_cover_uuids() {
     .unwrap();
 
     let saga1 = uuid_by_title(&pool, "Saga: Book One").await;
-    let standalone = uuid_by_title(&pool, "Standalone").await;
-    let wishlist = wishlist_shelf_id(&pool, owner).await;
-    add_wishlist_entry(&pool, owner, &saga1, WishlistSource::Detail)
-        .await
-        .unwrap();
-    add_wishlist_entry(&pool, owner, &standalone, WishlistSource::Detail)
-        .await
-        .unwrap();
 
     let shelves = list_visible_shelves(&pool, owner, false).await.unwrap();
-    let covers_for = |id: i64| {
-        shelves
-            .iter()
-            .find(|s| s.id == id)
-            .unwrap()
-            .cover_uuids
-            .clone()
-    };
+    let summary = shelves.iter().find(|s| s.id == fiction.id).unwrap();
 
     assert_eq!(
-        covers_for(fiction.id),
-        vec![saga1.clone()],
+        summary.cover_uuids,
+        vec![saga1],
         "only the cover-bearing fiction match feeds the smart mosaic"
-    );
-    assert_eq!(
-        covers_for(wishlist),
-        vec![standalone, saga1],
-        "wishlist mosaic is newest-entry first, matching fetch_wishlist order"
     );
 }
 

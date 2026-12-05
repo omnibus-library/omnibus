@@ -39,31 +39,8 @@ describe("railShelves", () => {
     expect(railShelves(all, ME).map((s) => s.id)).toEqual([1]);
   });
 
-  it("drops another readers wishlist even when stocked", () => {
-    const all = [
-      aShelf({
-        owner: { id: THEM, name: "x", hasAvatar: false },
-        kind: "wishlist",
-        visibility: "public",
-      }),
-    ];
-
-    expect(railShelves(all, ME)).toEqual([]);
-  });
-
-  it.each(["manual", "smart", "wishlist"] as const)(
-    "drops an empty %s shelf",
-    (kind) => {
-      expect(railShelves([aShelf({ kind, bookCount: 0 })], ME)).toEqual([]);
-    },
-  );
-
-  it("keeps a stocked wishlist", () => {
-    expect(
-      railShelves([aShelf({ id: 9, kind: "wishlist", bookCount: 1 })], ME).map(
-        (s) => s.id,
-      ),
-    ).toEqual([9]);
+  it.each(["manual", "smart"] as const)("drops an empty %s shelf", (kind) => {
+    expect(railShelves([aShelf({ kind, bookCount: 0 })], ME)).toEqual([]);
   });
 
   it("keeps the servers order and every qualifying shelf", () => {
@@ -76,18 +53,16 @@ describe("railShelves", () => {
 describe("selectionOffRail", () => {
   const theirs = { id: THEM, name: "x", hasAvatar: false };
   const all = [
-    aShelf({ id: 1, kind: "wishlist", bookCount: 0 }),
+    aShelf({ id: 1, bookCount: 0 }),
     aShelf({ id: 2, owner: theirs, visibility: "private" }),
-    aShelf({ id: 3, owner: theirs, kind: "wishlist", visibility: "public" }),
     aShelf({ id: 4, bookCount: 2 }),
     aShelf({ id: 5, owner: theirs, visibility: "public" }),
   ];
   const picked = (id: number) => ({ kind: "shelf", id }) as const;
 
   it.each([
-    ["the readers emptied wishlist", 1],
+    ["the readers emptied shelf", 1],
     ["another readers private shelf", 2],
-    ["another readers wishlist", 3],
     ["a shelf the list no longer holds", 99],
   ])("holds for %s", (_case, id) => {
     expect(selectionOffRail(picked(id), all, ME)).toBe(true);
@@ -140,7 +115,6 @@ describe("addTargets", () => {
     aShelf({ id: 1 }),
     aShelf({ id: 2, owner: { id: THEM, name: "x", hasAvatar: false } }),
     aShelf({ id: 3, kind: "smart" }),
-    aShelf({ id: 4, kind: "wishlist" }),
   ];
 
   it("keeps the readers own hand-picked shelves in list order", () => {
@@ -149,7 +123,7 @@ describe("addTargets", () => {
     ).toEqual([1]);
   });
 
-  it("opens every hand-picked shelf to an admin, still never smart or wishlist", () => {
+  it("opens every hand-picked shelf to an admin, still never smart", () => {
     expect(addTargets(all, { id: ME, isAdmin: true }).map((s) => s.id)).toEqual(
       [1, 2],
     );

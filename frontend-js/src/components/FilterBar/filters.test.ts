@@ -146,7 +146,7 @@ describe("facetValue", () => {
 });
 
 describe("shelfLabel", () => {
-  it("names another reader's shelf with its owner but not a wishlist or your own", () => {
+  it("names another reader's shelf with its owner but not your own", () => {
     expect(shelfLabel(aShelf(), viewer)).toBe("Winter reads");
     expect(
       shelfLabel(
@@ -154,30 +154,17 @@ describe("shelfLabel", () => {
         viewer,
       ),
     ).toBe("Winter reads · bo");
-    expect(
-      shelfLabel(
-        aShelf({
-          kind: "wishlist",
-          owner: { id: userId(2), name: "bo", hasAvatar: false },
-        }),
-        viewer,
-      ),
-    ).toBe("Winter reads");
   });
 });
 
 describe("shelfOptions", () => {
-  it("offers hand-picked and wishlist shelves by id, never a smart one", () => {
+  it("offers hand-picked shelves by id, never a smart one", () => {
     const options = shelfOptions(
-      [
-        aShelf(),
-        aShelf({ id: 5, kind: "smart" }),
-        aShelf({ id: 6, kind: "wishlist" }),
-      ],
+      [aShelf(), aShelf({ id: 5, kind: "smart" })],
       viewer,
     );
 
-    expect(options.map((o) => o.value)).toEqual(["3", "6"]);
+    expect(options.map((o) => o.value)).toEqual(["3"]);
   });
 });
 

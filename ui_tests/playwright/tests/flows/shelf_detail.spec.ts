@@ -1,6 +1,4 @@
-import { scan } from "../contracts/scan";
 import { shelves } from "../contracts/shelves";
-import { type BookRef, buildExternalBook, notInLibrary } from "../data/scan";
 import { smartShelfBy } from "../data/shelves";
 import { FIXTURE_BOOKS } from "../fixtures/epubs";
 import { expect, test } from "../fixtures/pageFixtures";
@@ -56,53 +54,6 @@ test.describe("shelf page", () => {
 
     await test.step("check the book page shows", async () => {
       await bookDetailPage.assertDisplayedFor(alpha);
-    });
-  });
-
-  test("update the count after a check-in adds to this shelf", async ({
-    readerShelfPage,
-    readerWishlist,
-    createdBookUuids,
-    readerExpectMutation,
-  }) => {
-    // The reader's own wishlist: no other spec writes it while this one runs.
-    const overlay = readerShelfPage.checkInOverlay;
-    const book = buildExternalBook();
-    let before = 0;
-
-    await test.step("open the wishlist shelf", async () => {
-      await readerShelfPage.goto(readerWishlist.id);
-      await expect(readerShelfPage.count).toHaveText(/^\d+$/);
-      before = Number(await readerShelfPage.count.innerText());
-    });
-
-    await test.step("look up a book only the providers know", async () => {
-      await overlay.stubIsbnLookup(notInLibrary(book));
-      await readerShelfPage.topNav.openCheckIn();
-      await readerExpectMutation(scan.resolve(book.isbn13), () =>
-        overlay.lookUpIsbn(book.isbn13),
-      );
-      await expect(overlay.chooseScreen).toBeVisible();
-    });
-
-    await test.step("add it to the wishlist", async () => {
-      const { response } = await readerExpectMutation(
-        scan.wishlist("manual"),
-        () => overlay.addToWishlist(),
-      );
-      const added: BookRef = await response.json();
-      createdBookUuids.add(added.book_uuid);
-      await expect(overlay.successScreen).toContainText("On your wishlist");
-    });
-
-    await test.step("close the overlay", async () => {
-      await overlay.close();
-      await overlay.assertDismissed();
-    });
-
-    await test.step("check the shelf counts and lists the new book", async () => {
-      await expect(readerShelfPage.bookGrid).toContainText(book.title);
-      await expect(readerShelfPage.count).toHaveText(String(before + 1));
     });
   });
 
@@ -473,36 +424,8 @@ test.describe("shelf page", () => {
     });
   });
 
-  // The admin may change every shelf but a Wishlist; the other locks are a reader's view.
+  // The admin may change every shelf; the lock is a reader's view.
   test.describe("access", () => {
-    test("grey out every change on a Wishlist and say why", async ({
-      shelfPage,
-      adminWishlist,
-    }) => {
-      await test.step("open the admin's own Wishlist", async () => {
-        await shelfPage.goto(adminWishlist.id);
-      });
-
-      await test.step("check every change is greyed with a reason", async () => {
-        await expect(shelfPage.editButton).toBeDisabled();
-        await expect(shelfPage.moreButton).toBeDisabled();
-        await expect(shelfPage.addBooksButton).toHaveCount(0);
-        await expect(shelfPage.lockNote).toContainText(
-          "Your wishlist can’t be edited here.",
-        );
-        await expect(shelfPage.editButton).toHaveAttribute(
-          "aria-describedby",
-          "shd-lock-reason",
-        );
-      });
-
-      // A greyed control is inert, not merely styled.
-      await test.step("press Edit shelf anyway", async () => {
-        await shelfPage.openEditShelfAnyway();
-        await expect(shelfPage.editShelfModal.root).toHaveCount(0);
-      });
-    });
-
     test("grey out another reader's shelf and name its owner", async ({
       readerShelfPage,
       ownShelf,
@@ -520,6 +443,10 @@ test.describe("shelf page", () => {
         await expect(readerShelfPage.addBooksButton).toBeDisabled();
         await expect(readerShelfPage.editButton).toBeDisabled();
         await expect(readerShelfPage.moreButton).toBeDisabled();
+        await expect(readerShelfPage.editButton).toHaveAttribute(
+          "aria-describedby",
+          "shd-lock-reason",
+        );
       });
 
       await test.step("check the note names the owner", async () => {
@@ -533,6 +460,12 @@ test.describe("shelf page", () => {
       await test.step("press Add books anyway", async () => {
         await readerShelfPage.openAddBooksAnyway();
         await expect(readerShelfPage.addBooksModal.root).toHaveCount(0);
+      });
+
+      // A greyed control is inert, not merely styled.
+      await test.step("press Edit shelf anyway", async () => {
+        await readerShelfPage.openEditShelfAnyway();
+        await expect(readerShelfPage.editShelfModal.root).toHaveCount(0);
       });
     });
 

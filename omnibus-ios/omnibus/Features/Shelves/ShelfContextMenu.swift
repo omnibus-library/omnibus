@@ -17,15 +17,13 @@ enum ShelfMenuGlyph {
 /// Pure, so the rules are testable without a screen.
 enum ShelfActions {
     /// Whether the viewer may rename, re-rule or delete a shelf. Mirrors
-    /// `db::shelves::can_edit` (owner or admin) plus the system-shelf lock the
-    /// write path applies: offering an item the server would refuse only turns
-    /// a long-press into a 403. `nil` withholds rather than guesses, as
-    /// attribution does — the viewer's own shelves stay uneditable for as
-    /// long as the identity takes to confirm, never someone else's editable.
-    nonisolated static func canEdit(
-        viewerId: Int64?, isAdmin: Bool, ownerUserId: Int64, kind: ShelfKind
-    ) -> Bool {
-        guard let viewerId, !kind.isSystem else { return false }
+    /// `db::shelves::can_edit` (owner or admin): offering an item the server
+    /// would refuse only turns a long-press into a 403. `nil` withholds rather
+    /// than guesses, as attribution does — the viewer's own shelves stay
+    /// uneditable for as long as the identity takes to confirm, never someone
+    /// else's editable.
+    nonisolated static func canEdit(viewerId: Int64?, isAdmin: Bool, ownerUserId: Int64) -> Bool {
+        guard let viewerId else { return false }
         return viewerId == ownerUserId || isAdmin
     }
 
@@ -70,8 +68,7 @@ private struct ShelfContextMenuModifier: ViewModifier {
         ShelfActions.canEdit(
             viewerId: app.user?.id,
             isAdmin: app.user?.isAdmin == true,
-            ownerUserId: shelf.ownerUserId,
-            kind: shelf.kind
+            ownerUserId: shelf.ownerUserId
         )
     }
 

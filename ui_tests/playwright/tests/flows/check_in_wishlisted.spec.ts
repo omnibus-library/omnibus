@@ -1,13 +1,6 @@
 import { scan } from "../contracts/scan";
 import type { PhysicalCopy } from "../data/physical";
-import {
-  type BookRef,
-  buildExternalBook,
-  filedBook,
-  inLibraryUnowned,
-  notInLibrary,
-} from "../data/scan";
-import type { Shelf } from "../data/shelves";
+import { buildExternalBook, filedBook, inLibraryUnowned } from "../data/scan";
 import { FIXTURE_BOOKS } from "../fixtures/epubs";
 import { expect, test } from "../fixtures/readerFixtures";
 import { fixturesDir, seedLibrary } from "../utils/seed";
@@ -42,7 +35,7 @@ test.describe("wishlist check-in", () => {
     bookDetailPage,
     wishFor,
     physicalRequests,
-    readerShelvesRequests,
+    wishlistsPage,
     expectMutation,
   }) => {
     const wish = await wishFor(buildExternalBook());
@@ -84,20 +77,18 @@ test.describe("wishlist check-in", () => {
       ]);
     });
 
-    await test.step("check the wishlist is empty", async () => {
-      const response = await readerShelvesRequests.getShelves();
-      await expect(response).toBeOK();
-      const shelves: Shelf[] = await response.json();
-      const wishlist = shelves.find((shelf) => shelf.id === wish.shelf.id);
-      expect(wishlist?.book_count).toBe(0);
-    });
-
     await test.step("check the book page follows the check-in", async () => {
       await overlay.close();
       await expect(bookDetailPage.addCopyLink).toHaveCount(0);
       await bookDetailPage.openTab("Files & Details");
       await expect(bookDetailPage.physicalCopy.cards).toHaveCount(1);
       await expect(bookDetailPage.physicalCopy.cards).toContainText("by you");
+    });
+
+    await test.step("check the book is off the wishlist", async () => {
+      await wishlistsPage.goto();
+      await expect(wishlistsPage.heading).toBeVisible();
+      await expect(wishlistsPage.row(wish.title)).toHaveCount(0);
     });
   });
 
@@ -134,48 +125,6 @@ test.describe("wishlist check-in", () => {
     await test.step("check the second copy lands on the page", async () => {
       await bookDetailPage.openTab("Files & Details");
       await expect(bookDetailPage.physicalCopy.cards).toHaveCount(2);
-    });
-  });
-
-  test("add a book to the wishlist while its shelf is selected", async ({
-    libraryPage,
-    wishFor,
-    createdBookUuids,
-    expectMutation,
-  }) => {
-    const wish = await wishFor(buildExternalBook());
-    const added = buildExternalBook();
-    const overlay = libraryPage.checkInOverlay;
-
-    await test.step("select the wishlist shelf", async () => {
-      await libraryPage.goto();
-      await libraryPage.selectShelf(wish.shelf);
-      await expect(
-        libraryPage.galleryShelfTile(wish.shelf.id),
-      ).toHaveAccessibleName(/\b1 book\b/);
-    });
-
-    await test.step("add a book to the wishlist from check-in", async () => {
-      // The providers would answer this lookup; the wishlist write is real.
-      await overlay.stubIsbnLookup(notInLibrary(added));
-      await libraryPage.topNav.openCheckIn();
-      await expectMutation(scan.resolve(added.isbn13), () =>
-        overlay.lookUpIsbn(added.isbn13),
-      );
-      const { response } = await expectMutation(scan.wishlist("manual"), () =>
-        overlay.addToWishlist(),
-      );
-      const created: BookRef = await response.json();
-      createdBookUuids.add(created.book_uuid);
-      await expect(overlay.successScreen).toContainText(added.title);
-      await overlay.close();
-    });
-
-    await test.step("check the selected shelf follows the add", async () => {
-      await expect(
-        libraryPage.galleryShelfTile(wish.shelf.id),
-      ).toHaveAccessibleName(/\b2 books\b/);
-      await expect(libraryPage.bookTile(added.title)).toBeVisible();
     });
   });
 });

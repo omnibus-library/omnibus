@@ -1,4 +1,3 @@
-import type { ShelfRef } from "./shelves";
 import { uniqueDigits, uniqueSuffix } from "./unique";
 
 /** A book as a metadata provider describes it (`ExternalBookMeta`). */
@@ -19,8 +18,8 @@ export type ExternalBookMeta = {
   source: "open_library";
 };
 
-/** A fileless book on a reader's wishlist, and the wishlist holding it. */
-export type Wish = ExternalBookMeta & { uuid: string; shelf: ShelfRef };
+/** A fileless book on a reader's wishlist. */
+export type Wish = ExternalBookMeta & { uuid: string };
 
 /** A library book as an ISBN lookup reports it (`ScanBook`). */
 export type ScanBook = {

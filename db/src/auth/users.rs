@@ -69,14 +69,6 @@ pub async fn create_user(pool: &SqlitePool, username: &str, password: &str) -> A
             .await?;
     }
 
-    // Give the new user their built-in Wishlist shelf in the same transaction,
-    // so a registration either lands complete or not at all (#1187). A shelf
-    // error folds to the opaque `AuthError::Internal` — the caller only
-    // branches on auth-specific failures.
-    crate::shelves::provision_wishlist_shelf(&mut *tx, id)
-        .await
-        .map_err(|e| AuthError::Internal(e.to_string()))?;
-
     tx.commit().await?;
 
     Ok(User {
@@ -197,8 +189,7 @@ pub async fn set_kindle_email(
 /// enough that it can't blow out a shelf title or a journal byline.
 pub const DISPLAY_NAME_MAX_LEN: usize = 64;
 
-/// Set (or clear, when `None`/blank) a user's display name, and rename their
-/// Wishlist shelf to match in the same transaction. Errors with
+/// Set (or clear, when `None`/blank) a user's display name. Errors with
 /// [`AuthError::Validation`] for a name that is too long or has control
 /// characters (they would break shelf title and byline rendering).
 pub async fn set_display_name(
@@ -221,25 +212,11 @@ pub async fn set_display_name(
         None => None,
     };
 
-    let mut tx = pool.begin().await?;
     sqlx::query("UPDATE users SET display_name = ? WHERE id = ?")
         .bind(&normalized)
         .bind(user_id)
-        .execute(&mut *tx)
+        .execute(pool)
         .await?;
-    // `shelves.name` denormalizes the owner's display name at provisioning, so
-    // rename it in the same transaction or the old label is stranded. No unique-index
-    // risk: `idx_shelves_owner_name` excludes `kind = 'wishlist'`.
-    sqlx::query(
-        "UPDATE shelves
-            SET name = (SELECT COALESCE(u.display_name, u.username) FROM users u WHERE u.id = ?1) || ?2
-          WHERE owner_user_id = ?1 AND kind = 'wishlist'",
-    )
-    .bind(user_id)
-    .bind(crate::shelves::provision::WISHLIST_NAME_SUFFIX)
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await?;
     Ok(())
 }
 
@@ -529,8 +506,8 @@ pub async fn list_users(pool: &SqlitePool) -> AuthResult<Vec<AdminUserRow>> {
 
 /// Admin-create a user with explicit permissions. Unlike [`create_user`], this
 /// bypasses the `registration_enabled` gate and first-user-admin logic, sets the
-/// six permission flags directly, provisions the Wishlist shelf and returns the
-/// new row. [`AuthError::UsernameTaken`] on a case-insensitive collision.
+/// six permission flags directly and returns the new row.
+/// [`AuthError::UsernameTaken`] on a case-insensitive collision.
 pub async fn admin_create_user(
     pool: &SqlitePool,
     username: &str,
@@ -570,10 +547,6 @@ pub async fn admin_create_user(
     .bind(perms.can_choose_request_versions as i64)
     .fetch_one(&mut *tx)
     .await?;
-
-    crate::shelves::provision_wishlist_shelf(&mut *tx, id)
-        .await
-        .map_err(|e| AuthError::Internal(e.to_string()))?;
 
     tx.commit().await?;
 

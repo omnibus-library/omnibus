@@ -29,8 +29,7 @@ Three tiers, and only the last one is queueable:
   per-user, but it is still configuration: set rarely and deliberately,
   essentially always with a connection. A stale `kindle_email` replay redirects
   a delivery; a stale profile replay restores a name the reader has since
-  changed, and the display name is *denormalized* into the wishlist shelf name
-  server-side, so a late replay renames a row too.
+  changed.
 - **Content state** — where you are in a book, what you marked in it, what you
   wrote about it, how you rated it, which shelves hold it. Queueable, subject
   to the remaining tests.

@@ -50,7 +50,7 @@ struct ShelfDetailView: View {
     }
 
     /// Only a manual shelf can be filled by hand — a smart shelf's membership
-    /// is whatever its rules match, and the wishlist's is what you check in.
+    /// is whatever its rules match.
     private var canAddBooks: Bool { identity?.kind == .manual }
 
     /// Whether the pencil is offered: the same rule the long-press menu uses,
@@ -60,8 +60,7 @@ struct ShelfDetailView: View {
         return ShelfActions.canEdit(
             viewerId: app.user?.id,
             isAdmin: app.user?.isAdmin == true,
-            ownerUserId: identity.ownerUserId,
-            kind: identity.kind
+            ownerUserId: identity.ownerUserId
         )
     }
 
@@ -276,15 +275,12 @@ struct ShelfDetailView: View {
         }
     }
 
-    /// Every kind names itself. It used to print "Manual" for anything that
-    /// wasn't smart, so the wishlist — which nobody fills by hand — described
-    /// itself as the one kind you do.
+    /// Every kind names itself.
     static func metaLine(_ shelf: ShelfSummary) -> String {
         var parts = ["\(shelf.bookCount) book\(shelf.bookCount == 1 ? "" : "s")"]
         switch shelf.kind {
         case .smart: parts.append("Smart")
         case .manual: parts.append("Manual")
-        case .wishlist: parts.append("Wishlist")
         }
         if shelf.visibility == .public { parts.append("Public") }
         return parts.joined(separator: " · ")
@@ -363,12 +359,12 @@ struct ShelfDetailView: View {
 
 /// What a shelf with nothing on it should say.
 ///
-/// A table rather than a branch in the view: the three kinds are filled by
-/// three different mechanisms — by hand, by a rule, by checking a book in —
-/// so only one of them has an action to offer, and telling the other two that
-/// "no books match this shelf's conditions" describes machinery they don't
-/// have. `nil` is the honest fourth case: offline before the detail read has
-/// landed, the kind isn't known, and the page must not guess at one.
+/// A table rather than a branch in the view: the two kinds are filled by two
+/// different mechanisms — by hand, by a rule — so only one of them has an
+/// action to offer, and telling a hand-filled shelf that "no books match this
+/// shelf's conditions" describes machinery it doesn't have. `nil` is the
+/// honest third case: offline before the detail read has landed, the kind
+/// isn't known, and the page must not guess at one.
 enum ShelfEmptyCopy {
     struct Copy: Equatable {
         let kicker: String
@@ -392,13 +388,6 @@ enum ShelfEmptyCopy {
                 kicker: "No matches",
                 title: "Nothing matches yet",
                 message: "This shelf fills itself from its rules. Nothing in the library meets them right now.",
-                actionTitle: nil
-            )
-        case .wishlist:
-            Copy(
-                kicker: "Wishlist",
-                title: "Nothing on the wishlist",
-                message: "Check in a book you don't own yet and it waits here until a copy arrives.",
                 actionTitle: nil
             )
         case nil:

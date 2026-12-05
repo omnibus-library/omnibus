@@ -760,7 +760,7 @@ struct CheckInView: View {
             if ref.bookUUID != book.uuid {
                 await OfflineStore.shared.cacheDelete(CacheKey.book(ref.bookUUID))
             }
-            // Check-in fulfills every user's wishlist for the book, so shelf
+            // Checking a copy in changes what the library holds, so shelf
             // counts and preview covers are stale too.
             await UserDataService.shelvesChanged()
             for uuid in Set([book.uuid, ref.bookUUID]) {
@@ -800,10 +800,6 @@ struct CheckInView: View {
                 body: CheckInFlow.wishlistRequest(meta: meta, foundVia: foundVia)
             )
             Haptics.success()
-            // The wishlist is a real shelf whose membership derives from these
-            // entries, so its count and preview covers are now stale — and so
-            // is any page a shelf clause naming it keyed.
-            await UserDataService.dropShelfClausePages()
             await UserDataService.shelvesChanged()
             withAnimation(Motion.settle) { stage = .success(CheckInFlow.wishlistedSuccess(meta: meta, ref: ref)) }
         } catch {

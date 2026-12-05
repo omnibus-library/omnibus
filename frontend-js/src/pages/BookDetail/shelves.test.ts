@@ -36,14 +36,13 @@ describe("pickerTargets", () => {
     aShelf({ id: 1 }),
     aShelf({ id: 2, owner: stranger }),
     aShelf({ id: 3, kind: "smart" }),
-    aShelf({ id: 4, kind: "wishlist" }),
   ];
 
   it("lists only the viewer's own hand-picked shelves", () => {
     expect(pickerTargets(shelves, READER).map((s) => s.id)).toEqual([1]);
   });
 
-  it("lists every hand-picked shelf for an admin, never smart or wishlist", () => {
+  it("lists every hand-picked shelf for an admin, never smart", () => {
     expect(pickerTargets(shelves, ADA).map((s) => s.id)).toEqual([1, 2]);
   });
 });
@@ -53,18 +52,11 @@ describe("heldShelves", () => {
     aShelf({ id: 1 }),
     aShelf({ id: 2, kind: "smart" }),
     aShelf({ id: 3 }),
-    aShelf({ id: 4, kind: "wishlist" }),
-    aShelf({ id: 5, kind: "wishlist", owner: stranger }),
   ];
-  const facts: ShelfFacts = {
-    all,
-    manualIds: [3, 1],
-    smartIds: [2],
-    wished: true,
-  };
+  const facts: ShelfFacts = { all, manualIds: [3, 1], smartIds: [2] };
 
-  it("draws hand-picked, then smart, then the viewer's own wishlist", () => {
-    expect(heldShelves(facts, ADA).map((s) => s.id)).toEqual([1, 3, 2, 4]);
+  it("draws hand-picked, then smart", () => {
+    expect(heldShelves(facts, ADA).map((s) => s.id)).toEqual([1, 3, 2]);
   });
 
   it("never names another reader's hand-picked or smart shelf", () => {
@@ -83,13 +75,7 @@ describe("heldShelves", () => {
       ADA,
     );
 
-    expect(held.map((s) => s.id)).toEqual([1, 3, 2, 4]);
-  });
-
-  it("leaves the wishlist out when the book is not wished", () => {
-    expect(
-      heldShelves({ ...facts, wished: false }, ADA).map((s) => s.id),
-    ).toEqual([1, 3, 2]);
+    expect(held.map((s) => s.id)).toEqual([1, 3, 2]);
   });
 });
 
@@ -99,7 +85,6 @@ describe("automaticShelves", () => {
       all: [aShelf({ id: 1 }), aShelf({ id: 2, kind: "smart" })],
       manualIds: [1],
       smartIds: [2],
-      wished: false,
     };
     expect(automaticShelves(facts).map((s) => s.id)).toEqual([2]);
   });
