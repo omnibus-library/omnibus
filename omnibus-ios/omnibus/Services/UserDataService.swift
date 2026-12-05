@@ -750,8 +750,15 @@ enum UserDataService {
 
     static func shelves() -> AsyncThrowingStream<CacheRead<[ShelfSummary]>, Error> {
         Cache.live(CacheKey.shelves) {
-            try await APIClient.shared.get("/api/shelves")
+            try await fetchShelves()
         }
+    }
+
+    /// `GET /api/shelves`, minus any shelf this app can't read: an older server still
+    /// lists wishlists, and one unreadable kind mustn't blank every shelf surface.
+    private static func fetchShelves() async throws -> [ShelfSummary] {
+        let list: ShelfSummaryList = try await APIClient.shared.get("/api/shelves")
+        return list.shelves
     }
 
     /// Shelves paired with the first few covers on each.
@@ -762,7 +769,7 @@ enum UserDataService {
     /// none at all on a warm one.
     static func shelfPreviews() -> AsyncThrowingStream<CacheRead<[ShelfPreview]>, Error> {
         Cache.live(CacheKey.shelfPreviews) {
-            let shelves: [ShelfSummary] = try await APIClient.shared.get("/api/shelves")
+            let shelves = try await fetchShelves()
 
             return await withTaskGroup(of: (Int, ShelfPreview).self) { group in
                 for (index, shelf) in shelves.enumerated() {
@@ -1021,7 +1028,7 @@ enum UserDataService {
     /// Pre-endpoint fallback: read every manual shelf's page and look. Smart
     /// shelves are skipped — their membership is derived and can't be toggled.
     private static func shelvesContainingByScan(uuid: String) async -> [Int64] {
-        guard let all: [ShelfSummary] = try? await APIClient.shared.get("/api/shelves") else {
+        guard let all = try? await fetchShelves() else {
             return []
         }
         let manual = all.filter { $0.kind == .manual }
@@ -1105,11 +1112,6 @@ enum UserDataService {
             // server no longer has.
             await OfflineStore.shared.cacheDelete(CacheKey.book(uuid))
         }
-        // The wishlist is a real shelf whose membership derives from these
-        // entries, so its page still lists the book and the shelf lists still
-        // count it. Drop the page before invalidating the lists — the shelf id
-        // this route doesn't carry is read off the cached list.
-        await dropCachedWishlistPages()
         await shelvesChanged()
         return removal.bookDeleted
     }
@@ -1126,7 +1128,6 @@ enum UserDataService {
         let ref: BookRef = try await APIClient.shared.post("/api/scan/wishlist", body: request)
         // The reply carries no entry, so forget the cached one rather than write a guess.
         await OfflineStore.shared.cacheDelete(CacheKey.wishlistEntry(ref.bookUUID))
-        await dropCachedWishlistPages()
         await shelvesChanged()
         return ref.bookUUID
     }
@@ -1137,21 +1138,7 @@ enum UserDataService {
     static func addWishlistEntry(uuid: String) async throws {
         let entry: WishlistEntry = try await APIClient.shared.post("/api/physical/\(uuid)/wishlist", body: Empty())
         await Cache.write(CacheKey.wishlistEntry(uuid), Optional(entry))
-        await dropCachedWishlistPages()
         await shelvesChanged()
-    }
-
-    /// Forget any cached wishlist shelf page, so the shelf doesn't keep showing
-    /// a book that is no longer on it, and every page a shelf clause keyed — a
-    /// wishlist can be a clause's shelf. Deliberately over-broad on an admin's
-    /// device, whose cached list carries other accounts' wishlist shelves too:
-    /// a needless drop there costs one refetch, and this only ever runs online.
-    private static func dropCachedWishlistPages() async {
-        await dropShelfClausePages()
-        guard let shelves: [ShelfSummary] = await Cache.cachedOnly(CacheKey.shelves) else { return }
-        for shelf in shelves where shelf.kind == .wishlist {
-            await dropShelfPages(shelf.id)
-        }
     }
 
     // MARK: - Household wishlists

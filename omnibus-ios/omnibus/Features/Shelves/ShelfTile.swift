@@ -246,7 +246,6 @@ extension ShelfKind {
         switch self {
         case .smart: "Smart"
         case .manual: "Hand-picked"
-        case .wishlist: "Wishlist"
         }
     }
 
@@ -255,7 +254,6 @@ extension ShelfKind {
         switch self {
         case .smart: "No matches yet"
         case .manual: "Empty shelf"
-        case .wishlist: "Nothing wished for"
         }
     }
 }

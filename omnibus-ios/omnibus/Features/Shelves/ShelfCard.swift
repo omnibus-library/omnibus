@@ -106,7 +106,7 @@ struct ShelfMosaic: View {
 struct ShelfCard: View {
     let preview: ShelfPreview
     /// Who is looking. Only used to decide attribution — see
-    /// ``showsOwnerAttribution(viewerId:ownerUserId:kind:)``.
+    /// ``showsOwnerAttribution(viewerId:ownerUserId:)``.
     var viewerId: Int64?
     var width: CGFloat?
 
@@ -116,16 +116,13 @@ struct ShelfCard: View {
 
     /// Whether a card should carry `by <owner>`: the shelf isn't the viewer's
     /// own (and only once the viewer is known — `nil` withholds attribution
-    /// rather than guessing), and it isn't a wishlist, whose name already opens
-    /// with the owner so the suffix would repeat it.
+    /// rather than guessing).
     ///
     /// Mirrors `shows_owner_attribution` on the web rail; the two surfaces
     /// describe the same shelves and must not disagree about whose they are.
-    nonisolated static func showsOwnerAttribution(
-        viewerId: Int64?, ownerUserId: Int64, kind: ShelfKind
-    ) -> Bool {
+    nonisolated static func showsOwnerAttribution(viewerId: Int64?, ownerUserId: Int64) -> Bool {
         guard let viewerId else { return false }
-        return viewerId != ownerUserId && kind != .wishlist
+        return viewerId != ownerUserId
     }
 
     var body: some View {
@@ -170,9 +167,7 @@ struct ShelfCard: View {
         var parts = ["\(shelf.bookCount) book\(shelf.bookCount == 1 ? "" : "s")"]
         if shelf.kind == .smart { parts.append("Smart") }
         if shelf.visibility == .public { parts.append("Public") }
-        if Self.showsOwnerAttribution(
-            viewerId: viewerId, ownerUserId: shelf.ownerUserId, kind: shelf.kind
-        ) {
+        if Self.showsOwnerAttribution(viewerId: viewerId, ownerUserId: shelf.ownerUserId) {
             parts.append("by \(shelf.ownerUsername)")
         }
         return parts.joined(separator: " · ")
@@ -184,7 +179,6 @@ extension ShelfKind {
         switch self {
         case .smart: "wand.and.stars"
         case .manual: "square.stack"
-        case .wishlist: "heart.fill"
         }
     }
 }
