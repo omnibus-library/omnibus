@@ -63,11 +63,7 @@ function OwnerLine({
   shelf: ShelfDetail;
   access: ShelfAccess;
 }) {
-  const own =
-    access.kind === "owner" ||
-    (access.kind === "locked" &&
-      access.reason.why === "wishlist" &&
-      access.reason.own);
+  const own = access.kind === "owner";
   return (
     <div className="shd-owner" data-testid="shelf-owner">
       <span className="shd-owner-av" aria-hidden="true">
@@ -304,7 +300,7 @@ function AccessNote({ access }: { access: ShelfAccess }) {
       </span>
       <div className="shd-note-text">
         <strong>{lockHeadline(access.reason)}</strong>
-        <span>{lockDetail(access.reason)}</span>
+        <span>{lockDetail()}</span>
       </div>
     </div>
   );

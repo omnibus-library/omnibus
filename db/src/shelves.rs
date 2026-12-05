@@ -35,10 +35,6 @@ pub enum ShelfError {
     /// A smart rule couldn't be translated (bad value, unsupported field/op).
     #[error("invalid rule: {0}")]
     InvalidRule(String),
-    /// The target is a system shelf (e.g. the built-in Wishlist): it can't be
-    /// renamed, deleted, reconfigured, or have its membership edited by hand.
-    #[error("system shelves cannot be modified")]
-    SystemShelf,
     #[error(transparent)]
     Sqlx(#[from] sqlx::Error),
 }

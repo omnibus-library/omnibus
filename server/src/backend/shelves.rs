@@ -87,7 +87,7 @@ pub(super) async fn smart_shelves_containing(
 ///
 /// Creates a shelf you own. A smart shelf needs `match_mode` and at least one rule, and
 /// takes no `book_uuids`. A hand-picked shelf takes no rules, and can start with
-/// `book_uuids`. A `wishlist` shelf can't be created: every reader has one already.
+/// `book_uuids`.
 #[utoipa::path(
     post,
     path = "/api/shelves",
@@ -192,8 +192,7 @@ pub(super) async fn get_shelf_page(
 /// Update a shelf
 ///
 /// Changes the fields you send and leaves the rest. `rules` replaces the whole rule set.
-/// Only the shelf's owner or an admin can change it, and the Wishlist shelf can't be
-/// changed at all.
+/// Only the shelf's owner or an admin can change it.
 #[utoipa::path(
     patch,
     path = "/api/shelves/{id}",
@@ -202,7 +201,7 @@ pub(super) async fn get_shelf_page(
     request_body = UpdateShelfRequest,
     responses(
         (status = 200, description = "The updated shelf.", body = Shelf),
-        (status = 403, description = "The shelf is someone else's, or it is the Wishlist shelf."),
+        (status = 403, description = "The shelf is someone else's."),
         (status = 404, description = "No shelf has that id, or it is another reader's private shelf."),
         (status = 409, description = "You already have a shelf with that name."),
         (status = 422, description = "A field is invalid, or the change would give a hand-picked shelf rules or leave a smart shelf with none; the body says which."),
@@ -229,8 +228,7 @@ pub(super) async fn update_shelf(
 /// Delete a shelf
 ///
 /// Deletes the shelf, its rules and its list of books; the books stay in the library.
-/// Only the shelf's owner or an admin can delete it, and the Wishlist shelf can't be
-/// deleted.
+/// Only the shelf's owner or an admin can delete it.
 #[utoipa::path(
     delete,
     path = "/api/shelves/{id}",
@@ -238,7 +236,7 @@ pub(super) async fn update_shelf(
     params(("id" = i64, Path, description = "The shelf's id.")),
     responses(
         (status = 204, description = "The shelf is deleted."),
-        (status = 403, description = "The shelf is someone else's, or it is the Wishlist shelf."),
+        (status = 403, description = "The shelf is someone else's."),
         (status = 404, description = "No shelf has that id, or it is another reader's private shelf."),
     ),
 )]
@@ -260,7 +258,7 @@ pub(super) async fn delete_shelf(
 ///
 /// Appends books to a hand-picked shelf. A book already on it stays where it is. Every
 /// uuid must match a book, or nothing is added. Only the shelf's owner or an admin can
-/// add books, and the Wishlist shelf can't be edited this way.
+/// add books.
 #[utoipa::path(
     post,
     path = "/api/shelves/{id}/books",
@@ -269,7 +267,7 @@ pub(super) async fn delete_shelf(
     request_body = AddBooksRequest,
     responses(
         (status = 204, description = "The books are on the shelf."),
-        (status = 403, description = "The shelf is someone else's, or it is the Wishlist shelf."),
+        (status = 403, description = "The shelf is someone else's."),
         (status = 404, description = "No shelf has that id, it is another reader's private shelf, or a uuid matches no book."),
         (status = 422, description = "More than 2000 uuids, or a uuid longer than 64 bytes."),
     ),
@@ -295,8 +293,7 @@ pub(super) async fn add_shelf_books(
 /// Remove a book from a shelf
 ///
 /// Takes the book off a hand-picked shelf. Removing a book that isn't on the shelf, or an
-/// unknown uuid, still succeeds. Only the shelf's owner or an admin can remove books, and
-/// the Wishlist shelf can't be edited this way.
+/// unknown uuid, still succeeds. Only the shelf's owner or an admin can remove books.
 #[utoipa::path(
     delete,
     path = "/api/shelves/{id}/books/{uuid}",
@@ -307,7 +304,7 @@ pub(super) async fn add_shelf_books(
     ),
     responses(
         (status = 204, description = "The book is off the shelf."),
-        (status = 403, description = "The shelf is someone else's, or it is the Wishlist shelf."),
+        (status = 403, description = "The shelf is someone else's."),
         (status = 404, description = "No shelf has that id, or it is another reader's private shelf."),
     ),
 )]
@@ -401,9 +398,6 @@ fn map_err(e: ShelfError) -> Response {
             .into_response(),
         ShelfError::BookNotFound => (StatusCode::NOT_FOUND, "book not found").into_response(),
         ShelfError::InvalidRule(msg) => (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response(),
-        ShelfError::SystemShelf => {
-            (StatusCode::FORBIDDEN, "system shelves cannot be modified").into_response()
-        }
         ShelfError::Sqlx(e) => internal("shelf operation", e),
     }
 }

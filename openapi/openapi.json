@@ -8501,7 +8501,7 @@
           "Shelves"
         ],
         "summary": "Create a shelf",
-        "description": "Creates a shelf you own. A smart shelf needs `match_mode` and at least one rule, and\ntakes no `book_uuids`. A hand-picked shelf takes no rules, and can start with\n`book_uuids`. A `wishlist` shelf can't be created: every reader has one already.",
+        "description": "Creates a shelf you own. A smart shelf needs `match_mode` and at least one rule, and\ntakes no `book_uuids`. A hand-picked shelf takes no rules, and can start with\n`book_uuids`.",
         "operationId": "create_shelf",
         "requestBody": {
           "content": {
@@ -8686,7 +8686,7 @@
           "Shelves"
         ],
         "summary": "Delete a shelf",
-        "description": "Deletes the shelf, its rules and its list of books; the books stay in the library.\nOnly the shelf's owner or an admin can delete it, and the Wishlist shelf can't be\ndeleted.",
+        "description": "Deletes the shelf, its rules and its list of books; the books stay in the library.\nOnly the shelf's owner or an admin can delete it.",
         "operationId": "delete_shelf",
         "parameters": [
           {
@@ -8705,7 +8705,7 @@
             "description": "The shelf is deleted."
           },
           "403": {
-            "description": "The shelf is someone else's, or it is the Wishlist shelf."
+            "description": "The shelf is someone else's."
           },
           "404": {
             "description": "No shelf has that id, or it is another reader's private shelf."
@@ -8717,7 +8717,7 @@
           "Shelves"
         ],
         "summary": "Update a shelf",
-        "description": "Changes the fields you send and leaves the rest. `rules` replaces the whole rule set.\nOnly the shelf's owner or an admin can change it, and the Wishlist shelf can't be\nchanged at all.",
+        "description": "Changes the fields you send and leaves the rest. `rules` replaces the whole rule set.\nOnly the shelf's owner or an admin can change it.",
         "operationId": "update_shelf",
         "parameters": [
           {
@@ -8753,7 +8753,7 @@
             }
           },
           "403": {
-            "description": "The shelf is someone else's, or it is the Wishlist shelf."
+            "description": "The shelf is someone else's."
           },
           "404": {
             "description": "No shelf has that id, or it is another reader's private shelf."
@@ -8773,7 +8773,7 @@
           "Shelves"
         ],
         "summary": "Add books to a shelf",
-        "description": "Appends books to a hand-picked shelf. A book already on it stays where it is. Every\nuuid must match a book, or nothing is added. Only the shelf's owner or an admin can\nadd books, and the Wishlist shelf can't be edited this way.",
+        "description": "Appends books to a hand-picked shelf. A book already on it stays where it is. Every\nuuid must match a book, or nothing is added. Only the shelf's owner or an admin can\nadd books.",
         "operationId": "add_shelf_books",
         "parameters": [
           {
@@ -8802,7 +8802,7 @@
             "description": "The books are on the shelf."
           },
           "403": {
-            "description": "The shelf is someone else's, or it is the Wishlist shelf."
+            "description": "The shelf is someone else's."
           },
           "404": {
             "description": "No shelf has that id, it is another reader's private shelf, or a uuid matches no book."
@@ -8819,7 +8819,7 @@
           "Shelves"
         ],
         "summary": "Remove a book from a shelf",
-        "description": "Takes the book off a hand-picked shelf. Removing a book that isn't on the shelf, or an\nunknown uuid, still succeeds. Only the shelf's owner or an admin can remove books, and\nthe Wishlist shelf can't be edited this way.",
+        "description": "Takes the book off a hand-picked shelf. Removing a book that isn't on the shelf, or an\nunknown uuid, still succeeds. Only the shelf's owner or an admin can remove books.",
         "operationId": "remove_shelf_book",
         "parameters": [
           {
@@ -8847,7 +8847,7 @@
             "description": "The book is off the shelf."
           },
           "403": {
-            "description": "The shelf is someone else's, or it is the Wishlist shelf."
+            "description": "The shelf is someone else's."
           },
           "404": {
             "description": "No shelf has that id, or it is another reader's private shelf."
@@ -12969,7 +12969,7 @@
       },
       "CreateShelfRequest": {
         "type": "object",
-        "description": "A new shelf. A `smart` shelf needs `match_mode` and at least one rule, and takes no\n`book_uuids`. A `manual` shelf takes no `match_mode` or rules, and may start with\n`book_uuids`. A `wishlist` shelf can't be created. `name` is 1 to 120 characters and\n`description` at most 2048.",
+        "description": "A new shelf. A `smart` shelf needs `match_mode` and at least one rule, and takes no\n`book_uuids`. A `manual` shelf takes no `match_mode` or rules, and may start with\n`book_uuids`. `name` is 1 to 120 characters and `description` at most 2048.",
         "required": [
           "kind",
           "name"
@@ -18475,8 +18475,7 @@
         "description": "The kind of a shelf, fixed when it is created.",
         "enum": [
           "smart",
-          "manual",
-          "wishlist"
+          "manual"
         ]
       },
       "ShelfPage": {

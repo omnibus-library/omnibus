@@ -101,18 +101,3 @@ export const SomeoneElsesShelfNamesItsOwner: Story = {
     await expect(canvas.getByText("by grace")).toBeInTheDocument();
   },
 };
-
-export const WishlistShowsTheBareOwnerName: Story = {
-  args: {
-    shelf: aShelf({
-      kind: "wishlist",
-      name: "grace's Wishlist",
-      owner: { id: 9 as UserId, name: "grace", hasAvatar: false },
-    }),
-  },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText("Wishlist")).toBeInTheDocument();
-    await expect(canvas.getByText("grace")).toBeInTheDocument();
-    await expect(canvas.queryByText("by grace")).not.toBeInTheDocument();
-  },
-};

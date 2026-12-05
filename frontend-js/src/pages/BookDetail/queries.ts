@@ -114,19 +114,17 @@ export function useWish(book: BookDetail) {
   return fileless ? (wish.data ?? null) : null;
 }
 
-/** The shelf list, the shelves holding the book by hand and by rule, and whether it is wished: one read, so they agree. */
+/** The shelf list and the shelves holding the book by hand and by rule: one read, so they agree. */
 export const shelvesQuery = (uuid: BookUuid) =>
   queryOptions({
     queryKey: ["book", uuid, "shelves"],
-    queryFn: async ({ client }): Promise<ShelfFacts> => {
-      const [all, manualIds, smartIds, wishlist] = await Promise.all([
+    queryFn: async (): Promise<ShelfFacts> => {
+      const [all, manualIds, smartIds] = await Promise.all([
         fetchShelves(),
         fetchShelvesContaining(uuid),
         fetchSmartShelvesContaining(uuid),
-        // Through the cache, so a wishlist refetch already under way is shared.
-        client.fetchQuery(wishlistQuery(uuid)),
       ]);
-      return { all, manualIds, smartIds, wished: wishlist !== null };
+      return { all, manualIds, smartIds };
     },
   });
 

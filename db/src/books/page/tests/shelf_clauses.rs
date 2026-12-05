@@ -2,7 +2,6 @@
 //! for the viewer, other readers' private shelves and smart shelves match
 //! nothing, and an exclude keeps books on no listed shelf.
 
-use omnibus_shared::physical::WishlistSource;
 use omnibus_shared::FilterField::Shelf;
 use omnibus_shared::FilterMode::{Exclude, Include};
 use omnibus_shared::{
@@ -15,7 +14,6 @@ use super::super::*;
 use super::stacked::{series_book, titles_of};
 use super::{insert_book, insert_lib, sorted_titles, uuid_of};
 use crate::books::Projection;
-use crate::physical::add_wishlist_entry;
 use crate::pool::init_db;
 use crate::test_support::seed_user;
 
@@ -197,11 +195,8 @@ async fn list_books_page_include_shelf_matches_a_private_shelf_for_an_admin() {
 
 #[tokio::test]
 async fn list_books_page_include_shelf_matches_nothing_for_a_smart_shelf() {
-    let (pool, uuids) = library_of(&["Alpha", "Bravo"]).await;
+    let (pool, _uuids) = library_of(&["Alpha", "Bravo"]).await;
     let owner = seed_user(&pool, "owner").await;
-    add_wishlist_entry(&pool, owner, &uuids[1], WishlistSource::Detail)
-        .await
-        .unwrap();
     let smart = smart_shelf(&pool, owner).await;
 
     let found = titles_for(&pool, reader(owner), vec![shelf_clause(Include, &[smart])]).await;

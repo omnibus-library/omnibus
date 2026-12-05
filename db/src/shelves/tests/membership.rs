@@ -1,6 +1,6 @@
 //! Manual membership: insertion order, the unknown-book rejection,
-//! add/remove, survival of a ghosted file, the chunked batch inserts for
-//! books and rules, `manual_shelves_containing` and
+//! add/remove (and a missing shelf's 404), survival of a ghosted file, the
+//! chunked batch inserts for books and rules, `manual_shelves_containing` and
 //! `smart_shelves_containing`.
 
 use omnibus_shared::{
@@ -122,6 +122,21 @@ async fn add_and_remove_book_updates_membership() {
             .book_count,
         1
     );
+}
+
+#[tokio::test]
+async fn add_and_remove_book_on_a_missing_shelf_return_not_found() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let owner = make_user(&pool, "owner", false).await;
+
+    let add_err = add_books(&pool, 999, &["uuid-1".into()], owner)
+        .await
+        .unwrap_err();
+    let remove_err = remove_book(&pool, 999, "uuid-1").await.unwrap_err();
+
+    assert!(matches!(add_err, ShelfError::NotFound));
+    assert!(matches!(remove_err, ShelfError::NotFound));
 }
 
 #[tokio::test]
