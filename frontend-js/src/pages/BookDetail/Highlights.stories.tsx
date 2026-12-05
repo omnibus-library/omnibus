@@ -139,6 +139,26 @@ export const Passages: Story = {
   },
 };
 
+export const ANoteShowsItsMarkdown: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...highlightsHandlers([
+        aWireHighlight({
+          id: 1,
+          note: "Remember **this** one.",
+          note_html: "<p>Remember <strong>this</strong> one.</p>",
+        }),
+      ]),
+    );
+  },
+  play: async ({ canvas }) => {
+    const note = await canvas.findByTestId("highlight-note");
+
+    await expect(note).toHaveTextContent(/^Remember this one\.$/);
+    await expect(within(note).getByText("this").tagName).toBe("STRONG");
+  },
+};
+
 export const OpensTheReaderAtThePassage: Story = {
   beforeEach({ msw }) {
     msw.use(...highlightsHandlers(PASSAGES));

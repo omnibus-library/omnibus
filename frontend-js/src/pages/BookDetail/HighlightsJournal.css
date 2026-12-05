@@ -69,7 +69,7 @@
   color: var(--accent);
   font: 600 96px / 1 var(--serif);
 }
-.bp-quote-front blockquote {
+.bp-quote-front > blockquote {
   --lh: 1.38;
   font: italic 500 24px / var(--lh) var(--serif);
 }
@@ -77,6 +77,10 @@
   margin-top: 8px;
   color: var(--ink-1);
   font-size: 15px;
+}
+.bp-quote-note .bd-journal-entry-body {
+  font: inherit;
+  color: inherit;
 }
 .bp-quote-meta {
   margin-top: 8px;
@@ -243,7 +247,7 @@
     left: 12px;
     font-size: 80px;
   }
-  .bp-quote-front blockquote {
+  .bp-quote-front > blockquote {
     font-size: 22px;
   }
   .bp-quote-actions .btn.sm,

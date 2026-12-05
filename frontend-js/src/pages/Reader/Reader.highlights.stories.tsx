@@ -315,7 +315,8 @@ const SAVED_PASSAGES = () => [
     epub_cfi_range: AMBER_RANGE,
     color: "amber",
     text: "The first passage",
-    note: "<i>remember</i> this",
+    note: "*remember* this",
+    note_html: "<p><em>remember</em> this</p>",
   }),
   aWireHighlight({
     id: 2,
@@ -500,9 +501,10 @@ export const TheDrawerListsEveryPassage: Story = {
     await expect(
       within(drawer).getByRole("button", { name: "All 3" }),
     ).toHaveAttribute("aria-pressed", "true");
-    // A note is text: its tags are shown, not parsed.
-    await expect(within(drawer).getByText("<i>remember</i> this")).toHaveClass(
-      "rd-hl-note",
+    const note = rowOf(canvas, "The first passage").getByText("remember");
+    await expect(note.tagName).toBe("EM");
+    await expect(note.closest(".rd-hl-note")).toHaveTextContent(
+      /^remember this$/,
     );
     await expect(
       rowOf(canvas, "The first passage").getByTestId("highlight-note"),
@@ -636,8 +638,9 @@ export const AddAndEditNoteOpenTheComposer: Story = {
       rowOf(canvas, "The first passage").getByTestId("highlight-note"),
     );
 
+    // The composer edits the markdown as written, never the rendered html.
     await expect(await canvas.findByTestId("reader-note-input")).toHaveValue(
-      "<i>remember</i> this",
+      "*remember* this",
     );
     await expect(canvas.queryByTestId("reader-highlights-drawer")).toBeNull();
 
