@@ -291,7 +291,7 @@ struct PDFContentsSheet: View {
                         .multilineTextAlignment(.leading)
                 }
                 if let note = highlight.note?.nilIfBlank {
-                    Text(note)
+                    MaskedText(runs: DetailJournal.preview(note))
                         .font(.ui(12))
                         .foregroundStyle(palette.ink2Color)
                         .lineLimit(2)
