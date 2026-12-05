@@ -14345,7 +14345,14 @@
               "string",
               "null"
             ],
-            "description": "The note on the highlight. Null when it has none."
+            "description": "The note on the highlight, as Markdown. Null when it has none."
+          },
+          "note_html": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`note` rendered to HTML, with unsafe markup removed. Null when the highlight has no note."
           },
           "percent_through_book": {
             "type": [
