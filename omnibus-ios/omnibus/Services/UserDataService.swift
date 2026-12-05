@@ -1109,8 +1109,9 @@ enum UserDataService {
         await Cache.write(CacheKey.wishlistEntry(uuid), WishlistEntry?.none)
         if removal.bookDeleted {
             // The cached detail would otherwise keep answering for a book the
-            // server no longer has.
+            // server no longer has, and so would a page a shelf clause keyed.
             await OfflineStore.shared.cacheDelete(CacheKey.book(uuid))
+            await dropShelfClausePages()
         }
         await shelvesChanged()
         return removal.bookDeleted
