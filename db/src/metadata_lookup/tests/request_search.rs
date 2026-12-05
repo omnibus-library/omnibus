@@ -100,6 +100,31 @@ async fn search_for_request_drops_the_isbn_an_open_library_work_lists() {
 }
 
 #[tokio::test]
+async fn search_for_request_drops_the_isbn_of_an_open_library_doc_with_no_key() {
+    let server = MockServer::start().await;
+    mount_ol_title(
+        &server,
+        QUERY,
+        vec![json!({
+            "key": "",
+            "title": "Effective Java",
+            "author_name": ["Joshua Bloch"],
+            "isbn": [ISBN13],
+        })],
+    )
+    .await;
+    mount_gb_title(&server, QUERY, Vec::new()).await;
+
+    let results = search_provider_by_title_for_request(&config_for(&server), QUERY)
+        .await
+        .unwrap();
+
+    assert_eq!(results.len(), 1, "got {results:?}");
+    assert_eq!(results[0].source, MetadataProvider::OpenLibrary);
+    assert_eq!(results[0].isbn13, None);
+}
+
+#[tokio::test]
 async fn search_for_request_keeps_a_google_editions_isbn() {
     let server = MockServer::start().await;
     mount_ol_search(&server, json!({ "docs": [] })).await;

@@ -131,7 +131,7 @@ pub async fn search_provider_by_title(
 /// Search the providers by title text for a book request or a wishlist pick. Asks
 /// every configured provider once and returns the top [`SEARCH_LIMIT`] ranked rows as
 /// they came. Nothing is resolved to a printing, so a row may have no ISBN. An Open
-/// Library work's `isbn` list spans every printing, so its ISBN is dropped.
+/// Library row's `isbn` list spans every printing of the work, so its ISBN is dropped.
 pub async fn search_provider_by_title_for_request(
     config: &MetadataLookupConfig,
     query: &str,
@@ -140,13 +140,11 @@ pub async fn search_provider_by_title_for_request(
     let metas: Vec<ExternalBookMeta> = relevance::rank_merged(searched.editions)
         .into_iter()
         .take(SEARCH_LIMIT)
-        .map(|row| {
-            let is_work = row.provider_ref.starts_with("/works/");
-            let mut meta = ExternalBookMeta::from(row);
-            if is_work {
-                meta.isbn13 = None;
+        .map(|mut row| {
+            if row.source == MetadataProvider::OpenLibrary {
+                row.isbn13 = None;
             }
-            meta
+            row.into()
         })
         .collect();
     if metas.is_empty() {
