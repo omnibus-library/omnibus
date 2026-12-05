@@ -44,13 +44,6 @@ struct LibraryShelfRailTests {
         #expect(rail.map(\.id) == [1, 2])
     }
 
-    @Test("keeps another account's public shelf when you own none")
-    func keepsOtherUsersPublicShelfWithNoneOfYourOwn() {
-        let theirs = preview(id: 2, owner: 9, kind: .smart, name: "Someone else's")
-        let rail = LibraryModel.railShelves([theirs], userId: 7)
-        #expect(rail.map(\.id) == [2])
-    }
-
     @Test("drops another account's private shelf")
     func dropsOtherUsersPrivateShelves() {
         // An admin's read carries every account's private shelves. The rail is

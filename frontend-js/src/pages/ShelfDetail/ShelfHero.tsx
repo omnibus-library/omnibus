@@ -30,7 +30,6 @@ import type { FullList } from "./narrow";
 import {
   addBooksState,
   canEdit,
-  lockDetail,
   lockHeadline,
   type ShelfAccess,
 } from "./shelfAccess";
@@ -300,7 +299,10 @@ function AccessNote({ access }: { access: ShelfAccess }) {
       </span>
       <div className="shd-note-text">
         <strong>{lockHeadline(access.reason)}</strong>
-        <span>{lockDetail()}</span>
+        <span>
+          Only its owner or an admin can rename it, change its books, or delete
+          it.
+        </span>
       </div>
     </div>
   );

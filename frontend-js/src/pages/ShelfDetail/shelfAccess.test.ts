@@ -4,7 +4,6 @@ import { fullList } from "./narrow";
 import {
   addBooksState,
   canEdit,
-  lockDetail,
   lockHeadline,
   resolveAccess,
 } from "./shelfAccess";
@@ -37,9 +36,6 @@ describe("resolveAccess", () => {
     expect(canEdit(access)).toBe(false);
     expect(lockHeadline(reason(access))).toBe(
       "You can’t edit this shelf — it belongs to Alice.",
-    );
-    expect(lockDetail()).toBe(
-      "Only its owner or an admin can rename it, change its books, or delete it.",
     );
   });
 });

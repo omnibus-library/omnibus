@@ -166,8 +166,7 @@ async fn run_boot_backfills(pool: &SqlitePool) -> Result<(), InitDbError> {
     // F10 missing-files flags for rows already fileless before migration 0029,
     // starting their GC clock at boot time.
     crate::missing_files::backfill_missing_files_flags(pool).await?;
-    // The Wishlist system shelf is retired: drop the rows a release before the
-    // retirement left behind (or re-provisioned after a rollback).
+    // Drop wishlist shelves left by a release before their retirement (or re-provisioned on a rollback).
     retire_wishlist_shelves(pool).await?;
     // #2245 nav-sized avatar thumbnails for uploads that predate migration
     // 0086. Unlike its neighbours this one decodes and re-encodes an image,

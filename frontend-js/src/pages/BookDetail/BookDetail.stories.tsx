@@ -733,8 +733,7 @@ export const WishlistWriteRefetchesOnlyWhatItChanged: Story = {
     await canvas.findByTestId("wishlist-card");
     await new Promise((resolve) => setTimeout(resolve, 600));
 
-    // The record, the copies and the wish, and the shelf facts that read it.
-    // The record, the copies and the wish, and the shelf facts that read it: each exactly once.
+    // The record, the copies, the wish and the shelf facts (a copy write's share of the refresh): each exactly once.
     const uuid = BOOK.unique_identifier;
     await expect(reads.slice(before).sort()).toEqual(
       [

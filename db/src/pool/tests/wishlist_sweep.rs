@@ -6,11 +6,11 @@ use omnibus_shared::{
     CreateShelfRequest, MatchMode, RuleField, RuleOp, ShelfKind, ShelfRule, Visibility,
 };
 
-use super::super::*;
-
 use crate::physical::{create_fileless_book, wishlist_books, FilelessBook, WishlistScope};
 use crate::shelves::create_shelf;
 use crate::test_support::{count_rows as count, seed_minimal_books, seed_user, CoversTempDir};
+
+use super::super::*;
 
 /// The previous release's boot provisioning statement, verbatim; `?1` is its name suffix.
 const PREVIOUS_RELEASE_PROVISIONING: &str =

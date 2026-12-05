@@ -43,8 +43,3 @@ export function addBooksState(
 export function lockHeadline(reason: LockReason): string {
   return `You can’t edit this shelf — it belongs to ${reason.owner}.`;
 }
-
-/** What would change it instead. */
-export function lockDetail(): string {
-  return "Only its owner or an admin can rename it, change its books, or delete it.";
-}

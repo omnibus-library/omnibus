@@ -172,8 +172,8 @@ export const householdQuery = (uuid: BookUuid) =>
     queryFn: () => fetchBookHousehold(uuid),
   });
 
-// A wishlist or copy write changes the record (`hasPhysical`, visibility), the copies, the wish
-// and the shelf facts, but nothing else on the page.
+// A copy write changes the record (`hasPhysical`, visibility), the copies and the shelf facts; a
+// wishlist write the record and the wish. Both share this refresh, and nothing else on the page moves.
 export function refreshAround(client: QueryClient, uuid: BookUuid) {
   return Promise.all([
     client.invalidateQueries({
