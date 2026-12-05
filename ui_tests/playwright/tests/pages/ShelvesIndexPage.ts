@@ -17,13 +17,12 @@ export class ShelvesIndexPage extends BasePage {
   readonly filterField: Locator;
   readonly emptyMessage: Locator;
   readonly clearFiltersButton: Locator;
-  readonly wishlistKindButton: Locator;
+  readonly smartKindButton: Locator;
   readonly handPickedKindButton: Locator;
   readonly sortBySizeButton: Locator;
   readonly everyoneChip: Locator;
   readonly shelfGroups: Locator;
   readonly shelfCards: Locator;
-  readonly firstShelfCard: Locator;
   readonly firstGroupHeading: Locator;
   readonly errorAlert: Locator;
 
@@ -41,13 +40,12 @@ export class ShelvesIndexPage extends BasePage {
     this.filterField = page.getByLabel("Filter shelves by name or owner");
     this.emptyMessage = page.getByTestId("shelves-empty");
     this.clearFiltersButton = page.getByTestId("shelves-clear-filters");
-    this.wishlistKindButton = page.getByTestId("shelves-kind-wishlist");
+    this.smartKindButton = page.getByTestId("shelves-kind-smart");
     this.handPickedKindButton = page.getByTestId("shelves-kind-manual");
     this.sortBySizeButton = page.getByTestId("shelves-sort-count");
     this.everyoneChip = page.getByTestId("shelves-owner-anyone");
     this.shelfGroups = page.getByTestId(/^shelves-group-\d+$/);
     this.shelfCards = page.getByTestId(/^shelf-card-\d+$/);
-    this.firstShelfCard = this.shelfCards.first();
     this.firstGroupHeading = this.shelfGroups.first().getByRole("heading");
     this.errorAlert = page.getByRole("alert");
   }
@@ -101,8 +99,8 @@ export class ShelvesIndexPage extends BasePage {
     await this.clearFiltersButton.click();
   }
 
-  async narrowToWishlists(): Promise<void> {
-    await this.wishlistKindButton.click();
+  async narrowToSmart(): Promise<void> {
+    await this.smartKindButton.click();
   }
 
   async narrowToHandPicked(): Promise<void> {

@@ -22,8 +22,7 @@ when the viewer can't change the shelf, each described by the
 `shelf-lock-reason` note that says why. `toBeDisabled()` matches that — and so
 does Playwright's actionability check, so a plain `click()` on one waits out
 its timeout: assert it's inert with `click({ force: true })`, then that nothing
-opened. The suite's admin may change every shelf but a Wishlist, so its own
-Wishlist is the only locked shelf it sees; the not-your-shelf lock needs a
+opened. The suite's admin may change every shelf, so the lock needs a
 second, non-admin reader on a cookie-less context (`shelf_detail.spec.ts`).
 
 **The library picker holds one page, not the library.**

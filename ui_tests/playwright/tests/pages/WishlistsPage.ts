@@ -9,6 +9,8 @@ export class WishlistsPage extends BasePage {
   readonly topNav: TopNavComponent;
 
   readonly root: Locator;
+  /** The page's title, which shows once the list has loaded. */
+  readonly heading: Locator;
   readonly rows: Locator;
   /** The Request menu's ebook item, once a row's menu is open. */
   readonly requestEbookItem: Locator;
@@ -21,6 +23,7 @@ export class WishlistsPage extends BasePage {
     super(page);
     this.topNav = new TopNavComponent(page);
     this.root = page.getByTestId("wishlists-page");
+    this.heading = page.getByTestId("wishlists-heading");
     this.rows = page.getByTestId("wishlists-row");
     this.requestEbookItem = page.getByRole("menuitem", {
       name: "Request ebook",
