@@ -24,6 +24,8 @@ APP_ID = "app-1"
 BUNDLE_ID = "com.omnibus.mobile"
 REPO = "owner/repo"
 ASSET_BRANCH = "testflight-feedback"
+TESTER = {"type": "betaTesters", "id": "tester-1",
+          "attributes": {"firstName": "Ada", "lastName": "Lovelace", "email": "ada@example.com"}}
 
 pass_count = 0
 fail_count = 0
@@ -52,8 +54,9 @@ class Resp:
 
 
 def submission(sub_id):
+    # Apple names the submitting tester; the fake does too, so a leak would show.
     return {"id": sub_id, "attributes": {"comment": f"Feedback {sub_id}", "screenshots": []},
-            "relationships": {}}
+            "relationships": {"tester": {"data": {"type": TESTER["type"], "id": TESTER["id"]}}}}
 
 
 def issue(sub_id, state="open"):
@@ -75,6 +78,7 @@ class FakeGitHub:
         self.listing_status = listing_status
         self.listing_params = []
         self.created = []  # issue titles POSTed
+        self.bodies = []
 
     def __call__(self, method, path, token, **kw):
         if "/search/" in path:
@@ -89,6 +93,7 @@ class FakeGitHub:
             return Resp(payload=body)
         if method == "POST" and path == f"/repos/{REPO}/issues":
             self.created.append(kw["json"]["title"])
+            self.bodies.append(kw["json"]["body"])
             return Resp(status_code=201, payload={"number": len(self.created)})
         if path == f"/repos/{REPO}/branches/{ASSET_BRANCH}":
             return Resp(payload={})  # asset branch already exists
@@ -100,7 +105,7 @@ def fake_asc(subs):
         if url == "/v1/apps":
             return {"data": [{"id": APP_ID}]}
         if url == f"/v1/apps/{APP_ID}/betaFeedbackScreenshotSubmissions":
-            return {"data": [submission(s) for s in subs], "included": [], "links": {}}
+            return {"data": [submission(s) for s in subs], "included": [TESTER], "links": {}}
         raise AssertionError(f"unstubbed ASC request: {url}")
     return asc_get
 
@@ -162,6 +167,13 @@ check("a failed listing files nothing", 0, len(gh.created))
 gh = FakeGitHub()
 code = run(gh, ["NEW", "NEW"])
 check("a submission seen twice in one run is filed once", 1, len(gh.created))
+
+# A filed issue is public, so it must not identify who sent the feedback.
+gh = FakeGitHub()
+run(gh, ["AAA"])
+filed = gh.created[0] + gh.bodies[0]
+check("the filed issue names no tester", [],
+      [s for s in ("Ada", "Lovelace", "ada@example.com") if s in filed])
 
 # Dry run consults the listing and writes nothing.
 gh = FakeGitHub()
