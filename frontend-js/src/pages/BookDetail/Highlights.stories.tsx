@@ -166,7 +166,7 @@ export const ANoteWithABigHeadingAndWideCodeStaysInsideItsCard: Story = {
         aWireHighlight({
           id: 1,
           note: "# Big",
-          note_html: `<h1>Big</h1><pre><code>${"x".repeat(200)}</code></pre><img alt="wide" width="900" height="30" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
+          note_html: `<h1>Big</h1><p>${"w".repeat(120)}</p><pre><code>${"x".repeat(200)}</code></pre><img alt="wide" width="900" height="30" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
         }),
       ]),
     );
@@ -179,6 +179,10 @@ export const ANoteWithABigHeadingAndWideCodeStaysInsideItsCard: Story = {
       getComputedStyle(within(note).getByRole("heading")).fontSize,
     ).toBe(getComputedStyle(note).fontSize);
     await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+    // The code wraps in place: no scroll region of its own to reach by keyboard.
+    const code = note.querySelector("pre");
+    if (!code) throw new Error("the note has no code block");
+    await expect(code.scrollWidth).toBeLessThanOrEqual(code.clientWidth);
   },
 };
 

@@ -80,6 +80,7 @@
   margin-top: 8px;
   color: var(--ink-1);
   font-size: 15px;
+  overflow-wrap: anywhere;
 }
 .bp-quote-note .bd-journal-entry-body {
   font: inherit;
@@ -89,7 +90,7 @@
   font-size: 1em;
 }
 .bp-quote-note .bd-journal-entry-body pre {
-  overflow-x: auto;
+  white-space: pre-wrap;
 }
 .bp-quote-note .bd-journal-entry-body img {
   max-width: 100%;

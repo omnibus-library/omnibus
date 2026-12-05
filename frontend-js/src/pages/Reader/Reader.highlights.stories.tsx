@@ -524,7 +524,7 @@ export const ANoteWithABigHeadingAndWideCodeStaysInsideTheDrawer: Story = {
         epub_cfi_range: AMBER_RANGE,
         text: "The first passage",
         note: "# Big",
-        note_html: `<h1>Big</h1><pre><code>${"x".repeat(200)}</code></pre><img alt="wide" width="900" height="30" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
+        note_html: `<h1>Big</h1><p>${"w".repeat(120)}</p><pre><code>${"x".repeat(200)}</code></pre><img alt="wide" width="900" height="30" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
       }),
     ];
   },
@@ -533,12 +533,16 @@ export const ANoteWithABigHeadingAndWideCodeStaysInsideTheDrawer: Story = {
     const note = rowOf(canvas, "The first passage");
     const host = drawer.querySelector(".rd-hl-note");
     const body = drawer.querySelector(".rd-drawer-body");
-    if (!host || !body) throw new Error("the drawer has no note or body");
+    const code = drawer.querySelector(".rd-hl-note pre");
+    if (!host || !body || !code)
+      throw new Error("the drawer has no note, body or code");
 
     await expect(getComputedStyle(note.getByRole("heading")).fontSize).toBe(
       getComputedStyle(host).fontSize,
     );
     await expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
+    // The code wraps in place: no scroll region of its own to reach by keyboard.
+    await expect(code.scrollWidth).toBeLessThanOrEqual(code.clientWidth);
   },
 };
 
