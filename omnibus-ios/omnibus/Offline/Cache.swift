@@ -17,9 +17,8 @@ enum CacheKey {
     static let series = "series"
     static let tags = "tags"
     static let genres = "genres"
-    // The `_v2` keys skip replicas written while a wishlist shelf existed, which no longer decode.
-    static let shelves = "shelves_v2"
-    static let shelfPreviews = "shelf_previews_v2"
+    static let shelves = "shelves"
+    static let shelfPreviews = "shelf_previews"
 
     static func book(_ uuid: String) -> String { "book:\(uuid)" }
     static func author(_ id: Int64) -> String { "author:\(id)" }

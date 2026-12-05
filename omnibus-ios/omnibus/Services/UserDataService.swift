@@ -1108,10 +1108,9 @@ enum UserDataService {
         // makes the next read throw offline, and the answer is now known.
         await Cache.write(CacheKey.wishlistEntry(uuid), WishlistEntry?.none)
         if removal.bookDeleted {
-            // The cached detail would otherwise keep answering for a book the
-            // server no longer has, and so would a page a shelf clause keyed.
+            // The purged book would otherwise linger on its cached detail and on cached library and shelf pages.
             await OfflineStore.shared.cacheDelete(CacheKey.book(uuid))
-            await dropShelfClausePages()
+            await UploadService.invalidateLibrary()
         }
         await shelvesChanged()
         return removal.bookDeleted
