@@ -7,7 +7,6 @@
 use crate::books::BooksError;
 
 pub(crate) mod filter;
-pub(crate) mod provision;
 mod read;
 mod rules;
 mod write;
@@ -16,7 +15,6 @@ mod write;
 mod tests;
 
 pub use filter::Viewer;
-pub use provision::{provision_wishlist_shelf, provision_wishlist_shelves};
 pub use read::{
     get_shelf, kobo_synced_book_uuids, list_visible_shelves, manual_shelves_containing,
     preview_rule, shelf_exclusive_hidden_uuids, shelf_page, smart_shelves_containing,

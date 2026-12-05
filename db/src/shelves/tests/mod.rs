@@ -1,8 +1,7 @@
 //! Unit tests for shelves, split by sub-topic into the sibling modules
 //! below; the user, request-builder and lookup fixtures they share live
 //! here. Covers smart-shelf rule matching, manual membership, listing and
-//! visibility, create/update/delete, the built-in Wishlist shelf, and the
-//! shelf-exclusive hidden set.
+//! visibility, create/update/delete, and the shelf-exclusive hidden set.
 
 mod crud;
 mod filtered_page;
@@ -11,7 +10,6 @@ mod listing;
 mod membership;
 mod smart_fields;
 mod smart_rules;
-mod wishlist;
 
 use omnibus_shared::{
     CreateShelfRequest, MatchMode, RuleField, RuleOp, ShelfKind, ShelfRule, Visibility,
