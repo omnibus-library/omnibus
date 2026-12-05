@@ -49,7 +49,7 @@ export const SearchesByTitleBesideTheIsbnField: Story = {
 
     await searchTitle({ canvas, userEvent });
 
-    await expect(searched).toEqual(["harbour"]);
+    await expect(searched).toEqual([{ query: "harbour", purpose: "check_in" }]);
     const results = canvas.getAllByTestId("check-in-search-result");
     await expect(results).toHaveLength(2);
     await expect(results[0]).toHaveTextContent("Harbour Lights");
