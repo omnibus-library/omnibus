@@ -53,6 +53,7 @@ async fn search_for_request_makes_one_call_per_configured_provider() {
     assert_eq!(requests_to(&server, "query_type").await, 1);
     assert_eq!(requests_to(&server, "editions.json").await, 0);
     assert_eq!(requests_to(&server, ID_QUERY_MARKER).await, 0);
+    assert_eq!(server.received_requests().await.unwrap().len(), 3);
 }
 
 #[tokio::test]
@@ -102,18 +103,17 @@ async fn search_for_request_drops_the_isbn_an_open_library_work_lists() {
 #[tokio::test]
 async fn search_for_request_drops_the_isbn_of_an_open_library_doc_with_no_key() {
     let server = MockServer::start().await;
-    mount_ol_title(
+    mount_ol_search(
         &server,
-        QUERY,
-        vec![json!({
+        json!({ "docs": [{
             "key": "",
             "title": "Effective Java",
             "author_name": ["Joshua Bloch"],
             "isbn": [ISBN13],
-        })],
+        }]}),
     )
     .await;
-    mount_gb_title(&server, QUERY, Vec::new()).await;
+    mount_gb_search(&server, json!({ "items": [] })).await;
 
     let results = search_provider_by_title_for_request(&config_for(&server), QUERY)
         .await
