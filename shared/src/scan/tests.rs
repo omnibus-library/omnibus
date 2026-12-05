@@ -125,6 +125,33 @@ fn add_physical_only_request_validate_rejects_a_meta_with_a_blank_isbn() {
 }
 
 #[test]
+fn add_physical_only_request_validate_rejects_a_meta_whose_isbn_is_an_asin() {
+    let req = AddPhysicalOnlyRequest {
+        meta: ExternalBookMeta {
+            isbn13: Some("B0DN7M3P6X".into()),
+            ..valid_meta()
+        },
+        note: None,
+    };
+    let err = req.validate().expect_err("an ASIN is not an ISBN");
+    assert!(err.contains("isbn13"), "got: {err}");
+}
+
+#[test]
+fn add_physical_only_request_validate_accepts_a_hyphenated_isbn_and_an_isbn_10() {
+    for isbn in ["978-0-14-143951-8", "0141439513"] {
+        let req = AddPhysicalOnlyRequest {
+            meta: ExternalBookMeta {
+                isbn13: Some(isbn.into()),
+                ..valid_meta()
+            },
+            note: None,
+        };
+        assert_eq!(req.validate(), Ok(()), "{isbn} should pass");
+    }
+}
+
+#[test]
 fn add_physical_only_request_validate_rejects_an_oversized_note() {
     let req = AddPhysicalOnlyRequest {
         meta: valid_meta(),

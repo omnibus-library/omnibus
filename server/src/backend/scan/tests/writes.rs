@@ -390,6 +390,31 @@ async fn api_scan_add_physical_only_returns_400_for_a_meta_with_no_isbn() {
 }
 
 #[tokio::test]
+async fn api_scan_add_physical_only_returns_400_for_a_meta_whose_isbn_is_an_asin() {
+    let (app, _state, pool) = fixture().await;
+    let user = auth_test_support::create_user(&pool, "alice").await;
+    let token = auth_test_support::bearer_token(&pool, user.id).await;
+
+    let res = app
+        .oneshot(post(
+            "/api/scan/physical-only",
+            &token,
+            serde_json::json!({ "meta": external_meta_json("Flowers of Esthelm", "B0DN7M3P6X") }),
+        ))
+        .await
+        .unwrap();
+
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let body = body_string(res).await;
+    assert!(body.contains("isbn13"), "got: {body}");
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM books")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0, "a refused request must not create a book");
+}
+
+#[tokio::test]
 async fn api_scan_wishlist_add_returns_400_for_an_oversized_book_uuid() {
     let (app, _state, pool) = fixture().await;
     let user = auth_test_support::create_user(&pool, "alice").await;

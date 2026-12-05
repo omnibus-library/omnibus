@@ -304,7 +304,7 @@ pub(super) async fn post_check_in(
     request_body = AddPhysicalOnlyRequest,
     responses(
         (status = 200, description = "The new book.", body = BookRef),
-        (status = 400, description = "`meta` has no `isbn13`, a field of `meta` is too long, or `note` is longer than 4096 characters; the body says which."),
+        (status = 400, description = "`meta` has no valid ISBN in `isbn13`, a field of `meta` is too long, or `note` is longer than 4096 characters; the body says which."),
     ),
 )]
 pub(super) async fn post_add_physical_only(
