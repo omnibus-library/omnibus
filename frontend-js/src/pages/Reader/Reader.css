@@ -653,6 +653,16 @@
   font: inherit;
   color: inherit;
 }
+.rd-hl-note .bd-journal-entry-body :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1em;
+}
+.rd-hl-note .bd-journal-entry-body pre {
+  overflow-x: auto;
+}
+.rd-hl-note .bd-journal-entry-body img {
+  max-width: 100%;
+  height: auto;
+}
 .rd-hl-swatches {
   display: flex;
   gap: 6px;

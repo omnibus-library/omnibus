@@ -34,8 +34,10 @@
 }
 
 /* A passage: the card that turns over to the quote card behind it. */
+/* min-width: 0 on both grid items lets a wide code block in a note scroll instead of stretching the card. */
 .bp-quote {
   perspective: 1600px;
+  min-width: 0;
 }
 .bp-quote-inner {
   display: grid;
@@ -47,6 +49,7 @@
 }
 .bp-quote-face {
   grid-area: 1 / 1;
+  min-width: 0;
   border-radius: var(--bp-radius);
   backface-visibility: hidden;
 }
@@ -81,6 +84,16 @@
 .bp-quote-note .bd-journal-entry-body {
   font: inherit;
   color: inherit;
+}
+.bp-quote-note .bd-journal-entry-body :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1em;
+}
+.bp-quote-note .bd-journal-entry-body pre {
+  overflow-x: auto;
+}
+.bp-quote-note .bd-journal-entry-body img {
+  max-width: 100%;
+  height: auto;
 }
 .bp-quote-meta {
   margin-top: 8px;

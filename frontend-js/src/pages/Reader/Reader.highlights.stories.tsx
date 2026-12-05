@@ -5,6 +5,7 @@ import { expect, waitFor, within } from "storybook/test";
 import { deferred, failing } from "../../testing/handlers";
 import { readerFixture, UUID } from "../../testing/readerFixtures";
 import { aWireHighlight } from "../../testing/wire";
+import "../BookDetail/BookDetail.css";
 import { Reader } from "./Reader";
 
 const r = readerFixture();
@@ -512,6 +513,32 @@ export const TheDrawerListsEveryPassage: Story = {
     await expect(
       rowOf(canvas, "The second passage").getByTestId("highlight-note"),
     ).toHaveTextContent("Add note");
+  },
+};
+
+export const ANoteWithABigHeadingAndWideCodeStaysInsideTheDrawer: Story = {
+  beforeEach() {
+    r.annotations.highlights = [
+      aWireHighlight({
+        id: 1,
+        epub_cfi_range: AMBER_RANGE,
+        text: "The first passage",
+        note: "# Big",
+        note_html: `<h1>Big</h1><pre><code>${"x".repeat(200)}</code></pre><img alt="wide" width="900" height="30" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
+      }),
+    ];
+  },
+  play: async ({ canvas, userEvent }) => {
+    const drawer = await openDrawer({ canvas, userEvent });
+    const note = rowOf(canvas, "The first passage");
+    const host = drawer.querySelector(".rd-hl-note");
+    const body = drawer.querySelector(".rd-drawer-body");
+    if (!host || !body) throw new Error("the drawer has no note or body");
+
+    await expect(getComputedStyle(note.getByRole("heading")).fontSize).toBe(
+      getComputedStyle(host).fontSize,
+    );
+    await expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
   },
 };
 

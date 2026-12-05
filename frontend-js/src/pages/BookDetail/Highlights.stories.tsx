@@ -159,6 +159,29 @@ export const ANoteShowsItsMarkdown: Story = {
   },
 };
 
+export const ANoteWithABigHeadingAndWideCodeStaysInsideItsCard: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...highlightsHandlers([
+        aWireHighlight({
+          id: 1,
+          note: "# Big",
+          note_html: `<h1>Big</h1><pre><code>${"x".repeat(200)}</code></pre><img alt="wide" width="900" height="30" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
+        }),
+      ]),
+    );
+  },
+  play: async ({ canvas }) => {
+    const note = await canvas.findByTestId("highlight-note");
+    const list = canvas.getByTestId("highlights-list");
+
+    await expect(
+      getComputedStyle(within(note).getByRole("heading")).fontSize,
+    ).toBe(getComputedStyle(note).fontSize);
+    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+  },
+};
+
 export const OpensTheReaderAtThePassage: Story = {
   beforeEach({ msw }) {
     msw.use(...highlightsHandlers(PASSAGES));
