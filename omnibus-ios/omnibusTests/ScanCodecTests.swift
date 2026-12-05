@@ -90,7 +90,7 @@ struct ScanSearchCodecTests {
         #expect(object["query"] as? String == "name of the wind")
     }
 
-    @Test("the request picker's search asks for request results")
+    @Test("a request-purpose search encodes purpose as request")
     func encodesRequestPurpose() throws {
         let object = try encodedObject(
             ScanSearchRequest(query: "flowers of esthelm", purpose: .request)
