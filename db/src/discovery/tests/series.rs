@@ -212,7 +212,7 @@ async fn get_series_omits_a_wishlist_only_book_and_counts_a_checked_in_one() {
         .iter()
         .filter_map(|b| b.title.clone())
         .collect();
-    assert!(titles.contains(&"Saga: Owned".to_string()));
-    assert!(!titles.contains(&"Saga: Wanted".to_string()), "{titles:?}");
+    assert!(titles.iter().any(|t| t == "Saga: Owned"));
+    assert!(!titles.iter().any(|t| t == "Saga: Wanted"), "{titles:?}");
     assert_eq!(series.book_count, 3);
 }

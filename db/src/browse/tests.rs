@@ -464,8 +464,8 @@ async fn list_authors_includes_audiobook_authors_from_separate_library() {
         .await
         .unwrap();
     let names: Vec<_> = combined.iter().map(|a| a.name.clone()).collect();
-    assert!(names.contains(&"Audio Author".to_string()));
-    assert!(names.contains(&"Ebook Author".to_string()));
+    assert!(names.iter().any(|t| t == "Audio Author"));
+    assert!(names.iter().any(|t| t == "Ebook Author"));
     assert_eq!(combined.len(), 2);
     drop(guard);
 }
@@ -791,7 +791,7 @@ async fn list_authors_omits_an_author_left_with_zero_books_by_an_override() {
     let authors = list_authors(&pool, &["/lib"]).await.unwrap();
     let names: Vec<_> = authors.iter().map(|a| a.name.clone()).collect();
     assert!(
-        !names.contains(&"Niklaus Wirth".to_string()),
+        !names.iter().any(|t| t == "Niklaus Wirth"),
         "emptied author dropped, got {names:?}"
     );
     assert!(

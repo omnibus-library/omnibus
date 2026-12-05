@@ -42,7 +42,7 @@ async fn search_palette_books_match_title() {
     assert_eq!(results.books.len(), 1);
     assert_eq!(results.books[0].title, "Dracula");
     assert_eq!(results.books[0].author_display, "Bram Stoker");
-    assert!(results.books[0].formats.contains(&"EPUB".to_string()));
+    assert!(results.books[0].formats.iter().any(|t| t == "EPUB"));
 }
 
 #[tokio::test]
