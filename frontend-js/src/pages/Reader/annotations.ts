@@ -144,7 +144,6 @@ export function useHighlights(uuid: BookUuid, bridge: AnnotationBridge) {
     } catch {
       return;
     }
-    client.setQueryData(highlightsQuery(uuid).queryKey, saved);
     const fetched = saved.find((h) => h.id === id);
     if (fetched === undefined) return;
     mapHeld((list) =>
