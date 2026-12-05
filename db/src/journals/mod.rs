@@ -234,7 +234,7 @@ pub async fn delete_journal_entry(
 }
 
 /// Best-effort delete of any `candidates` no longer embedded by any journal
-/// entry or review, called after the caller's own mutation has committed.
+/// entry, review or highlight note, called after the caller's own mutation has committed.
 /// Failures (a DB error on the reference check, a panic in the unlink) are
 /// logged and swallowed, never failing that mutation; the sibling
 /// `deletion::purge::orphaned_images` propagates the DB error instead.
@@ -260,9 +260,10 @@ pub(crate) async fn cleanup_orphaned_images(pool: &SqlitePool, candidates: HashS
     }
 }
 
-/// Narrow `candidates` to the names no journal entry and no review (text or
-/// notes) still embeds — both share the one image store — counting a review a
-/// merge not yet undone holds only in its snapshot, since undo restores it.
+/// Narrow `candidates` to the names no journal entry, no review (text or
+/// notes) and no highlight note still embeds — all share the one image store —
+/// counting a review a merge not yet undone holds only in its snapshot, since
+/// undo restores it.
 /// Matched on the full embed path so a bare-name substring can't false-positive.
 /// Returns the raw `sqlx::Error` for each caller to handle: [`cleanup_orphaned_images`]
 /// swallows and logs, `deletion::purge::orphaned_images` propagates.
@@ -275,12 +276,14 @@ pub(crate) async fn unreferenced_image_names(
         return Ok(Vec::new());
     }
     // One fetch matched in memory beats a per-candidate `instr()` scan while the
-    // table stays small.
+    // table stays small. Highlight notes are filtered in SQL: most hold no image.
     let mut bodies: Vec<String> = sqlx::query_scalar(
         "SELECT body_md FROM journal_entries
          UNION ALL SELECT body_md FROM reviews WHERE body_md IS NOT NULL
-         UNION ALL SELECT notes_md FROM reviews WHERE notes_md IS NOT NULL",
+         UNION ALL SELECT notes_md FROM reviews WHERE notes_md IS NOT NULL
+         UNION ALL SELECT note FROM annotations WHERE instr(note, ?) > 0",
     )
+    .bind(markdown::IMAGE_URL_PREFIX)
     .fetch_all(pool)
     .await?;
     bodies.extend(crate::merge::undoable_review_markdown(pool, None).await?);

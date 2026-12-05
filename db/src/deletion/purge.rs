@@ -189,8 +189,8 @@ async fn journal_image_names(
     Ok(names)
 }
 
-/// Narrow `candidates` to the names no surviving journal entry or review
-/// still embeds, via the shared batched check in
+/// Narrow `candidates` to the names no surviving journal entry, review or
+/// highlight note still embeds, via the shared batched check in
 /// [`crate::journals::unreferenced_image_names`] — unlike its
 /// swallow-and-log sibling `journals::cleanup_orphaned_images`, this caller
 /// propagates a DB error to the deletion transaction it guards.
