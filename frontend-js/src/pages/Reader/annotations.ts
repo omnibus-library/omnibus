@@ -4,6 +4,7 @@ import {
   type BookUuid,
   createHighlight,
   deleteHighlight,
+  fetchHighlights,
   type Highlight,
   type HighlightColor,
   recolorHighlight,
@@ -138,13 +139,12 @@ export function useHighlights(uuid: BookUuid, bridge: AnnotationBridge) {
   async function adoptRendering(id: number) {
     let saved: Highlight[];
     try {
-      saved = await client.fetchQuery({
-        ...highlightsQuery(uuid),
-        staleTime: 0,
-      });
+      // Not `fetchQuery`: it joins a list read already in flight, which a save made since may have outdated.
+      saved = await fetchHighlights(uuid);
     } catch {
       return;
     }
+    client.setQueryData(highlightsQuery(uuid).queryKey, saved);
     const fetched = saved.find((h) => h.id === id);
     if (fetched === undefined) return;
     mapHeld((list) =>
