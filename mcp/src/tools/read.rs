@@ -493,19 +493,17 @@ impl OmnibusMcp {
     )]
     pub async fn list_shelves(&self) -> Result<Json<ShelfList>, ErrorData> {
         let rows: Vec<serde_json::Value> = self.client.get_json("/api/shelves", &[]).await?;
-        let mut shelves = Vec::with_capacity(rows.len());
-        for row in rows {
-            // An older server still lists the retired `wishlist` kind; any other unreadable row is drift.
-            if row.get("kind").and_then(serde_json::Value::as_str) == Some("wishlist") {
-                continue;
-            }
-            shelves.push(
+        // An older server still lists the retired `wishlist` kind; any other unreadable row is drift.
+        let shelves = rows
+            .into_iter()
+            .filter(|row| row["kind"] != "wishlist")
+            .map(|row| {
                 serde_json::from_value(row).map_err(|e| ClientError::Decode {
                     path: "/api/shelves".into(),
                     message: e.to_string(),
-                })?,
-            );
-        }
+                })
+            })
+            .collect::<Result<_, _>>()?;
         Ok(Json(ShelfList { shelves }))
     }
 
