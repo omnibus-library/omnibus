@@ -28,11 +28,14 @@ function mount() {
 }
 
 /**
- * Mounts the hook over a server that takes every note PATCH, and holds one loaded row with no
- * note. `answerListWith` sets what the next list reads answer.
+ * Mounts the hook over a server that takes every note PATCH, and holds one loaded row whose note
+ * is rendered. `answerListWith` sets what the next list reads answer.
  */
 async function holdingOneRow() {
-  let listing = () => Response.json([aWireHighlight({ id: 1 })]);
+  let listing = () =>
+    Response.json([
+      aWireHighlight({ id: 1, note: "old", note_html: "<p>old</p>" }),
+    ]);
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_url: string, init?: RequestInit) =>
