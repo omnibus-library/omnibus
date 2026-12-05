@@ -162,8 +162,22 @@ async fn stub_service() -> OmnibusMcp {
         };
         (headers, AxumJson(library))
     }
+    // An older server's shelf list, which still carries the retired `wishlist` kind.
+    async fn shelves() -> AxumJson<serde_json::Value> {
+        let shelf = |id: i64, kind: &str, name: &str| {
+            serde_json::json!({
+                "id": id, "owner_user_id": 1, "owner_username": "reader", "kind": kind,
+                "name": name, "visibility": "private", "accent": null, "book_count": 2
+            })
+        };
+        AxumJson(serde_json::json!([
+            shelf(1, "wishlist", "reader's Wishlist"),
+            shelf(2, "manual", "Winter reads"),
+        ]))
+    }
     let app = Router::new()
         .route("/api/auth/login", post(login))
+        .route("/api/shelves", get(shelves))
         .route("/api/ebooks", get(ebooks))
         .route("/api/ebooks/uuid-frank", get(book));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -220,4 +234,14 @@ async fn list_books_tool_carries_the_header_pagination_metadata() {
     assert_eq!(page.0.library.books.len(), 1);
     assert_eq!(page.0.next_cursor.as_deref(), Some("cursor-2"));
     assert_eq!(page.0.total, Some(1));
+}
+
+#[tokio::test]
+async fn list_shelves_tool_skips_a_shelf_of_a_kind_it_cannot_read() {
+    let service = stub_service().await;
+
+    let shelves = service.list_shelves().await.unwrap();
+
+    let names: Vec<&str> = shelves.0.shelves.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["Winter reads"]);
 }

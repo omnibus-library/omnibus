@@ -492,7 +492,12 @@ impl OmnibusMcp {
         description = "List every shelf visible to the signed-in user, with kind (manual or smart/rule-based), visibility, and live book counts. Shelf ids feed get_shelf."
     )]
     pub async fn list_shelves(&self) -> Result<Json<ShelfList>, ErrorData> {
-        let shelves = self.client.get_json("/api/shelves", &[]).await?;
+        let rows: Vec<serde_json::Value> = self.client.get_json("/api/shelves", &[]).await?;
+        // An older server still lists the retired `wishlist` kind; skip any row this build can't read.
+        let shelves = rows
+            .into_iter()
+            .filter_map(|row| serde_json::from_value(row).ok())
+            .collect();
         Ok(Json(ShelfList { shelves }))
     }
 
