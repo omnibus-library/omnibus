@@ -139,10 +139,7 @@ test.describe("shelf gallery", () => {
       ownShelf,
       expectMutation,
     }) => {
-      test.fixme(
-        true,
-        "Parity gap: React's shelf row omits empty shelves, so an empty shelf can't be selected on the library page (the shelf page's empty state is covered in shelf_detail)",
-      );
+      // A favorite, so the row carries it though it holds nothing.
       const shelf = await ownShelf("E2E Gallery Empty");
 
       await test.step("select the empty shelf", async () => {
@@ -177,7 +174,7 @@ test.describe("shelf gallery", () => {
     }) => {
       const alpha = await fetchBookUuidByTitle(request, "Alpha");
       const beta = await fetchBookUuidByTitle(request, "Beta in the Series");
-      // The row leaves an empty shelf out, so it starts with one book.
+      // One member to start, so the grid has a book before the add.
       const shelf = await ownShelf("E2E Gallery Add", { book_uuids: [beta] });
       const picker = libraryPage.addBooksModal;
 
@@ -403,6 +400,101 @@ test.describe("shelf gallery", () => {
         await expect(libraryPage.shelfFacets).toContainText("Public");
         // A smart shelf's members come from its rules, so nothing offers to add.
         await expect(libraryPage.shelfAddBooksButton).toHaveCount(0);
+      });
+    });
+  });
+
+  test.describe("favorites", () => {
+    // The admin's row holds every spec's favorites, so each check is by id.
+    test("carry only the reader's favorites on the row, empty ones included", async ({
+      libraryPage,
+      ownShelf,
+      request,
+    }) => {
+      const alpha = await fetchBookUuidByTitle(request, "Alpha");
+      const stocked = await ownShelf("E2E Row Stocked", {
+        book_uuids: [alpha],
+      });
+      const empty = await ownShelf("E2E Row Empty");
+      const unfavorited = await ownShelf("E2E Row Unfavorited", {
+        book_uuids: [alpha],
+        favorite: false,
+      });
+      // Public, so the admin may see it; nobody has favorited it for them.
+      const othersPublic = await ownShelf(
+        "E2E Row Others",
+        { visibility: "public", book_uuids: [alpha] },
+        "reader",
+      );
+
+      await test.step("open the library", async () => {
+        await libraryPage.goto();
+      });
+
+      // The stocked tile landing means the list answered, so the absences are real.
+      await test.step("check the row carries the favorites alone", async () => {
+        await expect(libraryPage.galleryShelfTile(stocked.id)).toBeVisible();
+        await expect(libraryPage.galleryShelfTile(empty.id)).toBeVisible();
+        await expect(
+          libraryPage.galleryShelfTile(empty.id),
+        ).toHaveAccessibleName(/\b0 books\b/);
+        await expect(libraryPage.galleryShelfTile(unfavorited.id)).toHaveCount(
+          0,
+        );
+        await expect(libraryPage.galleryShelfTile(othersPublic.id)).toHaveCount(
+          0,
+        );
+      });
+    });
+
+    test("return to All Books once the selected shelf is unfavorited", async ({
+      libraryPage,
+      shelvesIndexPage,
+      ownShelf,
+      expectMutation,
+      request,
+    }) => {
+      const alpha = await fetchBookUuidByTitle(request, "Alpha");
+      const shelf = await ownShelf("E2E Row Unfavorite", {
+        book_uuids: [alpha],
+      });
+      const gallery = libraryPage.shelfGallery;
+
+      await test.step("select the shelf", async () => {
+        await libraryPage.goto();
+        await libraryPage.table.switchTo();
+        await expectMutation(shelves.page(), () =>
+          libraryPage.selectShelf(shelf),
+        );
+        await expect(libraryPage.table.rows).toHaveCount(1);
+      });
+
+      await test.step("unfavorite it on the shelves index", async () => {
+        await gallery.openAllShelves();
+        await shelvesIndexPage.assertDisplayed();
+        await expectMutation(shelves.unfavorite(shelf.id), () =>
+          shelvesIndexPage.toggleFavorite(shelf.id),
+        );
+        await expect(
+          shelvesIndexPage.favoriteStar(shelf.id),
+        ).toHaveAccessibleName("Favorite");
+      });
+
+      await test.step("go back to the library", async () => {
+        await shelvesIndexPage.topNav.openLibrary();
+        await libraryPage.assertDisplayed();
+      });
+
+      // The saved pick names a shelf the row no longer shows, so it snaps back.
+      await test.step("check All Books is selected and the shelf is gone", async () => {
+        await expect(gallery.allBooksTile).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await expect(libraryPage.galleryShelfTile(shelf.id)).toHaveCount(0);
+        await expect
+          .poll(() => libraryPage.table.rows.count())
+          .toBeGreaterThanOrEqual(FIXTURE_BOOKS.length);
       });
     });
   });

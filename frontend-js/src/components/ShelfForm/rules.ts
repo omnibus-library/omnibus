@@ -198,6 +198,8 @@ export function previewRequest(matchMode: MatchMode, drafts: RuleDraft[]) {
 type CreateForm = {
   name: string;
   visibility: Shelf["visibility"];
+  /** Whether the new shelf goes on the creator's Library row. */
+  favorite: boolean;
 } & (
   | { kind: "smart"; matchMode: MatchMode; drafts: RuleDraft[] }
   | { kind: "manual"; picked: readonly Book[] }
@@ -205,12 +207,13 @@ type CreateForm = {
 
 /** The body of `POST /api/shelves`: a smart shelf carries its complete rules and no books, a hand-picked one its books and no rules. */
 export function createRequest(form: CreateForm): CreateShelfRequest {
-  const { name, visibility } = form;
+  const { name, visibility, favorite } = form;
   if (form.kind === "smart") {
     return {
       kind: "smart",
       name,
       visibility,
+      favorite,
       match_mode: form.matchMode,
       rules: previewRequest(form.matchMode, form.drafts).rules,
       book_uuids: [],
@@ -220,6 +223,7 @@ export function createRequest(form: CreateForm): CreateShelfRequest {
     kind: "manual",
     name,
     visibility,
+    favorite,
     match_mode: null,
     rules: [],
     book_uuids: form.picked.map((b) => b.uuid),

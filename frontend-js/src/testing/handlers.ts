@@ -463,13 +463,15 @@ export type ShelfWrite =
   | { op: "add"; uuids: string[] }
   | { op: "remove"; uuid: string }
   | { op: "patch"; body: UpdateShelfRequest }
+  | { op: "favorite"; on: boolean }
   | { op: "delete" };
 
 /**
  * One shelf and its members, kept between reads and writes: `GET` the shelf and its
  * page (narrowed by `filter`, each request's params landing in `requests`), `POST`
- * books from `pool` onto it, `DELETE` one off, `PATCH` fields over it, `DELETE` the
- * shelf (after which it is a 404). Each write lands in `writes`.
+ * books from `pool` onto it, `DELETE` one off, `PATCH` fields over it, `PUT` or
+ * `DELETE` its favorite, `DELETE` the shelf (after which it is a 404). Each write
+ * lands in `writes`.
  */
 export function shelfDetailHandlers(
   shelf: Shelf,
@@ -529,11 +531,46 @@ export function shelfDetailHandlers(
       };
       return HttpResponse.json({ ...current, book_count: held.length });
     }),
+    ...[true, false].map((on) =>
+      http[on ? "put" : "delete"]("/api/shelves/:id/favorite", () => {
+        writes.push({ op: "favorite", on });
+        if (!current) return gone();
+        current = { ...current, favorite: on };
+        return new HttpResponse(null, { status: 204 });
+      }),
+    ),
     http.delete("/api/shelves/:id", () => {
       writes.push({ op: "delete" });
       current = null;
       return new HttpResponse(null, { status: 204 });
     }),
+  ];
+}
+
+/**
+ * `GET /api/shelves` with each shelf's favorite kept between reads, and `PUT` /
+ * `DELETE /api/shelves/{id}/favorite` flipping it. Each write appends
+ * `favorite:<id>` or `unfavorite:<id>` to `writes`; `refuse` answers them 500.
+ */
+export function shelfFavoriteHandlers(
+  shelves: ShelfSummary[],
+  writes: string[] = [],
+  { refuse = false }: { refuse?: boolean } = {},
+) {
+  let current = shelves;
+  return [
+    http.get("/api/shelves", () => HttpResponse.json(current)),
+    ...[true, false].map((on) =>
+      http[on ? "put" : "delete"]("/api/shelves/:id/favorite", ({ params }) => {
+        const id = Number(params.id);
+        writes.push(`${on ? "favorite" : "unfavorite"}:${id}`);
+        if (refuse) return new HttpResponse("failed with 500", { status: 500 });
+        current = current.map((s) =>
+          s.id === id ? { ...s, favorite: on } : s,
+        );
+        return new HttpResponse(null, { status: 204 });
+      }),
+    ),
   ];
 }
 

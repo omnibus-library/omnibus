@@ -195,6 +195,12 @@ export const SaveAsShelf: Story = {
     ).toBeVisible();
 
     const loadedAt = storyClient().getQueryState(["shelves"])?.dataUpdatedAt;
+    // Saved as a shelf but kept off the Library row.
+    await userEvent.click(
+      within(dialog).getByRole("checkbox", {
+        name: "Favorite: show it on my Library row",
+      }),
+    );
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Create" }),
     );
@@ -205,6 +211,7 @@ export const SaveAsShelf: Story = {
         kind: "smart",
         name: "Brandon Sanderson · EPUB",
         visibility: "private",
+        favorite: false,
         match_mode: "all",
         rules: [
           { field: "author", op: "is", value: "Brandon Sanderson" },

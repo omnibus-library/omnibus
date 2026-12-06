@@ -20,6 +20,7 @@ function aShelf(overrides: Partial<Shelf> = {}): Shelf {
     accent: "oklch(0.6 0.15 250)",
     bookCount: 2,
     covers: [],
+    favorite: true,
     owner: { id: ADA.id, name: "ada", hasAvatar: false },
     ...overrides,
   };

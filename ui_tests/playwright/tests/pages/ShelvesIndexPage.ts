@@ -59,6 +59,16 @@ export class ShelvesIndexPage extends BasePage {
     return this.page.getByTestId(`shelf-card-${shelfId}`);
   }
 
+  /** A card's favorite star, beside its link; named "Favorite" or "Favorited". */
+  favoriteStar(shelfId: number): Locator {
+    return this.page.getByTestId(`shelf-favorite-${shelfId}`);
+  }
+
+  /** The alert a card shows when its star's save fails. */
+  favoriteError(shelfId: number): Locator {
+    return this.page.getByTestId(`shelf-favorite-error-${shelfId}`);
+  }
+
   /** The group of shelves one owner holds. */
   ownerGroup(ownerId: number): Locator {
     return this.page.getByTestId(`shelves-group-${ownerId}`);
@@ -85,6 +95,11 @@ export class ShelvesIndexPage extends BasePage {
 
   async openShelf(shelfId: number): Promise<void> {
     await this.shelfCard(shelfId).click();
+  }
+
+  /** Presses a card's star, which favorites or unfavorites the shelf. */
+  async toggleFavorite(shelfId: number): Promise<void> {
+    await this.favoriteStar(shelfId).click();
   }
 
   async openNewShelf(): Promise<void> {

@@ -7,6 +7,8 @@ export type Shelf = {
   kind: string;
   name: string;
   book_count: number;
+  /** Whether the asking reader has it on their Library row. */
+  favorite: boolean;
 };
 
 /** The id and name a shelf is picked by on screen. */
@@ -29,6 +31,8 @@ export type NewShelf = {
   match_mode: "all" | "any" | null;
   rules: ShelfRule[];
   book_uuids: string[];
+  /** Puts it on the creator's Library row; the server defaults it on. */
+  favorite?: boolean;
 };
 
 /** A smart shelf that matches books by `author`; nothing is hand-picked. */

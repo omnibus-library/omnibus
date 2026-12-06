@@ -19,26 +19,22 @@ import {
 import { sortLockReason } from "./sorting";
 
 /**
- * The shelves the row carries: the reader's own, plus other readers' public
- * shelves, minus any with no books in. The server's order is kept and nothing
- * is capped, as the row pages sideways.
+ * The shelves the row carries: the reader's favorites, empty ones included.
+ * The list holds only shelves the reader can see, so nothing else filters. The
+ * server's order is kept and nothing is capped, as the row pages sideways.
  */
-export function railShelves(all: Shelf[], viewerId: UserId): Shelf[] {
-  return all.filter(
-    (s) =>
-      (s.owner.id === viewerId || s.visibility === "public") && s.bookCount > 0,
-  );
+export function railShelves(all: Shelf[]): Shelf[] {
+  return all.filter((s) => s.favorite);
 }
 
-/** Whether a saved shelf pick names a shelf the row no longer shows: gone, emptied or no longer shared. */
+/** Whether a saved shelf pick names a shelf the row no longer shows: gone, unfavorited or no longer shared. */
 export function selectionOffRail(
   selection: ShelfSelection,
   all: Shelf[],
-  viewerId: UserId,
 ): boolean {
   return (
     selection.kind === "shelf" &&
-    !railShelves(all, viewerId).some((s) => s.id === selection.id)
+    !railShelves(all).some((s) => s.id === selection.id)
   );
 }
 
@@ -123,12 +119,11 @@ export function useShelfLens(prefs: Prefs) {
   };
 
   // A stored shelf the row no longer shows snaps back to All, judged only against a list that loaded.
-  const viewerId = useCurrentUser().id;
   useEffect(() => {
-    if (!shelves || !selectionOffRail(selection, shelves, viewerId)) return;
+    if (!shelves || !selectionOffRail(selection, shelves)) return;
     setSelection({ kind: "all" });
     saveShelfSelection({ kind: "all" });
-  }, [selection, shelves, viewerId]);
+  }, [selection, shelves]);
 
   const sortLock = sortLockReason(
     shelves?.find((s) => s.id === shelfId)?.kind ?? null,

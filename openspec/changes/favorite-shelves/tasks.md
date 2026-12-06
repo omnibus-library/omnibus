@@ -23,11 +23,11 @@ Prerequisite: the Figma comps for the star (on shelf cards, the shelf page heade
 
 ## 4. Web client (frontend-js)
 
-- [ ] 4.1 Regenerate the API client. Make `railShelves` in `pages/Library/shelfLens.ts` keep only `favorite` shelves. Update `shelfLens.test.ts`: unfavorited shelves are dropped, an empty favorite is kept, no favorites leaves an empty row, and `selectionOffRail` is true once the selected shelf is unfavorited.
-- [ ] 4.2 Add `StarGlyph` and a favorite toggle (the mutation, with an optimistic update to `shelvesQuery`) to the `pages/Shelves/` cards and to `pages/ShelfDetail/ShelfHero.tsx`, matching the comps. Storybook `play` tests in `Shelves.stories.tsx` and `ShelfDetail.stories.tsx` assert that the "Favorite" / "Favorited" label flips and the request is sent.
-- [ ] 4.3 Add the Favorite checkbox, ticked by default, to `components/ShelfForm/CreateShelfModal.tsx`, which covers both Create Shelf and the `FilterBar` "Save as shelf" path. A `CreateShelfModal.stories.tsx` play test asserts that the default sends `favorite: true` and that unticking sends `false`.
-- [ ] 4.4 Playwright: update `shelf_gallery.spec.ts` (the row shows only favorites, and unfavoriting the selected shelf returns to All Books), `shelves_index.spec.ts` and `shelf_detail.spec.ts` (the toggle), and `shelves.spec.ts` (the create checkbox on both paths). Run `just e2e-ci` on those specs.
-- [ ] 4.5 Re-check the `ui-validate` skill per rule 98 (`pages/Library/` changed). Update `docs/qa/agentic_exploration/flows/creating_a_shelf.md` for the checkbox, and `site/src/docs/shelves.html` for favorites.
+- [x] 4.1 Regenerate the API client. Make `railShelves` in `pages/Library/shelfLens.ts` keep only `favorite` shelves. Update `shelfLens.test.ts`: unfavorited shelves are dropped, an empty favorite is kept, no favorites leaves an empty row, and `selectionOffRail` is true once the selected shelf is unfavorited.
+- [x] 4.2 Add `StarGlyph` and a favorite toggle (the mutation, with an optimistic update to `shelvesQuery`) to the `pages/Shelves/` cards and to `pages/ShelfDetail/ShelfHero.tsx`, matching the comps. Storybook `play` tests in `Shelves.stories.tsx` and `ShelfDetail.stories.tsx` assert that the "Favorite" / "Favorited" label flips and the request is sent.
+- [x] 4.3 Add the Favorite checkbox, ticked by default, to `components/ShelfForm/CreateShelfModal.tsx`, which covers both Create Shelf and the `FilterBar` "Save as shelf" path. A `CreateShelfModal.stories.tsx` play test asserts that the default sends `favorite: true` and that unticking sends `false`.
+- [x] 4.4 Playwright: update `shelf_gallery.spec.ts` (the row shows only favorites, and unfavoriting the selected shelf returns to All Books), `shelves_index.spec.ts` and `shelf_detail.spec.ts` (the toggle), and `shelves.spec.ts` (the create checkbox on both paths). Run `just e2e-ci` on those specs.
+- [x] 4.5 Re-check the `ui-validate` skill per rule 98 (`pages/Library/` changed). Update `docs/qa/agentic_exploration/flows/creating_a_shelf.md` for the checkbox, and `site/src/docs/shelves.html` for favorites.
 
 ## 5. iOS client (omnibus-ios)
 

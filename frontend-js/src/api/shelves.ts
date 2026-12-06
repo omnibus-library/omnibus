@@ -11,11 +11,13 @@ import { failure, fetchJson, ok, parseBookUuid, send } from "./core";
 import {
   getAddShelfBooksUrl,
   getDeleteShelfUrl,
+  getFavoriteShelfUrl,
   getRemoveShelfBookUrl,
   getShelf,
   getShelfPage,
   getShelvesContainingUrl,
   getSmartShelvesContainingUrl,
+  getUnfavoriteShelfUrl,
   listShelves,
   updateShelf as patchShelf,
   createShelf as postShelf,
@@ -42,6 +44,8 @@ export function toShelf(wire: ShelfSummaryWire) {
     bookCount: wire.book_count,
     // Up to four members that have a cover, for the ledge.
     covers: (wire.cover_uuids ?? []).flatMap((u) => parseBookUuid(u) ?? []),
+    // The reader's own pick: it puts the shelf on their Library row.
+    favorite: wire.favorite ?? false,
     owner: {
       id: wire.owner_user_id as UserId,
       name: wire.owner_username,
@@ -113,6 +117,16 @@ export async function updateShelf(
   body: UpdateShelfRequest,
 ): Promise<ShelfDetail> {
   return toShelfDetail(ok(await patchShelf(id, body)));
+}
+
+/** Favorites a shelf for the reader, or unfavorites it. */
+export async function setShelfFavorite(
+  id: number,
+  favorite: boolean,
+): Promise<void> {
+  await (favorite
+    ? send(getFavoriteShelfUrl(id), "PUT")
+    : send(getUnfavoriteShelfUrl(id), "DELETE"));
 }
 
 /** Deletes a shelf; its books stay in the library. */

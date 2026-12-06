@@ -101,7 +101,10 @@ control as missing when you are on iOS.
    the visibility you chose to be checkable at all on that surface, choose
    **Public**; if you choose Private, journal the choice and record the
    confirmation as `uncertain` rather than claiming the app agreed with you.
-5. Click **Create**.
+5. **(web)** Leave **Favorite: show it on my Library row** ticked, as it
+   opens, and click **Create**. The rail lists only your favorites, so a
+   shelf made with it unticked lands on the **All shelves** page alone — not
+   missing, just not a favorite. **(iOS)** Tap **Create**.
 6. **(web)** Confirm it appears in the rail, with the name, visibility, and kind
    you chose — a public shelf says PUBLIC and a private one carries no marker,
    on the rail chip, on the web as on iOS — but selecting the shelf shows a facet
@@ -212,6 +215,16 @@ those, the create, the edit, and the delete are what the audit reconciles.
 `Create` reads bare on an empty form and gains a count — `Create · N` — once a
 name and a rule or members exist. Four agents have reported the plain label as
 though it disagreed with the documentation; it is one control in two states.
+
+## The rail holds favorites, not every shelf
+
+On the web, the Library rail lists **All Books** and then only the shelves you
+have favorited — empty ones included — and never another reader's shelf
+unless you starred it. Every shelf you can see is on the **All shelves** page,
+each card with a star (**Favorite** / **Favorited**) on its ledge; a shelf's
+own page has the same toggle beside **Add books**. A shelf missing from the
+rail but present on **All shelves** with an unlit star is correct. Unstarring
+the shelf the rail has selected puts the library back on **All Books**.
 
 ## What the New-shelf form carries that this document did not mention
 

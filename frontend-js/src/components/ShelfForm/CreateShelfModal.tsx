@@ -44,6 +44,7 @@ export function CreateShelfModal({
     initial?.drafts.length ? initial.drafts : [BLANK_DRAFT],
   );
   const [picked, setPicked] = useState<Book[]>([]);
+  const [favorite, setFavorite] = useState(true);
   const create = useMutation({
     mutationFn: createShelf,
     onSuccess: onCreated,
@@ -116,6 +117,18 @@ export function CreateShelfModal({
         className="shelf-modal-foot"
         busy={create.isPending}
         onCancel={onClose}
+        lead={
+          <label className="shelf-favorite-check">
+            <input
+              type="checkbox"
+              data-testid="shelf-favorite-check"
+              checked={favorite}
+              disabled={create.isPending}
+              onChange={(e) => setFavorite(e.target.checked)}
+            />
+            Favorite: show it on my Library row
+          </label>
+        }
         submit={{
           label: kind === "smart" ? "Create" : `Create · ${picked.length}`,
           busyLabel: "Creating…",
@@ -124,8 +137,8 @@ export function CreateShelfModal({
             create.mutate(
               createRequest(
                 kind === "smart"
-                  ? { kind, name, visibility, matchMode, drafts }
-                  : { kind, name, visibility, picked },
+                  ? { kind, name, visibility, favorite, matchMode, drafts }
+                  : { kind, name, visibility, favorite, picked },
               ),
             ),
         }}

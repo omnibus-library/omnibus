@@ -6,12 +6,14 @@ import {
   createShelfHandler,
   failing,
   hanging,
+  shelfFavoriteHandlers,
   shelvesHandler,
 } from "../../testing/handlers";
 import { aWireShelf, aWireShelfDetail, WIRE_ADA } from "../../testing/wire";
 import { Shelves } from "./Shelves";
 
 const created: CreateShelfRequest[] = [];
+const favoriteWrites: string[] = [];
 
 const BOB = { owner_user_id: 2, owner_username: "bob" };
 
@@ -285,5 +287,53 @@ export const NewShelfFromEmpty: Story = {
     await waitFor(() =>
       expect(canvas.queryByRole("dialog", { name: "New shelf" })).toBeNull(),
     );
+  },
+};
+
+/** Bob's public shelf starts unfavorited: its star flips the label both ways and sends each change. */
+export const FavoriteToggle: Story = {
+  beforeEach({ msw }) {
+    favoriteWrites.length = 0;
+    msw.use(
+      ...shelfFavoriteHandlers(
+        SHELVES.map((s) => (s.id === 6 ? { ...s, favorite: false } : s)),
+        favoriteWrites,
+      ),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const star = await canvas.findByTestId("shelf-favorite-6");
+    await expect(star).toHaveAccessibleName("Favorite");
+    await expect(star).toHaveAccessibleDescription("Bob’s picks");
+
+    await userEvent.click(star);
+    await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
+    await expect(favoriteWrites).toEqual(["favorite:6"]);
+
+    await userEvent.click(star);
+    await waitFor(() => expect(star).toHaveAccessibleName("Favorite"));
+    await expect(favoriteWrites).toEqual(["favorite:6", "unfavorite:6"]);
+  },
+};
+
+/** A refused toggle puts the star back and says so. */
+export const FavoriteRefused: Story = {
+  beforeEach({ msw }) {
+    favoriteWrites.length = 0;
+    msw.use(
+      ...shelfFavoriteHandlers(SHELVES, favoriteWrites, { refuse: true }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const star = await canvas.findByTestId("shelf-favorite-3");
+    await expect(star).toHaveAccessibleName("Favorited");
+
+    await userEvent.click(star);
+
+    await expect(
+      await canvas.findByTestId("shelf-favorite-error-3"),
+    ).toHaveTextContent("Couldn’t change favorite");
+    await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
+    await expect(favoriteWrites).toEqual(["unfavorite:3"]);
   },
 };

@@ -7,6 +7,8 @@ export class CreateShelfModalComponent extends BaseComponent {
   readonly handPickedButton: Locator;
   readonly nameField: Locator;
   readonly searchField: Locator;
+  /** Ticked as the modal opens: the new shelf goes on the Library row. */
+  readonly favoriteCheck: Locator;
   readonly createButton: Locator;
   readonly errorMessage: Locator;
 
@@ -18,6 +20,9 @@ export class CreateShelfModalComponent extends BaseComponent {
     });
     this.nameField = this.root.getByTestId("shelf-name-input");
     this.searchField = this.root.getByLabel("Search your library");
+    this.favoriteCheck = this.root.getByRole("checkbox", {
+      name: "Favorite: show it on my Library row",
+    });
     this.createButton = this.root.getByTestId("shelf-create-submit");
     this.errorMessage = page.getByTestId("shelf-create-error");
   }
@@ -26,6 +31,16 @@ export class CreateShelfModalComponent extends BaseComponent {
   async fillHandPickedShelf(name: string): Promise<void> {
     await this.handPickedButton.click();
     await this.nameField.fill(name);
+  }
+
+  /** Names the shelf, over whatever name the modal opened with. */
+  async nameShelf(name: string): Promise<void> {
+    await this.nameField.fill(name);
+  }
+
+  /** Unticks Favorite, so the new shelf stays off the Library row. */
+  async leaveOffLibraryRow(): Promise<void> {
+    await this.favoriteCheck.uncheck();
   }
 
   /** Finds a book in the hand-picked body's picker and picks it. */

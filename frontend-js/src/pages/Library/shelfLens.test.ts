@@ -13,67 +13,63 @@ const ME = userId(1);
 const THEM = userId(2);
 
 describe("railShelves", () => {
-  it("keeps the readers own shelves whatever their visibility or kind", () => {
+  it("keeps only the readers favorites, whoever owns them", () => {
     const all = [
-      aShelf({ id: 1, visibility: "private" }),
-      aShelf({ id: 2, kind: "smart", visibility: "public" }),
-    ];
-
-    expect(railShelves(all, ME).map((s) => s.id)).toEqual([1, 2]);
-  });
-
-  it("keeps another readers public shelf but not their private one", () => {
-    const all = [
+      aShelf({ id: 1, favorite: true }),
+      aShelf({ id: 2, favorite: false }),
       aShelf({
-        id: 1,
+        id: 3,
         owner: { id: THEM, name: "x", hasAvatar: false },
         visibility: "public",
-      }),
-      aShelf({
-        id: 2,
-        owner: { id: THEM, name: "x", hasAvatar: false },
-        visibility: "private",
+        favorite: true,
       }),
     ];
 
-    expect(railShelves(all, ME).map((s) => s.id)).toEqual([1]);
+    expect(railShelves(all).map((s) => s.id)).toEqual([1, 3]);
   });
 
-  it.each(["manual", "smart"] as const)("drops an empty %s shelf", (kind) => {
-    expect(railShelves([aShelf({ kind, bookCount: 0 })], ME)).toEqual([]);
+  it.each(["manual", "smart"] as const)(
+    "keeps an empty favorite %s shelf",
+    (kind) => {
+      expect(railShelves([aShelf({ kind, bookCount: 0 })]).length).toBe(1);
+    },
+  );
+
+  it("leaves the row empty when nothing is a favorite", () => {
+    const all = [
+      aShelf({ id: 1, favorite: false }),
+      aShelf({ id: 2, favorite: false }),
+    ];
+
+    expect(railShelves(all)).toEqual([]);
   });
 
-  it("keeps the servers order and every qualifying shelf", () => {
+  it("keeps the servers order and every favorite", () => {
     const all = Array.from({ length: 12 }, (_, i) => aShelf({ id: i + 1 }));
 
-    expect(railShelves(all, ME).map((s) => s.id)).toEqual(all.map((s) => s.id));
+    expect(railShelves(all).map((s) => s.id)).toEqual(all.map((s) => s.id));
   });
 });
 
 describe("selectionOffRail", () => {
-  const theirs = { id: THEM, name: "x", hasAvatar: false };
   const all = [
-    aShelf({ id: 1, bookCount: 0 }),
-    aShelf({ id: 2, owner: theirs, visibility: "private" }),
-    aShelf({ id: 4, bookCount: 2 }),
-    aShelf({ id: 5, owner: theirs, visibility: "public" }),
+    aShelf({ id: 1, favorite: false }),
+    aShelf({ id: 4, bookCount: 0 }),
   ];
   const picked = (id: number) => ({ kind: "shelf", id }) as const;
 
   it.each([
-    ["the readers emptied shelf", 1],
-    ["another readers private shelf", 2],
+    ["a shelf that was unfavorited", 1],
     ["a shelf the list no longer holds", 99],
   ])("holds for %s", (_case, id) => {
-    expect(selectionOffRail(picked(id), all, ME)).toBe(true);
+    expect(selectionOffRail(picked(id), all)).toBe(true);
   });
 
   it.each([
-    ["the readers own shelf", picked(4)],
-    ["another readers public shelf", picked(5)],
+    ["an empty favorite", picked(4)],
     ["All Books", { kind: "all" } as const],
   ])("does not hold for %s", (_case, selection) => {
-    expect(selectionOffRail(selection, all, ME)).toBe(false);
+    expect(selectionOffRail(selection, all)).toBe(false);
   });
 });
 

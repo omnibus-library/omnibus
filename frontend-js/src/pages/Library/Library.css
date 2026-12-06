@@ -1591,7 +1591,10 @@
     transition: none;
   }
 }
-.lmq > *:has(.fb-pop) {
+/* An open filter popover, or Save as shelf's modal, rises over the grid that
+   follows its section, which the section's own z-index would otherwise keep
+   on top. */
+.lmq > *:has(.fb-pop, .shelf-modal-overlay) {
   z-index: 41;
 }
 @keyframes lib-sweep-in {

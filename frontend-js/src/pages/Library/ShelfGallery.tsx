@@ -150,9 +150,8 @@ export function ShelfGallery({
   const shelves = useQuery(shelvesQuery);
   const client = useQueryClient();
   const [creating, setCreating] = useState(false);
-  const rail = shelves.data ? railShelves(shelves.data, viewerId) : [];
-  // Only a list that loaded can say there is nothing to show; a failed one keeps the row.
-  const shown = !(shelves.isSuccess && rail.length === 0);
+  // With no favorites the row holds All Books alone, and says nothing more.
+  const rail = shelves.data ? railShelves(shelves.data) : [];
   // A callback ref, so a row that remounts is measured again.
   const [row, setRow] = useState<HTMLDivElement | null>(null);
   const reach = useRowReach(row);
@@ -174,7 +173,6 @@ export function ShelfGallery({
       behavior: prefersReducedMotion() ? "auto" : "smooth",
     });
   };
-  if (!shown) return null;
   return (
     <>
       <section className="lmq-shelves" aria-labelledby="lmq-shelves-title">
