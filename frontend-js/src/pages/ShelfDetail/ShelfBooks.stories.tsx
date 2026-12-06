@@ -248,13 +248,6 @@ export const RefetchFailing: Story = {
   },
 };
 
-const withMembers = (shelf: Parameters<typeof aWireShelfDetail>[0]) =>
-  ({
-    beforeEach({ msw }) {
-      msw.use(...shelfDetailHandlers(aWireShelfDetail(shelf), [], writes));
-    },
-  }) satisfies Story;
-
 export const EmptyManual: Story = {
   beforeEach({ msw }) {
     msw.use(
@@ -300,17 +293,6 @@ export const EmptySmart: Story = {
     await expect(
       await canvas.findByRole("dialog", { name: "Edit shelf" }),
     ).toBeInTheDocument();
-  },
-};
-
-export const EmptyWishlist: Story = {
-  ...withMembers({ kind: "wishlist", name: "Wishlist" }),
-  play: async ({ canvas }) => {
-    await expect(await canvas.findByTestId("shelf-empty")).toHaveTextContent(
-      "Nothing on this wishlist yet.",
-    );
-    await expect(canvas.queryByTestId("shelf-empty-add")).toBeNull();
-    await expect(canvas.queryByTestId("shelf-empty-edit")).toBeNull();
   },
 };
 

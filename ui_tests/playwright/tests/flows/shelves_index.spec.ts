@@ -12,7 +12,13 @@ test.describe("shelves index", () => {
     await seedLibrary(request, fixturesDir(), FIXTURE_BOOKS.length);
   });
 
-  test("show the shelves index layout", async ({ shelvesIndexPage }) => {
+  test("show the shelves index layout", async ({
+    shelvesIndexPage,
+    ownShelf,
+  }) => {
+    // No account starts with a shelf, so the viewer's group needs one to lead the page.
+    await ownShelf("E2E Layout");
+
     await test.step("open the index", async () => {
       await shelvesIndexPage.goto();
     });
@@ -165,18 +171,16 @@ test.describe("shelves index", () => {
         await expect(shelvesIndexPage.shelfCard(shelf.id)).toBeVisible();
       });
 
-      await test.step("narrow to wishlists", async () => {
-        await shelvesIndexPage.narrowToWishlists();
+      await test.step("narrow to smart shelves", async () => {
+        await shelvesIndexPage.narrowToSmart();
       });
 
-      await test.step("check only wishlists show", async () => {
-        await expect(shelvesIndexPage.wishlistKindButton).toHaveAttribute(
+      await test.step("check the hand-picked shelf is hidden", async () => {
+        await expect(shelvesIndexPage.smartKindButton).toHaveAttribute(
           "aria-pressed",
           "true",
         );
         await expect(shelvesIndexPage.shelfCard(shelf.id)).toHaveCount(0);
-        // Every account has a Wishlist, so the filter never empties the page.
-        await expect(shelvesIndexPage.firstShelfCard).toContainText("Wishlist");
       });
 
       await test.step("narrow to hand-picked shelves", async () => {
@@ -253,9 +257,15 @@ test.describe("shelves index", () => {
     test("group another reader's shelves under their name", async ({
       shelvesIndexPage,
       readerAccount,
+      ownShelf,
     }) => {
       const { id, username } = readerAccount;
-      // Their account brings a public Wishlist, which is all the index needs.
+      const shelf = await ownShelf(
+        "E2E Owner Group",
+        { visibility: "public" },
+        "reader",
+      );
+
       await test.step("open the index", async () => {
         await shelvesIndexPage.goto();
       });
@@ -264,17 +274,19 @@ test.describe("shelves index", () => {
         const heading = shelvesIndexPage.ownerGroupHeading(id);
         await expect(heading).toBeVisible();
         await expect(heading).toContainText(`${username}’s shelves`);
-        await expect(shelvesIndexPage.ownerGroup(id)).toContainText(
-          `${username}'s Wishlist`,
-        );
+        await expect(shelvesIndexPage.ownerGroup(id)).toContainText(shelf.name);
       });
     });
 
     test("filter the index to one owner and widen back to everyone", async ({
       shelvesIndexPage,
       readerAccount,
+      ownShelf,
     }) => {
       const { id } = readerAccount;
+      // The owner chips only show once two readers hold a shelf each.
+      await ownShelf("E2E Owner Filter");
+      await ownShelf("E2E Owner Filter", { visibility: "public" }, "reader");
 
       await test.step("pick the reader", async () => {
         await shelvesIndexPage.goto();

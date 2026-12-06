@@ -28,7 +28,6 @@ private func shelf(
 }
 
 private let household = [
-    shelf(1, "me's Wishlist", kind: .wishlist, visibility: .public),
     shelf(2, "Weekend reads", visibility: .public, books: 5),
     shelf(3, "compiler corner", books: 9),
     shelf(4, "Book club", owner: 3, ownerName: "zed", visibility: .public, books: 4),
@@ -39,27 +38,27 @@ struct ShelvesIndexTests {
     @Test func ownersPutsTheViewerFirstThenEveryoneByNameWithTheirCounts() {
         let owners = ShelvesIndex.owners(household.map(\.shelf), viewerId: viewer)
         #expect(owners.map(\.name) == ["me", "Maya", "zed"])
-        #expect(owners.map(\.shelfCount) == [3, 1, 1])
+        #expect(owners.map(\.shelfCount) == [2, 1, 1])
         #expect(owners.first?.groupTitle == "Your shelves")
         #expect(owners[1].groupTitle == "Maya\u{2019}s shelves")
     }
 
-    @Test func groupsOrdersByNameWithTheWishlistTrailing() {
+    @Test func groupsOrdersByName() {
         let groups = ShelvesIndex.groups(household, viewerId: viewer, query: ShelfQuery())
         #expect(groups.map(\.owner.id) == [1, 2, 3])
-        #expect(groups[0].shelves.map(\.shelf.id) == [3, 2, 1])
+        #expect(groups[0].shelves.map(\.shelf.id) == [3, 2])
     }
 
-    @Test func groupsOrdersByBookCountWhenAskedAndStillTrailsTheWishlist() {
+    @Test func groupsOrdersByBookCountWhenAsked() {
         let groups = ShelvesIndex.groups(household, viewerId: viewer, query: ShelfQuery(sort: .bookCount))
-        #expect(groups[0].shelves.map(\.shelf.id) == [3, 2, 1])
+        #expect(groups[0].shelves.map(\.shelf.id) == [3, 2])
         let reversed = household.map { preview in
             var preview = preview
             if preview.shelf.id == 2 { preview.shelf.bookCount = 20 }
             return preview
         }
         let regrouped = ShelvesIndex.groups(reversed, viewerId: viewer, query: ShelfQuery(sort: .bookCount))
-        #expect(regrouped[0].shelves.map(\.shelf.id) == [2, 3, 1])
+        #expect(regrouped[0].shelves.map(\.shelf.id) == [2, 3])
     }
 
     @Test func groupsMatchesEveryTermAgainstTheShelfOrItsOwnerAndDropsEmptyGroups() {
@@ -80,7 +79,7 @@ struct ShelvesIndexTests {
 
     @Test func censusCountsTheViewersShelvesAndTheOtherReaders() {
         let all = household.map(\.shelf)
-        #expect(ShelvesIndex.census(all, viewerId: viewer) == "5 shelves · 3 yours · 2 other readers")
+        #expect(ShelvesIndex.census(all, viewerId: viewer) == "4 shelves · 2 yours · 2 other readers")
         #expect(ShelvesIndex.census(Array(all.prefix(1)), viewerId: viewer) == "1 shelf")
         #expect(ShelvesIndex.census(Array(all.suffix(1)), viewerId: viewer) == "1 shelf from 1 reader")
         #expect(ShelvesIndex.census([], viewerId: viewer) == "No shelves yet")

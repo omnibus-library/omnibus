@@ -149,9 +149,9 @@ Each of these is intended, and each has been mistaken for a defect before:
 - **Remaining time in the player is rate-adjusted.** At 1.5× elapsed is book
   time and remaining is wall time, so the two do not sum to the total. That
   is the intended clock (#2246), not a counter fault.
-- **Every reader's wishlist shelf is listed for everyone, marked Public.**
-  Seeing other readers' wishlists on the rail or the iOS Shelves grid is by
-  design; seeing their *entries inside your own* wishlist is the finding.
+- **Every reader can open every other reader's wishlist.** The Wishlists page
+  offers another reader's list, and everyone's merged, by design; seeing their
+  *entries inside your own* wishlist is the finding.
 - **PHYS is a table-view badge.** On the web a paper copy shows in the table's
   Formats cell and on the detail page's Physical copy card; grid tiles carry
   no badge on either surface.

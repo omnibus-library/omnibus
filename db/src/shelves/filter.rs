@@ -81,17 +81,15 @@ fn shelf_sql(not: &str, values: &[&str], viewer: Viewer) -> Option<(String, Vec<
     let sql = format!(
         "b.uuid {not}IN (SELECT sb.book_uuid FROM shelf_books sb \
          JOIN shelves s ON s.id = sb.shelf_id \
-         WHERE s.id IN ({placeholders}) AND s.kind = 'manual' AND {SHELF_VISIBLE} \
-         UNION \
-         SELECT we.book_uuid FROM wishlist_entries we \
-         JOIN shelves s ON s.owner_user_id = we.user_id AND s.kind = 'wishlist' \
-         WHERE s.id IN ({placeholders}) AND {SHELF_VISIBLE})"
+         WHERE s.id IN ({placeholders}) AND s.kind = 'manual' AND {SHELF_VISIBLE})"
     );
-    let arm_binds = || {
-        ids.iter().map(|id| Bind::Int(*id)).chain([
+    let binds = ids
+        .iter()
+        .map(|id| Bind::Int(*id))
+        .chain([
             Bind::Int(viewer.user_id),
             Bind::Int(i64::from(viewer.is_admin)),
         ])
-    };
-    Some((sql, arm_binds().chain(arm_binds()).collect()))
+        .collect();
+    Some((sql, binds))
 }

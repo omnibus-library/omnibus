@@ -24,7 +24,6 @@ const SHELVES = [
     visibility: "public",
     book_count: 9,
   }),
-  aWireShelf({ id: 5, kind: "wishlist", name: "Wishlist", book_count: 1 }),
   aWireShelf({
     id: 6,
     name: "Bob’s picks",
@@ -66,17 +65,13 @@ export const Loaded: Story = {
       await canvas.findByRole("heading", { level: 1, name: "Shelves" }),
     ).toBeInTheDocument();
     await expect(await canvas.findByTestId("shelves-census")).toHaveTextContent(
-      "5 shelves · 3 yours · 2 from 1 other reader",
+      "4 shelves · 2 yours · 2 from 1 other reader",
     );
     await expect(
       canvas.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
     ).toEqual(["Your shelves", "bob’s shelves"]);
     const mine = canvas.getByRole("region", { name: "Your shelves" });
-    await expect(cardIds(mine)).toEqual([
-      "shelf-card-3",
-      "shelf-card-4",
-      "shelf-card-5",
-    ]);
+    await expect(cardIds(mine)).toEqual(["shelf-card-3", "shelf-card-4"]);
     await expect(within(mine).getByTestId("shelf-card-3")).toHaveAttribute(
       "href",
       "/shelves/3",
@@ -244,7 +239,7 @@ export const SortByCount: Story = {
     await waitFor(() =>
       expect(
         cardIds(canvas.getByRole("region", { name: "Your shelves" })),
-      ).toEqual(["shelf-card-4", "shelf-card-3", "shelf-card-5"]),
+      ).toEqual(["shelf-card-4", "shelf-card-3"]),
     );
     await expect(
       JSON.parse(localStorage.getItem("omnibus.discovery_prefs") ?? "{}"),

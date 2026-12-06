@@ -40,16 +40,12 @@ here: one another agent uploads or merges this run can change under you.
    though the shelf is empty. Switch it On and save; journal `shelf.create` and
    `shelf.edit`. Nothing arrives for it: after the next sync the device library
    is what it was.
-5. **The wishlist offers no opt-in.** Your wishlist shelf has no Edit control
-   at all, which is stronger than a form leaving the toggle out. Check that
-   once, and compare with shelf C, so you know you are seeing a system shelf
-   and not an empty one.
-6. **A Smart shelf, judged by eye.** The audit leaves a sync unjudged while a
+5. **A Smart shelf, judged by eye.** The audit leaves a sync unjudged while a
    Smart shelf is On, so you are the judge here. Make a Smart shelf, switch
    **Sync to my devices** On, `act sync`, and check with `act show` that its current
    books arrived. Then switch it Off again before the last step. Journal
    `shelf.create` and both edits as `shelf.edit`.
-7. **End on a sync.** After your last shelf edit, run `act sync` and `act show`
+6. **End on a sync.** After your last shelf edit, run `act sync` and `act show`
    and journal the `kobo.sync` with the recipe in
    [syncing_a_kobo.md](syncing_a_kobo.md#journalling-the-sync). The audit
    judges your last `kobo.sync` against your Kobo-synced shelves, and a shelf
@@ -72,14 +68,12 @@ or token.
   except those still on a shelf that is On.
 - A book on two shelves is never duplicated or archived while either is On.
 - An empty hand-picked shelf offers the opt-in and adds nothing.
-- The wishlist offers no opt-in.
 
 ## Fail
 
 - A book is archived while a Kobo-synced shelf still holds it.
 - Turning a shelf Off leaves its books un-archived, or archives books it never
   held.
-- The wishlist offers the opt-in.
 - A book appears twice.
 
 ## Sharp edges

@@ -10,7 +10,6 @@ export const KINDS = [
   ["any", "All"],
   ["smart", "Smart"],
   ["manual", "Hand-picked"],
-  ["wishlist", "Wishlists"],
 ] as const satisfies readonly [KindFilter, string][];
 
 /** Everything that narrows or orders the index; `owner` is `null` for everyone. */
@@ -69,10 +68,8 @@ export function matchesText(shelf: Shelf, text: string): boolean {
 export const isFiltering = (query: ShelfQuery) =>
   query.text.trim() !== "" || query.owner !== null || query.kind !== "any";
 
-// The Wishlist trails under either axis: it is the one shelf nobody curated.
 function inGroupOrder(sort: ShelvesSort) {
   return (a: Shelf, b: Shelf) =>
-    cmp(a.kind === "wishlist", b.kind === "wishlist") ||
     (sort === "book_count" ? b.bookCount - a.bookCount : 0) ||
     cmp(a.name.toLowerCase(), b.name.toLowerCase()) ||
     cmp(a.id, b.id);

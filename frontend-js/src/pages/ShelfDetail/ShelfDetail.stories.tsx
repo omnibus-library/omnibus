@@ -176,29 +176,6 @@ export const AdminOnOthers: Story = {
   },
 };
 
-export const Wishlist: Story = {
-  beforeEach({ msw }) {
-    msw.use(
-      ...shelfDetailHandlers(
-        aWireShelfDetail({ kind: "wishlist", name: "Wishlist" }),
-        MEMBERS,
-        writes,
-      ),
-    );
-  },
-  play: async ({ canvas }) => {
-    const note = await canvas.findByRole("note");
-    await expect(note).toHaveTextContent("Your wishlist can’t be edited here.");
-    await expect(canvas.getByTestId("shelf-owner")).toHaveTextContent(
-      "Your shelf",
-    );
-    await expect(action(canvas, "Edit shelf")).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-  },
-};
-
 export const KoboToggle: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(

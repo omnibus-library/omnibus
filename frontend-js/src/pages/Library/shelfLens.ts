@@ -24,12 +24,10 @@ import { sortLockReason } from "./sorting";
  * is capped, as the row pages sideways.
  */
 export function railShelves(all: Shelf[], viewerId: UserId): Shelf[] {
-  return all.filter((s) => {
-    const own = s.owner.id === viewerId;
-    // A wishlist is provisioned per account rather than chosen, so another reader's is noise.
-    const sharedByAnother = s.visibility === "public" && s.kind !== "wishlist";
-    return (own || sharedByAnother) && s.bookCount > 0;
-  });
+  return all.filter(
+    (s) =>
+      (s.owner.id === viewerId || s.visibility === "public") && s.bookCount > 0,
+  );
 }
 
 /** Whether a saved shelf pick names a shelf the row no longer shows: gone, emptied or no longer shared. */
@@ -57,7 +55,6 @@ export function shelfAriaLabel(
 ): string {
   const kindWord: Record<ShelfKind, string> = {
     smart: "Smart shelf ",
-    wishlist: "Wishlist ",
     manual: "",
   };
   const meta = [
@@ -68,7 +65,7 @@ export function shelfAriaLabel(
   return `${kindWord[shelf.kind]}${shelf.name}, ${meta.join(" · ")}`;
 }
 
-/** The hand-picked shelves the reader may file books on: their own, or any for an admin. Never smart or wishlist, which fill themselves. */
+/** The hand-picked shelves the reader may file books on: their own, or any for an admin. Never smart, which fills itself. */
 export function addTargets(
   shelves: Shelf[],
   viewer: { id: UserId; isAdmin: boolean },

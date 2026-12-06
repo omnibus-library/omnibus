@@ -115,8 +115,7 @@ fn write_error(e: ClientError) -> ErrorData {
             ..
         } => ErrorData::invalid_params(
             format!(
-                "forbidden: only a shelf's owner (or an admin) may modify it, and \
-                 system shelves like the built-in Wishlist can never be modified — \
+                "forbidden: only a shelf's owner (or an admin) may modify it — \
                  server said: {message}"
             ),
             None,
@@ -168,9 +167,8 @@ impl OmnibusMcp {
             book_uuids: p.book_uuids.unwrap_or_default(),
         };
         // Enforce the kind-specific invariants (smart needs match_mode +
-        // rules, manual takes neither, the system Wishlist kind is never
-        // creatable) locally, so the model gets the message without a
-        // round-trip the server would 422.
+        // rules, manual takes neither) locally, so the model gets the message
+        // without a round-trip the server would 422.
         req.validate()
             .map_err(|msg| ErrorData::invalid_params(msg, None))?;
         let shelf: Shelf = self
@@ -182,7 +180,7 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "Partially update a shelf and return it: only the fields you pass change, and rules (smart shelves only) replaces the whole rule set — preview the new set with preview_shelf_rule first. Only the shelf's owner (or an admin) may update it: a shelf you can see but don't own answers 403, and the built-in Wishlist shelf can never be modified."
+        description = "Partially update a shelf and return it: only the fields you pass change, and rules (smart shelves only) replaces the whole rule set — preview the new set with preview_shelf_rule first. Only the shelf's owner (or an admin) may update it: a shelf you can see but don't own answers 403."
     )]
     pub async fn update_shelf(
         &self,
@@ -238,7 +236,7 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "Delete a shelf permanently — the one destructive tool in this family. Requires confirm: true, which you must only set after the user has explicitly confirmed deleting this specific shelf (name it to them first). Owner-or-admin only (403 otherwise); the built-in Wishlist shelf cannot be deleted. Member books are untouched."
+        description = "Delete a shelf permanently — the one destructive tool in this family. Requires confirm: true, which you must only set after the user has explicitly confirmed deleting this specific shelf (name it to them first). Owner-or-admin only (403 otherwise). Member books are untouched."
     )]
     pub async fn delete_shelf(
         &self,

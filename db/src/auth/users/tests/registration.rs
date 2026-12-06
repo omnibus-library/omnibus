@@ -2,7 +2,7 @@
 //! registration, later users need it open, case-insensitive username
 //! collisions and invalid names are rejected, the first-user race elects
 //! one admin, a failed create rolls back cleanly, and promotion is
-//! idempotent.
+//! idempotent. A new account starts with no shelves.
 
 use super::super::*;
 use crate::auth::test_support::pool;
@@ -39,6 +39,20 @@ async fn second_user_needs_registration_enabled() {
     assert!(bob.can_download);
     assert!(!bob.can_start_requests);
     assert!(!bob.can_choose_request_versions);
+}
+
+#[tokio::test]
+async fn create_user_provisions_no_shelf_for_a_new_reader() {
+    let p = pool().await;
+    let alice = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+
+    let shelves: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM shelves WHERE owner_user_id = ?")
+        .bind(alice.id)
+        .fetch_one(&p)
+        .await
+        .unwrap();
+
+    assert_eq!(shelves, 0);
 }
 
 #[tokio::test]

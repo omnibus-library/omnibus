@@ -712,7 +712,6 @@ const SHELF_LIST = [
     visibility: "public",
     book_count: 12,
   }),
-  aWireShelf({ id: 6, kind: "wishlist", name: "Wishlist", book_count: 1 }),
   aWireShelf({
     id: 7,
     name: "Book club",
@@ -727,12 +726,7 @@ const SHELF_LIST = [
     owner_user_id: 2,
     owner_username: "bo",
   }),
-  aWireShelf({
-    id: 9,
-    kind: "wishlist",
-    name: "Empty wishlist",
-    book_count: 0,
-  }),
+  aWireShelf({ id: 9, name: "Empty shelf", book_count: 0 }),
 ];
 const SHELVES = shelvesHandler(SHELF_LIST);
 
@@ -758,16 +752,13 @@ export const Shelves: Story = {
       }),
     ).toBeInTheDocument();
     await expect(
-      canvas.getByRole("button", { name: "Wishlist Wishlist, 1 book" }),
-    ).toBeInTheDocument();
-    await expect(
       canvas.getByRole("button", {
         name: "Book club, 3 books · Public · by bo",
       }),
     ).toHaveTextContent("3 · bo");
-    // Another reader's private shelf and an empty wishlist stay off the row.
+    // Another reader's private shelf and an empty one stay off the row.
     await expect(canvas.queryByText("Bo's secrets")).not.toBeInTheDocument();
-    await expect(canvas.queryByText("Empty wishlist")).not.toBeInTheDocument();
+    await expect(canvas.queryByText("Empty shelf")).not.toBeInTheDocument();
 
     const region = canvas.getByRole("region", { name: "Shelves" });
     await expect(
@@ -938,8 +929,8 @@ export const NoShelvesWithBooks: Story = {
         aWireShelf({ id: 1, name: "Someday", book_count: 0 }),
         aWireShelf({
           id: 2,
-          kind: "wishlist",
-          name: "Wishlist",
+          kind: "smart",
+          name: "Nothing yet",
           book_count: 0,
         }),
       ]),
@@ -1824,14 +1815,13 @@ export const BulkAddToShelf: Story = {
   play: async ({ canvas, userEvent }) => {
     const form = await openShelfPicker({ canvas, userEvent });
 
-    // The admin may file on another reader's hand-picked shelf, never on a smart one or a wishlist.
+    // The admin may file on another reader's hand-picked shelf, never on a smart one.
     await expect(
       form.getByRole("button", { name: /^Book club/ }),
     ).toHaveTextContent("3 books · bo");
     await expect(
       form.queryByRole("button", { name: /Space Operas/ }),
     ).toBeNull();
-    await expect(form.queryByRole("button", { name: /Wishlist/ })).toBeNull();
     const reads = shelfReads;
     const listings = requests.length;
 

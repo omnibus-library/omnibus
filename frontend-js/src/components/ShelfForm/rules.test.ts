@@ -193,7 +193,6 @@ describe("labels", () => {
   it("names the kinds and visibilities", () => {
     expect(kindLabel("smart")).toBe("Smart shelf");
     expect(kindLabel("manual")).toBe("Hand-picked shelf");
-    expect(kindLabel("wishlist")).toBe("Wishlist");
     expect(visibilityLabel("private")).toBe("Private");
     expect(visibilityLabel("public")).toBe("Public");
   });
@@ -260,9 +259,9 @@ describe("updateRequest", () => {
     });
   });
 
-  it("leaves out the Kobo flag and rules for a shelf with neither", () => {
-    expect(updateRequest({ ...form, syncToKobo: null, smart: null })).toEqual({
-      request: { name: "Cosy", visibility: "public" },
+  it("leaves out the match mode and rules for a shelf that isn't smart", () => {
+    expect(updateRequest({ ...form, smart: null })).toEqual({
+      request: { name: "Cosy", visibility: "public", sync_to_kobo: true },
     });
   });
 

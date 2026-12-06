@@ -182,9 +182,7 @@ export const ruleText = ({ field, op, value }: ShelfRule) =>
   `${FIELD_LABEL.get(field)} ${OP_LABEL.get(op)} ${value}`;
 
 export const kindLabel = (kind: Shelf["kind"]) =>
-  ({ smart: "Smart shelf", manual: "Hand-picked shelf", wishlist: "Wishlist" })[
-    kind
-  ];
+  ({ smart: "Smart shelf", manual: "Hand-picked shelf" })[kind];
 
 export const visibilityLabel = (visibility: Shelf["visibility"]) =>
   visibility === "private" ? "Private" : "Public";
@@ -231,8 +229,7 @@ export function createRequest(form: CreateForm): CreateShelfRequest {
 type UpdateForm = {
   name: string;
   visibility: Shelf["visibility"];
-  /** `null` when the shelf has no Kobo row (a Wishlist), so the field is left out. */
-  syncToKobo: boolean | null;
+  syncToKobo: boolean;
   /** The rule editor's state; `null` for a shelf that isn't smart. */
   smart: { matchMode: MatchMode; drafts: RuleDraft[] } | null;
 };
@@ -246,7 +243,7 @@ export function updateRequest(
   const request: UpdateShelfRequest = {
     name,
     visibility: form.visibility,
-    ...(form.syncToKobo !== null && { sync_to_kobo: form.syncToKobo }),
+    sync_to_kobo: form.syncToKobo,
   };
   if (form.smart) {
     const { rules } = previewRequest(form.smart.matchMode, form.smart.drafts);

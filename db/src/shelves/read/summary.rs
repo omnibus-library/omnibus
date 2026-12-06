@@ -29,12 +29,11 @@ struct VisibleShelfRow {
 }
 
 /// Per-kind id groups used to fan the batch loaders out to the right query
-/// (smart shelves count via their rule predicate, manual/wishlist via a
-/// single `GROUP BY`).
+/// (smart shelves count via their rule predicate, manual via a single
+/// `GROUP BY`).
 struct ShelfIdGroups {
     smart_ids: Vec<i64>,
     manual_ids: Vec<i64>,
-    wishlist_owner_ids: Vec<i64>,
 }
 
 /// Every shelf `viewer_id` can see: own + public, or all when `is_admin`.
@@ -81,17 +80,12 @@ async fn fetch_visible_shelf_rows(
     let mut parsed = Vec::with_capacity(rows.len());
     let mut smart_ids = Vec::new();
     let mut manual_ids = Vec::new();
-    let mut wishlist_owner_ids = Vec::new();
     for r in &rows {
         let id: i64 = r.try_get("id")?;
-        let owner_user_id: i64 = r.try_get("owner_user_id")?;
         let kind = parse_kind(&r.try_get::<String, _>("kind")?)?;
         match kind {
             ShelfKind::Smart => smart_ids.push(id),
             ShelfKind::Manual => manual_ids.push(id),
-            // Wishlist counts come from `wishlist_entries` keyed by owner, batched
-            // below (one GROUP BY) rather than a query per visible wishlist.
-            ShelfKind::Wishlist => wishlist_owner_ids.push(owner_user_id),
         }
         parsed.push(VisibleShelfRow {
             id,
@@ -110,29 +104,25 @@ async fn fetch_visible_shelf_rows(
         ShelfIdGroups {
             smart_ids,
             manual_ids,
-            wishlist_owner_ids,
         },
     ))
 }
 
-/// Per-kind book counts, keyed to match how each kind's batch loader groups
-/// its rows (shelf id for smart/manual, owner id for wishlist).
+/// Per-kind book counts, keyed by shelf id.
 struct ShelfCounts {
     smart: HashMap<i64, i64>,
     manual: HashMap<i64, i64>,
-    wishlist: HashMap<i64, i64>,
 }
 
 /// Per-kind mosaic cover uuids, same keying convention as [`ShelfCounts`].
 struct ShelfCovers {
     smart: HashMap<i64, Vec<String>>,
     manual: HashMap<i64, Vec<String>>,
-    wishlist: HashMap<i64, Vec<String>>,
 }
 
 /// Run every count/cover batch loader, fanning the smart-shelf ones out
 /// concurrently since each shelf's membership predicate is unique and can't
-/// fold into one `GROUP BY` like manual/wishlist can.
+/// fold into one `GROUP BY` like manual can.
 async fn load_shelf_batches(
     pool: &SqlitePool,
     parsed: &[VisibleShelfRow],
@@ -140,9 +130,7 @@ async fn load_shelf_batches(
 ) -> Result<(ShelfCounts, ShelfCovers), ShelfError> {
     let mut rules_by_shelf = load_rules_batch(pool, &groups.smart_ids).await?;
     let manual_counts = count_manual_batch(pool, &groups.manual_ids).await?;
-    let wishlist_counts = count_wishlist_batch(pool, &groups.wishlist_owner_ids).await?;
     let manual_covers = covers_manual_batch(pool, &groups.manual_ids).await?;
-    let wishlist_covers = covers_wishlist_batch(pool, &groups.wishlist_owner_ids).await?;
 
     let mut smart_inputs = Vec::with_capacity(groups.smart_ids.len());
     for row in parsed {
@@ -159,12 +147,10 @@ async fn load_shelf_batches(
         ShelfCounts {
             smart: smart_counts,
             manual: manual_counts,
-            wishlist: wishlist_counts,
         },
         ShelfCovers {
             smart: smart_covers,
             manual: manual_covers,
-            wishlist: wishlist_covers,
         },
     ))
 }
@@ -180,22 +166,10 @@ fn assemble_shelf_summaries(
         let book_count = match row.kind {
             ShelfKind::Smart => counts.smart.get(&row.id).copied().unwrap_or(0),
             ShelfKind::Manual => counts.manual.get(&row.id).copied().unwrap_or(0),
-            ShelfKind::Wishlist => counts
-                .wishlist
-                .get(&row.owner_user_id)
-                .copied()
-                .unwrap_or(0),
         };
         let cover_uuids = match row.kind {
             ShelfKind::Smart => covers.smart.remove(&row.id).unwrap_or_default(),
             ShelfKind::Manual => covers.manual.remove(&row.id).unwrap_or_default(),
-            // Two visible rows can share an owner's wishlist covers only if the
-            // same user somehow owned two wishlists; `remove` keeps the map
-            // drain simple and the first row wins.
-            ShelfKind::Wishlist => covers
-                .wishlist
-                .remove(&row.owner_user_id)
-                .unwrap_or_default(),
         };
         out.push(ShelfSummary {
             id: row.id,
@@ -308,41 +282,6 @@ async fn covers_manual_batch(
     Ok(out)
 }
 
-/// First-[`MOSAIC_COVERS`] cover-bearing wishlist uuids per owner, newest
-/// first (matching the detail path's wishlist fetch order), keyed by owner id
-/// like [`count_wishlist_batch`].
-async fn covers_wishlist_batch(
-    pool: &SqlitePool,
-    owner_ids: &[i64],
-) -> Result<HashMap<i64, Vec<String>>, ShelfError> {
-    let mut out: HashMap<i64, Vec<String>> = HashMap::new();
-    if owner_ids.is_empty() {
-        return Ok(out);
-    }
-    let placeholders = owner_ids.iter().map(|_| "?").collect::<Vec<_>>().join(",");
-    let sql = format!(
-        "SELECT uid, book_uuid FROM ( \
-           SELECT we.user_id AS uid, we.book_uuid, \
-                  ROW_NUMBER() OVER (PARTITION BY we.user_id \
-                                     ORDER BY we.added_at DESC, we.id DESC) AS rn \
-             FROM wishlist_entries we \
-             JOIN books b ON b.uuid = we.book_uuid \
-            WHERE we.user_id IN ({placeholders}) AND {HAS_COVER} \
-         ) WHERE rn <= {MOSAIC_COVERS} ORDER BY uid, rn"
-    );
-    let mut q = sqlx::query(&sql);
-    for id in owner_ids {
-        q = q.bind(id);
-    }
-    let rows = q.fetch_all(pool).await?;
-    for r in &rows {
-        out.entry(r.try_get("uid")?)
-            .or_default()
-            .push(r.try_get("book_uuid")?);
-    }
-    Ok(out)
-}
-
 /// First-[`MOSAIC_COVERS`] cover-bearing member uuids per smart shelf. Like
 /// [`count_smart_fan_out`], each shelf's predicate is unique so these fan out
 /// [`SMART_COUNT_CONCURRENCY`] at a time — but as uuid-only `LIMIT` queries,
@@ -418,36 +357,6 @@ pub(super) async fn count_smart_fan_out(
         for ((shelf_id, ..), count) in chunk.iter().zip(counts) {
             out.insert(*shelf_id, count);
         }
-    }
-    Ok(out)
-}
-
-/// Batched wishlist counts keyed by owner id, in one `GROUP BY we.user_id` pass:
-/// the [`super::detail`] single-owner count's analogue for
-/// [`list_visible_shelves`]. Membership is the user's `wishlist_entries` joined
-/// to `books`, which keeps the count consistent with the detail path. An owner
-/// with an empty wishlist has no row; callers default a missing id to 0.
-async fn count_wishlist_batch(
-    pool: &SqlitePool,
-    owner_ids: &[i64],
-) -> Result<HashMap<i64, i64>, ShelfError> {
-    let mut out = HashMap::new();
-    if owner_ids.is_empty() {
-        return Ok(out);
-    }
-    let placeholders = owner_ids.iter().map(|_| "?").collect::<Vec<_>>().join(",");
-    let sql = format!(
-        "SELECT we.user_id AS uid, COUNT(*) AS cnt FROM wishlist_entries we \
-           JOIN books b ON b.uuid = we.book_uuid \
-          WHERE we.user_id IN ({placeholders}) GROUP BY we.user_id"
-    );
-    let mut q = sqlx::query(&sql);
-    for id in owner_ids {
-        q = q.bind(id);
-    }
-    let rows = q.fetch_all(pool).await?;
-    for r in &rows {
-        out.insert(r.try_get("uid")?, r.try_get("cnt")?);
     }
     Ok(out)
 }

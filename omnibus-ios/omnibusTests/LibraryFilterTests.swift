@@ -602,12 +602,12 @@ struct FilterOptionTests {
         #expect(FilterOption.stranded(["99"], in: [], field: .shelf).map(\.label) == ["unavailable shelf"])
     }
 
-    @Test func shelfOptionsOfferHandPickedShelvesAndWishlistsButNoSmartOnes() {
+    @Test func shelfOptionsOfferHandPickedShelvesButNoSmartOnes() {
         let options = FilterOption.shelves(
-            [shelf(12, "Faves"), shelf(14, "ana's wishlist", kind: .wishlist), shelf(15, "Rule", kind: .smart)],
+            [shelf(12, "Faves"), shelf(15, "Rule", kind: .smart)],
             viewerId: 1
         )
-        #expect(options.map(\.value) == ["12", "14"])
+        #expect(options.map(\.value) == ["12"])
     }
 
     @Test func shelfOptionsNameAnotherReadersShelfWithItsOwner() {

@@ -1,8 +1,8 @@
 //! The admin user projection and management: `list_users` ordering, its
 //! response ceiling and the display name it surfaces, admin-created users
-//! bypassing the registration gate, permission updates that refuse to
-//! demote the last admin, and deletion that cascades and protects the
-//! last admin.
+//! bypassing the registration gate and starting with no shelves, permission
+//! updates that refuse to demote the last admin, and deletion that cascades
+//! and protects the last admin.
 
 use super::super::*;
 use crate::auth::test_support::pool;
@@ -95,6 +95,23 @@ async fn admin_create_user_sets_permissions_and_bypasses_registration_gate() {
     crate::auth::verify_login(&p, "bob", "bunker9-longer-pass")
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn admin_create_user_provisions_no_shelf_for_a_new_reader() {
+    let p = pool().await;
+    create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+
+    let bob = admin_create_user(&p, "bob", "bunker9-longer-pass", READER)
+        .await
+        .unwrap();
+
+    let shelves: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM shelves WHERE owner_user_id = ?")
+        .bind(bob.id)
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    assert_eq!(shelves, 0);
 }
 
 #[tokio::test]
@@ -214,14 +231,18 @@ async fn delete_user_removes_row_and_cascades() {
     let bob = admin_create_user(&p, "bob", "bunker9-longer-pass", READER)
         .await
         .unwrap();
-    // Bob got a Wishlist shelf on create — it must cascade away with him.
+    sqlx::query("INSERT INTO shelves (owner_user_id, kind, name) VALUES (?, 'manual', 'Picks')")
+        .bind(bob.id)
+        .execute(&p)
+        .await
+        .unwrap();
     let shelves_before: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM shelves WHERE owner_user_id = ?")
             .bind(bob.id)
             .fetch_one(&p)
             .await
             .unwrap();
-    assert!(shelves_before >= 1);
+    assert_eq!(shelves_before, 1);
 
     delete_user(&p, bob.id).await.unwrap();
 

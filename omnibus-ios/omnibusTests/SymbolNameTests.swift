@@ -40,7 +40,7 @@ struct SymbolNameTests {
 
     @Test("the shelf tile's kind and visibility glyphs resolve")
     func shelfTileGlyphsResolve() {
-        for kind in [ShelfKind.smart, .manual, .wishlist] {
+        for kind in [ShelfKind.smart, .manual] {
             #expect(UIImage(systemName: kind.glyph) != nil)
         }
         for visibility in [ShelfVisibility.private, .public] {

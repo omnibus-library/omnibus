@@ -187,7 +187,7 @@ pub async fn get_shelf(pool: &SqlitePool, id: i64) -> Result<Option<Shelf>, Shel
         .and_then(MatchMode::from_str);
     let rules = match kind {
         ShelfKind::Smart => load_rules(pool, id).await?,
-        ShelfKind::Manual | ShelfKind::Wishlist => Vec::new(),
+        ShelfKind::Manual => Vec::new(),
     };
     let book_count = match kind {
         ShelfKind::Smart => {
@@ -201,7 +201,6 @@ pub async fn get_shelf(pool: &SqlitePool, id: i64) -> Result<Option<Shelf>, Shel
             .await?
         }
         ShelfKind::Manual => count_manual(pool, id).await?,
-        ShelfKind::Wishlist => count_wishlist(pool, owner_user_id).await?,
     };
 
     Ok(Some(Shelf {
@@ -249,7 +248,6 @@ pub async fn kobo_synced_book_uuids(
             .and_then(MatchMode::from_str);
         let found = match kind {
             ShelfKind::Manual => manual_member_uuids(pool, id).await?,
-            ShelfKind::Wishlist => wishlist_member_uuids(pool, user_id).await?,
             ShelfKind::Smart => {
                 let rules = load_rules(pool, id).await?;
                 smart_member_uuids(pool, user_id, match_mode.unwrap_or(MatchMode::Any), &rules)
@@ -292,9 +290,6 @@ pub async fn shelf_page(
             .await?
         }
         ShelfKind::Manual => fetch_manual(pool, shelf.id, &filter, MAX_BOOKS_RETURNED).await?,
-        ShelfKind::Wishlist => {
-            fetch_wishlist(pool, shelf.owner_user_id, &filter, MAX_BOOKS_RETURNED).await?
-        }
     };
     Ok(ShelfPage { books })
 }
@@ -348,43 +343,6 @@ async fn count_manual(pool: &SqlitePool, shelf_id: i64) -> Result<i64, ShelfErro
             .fetch_one(pool)
             .await?,
     )
-}
-
-/// Count the owner's wishlist. Membership is the user's `wishlist_entries`, not
-/// `shelf_books` — the join to `books` is what keeps the count consistent with
-/// [`fetch_wishlist`], which can only render entries that resolve to a row.
-async fn count_wishlist(pool: &SqlitePool, owner_id: i64) -> Result<i64, ShelfError> {
-    Ok(sqlx::query_scalar::<_, i64>(
-        "SELECT COUNT(*) FROM wishlist_entries we
-           JOIN books b ON b.uuid = we.book_uuid
-          WHERE we.user_id = ?",
-    )
-    .bind(owner_id)
-    .fetch_one(pool)
-    .await?)
-}
-
-/// One page of the owner's wishlist, newest-added first. Deliberately **omits**
-/// the visibility gate the smart reads apply: a wishlist-only
-/// (fileless) book is hidden from All Books but must appear inside its own
-/// wishlist shelf.
-async fn fetch_wishlist(
-    pool: &SqlitePool,
-    owner_id: i64,
-    filter: &Predicate,
-    limit: i64,
-) -> Result<Vec<EbookMetadata>, ShelfError> {
-    let sql = format!(
-        "SELECT {BOOK_COLUMNS} FROM books b \
-         JOIN wishlist_entries we ON we.book_uuid = b.uuid \
-         WHERE we.user_id = ? AND {} ORDER BY we.added_at DESC, we.id DESC LIMIT ?",
-        filter.sql
-    );
-    let rows = bind_all(sqlx::query(&sql).bind(owner_id), &filter.binds)
-        .bind(limit)
-        .fetch_all(pool)
-        .await?;
-    hydrate(pool, &rows).await
 }
 
 async fn fetch_smart(
@@ -448,25 +406,6 @@ async fn manual_member_uuids(pool: &SqlitePool, shelf_id: i64) -> Result<Vec<Str
           ORDER BY sb.position, sb.added_at"
     ))
     .bind(shelf_id)
-    .fetch_all(pool)
-    .await?;
-    rows.iter().map(|r| Ok(r.try_get("book_uuid")?)).collect()
-}
-
-/// Wishlist membership as bare uuids. Unreachable in practice — `update_shelf`
-/// rejects every edit to a system shelf, so the flag can't be set on one — but
-/// covered rather than left to panic if that ever loosens.
-async fn wishlist_member_uuids(
-    pool: &SqlitePool,
-    owner_id: i64,
-) -> Result<Vec<String>, ShelfError> {
-    let rows = sqlx::query(&format!(
-        "SELECT we.book_uuid FROM wishlist_entries we
-           JOIN books b ON b.uuid = we.book_uuid
-          WHERE we.user_id = ? AND {FILE_EXISTS}
-          ORDER BY we.added_at DESC, we.id DESC"
-    ))
-    .bind(owner_id)
     .fetch_all(pool)
     .await?;
     rows.iter().map(|r| Ok(r.try_get("book_uuid")?)).collect()

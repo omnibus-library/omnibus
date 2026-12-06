@@ -271,7 +271,7 @@ export function CogGlyph({ size = 13 }: GlyphProps) {
   );
 }
 
-/** A heart, marking the Wishlist shelf. */
+/** A heart, marking the Wishlist. */
 export function HeartGlyph({
   size = 13,
   strokeWidth = 2,
