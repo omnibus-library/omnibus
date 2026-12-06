@@ -5,6 +5,7 @@ import { expect, waitFor, within } from "storybook/test";
 import {
   ResolveMetaRequest,
   ResolveRequest,
+  ScanSearchRequest,
 } from "../../api/generated/schemas";
 import { deferred, failing, hanging } from "../../testing/handlers";
 import {
@@ -411,6 +412,51 @@ export const ARecordTheLibraryLacksBecomesABookAndItsRequest: Story = {
         current: true,
       }),
     ).toBeInTheDocument();
+  },
+};
+
+let searchBodies: ScanSearchRequest[] = [];
+
+export const ARecordWithNoIsbnBecomesABookAndItsRequest: Story = {
+  beforeEach({ msw }) {
+    searchBodies = [];
+    msw.use(
+      http.post("/api/scan/search", async ({ request }) => {
+        searchBodies.push(ScanSearchRequest.parse(await request.json()));
+        return HttpResponse.json({
+          results: [
+            anExternalBook({
+              isbn13: undefined,
+              title: "Flowers of Esthelm",
+              authors: ["pirateaba"],
+              publisher: null,
+              year: null,
+              series: null,
+            }),
+          ],
+        });
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const panel = await search(canvas, userEvent, "flowers");
+    const { online, result } = await recordFor(panel, "Flowers of Esthelm");
+    await expect(searchBodies.length).toBeGreaterThan(0);
+    await expect(searchBodies.every((b) => b.purpose === "request")).toBe(true);
+    await expect(
+      online.getAllByTestId("requests-add-result")[0],
+    ).toHaveTextContent("pirateaba");
+
+    await userEvent.click(result);
+
+    await waitFor(() =>
+      expect(canvas.getByTestId("where")).toHaveTextContent(
+        /\/requests\?book=uuid-new-/,
+      ),
+    );
+    await expect(fake.writes).toEqual([
+      { kind: "startFromMeta", title: "Flowers of Esthelm" },
+    ]);
   },
 };
 

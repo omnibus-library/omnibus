@@ -108,12 +108,29 @@ pub const NOTE_MAX_LEN: usize = 4096;
 /// real book title while still bounding the provider request.
 pub const SEARCH_QUERY_MAX_LEN: usize = 200;
 
+/// What a title search is for, which sets the rows it returns. `check_in` returns only
+/// rows with an `isbn13`, each resolved to one printing of the book, and leaves out a book
+/// whose providers name no printing. `request` asks each provider once and returns its rows
+/// as they are, so a row has no `isbn13` when the provider names a whole work or the book
+/// has none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ScanSearchPurpose {
+    #[default]
+    CheckIn,
+    Request,
+}
+
 /// Free text to search the metadata providers for, up to 200 characters. It is the
 /// fallback when an ISBN lookup comes back `unresolved`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct ScanSearchRequest {
     pub query: String,
+    /// What the search is for. Left out, it is a `check_in` search.
+    #[serde(default)]
+    pub purpose: ScanSearchPurpose,
 }
 
 impl ScanSearchRequest {
@@ -206,7 +223,9 @@ impl CheckInRequest {
 }
 
 /// A book the library doesn't have, to add as a physical copy only. The server creates a
-/// book with no files and checks in its first copy.
+/// book with no files and checks in its first copy. `meta.isbn13` must be a valid ISBN,
+/// since a copy is filed by its ISBN; a record with none, or with an identifier that
+/// isn't an ISBN, is refused.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct AddPhysicalOnlyRequest {
@@ -216,9 +235,18 @@ pub struct AddPhysicalOnlyRequest {
 }
 
 impl AddPhysicalOnlyRequest {
-    /// Delegates field-length checks to [`ExternalBookMeta::validate`], plus
-    /// the request's own `note` cap. Handlers translate `Err(_)` into 400.
+    /// Refuses a `meta` without a valid ISBN, then delegates field-length checks to
+    /// [`ExternalBookMeta::validate`], plus the request's own `note` cap. Handlers
+    /// translate `Err(_)` into 400.
     pub fn validate(&self) -> Result<(), String> {
+        if self
+            .meta
+            .isbn13
+            .as_deref()
+            .is_none_or(|v| crate::isbn::normalize_isbn(v).is_err())
+        {
+            return Err("meta.isbn13 must be a valid ISBN to check in a copy".into());
+        }
         self.meta.validate()?;
         validate_note(&self.note)
     }

@@ -59,7 +59,7 @@ type Refusals = Partial<
 /**
  * The check-in flow's routes: `POST /api/scan/resolve` and `.../resolve-meta` answer
  * `outcome`, `.../search` answers `found`, and the three writes answer with a book's
- * uuid. Each request body lands in its list (`searched` holds the queries); a
+ * uuid. Each request body lands in its list (`searched` holds the search bodies); a
  * route named in `refuse` answers 400 with that plain text; `gate` holds the
  * resolve answer until it resolves.
  */
@@ -78,7 +78,7 @@ export function scanHandlers(
   }: {
     resolved?: string[];
     resolvedMeta?: ExternalBookMeta[];
-    searched?: string[];
+    searched?: ScanSearchRequest[];
     found?: ExternalBookMeta[];
     checkedIn?: CheckInRequest[];
     physicalOnly?: AddPhysicalOnlyRequest[];
@@ -102,7 +102,7 @@ export function scanHandlers(
       return refused("resolveMeta") ?? HttpResponse.json(outcome);
     }),
     http.post("/api/scan/search", async ({ request }) => {
-      searched.push(ScanSearchRequest.parse(await request.json()).query);
+      searched.push(ScanSearchRequest.parse(await request.json()));
       return HttpResponse.json({ results: found });
     }),
     http.post("/api/scan/check-in", async ({ request }) => {

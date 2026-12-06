@@ -173,7 +173,7 @@ fn close_match_uuids(outcome: &ScanOutcome) -> Vec<&str> {
 /// A picked search candidate for `resolve_meta` tests.
 fn picked_meta(title: &str, author: &str, isbn13: &str) -> omnibus_shared::ExternalBookMeta {
     omnibus_shared::ExternalBookMeta {
-        isbn13: isbn13.into(),
+        isbn13: Some(isbn13.into()),
         title: title.into(),
         authors: vec![author.into()],
         year: None,

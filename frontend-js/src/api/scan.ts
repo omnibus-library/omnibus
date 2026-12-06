@@ -17,6 +17,7 @@ import type {
   PaletteBookHit,
   ScanBook,
   ScanOutcome,
+  ScanSearchPurpose,
   WishlistAddRequest,
 } from "./generated/schemas";
 
@@ -44,11 +45,12 @@ export async function resolveMeta(
   return ok(await resolveSearchResult({ meta }));
 }
 
-/** Provider candidates for a title. */
+/** Provider candidates for a title. A `request` search keeps books with no ISBN; a `check_in` one returns only rows that carry one. */
 export async function searchProviders(
   query: string,
+  purpose: ScanSearchPurpose,
 ): Promise<ExternalBookMeta[]> {
-  return ok(await searchProvidersByTitle({ query })).results;
+  return ok(await searchProvidersByTitle({ query, purpose })).results;
 }
 
 /** Files a physical copy under a library book; answers with the book's current uuid. */

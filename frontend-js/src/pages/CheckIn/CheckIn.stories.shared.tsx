@@ -7,6 +7,7 @@ import type {
   ScanOutcome,
   WishlistAddRequest,
 } from "../../api";
+import type { ScanSearchRequest } from "../../api/generated/schemas";
 import {
   anExternalBook,
   aScanBook,
@@ -23,7 +24,7 @@ export const ONLINE = anExternalBook();
 
 export const resolved: string[] = [];
 export const resolvedMeta: ExternalBookMeta[] = [];
-export const searched: string[] = [];
+export const searched: ScanSearchRequest[] = [];
 export const checkedIn: CheckInRequest[] = [];
 export const physicalOnly: AddPhysicalOnlyRequest[] = [];
 export const wishlisted: WishlistAddRequest[] = [];

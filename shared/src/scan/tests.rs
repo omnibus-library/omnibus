@@ -5,7 +5,7 @@ use crate::metadata_lookup::MetadataProvider;
 
 fn valid_meta() -> ExternalBookMeta {
     ExternalBookMeta {
-        isbn13: "9780141439518".into(),
+        isbn13: Some("9780141439518".into()),
         title: "Pride and Prejudice".into(),
         authors: vec!["Jane Austen".into()],
         year: Some("1813".into()),
@@ -94,6 +94,61 @@ fn add_physical_only_request_validate_rejects_an_invalid_meta() {
     let req = AddPhysicalOnlyRequest { meta, note: None };
     let err = req.validate().expect_err("invalid meta must be rejected");
     assert!(err.contains("title"), "got: {err}");
+}
+
+#[test]
+fn add_physical_only_request_validate_rejects_a_meta_with_no_isbn() {
+    let req = AddPhysicalOnlyRequest {
+        meta: ExternalBookMeta {
+            isbn13: None,
+            ..valid_meta()
+        },
+        note: None,
+    };
+    let err = req
+        .validate()
+        .expect_err("a record with no ISBN must be refused");
+    assert!(err.contains("isbn13"), "got: {err}");
+}
+
+#[test]
+fn add_physical_only_request_validate_rejects_a_meta_with_a_blank_isbn() {
+    let req = AddPhysicalOnlyRequest {
+        meta: ExternalBookMeta {
+            isbn13: Some("  ".into()),
+            ..valid_meta()
+        },
+        note: None,
+    };
+    let err = req.validate().expect_err("a blank ISBN must be refused");
+    assert!(err.contains("isbn13"), "got: {err}");
+}
+
+#[test]
+fn add_physical_only_request_validate_rejects_a_meta_whose_isbn_is_an_asin() {
+    let req = AddPhysicalOnlyRequest {
+        meta: ExternalBookMeta {
+            isbn13: Some("B0DN7M3P6X".into()),
+            ..valid_meta()
+        },
+        note: None,
+    };
+    let err = req.validate().expect_err("an ASIN is not an ISBN");
+    assert!(err.contains("isbn13"), "got: {err}");
+}
+
+#[test]
+fn add_physical_only_request_validate_accepts_a_hyphenated_isbn_and_an_isbn_10() {
+    for isbn in ["978-0-14-143951-8", "0141439513"] {
+        let req = AddPhysicalOnlyRequest {
+            meta: ExternalBookMeta {
+                isbn13: Some(isbn.into()),
+                ..valid_meta()
+            },
+            note: None,
+        };
+        assert_eq!(req.validate(), Ok(()), "{isbn} should pass");
+    }
 }
 
 #[test]
@@ -220,6 +275,7 @@ fn resolve_request_validate_rejects_an_oversized_isbn() {
 fn scan_search_request_validate_accepts_a_well_formed_query() {
     let req = ScanSearchRequest {
         query: "The Name of the Wind".into(),
+        purpose: ScanSearchPurpose::CheckIn,
     };
     assert!(req.validate().is_ok());
 }
@@ -228,6 +284,7 @@ fn scan_search_request_validate_accepts_a_well_formed_query() {
 fn scan_search_request_validate_rejects_a_blank_query() {
     let req = ScanSearchRequest {
         query: "   ".into(),
+        purpose: ScanSearchPurpose::CheckIn,
     };
     let err = req.validate().expect_err("blank query must be rejected");
     assert!(err.contains("query"), "got: {err}");
@@ -237,11 +294,27 @@ fn scan_search_request_validate_rejects_a_blank_query() {
 fn scan_search_request_validate_rejects_an_oversized_query() {
     let req = ScanSearchRequest {
         query: "x".repeat(SEARCH_QUERY_MAX_LEN + 1),
+        purpose: ScanSearchPurpose::CheckIn,
     };
     let err = req
         .validate()
         .expect_err("oversized query must be rejected");
     assert!(err.contains("query"), "got: {err}");
+}
+
+#[test]
+fn scan_search_request_decodes_without_a_purpose_as_a_check_in_search() {
+    let req: ScanSearchRequest =
+        serde_json::from_value(serde_json::json!({ "query": "dune" })).unwrap();
+    assert_eq!(req.purpose, ScanSearchPurpose::CheckIn);
+}
+
+#[test]
+fn scan_search_request_decodes_a_request_purpose() {
+    let req: ScanSearchRequest =
+        serde_json::from_value(serde_json::json!({ "query": "dune", "purpose": "request" }))
+            .unwrap();
+    assert_eq!(req.purpose, ScanSearchPurpose::Request);
 }
 
 #[test]
