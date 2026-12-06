@@ -247,6 +247,7 @@ async fn seed_shelf(
             match_mode: None,
             rules: Vec::new(),
             book_uuids,
+            favorite: true,
         },
     )
     .await

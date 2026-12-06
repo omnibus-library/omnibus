@@ -1,5 +1,7 @@
 //! Integration tests for the shelf REST handlers — HTTP contract and
 //! visibility/authorization. Membership logic is covered by the db suite.
+//! Favorites live in [`favorites`]; the request and user fixtures they share
+//! live here.
 
 use axum::{
     body::{to_bytes, Body},
@@ -13,6 +15,8 @@ use tower::ServiceExt;
 use crate::auth::test_support as auth_test_support;
 use crate::auth::AuthUser;
 use crate::backend::test_support::*;
+
+mod favorites;
 
 fn req(
     method: &str,
@@ -37,6 +41,32 @@ fn req(
 async fn shelf_from(res: axum::response::Response) -> Shelf {
     let bytes = to_bytes(res.into_body(), usize::MAX).await.unwrap();
     serde_json::from_slice(&bytes).unwrap()
+}
+
+/// A non-admin caller for invoking a handler directly, past the extractor.
+fn direct_user(id: i64) -> AuthUser {
+    AuthUser {
+        id,
+        username: "reader".to_string(),
+        is_admin: false,
+        can_upload: false,
+        can_edit: false,
+        can_download: false,
+        can_start_requests: false,
+        can_choose_request_versions: false,
+        kindle_email: None,
+        display_name: None,
+        has_avatar: false,
+        hidden_formats: Vec::new(),
+        book_detail_scroll_stops: false,
+        stack_series: false,
+        share_stats: true,
+        stats_exclusions: Default::default(),
+        session_id: 1,
+        session_kind: SessionKind::Bearer,
+        impersonator_id: None,
+        session_expires_at: i64::MAX,
+    }
 }
 
 fn smart_body(name: &str, visibility: &str) -> serde_json::Value {
@@ -639,28 +669,7 @@ async fn api_smart_shelves_containing_requires_authentication() {
 async fn api_smart_shelves_containing_returns_500_when_the_db_is_unavailable() {
     let (_app, state, pool) = fixture().await;
     pool.close().await;
-    let user = AuthUser {
-        id: 1,
-        username: "reader".to_string(),
-        is_admin: false,
-        can_upload: false,
-        can_edit: false,
-        can_download: false,
-        can_start_requests: false,
-        can_choose_request_versions: false,
-        kindle_email: None,
-        display_name: None,
-        has_avatar: false,
-        hidden_formats: Vec::new(),
-        book_detail_scroll_stops: false,
-        stack_series: false,
-        share_stats: true,
-        stats_exclusions: Default::default(),
-        session_id: 1,
-        session_kind: SessionKind::Bearer,
-        impersonator_id: None,
-        session_expires_at: i64::MAX,
-    };
+    let user = direct_user(1);
 
     let res = super::smart_shelves_containing(user, State(state), Path("bk1".to_string())).await;
 

@@ -38,6 +38,7 @@ fn manual_shelf(name: &str, book_uuids: Vec<String>) -> CreateShelfRequest {
         match_mode: None,
         rules: Vec::new(),
         book_uuids,
+        favorite: true,
     }
 }
 
@@ -54,6 +55,7 @@ fn smart_shelf(name: &str) -> CreateShelfRequest {
             value: "fantasy".into(),
         }],
         book_uuids: Vec::new(),
+        favorite: true,
     }
 }
 

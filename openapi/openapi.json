@@ -8478,7 +8478,7 @@
           "Shelves"
         ],
         "summary": "List shelves",
-        "description": "Every shelf you can see: your own, every public shelf, and every shelf at all when you\nare an admin. Each comes with its book count and up to four member uuids for a cover\nmosaic.",
+        "description": "Every shelf you can see: your own, every public shelf, and every shelf at all when you\nare an admin. Each comes with its book count, up to four member uuids for a cover\nmosaic, and whether you have favorited it.",
         "operationId": "list_shelves",
         "responses": {
           "200": {
@@ -8501,7 +8501,7 @@
           "Shelves"
         ],
         "summary": "Create a shelf",
-        "description": "Creates a shelf you own. A smart shelf needs `match_mode` and at least one rule, and\ntakes no `book_uuids`. A hand-picked shelf takes no rules, and can start with\n`book_uuids`.",
+        "description": "Creates a shelf you own. A smart shelf needs `match_mode` and at least one rule, and\ntakes no `book_uuids`. A hand-picked shelf takes no rules, and can start with\n`book_uuids`. The new shelf is one of your favorites unless `favorite` is false.",
         "operationId": "create_shelf",
         "requestBody": {
           "content": {
@@ -8651,7 +8651,7 @@
           "Shelves"
         ],
         "summary": "Get a shelf",
-        "description": "One shelf's details, with its rules when it is a smart shelf.",
+        "description": "One shelf's details, with its rules when it is a smart shelf, and whether you have\nfavorited it.",
         "operationId": "get_shelf",
         "parameters": [
           {
@@ -8848,6 +8848,64 @@
           },
           "403": {
             "description": "The shelf is someone else's."
+          },
+          "404": {
+            "description": "No shelf has that id, or it is another reader's private shelf."
+          }
+        }
+      }
+    },
+    "/api/shelves/{id}/favorite": {
+      "put": {
+        "tags": [
+          "Shelves"
+        ],
+        "summary": "Favorite a shelf",
+        "description": "Puts a shelf you can see on your Library row. Your favorites are yours alone: the\nshelf's owner never learns who favorited it. Favoriting a shelf twice changes nothing.",
+        "operationId": "favorite_shelf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The shelf's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The shelf is a favorite."
+          },
+          "404": {
+            "description": "No shelf has that id, or it is another reader's private shelf."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Shelves"
+        ],
+        "summary": "Unfavorite a shelf",
+        "description": "Takes a shelf off your Library row; it stays on the All shelves page. Unfavoriting a\nshelf that isn't a favorite changes nothing.",
+        "operationId": "unfavorite_shelf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The shelf's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The shelf is not a favorite."
           },
           "404": {
             "description": "No shelf has that id, or it is another reader's private shelf."
@@ -12986,6 +13044,11 @@
               "string",
               "null"
             ]
+          },
+          "favorite": {
+            "type": "boolean",
+            "description": "Whether to favorite the new shelf for you, putting it on your Library row. True\nwhen left out.",
+            "default": true
           },
           "kind": {
             "$ref": "#/components/schemas/ShelfKind"
@@ -18443,6 +18506,10 @@
               "null"
             ]
           },
+          "favorite": {
+            "type": "boolean",
+            "description": "Whether you have favorited this shelf. Favorites choose the shelves the Library\nrow lists, and are yours alone: no one else sees them."
+          },
           "id": {
             "type": "integer",
             "format": "int64"
@@ -18563,6 +18630,10 @@
               "type": "string"
             },
             "description": "The uuids of up to four of the shelf's books that have covers, in the shelf's\norder."
+          },
+          "favorite": {
+            "type": "boolean",
+            "description": "Whether you have favorited this shelf. Favorites choose the shelves the Library\nrow lists, and are yours alone: no one else sees them."
           },
           "id": {
             "type": "integer",

@@ -51,6 +51,7 @@ async fn manual_shelf(
         match_mode: None,
         rules: Vec::new(),
         book_uuids: book_uuids.iter().map(|u| (*u).clone()).collect(),
+        favorite: true,
     };
     crate::create_shelf(pool, owner, &req).await.unwrap().id
 }
@@ -69,6 +70,7 @@ async fn smart_shelf(pool: &SqlitePool, owner: i64) -> i64 {
             value: "epub".into(),
         }],
         book_uuids: Vec::new(),
+        favorite: true,
     };
     crate::create_shelf(pool, owner, &req).await.unwrap().id
 }

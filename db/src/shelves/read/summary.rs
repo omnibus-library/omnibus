@@ -26,6 +26,7 @@ struct VisibleShelfRow {
     visibility: Visibility,
     accent: Option<String>,
     match_mode: Option<String>,
+    favorite: bool,
 }
 
 /// Per-kind id groups used to fan the batch loaders out to the right query
@@ -36,7 +37,8 @@ struct ShelfIdGroups {
     manual_ids: Vec<i64>,
 }
 
-/// Every shelf `viewer_id` can see: own + public, or all when `is_admin`.
+/// Every shelf `viewer_id` can see: own + public, or all when `is_admin`, each
+/// flagged with whether `viewer_id` favorited it.
 pub async fn list_visible_shelves(
     pool: &SqlitePool,
     viewer_id: i64,
@@ -63,13 +65,16 @@ async fn fetch_visible_shelf_rows(
         "SELECT s.id, s.owner_user_id, COALESCE(u.display_name, u.username) AS owner_username,
                 EXISTS(SELECT 1 FROM user_avatars a WHERE a.user_id = s.owner_user_id)
                     AS owner_has_avatar,
-                s.kind, s.name, s.visibility, s.accent, s.match_mode
+                s.kind, s.name, s.visibility, s.accent, s.match_mode,
+                EXISTS(SELECT 1 FROM shelf_favorites f
+                        WHERE f.shelf_id = s.id AND f.user_id = ?) AS favorite
            FROM shelves s
            JOIN users u ON u.id = s.owner_user_id
           WHERE s.owner_user_id = ? OR s.visibility = 'public' OR ?
           ORDER BY s.owner_user_id <> ?, s.position, s.id
           LIMIT ?",
     )
+    .bind(viewer_id)
     .bind(viewer_id)
     .bind(is_admin)
     .bind(viewer_id)
@@ -97,6 +102,7 @@ async fn fetch_visible_shelf_rows(
             visibility: parse_visibility(&r.try_get::<String, _>("visibility")?)?,
             accent: r.try_get("accent")?,
             match_mode: r.try_get("match_mode")?,
+            favorite: r.try_get::<i64, _>("favorite")? != 0,
         });
     }
     Ok((
@@ -182,6 +188,7 @@ fn assemble_shelf_summaries(
             accent: row.accent,
             book_count,
             cover_uuids,
+            favorite: row.favorite,
         });
     }
     out

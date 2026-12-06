@@ -150,6 +150,7 @@ async fn gc_keeps_book_on_a_manual_shelf_past_retention() {
             match_mode: None,
             rules: vec![],
             book_uuids: vec![uuid.clone()],
+            favorite: true,
         },
     )
     .await

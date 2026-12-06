@@ -2,7 +2,8 @@
 //! Hand-picked uuids resolve to the canonical `books.uuid` via
 //! [`resolve_canonical_book_uuid`] before storage, so a format-merged input
 //! still points at the surviving book. Name collisions per owner surface as
-//! [`ShelfError::NameTaken`].
+//! [`ShelfError::NameTaken`]. A favorite is the reader's own, so any viewer
+//! may set one; the handler checks visibility first.
 
 use omnibus_shared::{
     CreateShelfRequest, MatchMode, Shelf, ShelfKind, ShelfRule, UpdateShelfRequest, Visibility,
@@ -55,10 +56,15 @@ pub async fn create_shelf(
         insert_rules(&mut tx, id, &req.rules).await?;
     }
     insert_books(&mut tx, id, &resolved, owner_id, 0).await?;
+    if req.favorite {
+        insert_favorite(&mut *tx, owner_id, id).await?;
+    }
 
     tx.commit().await?;
 
-    get_shelf(pool, id).await?.ok_or(ShelfError::NotFound)
+    let mut shelf = get_shelf(pool, id).await?.ok_or(ShelfError::NotFound)?;
+    shelf.favorite = req.favorite;
+    Ok(shelf)
 }
 
 /// Apply a partial update. `None` fields are untouched; `rules` (when present)
@@ -137,6 +143,31 @@ pub async fn delete_shelf(pool: &SqlitePool, id: i64) -> Result<(), ShelfError> 
     Ok(())
 }
 
+/// Favorite a shelf for `user_id`; a no-op when already favorited. Visibility
+/// is the caller's check. `NotFound` when the shelf doesn't exist.
+pub async fn set_favorite(
+    pool: &SqlitePool,
+    user_id: i64,
+    shelf_id: i64,
+) -> Result<(), ShelfError> {
+    require_shelf(pool, shelf_id).await?;
+    insert_favorite(pool, user_id, shelf_id).await
+}
+
+/// Unfavorite a shelf for `user_id`; a no-op when it isn't favorited.
+pub async fn clear_favorite(
+    pool: &SqlitePool,
+    user_id: i64,
+    shelf_id: i64,
+) -> Result<(), ShelfError> {
+    sqlx::query("DELETE FROM shelf_favorites WHERE user_id = ? AND shelf_id = ?")
+        .bind(user_id)
+        .bind(shelf_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 /// `NotFound` unless the shelf exists, so a membership edit on a missing id
 /// is a 404 rather than a foreign-key failure. Shared by [`add_books`] and [`remove_book`].
 async fn require_shelf(pool: &SqlitePool, shelf_id: i64) -> Result<(), ShelfError> {
@@ -183,6 +214,19 @@ pub async fn remove_book(pool: &SqlitePool, shelf_id: i64, uuid: &str) -> Result
 }
 
 // --- helpers ---------------------------------------------------------------
+
+async fn insert_favorite<'e>(
+    exec: impl sqlx::SqliteExecutor<'e>,
+    user_id: i64,
+    shelf_id: i64,
+) -> Result<(), ShelfError> {
+    sqlx::query("INSERT OR IGNORE INTO shelf_favorites (user_id, shelf_id) VALUES (?, ?)")
+        .bind(user_id)
+        .bind(shelf_id)
+        .execute(exec)
+        .await?;
+    Ok(())
+}
 
 /// Resolve every uuid to canonical form in one batched round-trip (chunked
 /// `IN (...)`, see [`resolve_canonical_book_uuids_bulk_exec`]) instead of one

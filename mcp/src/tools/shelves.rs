@@ -45,6 +45,9 @@ pub struct CreateShelfParams {
     pub rules: Option<Vec<ShelfRule>>,
     /// Optional initial members for a manual shelf (book uuids).
     pub book_uuids: Option<Vec<String>>,
+    /// Whether to favorite the shelf, putting it on the user's Library row. Defaults
+    /// to true; pass false only when the user asks to keep it off that row.
+    pub favorite: Option<bool>,
 }
 
 /// Parameters for partially updating a shelf.
@@ -151,7 +154,7 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "Create a shelf owned by the signed-in user and return it. kind 'manual' takes an optional book_uuids member list and no rules; kind 'smart' requires match_mode + rules (same syntax as preview_shelf_rule — ALWAYS iterate the rule with preview_shelf_rule first, then create with the exact rules you previewed). Names must be unique. visibility defaults to private (owner + admins only)."
+        description = "Create a shelf owned by the signed-in user and return it. kind 'manual' takes an optional book_uuids member list and no rules; kind 'smart' requires match_mode + rules (same syntax as preview_shelf_rule — ALWAYS iterate the rule with preview_shelf_rule first, then create with the exact rules you previewed). Names must be unique. visibility defaults to private (owner + admins only). favorite defaults to true, which puts the shelf on the user's Library row."
     )]
     pub async fn create_shelf(
         &self,
@@ -165,6 +168,7 @@ impl OmnibusMcp {
             match_mode: p.match_mode,
             rules: p.rules.unwrap_or_default(),
             book_uuids: p.book_uuids.unwrap_or_default(),
+            favorite: p.favorite.unwrap_or(true),
         };
         // Enforce the kind-specific invariants (smart needs match_mode +
         // rules, manual takes neither) locally, so the model gets the message

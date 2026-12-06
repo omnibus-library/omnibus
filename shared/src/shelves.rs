@@ -259,6 +259,10 @@ pub struct ShelfSummary {
     /// order.
     #[serde(default)]
     pub cover_uuids: Vec<String>,
+    /// Whether you have favorited this shelf. Favorites choose the shelves the Library
+    /// row lists, and are yours alone: no one else sees them.
+    #[serde(default)]
+    pub favorite: bool,
 }
 
 /// A shelf in full, with its description, conditions and match mode.
@@ -287,6 +291,10 @@ pub struct Shelf {
     /// library.
     #[serde(default)]
     pub sync_to_kobo: bool,
+    /// Whether you have favorited this shelf. Favorites choose the shelves the Library
+    /// row lists, and are yours alone: no one else sees them.
+    #[serde(default)]
+    pub favorite: bool,
 }
 
 /// A new shelf. A `smart` shelf needs `match_mode` and at least one rule, and takes no
@@ -307,6 +315,16 @@ pub struct CreateShelfRequest {
     pub rules: Vec<ShelfRule>,
     #[serde(default)]
     pub book_uuids: Vec<String>,
+    /// Whether to favorite the new shelf for you, putting it on your Library row. True
+    /// when left out.
+    #[serde(default = "favorite_default")]
+    #[cfg_attr(feature = "openapi", schema(default = true))]
+    pub favorite: bool,
+}
+
+/// A new shelf is a favorite unless the request says otherwise.
+fn favorite_default() -> bool {
+    true
 }
 
 impl CreateShelfRequest {

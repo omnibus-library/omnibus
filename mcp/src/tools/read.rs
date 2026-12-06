@@ -489,7 +489,7 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "List every shelf visible to the signed-in user, with kind (manual or smart/rule-based), visibility, and live book counts. Shelf ids feed get_shelf."
+        description = "List every shelf visible to the signed-in user, with kind (manual or smart/rule-based), visibility, live book counts, and favorite (whether the user favorited it, which puts it on their Library row). Shelf ids feed get_shelf."
     )]
     pub async fn list_shelves(&self) -> Result<Json<ShelfList>, ErrorData> {
         let rows: Vec<serde_json::Value> = self.client.get_json("/api/shelves", &[]).await?;

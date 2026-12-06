@@ -143,8 +143,9 @@ pub use scan::{
 pub use series_normalize::{backfill_embedded_series_index, SeriesNormalizeError};
 pub use settings::*;
 pub use shelves::{
-    add_books, can_edit, can_view, create_shelf, delete_shelf, get_shelf, list_visible_shelves,
-    preview_rule, remove_book, shelf_page, update_shelf, ShelfError, Viewer,
+    add_books, can_edit, can_view, clear_favorite, create_shelf, delete_shelf, get_shelf,
+    is_favorite, list_visible_shelves, preview_rule, remove_book, set_favorite, shelf_page,
+    update_shelf, ShelfError, Viewer,
 };
 pub use sort_keys::{backfill_series_sort, series_sort_value, SortKeysError};
 pub use stats::{user_stats, StatsError, STATS_TTL_SECS};
