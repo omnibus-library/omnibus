@@ -4,7 +4,10 @@
 //! resolution, the update/delete orphan-image-cleanup diffing, and the
 //! shared `unreferenced_image_names` batched check.
 
-use omnibus_shared::{CreateJournalEntry, EbookMetadata, JournalStatus, UpdateJournalEntry};
+use omnibus_shared::{
+    CreateHighlight, CreateJournalEntry, EbookMetadata, HighlightColor, JournalStatus,
+    UpdateJournalEntry,
+};
 
 use super::*;
 use crate::journal_images::{self, journal_images_dir};
@@ -564,6 +567,42 @@ async fn delete_keeps_an_image_still_referenced_by_another_entry() {
     assert!(
         journal_images_dir().join(&shared_name).exists(),
         "image referenced by another surviving entry must not be deleted"
+    );
+}
+
+#[tokio::test]
+async fn delete_keeps_an_image_a_highlight_note_still_embeds() {
+    let tmp = tempfile::tempdir().unwrap();
+    let _env = EnvVarGuard::set_os("OMNIBUS_JOURNAL_IMAGES_DIR", Some(tmp.path().as_os_str()));
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let uuid = seed(&pool, "/lib", "Book A").await;
+    let (embed, name) = write_image();
+    let entry = create_journal_entry(&pool, user, &create(&uuid, &embed, None))
+        .await
+        .unwrap();
+    let highlight = crate::annotations::create_highlight(
+        &pool,
+        user,
+        &CreateHighlight {
+            client_id: None,
+            book_uuid: uuid.clone(),
+            epub_cfi_range: "epubcfi(/6/4)".into(),
+            color: HighlightColor::Amber,
+            text: None,
+        },
+    )
+    .await
+    .unwrap();
+    crate::annotations::update_highlight_note(&pool, user, highlight.id, Some(&embed))
+        .await
+        .unwrap();
+
+    delete_journal_entry(&pool, user, entry.id).await.unwrap();
+
+    assert!(
+        journal_images_dir().join(&name).exists(),
+        "an image a highlight note embeds must not be deleted with the entry"
     );
 }
 

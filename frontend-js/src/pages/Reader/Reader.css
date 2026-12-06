@@ -645,11 +645,24 @@
   line-height: 1.42;
 }
 .rd-hl-note {
-  display: flex;
-  gap: 7px;
   font-size: 12.5px;
   color: var(--ink-2);
   line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.rd-hl-note .bd-journal-entry-body {
+  font: inherit;
+  color: inherit;
+}
+.rd-hl-note .bd-journal-entry-body :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1em;
+}
+.rd-hl-note .bd-journal-entry-body pre {
+  white-space: pre-wrap;
+}
+.rd-hl-note .bd-journal-entry-body img {
+  max-width: 100%;
+  height: auto;
 }
 .rd-hl-swatches {
   display: flex;

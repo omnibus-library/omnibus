@@ -84,7 +84,8 @@ pub(super) async fn get_book_reviews(
 /// which deletes it.
 ///
 /// Text and notes can embed images uploaded with `POST /api/journals/images`. An uploaded
-/// image the change drops, and no journal entry or review still shows, is deleted.
+/// image the change drops, and no journal entry, review or highlight note still shows, is
+/// deleted.
 #[utoipa::path(
     patch,
     path = "/api/reviews/{uuid}",
@@ -116,8 +117,8 @@ pub(super) async fn patch_review(
 /// Delete your review of a book
 ///
 /// Removes your stars, text and private notes together. An uploaded image they showed,
-/// and no journal entry or review still shows, is deleted. Succeeds whether or not you had
-/// reviewed the book.
+/// and no journal entry, review or highlight note still shows, is deleted. Succeeds whether
+/// or not you had reviewed the book.
 #[utoipa::path(
     delete,
     path = "/api/reviews/{uuid}",

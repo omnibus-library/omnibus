@@ -157,6 +157,7 @@ async fn highlights(Path(_): Path<String>) -> AxumJson<Vec<Highlight>> {
         epub_cfi_range: Some("/6/14!/4/2,/1:0,/1:24".into()),
         color: HighlightColor::Amber,
         note: Some("the statues".into()),
+        note_html: None,
         text: Some("The Beauty of the House is immeasurable".into()),
         client_id: None,
         created_at: WHEN,

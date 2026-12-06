@@ -259,6 +259,7 @@ function toHighlight(wire: HighlightWire) {
     color: wire.color,
     text: wire.text ?? null,
     note: wire.note ?? null,
+    noteHtml: wire.note_html ?? null,
     anchor: wire.epub_cfi_range ?? null,
     createdAt: wire.created_at,
   };

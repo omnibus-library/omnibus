@@ -10,7 +10,7 @@ type NoteComposerProps = {
   onClose: () => void;
 };
 
-/** A small card over the page for the note on a highlight; the note is text, never markup. */
+/** A small card over the page for the note on a highlight; the note is Markdown, edited as written and shown rendered. */
 export function NoteComposer({
   highlight,
   onSave,

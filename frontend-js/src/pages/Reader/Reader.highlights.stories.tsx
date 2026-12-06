@@ -5,6 +5,7 @@ import { expect, waitFor, within } from "storybook/test";
 import { deferred, failing } from "../../testing/handlers";
 import { readerFixture, UUID } from "../../testing/readerFixtures";
 import { aWireHighlight } from "../../testing/wire";
+import "../BookDetail/BookDetail.css";
 import { Reader } from "./Reader";
 
 const r = readerFixture();
@@ -315,7 +316,8 @@ const SAVED_PASSAGES = () => [
     epub_cfi_range: AMBER_RANGE,
     color: "amber",
     text: "The first passage",
-    note: "<i>remember</i> this",
+    note: "*remember* this",
+    note_html: "<p><em>remember</em> this</p>",
   }),
   aWireHighlight({
     id: 2,
@@ -500,9 +502,10 @@ export const TheDrawerListsEveryPassage: Story = {
     await expect(
       within(drawer).getByRole("button", { name: "All 3" }),
     ).toHaveAttribute("aria-pressed", "true");
-    // A note is text: its tags are shown, not parsed.
-    await expect(within(drawer).getByText("<i>remember</i> this")).toHaveClass(
-      "rd-hl-note",
+    const note = rowOf(canvas, "The first passage").getByText("remember");
+    await expect(note.tagName).toBe("EM");
+    await expect(note.closest(".rd-hl-note")).toHaveTextContent(
+      /^remember this$/,
     );
     await expect(
       rowOf(canvas, "The first passage").getByTestId("highlight-note"),
@@ -510,6 +513,36 @@ export const TheDrawerListsEveryPassage: Story = {
     await expect(
       rowOf(canvas, "The second passage").getByTestId("highlight-note"),
     ).toHaveTextContent("Add note");
+  },
+};
+
+export const ANoteWithABigHeadingAndWideCodeStaysInsideTheDrawer: Story = {
+  beforeEach() {
+    r.annotations.highlights = [
+      aWireHighlight({
+        id: 1,
+        epub_cfi_range: AMBER_RANGE,
+        text: "The first passage",
+        note: "# Big",
+        note_html: `<h1>Big</h1><p>${"w".repeat(120)}</p><pre><code>${"x".repeat(200)}</code></pre><img alt="wide" width="900" height="30" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
+      }),
+    ];
+  },
+  play: async ({ canvas, userEvent }) => {
+    const drawer = await openDrawer({ canvas, userEvent });
+    const note = rowOf(canvas, "The first passage");
+    const host = drawer.querySelector(".rd-hl-note");
+    const body = drawer.querySelector(".rd-drawer-body");
+    const code = drawer.querySelector(".rd-hl-note pre");
+    if (!host || !body || !code)
+      throw new Error("the drawer has no note, body or code");
+
+    await expect(getComputedStyle(note.getByRole("heading")).fontSize).toBe(
+      getComputedStyle(host).fontSize,
+    );
+    await expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
+    // The code wraps in place: no scroll region of its own to reach by keyboard.
+    await expect(code.scrollWidth).toBeLessThanOrEqual(code.clientWidth);
   },
 };
 
@@ -636,8 +669,9 @@ export const AddAndEditNoteOpenTheComposer: Story = {
       rowOf(canvas, "The first passage").getByTestId("highlight-note"),
     );
 
+    // The composer edits the markdown as written, never the rendered html.
     await expect(await canvas.findByTestId("reader-note-input")).toHaveValue(
-      "<i>remember</i> this",
+      "*remember* this",
     );
     await expect(canvas.queryByTestId("reader-highlights-drawer")).toBeNull();
 

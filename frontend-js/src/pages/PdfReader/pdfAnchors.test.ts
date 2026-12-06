@@ -115,6 +115,7 @@ const highlight = (
   color,
   text: null,
   note: null,
+  noteHtml: null,
   anchor,
   createdAt: 0,
 });

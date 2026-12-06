@@ -5646,7 +5646,7 @@
           "Journals"
         ],
         "summary": "Delete a journal entry",
-        "description": "Deletes one of your entries. An uploaded image it showed, and no other journal entry or\nreview still shows, is deleted.",
+        "description": "Deletes one of your entries. An uploaded image it showed, and no other journal entry,\nreview or highlight note still shows, is deleted.",
         "operationId": "delete_journal",
         "parameters": [
           {
@@ -5673,7 +5673,7 @@
           "Journals"
         ],
         "summary": "Edit a journal entry",
-        "description": "Replaces the body and progress of one of your entries. Send `status` to publish a draft\nor turn an entry back into one; leave it out to keep the status. An uploaded image the\nchange drops, and no journal entry or review still shows, is deleted.",
+        "description": "Replaces the body and progress of one of your entries. Send `status` to publish a draft\nor turn an entry back into one; leave it out to keep the status. An uploaded image the\nchange drops, and no journal entry, review or highlight note still shows, is deleted.",
         "operationId": "patch_journal",
         "parameters": [
           {
@@ -7286,7 +7286,7 @@
           "Reviews"
         ],
         "summary": "Delete your review of a book",
-        "description": "Removes your stars, text and private notes together. An uploaded image they showed,\nand no journal entry or review still shows, is deleted. Succeeds whether or not you had\nreviewed the book.",
+        "description": "Removes your stars, text and private notes together. An uploaded image they showed,\nand no journal entry, review or highlight note still shows, is deleted. Succeeds whether\nor not you had reviewed the book.",
         "operationId": "delete_review",
         "parameters": [
           {
@@ -7310,7 +7310,7 @@
           "Reviews"
         ],
         "summary": "Change your review of a book",
-        "description": "Creates the review on first write. Only the fields you send change: leave a field out\nto keep it. Send `stars`, `body_md` or `notes_md` as null to clear it. `spoiler` takes\ntrue or false; a null counts as leaving it out, so it keeps the flag rather than\nclearing it. Stars, text and notes are independent, so clearing the stars keeps your\ntext. The body is `null` when the change left the review with no stars, text or notes,\nwhich deletes it.\n\nText and notes can embed images uploaded with `POST /api/journals/images`. An uploaded\nimage the change drops, and no journal entry or review still shows, is deleted.",
+        "description": "Creates the review on first write. Only the fields you send change: leave a field out\nto keep it. Send `stars`, `body_md` or `notes_md` as null to clear it. `spoiler` takes\ntrue or false; a null counts as leaving it out, so it keeps the flag rather than\nclearing it. Stars, text and notes are independent, so clearing the stars keeps your\ntext. The body is `null` when the change left the review with no stars, text or notes,\nwhich deletes it.\n\nText and notes can embed images uploaded with `POST /api/journals/images`. An uploaded\nimage the change drops, and no journal entry, review or highlight note still shows, is\ndeleted.",
         "operationId": "patch_review",
         "parameters": [
           {
@@ -14345,7 +14345,14 @@
               "string",
               "null"
             ],
-            "description": "The note on the highlight. Null when it has none."
+            "description": "The note on the highlight, as Markdown. Null when it has none."
+          },
+          "note_html": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`note` rendered to HTML, with unsafe markup removed. Null when the highlight has no note."
           },
           "percent_through_book": {
             "type": [
