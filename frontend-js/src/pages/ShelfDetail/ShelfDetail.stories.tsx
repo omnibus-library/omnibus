@@ -231,6 +231,8 @@ export const FavoriteToggle: Story = {
 
     await userEvent.click(star);
     await waitFor(() => expect(star).toHaveAccessibleName("Favorite"));
+    // A click while the first save is in flight is ignored, so wait for it to settle.
+    await waitFor(() => expect(star).toHaveAttribute("aria-busy", "false"));
     await userEvent.click(star);
     await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
 
