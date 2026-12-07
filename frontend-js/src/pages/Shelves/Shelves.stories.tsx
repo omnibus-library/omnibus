@@ -342,15 +342,24 @@ export const FavoriteRefused: Story = {
 
 // Holds FavoriteInFlight's PUT until the story releases it.
 let favoriteGate = deferred();
+// Every favorite write FavoriteInFlight sends, logged as it arrives rather than as it is answered.
+const favoriteSent: string[] = [];
 
 /** A second click while the first change is on its way is ignored, so the two can't land out of order. */
 export const FavoriteInFlight: Story = {
   beforeEach({ msw }) {
     favoriteWrites.length = 0;
+    favoriteSent.length = 0;
     favoriteGate = deferred();
     msw.use(
-      // Answers nothing once released, so the request falls through to the handlers below.
-      http.put("/api/shelves/:id/favorite", () => favoriteGate.promise),
+      // Both answer nothing once they have logged (the PUT once released), so the request falls through to the handlers below.
+      http.put("/api/shelves/:id/favorite", ({ params }) => {
+        favoriteSent.push(`favorite:${params.id}`);
+        return favoriteGate.promise;
+      }),
+      http.delete("/api/shelves/:id/favorite", ({ params }) => {
+        favoriteSent.push(`unfavorite:${params.id}`);
+      }),
       ...shelfFavoriteHandlers(
         SHELVES.map((s) => (s.id === 6 ? { ...s, favorite: false } : s)),
         favoriteWrites,
@@ -364,13 +373,13 @@ export const FavoriteInFlight: Story = {
     await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
     await expect(star).toHaveAttribute("aria-busy", "true");
     await userEvent.click(star);
-    // Long enough for an unguarded second click to flip the star and send its DELETE.
-    await new Promise((resolve) => setTimeout(resolve, 300));
     await expect(star).toHaveAccessibleName("Favorited");
 
     favoriteGate.release();
+    // Not busy means no write for this shelf is pending, so any second write has already arrived.
     await waitFor(() => expect(star).toHaveAttribute("aria-busy", "false"));
     await expect(star).toHaveAccessibleName("Favorited");
+    await expect(favoriteSent).toEqual(["favorite:6"]);
     await expect(favoriteWrites).toEqual(["favorite:6"]);
   },
 };

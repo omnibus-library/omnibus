@@ -258,7 +258,7 @@ export function ShelfGallery({
                 type="button"
                 className="lmq-shent lmq-shent-failed"
                 data-testid="gallery-shelves-retry"
-                aria-label="Your favorite shelves didn’t load. Try again"
+                aria-label="Favorites didn’t load. Try again"
                 onClick={() => shelves.refetch()}
               >
                 <span className="lmq-shent-name">Favorites didn’t load</span>

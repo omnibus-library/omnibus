@@ -1,4 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   type Shelf,
   setShelfFavorite,
@@ -12,10 +16,13 @@ import "./ShelfFavorite.css";
 export const favoriteLabel = (favorite: boolean) =>
   favorite ? "Favorited" : "Favorite";
 
+// Every favorite write shares the first part, so a filter on it alone matches them all.
+const favoriteKey = (id: number) => ["shelf-favorite", id] as const;
+
 /**
  * Favorites or unfavorites shelf `id`. The shelf list and the shelf's own
  * detail flip at once, flip back when the server refuses, and are read again
- * either way.
+ * either way. `toggle` is ignored while any write for this shelf is in flight.
  */
 export function useShelfFavorite(id: number) {
   const client = useQueryClient();
@@ -27,7 +34,8 @@ export function useShelfFavorite(id: number) {
     );
     client.setQueryData(detailKey, (d) => d && { ...d, favorite });
   };
-  return useMutation({
+  const mutation = useMutation({
+    mutationKey: favoriteKey(id),
     mutationFn: (favorite: boolean) => setShelfFavorite(id, favorite),
     onMutate: async (favorite: boolean) => {
       await Promise.all([
@@ -39,10 +47,21 @@ export function useShelfFavorite(id: number) {
     onError: (_error, favorite) => flip(!favorite),
     onSettled: () =>
       Promise.all([
-        client.invalidateQueries({ queryKey: shelvesQuery.queryKey }),
+        // This write still counts as pending here; while another shelf's is in flight, the list it reads would unstar that one, so the last to settle reads it.
+        client.isMutating({ mutationKey: ["shelf-favorite"] }) > 1
+          ? undefined
+          : client.invalidateQueries({ queryKey: shelvesQuery.queryKey }),
         client.invalidateQueries({ queryKey: detailKey }),
       ]),
   });
+  // From the mutation cache, not this hook's state: another star for the shelf, or the one before a remount, may hold the write.
+  const busy = useIsMutating({ mutationKey: favoriteKey(id) }) > 0;
+  const toggle = (favorite: boolean) => {
+    // Read at the click, since two clicks can land before `busy` re-renders; the opposite write could reach the server first.
+    if (client.isMutating({ mutationKey: favoriteKey(id) }) > 0) return;
+    mutation.mutate(favorite);
+  };
+  return { busy, error: mutation.error, toggle };
 }
 
 /** The round star on a shelf card's ledge; `describedBy` names the card it toggles. */
@@ -53,7 +72,7 @@ export function FavoriteBadge({
   shelf: Pick<Shelf, "id" | "favorite">;
   describedBy: string;
 }) {
-  const toggle = useShelfFavorite(shelf.id);
+  const favorite = useShelfFavorite(shelf.id);
   const label = favoriteLabel(shelf.favorite);
   return (
     <>
@@ -65,13 +84,12 @@ export function FavoriteBadge({
         aria-label={label}
         aria-describedby={describedBy}
         title={label}
-        aria-busy={toggle.isPending}
-        // A second toggle while one is in flight could reach the server first and leave the opposite of the last click.
-        onClick={() => !toggle.isPending && toggle.mutate(!shelf.favorite)}
+        aria-busy={favorite.busy}
+        onClick={() => favorite.toggle(!shelf.favorite)}
       >
         <StarGlyph size={13} filled={shelf.favorite} />
       </button>
-      {toggle.error && (
+      {favorite.error && (
         <p
           role="alert"
           className="shf-error"
