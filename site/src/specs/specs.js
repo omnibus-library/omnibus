@@ -494,6 +494,7 @@ function reveal(hash) {
 }
 
 function onClick(event) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const tab = event.target.closest("a.tab");
   if (tab) {
     event.preventDefault();
