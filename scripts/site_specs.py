@@ -107,7 +107,7 @@ def shell(page_title: str, source: str, depth: int) -> str:
 
 
 def build(openspec: Path, out: Path) -> None:
-    """Copy the manifest's files to <out>/specs/, write <out>/specs/manifest.json and a shell per main route."""
+    """Copy the manifest's files to <out>/specs/, write <out>/specs/manifest.json, a shell per main route, and stamp <out>/404.html."""
     check(openspec)
     paths = manifest_paths(openspec)
     specs = out / "specs"
@@ -120,6 +120,18 @@ def build(openspec: Path, out: Path) -> None:
         dest = specs / folder / "index.html"
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(shell(page_title, source, len(dest.parent.relative_to(out).parts)))
+    stamp_not_found_page(out / "404.html")
+
+
+def stamp_not_found_page(page: Path) -> None:
+    """Fill the docs chrome of the site's 404.html, if it has one; its links resolve against the <base> it sets at the site root."""
+    if not page.exists():
+        return
+    blocks = {
+        "head": site_docs.render_head("Page not found · Omnibus", "", "docs/"),
+        "header": site_docs.render_header("", "docs/", ("Specs", "specs/")),
+    }
+    page.write_text(site_docs.stamp_text(page.read_text(), blocks, str(page)))
 
 
 class PagesHandler(SimpleHTTPRequestHandler):

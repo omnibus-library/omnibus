@@ -44,7 +44,7 @@ Prerequisite: the Proposal 1 comps are signed off on #3172 (with the differences
 
 ## 4. PR previews (site/src/404.html, site/src/specs)
 
-- [ ] 4.1 Add `site/src/404.html`: under `/specs/` it loads the renderer, and elsewhere it shows a plain not-found page linking home. Verify both paths in `just site-preview`, whose server must serve `404.html` for misses the way GitHub Pages does.
+- [x] 4.1 Add `site/src/404.html`: under `/specs/` it loads the renderer, and elsewhere it shows a plain not-found page linking home. Verify both paths in `just site-preview`, whose server must serve `404.html` for misses the way GitHub Pages does.
 - [ ] 4.2 Add the PR data source:
   - fetch `pulls/{n}` and `pulls/{n}/files`, following pagination
   - overlay the PR's `openspec/` changes on `main`'s manifest

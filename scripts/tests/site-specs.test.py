@@ -145,6 +145,34 @@ class ShellTests(Scratch):
         self.assertIn("<h1>A&amp;b</h1>", text)
 
 
+class NotFoundPageTests(Scratch):
+    def build_with_404(self) -> str:
+        self.out.mkdir()
+        shutil.copy(site_specs.SITE_SRC / "404.html", self.out / "404.html")
+        site_specs.build(FIXTURES, self.out)
+        return (self.out / "404.html").read_text()
+
+    def test_build_stamps_404_chrome_relative_to_site_root(self):
+        text = self.build_with_404()
+        for want in ('href="docs/docs.css"', 'href="specs/"', 'href="index.html"', 'href="assets/omnibus-stoat.png"'):
+            self.assertIn(want, text)
+
+    def test_build_writes_no_404_page_when_the_site_has_none(self):
+        site_specs.build(FIXTURES, self.out)
+        self.assertFalse((self.out / "404.html").exists())
+
+    def test_404_page_sets_its_base_before_any_link(self):
+        text = self.build_with_404()
+        self.assertLess(text.index("createElement('base')"), text.index("<link"))
+        self.assertLess(text.index("<meta charset"), text.index("createElement('base')"))
+
+    def test_404_page_loads_the_renderer_only_under_specs(self):
+        text = self.build_with_404()
+        self.assertIn('import("./specs/specs.js").then((m) => m.main())', text)
+        self.assertIn("/specs(", text)
+        self.assertIn("https://github.com/omnibus-library/omnibus/tree/main/openspec", text.split("<noscript>")[1])
+
+
 class ReservedNameTests(Scratch):
     def test_check_rejects_capability_named_changes(self):
         openspec = self.openspec_with_capability("changes")

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+(function () {
+  // shortcut: off /specs the root is guessed from the /omnibus/ project prefix; revisit if the site moves
+  var m = /^(.*?\/)specs(\/|$)/.exec(location.pathname);
+  var root = m ? m[1] : location.pathname.indexOf('/omnibus/') === 0 ? '/omnibus/' : '/';
+  document.head.appendChild(Object.assign(document.createElement('base'), { href: root }));
+})();
+</script>
+<!-- docs:head -->
+<!-- /docs:head -->
+<link rel="stylesheet" href="specs/specs.css">
+</head>
+<body>
+<!-- No skip link: a #fragment would resolve against the <base> and leave the page. -->
+<!-- docs:header -->
+<!-- /docs:header -->
+<div class="docs"><nav class="side" id="side" aria-label="Specs"></nav><main class="doc" id="content"><article class="prose"><h1>Nothing here</h1><p>There is no page at this address. <a href="index.html">Go to the Omnibus home page</a>.</p><noscript><p>Specs need JavaScript. <a href="https://github.com/omnibus-library/omnibus/tree/main/openspec">Read them on GitHub</a>.</p></noscript></article></main></div>
+<script type="module">
+if (/\/specs(\/|$)/.test(location.pathname)) import("./specs/specs.js").then((m) => m.main());
+else document.querySelector(".menu-btn")?.remove();
+</script>
+</body>
+</html>
