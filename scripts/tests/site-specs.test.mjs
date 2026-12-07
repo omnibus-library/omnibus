@@ -5,11 +5,13 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import vm from "node:vm";
 
 import { anchor, markdown, parseSpec, titleFromFolder } from "../../site/src/specs/parse.js";
 import { groups, overlay, render, route, touched } from "../../site/src/specs/specs.js";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "openspec");
+const NOT_FOUND_PAGE = readFileSync(join(import.meta.dirname, "..", "..", "site", "src", "404.html"), "utf8");
 const ROOT = "/omnibus/";
 const OPENSPEC_TREE = "https://github.com/omnibus-library/omnibus/tree/main/openspec";
 
@@ -823,4 +825,39 @@ test("a_pr_preview_page_does_not_search_for_open_prs", async () => {
   await previewOf("specs/pr-3163/", { ...favoritesPr(), calls });
 
   assert.ok(!calls.includes(SEARCH));
+});
+
+// ── 404.html ────────────────────────────────────────────────────
+
+/** Runs 404.html's inline head script for a path: the `<base>` href it adds, and whether it marks the path as a specs path. */
+function runHeadScript(pathname) {
+  const code = /<script>([\s\S]*?)<\/script>/.exec(NOT_FOUND_PAGE)[1];
+  const appended = [];
+  const attributes = {};
+  vm.runInNewContext(code, {
+    location: { pathname },
+    document: {
+      createElement: () => ({}),
+      head: { appendChild: (element) => appended.push(element) },
+      documentElement: { setAttribute: (name, value) => (attributes[name] = value) },
+    },
+  });
+  return { base: appended[0].href, specs: "data-specs" in attributes };
+}
+
+test("not_found_page_roots_the_site_at_most_one_segment_deep", () => {
+  const cases = [
+    ["/omnibus/specs/pr-1/", "/omnibus/", true],
+    ["/omnibus/specs", "/omnibus/", true],
+    ["/specs/", "/", true],
+    ["/specs", "/", true],
+    ["/omnibus/docs/specs/", "/omnibus/", false],
+    ["//evil.example/specs/", "/", false],
+    ["/omnibus/specs-old/x", "/omnibus/", false],
+    ["/omnibus/nope/", "/omnibus/", false],
+    ["/nope/", "/", false],
+  ];
+  for (const [pathname, base, specs] of cases) {
+    assert.deepEqual(runHeadScript(pathname), { base, specs }, pathname);
+  }
 });
