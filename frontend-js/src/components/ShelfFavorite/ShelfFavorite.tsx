@@ -20,8 +20,16 @@ export const favoriteLabel = (favorite: boolean) =>
 // Every favorite write shares the first part, so a filter on it alone matches them all.
 const favoriteKey = (id: number) => ["shelf-favorite", id] as const;
 
-// Favorite writes per client not yet settling: isMutating can't say, since a write stays pending until its onSettled resolves.
-const unsettled = new WeakMap<QueryClient, number>();
+// A write's context, marked once its onSettled starts: the cache keeps it pending until that resolves.
+type Save = { settling: boolean };
+
+// Favorite writes on any shelf that have not begun to settle; a session change's cache clear drops the abandoned ones.
+const unsettled = (client: QueryClient) =>
+  client.getMutationCache().findAll({
+    mutationKey: ["shelf-favorite"],
+    status: "pending",
+    predicate: (m) => !(m.state.context as Save | undefined)?.settling,
+  }).length;
 
 /**
  * Favorites or unfavorites shelf `id`. The shelf list and the shelf's own
@@ -41,21 +49,21 @@ export function useShelfFavorite(id: number) {
   const mutation = useMutation({
     mutationKey: favoriteKey(id),
     mutationFn: (favorite: boolean) => setShelfFavorite(id, favorite),
-    onMutate: async (favorite: boolean) => {
-      unsettled.set(client, (unsettled.get(client) ?? 0) + 1);
+    onMutate: async (favorite: boolean): Promise<Save> => {
       await Promise.all([
         client.cancelQueries({ queryKey: shelvesQuery.queryKey }),
         client.cancelQueries({ queryKey: detailKey }),
       ]);
       flip(favorite);
+      return { settling: false };
     },
     onError: (_error, favorite) => flip(!favorite),
-    onSettled: () => {
-      const left = (unsettled.get(client) ?? 1) - 1;
-      unsettled.set(client, left);
+    onSettled: (_data, _error, _favorite, save) => {
+      // Marked before anything awaits, so of two writes settling together the later one always reads the list.
+      if (save) save.settling = true;
       return Promise.all([
         // While another shelf's write is in flight, the list it reads would unstar that one, so the last to settle reads it.
-        left > 0
+        unsettled(client) > 0
           ? undefined
           : client.invalidateQueries({ queryKey: shelvesQuery.queryKey }),
         client.invalidateQueries({ queryKey: detailKey }),
