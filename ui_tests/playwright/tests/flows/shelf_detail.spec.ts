@@ -444,8 +444,8 @@ test.describe("shelf page", () => {
       });
 
       await test.step("check it is still a favorite and the page says why", async () => {
-        await expect(shelfPage.favoriteError).toContainText(
-          "Couldn’t change favorite",
+        await expect(shelfPage.favoriteFailure).toContainText(
+          `Couldn’t unfavorite ${shelf.name}`,
         );
         await expect(shelfPage.favoriteButton).toHaveText("Favorited");
       });

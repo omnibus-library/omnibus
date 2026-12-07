@@ -13,6 +13,7 @@ import { Loading } from "../../components/Loading/Loading";
 import { PageError } from "../../components/PageState/PageState";
 import { PageTitle } from "../../components/PageTitle/PageTitle";
 import { EditShelfModal } from "../../components/ShelfForm/EditShelfModal";
+import { ToastProvider } from "../../components/Toast/Toast";
 import { useCurrentUser } from "../../session";
 import { defaultDirFor } from "../Library/sorting";
 import { fullList } from "./narrow";
@@ -42,8 +43,7 @@ function PageState({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** `/shelves/:id`: the shelf's hero and actions, and the books on it. */
-export function ShelfDetail() {
+function ShelfDetailPage() {
   const id = parseShelfId(useParams().id);
   const viewer = useCurrentUser();
   const client = useQueryClient();
@@ -133,5 +133,14 @@ export function ShelfDetail() {
         />
       )}
     </div>
+  );
+}
+
+/** `/shelves/:id`: the shelf's hero and actions, and the books on it. Under a toast, which a refused favorite speaks through. */
+export function ShelfDetail() {
+  return (
+    <ToastProvider>
+      <ShelfDetailPage />
+    </ToastProvider>
   );
 }

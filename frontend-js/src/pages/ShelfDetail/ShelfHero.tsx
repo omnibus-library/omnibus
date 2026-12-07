@@ -193,7 +193,7 @@ function ShelfActions({ shelf, access, full, onAdd, onEdit }: ActionsProps) {
       updateShelf(shelf.id, { sync_to_kobo: !shelf.syncToKobo }),
     onSuccess: () => invalidateShelf(client, shelf.id),
   });
-  const favorite = useShelfFavorite(shelf.id);
+  const favorite = useShelfFavorite(shelf);
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const editable = canEdit(access);
@@ -286,15 +286,6 @@ function ShelfActions({ shelf, access, full, onAdd, onEdit }: ActionsProps) {
           data-testid="shelf-kobo-error"
         >
           {`Couldn’t change Kobo sync: ${toggle.error.message}`}
-        </p>
-      )}
-      {favorite.error && (
-        <p
-          role="alert"
-          className="error shd-alert"
-          data-testid="shelf-favorite-error"
-        >
-          {`Couldn’t change favorite: ${favorite.error.message}`}
         </p>
       )}
       {deleting && (
