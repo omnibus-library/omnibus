@@ -50,9 +50,19 @@ internal fun shotOverall(activity: ReadingActivity = shotActivity()) = StatsSumm
     currentRunDays = 1,
     longestRunDays = 12,
     booksThisYear = 18,
+    // An evening reader, peaking at 9pm, with some time from before sessions recorded a time zone.
+    secondsByHour = listOf(
+        1_800L, 600L, 0L, 0L, 0L, 0L, 1_200L, 3_000L, 2_400L, 600L, 300L, 300L,
+        1_200L, 1_800L, 900L, 600L, 900L, 1_500L, 3_000L, 4_800L, 7_200L, 9_000L, 5_400L, 3_600L,
+    ),
+    secondsByWeekday = listOf(9_000L, 7_800L, 8_400L, 6_600L, 5_400L, 12_600L, 11_400L),
+    unzonedSeconds = 3_900L,
 )
 
-/** A month to date with every badge tone: up, down, flat and new. */
+/**
+ * A month to date with every badge tone: up, down, flat and new. Its reader reads early, peaking at 7am, and not on
+ * Thursdays.
+ */
 internal fun shotMonth() = shotOverall().copy(
     readingSeconds = 54_000L,
     listeningSeconds = 37_800L,
@@ -60,6 +70,12 @@ internal fun shotMonth() = shotOverall().copy(
     pagesRead = 880L,
     averageStars = 3.25,
     previous = PeriodTotals(booksFinished = 4, averageStars = null, listeningSeconds = 30_000L, pagesRead = 1_000L),
+    secondsByHour = listOf(
+        0L, 0L, 0L, 0L, 0L, 300L, 2_400L, 6_000L, 4_200L, 1_200L, 600L, 300L,
+        900L, 1_500L, 600L, 300L, 600L, 900L, 1_800L, 2_700L, 3_600L, 2_400L, 1_200L, 300L,
+    ),
+    secondsByWeekday = listOf(3_000L, 9_000L, 4_800L, 0L, 6_000L, 6_600L, 2_400L),
+    unzonedSeconds = 0L,
 )
 
 /** The page with everything loaded, the recap on [range]. */

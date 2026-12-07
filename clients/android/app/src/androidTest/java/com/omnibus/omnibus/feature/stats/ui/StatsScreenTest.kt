@@ -63,6 +63,9 @@ private fun summary(
     currentRunDays: Int = 1,
     longestRunDays: Int = 4,
     booksThisYear: Int? = 18,
+    secondsByHour: List<Long> = List(24) { if (it == 7) 600L else 0L },
+    secondsByWeekday: List<Long> = listOf(600L, 0L, 0L, 0L, 0L, 0L, 0L),
+    unzonedSeconds: Long = 0L,
 ) = StatsSummary(
     asOfDay = LAST_DAY,
     activity = ReadingActivity(lastDay = LAST_DAY, busiestDaySeconds = 600L, secondsByDay = secondsByDay),
@@ -76,6 +79,9 @@ private fun summary(
     currentRunDays = currentRunDays,
     longestRunDays = longestRunDays,
     booksThisYear = booksThisYear,
+    secondsByHour = secondsByHour,
+    secondsByWeekday = secondsByWeekday,
+    unzonedSeconds = unzonedSeconds,
 )
 
 /** [count] active days, ending today and one apart, so all of them fall in a spark of at least four weeks. */
@@ -651,5 +657,95 @@ class StatsScreenTest {
         rule.runOnIdle { viewModel = StatsViewModel(repository, handle) }
 
         tab("YEAR").assertIsSelected()
+    }
+
+    private fun clockNode(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true)
+
+    @Test
+    fun putsTheReadingClockAfterTheTotalsTiles() {
+        setContent(loaded())
+
+        val tiles = rule.boundsOf(RangeTotalsTestTags.TILE + "HowYouRated")
+        val clock = rule.boundsOf(ReadingClockTestTags.CARD)
+        assertTrue("The clock starts at ${clock.top}, above the tiles' end at ${tiles.bottom}", clock.top >= tiles.bottom)
+    }
+
+    @Test
+    fun labelsTheReadingClock() {
+        setContent(loaded())
+
+        rule.onNode(isHeading() and hasText("YOUR READING CLOCK")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun labelsTheReadingClockWhileLoading() {
+        setContent(StatsUIState(deviceToday = LAST_DAY))
+
+        rule.onNode(isHeading() and hasText("YOUR READING CLOCK")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun saysWhenTheRangeHasNoLocalTime() {
+        setContent(loaded(month = summary(secondsByHour = List(24) { 0L }, secondsByWeekday = List(7) { 0L })))
+
+        rule.onNodeWithText("No activity with a recorded local time in this period yet.").performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun showsNoDialWithoutLocalTime() {
+        setContent(loaded(month = summary(secondsByHour = List(24) { 0L }, secondsByWeekday = List(7) { 0L })))
+
+        rule.onAllNodesWithTag(ReadingClockTestTags.DIAL, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun notesTimeRecordedWithoutATimeZone() {
+        setContent(loaded(month = summary(unzonedSeconds = 3_900L)))
+
+        rule.onNodeWithText("1 h 5 m of activity was recorded without a timezone and isn't shown here.")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun leavesOutTheNoteForLessThanAMinute() {
+        setContent(loaded(month = summary(unzonedSeconds = 40L)))
+
+        rule.onAllNodesWithText("recorded without a timezone", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun readsTheDialAsOneItem() {
+        setContent(loaded(month = summary(secondsByHour = List(24) { if (it == 7) 3_600L else 60L })))
+
+        clockNode(ReadingClockTestTags.DIAL).performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Reading clock. Peak hour 7am.")))
+    }
+
+    @Test
+    fun readsNoPartOfTheDialOnItsOwn() {
+        setContent(loaded())
+
+        rule.onAllNodesWithText("PEAK HOUR").assertCountEquals(0)
+    }
+
+    @Test
+    fun readsTheSentenceAsText() {
+        setContent(loaded(month = summary(secondsByHour = List(24) { if (it == 7) 600L else 0L })))
+
+        rule.onNodeWithText("You read early — 100% of your recorded time lands before noon.").performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun readsEachWeekdayRowAsItsDayAndTime() {
+        setContent(loaded(month = summary(secondsByWeekday = listOf(600L, 13_680L, 0L, 0L, 0L, 0L, 0L))))
+
+        val rows = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").map { day ->
+            clockNode(ReadingClockTestTags.WEEKDAY + day).performScrollTo().fetchSemanticsNode()
+                .config[SemanticsProperties.ContentDescription].single()
+        }
+        assertEquals(listOf("Mon, 10 m", "Tue, 3 h 48 m", "Wed, —", "Thu, —", "Fri, —", "Sat, —", "Sun, —"), rows)
     }
 }

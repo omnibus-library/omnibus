@@ -29,6 +29,11 @@ enum class StatsRange {
  * @property longestRunDays The longest run of reading days in the range, so all time gives the longest on record.
  * @property booksThisYear Books finished this calendar year, whatever the range, or null when the server didn't send
  *   it.
+ * @property secondsByHour Time in the range by hour of the day, midnight first: always 24 entries. Each session counts
+ *   at its hour on the clock where it was recorded, not the device's.
+ * @property secondsByWeekday Time in the range by weekday on the same clock, Monday first: always 7 entries.
+ * @property unzonedSeconds Time in the range recorded without a time zone, which neither [secondsByHour] nor
+ *   [secondsByWeekday] counts.
  */
 data class StatsSummary(
     val asOfDay: Long,
@@ -43,7 +48,16 @@ data class StatsSummary(
     val currentRunDays: Int,
     val longestRunDays: Int,
     val booksThisYear: Int?,
+    val secondsByHour: List<Long>,
+    val secondsByWeekday: List<Long>,
+    val unzonedSeconds: Long,
 )
+
+/** Hours in a day, the entries in [StatsSummary.secondsByHour]. */
+const val HOURS_PER_DAY = 24
+
+/** Days in a week, the entries in [StatsSummary.secondsByWeekday]. */
+const val WEEKDAYS = 7
 
 /** How many of a range's books have pages that can be measured, have none, or are audiobooks. */
 data class PagesDetail(

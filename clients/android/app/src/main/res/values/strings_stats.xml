@@ -34,6 +34,12 @@
     <string name="stats_total_pages_read">Pages read</string>
     <string name="stats_total_listening">Listening</string>
     <string name="stats_total_how_you_rated">How you rated</string>
+    <!-- The reading clock card's label, shown in capitals. -->
+    <string name="stats_clock_label">Your reading clock</string>
+    <!-- Under the busiest hour in the centre of the reading clock's dial, shown in capitals. -->
+    <string name="stats_clock_peak_hour">Peak hour</string>
+    <!-- The reading clock card's text when none of the range's time has a recorded local hour. -->
+    <string name="stats_clock_empty">No activity with a recorded local time in this period yet.</string>
     <!-- The page for a reader who has never read, listened or finished a book. -->
     <string name="stats_new_reader_title">No reading activity yet</string>
     <string name="stats_new_reader_body">Open a book or start an audiobook and your stats will begin to fill in.</string>

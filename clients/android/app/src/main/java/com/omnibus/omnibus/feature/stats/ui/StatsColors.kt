@@ -10,3 +10,9 @@ internal fun OmnibusPalette.series(share: Float): Color = lerp(bg2, accent, shar
 /** The series after the accent, for marks that sit beside an accent one. */
 internal val OmnibusPalette.secondarySeries: Color
     get() = series(0.65f)
+
+/**
+ * The accent mixed [amount] of the way toward black: darker than the accent in both themes, where [series] grows
+ * paler in the light one.
+ */
+internal fun OmnibusPalette.darkerAccent(amount: Float): Color = lerp(accent, Color.Black, amount)

@@ -22,6 +22,9 @@ import okhttp3.HttpUrl
 /** 2026-03-15T23:30:00Z. */
 private const val LATE_ON_15_MARCH = 1_773_617_400_000L
 
+/** An answer whose local time fields are all null. */
+private const val NULL_LOCAL_TIME = """{"heatmap":[],"hour_of_day":null,"day_of_week":null,"unzoned_seconds":null}"""
+
 private fun body(asOfDay: String, vararg days: Pair<String, Long>): String =
     """{"as_of_day":"$asOfDay","heatmap":[${days.joinToString(",") { (day, seconds) ->
         """{"day":"$day","seconds":$seconds}"""
@@ -192,6 +195,9 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                 currentRunDays = 3,
                 longestRunDays = 12,
                 booksThisYear = 18,
+                secondsByHour = List(HOURS_PER_DAY) { 0L },
+                secondsByWeekday = List(WEEKDAYS) { 0L },
+                unzonedSeconds = 0L,
             )
         }
 
@@ -213,6 +219,9 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     currentRunDays = 0,
                     longestRunDays = 0,
                     booksThisYear = null,
+                    secondsByHour = List(HOURS_PER_DAY) { 0L },
+                    secondsByWeekday = List(WEEKDAYS) { 0L },
+                    unzonedSeconds = 0L,
                 )
             }
         }
@@ -240,6 +249,9 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     currentRunDays = 0,
                     longestRunDays = 0,
                     booksThisYear = null,
+                    secondsByHour = List(HOURS_PER_DAY) { 0L },
+                    secondsByWeekday = List(WEEKDAYS) { 0L },
+                    unzonedSeconds = 0L,
                 )
             }
         }
@@ -253,6 +265,77 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                 )
 
                 summary.previous shouldBe PeriodTotals(0, null, 0L, 0L)
+            }
+        }
+    }
+
+    describe("reading the local time") {
+
+        it("puts each hour's time at its hour, midnight first") {
+            val summary = summaryOf(
+                """{"heatmap":[],"hour_of_day":[{"hour":0,"seconds":60},{"hour":7,"seconds":3600},""" +
+                    """{"hour":23,"seconds":120}]}""",
+            )
+
+            summary.secondsByHour shouldBe List(HOURS_PER_DAY) { hour ->
+                when (hour) {
+                    0 -> 60L
+                    7 -> 3_600L
+                    23 -> 120L
+                    else -> 0L
+                }
+            }
+        }
+
+        it("puts each weekday's time at its weekday, Monday first") {
+            val summary = summaryOf(
+                """{"heatmap":[],"day_of_week":[{"weekday":0,"label":"Mon","seconds":60},""" +
+                    """{"weekday":1,"label":"Tue","seconds":13680},{"weekday":6,"label":"Sun","seconds":5}]}""",
+            )
+
+            summary.secondsByWeekday shouldBe listOf(60L, 13_680L, 0L, 0L, 0L, 0L, 5L)
+        }
+
+        it("reads the time recorded without a time zone") {
+            summaryOf("""{"heatmap":[],"unzoned_seconds":3900}""").unzonedSeconds shouldBe 3_900L
+        }
+
+        it("leaves out an hour or weekday outside the day or week") {
+            val summary = summaryOf(
+                """{"heatmap":[],"hour_of_day":[{"hour":24,"seconds":60},{"hour":-1,"seconds":60},""" +
+                    """{"seconds":60}],"day_of_week":[{"weekday":7,"seconds":60},{"seconds":60}]}""",
+            )
+
+            (summary.secondsByHour + summary.secondsByWeekday).sum() shouldBe 0L
+        }
+
+        context("when it is absent") {
+
+            it("reads 24 hours with no time") {
+                summaryOf(body("2026-03-15")).secondsByHour shouldBe List(HOURS_PER_DAY) { 0L }
+            }
+
+            it("reads 7 weekdays with no time") {
+                summaryOf(body("2026-03-15")).secondsByWeekday shouldBe List(WEEKDAYS) { 0L }
+            }
+
+            it("reads no time without a time zone") {
+                summaryOf(body("2026-03-15")).unzonedSeconds shouldBe 0L
+            }
+        }
+
+        context("when it is null") {
+
+            it("reads 24 hours with no time") {
+                summaryOf(NULL_LOCAL_TIME).secondsByHour shouldBe List(HOURS_PER_DAY) { 0L }
+            }
+
+            it("reads 7 weekdays with no time") {
+                summaryOf(NULL_LOCAL_TIME).secondsByWeekday shouldBe List(WEEKDAYS) { 0L }
+            }
+
+            it("reads no time without a time zone") {
+                summaryOf(NULL_LOCAL_TIME).unzonedSeconds shouldBe 0L
             }
         }
     }

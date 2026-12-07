@@ -31,6 +31,9 @@ internal data class StatsSummaryResponseDto(
     @SerialName("current_streak_days") val currentStreakDays: Int = 0,
     @SerialName("longest_streak_days") val longestStreakDays: Int = 0,
     @SerialName("books_this_year") val booksThisYear: Int? = null,
+    @SerialName("hour_of_day") val hourOfDay: List<HourBucketDto> = emptyList(),
+    @SerialName("day_of_week") val dayOfWeek: List<WeekdayBucketDto> = emptyList(),
+    @SerialName("unzoned_seconds") val unzonedSeconds: Long = 0,
 )
 
 /** The seconds read and listened on one `YYYY-MM-DD` day. The server sends active days only. */
@@ -55,4 +58,24 @@ internal data class PeriodComparisonDto(
     @SerialName("avg_stars") val avgStars: Double? = null,
     @SerialName("listening_seconds") val listeningSeconds: Long = 0,
     @SerialName("pages_read") val pagesRead: Long = 0,
+)
+
+/**
+ * The seconds in one hour of the day, from 0 to 23, on the clock where each session was recorded. A bucket without
+ * its hour reads as -1, which no hour matches.
+ */
+@Serializable
+internal data class HourBucketDto(
+    val hour: Int = -1,
+    val seconds: Long = 0,
+)
+
+/**
+ * The seconds on one weekday, from 0 for Monday to 6 for Sunday, on the clock where each session was recorded. Its
+ * `label` is left unread, so the rows keep the app's English names.
+ */
+@Serializable
+internal data class WeekdayBucketDto(
+    val weekday: Int = -1,
+    val seconds: Long = 0,
 )

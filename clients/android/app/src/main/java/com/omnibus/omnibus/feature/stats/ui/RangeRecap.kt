@@ -93,6 +93,9 @@ private fun RecapCards(summary: StatsSummary?, range: StatsRange) {
         Column(verticalArrangement = Arrangement.spacedBy(GRID_GAP)) {
             val tiles = remember(summary, range) { summary?.let { rangeTotals(it, range) } }
             RangeTotalsTiles(tiles)
+            StatsGrid(minWidth = CARD_MIN_WIDTH) { item ->
+                ReadingClockCard(summary, item)
+            }
         }
     }
 }

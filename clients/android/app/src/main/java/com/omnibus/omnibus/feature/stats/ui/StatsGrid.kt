@@ -16,6 +16,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -108,6 +109,6 @@ internal fun Modifier.statsCard(): Modifier {
 
 /** A [Placeholder] in the color that shows on this section's cards. */
 @Composable
-internal fun StatsPlaceholder(modifier: Modifier = Modifier) {
-    Placeholder(modifier, color = LocalStatsSurface.current.placeholder)
+internal fun StatsPlaceholder(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(Radius.sm)) {
+    Placeholder(modifier, color = LocalStatsSurface.current.placeholder, shape = shape)
 }

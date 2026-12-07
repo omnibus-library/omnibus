@@ -84,7 +84,19 @@ class DefaultStatsRepository @Inject constructor(
             currentRunDays = currentStreakDays,
             longestRunDays = longestStreakDays,
             booksThisYear = booksThisYear,
+            secondsByHour = slots(HOURS_PER_DAY, hourOfDay.map { it.hour to it.seconds }),
+            secondsByWeekday = slots(WEEKDAYS, dayOfWeek.map { it.weekday to it.seconds }),
+            unzonedSeconds = unzonedSeconds.coerceAtLeast(0),
         )
+    }
+
+    /** [count] totals, one per slot, from the server's (slot, seconds) [buckets]. A slot it didn't send is zero. */
+    private fun slots(count: Int, buckets: List<Pair<Int, Long>>): List<Long> {
+        val totals = LongArray(count)
+        for ((slot, seconds) in buckets) {
+            if (slot in 0 until count && seconds > 0) totals[slot] += seconds
+        }
+        return totals.toList()
     }
 
     private fun PeriodComparisonDto.toTotals() = PeriodTotals(

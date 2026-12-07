@@ -50,5 +50,14 @@ fun randomStatsSummary(): StatsSummary {
         currentRunDays = randomInt(0..400),
         longestRunDays = randomInt(0..400),
         booksThisYear = if (randomBoolean()) randomInt(0..100) else null,
+        secondsByHour = randomSlots(HOURS_PER_DAY),
+        secondsByWeekday = randomSlots(WEEKDAYS),
+        unzonedSeconds = if (randomBoolean()) 0L else randomLong(1L..100_000L),
     )
+}
+
+/** [count] totals of up to a day's seconds each, where any, all or none may be zero. */
+private fun randomSlots(count: Int): List<Long> {
+    val emptyShare = randomDouble()
+    return List(count) { if (randomDouble() < emptyShare) 0L else randomLong(1L..86_400L) }
 }
