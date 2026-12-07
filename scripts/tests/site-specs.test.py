@@ -216,13 +216,16 @@ class NotFoundPageTests(Scratch):
         for selector in (".menu-btn", ".brand-docs", "#side"):
             self.assertIn(f'"{selector}"', other_branch)
 
+    def test_404_page_imports_the_renderer_against_its_base_not_its_address(self):
+        self.assertNotIn('import("./', self.build_with_404())
+
     def test_404_page_noscript_is_not_specs_specific_on_every_path(self):
         text = self.build_with_404()
         self.assertNotIn("Specs need JavaScript", text)
 
     def test_404_page_loads_the_renderer_only_under_specs(self):
         text = self.build_with_404()
-        self.assertIn('import("./specs/specs.js").then((m) => m.main())', text)
+        self.assertIn('import(new URL("specs/specs.js", document.baseURI).href).then((m) => m.main())', text)
         self.assertIn('document.documentElement.hasAttribute("data-specs")', text)
         self.assertIn("https://github.com/omnibus-library/omnibus/tree/main/openspec", text.split("<noscript>")[1])
 
