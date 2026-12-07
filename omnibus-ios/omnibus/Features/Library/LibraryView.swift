@@ -426,6 +426,9 @@ struct LibraryView: View {
         .onChange(of: invalidations.generation(of: CacheKey.shelfPreviews)) { _, _ in
             Task { await model.shelvesMoved() }
         }
+        .onChange(of: invalidations.generation(of: ReplicaInvalidations.shelfFavorites)) { _, _ in
+            Task { await model.favoritesMoved() }
+        }
     }
 
     /// Continue, then shelves, then the collection. Everything else that used

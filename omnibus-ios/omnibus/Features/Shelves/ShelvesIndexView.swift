@@ -63,6 +63,9 @@ struct ShelvesView: View {
         .onChange(of: ReplicaInvalidations.shared.generation(of: CacheKey.shelfPreviews)) { _, _ in
             Task { await load() }
         }
+        .onChange(of: ReplicaInvalidations.shared.generation(of: ReplicaInvalidations.shelfFavorites)) { _, _ in
+            Task { await load() }
+        }
         .onChange(of: query.sort) { _, sort in sort.save() }
     }
 

@@ -449,6 +449,15 @@ struct LibraryModelFilterTests {
         #expect(model.books.map(\.uuid) == ["stale"])
     }
 
+    @Test func aFavoriteChangeLeavesAGridFilteredByShelf() async {
+        let defaults = scratchDefaults()
+        LibraryFilterPreference(clauses: [shelfClause]).save(to: defaults)
+        let model = model(LibraryFilterStore(defaults: defaults))
+        model.books = [stale]
+        await model.favoritesMoved()
+        #expect(model.books.map(\.uuid) == ["stale"], "a favorite moves the rail, never a membership")
+    }
+
     @Test func reloadingForAFilterChangeDropsTheGridDrawnUnderTheOldOne() async {
         let store = LibraryFilterStore(defaults: scratchDefaults())
         store.apply(FilterClause(field: .tag, mode: .include, values: ["no-such-tag-\(UUID().uuidString)"]))

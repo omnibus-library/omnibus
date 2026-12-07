@@ -23,6 +23,86 @@ private func sheetRequest(kind: ShelfKind = .manual, favorite: Bool) -> CreateSh
     )
 }
 
+private func summary(_ id: Int64, favorite: Bool) -> ShelfSummary {
+    ShelfSummary(
+        id: id, ownerUserId: 7, ownerUsername: "ana", kind: .manual, name: "Shelf \(id)",
+        visibility: .private, accent: nil, bookCount: 0, favorite: favorite
+    )
+}
+
+private func storedFlags(_ store: OfflineStore) async throws -> [Bool?] {
+    let data = try #require(await store.cacheGet(CacheKey.shelfPreviews))
+    return try JSONDecoder().decode([ShelfPreview].self, from: data).map(\.shelf.favorite)
+}
+
+/// Counts the shelf reads a revalidation makes.
+private actor ReadCount {
+    private(set) var count = 0
+    func next() -> Int {
+        count += 1
+        return count
+    }
+}
+
+@Suite("Favorite against a shelf read already out")
+struct ShelfFavoriteRaceTests {
+    @Test func aFavoriteMadeWhileTheShelvesAreBeingReadIsNotPutBack() async throws {
+        let (store, file) = await scratchStore(filePrefix: "favorite-race")
+        defer { try? FileManager.default.removeItem(atPath: file) }
+        let before = [ShelfPreview(shelf: summary(1, favorite: false), covers: [])]
+        let after = [ShelfPreview(shelf: summary(1, favorite: true), covers: [])]
+        let seed = try JSONEncoder().encode(before)
+        await store.cachePut(CacheKey.shelfPreviews, seed)
+
+        let reads = ReadCount()
+        let stream = AsyncThrowingStream<CacheRead<[ShelfPreview]>, Error> { continuation in
+            Task {
+                do {
+                    try await Cache.revalidateGuarded(
+                        CacheKey.shelfPreviews, cachedData: seed, store: store,
+                        fetch: {
+                            guard await reads.next() == 1 else { return after }
+                            // The star lands while the first read is still out.
+                            await UserDataService.markFavoriteLocally(id: 1, true, in: store)
+                            return before
+                        },
+                        into: continuation
+                    )
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+        }
+        var shown: [[Bool?]] = []
+        for try await read in stream { shown.append(read.value.map(\.shelf.favorite)) }
+
+        #expect(await reads.count == 2)
+        #expect(shown.allSatisfy { $0 == [true] }, "the old flag is never shown once the star lands")
+        #expect(try await storedFlags(store) == [true])
+    }
+
+    @Test func markingAFavoriteReachesEveryCachedCopyOfTheShelf() async throws {
+        let (store, file) = await scratchStore(filePrefix: "favorite-mark")
+        defer { try? FileManager.default.removeItem(atPath: file) }
+        let encoder = JSONEncoder()
+        await store.cachePut(
+            CacheKey.shelves, try encoder.encode([summary(1, favorite: true), summary(2, favorite: true)])
+        )
+        await store.cachePut(
+            CacheKey.shelfPreviews, try encoder.encode([ShelfPreview(shelf: summary(1, favorite: true), covers: [])])
+        )
+
+        await UserDataService.markFavoriteLocally(id: 1, false, in: store)
+
+        let list = try JSONDecoder().decode(
+            [ShelfSummary].self, from: try #require(await store.cacheGet(CacheKey.shelves))
+        )
+        #expect(list.map(\.favorite) == [false, true])
+        #expect(try await storedFlags(store) == [false])
+        #expect(await store.cacheGet(CacheKey.shelf(1)) == nil, "nothing cached is nothing to patch")
+    }
+}
+
 struct ShelfFavoriteTests {
     @Test func shelfListReadsEachShelfsFavoriteFlag() throws {
         let list = try decode(
