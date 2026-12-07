@@ -8,6 +8,7 @@ titled page shell for every route on main.
     python3 scripts/site_specs.py build <out>   # copy openspec/, write the manifest and the page shells into <out>/specs/
     python3 scripts/site_specs.py check         # the same validation, writing nothing (CI)
     python3 scripts/site_specs.py preview       # build the site into a temp dir and serve it, as GitHub Pages would
+    git diff --name-only | python3 scripts/site_specs.py comment <pr>   # the PR comment body for the changed paths
 """
 
 from __future__ import annotations
@@ -23,11 +24,13 @@ import tempfile
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import quote
 
 import site_docs
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SITE_SRC = REPO_ROOT / "site" / "src"
+SITE_URL = "https://omnibus-library.github.io/omnibus"
 PAGES_PREFIX = "/omnibus"
 RESERVED = "changes"
 RESERVED_PREFIX = "pr-"
@@ -134,6 +137,41 @@ def stamp_not_found_page(page: Path) -> None:
     page.write_text(site_docs.stamp_text(page.read_text(), blocks, str(page)))
 
 
+def touched(paths: list[str]) -> tuple[set[str], set[str], set[str]]:
+    """The changes, archived changes and capabilities a list of changed paths touches (the same rule as the renderer's)."""
+    changes: set[str] = set()
+    archived: set[str] = set()
+    capabilities: set[str] = set()
+    for path in paths:
+        if path.endswith("/.gitkeep"):
+            continue
+        match path.split("/"):
+            case ["openspec", "specs", capability, _, *_]:
+                capabilities.add(capability)
+            case ["openspec", "changes", "archive", folder, _, *_]:
+                archived.add(folder)
+            case ["openspec", "changes", folder, "specs", capability, _, *_] if folder != "archive":
+                changes.add(folder)
+                capabilities.add(capability)
+            case ["openspec", "changes", folder, _, *_] if folder != "archive":
+                changes.add(folder)
+    return changes, archived, capabilities
+
+
+def comment(pr: int, paths: list[str]) -> str:
+    """The sticky PR comment linking the preview pages of everything the changed `paths` touch; empty when no spec."""
+    changes, archived, capabilities = touched(paths)
+    if not (changes or archived or capabilities):
+        return ""
+    base = f"{SITE_URL}/specs/pr-{pr}/"
+    links = [f"- [Everything this PR changes]({base})"]
+    links += [f"- Change: [{title(c)}]({base}changes/{quote(c, safe='')}/)" for c in sorted(changes)]
+    links += [f"- Archived change: [{title(d)}]({base}changes/archive/{quote(d, safe='')}/)" for d in sorted(archived)]
+    links += [f"- Capability: [{title(c)}]({base}{quote(c, safe='')}/)" for c in sorted(capabilities)]
+    intro = "This PR's spec changes, rendered over `main`. Updated on every push."
+    return "\n".join(["### Spec preview", "", intro, "", *links, ""])
+
+
 class PagesHandler(SimpleHTTPRequestHandler):
     """Serves a folder the way GitHub Pages does: a miss answers 404 with the root 404.html, a folder needs an index."""
 
@@ -191,9 +229,15 @@ def main(argv: list[str] | None = None) -> int:
     bd = sub.add_parser("build", parents=[common], help="copy openspec/ and write the manifest into <out>/specs/")
     bd.add_argument("out", type=Path)
     sub.add_parser("check", parents=[common], help="validate capability names, writing nothing")
+    cm = sub.add_parser("comment", help="print the PR comment for the changed paths read from stdin; nothing if no spec changed")
+    cm.add_argument("pr", type=int)
     pv = sub.add_parser("preview", parents=[common], help="build into a temp dir and serve it locally")
     pv.add_argument("--port", type=int, default=0, help="port to listen on (default: any free one)")
     args = parser.parse_args(argv)
+
+    if args.cmd == "comment":
+        print(comment(args.pr, sys.stdin.read().splitlines()), end="")
+        return 0
 
     try:
         if args.cmd == "build":

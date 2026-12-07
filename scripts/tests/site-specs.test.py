@@ -18,7 +18,8 @@ import sys
 import tempfile
 import threading
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
@@ -171,6 +172,69 @@ class NotFoundPageTests(Scratch):
         self.assertIn('import("./specs/specs.js").then((m) => m.main())', text)
         self.assertIn("/specs(", text)
         self.assertIn("https://github.com/omnibus-library/omnibus/tree/main/openspec", text.split("<noscript>")[1])
+
+
+PREVIEW = "https://omnibus-library.github.io/omnibus/specs/pr-3163/"
+FAVORITE_SHELVES = [
+    "openspec/changes/favorite-shelves/.openspec.yaml",
+    "openspec/changes/favorite-shelves/design.md",
+    "openspec/changes/favorite-shelves/proposal.md",
+    "openspec/changes/favorite-shelves/specs/shelf-favorites/spec.md",
+    "openspec/changes/favorite-shelves/tasks.md",
+]
+
+
+class CommentTests(unittest.TestCase):
+    def test_comment_links_each_touched_change_and_capability(self):
+        body = site_specs.comment(3163, FAVORITE_SHELVES)
+        self.assertTrue(body.startswith("### Spec preview\n"))
+        for url in (PREVIEW, f"{PREVIEW}changes/favorite-shelves/", f"{PREVIEW}shelf-favorites/"):
+            self.assertEqual(body.count(f"({url})"), 1, url)
+        self.assertIn("[Favorite shelves](", body)
+        self.assertIn("[Shelf favorites](", body)
+
+    def test_comment_empty_for_config_only_paths(self):
+        self.assertEqual(site_specs.comment(1, ["openspec/config.yaml"]), "")
+        self.assertEqual(site_specs.comment(1, ["openspec/changes/archive/.gitkeep", "openspec/specs/.gitkeep"]), "")
+        self.assertEqual(site_specs.comment(1, ["docs/architecture.md"]), "")
+
+    def test_comment_lists_changes_then_archived_then_capabilities_each_sorted(self):
+        paths = [
+            "openspec/specs/z-cap/spec.md",
+            "openspec/specs/a-cap/spec.md",
+            "openspec/changes/archive/2026-01-02-done/proposal.md",
+            "openspec/changes/b-change/proposal.md",
+            "openspec/changes/a-change/proposal.md",
+        ]
+        links = [line for line in site_specs.comment(5, paths).splitlines() if line.startswith("- ")][1:]
+        self.assertEqual(
+            [line.split("]")[0] for line in links],
+            ["- Change: [A change", "- Change: [B change", "- Archived change: [Done", "- Capability: [A cap", "- Capability: [Z cap"],
+        )
+
+    def test_comment_counts_active_change_deltas_but_not_archived_ones(self):
+        paths = [
+            "openspec/changes/new/specs/cap-a/spec.md",
+            "openspec/changes/archive/2026-01-02-done/specs/cap-b/spec.md",
+        ]
+        body = site_specs.comment(5, paths)
+        self.assertIn("/pr-5/cap-a/)", body)
+        self.assertNotIn("cap-b/)", body)
+
+    def test_main_prints_the_comment_for_the_paths_on_stdin(self):
+        out = io.StringIO()
+        with mock.patch.object(sys, "stdin", io.StringIO("\n".join(FAVORITE_SHELVES) + "\n")), redirect_stdout(out):
+            self.assertEqual(site_specs.main(["comment", "3163"]), 0)
+        printed = out.getvalue()
+        self.assertTrue(printed.startswith("### Spec preview\n"))
+        self.assertIn(f"({PREVIEW}changes/favorite-shelves/)", printed)
+        self.assertTrue(printed.endswith(")\n"))
+
+    def test_main_prints_nothing_for_config_only_paths(self):
+        out = io.StringIO()
+        with mock.patch.object(sys, "stdin", io.StringIO("openspec/config.yaml\n")), redirect_stdout(out):
+            self.assertEqual(site_specs.main(["comment", "3163"]), 0)
+        self.assertEqual(out.getvalue(), "")
 
 
 class ReservedNameTests(Scratch):

@@ -65,7 +65,7 @@ Prerequisite: the Proposal 1 comps are signed off on #3172 (with the differences
 
 ## 5. PR comment (scripts, workflow)
 
-- [ ] 5.1 Add `site_specs.py comment`: from a PR number and its changed paths, write a markdown body linking `/specs/pr-<n>/` and the preview page of each touched change and capability. Write nothing when no path is under `openspec/changes/` or `openspec/specs/`. Tests: `comment_links_each_touched_change_and_capability`, `comment_empty_for_config_only_paths`.
+- [x] 5.1 Add `site_specs.py comment`: from a PR number and its changed paths, write a markdown body linking `/specs/pr-<n>/` and the preview page of each touched change and capability. Write nothing when no path is under `openspec/changes/` or `openspec/specs/`. Tests: `comment_links_each_touched_change_and_capability`, `comment_empty_for_config_only_paths`.
 - [ ] 5.2 Add `.github/workflows/specs-preview.yml`:
   - `pull_request` (`opened`, `synchronize`, `reopened`) with paths `openspec/changes/**` and `openspec/specs/**`
   - skipped unless `head.repo.full_name == github.repository`
