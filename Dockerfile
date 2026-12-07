@@ -24,7 +24,7 @@ RUN cargo build --release --locked -p omnibus --bin omnibus
 # text asset gets a brotli and a gzip sibling, which the server sends to a
 # browser that accepts that encoding (`backend::react_ui`).
 ###############################################################################
-FROM node:22-trixie-slim AS react
+FROM node:26-trixie-slim AS react
 
 RUN apt-get update && apt-get install -y --no-install-recommends brotli \
     && rm -rf /var/lib/apt/lists/* \
