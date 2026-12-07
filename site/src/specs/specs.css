@@ -19,15 +19,13 @@
 .prose .preview-banner+h1{margin-top:.6em}
 
 /* ── tabs ─────────────────────────────────────────────────────── */
-.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line)}
-.prose .tab{flex:none;margin-bottom:-1px;padding:10px 14px;border-bottom:2px solid transparent;color:var(--muted);font:13px var(--mono);text-decoration:none;white-space:nowrap}
+.tabs{display:flex;gap:4px;overflow-x:auto;box-shadow:inset 0 -1px 0 var(--line)}
+.prose .tab{flex:none;padding:10px 14px;border-bottom:2px solid transparent;color:var(--muted);font:13px var(--mono);text-decoration:none;white-space:nowrap}
 .prose .tab:hover{color:var(--ink)}
+.prose .tab:focus-visible{outline-offset:-2px}
 .prose .tab[aria-current="true"]{border-bottom-color:var(--accent);color:var(--ink)}
 .panel>*{margin:0}
 .panel>*+*{margin-top:1.1em}
-@media (min-width:640px){
-  .tabs{flex-wrap:wrap;overflow-x:visible}
-}
 
 /* ── requirement cards ────────────────────────────────────────── */
 .req{padding:22px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
