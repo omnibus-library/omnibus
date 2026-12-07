@@ -47,5 +47,8 @@ fun randomStatsSummary(): StatsSummary {
         pagesDetail = randomPagesDetail(),
         averageStars = if (randomBoolean()) randomDouble(0.5, 5.0) else null,
         previous = if (randomBoolean()) randomPeriodTotals() else null,
+        currentRunDays = randomInt(0..400),
+        longestRunDays = randomInt(0..400),
+        booksThisYear = if (randomBoolean()) randomInt(0..100) else null,
     )
 }

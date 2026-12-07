@@ -1,9 +1,11 @@
 package com.omnibus.omnibus.feature.stats.ui
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -56,6 +60,9 @@ private const val LAST_DAY = 20_527L // 15 March 2026
 private fun summary(
     secondsByDay: Map<Long, Long> = mapOf(LAST_DAY to 600L),
     readingSeconds: Long = 600L,
+    currentRunDays: Int = 1,
+    longestRunDays: Int = 4,
+    booksThisYear: Int? = 18,
 ) = StatsSummary(
     asOfDay = LAST_DAY,
     activity = ReadingActivity(lastDay = LAST_DAY, busiestDaySeconds = 600L, secondsByDay = secondsByDay),
@@ -66,7 +73,13 @@ private fun summary(
     pagesDetail = PagesDetail(2, 0, 0),
     averageStars = null,
     previous = PeriodTotals(booksFinished = 4, averageStars = null, listeningSeconds = 0L, pagesRead = 1_000L),
+    currentRunDays = currentRunDays,
+    longestRunDays = longestRunDays,
+    booksThisYear = booksThisYear,
 )
+
+/** [count] active days, ending today and one apart, so all of them fall in a spark of at least four weeks. */
+private fun everyOtherDay(count: Int): Map<Long, Long> = (0 until count).associate { LAST_DAY - it * 2 to 600L }
 
 private fun loaded(overall: StatsSummary = summary(), month: StatsSummary = summary()) = StatsUIState(
     deviceToday = LAST_DAY,
@@ -256,6 +269,135 @@ class StatsScreenTest {
         setContent(loaded(overall = newReader))
 
         rule.onAllNodesWithText(FOOTER).assertCountEquals(0)
+    }
+
+    private fun spark() = rule.onNodeWithTag(StatsHeaderTestTags.SPARK, useUnmergedTree = true)
+
+    @Test
+    fun saysTheReaderIsOnARun() {
+        setContent(loaded(overall = summary(currentRunDays = 3)))
+
+        rule.onNodeWithText("YOU ARE ON A RUN").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsTheRunInDays() {
+        setContent(loaded(overall = summary(currentRunDays = 3)))
+
+        rule.onNodeWithText("3 days.").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsARunOfOneDay() {
+        setContent(loaded(overall = summary(currentRunDays = 1)))
+
+        rule.onNodeWithText("1 day.").assertIsDisplayed()
+    }
+
+    @Test
+    fun saysThereIsNoRun() {
+        setContent(loaded(overall = summary(currentRunDays = 0)))
+
+        rule.onNodeWithText("NO RUN RIGHT NOW").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsNoRunAsZeroDays() {
+        setContent(loaded(overall = summary(currentRunDays = 0)))
+
+        rule.onNodeWithText("0 days.").assertIsDisplayed()
+    }
+
+    @Test
+    fun namesALongerRunOnRecord() {
+        setContent(loaded(overall = summary(currentRunDays = 1, longestRunDays = 5)))
+
+        rule.onNodeWithText("Your longest ever is 5 days.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun saysTheCurrentRunIsTheLongest() {
+        setContent(loaded(overall = summary(currentRunDays = 6, longestRunDays = 6)))
+
+        rule.onNodeWithText("That is the longest run you have recorded.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun showsNoLongestRunLineWithNoRunOnRecord() {
+        setContent(loaded(overall = summary(currentRunDays = 0, longestRunDays = 0)))
+
+        rule.onAllNodesWithText("longest", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun namesTheYearOfTheYearCount() {
+        setContent(loaded(overall = summary(booksThisYear = 18)))
+
+        rule.onNodeWithText("2026 SO FAR").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun countsTheBooksFinishedThisYear() {
+        setContent(loaded(overall = summary(booksThisYear = 18)))
+
+        rule.onNodeWithText("18 books").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun hidesTheYearCountWhenTheServerDoesNotSendIt() {
+        setContent(loaded(overall = summary(booksThisYear = null)))
+
+        rule.onAllNodesWithTag(StatsHeaderTestTags.YEAR_COUNT).assertCountEquals(0)
+    }
+
+    @Test
+    fun readsTheSparkOfSeveralWeeksAsOneItem() {
+        setContent(loaded(overall = summary(secondsByDay = everyOtherDay(12))))
+
+        // Any window has room for several weeks; how many depends on its width.
+        val description = spark().performScrollTo().fetchSemanticsNode()
+            .config[SemanticsProperties.ContentDescription].single()
+        assertTrue(description, Regex("""Daily reading, last \d+ weeks\. 12 active days\.""").matches(description))
+    }
+
+    @Test
+    fun readsASparkOfOneWeekAndOneActiveDay() {
+        // 100dp has room for one week of bars and no more, and is narrower than any window.
+        rule.setContent {
+            OmnibusTheme {
+                StatsHeader(summary(secondsByDay = mapOf(LAST_DAY to 600L)), LAST_DAY, Modifier.width(100.dp))
+            }
+        }
+
+        spark().assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.ContentDescription,
+                listOf("Daily reading, last 1 week. 1 active day."),
+            ),
+        )
+    }
+
+    @Test
+    fun keepsTheHeaderWhenTheRangeChanges() {
+        var uiState by mutableStateOf(
+            loaded(overall = summary(currentRunDays = 3)).copy(
+                rangeSummaries = mapOf(
+                    StatsRange.Month to summary(currentRunDays = 9),
+                    StatsRange.Year to summary(currentRunDays = 9),
+                ),
+            ),
+        )
+        rule.setContent {
+            OmnibusTheme {
+                StatsContent(uiState = uiState, onRefresh = {}, onRetry = {}, onSelectRange = {}, onRetryRange = {})
+            }
+        }
+        rule.onNodeWithText("3 days.").assertIsDisplayed()
+
+        rule.runOnIdle { uiState = uiState.copy(range = StatsRange.Year) }
+        tab("YEAR").assertIsSelected()
+
+        rule.onNodeWithText("3 days.").assertIsDisplayed()
     }
 
     @Test

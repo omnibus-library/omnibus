@@ -28,6 +28,9 @@ internal data class StatsSummaryResponseDto(
     @SerialName("pages_detail") val pagesDetail: PagesDetailDto = PagesDetailDto(),
     @SerialName("avg_stars") val avgStars: Double? = null,
     val previous: PeriodComparisonDto? = null,
+    @SerialName("current_streak_days") val currentStreakDays: Int = 0,
+    @SerialName("longest_streak_days") val longestStreakDays: Int = 0,
+    @SerialName("books_this_year") val booksThisYear: Int? = null,
 )
 
 /** The seconds read and listened on one `YYYY-MM-DD` day. The server sends active days only. */

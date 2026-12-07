@@ -24,6 +24,11 @@ enum class StatsRange {
  * @property pagesDetail How the range's books split by whether their pages can be measured.
  * @property averageStars The average rating given to books finished in the range, or null when none was rated.
  * @property previous The same elapsed stretch of the range before, or null when the server didn't send it.
+ * @property currentRunDays Days in a row, ending today or yesterday, with any reading or listening. The range never
+ *   cuts it.
+ * @property longestRunDays The longest run of reading days in the range, so all time gives the longest on record.
+ * @property booksThisYear Books finished this calendar year, whatever the range, or null when the server didn't send
+ *   it.
  */
 data class StatsSummary(
     val asOfDay: Long,
@@ -35,6 +40,9 @@ data class StatsSummary(
     val pagesDetail: PagesDetail,
     val averageStars: Double?,
     val previous: PeriodTotals?,
+    val currentRunDays: Int,
+    val longestRunDays: Int,
+    val booksThisYear: Int?,
 )
 
 /** How many of a range's books have pages that can be measured, have none, or are audiobooks. */

@@ -175,7 +175,8 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                 """{"as_of_day":"2026-03-15","heatmap":[],"reading_seconds":4200,"listening_seconds":3600,""" +
                     """"books_finished":3,"pages_read":1167,"avg_stars":4.25,""" +
                     """"pages_detail":{"measured_books":2,"unmeasured_books":1,"audio_books":4},""" +
-                    """"previous":{"books_finished":1,"avg_stars":3.5,"listening_seconds":60,"pages_read":900}}""",
+                    """"previous":{"books_finished":1,"avg_stars":3.5,"listening_seconds":60,"pages_read":900},""" +
+                    """"current_streak_days":3,"longest_streak_days":12,"books_this_year":18}""",
             )
 
             summary.copy(activity = ReadingActivity(0L, 0L, emptyMap())) shouldBe StatsSummary(
@@ -188,6 +189,9 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                 pagesDetail = PagesDetail(measuredBooks = 2, unmeasuredBooks = 1, audioBooks = 4),
                 averageStars = 4.25,
                 previous = PeriodTotals(booksFinished = 1, averageStars = 3.5, listeningSeconds = 60L, pagesRead = 900L),
+                currentRunDays = 3,
+                longestRunDays = 12,
+                booksThisYear = 18,
             )
         }
 
@@ -206,6 +210,9 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     pagesDetail = PagesDetail(0, 0, 0),
                     averageStars = null,
                     previous = null,
+                    currentRunDays = 0,
+                    longestRunDays = 0,
+                    booksThisYear = null,
                 )
             }
         }
@@ -216,7 +223,8 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                 val summary = summaryOf(
                     """{"as_of_day":"2026-03-15","heatmap":[],"reading_seconds":null,"listening_seconds":null,""" +
                         """"books_finished":null,"pages_read":null,"avg_stars":null,"pages_detail":null,""" +
-                        """"previous":null}""",
+                        """"previous":null,"current_streak_days":null,"longest_streak_days":null,""" +
+                        """"books_this_year":null}""",
                 )
 
                 summary.copy(activity = ReadingActivity(0L, 0L, emptyMap())) shouldBe StatsSummary(
@@ -229,6 +237,9 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     pagesDetail = PagesDetail(0, 0, 0),
                     averageStars = null,
                     previous = null,
+                    currentRunDays = 0,
+                    longestRunDays = 0,
+                    booksThisYear = null,
                 )
             }
         }

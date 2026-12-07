@@ -151,6 +151,11 @@ private fun StatsSections(
         modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.xl),
     ) {
+        StatsHeader(
+            overall = uiState.overall,
+            deviceToday = uiState.deviceToday,
+            modifier = Modifier.padding(start = Spacing.screen, top = Spacing.md, end = Spacing.screen),
+        )
         RangeRecap(
             range = uiState.range,
             label = uiState.rangeLabel,

@@ -4,6 +4,8 @@
     <string name="stats_title">Stats</string>
     <!-- The label in the top left of the reading activity card, shown in capitals. -->
     <string name="stats_activity_label">Reading Activity</string>
+    <!-- Under the right end of the Stats header's spark of daily reading, which ends today. -->
+    <string name="stats_spark_today">today</string>
     <!-- The ends of the chart's legend. -->
     <string name="stats_activity_legend_less">Less</string>
     <string name="stats_activity_legend_more">More</string>

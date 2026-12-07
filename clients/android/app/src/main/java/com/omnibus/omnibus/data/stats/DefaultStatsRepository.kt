@@ -81,6 +81,9 @@ class DefaultStatsRepository @Inject constructor(
             ),
             averageStars = avgStars,
             previous = previous?.toTotals(),
+            currentRunDays = currentStreakDays,
+            longestRunDays = longestStreakDays,
+            booksThisYear = booksThisYear,
         )
     }
 

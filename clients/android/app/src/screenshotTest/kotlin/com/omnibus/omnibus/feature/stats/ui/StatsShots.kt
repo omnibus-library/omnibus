@@ -23,7 +23,20 @@ internal fun shotActivity(): ReadingActivity {
     return ReadingActivity(SHOT_LAST_DAY, BUSIEST, (spread + newest).filterValues { it > 0 })
 }
 
-/** An all-time summary of a reader with a year and a half of reading. */
+/**
+ * Fixed activity for the header's spark: a run of the last six days, today included, after an idle day, over a
+ * scattering of older days.
+ */
+internal fun shotRunActivity(): ReadingActivity {
+    val older = listOf(1_800L, 0L, 5_400L, 0L, 0L, 2_700L, 600L, 0L, 9_000L, 0L, 3_600L, 0L, 0L)
+    val spread = (7 until 182).associate { SHOT_LAST_DAY - it to older[it % older.size] }
+    val run = listOf(2_400L, 7_200L, 600L, 4_800L, 10_800L, 1_500L)
+        .mapIndexed { daysAgo, seconds -> SHOT_LAST_DAY - daysAgo to seconds }
+        .toMap()
+    return ReadingActivity(SHOT_LAST_DAY, BUSIEST, (spread + run).filterValues { it > 0 })
+}
+
+/** An all-time summary of a reader with a year and a half of reading, on a one-day run. */
 internal fun shotOverall(activity: ReadingActivity = shotActivity()) = StatsSummary(
     asOfDay = SHOT_LAST_DAY,
     activity = activity,
@@ -34,6 +47,9 @@ internal fun shotOverall(activity: ReadingActivity = shotActivity()) = StatsSumm
     pagesDetail = PagesDetail(measuredBooks = 50, unmeasuredBooks = 6, audioBooks = 12),
     averageStars = 3.9,
     previous = PeriodTotals(0, null, 0L, 0L),
+    currentRunDays = 1,
+    longestRunDays = 12,
+    booksThisYear = 18,
 )
 
 /** A month to date with every badge tone: up, down, flat and new. */
