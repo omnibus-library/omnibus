@@ -222,7 +222,7 @@ On the web, the Library rail lists **All Books** and then only the shelves you
 have favorited — empty ones included — and never another reader's shelf
 unless you starred it. Every shelf you can see is on the **All shelves** page,
 each card with a star (**Favorite** / **Favorited**) on its ledge; a shelf's
-own page has the same toggle beside **Add books**. A shelf missing from the
+own page has the same toggle in its action bar. A shelf missing from the
 rail but present on **All shelves** with an unlit star is correct. Unstarring
 the shelf the rail has selected puts the library back on **All Books**.
 
