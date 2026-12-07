@@ -159,6 +159,32 @@ async fn list_visible_shelves_caps_response_at_hard_limit() {
 }
 
 #[tokio::test]
+async fn list_visible_shelves_keeps_a_favorite_that_sorts_past_the_cap() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let owner = make_user(&pool, "owner", false).await;
+    let over_cap = LIST_SHELVES_LIMIT + 50;
+    seed_shelves_raw(&pool, owner, over_cap).await;
+    let last: i64 = sqlx::query_scalar("SELECT id FROM shelves WHERE position = ?")
+        .bind(over_cap)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    set_favorite(&pool, owner, last).await.unwrap();
+
+    let list = list_visible_shelves(&pool, owner, false).await.unwrap();
+
+    assert_eq!(list.len() as i64, LIST_SHELVES_LIMIT);
+    let tail = list.last().unwrap();
+    assert_eq!(
+        (tail.id, tail.favorite),
+        (last, true),
+        "favorite dropped by the cap"
+    );
+    let names: Vec<_> = list[..3].iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["Shelf 1", "Shelf 2", "Shelf 3"], "order changed");
+}
+
+#[tokio::test]
 async fn list_visible_shelves_reports_correct_per_shelf_counts_when_batched() {
     // Exercises the batched rule-load / manual-count path with more than one
     // shelf of each kind, so a shelf_id mix-up in the batching would surface

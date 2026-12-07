@@ -150,8 +150,13 @@ pub async fn set_favorite(
     user_id: i64,
     shelf_id: i64,
 ) -> Result<(), ShelfError> {
-    require_shelf(pool, shelf_id).await?;
-    insert_favorite(pool, user_id, shelf_id).await
+    // The foreign key is the existence check, so a delete racing the insert is a 404.
+    match insert_favorite(pool, user_id, shelf_id).await {
+        Err(ShelfError::Sqlx(sqlx::Error::Database(e))) if e.is_foreign_key_violation() => {
+            Err(ShelfError::NotFound)
+        }
+        other => other,
+    }
 }
 
 /// Unfavorite a shelf for `user_id`; a no-op when it isn't favorited.

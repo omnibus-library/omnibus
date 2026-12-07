@@ -43,6 +43,28 @@ async fn set_favorite_is_not_found_for_an_unknown_shelf() {
 }
 
 #[tokio::test]
+async fn set_favorite_is_not_found_when_the_shelf_is_deleted_mid_write() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let reader = make_user(&pool, "reader", false).await;
+    let mut req = manual_req("Picks", vec![]);
+    req.favorite = false;
+    let shelf = create_shelf(&pool, reader, &req).await.unwrap();
+    // Stands in for a concurrent delete landing after any existence check.
+    sqlx::query(
+        "CREATE TRIGGER vanish BEFORE INSERT ON shelf_favorites
+         BEGIN DELETE FROM shelves WHERE id = NEW.shelf_id; END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let err = set_favorite(&pool, reader, shelf.id).await.unwrap_err();
+
+    assert!(matches!(err, ShelfError::NotFound), "got {err:?}");
+    assert_eq!(favorite_rows(&pool).await, 0);
+}
+
+#[tokio::test]
 async fn is_favorite_answers_for_the_asking_reader_only() {
     let pool = init_db("sqlite::memory:").await.unwrap();
     let alice = make_user(&pool, "alice", false).await;

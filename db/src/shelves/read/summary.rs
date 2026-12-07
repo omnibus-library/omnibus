@@ -61,23 +61,27 @@ async fn fetch_visible_shelf_rows(
     // shelves -> everyone else's, so someone else's public shelf can never be
     // interleaved among your own. `owner_user_id <> ?` is 0 for the viewer and
     // 1 for anyone else; `position, id` still breaks ties inside each group.
+    // The cap keeps favorites first, since the clients' Library row is picked
+    // from this list, then the kept rows go back to that order.
     let rows = sqlx::query(
-        "SELECT s.id, s.owner_user_id, COALESCE(u.display_name, u.username) AS owner_username,
-                EXISTS(SELECT 1 FROM user_avatars a WHERE a.user_id = s.owner_user_id)
-                    AS owner_has_avatar,
-                s.kind, s.name, s.visibility, s.accent, s.match_mode,
-                EXISTS(SELECT 1 FROM shelf_favorites f
-                        WHERE f.shelf_id = s.id AND f.user_id = ?) AS favorite
-           FROM shelves s
-           JOIN users u ON u.id = s.owner_user_id
-          WHERE s.owner_user_id = ? OR s.visibility = 'public' OR ?
-          ORDER BY s.owner_user_id <> ?, s.position, s.id
-          LIMIT ?",
+        "SELECT * FROM (
+            SELECT s.id, s.owner_user_id,
+                   COALESCE(u.display_name, u.username) AS owner_username,
+                   EXISTS(SELECT 1 FROM user_avatars a WHERE a.user_id = s.owner_user_id)
+                       AS owner_has_avatar,
+                   s.kind, s.name, s.visibility, s.accent, s.match_mode, s.position,
+                   EXISTS(SELECT 1 FROM shelf_favorites f
+                           WHERE f.shelf_id = s.id AND f.user_id = ?1) AS favorite
+              FROM shelves s
+              JOIN users u ON u.id = s.owner_user_id
+             WHERE s.owner_user_id = ?1 OR s.visibility = 'public' OR ?2
+             ORDER BY favorite DESC, s.owner_user_id <> ?1, s.position, s.id
+             LIMIT ?3
+         )
+         ORDER BY owner_user_id <> ?1, position, id",
     )
     .bind(viewer_id)
-    .bind(viewer_id)
     .bind(is_admin)
-    .bind(viewer_id)
     .bind(LIST_SHELVES_LIMIT)
     .fetch_all(pool)
     .await?;
