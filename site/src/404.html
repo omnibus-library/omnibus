@@ -28,7 +28,8 @@ if (document.documentElement.hasAttribute("data-specs")) {
   article.setAttribute("aria-busy", "true");
   document.title = "Specs · Omnibus specs";
   article.innerHTML = "<h1>Specs</h1><p>Loading…</p>";
-  import("./specs/specs.js").then((m) => m.main()).catch(() => {
+  // WebKit resolves a dynamic import against the page URL, not the injected <base>.
+  import(new URL("specs/specs.js", document.baseURI).href).then((m) => m.main()).catch(() => {
     article.removeAttribute("aria-busy");
     article.innerHTML = '<h1>Specs</h1><p>Could not load the specs. <a href="https://github.com/omnibus-library/omnibus/tree/main/openspec">Read them on GitHub</a>.</p>';
   });
