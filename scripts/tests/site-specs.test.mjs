@@ -904,10 +904,11 @@ test("raw_fetch_failure_shows_pr_load_failure", async () => {
   }
 });
 
+/** A request that never answers, and only gives up when the caller passed a signal that aborts. */
+const stall = (init) => new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal.reason)));
+
 test("stalled_open_pr_lookup_still_draws_home", { timeout: 5000 }, async () => {
   const site = homeFetch({ search: searchOf(3163), files: { 3163: added(...FAVORITE_SHELVES) } });
-  /** Never answers, and only gives up when the caller passed a signal that aborts. */
-  const stall = (init) => new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal.reason)));
 
   const keepLoopAlive = setTimeout(() => {}, 4000); // AbortSignal.timeout's own timer does not hold a Node process open
   try {
@@ -979,4 +980,34 @@ test("document_tab_keeps_a_level_one_heading_that_is_not_leading", async () => {
   assert.ok(!panel.includes("<h1>Proposal</h1>"));
   assert.ok(panel.includes("<h1>Later</h1>"));
   assert.ok(panel.includes("Intro."));
+});
+
+test("home_draws_when_the_browser_has_no_abort_timeout", async () => {
+  const original = AbortSignal.timeout;
+  AbortSignal.timeout = undefined;
+  try {
+    const view = await homeOf({ search: searchOf(3163), files: { 3163: added(...FAVORITE_SHELVES) } });
+
+    assert.ok(view.body.includes('<a class="card" href="/omnibus/specs/pr-3163/">'));
+    assert.ok(!view.body.includes("Could not load the specs."));
+  } finally {
+    AbortSignal.timeout = original;
+  }
+});
+
+test("stalled_preview_shows_pr_load_failure", { timeout: 5000 }, async () => {
+  const site = previewFetch(favoritesPr());
+  const keepLoopAlive = setTimeout(() => {}, 4000); // AbortSignal.timeout's own timer does not hold a Node process open
+  try {
+    for (const stalled of [(url) => url === `${PULLS}/3163`, (url) => url.includes("/files"), (url) => url.startsWith(RAW)]) {
+      const fetch = (url, init) => (stalled(url) ? stall(init) : site(url, init));
+
+      const view = await render("/omnibus/specs/pr-3163/changes/favorite-shelves/", { root: ROOT, fetch, lookupTimeoutMs: 20 });
+
+      assert.ok(view.body.includes("Could not load PR #3163."), String(stalled));
+      assert.ok(view.body.includes(`href="${PR_URL}"`), String(stalled));
+    }
+  } finally {
+    clearTimeout(keepLoopAlive);
+  }
 });

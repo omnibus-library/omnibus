@@ -155,8 +155,14 @@ class RateLimited extends Error {
   }
 }
 
-async function getJson(fetch, url, init) {
-  const res = await fetch(url, init);
+/** `fetch` that gives up after `ms` where the browser can: AbortSignal.timeout is missing before Safari 16. */
+function withTimeout(fetch, ms) {
+  const signal = AbortSignal.timeout?.(ms);
+  return signal ? (url, init) => fetch(url, { signal, ...init }) : fetch;
+}
+
+async function getJson(fetch, url) {
+  const res = await fetch(url);
   if (res.ok) return res.json();
   if ((res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0") {
     throw new RateLimited(Number.parseInt(res.headers.get("x-ratelimit-reset") ?? "", 10));
@@ -257,13 +263,13 @@ function homeBody(found, base, openPrs) {
 }
 
 /** The home page's open-PR group: a card for each open PR labelled `openspec`, or why they could not be listed. */
-async function openPrsHtml({ fetch, root, lookupTimeoutMs }) {
+async function openPrsHtml({ fetch: network, root, lookupTimeoutMs }) {
   // One budget for the search and every files call, so a stalled network shows the group's error instead of a blank page.
-  const init = { signal: AbortSignal.timeout(lookupTimeoutMs) };
+  const fetch = withTimeout(network, lookupTimeoutMs);
   try {
-    const { items } = await getJson(fetch, `https://api.github.com/search/issues?q=repo%3Aomnibus-library%2Fomnibus+${OPEN_SPEC_PRS}`, init);
+    const { items } = await getJson(fetch, `https://api.github.com/search/issues?q=repo%3Aomnibus-library%2Fomnibus+${OPEN_SPEC_PRS}`);
     if (!Array.isArray(items) || !items.every((item) => Number.isInteger(item?.number))) throw new Error("unexpected search result");
-    const changed = await Promise.all(items.map((item) => getJson(fetch, `${API}/pulls/${item.number}/files?per_page=${FILES_PER_PAGE}`, init)));
+    const changed = await Promise.all(items.map((item) => getJson(fetch, `${API}/pulls/${item.number}/files?per_page=${FILES_PER_PAGE}`)));
     const cards = items.flatMap(({ number }, i) => {
       const found = touched(changed[i].filter((file) => file.status !== "removed").map((file) => file.filename));
       const folders = found.changes.length + found.archive.length ? [...found.changes, ...found.archive] : found.capabilities;
@@ -430,16 +436,18 @@ async function drawPage(page, target) {
 
 async function drawPreview(page, target) {
   const { pr } = target;
+  // One budget for the PR's API calls and raw file reads, so a stall becomes a load failure, not a page stuck loading.
+  const fetch = withTimeout(page.fetch, page.lookupTimeoutMs);
   try {
-    const pull = parsePull(await getJson(page.fetch, `${API}/pulls/${pr}`));
+    const pull = parsePull(await getJson(fetch, `${API}/pulls/${pr}`));
     if (pull.merged) {
       const onMain = exists(page.tree, groups([...page.tree.keys()]), target.page);
       return { kind: "redirect", to: onMain ? pageHref(page.base, target.page) : page.base };
     }
     if (pull.state !== "open") return prNotice(pr, "note", `PR #${pr} was closed without merging.`);
-    const files = await pullFiles(page.fetch, pr);
+    const files = await pullFiles(fetch, pr);
     const tree = overlay(page.tree, files, `${RAW}/${pull.headRepo}/${pull.sha}/`);
-    const shown = await drawPage({ ...page, base: `${page.base}pr-${pr}/`, tree, preview: { pr, files } }, target.page);
+    const shown = await drawPage({ ...page, fetch, base: `${page.base}pr-${pr}/`, tree, preview: { pr, files } }, target.page);
     return { ...shown, body: banner(pr) + shown.body };
   } catch (error) {
     return loadFailure(pr, error);
