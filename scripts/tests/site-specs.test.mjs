@@ -430,6 +430,8 @@ const openPull = () =>
     }),
   );
 
+const closedPull = (merged) => () => response(200, JSON.stringify({ state: "closed", merged }));
+
 const added = (...paths) => paths.map((filename) => ({ filename, status: "added" }));
 
 const FAVORITE_SHELVES = [
@@ -629,4 +631,103 @@ test("preview_without_a_head_commit_is_a_load_failure", async () => {
 
   assert.ok(view.body.includes("Could not load PR #3163."));
   assert.ok(view.body.includes(`href="${PR_URL}"`));
+});
+
+// ── closed PRs and failures ─────────────────────────────────────
+
+const LIMIT_PHRASE = "GitHub's API limit for your network is used up.";
+
+test("merged_pr_redirects_to_main_path", async () => {
+  const calls = [];
+
+  const view = await previewOf("specs/pr-3163/changes/favorite-shelves/", { pull: closedPull(true), calls });
+
+  assert.deepEqual(view, { kind: "redirect", to: "/omnibus/specs/changes/favorite-shelves/" });
+  assert.ok(!calls.some((url) => url.includes("/files")));
+});
+
+test("merged_pr_redirects_home_when_path_gone", async () => {
+  const view = await previewOf("specs/pr-3163/changes/favorite-shelves/", { pull: closedPull(true), manifest: MAIN_WITHOUT_FAVORITES });
+
+  assert.deepEqual(view, { kind: "redirect", to: "/omnibus/specs/" });
+});
+
+test("merged_pr_redirects_each_kind_of_page_to_the_same_path_on_main", async () => {
+  for (const [path, to] of [
+    ["specs/pr-3163/", "/omnibus/specs/"],
+    ["specs/pr-3163/reading-activity/", "/omnibus/specs/reading-activity/"],
+    ["specs/pr-3163/changes/archive/2026-12-02-add-stats-page-spec/", "/omnibus/specs/changes/archive/2026-12-02-add-stats-page-spec/"],
+    ["specs/pr-3163/stats-page/", "/omnibus/specs/stats-page/"],
+    ["specs/pr-3163/shelf-favorites/", "/omnibus/specs/"],
+  ]) {
+    assert.deepEqual(await previewOf(path, { pull: closedPull(true), manifest: MAIN_WITHOUT_FAVORITES }), { kind: "redirect", to }, path);
+  }
+});
+
+test("closed_pr_shows_notice_without_content", async () => {
+  const calls = [];
+
+  const view = await previewOf("specs/pr-3163/changes/favorite-shelves/", { pull: closedPull(false), calls });
+
+  assert.equal(view.kind, "page");
+  assert.ok(view.body.includes("PR #3163 was closed without merging."));
+  assert.ok(view.body.includes(`href="${PR_URL}"`));
+  assert.ok(!/class="(req|tab|panel)"/.test(view.body));
+  assert.equal(view.nav, "");
+  assert.ok(!calls.some((url) => url.includes("/files")));
+});
+
+test("rate_limit_shows_reset_time", async () => {
+  for (const status of [403, 429]) {
+    const pull = () => response(status, "{}", { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1796659200" });
+
+    const view = await previewOf("specs/pr-3163/", { pull });
+
+    assert.ok(view.body.includes(LIMIT_PHRASE), status);
+    assert.ok(view.body.includes('<time datetime="2026-12-07T16:00:00.000Z">'), status);
+    assert.ok(view.body.includes(`href="${PR_URL}"`), status);
+  }
+});
+
+test("rate_limit_on_the_files_call_shows_the_reset_time", async () => {
+  const headers = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1796659200" };
+  const fetch = previewFetch({ ...favoritesPr() });
+
+  const view = await render("/omnibus/specs/pr-3163/", {
+    root: ROOT,
+    fetch: async (url) => (url.includes("/files") ? response(403, "{}", headers) : fetch(url)),
+  });
+
+  assert.ok(view.body.includes(LIMIT_PHRASE));
+});
+
+test("rate_limit_without_a_reset_header_still_says_so", async () => {
+  const pull = () => response(403, "{}", { "x-ratelimit-remaining": "0" });
+
+  const view = await previewOf("specs/pr-3163/", { pull });
+
+  assert.ok(view.body.includes(LIMIT_PHRASE));
+  assert.ok(!view.body.includes("<time"));
+});
+
+test("forbidden_with_requests_left_is_a_load_failure", async () => {
+  const pull = () => response(403, "{}", { "x-ratelimit-remaining": "12" });
+
+  const view = await previewOf("specs/pr-3163/", { pull });
+
+  assert.ok(view.body.includes("Could not load PR #3163."));
+  assert.ok(!view.body.includes(LIMIT_PHRASE));
+});
+
+test("unknown_pr_shows_load_failure", async () => {
+  const missing = previewFetch({ pr: 999999, pull: () => response(404, "") });
+  const offline = async (url) => (url.startsWith(PULLS) ? Promise.reject(new TypeError("Failed to fetch")) : missing(url));
+
+  for (const fetch of [missing, offline]) {
+    const view = await render("/omnibus/specs/pr-999999/", { root: ROOT, fetch });
+
+    assert.equal(view.kind, "page");
+    assert.ok(view.body.includes("Could not load PR #999999."));
+    assert.ok(view.body.includes('href="https://github.com/omnibus-library/omnibus/pull/999999"'));
+  }
 });

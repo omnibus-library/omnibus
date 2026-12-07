@@ -144,10 +144,21 @@ function unavailable() {
   return pageView("Specs", `<h1>Specs</h1>${warn}`);
 }
 
+/** A GitHub API refusal for the anonymous rate limit; `reset` is when it lifts, in epoch seconds (NaN if not sent). */
+class RateLimited extends Error {
+  constructor(reset) {
+    super("GitHub rate limit used up");
+    this.reset = reset;
+  }
+}
+
 async function getJson(fetch, url) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  return res.json();
+  if (res.ok) return res.json();
+  if ((res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0") {
+    throw new RateLimited(Number.parseInt(res.headers.get("x-ratelimit-reset") ?? "", 10));
+  }
+  throw new Error(`${url}: ${res.status}`);
 }
 
 async function readText({ fetch, tree }, path) {
@@ -245,6 +256,20 @@ function crumbs(base, where) {
   return `<p class="crumbs"><a href="${esc(base)}">Specs</a> › ${where}</p>`;
 }
 
+/** The path of a page under `base`. */
+function pageHref(base, target) {
+  switch (target.kind) {
+    case "capability":
+      return `${base}${seg(target.name)}/`;
+    case "change":
+      return `${base}changes/${seg(target.name)}/`;
+    case "archived":
+      return `${base}changes/archive/${seg(target.name)}/`;
+    default:
+      return base;
+  }
+}
+
 /** The active changes carrying a spec delta for a capability. */
 function proposers(found, tree, name) {
   return found.changes.filter((c) => tree.has(`openspec/changes/${c}/specs/${name}/spec.md`));
@@ -265,7 +290,7 @@ async function capabilityBody(page, found, name) {
 async function changeBody(page, target) {
   const { base, tree } = page;
   const dir = folderDir(target);
-  const here = `${base}changes/${target.kind === "archived" ? "archive/" : ""}${seg(target.name)}/`;
+  const here = pageHref(base, target);
   const capabilities = deltaCapabilities(tree, dir);
   const tabs = [
     ...DOCUMENTS.filter((file) => tree.has(`${dir}/${file}`)).map((file) => ({ id: file.replace(".md", ""), label: file, path: `${dir}/${file}` })),
@@ -293,9 +318,21 @@ async function changeBody(page, target) {
   );
 }
 
-function loadFailure(pr) {
-  const warn = `<div class="callout warn"><p>Could not load PR #${pr}. <a href="${GITHUB}/pull/${pr}">View it on GitHub</a>.</p></div>`;
-  return pageView(`PR #${pr}`, `<h1>PR #${pr}</h1>${warn}`);
+/** Says GitHub's API limit is used up, and when it lifts if that is known. */
+function limitText(reset) {
+  const lifts = new Date(reset * 1000);
+  if (Number.isNaN(lifts.getTime())) return "GitHub's API limit for your network is used up.";
+  const time = esc(lifts.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+  return `GitHub's API limit for your network is used up. It resets at <time datetime="${lifts.toISOString()}">${time}</time>.`;
+}
+
+function prNotice(pr, kind, text) {
+  const github = `<a href="${GITHUB}/pull/${pr}">View it on GitHub</a>`;
+  return pageView(`PR #${pr}`, `<h1>PR #${pr}</h1><div class="callout ${kind}"><p>${text} ${github}.</p></div>`);
+}
+
+function loadFailure(pr, error) {
+  return prNotice(pr, "warn", error instanceof RateLimited ? limitText(error.reset) : `Could not load PR #${pr}.`);
 }
 
 /** The fields of a pull request response the preview needs; the head commit only matters while the PR is open. */
@@ -337,6 +374,20 @@ function indexBody({ base, preview: { pr, files } }) {
   return `<h1>PR #${pr}</h1>${listed || "<p>This PR changes no specs.</p>"}${github}`;
 }
 
+/** Whether a page has a document behind it: a capability with a spec or a proposing change, or a change folder. */
+function exists(tree, found, target) {
+  switch (target.kind) {
+    case "home":
+      return true;
+    case "capability":
+      return found.capabilities.includes(target.name) || proposers(found, tree, target.name).length > 0;
+    case "change":
+      return found.changes.includes(target.name);
+    case "archived":
+      return found.archive.includes(target.name);
+  }
+}
+
 async function drawPage(page, target) {
   const { preview } = page;
   const found = groups([...page.tree.keys()]);
@@ -345,18 +396,10 @@ async function drawPage(page, target) {
     return preview ? pageView(`PR #${preview.pr}`, indexBody(page), nav) : pageView("Specs", homeBody(found, page.base), nav);
   }
 
+  if (!exists(page.tree, found, target)) return notFound(page.root);
   const title = titleFromFolder(target.name);
-  switch (target.kind) {
-    case "capability": {
-      if (!found.capabilities.includes(target.name) && proposers(found, page.tree, target.name).length === 0) return notFound(page.root);
-      return pageView(title, await capabilityBody(page, found, target.name), nav);
-    }
-    case "change":
-    case "archived": {
-      if (!(target.kind === "change" ? found.changes : found.archive).includes(target.name)) return notFound(page.root);
-      return pageView(title, await changeBody(page, target), nav);
-    }
-  }
+  const body = target.kind === "capability" ? await capabilityBody(page, found, target.name) : await changeBody(page, target);
+  return pageView(title, body, nav);
 }
 
 async function drawPreview(page, target) {
@@ -365,11 +408,15 @@ async function drawPreview(page, target) {
   let tree;
   try {
     const pull = parsePull(await getJson(page.fetch, `${API}/pulls/${pr}`));
-    if (pull.state !== "open") throw new Error(`PR #${pr} is ${pull.state}`);
+    if (pull.merged) {
+      const onMain = exists(page.tree, groups([...page.tree.keys()]), target.page);
+      return { kind: "redirect", to: onMain ? pageHref(page.base, target.page) : page.base };
+    }
+    if (pull.state !== "open") return prNotice(pr, "note", `PR #${pr} was closed without merging.`);
     files = await pullFiles(page.fetch, pr);
     tree = overlay(page.tree, files, `${RAW}/${pull.headRepo}/${pull.sha}/`);
-  } catch {
-    return loadFailure(pr);
+  } catch (error) {
+    return loadFailure(pr, error);
   }
   const shown = await drawPage({ ...page, base: `${page.base}pr-${pr}/`, tree, preview: { pr, files } }, target.page);
   return { ...shown, body: banner(pr) + shown.body };

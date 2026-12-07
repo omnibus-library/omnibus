@@ -55,7 +55,7 @@ Prerequisite: the Proposal 1 comps are signed off on #3172 (with the differences
   - `overlay_adds_modifies_removes_and_renames`
   - `untouched_files_read_from_site_copy`
   - `pr_index_lists_touched_changes_and_capabilities`
-- [ ] 4.3 Handle closed PRs and failures: merged redirects to the `main` path, or to `/specs/` when that path is gone; closed-unmerged shows a notice; an API 403 with `x-ratelimit-remaining: 0` shows the reset time; any other failure says the PR could not load. Tests:
+- [x] 4.3 Handle closed PRs and failures: merged redirects to the `main` path, or to `/specs/` when that path is gone; closed-unmerged shows a notice; an API 403 with `x-ratelimit-remaining: 0` shows the reset time; any other failure says the PR could not load. Tests:
   - `merged_pr_redirects_to_main_path`
   - `merged_pr_redirects_home_when_path_gone`
   - `closed_pr_shows_notice_without_content`
