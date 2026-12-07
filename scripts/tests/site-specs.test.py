@@ -137,6 +137,29 @@ class ShellTests(Scratch):
             noscript = self.shell(rel).split("<noscript>")[1].split("</noscript>")[0]
             self.assertIn(f'href="{source}"', noscript, rel)
 
+    def test_build_stamps_shell_for_capability_only_in_delta(self):
+        site_specs.build(FIXTURES, self.out)
+        repo = "https://github.com/omnibus-library/omnibus"
+        for capability, change in [("shelf-favorites", "favorite-shelves"), ("stats-page", "define-stats-page-layout")]:
+            text = self.shell(capability)
+            self.assertIn(f"<h1>{site_specs.title(capability)}</h1>", text)
+            noscript = text.split("<noscript>")[1].split("</noscript>")[0]
+            self.assertIn(f'href="{repo}/blob/main/openspec/changes/{change}/specs/{capability}/spec.md"', noscript)
+
+    def test_capability_with_a_main_spec_links_it_not_a_delta(self):
+        site_specs.build(FIXTURES, self.out)
+        noscript = self.shell("reading-activity").split("<noscript>")[1]
+        self.assertIn("/blob/main/openspec/specs/reading-activity/spec.md", noscript)
+
+    def test_build_stamps_no_shell_for_capability_only_in_an_archived_change(self):
+        openspec = self.root / "openspec"
+        delta = openspec / "changes" / "archive" / "2026-01-01-gone" / "specs" / "old-cap"
+        delta.mkdir(parents=True)
+        (delta / "spec.md").write_text("## Purpose\n\nx\n")
+        (openspec / "specs").mkdir()
+        site_specs.build(openspec, self.out)
+        self.assertFalse((self.out / "specs" / "old-cap").exists())
+
     def test_shell_escapes_the_folder_title(self):
         openspec = self.root / "openspec"
         (openspec / "changes" / "a&b").mkdir(parents=True)
