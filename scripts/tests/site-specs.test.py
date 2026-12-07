@@ -10,6 +10,7 @@ from __future__ import annotations
 import http.client
 import io
 import json
+import os
 import re
 import select
 import shutil
@@ -17,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
@@ -319,21 +321,28 @@ class PreviewServerTests(Scratch):
 
 
 class PreviewCommandTests(unittest.TestCase):
-    def read_line(self, proc: subprocess.Popen) -> str:
-        ready, _, _ = select.select([proc.stdout], [], [], 60)
-        self.assertTrue(ready, "preview printed nothing within 60s")
-        return proc.stdout.readline().rstrip("\n")
+    def read_lines(self, proc: subprocess.Popen, count: int) -> list[str]:
+        """The first `count` lines the process prints, read from the raw pipe so nothing hides in a buffer."""
+        fd = proc.stdout.fileno()
+        deadline = time.monotonic() + 60
+        seen = b""
+        while seen.count(b"\n") < count:
+            ready, _, _ = select.select([fd], [], [], max(deadline - time.monotonic(), 0))
+            self.assertTrue(ready, "preview printed too few lines within 60s")
+            chunk = os.read(fd, 4096)
+            self.assertTrue(chunk, "preview exited before printing its URLs")
+            seen += chunk
+        return seen.decode().splitlines()[:count]
 
     def test_preview_prints_both_urls_and_serves_the_built_site(self):
         proc = subprocess.Popen(
             [sys.executable, str(SCRIPTS / "site_specs.py"), "preview", "--openspec", str(FIXTURES)],
             stdout=subprocess.PIPE,
-            text=True,
         )
         self.addCleanup(proc.stdout.close)
         self.addCleanup(proc.wait)
         self.addCleanup(proc.terminate)
-        first, second = self.read_line(proc), self.read_line(proc)
+        first, second = self.read_lines(proc, 2)
         port = re.fullmatch(r"site preview: http://127\.0\.0\.1:(\d+)/specs/", first).group(1)
         self.assertEqual(second, f"also under:   http://127.0.0.1:{port}/omnibus/specs/")
         conn = http.client.HTTPConnection("127.0.0.1", int(port), timeout=10)
