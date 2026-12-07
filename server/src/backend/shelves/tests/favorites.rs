@@ -190,6 +190,10 @@ async fn api_favorite_is_404_for_an_unknown_shelf() {
         toggle(&app, "PUT", 999, Some(&token)).await,
         StatusCode::NOT_FOUND
     );
+    assert_eq!(
+        toggle(&app, "DELETE", 999, Some(&token)).await,
+        StatusCode::NOT_FOUND
+    );
 }
 
 #[tokio::test]
@@ -210,6 +214,16 @@ async fn api_favorite_returns_500_when_the_db_is_unavailable() {
     pool.close().await;
 
     let res = super::super::favorite_shelf(direct_user(1), State(state), Path(1)).await;
+
+    assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+}
+
+#[tokio::test]
+async fn api_unfavorite_returns_500_when_the_db_is_unavailable() {
+    let (_app, state, pool) = fixture().await;
+    pool.close().await;
+
+    let res = super::super::unfavorite_shelf(direct_user(1), State(state), Path(1)).await;
 
     assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }
