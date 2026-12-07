@@ -135,8 +135,17 @@ function parseRenames(lines) {
   return { renames, rest };
 }
 
+/** The delta kind a `## ` heading names, or null for any other section. */
+function kindOf(heading) {
+  return KINDS.find((kind) => heading === `${kind} Requirements`) ?? null;
+}
+
+function hasRequirements(lines) {
+  return groups(lines, REQUIREMENT).items.length > 0;
+}
+
 function parseSection({ name, lines }) {
-  const kind = KINDS.find((k) => name === `${k} Requirements`) ?? null;
+  const kind = kindOf(name);
   const { before, items } = groups(lines, REQUIREMENT);
   const { renames, rest } = kind === "RENAMED" ? parseRenames(before) : { renames: [], rest: before };
   return {
@@ -150,13 +159,15 @@ function parseSection({ name, lines }) {
 
 /**
  * Splits an OpenSpec file into its purpose and delta sections.
- * Returns null when it has no `### Requirement:` heading, so the caller renders it as plain markdown.
+ * Returns null when it has no requirement or delta section, or a requirement outside any section,
+ * so the caller renders it as plain markdown.
  * @returns {Spec | null}
  */
 export function parseSpec(text) {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  if (groups(lines, REQUIREMENT).items.length === 0) return null;
-  const { items } = groups(lines, SECTION);
+  const { before, items } = groups(lines, SECTION);
+  if (hasRequirements(before)) return null;
+  if (!items.some((item) => kindOf(item.name) || hasRequirements(item.lines))) return null;
   const purpose = items.find((item) => item.name === "Purpose");
   return {
     purpose: purpose ? purpose.lines.join("\n").trim() : "",

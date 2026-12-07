@@ -861,3 +861,29 @@ test("not_found_page_roots_the_site_at_most_one_segment_deep", () => {
     assert.deepEqual(runHeadScript(pathname), { base, specs }, pathname);
   }
 });
+
+// ── what counts as a structured spec file ───────────────────────
+
+test("parses_renamed_only_delta", () => {
+  const spec = parseSpec("## RENAMED Requirements\n\n- FROM: `### Requirement: Old`\n- TO: `### Requirement: New`\n");
+
+  assert.notEqual(spec, null);
+  assert.deepEqual(
+    spec.sections.map((section) => [section.kind, section.renames]),
+    [["RENAMED", [{ from: "Old", to: "New" }]]],
+  );
+});
+
+test("requirement_outside_section_falls_back_to_markdown", () => {
+  assert.equal(parseSpec("# D\n\n### Requirement: X\nText.\n"), null);
+  assert.equal(parseSpec("### Requirement: X\nText.\n\n## ADDED Requirements\n\n### Requirement: Y\nMore.\n"), null);
+});
+
+test("a_delta_heading_without_requirements_is_still_a_structured_file", () => {
+  const spec = parseSpec("## ADDED Requirements\n\nNothing yet.\n");
+
+  assert.deepEqual(
+    spec.sections.map((section) => [section.kind, section.requirements.length]),
+    [["ADDED", 0]],
+  );
+});
