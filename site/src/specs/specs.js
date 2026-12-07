@@ -13,6 +13,7 @@ const FILES_PER_PAGE = 100;
 const MAX_FILE_PAGES = 30; // GitHub lists at most 3,000 files of a pull request
 const REPO_NAME = /^[\w.-]+\/[\w.-]+$/;
 const COMMIT_SHA = /^[0-9a-f]{40}$/;
+const LEADING_TITLE = /^(?:[ \t]*\n)*[ \t]{0,3}#[ \t][^\n]*\n?/;
 
 /** @typedef {{ kind: 'home' } | { kind: 'capability', name: string } | { kind: 'change', name: string }
  *   | { kind: 'archived', name: string } | { kind: 'pr', pr: number, page: Route } | { kind: 'not-found' }} Route */
@@ -322,7 +323,7 @@ async function changeBody(page, target) {
   ];
   const texts = await Promise.all(tabs.map((tab) => readText(page, tab.path)));
   const ids = idAllocator();
-  const panels = tabs.map((tab, i) => ({ ...tab, id: ids(tab.id), html: tab.spec ? specHtml(texts[i], ids) : markdown(texts[i]) }));
+  const panels = tabs.map((tab, i) => ({ ...tab, id: ids(tab.id), html: tab.spec ? specHtml(texts[i], ids) : markdown(texts[i].replace(LEADING_TITLE, "")) }));
 
   const date = target.kind === "archived" ? /^(\d{4}-\d{2}-\d{2})-/.exec(target.name)?.[1] : null;
   const facts = [

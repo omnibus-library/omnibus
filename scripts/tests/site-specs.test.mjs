@@ -518,7 +518,7 @@ test("overlay_leaves_out_the_config_and_gitkeep_files_the_manifest_leaves_out", 
 test("untouched_files_read_from_site_copy", async () => {
   const edited = "openspec/changes/favorite-shelves/proposal.md";
   const calls = [];
-  const options = { ...favoritesPr(), manifest: MANIFEST, files: [{ filename: edited, status: "modified" }], raw: rawFiles([edited], { [edited]: "# Edited in the PR\n" }), calls };
+  const options = { ...favoritesPr(), manifest: MANIFEST, files: [{ filename: edited, status: "modified" }], raw: rawFiles([edited], { [edited]: "# Proposal\n\n## Edited in the PR\n" }), calls };
 
   const view = await previewOf("specs/pr-3163/changes/favorite-shelves/", options);
 
@@ -960,4 +960,23 @@ test("open_pr_without_spec_files_is_skipped", async () => {
 
   const only = await homeOf({ search: searchOf(7), files: { 7: stale } });
   assert.ok(only.body.split('<h2 id="open-spec-prs">')[1].includes("No open PRs change specs."));
+});
+
+test("document_tab_drops_leading_h1", async () => {
+  const view = await pageOf("specs/changes/favorite-shelves/");
+
+  for (const id of ["proposal", "design", "tasks"]) {
+    const panel = panelOf(view.body, id);
+    assert.ok(!panel.includes("<h1"), id);
+    assert.ok(panel.includes("<h2>"), id);
+  }
+});
+
+test("document_tab_keeps_a_level_one_heading_that_is_not_leading", async () => {
+  const view = await pageOf("specs/changes/x/", siteOf({ "changes/x/proposal.md": "\n# Proposal\n\nIntro.\n\n# Later\n\nMore.\n" }));
+
+  const panel = panelOf(view.body, "proposal");
+  assert.ok(!panel.includes("<h1>Proposal</h1>"));
+  assert.ok(panel.includes("<h1>Later</h1>"));
+  assert.ok(panel.includes("Intro."));
 });
