@@ -62,17 +62,18 @@ def href(file: str) -> str:
     return "./" if file == "index.html" else file
 
 
-def render_head(page: Page) -> str:
+def render_head(title: str, root: str = "../", docs: str = "") -> str:
+    """The <head> for a page; `root` and `docs` are link prefixes to the site root and docs folder, `title` the whole <title>."""
     return "\n".join([
-        f"<title>{esc(page.title)} · Omnibus docs</title>",
+        f"<title>{esc(title)}</title>",
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
-        f'<meta property="og:title" content="{esc(page.title)} · Omnibus docs">',
+        f'<meta property="og:title" content="{esc(title)}">',
         '<meta property="og:type" content="article">',
         '<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">',
         '<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">',
-        '<link rel="icon" href="../assets/omnibus-stoat.png">',
-        '<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>',
-        '<link rel="stylesheet" href="docs.css">',
+        f'<link rel="icon" href="{root}assets/omnibus-stoat.png">',
+        f'<link rel="preload" as="font" type="font/woff2" href="{root}assets/fonts/InstrumentSans-Regular.woff2" crossorigin>',
+        f'<link rel="stylesheet" href="{docs}docs.css">',
         "<script>document.documentElement.classList.add('js')</script>",
     ])
 
@@ -83,17 +84,18 @@ MENU_ICON = (
 )
 
 
-def render_header() -> str:
+def render_header(root: str = "../", docs: str = "", section: tuple[str, str] = ("Docs", "./")) -> str:
+    """The top bar for a page; `root` and `docs` are link prefixes, `section` the label and link beside the brand."""
     return "\n".join([
         '<header class="top">',
         f'  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents">{MENU_ICON}<span class="menu-label">Contents</span></button>',
-        '  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>',
-        '  <a class="brand-docs" href="./">Docs</a>',
+        f'  <a class="brand" href="{root}index.html" aria-label="Omnibus home"><img src="{root}assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>',
+        f'  <a class="brand-docs" href="{section[1]}">{esc(section[0])}</a>',
         '  <nav class="top-nav" aria-label="Site">',
-        '    <a class="wide" href="../index.html#journey">Features</a>',
+        f'    <a class="wide" href="{root}index.html#journey">Features</a>',
         f'    <a class="wide" href="{REPO}">GitHub</a>',
         f'    <a class="wide" href="{DISCORD}">Discord</a>',
-        '    <a class="btn" href="install.html">Deploy</a>',
+        f'    <a class="btn" href="{docs}install.html">Deploy</a>',
         "  </nav>",
         "</header>",
     ])
@@ -150,7 +152,7 @@ def render_foot(page: Page) -> str:
 
 def render_blocks(groups, flat, page: Page) -> dict[str, str]:
     return {
-        "head": render_head(page),
+        "head": render_head(f"{page.title} · Omnibus docs"),
         "header": render_header(),
         "nav": render_nav(groups, page),
         "crumbs": render_crumbs(page),
