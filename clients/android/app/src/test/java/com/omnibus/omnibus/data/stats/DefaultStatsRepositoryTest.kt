@@ -32,6 +32,8 @@ private fun body(asOfDay: String, vararg days: Pair<String, Long>): String =
 
 private fun day(day: String): Long = checkNotNull(epochDayOf(day))
 
+private val NO_RECORDS = StatsRecords(null, null, null, null, null)
+
 class DefaultStatsRepositoryTest : DescribeSpec({
 
     fun sut(
@@ -181,7 +183,10 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     """"previous":{"books_finished":1,"avg_stars":3.5,"listening_seconds":60,"pages_read":900},""" +
                     """"current_streak_days":3,"longest_streak_days":12,"books_this_year":18,""" +
                     """"genre_share":[{"name":"Fantasy","books":5},{"name":"Horror","books":2}],""" +
-                    """"genre_tagged_books":6,"books_active":8}""",
+                    """"genre_tagged_books":6,"books_active":8,""" +
+                    """"superlatives":{"longest_book":{"book_uuid":"b1","title":"Dune","value":897}},""" +
+                    """"busiest_week_start":"2026-03-09","busiest_week_seconds":19800,""" +
+                    """"top_authors":[{"name":"Le Guin","seconds":7200}],"top_tags":[{"name":"Fantasy","seconds":3600}]}""",
             )
 
             summary.copy(activity = ReadingActivity(0L, 0L, emptyMap())) shouldBe StatsSummary(
@@ -203,6 +208,11 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                 genreShares = listOf(GenreShare("Fantasy", 5), GenreShare("Horror", 2)),
                 genreTaggedBooks = 6,
                 booksActive = 8,
+                records = NO_RECORDS.copy(longestBook = BookRecord("b1", "Dune", 897L)),
+                busiestWeekStartDay = day("2026-03-09"),
+                busiestWeekSeconds = 19_800L,
+                topAuthors = listOf(RankedTime("Le Guin", 7_200L)),
+                topSubjects = listOf(RankedTime("Fantasy", 3_600L)),
             )
         }
 
@@ -230,6 +240,11 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     genreShares = emptyList(),
                     genreTaggedBooks = 0,
                     booksActive = 0,
+                    records = NO_RECORDS,
+                    busiestWeekStartDay = null,
+                    busiestWeekSeconds = 0L,
+                    topAuthors = emptyList(),
+                    topSubjects = emptyList(),
                 )
             }
         }
@@ -241,7 +256,9 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     """{"as_of_day":"2026-03-15","heatmap":[],"reading_seconds":null,"listening_seconds":null,""" +
                         """"books_finished":null,"pages_read":null,"avg_stars":null,"pages_detail":null,""" +
                         """"previous":null,"current_streak_days":null,"longest_streak_days":null,""" +
-                        """"books_this_year":null,"genre_share":null,"genre_tagged_books":null,"books_active":null}""",
+                        """"books_this_year":null,"genre_share":null,"genre_tagged_books":null,"books_active":null,""" +
+                        """"superlatives":null,"busiest_week_start":null,"busiest_week_seconds":null,""" +
+                        """"top_authors":null,"top_tags":null}""",
                 )
 
                 summary.copy(activity = ReadingActivity(0L, 0L, emptyMap())) shouldBe StatsSummary(
@@ -263,6 +280,11 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     genreShares = emptyList(),
                     genreTaggedBooks = 0,
                     booksActive = 0,
+                    records = NO_RECORDS,
+                    busiestWeekStartDay = null,
+                    busiestWeekSeconds = 0L,
+                    topAuthors = emptyList(),
+                    topSubjects = emptyList(),
                 )
             }
         }
@@ -297,6 +319,80 @@ class DefaultStatsRepositoryTest : DescribeSpec({
             )
 
             summary.genreShares shouldBe emptyList()
+        }
+    }
+
+    describe("reading the standouts") {
+
+        it("maps each record") {
+            val summary = summaryOf(
+                """{"heatmap":[],"superlatives":{""" +
+                    """"longest_book":{"book_uuid":"b1","title":"Dune","author":"Frank Herbert","value":897},""" +
+                    """"shortest_book":{"book_uuid":"b2","title":"Animal Farm","author":null,"value":112},""" +
+                    """"fastest_read":{"book_uuid":"b3","title":"The Hunger Games","value":2},""" +
+                    """"longest_sit":{"book_uuid":"b4","title":"Piranesi","value":7740},""" +
+                    """"biggest_day":{"day":"2026-03-11","seconds":7740}}}""",
+            )
+
+            summary.records shouldBe StatsRecords(
+                longestBook = BookRecord("b1", "Dune", 897L),
+                shortestBook = BookRecord("b2", "Animal Farm", 112L),
+                fastestRead = BookRecord("b3", "The Hunger Games", 2L),
+                longestSitting = BookRecord("b4", "Piranesi", 7_740L),
+                biggestDay = DayRecord(day("2026-03-11"), 7_740L),
+            )
+        }
+
+        it("reads the busiest week's Monday") {
+            summaryOf("""{"heatmap":[],"busiest_week_start":"2026-03-09"}""").busiestWeekStartDay shouldBe
+                day("2026-03-09")
+        }
+
+        it("reads the busiest week's time") {
+            summaryOf("""{"heatmap":[],"busiest_week_seconds":19800}""").busiestWeekSeconds shouldBe 19_800L
+        }
+
+        it("keeps the top authors in the server's order") {
+            val summary = summaryOf(
+                """{"heatmap":[],"top_authors":[{"name":"Le Guin","seconds":7200},{"name":"Atwood","seconds":60}]}""",
+            )
+
+            summary.topAuthors shouldBe listOf(RankedTime("Le Guin", 7_200L), RankedTime("Atwood", 60L))
+        }
+
+        it("keeps the top subjects in the server's order") {
+            val summary = summaryOf(
+                """{"heatmap":[],"top_tags":[{"name":"Fantasy","seconds":3600},{"name":"Horror","seconds":0}]}""",
+            )
+
+            summary.topSubjects shouldBe listOf(RankedTime("Fantasy", 3_600L), RankedTime("Horror", 0L))
+        }
+
+        context("when a record is absent") {
+
+            it("reads it as none") {
+                summaryOf("""{"heatmap":[],"superlatives":{}}""").records shouldBe NO_RECORDS
+            }
+        }
+
+        context("when a record is null") {
+
+            it("reads it as none") {
+                val summary = summaryOf(
+                    """{"heatmap":[],"superlatives":{"longest_book":null,"shortest_book":null,""" +
+                        """"fastest_read":null,"longest_sit":null,"biggest_day":null}}""",
+                )
+
+                summary.records shouldBe NO_RECORDS
+            }
+        }
+
+        context("when the biggest day cannot be read") {
+
+            it("leaves it out") {
+                summaryOf("""{"heatmap":[],"superlatives":{"biggest_day":{"day":"soon","seconds":600}}}""")
+                    .records.biggestDay shouldBe null
+            }
         }
     }
 

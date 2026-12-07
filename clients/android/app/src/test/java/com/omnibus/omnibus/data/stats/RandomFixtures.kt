@@ -59,8 +59,31 @@ fun randomStatsSummary(): StatsSummary {
         genreShares = List(randomInt(0..8)) { randomGenreShare() },
         genreTaggedBooks = randomInt(0..50),
         booksActive = randomInt(0..60),
+        records = randomStatsRecords(),
+        busiestWeekStartDay = if (randomBoolean()) activity.lastDay - randomInt(0..400) else null,
+        busiestWeekSeconds = randomLong(0L..200_000L),
+        topAuthors = List(randomInt(0..8)) { randomRankedTime() },
+        topSubjects = List(randomInt(0..8)) { randomRankedTime() },
     )
 }
+
+/** A book record whose figure may be anything from 0 to a long book's pages or a long sitting's seconds. */
+fun randomBookRecord(): BookRecord =
+    BookRecord(bookId = randomString(), title = randomString(), value = randomLong(0L..20_000L))
+
+/** A day between 2000 and 2060 with up to a day's time, which may be under the minute a record needs. */
+fun randomDayRecord(): DayRecord = DayRecord(day = randomLong(10_957L..32_872L), seconds = randomLong(0L..86_400L))
+
+fun randomRankedTime(): RankedTime = RankedTime(name = randomString(), seconds = randomLong(0L..200_000L))
+
+/** Records where any, all or none may be missing. */
+fun randomStatsRecords(): StatsRecords = StatsRecords(
+    longestBook = if (randomBoolean()) randomBookRecord() else null,
+    shortestBook = if (randomBoolean()) randomBookRecord() else null,
+    fastestRead = if (randomBoolean()) randomBookRecord() else null,
+    longestSitting = if (randomBoolean()) randomBookRecord() else null,
+    biggestDay = if (randomBoolean()) randomDayRecord() else null,
+)
 
 /** [count] totals of up to a day's seconds each, where any, all or none may be zero. */
 private fun randomSlots(count: Int): List<Long> {

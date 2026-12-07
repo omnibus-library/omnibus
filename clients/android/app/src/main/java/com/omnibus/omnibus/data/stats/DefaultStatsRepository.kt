@@ -3,9 +3,12 @@ package com.omnibus.omnibus.data.stats
 import android.util.Log
 import com.omnibus.omnibus.data.audiobook.position.DeviceTimeZone
 import com.omnibus.omnibus.data.network.OmnibusHttpClient
+import com.omnibus.omnibus.data.stats.remote.BookSuperlativeDto
 import com.omnibus.omnibus.data.stats.remote.PeriodComparisonDto
+import com.omnibus.omnibus.data.stats.remote.RankedEntityDto
 import com.omnibus.omnibus.data.stats.remote.StatsJson
 import com.omnibus.omnibus.data.stats.remote.StatsSummaryResponseDto
+import com.omnibus.omnibus.data.stats.remote.SuperlativesDto
 import com.omnibus.omnibus.di.IoDispatcher
 import com.omnibus.omnibus.di.TimeSource
 import java.io.IOException
@@ -91,8 +94,26 @@ class DefaultStatsRepository @Inject constructor(
             genreShares = genreShare.filter { it.books > 0 }.map { GenreShare(name = it.name, books = it.books) },
             genreTaggedBooks = genreTaggedBooks.coerceAtLeast(0),
             booksActive = booksActive.coerceAtLeast(0),
+            records = superlatives.toRecords(),
+            busiestWeekStartDay = busiestWeekStart?.let(::epochDayOf),
+            busiestWeekSeconds = busiestWeekSeconds.coerceAtLeast(0),
+            topAuthors = topAuthors.map { it.toRankedTime() },
+            topSubjects = topTags.map { it.toRankedTime() },
         )
     }
+
+    /** A biggest day whose day can't be read is left out, as there is nothing to name it by. */
+    private fun SuperlativesDto.toRecords() = StatsRecords(
+        longestBook = longestBook?.toRecord(),
+        shortestBook = shortestBook?.toRecord(),
+        fastestRead = fastestRead?.toRecord(),
+        longestSitting = longestSit?.toRecord(),
+        biggestDay = biggestDay?.let { day -> epochDayOf(day.day)?.let { DayRecord(day = it, seconds = day.seconds) } },
+    )
+
+    private fun BookSuperlativeDto.toRecord() = BookRecord(bookId = bookUuid, title = title, value = value)
+
+    private fun RankedEntityDto.toRankedTime() = RankedTime(name = name, seconds = seconds)
 
     /** [count] totals, one per slot, from the server's (slot, seconds) [buckets]. A slot it didn't send is zero. */
     private fun slots(count: Int, buckets: List<Pair<Int, Long>>): List<Long> {

@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -38,9 +39,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.omnibus.omnibus.data.stats.GenreShare
 import com.omnibus.omnibus.data.stats.PagesDetail
 import com.omnibus.omnibus.data.stats.PeriodTotals
+import com.omnibus.omnibus.data.stats.RankedTime
 import com.omnibus.omnibus.data.stats.ReadingActivity
 import com.omnibus.omnibus.data.stats.StatsError
 import com.omnibus.omnibus.data.stats.StatsRange
+import com.omnibus.omnibus.data.stats.StatsRecords
 import com.omnibus.omnibus.data.stats.StatsRepository
 import com.omnibus.omnibus.data.stats.StatsResult
 import com.omnibus.omnibus.data.stats.StatsSummary
@@ -72,6 +75,11 @@ private fun summary(
     genreShares: List<GenreShare> = listOf(GenreShare("Fantasy", 1)),
     genreTaggedBooks: Int = 1,
     booksActive: Int = 1,
+    records: StatsRecords = StatsRecords(null, null, null, null, null),
+    busiestWeekStartDay: Long? = null,
+    busiestWeekSeconds: Long = 0L,
+    topAuthors: List<RankedTime> = emptyList(),
+    topSubjects: List<RankedTime> = emptyList(),
 ) = StatsSummary(
     asOfDay = LAST_DAY,
     activity = ReadingActivity(lastDay = LAST_DAY, busiestDaySeconds = 600L, secondsByDay = secondsByDay),
@@ -91,6 +99,11 @@ private fun summary(
     genreShares = genreShares,
     genreTaggedBooks = genreTaggedBooks,
     booksActive = booksActive,
+    records = records,
+    busiestWeekStartDay = busiestWeekStartDay,
+    busiestWeekSeconds = busiestWeekSeconds,
+    topAuthors = topAuthors,
+    topSubjects = topSubjects,
 )
 
 /** [count] active days, ending today and one apart, so all of them fall in a spark of at least four weeks. */
@@ -769,6 +782,26 @@ class StatsScreenTest {
             "The time split at $split is not after the clock at $clock",
             split.top >= clock.bottom || (split.top == clock.top && split.left >= clock.right),
         )
+    }
+
+    @Test
+    fun putsTheStandoutsAfterTheTimeSplit() {
+        setContent(loaded(month = summary(topAuthors = listOf(RankedTime("Le Guin", 7_200L)))))
+
+        val split = rule.boundsOf(TimeSplitTestTags.CARD)
+        val standout = rule.boundsOf(StandoutsTestTags.TILE + "TopAuthor")
+        assertTrue("The standout at $standout is not below the time split at $split", standout.top >= split.bottom)
+    }
+
+    @Test
+    fun showsNoStandoutsForARangeWithoutAny() {
+        setContent(loaded(month = summary()))
+
+        rule.onAllNodes(
+            SemanticsMatcher("is a standout tile") {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(StandoutsTestTags.TILE) == true
+            },
+        ).assertCountEquals(0)
     }
 
     @Test

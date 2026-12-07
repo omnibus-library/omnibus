@@ -38,6 +38,12 @@ enum class StatsRange {
  *   several genres counts once in each.
  * @property genreTaggedBooks Books read or listened to in the range with at least one genre.
  * @property booksActive Books read or listened to in the range.
+ * @property records The range's records, such as its longest book.
+ * @property busiestWeekStartDay The Monday that starts the range's busiest week, as days since 1970-01-01, or null when
+ *   the range has no activity. It can fall before the range starts.
+ * @property busiestWeekSeconds Time in the busiest week, counting only its days inside the range.
+ * @property topAuthors The authors with the most time in their books in the range, most first.
+ * @property topSubjects The subjects with the most time in their books in the range, most first.
  */
 data class StatsSummary(
     val asOfDay: Long,
@@ -58,6 +64,11 @@ data class StatsSummary(
     val genreShares: List<GenreShare>,
     val genreTaggedBooks: Int,
     val booksActive: Int,
+    val records: StatsRecords,
+    val busiestWeekStartDay: Long?,
+    val busiestWeekSeconds: Long,
+    val topAuthors: List<RankedTime>,
+    val topSubjects: List<RankedTime>,
 )
 
 /** Hours in a day, the entries in [StatsSummary.secondsByHour]. */
@@ -83,3 +94,30 @@ data class PeriodTotals(
     val listeningSeconds: Long,
     val pagesRead: Long,
 )
+
+/**
+ * A range's records. Each is null when the range has none.
+ *
+ * @property longestBook The book finished in the range with the most pages, its [BookRecord.value] in pages.
+ * @property shortestBook The book finished in the range with the fewest pages, its [BookRecord.value] in pages.
+ * @property fastestRead The book finished in the range in the fewest days from its first recorded session, its
+ *   [BookRecord.value] in days.
+ * @property longestSitting The book of the range's longest sitting, its [BookRecord.value] in seconds.
+ * @property biggestDay The day with the most time in the range.
+ */
+data class StatsRecords(
+    val longestBook: BookRecord?,
+    val shortestBook: BookRecord?,
+    val fastestRead: BookRecord?,
+    val longestSitting: BookRecord?,
+    val biggestDay: DayRecord?,
+)
+
+/** A book that holds a record, with the record's figure, whose unit depends on the record. */
+data class BookRecord(val bookId: String, val title: String, val value: Long)
+
+/** A day, as days since 1970-01-01, and its time. */
+data class DayRecord(val day: Long, val seconds: Long)
+
+/** An author or subject, with the time spent in its books. */
+data class RankedTime(val name: String, val seconds: Long)

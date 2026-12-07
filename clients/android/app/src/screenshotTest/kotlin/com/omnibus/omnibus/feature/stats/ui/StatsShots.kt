@@ -1,10 +1,14 @@
 package com.omnibus.omnibus.feature.stats.ui
 
+import com.omnibus.omnibus.data.stats.BookRecord
+import com.omnibus.omnibus.data.stats.DayRecord
 import com.omnibus.omnibus.data.stats.GenreShare
 import com.omnibus.omnibus.data.stats.PagesDetail
 import com.omnibus.omnibus.data.stats.PeriodTotals
+import com.omnibus.omnibus.data.stats.RankedTime
 import com.omnibus.omnibus.data.stats.ReadingActivity
 import com.omnibus.omnibus.data.stats.StatsRange
+import com.omnibus.omnibus.data.stats.StatsRecords
 import com.omnibus.omnibus.data.stats.StatsSummary
 import com.omnibus.omnibus.feature.stats.StatsLoadFailure
 import com.omnibus.omnibus.feature.stats.StatsUIState
@@ -36,6 +40,9 @@ internal fun shotRunActivity(): ReadingActivity {
         .toMap()
     return ReadingActivity(SHOT_LAST_DAY, BUSIEST, (spread + run).filterValues { it > 0 })
 }
+
+/** Monday 9 March 2026, the start of the week [SHOT_LAST_DAY] ends. */
+private const val SHOT_MONDAY = SHOT_LAST_DAY - 6
 
 /** An all-time summary of a reader with a year and a half of reading, on a one-day run. */
 internal fun shotOverall(activity: ReadingActivity = shotActivity()) = StatsSummary(
@@ -69,11 +76,23 @@ internal fun shotOverall(activity: ReadingActivity = shotActivity()) = StatsSumm
     ),
     genreTaggedBooks = 70,
     booksActive = 76,
+    records = StatsRecords(
+        longestBook = BookRecord("b-monte-cristo", "The Count of Monte Cristo", 1_276L),
+        shortestBook = BookRecord("b-old-man", "The Old Man and the Sea", 127L),
+        fastestRead = BookRecord("b-hunger-games", "The Hunger Games", 1L),
+        longestSitting = BookRecord("b-piranesi", "Piranesi", 15_120L),
+        biggestDay = DayRecord(SHOT_LAST_DAY - 2, BUSIEST),
+    ),
+    busiestWeekStartDay = SHOT_MONDAY - 7 * 20,
+    busiestWeekSeconds = 52_200L,
+    topAuthors = listOf(RankedTime("Ursula K. Le Guin", 309_600L), RankedTime("N. K. Jemisin", 180_000L)),
+    topSubjects = listOf(RankedTime("Fantasy", 540_000L), RankedTime("Science fiction", 410_000L)),
 )
 
 /**
  * A month to date with every badge tone: up, down, flat and new. Its reader reads early, peaking at 7am, and not on
- * Thursdays. Its books span six genres, so the donut folds two into Other, and two of them have no genre.
+ * Thursdays. Its books span six genres, so the donut folds two into Other, and two of them have no genre. It has all
+ * eight standouts.
  */
 internal fun shotMonth() = shotOverall().copy(
     readingSeconds = 54_000L,
@@ -98,6 +117,17 @@ internal fun shotMonth() = shotOverall().copy(
     ),
     genreTaggedBooks = 11,
     booksActive = 13,
+    records = StatsRecords(
+        longestBook = BookRecord("b-dune", "Dune", 897L),
+        shortestBook = BookRecord("b-animal-farm", "Animal Farm", 112L),
+        fastestRead = BookRecord("b-hunger-games", "The Hunger Games", 2L),
+        longestSitting = BookRecord("b-piranesi", "Piranesi", 7_740L),
+        biggestDay = DayRecord(SHOT_LAST_DAY - 4, 7_740L),
+    ),
+    busiestWeekStartDay = SHOT_MONDAY - 7,
+    busiestWeekSeconds = 19_800L,
+    topAuthors = listOf(RankedTime("N. K. Jemisin", 34_800L)),
+    topSubjects = listOf(RankedTime("Fantasy", 43_500L)),
 )
 
 /** The page with everything loaded, the recap on [range]. */

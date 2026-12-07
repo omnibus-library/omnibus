@@ -30,6 +30,7 @@ import com.omnibus.omnibus.data.stats.StatsRange
 import com.omnibus.omnibus.data.stats.StatsSummary
 import com.omnibus.omnibus.feature.stats.RecapState
 import com.omnibus.omnibus.feature.stats.rangeTotals
+import com.omnibus.omnibus.feature.stats.standouts
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Radius
 import com.omnibus.omnibus.ui.theme.Spacing
@@ -97,6 +98,7 @@ private fun RecapCards(summary: StatsSummary?, range: StatsRange) {
                 ReadingClockCard(summary, item)
                 TimeSplitCard(summary, item)
             }
+            StandoutTiles(remember(summary) { summary?.let(::standouts) })
         }
     }
 }

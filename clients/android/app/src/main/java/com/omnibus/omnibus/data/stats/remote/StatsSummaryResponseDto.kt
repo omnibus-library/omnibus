@@ -37,6 +37,11 @@ internal data class StatsSummaryResponseDto(
     @SerialName("genre_share") val genreShare: List<GenreShareDto> = emptyList(),
     @SerialName("genre_tagged_books") val genreTaggedBooks: Int = 0,
     @SerialName("books_active") val booksActive: Int = 0,
+    val superlatives: SuperlativesDto = SuperlativesDto(),
+    @SerialName("busiest_week_start") val busiestWeekStart: String? = null,
+    @SerialName("busiest_week_seconds") val busiestWeekSeconds: Long = 0,
+    @SerialName("top_authors") val topAuthors: List<RankedEntityDto> = emptyList(),
+    @SerialName("top_tags") val topTags: List<RankedEntityDto> = emptyList(),
 )
 
 /** The seconds read and listened on one `YYYY-MM-DD` day. The server sends active days only. */
@@ -88,4 +93,29 @@ internal data class WeekdayBucketDto(
 internal data class GenreShareDto(
     val name: String = "",
     val books: Int = 0,
+)
+
+/** The range's records. Each is absent when the range has none. */
+@Serializable
+internal data class SuperlativesDto(
+    @SerialName("longest_book") val longestBook: BookSuperlativeDto? = null,
+    @SerialName("shortest_book") val shortestBook: BookSuperlativeDto? = null,
+    @SerialName("fastest_read") val fastestRead: BookSuperlativeDto? = null,
+    @SerialName("longest_sit") val longestSit: BookSuperlativeDto? = null,
+    @SerialName("biggest_day") val biggestDay: DayActivityDto? = null,
+)
+
+/** A book that holds a record. `value` is pages, days or seconds, depending on the record. */
+@Serializable
+internal data class BookSuperlativeDto(
+    @SerialName("book_uuid") val bookUuid: String = "",
+    val title: String = "",
+    val value: Long = 0,
+)
+
+/** An author or tag, with the seconds spent in its books in the range. */
+@Serializable
+internal data class RankedEntityDto(
+    val name: String = "",
+    val seconds: Long = 0,
 )

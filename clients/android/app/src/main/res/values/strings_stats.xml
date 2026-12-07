@@ -49,6 +49,17 @@
     <!-- The names of the time split card's two bars: the range's time spent reading, and spent listening. -->
     <string name="stats_split_read">Read</string>
     <string name="stats_split_listened">Listened</string>
+    <!-- The standout tiles' labels, shown in capitals. -->
+    <string name="stats_standout_longest_book">Longest book</string>
+    <string name="stats_standout_shortest_book">Shortest book</string>
+    <string name="stats_standout_fastest_read">Fastest read</string>
+    <string name="stats_standout_longest_sitting">Longest sitting</string>
+    <string name="stats_standout_biggest_day">Biggest day</string>
+    <string name="stats_standout_busiest_week">Busiest week</string>
+    <string name="stats_standout_top_author">Most-read author</string>
+    <string name="stats_standout_top_subject">Most-read subject</string>
+    <!-- Under the standout tiles when Fastest read is one of them. The server only counts books with 30 minutes of recorded time. -->
+    <string name="stats_standouts_fastest_note">Fastest read counts days from your first tracked session, over books with at least 30 m of recorded time — reading done before tracking, or on a device that reports nothing, can only make a book look faster than it was.</string>
     <!-- The page for a reader who has never read, listened or finished a book. -->
     <string name="stats_new_reader_title">No reading activity yet</string>
     <string name="stats_new_reader_body">Open a book or start an audiobook and your stats will begin to fill in.</string>
