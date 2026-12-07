@@ -240,6 +240,14 @@ struct DownloadRecord: Sendable, Identifiable {
     }
 }
 
+/// A key as a refused guarded put finds it, read in one store step.
+struct HeldReplica: Sendable {
+    let data: Data?
+    /// Whether a server answer was the last thing to write the key.
+    let isAnswer: Bool
+    let pendingKinds: Set<String>
+}
+
 /// What `OfflineStore.cachePut(_:_:ifGeneration:)` did.
 enum GuardedPut: Equatable, Sendable {
     case stored
@@ -259,6 +267,9 @@ actor OfflineStore {
     /// count is what lets `cachePut(_:_:ifGeneration:)` tell. In memory only:
     /// no request outlives the process.
     private var generations: [String: Int] = [:]
+    /// The generation each key reached when a guarded put last stored a
+    /// server answer: still equal to `generations` if nothing wrote it since.
+    private var answeredGenerations: [String: Int] = [:]
     /// How many times the mirror's rows have been swapped or published this
     /// session, so a reader paging it can tell it moved underneath.
     private(set) var mirrorGeneration = 0
@@ -568,7 +579,19 @@ actor OfflineStore {
         guard isOpen else { return .storeClosed }
         guard generations[key, default: 0] == generation else { return .moved }
         cachePut(key, value)
+        answeredGenerations[key] = generations[key]
         return .stored
+    }
+
+    /// The replica for `key`, whether a server answer last wrote it, and the
+    /// queue, in one step: a write landing between them would leave a refused
+    /// guarded read judging one state and showing another.
+    func heldReplica(_ key: String) -> HeldReplica {
+        HeldReplica(
+            data: cacheGet(key),
+            isAnswer: answeredGenerations[key] == generations[key, default: 0],
+            pendingKinds: pendingKinds()
+        )
     }
 
     /// Read, change and write `key` in one actor step, so two changes made at

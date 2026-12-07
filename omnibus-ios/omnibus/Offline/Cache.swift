@@ -331,7 +331,8 @@ enum Cache {
     /// at once — and since that write's own refresh may never come, the
     /// server is asked once more if the write has already left the queue. A
     /// key moved only by another read storing this same answer, with nothing
-    /// queued for it, counts as stored: asking again would buy nothing. A
+    /// queued for it, counts as stored: asking again would buy nothing. A local
+    /// write that leaves the same bytes doesn't, since it may not be queued yet. A
     /// retry that fails after the replica went out ends quietly when offline,
     /// as `live` does. A store that never opened (online-only) has nothing to
     /// protect, and the answer goes out as it would without the guard; so does
@@ -362,17 +363,17 @@ enum Cache {
             let freshData = try? encoder.encode(fresh)
             let storedData = storing.map { try? encoder.encode($0(fresh)) } ?? freshData
             var outcome = GuardedPut.stored
-            // The replica as a refused put found it, read once for both uses below.
+            // The replica as a refused put found it, and whether a write for it
+            // is still queued — read together, so they describe one state.
             var replica: Data?
+            var stillQueued = queued
             if !queued, let storedData {
                 outcome = await store.cachePut(key, storedData, ifGeneration: generation)
                 if outcome == .moved {
-                    replica = await store.cacheGet(key)
-                    // The queue is read again: a write queued since `queued` was
-                    // read can net the replica to this answer before the server sees it.
-                    if let replica, sameJSON(replica, storedData),
-                       !OutboxScope.isBlocked(key, by: await store.pendingKinds())
-                    {
+                    let held = await store.heldReplica(key)
+                    replica = held.data
+                    stillQueued = OutboxScope.isBlocked(key, by: held.pendingKinds)
+                    if held.isAnswer, !stillQueued, let replica, sameJSON(replica, storedData) {
                         outcome = .stored
                     }
                 }
@@ -389,9 +390,7 @@ enum Cache {
                 }
                 // Ask again only once the write that moved it has landed: a
                 // queued one is still ahead of the server.
-                let pending = await store.pendingKinds()
-                let landed = !queued && !OutboxScope.isBlocked(key, by: pending)
-                if attempt == 0, landed { continue }
+                if attempt == 0, !stillQueued { continue }
                 if shown != nil { break }
                 // Nothing held at all: this answer is still the best there is.
             }

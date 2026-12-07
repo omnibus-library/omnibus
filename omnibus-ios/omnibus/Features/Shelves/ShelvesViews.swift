@@ -37,6 +37,7 @@ struct ShelfDetailView: View {
     @State private var favoritePending: Bool?
     @State private var favoriteBusy = false
     @State private var favoriteFailed = false
+    @State private var favoriteFailure = ""
     @State private var scrollY: CGFloat = 0
     @Environment(AppState.self) private var app
 
@@ -182,7 +183,7 @@ struct ShelfDetailView: View {
         .alert(ShelfFavorite.failureTitle, isPresented: $favoriteFailed) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(ShelfFavorite.failureMessage)
+            Text(favoriteFailure)
         }
     }
 
@@ -215,6 +216,7 @@ struct ShelfDetailView: View {
             shelf?.favorite = next
             indexed?.shelf.favorite = next
         } catch {
+            favoriteFailure = ShelfFavorite.failureMessage(error)
             favoriteFailed = true
         }
         withAnimation(Motion.snap) { favoritePending = nil }

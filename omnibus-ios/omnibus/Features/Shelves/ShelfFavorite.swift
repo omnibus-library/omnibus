@@ -56,7 +56,16 @@ enum ShelfFavorite {
 
     /// What a failed toggle says.
     static let failureTitle = "Couldn\u{2019}t change favorite"
-    static let failureMessage = "Check your connection and try again."
+
+    /// What failed, in words: the shelf gone, the connection, or the server's own text.
+    static func failureMessage(_ error: Error) -> String {
+        switch error as? APIError {
+        case .http(status: 404, _)?: "This shelf was deleted, or is no longer shared with you."
+        case let api? where api.isRecoverableOffline: "Check your connection and try again."
+        case let api?: api.errorDescription ?? "Something went wrong."
+        case nil: error.localizedDescription
+        }
+    }
 }
 
 /// The round star on an All shelves tile's ledge, top right, as on the web's
@@ -69,6 +78,7 @@ struct FavoriteStarBadge: View {
     @State private var pending: Bool?
     @State private var busy = false
     @State private var failed = false
+    @State private var failure = ""
 
     private var isOn: Bool { ShelfActions.shownFavorite(pending: pending, stored: shelf.favorite) }
     private var isOnline: Bool { Connectivity.shared.isOnline }
@@ -100,7 +110,7 @@ struct FavoriteStarBadge: View {
         .alert(ShelfFavorite.failureTitle, isPresented: $failed) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(ShelfFavorite.failureMessage)
+            Text(failure)
         }
     }
 
@@ -114,6 +124,7 @@ struct FavoriteStarBadge: View {
             try await UserDataService.setFavorite(id: shelf.id, next)
         } catch {
             withAnimation(Motion.snap) { pending = nil }
+            failure = ShelfFavorite.failureMessage(error)
             failed = true
         }
     }
