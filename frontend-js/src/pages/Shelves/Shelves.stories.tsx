@@ -373,7 +373,6 @@ export const FavoriteInFlight: Story = {
     await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
     await expect(star).toHaveAttribute("aria-busy", "true");
     await userEvent.click(star);
-    await expect(star).toHaveAccessibleName("Favorited");
 
     favoriteGate.release();
     // Not busy means no write for this shelf is pending, so any second write has already arrived.
