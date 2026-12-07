@@ -17,7 +17,7 @@ const REMOVAL_LABEL = /^\*\*(Reason|Migration)(?:\*\*:|:\*\*)[ \t]*/gm;
 const RENAME_FROM = /^\s*[-*]\s+FROM:\s*`?(?:### Requirement:)?\s*(.*?)`?\s*$/;
 const RENAME_TO = /^\s*[-*]\s+TO:\s*`?(?:### Requirement:)?\s*(.*?)`?\s*$/;
 const KINDS = ["ADDED", "MODIFIED", "REMOVED", "RENAMED"];
-const COMMENT = /<!--[\s\S]*?-->/g;
+const ESCAPED_COMMENT = /&lt;!--[\s\S]*?--&gt;/g;
 const SAFE_SCHEMES = new Set(["http:", "https:", "mailto:"]);
 
 /** Escapes text for an HTML text node or a double-quoted attribute. */
@@ -46,7 +46,8 @@ let insideLink = false;
 const marked = new Marked({
   renderer: {
     html({ text, block }) {
-      const shown = escapeHtml(text.replace(COMMENT, ""));
+      // Escape first, then drop escaped comments, so no unescaped remainder of `text` can reach the page.
+      const shown = escapeHtml(text).replace(ESCAPED_COMMENT, "");
       if (!block) return shown;
       return shown.trim() ? `<p>${shown.trim()}</p>\n` : "";
     },

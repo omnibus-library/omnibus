@@ -154,6 +154,30 @@ test("strips_html_comments", () => {
   assert.match(html, /Kept\s+text/);
 });
 
+test("overlapping_comments_never_leave_raw_markup", () => {
+  for (const input of [
+    "<!<!-- x -->-- y -->",
+    "<!--<!-- x -->-->",
+    "<scr<!-- x -->ipt>alert(1)</scr<!-- y -->ipt>",
+    "a <!<!-- x -->-- y --> b",
+    "<<!-- x -->script>alert(1)<<!-- y -->/script>",
+    '<div <!-- x -->onclick="alert(1)">hi</div>',
+    "<script <!-- x -->>alert(1)</script>",
+    "<div><!--<!-- x -->--><img src=x onerror=alert(1)></div>",
+  ]) {
+    const html = markdown(input).replace(/<\/?p>/g, "");
+
+    assert.ok(!html.includes("<"), `${input} -> ${html}`);
+  }
+});
+
+test("comment_inside_a_code_fence_is_kept", () => {
+  const html = markdown("```\n<!-- kept -->\n```\n\nand `<!-- inline code -->`\n");
+
+  assert.ok(html.includes("&lt;!-- kept --&gt;"));
+  assert.ok(html.includes("&lt;!-- inline code --&gt;"));
+});
+
 test("drops_unsafe_link_scheme", () => {
   for (const href of ["javascript:alert(1)", "JaVaScRiPt:alert(1)", "data:text/html,x", "vbscript:x"]) {
     const html = markdown(`[label](${href})`);
