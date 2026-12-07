@@ -199,6 +199,12 @@ class NotFoundPageTests(Scratch):
         self.assertIn("Loading…", specs_branch)
         self.assertIn("<h1>Nothing here</h1>", text.split("<script type=\"module\">")[0])
 
+    def test_404_page_titles_and_headlines_a_specs_path_while_it_loads(self):
+        specs_branch = self.build_with_404().split('hasAttribute("data-specs")')[1].split("} else")[0]
+        self.assertIn('document.title = "Specs · Omnibus specs"', specs_branch)
+        self.assertIn("<h1>Specs</h1><p>Loading…</p>", specs_branch)
+        self.assertIn("<h1>Specs</h1><p>Could not load the specs.", specs_branch)
+
     def test_404_page_has_a_skip_link_that_survives_the_base(self):
         text = self.build_with_404()
         self.assertIn('<a class="skip" href="#content">Skip to content</a>', text)
