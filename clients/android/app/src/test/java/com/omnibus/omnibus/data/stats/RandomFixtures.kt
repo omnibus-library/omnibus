@@ -5,6 +5,7 @@ import com.omnibus.omnibus.testing.randomBoolean
 import com.omnibus.omnibus.testing.randomDouble
 import com.omnibus.omnibus.testing.randomInt
 import com.omnibus.omnibus.testing.randomLong
+import com.omnibus.omnibus.testing.randomString
 
 /** An activity ending on a random day between 2000 and 2060, with up to 20 active days inside the chart. */
 fun randomReadingActivity(): ReadingActivity {
@@ -34,6 +35,8 @@ fun randomPeriodTotals(): PeriodTotals = PeriodTotals(
     pagesRead = randomLong(0L..100_000L),
 )
 
+fun randomGenreShare(): GenreShare = GenreShare(name = randomString(), books = randomInt(1..50))
+
 /** A summary whose stats are random, and whose reader may or may not have read, listened or finished anything. */
 fun randomStatsSummary(): StatsSummary {
     val activity = randomReadingActivity()
@@ -53,6 +56,9 @@ fun randomStatsSummary(): StatsSummary {
         secondsByHour = randomSlots(HOURS_PER_DAY),
         secondsByWeekday = randomSlots(WEEKDAYS),
         unzonedSeconds = if (randomBoolean()) 0L else randomLong(1L..100_000L),
+        genreShares = List(randomInt(0..8)) { randomGenreShare() },
+        genreTaggedBooks = randomInt(0..50),
+        booksActive = randomInt(0..60),
     )
 }
 

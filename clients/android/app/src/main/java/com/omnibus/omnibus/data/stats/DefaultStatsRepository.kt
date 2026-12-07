@@ -87,6 +87,10 @@ class DefaultStatsRepository @Inject constructor(
             secondsByHour = slots(HOURS_PER_DAY, hourOfDay.map { it.hour to it.seconds }),
             secondsByWeekday = slots(WEEKDAYS, dayOfWeek.map { it.weekday to it.seconds }),
             unzonedSeconds = unzonedSeconds.coerceAtLeast(0),
+            // A genre with no books would be a slice of nothing.
+            genreShares = genreShare.filter { it.books > 0 }.map { GenreShare(name = it.name, books = it.books) },
+            genreTaggedBooks = genreTaggedBooks.coerceAtLeast(0),
+            booksActive = booksActive.coerceAtLeast(0),
         )
     }
 

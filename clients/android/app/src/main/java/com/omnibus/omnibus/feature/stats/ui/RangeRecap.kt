@@ -95,6 +95,7 @@ private fun RecapCards(summary: StatsSummary?, range: StatsRange) {
             RangeTotalsTiles(tiles)
             StatsGrid(minWidth = CARD_MIN_WIDTH) { item ->
                 ReadingClockCard(summary, item)
+                TimeSplitCard(summary, item)
             }
         }
     }

@@ -16,3 +16,19 @@ internal val OmnibusPalette.secondarySeries: Color
  * paler in the light one.
  */
 internal fun OmnibusPalette.darkerAccent(amount: Float): Color = lerp(accent, Color.Black, amount)
+
+/** How much of the accent each named genre's slice keeps, largest genre first, mixed toward `bg2`. */
+private val GENRE_RAMP = listOf(1f, 0.7f, 0.5f, 0.3f)
+
+/**
+ * How far "Other" moves from `bg2` toward `ink3`. `line` would be the plain neutral, but on the dark `bg2` it all but
+ * disappears, so this is a step stronger, and still apart from the ramp's palest step in both themes.
+ */
+private const val OTHER_INK_SHARE = 0.35f
+
+/**
+ * The color of the genre slice at [rank], 0 for the largest genre, each a step further from the accent toward the
+ * card's surface. Null, for "Other", is a neutral grey.
+ */
+internal fun OmnibusPalette.genreColor(rank: Int?): Color =
+    rank?.let { series(GENRE_RAMP[it.coerceIn(GENRE_RAMP.indices)]) } ?: lerp(bg2, ink3, OTHER_INK_SHARE)

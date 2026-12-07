@@ -179,7 +179,9 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     """"books_finished":3,"pages_read":1167,"avg_stars":4.25,""" +
                     """"pages_detail":{"measured_books":2,"unmeasured_books":1,"audio_books":4},""" +
                     """"previous":{"books_finished":1,"avg_stars":3.5,"listening_seconds":60,"pages_read":900},""" +
-                    """"current_streak_days":3,"longest_streak_days":12,"books_this_year":18}""",
+                    """"current_streak_days":3,"longest_streak_days":12,"books_this_year":18,""" +
+                    """"genre_share":[{"name":"Fantasy","books":5},{"name":"Horror","books":2}],""" +
+                    """"genre_tagged_books":6,"books_active":8}""",
             )
 
             summary.copy(activity = ReadingActivity(0L, 0L, emptyMap())) shouldBe StatsSummary(
@@ -198,6 +200,9 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                 secondsByHour = List(HOURS_PER_DAY) { 0L },
                 secondsByWeekday = List(WEEKDAYS) { 0L },
                 unzonedSeconds = 0L,
+                genreShares = listOf(GenreShare("Fantasy", 5), GenreShare("Horror", 2)),
+                genreTaggedBooks = 6,
+                booksActive = 8,
             )
         }
 
@@ -222,6 +227,9 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     secondsByHour = List(HOURS_PER_DAY) { 0L },
                     secondsByWeekday = List(WEEKDAYS) { 0L },
                     unzonedSeconds = 0L,
+                    genreShares = emptyList(),
+                    genreTaggedBooks = 0,
+                    booksActive = 0,
                 )
             }
         }
@@ -233,7 +241,7 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     """{"as_of_day":"2026-03-15","heatmap":[],"reading_seconds":null,"listening_seconds":null,""" +
                         """"books_finished":null,"pages_read":null,"avg_stars":null,"pages_detail":null,""" +
                         """"previous":null,"current_streak_days":null,"longest_streak_days":null,""" +
-                        """"books_this_year":null}""",
+                        """"books_this_year":null,"genre_share":null,"genre_tagged_books":null,"books_active":null}""",
                 )
 
                 summary.copy(activity = ReadingActivity(0L, 0L, emptyMap())) shouldBe StatsSummary(
@@ -252,6 +260,9 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     secondsByHour = List(HOURS_PER_DAY) { 0L },
                     secondsByWeekday = List(WEEKDAYS) { 0L },
                     unzonedSeconds = 0L,
+                    genreShares = emptyList(),
+                    genreTaggedBooks = 0,
+                    booksActive = 0,
                 )
             }
         }
@@ -266,6 +277,26 @@ class DefaultStatsRepositoryTest : DescribeSpec({
 
                 summary.previous shouldBe PeriodTotals(0, null, 0L, 0L)
             }
+        }
+    }
+
+    describe("reading the genres") {
+
+        it("keeps each genre with its books, in the server's order") {
+            val summary = summaryOf(
+                """{"heatmap":[],"genre_share":[{"name":"Horror","books":2},{"name":"Fantasy","books":5}]}""",
+            )
+
+            summary.genreShares shouldBe listOf(GenreShare("Horror", 2), GenreShare("Fantasy", 5))
+        }
+
+        it("leaves out a genre with no books") {
+            val summary = summaryOf(
+                """{"heatmap":[],"genre_share":[{"name":"Horror","books":0},{"name":"Fantasy","books":-1},""" +
+                    """{"name":"Mystery"}]}""",
+            )
+
+            summary.genreShares shouldBe emptyList()
         }
     }
 

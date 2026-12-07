@@ -27,13 +27,13 @@ The web card (`frontend-js/src/pages/Stats/GenreDonut.tsx`, `donut.ts`) is the r
 
 The donut counts books, not time, so "Where the time went" is loose for it. The split below it is time, and "N tagged" in the centre shows the donut is books. Keeping the title matches the other clients.
 
-### Pure helpers, one canvas
+### Pure helpers, one drawn donut
 
-`feature/stats/TimeSplit.kt` sorts genres by books (ties by name), folds everything past the fourth into "Other", and shares out whole percents by largest remainder. It also works out the untagged count as `max(books_active − genre_tagged_books, 0)` and the split percents. The donut is one `Canvas` with a 16dp ring.
+`feature/stats/TimeSplit.kt` sorts genres by books (ties by name), folds everything past the fourth into "Other", and shares out whole percents by largest remainder. It also works out the untagged count as `max(books_active − genre_tagged_books, 0)` and the split percents. The donut is drawn with `drawBehind` on one element, with a 16dp ring.
 
 ### Colors
 
-The four ramp colors are the accent mixed with the card surface (`bg2`) at 100%, 70%, 50% and 30%, and Other is `bg2`'s neutral line color. These are computed from `OmnibusTheme.palette`, so they follow the light and dark themes.
+The four ramp colors are the accent mixed with the card surface (`bg2`) at 100%, 70%, 50% and 30%, and Other is a neutral grey, `bg2` mixed 35% toward `ink3`. The `line` color was the first choice, but on the dark `bg2` it all but disappears. These are computed from `OmnibusTheme.palette`, so they follow the light and dark themes.
 
 ### Placeholders
 

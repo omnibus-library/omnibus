@@ -28,12 +28,14 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.omnibus.omnibus.data.stats.GenreShare
 import com.omnibus.omnibus.data.stats.PagesDetail
 import com.omnibus.omnibus.data.stats.PeriodTotals
 import com.omnibus.omnibus.data.stats.ReadingActivity
@@ -60,17 +62,21 @@ private const val LAST_DAY = 20_527L // 15 March 2026
 private fun summary(
     secondsByDay: Map<Long, Long> = mapOf(LAST_DAY to 600L),
     readingSeconds: Long = 600L,
+    listeningSeconds: Long = 0L,
     currentRunDays: Int = 1,
     longestRunDays: Int = 4,
     booksThisYear: Int? = 18,
     secondsByHour: List<Long> = List(24) { if (it == 7) 600L else 0L },
     secondsByWeekday: List<Long> = listOf(600L, 0L, 0L, 0L, 0L, 0L, 0L),
     unzonedSeconds: Long = 0L,
+    genreShares: List<GenreShare> = listOf(GenreShare("Fantasy", 1)),
+    genreTaggedBooks: Int = 1,
+    booksActive: Int = 1,
 ) = StatsSummary(
     asOfDay = LAST_DAY,
     activity = ReadingActivity(lastDay = LAST_DAY, busiestDaySeconds = 600L, secondsByDay = secondsByDay),
     readingSeconds = readingSeconds,
-    listeningSeconds = 0L,
+    listeningSeconds = listeningSeconds,
     booksFinished = 4,
     pagesRead = 880L,
     pagesDetail = PagesDetail(2, 0, 0),
@@ -82,6 +88,9 @@ private fun summary(
     secondsByHour = secondsByHour,
     secondsByWeekday = secondsByWeekday,
     unzonedSeconds = unzonedSeconds,
+    genreShares = genreShares,
+    genreTaggedBooks = genreTaggedBooks,
+    booksActive = booksActive,
 )
 
 /** [count] active days, ending today and one apart, so all of them fall in a spark of at least four weeks. */
@@ -747,5 +756,131 @@ class StatsScreenTest {
                 .config[SemanticsProperties.ContentDescription].single()
         }
         assertEquals(listOf("Mon, 10 m", "Tue, 3 h 48 m", "Wed, —", "Thu, —", "Fri, —", "Sat, —", "Sun, —"), rows)
+    }
+
+    @Test
+    fun putsTheTimeSplitAfterTheReadingClock() {
+        setContent(loaded())
+
+        val clock = rule.boundsOf(ReadingClockTestTags.CARD)
+        val split = rule.boundsOf(TimeSplitTestTags.CARD)
+        // Beside the clock in a wide window, below it in a narrow one.
+        assertTrue(
+            "The time split at $split is not after the clock at $clock",
+            split.top >= clock.bottom || (split.top == clock.top && split.left >= clock.right),
+        )
+    }
+
+    @Test
+    fun labelsTheTimeSplit() {
+        setContent(loaded())
+
+        rule.onNode(isHeading() and hasText("WHERE THE TIME WENT")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun labelsTheTimeSplitWhileLoading() {
+        setContent(StatsUIState(deviceToday = LAST_DAY))
+
+        rule.onNode(isHeading() and hasText("WHERE THE TIME WENT")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun saysWhenNoBookHasAGenre() {
+        setContent(loaded(month = summary(genreShares = emptyList(), genreTaggedBooks = 0, booksActive = 3)))
+
+        rule.onNodeWithText("No tagged reading in this period yet.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun showsNoDonutWhenNoBookHasAGenre() {
+        setContent(loaded(month = summary(genreShares = emptyList(), genreTaggedBooks = 0, booksActive = 3)))
+
+        rule.onAllNodesWithTag(TimeSplitTestTags.DONUT, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun showsTheSplitWhenNoBookHasAGenre() {
+        setContent(
+            loaded(
+                month = summary(
+                    genreShares = emptyList(),
+                    genreTaggedBooks = 0,
+                    booksActive = 3,
+                    readingSeconds = 600L,
+                    listeningSeconds = 1_200L,
+                ),
+            ),
+        )
+
+        rule.onNodeWithTag(TimeSplitTestTags.READ).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun countsTheBooksWithoutAGenre() {
+        setContent(loaded(month = summary(genreTaggedBooks = 6, booksActive = 8)))
+
+        rule.onNodeWithText("+2 books without a genre").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun countsOneBookWithoutAGenre() {
+        setContent(loaded(month = summary(genreTaggedBooks = 6, booksActive = 7)))
+
+        rule.onNodeWithText("+1 book without a genre").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun saysNothingAboutUntaggedBooksWhenEveryBookHasAGenre() {
+        setContent(loaded(month = summary(genreTaggedBooks = 6, booksActive = 6)))
+
+        rule.onAllNodesWithText("without a genre", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun readsTheShareOfReadingAndListening() {
+        setContent(loaded(month = summary(readingSeconds = 2_160L, listeningSeconds = 33_840L)))
+
+        rule.onNodeWithTag(TimeSplitTestTags.READ).performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Text, listOf(AnnotatedString("Read"), AnnotatedString("6%"))))
+        rule.onNodeWithTag(TimeSplitTestTags.LISTENED).performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Text, listOf(AnnotatedString("Listened"), AnnotatedString("94%"))))
+    }
+
+    @Test
+    fun hidesTheSplitWithNoTime() {
+        setContent(loaded(month = summary(readingSeconds = 0L, listeningSeconds = 0L)))
+
+        rule.onAllNodesWithTag(TimeSplitTestTags.READ).assertCountEquals(0)
+        rule.onAllNodesWithTag(TimeSplitTestTags.LISTENED).assertCountEquals(0)
+    }
+
+    @Test
+    fun readsTheDonutAndLegendAsOneItem() {
+        setContent(
+            loaded(
+                month = summary(
+                    genreShares = listOf(GenreShare("Horror", 3), GenreShare("Fantasy", 3)),
+                    genreTaggedBooks = 6,
+                    booksActive = 6,
+                ),
+            ),
+        )
+
+        rule.onNodeWithTag(TimeSplitTestTags.DONUT, useUnmergedTree = true).performScrollTo()
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ContentDescription,
+                    listOf("Genres of 6 tagged books. Fantasy 50%, Horror 50%."),
+                ),
+            )
+    }
+
+    @Test
+    fun readsNoPartOfTheDonutOnItsOwn() {
+        setContent(loaded(month = summary(genreShares = listOf(GenreShare("Horror", 3)), genreTaggedBooks = 3)))
+
+        rule.onAllNodesWithText("Horror").assertCountEquals(0)
+        rule.onAllNodesWithText("tagged").assertCountEquals(0)
     }
 }

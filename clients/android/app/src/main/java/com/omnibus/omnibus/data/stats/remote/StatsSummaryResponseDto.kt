@@ -34,6 +34,9 @@ internal data class StatsSummaryResponseDto(
     @SerialName("hour_of_day") val hourOfDay: List<HourBucketDto> = emptyList(),
     @SerialName("day_of_week") val dayOfWeek: List<WeekdayBucketDto> = emptyList(),
     @SerialName("unzoned_seconds") val unzonedSeconds: Long = 0,
+    @SerialName("genre_share") val genreShare: List<GenreShareDto> = emptyList(),
+    @SerialName("genre_tagged_books") val genreTaggedBooks: Int = 0,
+    @SerialName("books_active") val booksActive: Int = 0,
 )
 
 /** The seconds read and listened on one `YYYY-MM-DD` day. The server sends active days only. */
@@ -78,4 +81,11 @@ internal data class HourBucketDto(
 internal data class WeekdayBucketDto(
     val weekday: Int = -1,
     val seconds: Long = 0,
+)
+
+/** One genre of the range's books, with how many of them have it. */
+@Serializable
+internal data class GenreShareDto(
+    val name: String = "",
+    val books: Int = 0,
 )

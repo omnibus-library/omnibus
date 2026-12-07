@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.stats.ui
 
+import com.omnibus.omnibus.data.stats.GenreShare
 import com.omnibus.omnibus.data.stats.PagesDetail
 import com.omnibus.omnibus.data.stats.PeriodTotals
 import com.omnibus.omnibus.data.stats.ReadingActivity
@@ -57,11 +58,22 @@ internal fun shotOverall(activity: ReadingActivity = shotActivity()) = StatsSumm
     ),
     secondsByWeekday = listOf(9_000L, 7_800L, 8_400L, 6_600L, 5_400L, 12_600L, 11_400L),
     unzonedSeconds = 3_900L,
+    genreShares = listOf(
+        GenreShare("Fantasy", 28),
+        GenreShare("Science fiction", 22),
+        GenreShare("Mystery", 15),
+        GenreShare("Literary fiction", 12),
+        GenreShare("Horror", 9),
+        GenreShare("Historical fiction", 6),
+        GenreShare("Romance", 4),
+    ),
+    genreTaggedBooks = 70,
+    booksActive = 76,
 )
 
 /**
  * A month to date with every badge tone: up, down, flat and new. Its reader reads early, peaking at 7am, and not on
- * Thursdays.
+ * Thursdays. Its books span six genres, so the donut folds two into Other, and two of them have no genre.
  */
 internal fun shotMonth() = shotOverall().copy(
     readingSeconds = 54_000L,
@@ -76,6 +88,16 @@ internal fun shotMonth() = shotOverall().copy(
     ),
     secondsByWeekday = listOf(3_000L, 9_000L, 4_800L, 0L, 6_000L, 6_600L, 2_400L),
     unzonedSeconds = 0L,
+    genreShares = listOf(
+        GenreShare("Fantasy", 5),
+        GenreShare("Science fiction", 4),
+        GenreShare("Mystery", 3),
+        GenreShare("Horror", 2),
+        GenreShare("Dystopian", 1),
+        GenreShare("Romance", 1),
+    ),
+    genreTaggedBooks = 11,
+    booksActive = 13,
 )
 
 /** The page with everything loaded, the recap on [range]. */
