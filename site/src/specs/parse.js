@@ -25,13 +25,20 @@ export function escapeHtml(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-/** Whether a browser would follow `href` to a web page or mail client; resolving it parses the way a browser does. */
+/** Whether `href` is an absolute web or mail link, or a #fragment: a relative one would resolve against the wrong page. */
 function isSafeHref(href) {
+  if (href.startsWith("#")) return true;
   try {
-    return SAFE_SCHEMES.has(new URL(href, "https://specs.invalid/").protocol);
+    return SAFE_SCHEMES.has(new URL(href).protocol);
   } catch {
     return false;
   }
+}
+
+/** A link around `inner` (already HTML) when `href` is safe, else just `inner`. The href is escaped for the attribute here, not by marked. */
+function linkHtml(href, title, inner) {
+  if (!isSafeHref(href)) return inner;
+  return `<a href="${escapeHtml(href)}"${title ? ` title="${escapeHtml(title)}"` : ""}>${inner}</a>`;
 }
 
 const marked = new Marked({
@@ -43,9 +50,11 @@ const marked = new Marked({
     },
     // The default link renderer leaves entities in href unescaped, so `java&#115;cript:` would reach the browser decoded.
     link({ href, title, tokens }) {
-      const text = this.parser.parseInline(tokens);
-      if (!isSafeHref(href)) return text;
-      return `<a href="${escapeHtml(href)}"${title ? ` title="${escapeHtml(title)}"` : ""}>${text}</a>`;
+      return linkHtml(href, title, this.parser.parseInline(tokens));
+    },
+    // Nothing loads from a third party on view: an image becomes a link to it.
+    image({ href, title, text }) {
+      return linkHtml(href, title, escapeHtml(text || href));
     },
     table(token) {
       return `<div class="table-wrap">${Renderer.prototype.table.call(this, token)}</div>`;
@@ -53,7 +62,7 @@ const marked = new Marked({
   },
 });
 
-/** Renders markdown to HTML with raw HTML shown as text (comments dropped) and only web and mail links kept. */
+/** Renders markdown to HTML with raw HTML shown as text (comments dropped), images as links, and only absolute web and mail links kept. */
 export function markdown(text) {
   return marked.parse(text, { async: false });
 }

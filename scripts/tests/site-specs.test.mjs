@@ -923,3 +923,28 @@ test("stalled_open_pr_lookup_still_draws_home", { timeout: 5000 }, async () => {
     clearTimeout(keepLoopAlive);
   }
 });
+
+test("relative_link_renders_as_text", () => {
+  for (const href of ["design.md", "./design.md", "../design.md", "/specs/x/", "//evil.example/x"]) {
+    const html = markdown(`[label](${href})`);
+
+    assert.ok(!html.includes("<a"), href);
+    assert.ok(html.includes("label"), href);
+  }
+});
+
+test("image_renders_as_link_not_img", () => {
+  const withAlt = markdown('![Flow of <the> app](https://x.example/a.png "Title")');
+  assert.ok(!withAlt.includes("<img"));
+  assert.ok(withAlt.includes('<a href="https://x.example/a.png" title="Title">Flow of &lt;the&gt; app</a>'));
+
+  const bare = markdown("![](https://x.example/a.png)");
+  assert.ok(bare.includes('<a href="https://x.example/a.png">https://x.example/a.png</a>'));
+
+  for (const src of ["javascript:alert(1)", "data:image/png;base64,AAAA", "img.png", "//evil.example/a.png"]) {
+    const html = markdown(`![alt text](${src})`);
+
+    assert.ok(!html.includes("<img") && !html.includes("<a"), src);
+    assert.ok(html.includes("alt text"), src);
+  }
+});
