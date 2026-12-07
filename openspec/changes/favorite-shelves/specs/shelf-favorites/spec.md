@@ -7,10 +7,10 @@ Lets each reader choose, privately, which shelves appear on the Library page's s
 ## ADDED Requirements
 
 ### Requirement: A reader can favorite any shelf they can see
-The REST API SHALL let a signed-in reader favorite and unfavorite any shelf they can view: their own shelves and wishlist, another reader's public shelf or wishlist, and, for an admin, another account's private shelf. A shelf the reader cannot view SHALL answer as not found. Setting and clearing SHALL be idempotent.
+The REST API SHALL let a signed-in reader favorite and unfavorite any shelf they can view: their own shelves, another reader's public shelf, and, for an admin, another account's private shelf. A shelf the reader cannot view SHALL answer as not found. Setting and clearing SHALL be idempotent.
 
-#### Scenario: Favoriting another reader's public wishlist
-- **WHEN** a reader sends `PUT /api/shelves/{id}/favorite` for another reader's public wishlist
+#### Scenario: Favoriting another reader's public shelf
+- **WHEN** a reader sends `PUT /api/shelves/{id}/favorite` for another reader's public shelf
 - **THEN** the call succeeds and that shelf reads `favorite: true` for the reader
 
 #### Scenario: Admin favorites a private shelf
@@ -62,7 +62,7 @@ A favorite on a shelf the reader can no longer view SHALL be kept but SHALL have
 - **THEN** it is not favorited and does not appear on the creator's Library row
 
 ### Requirement: Existing readers keep their own shelves on upgrade
-Upgrading to this change SHALL favorite, for every existing reader, each shelf they own except their wishlist, including empty shelves. It SHALL NOT favorite any shelf a reader does not own. A reader created after the upgrade SHALL start with no favorites, including their provisioned wishlist.
+Upgrading to this change SHALL favorite, for every existing reader, each shelf they own except their wishlist, including empty shelves. It SHALL NOT favorite any shelf a reader does not own. A reader created after the upgrade SHALL start with no favorites.
 
 #### Scenario: Upgrade with own, empty, wishlist and shared shelves
 - **WHEN** a reader owning a non-empty shelf, an empty shelf and a wishlist, who can also see another reader's public shelf, upgrades
