@@ -176,6 +176,21 @@ class NotFoundPageTests(Scratch):
         self.assertIn("Loading…", specs_branch)
         self.assertIn("<h1>Nothing here</h1>", text.split("<script type=\"module\">")[0])
 
+    def test_404_page_has_a_skip_link_that_survives_the_base(self):
+        text = self.build_with_404()
+        self.assertIn('<a class="skip" href="#content">Skip to content</a>', text)
+        self.assertIn('document.querySelector(".skip").href = location.pathname + location.search + "#content"', text)
+
+    def test_404_page_drops_the_specs_chrome_off_a_specs_path(self):
+        text = self.build_with_404()
+        other_branch = text.split("} else {")[1].split("</script>")[0]
+        for selector in (".menu-btn", ".brand-docs", "#side"):
+            self.assertIn(f'"{selector}"', other_branch)
+
+    def test_404_page_noscript_is_not_specs_specific_on_every_path(self):
+        text = self.build_with_404()
+        self.assertNotIn("Specs need JavaScript", text)
+
     def test_404_page_loads_the_renderer_only_under_specs(self):
         text = self.build_with_404()
         self.assertIn('import("./specs/specs.js").then((m) => m.main())', text)

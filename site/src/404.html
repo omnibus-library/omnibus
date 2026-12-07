@@ -16,12 +16,14 @@
 <link rel="stylesheet" href="specs/specs.css">
 </head>
 <body>
-<!-- No skip link: a #fragment would resolve against the <base> and leave the page. -->
+<a class="skip" href="#content">Skip to content</a>
 <!-- docs:header -->
 <!-- /docs:header -->
-<div class="docs"><nav class="side" id="side" aria-label="Specs"></nav><main class="doc" id="content"><article class="prose"><h1>Nothing here</h1><p>There is no page at this address. <a href="index.html">Go to the Omnibus home page</a>.</p><noscript><p>Specs need JavaScript. <a href="https://github.com/omnibus-library/omnibus/tree/main/openspec">Read them on GitHub</a>.</p></noscript></article></main></div>
+<div class="docs"><nav class="side" id="side" aria-label="Specs"></nav><main class="doc" id="content"><article class="prose"><h1>Nothing here</h1><p>There is no page at this address. <a href="index.html">Go to the Omnibus home page</a>.</p><noscript><p>Looking for a spec? <a href="https://github.com/omnibus-library/omnibus/tree/main/openspec">Read them on GitHub</a>.</p></noscript></article></main></div>
 <script type="module">
 const article = document.querySelector("article.prose");
+// A bare #content would resolve against the <base> and leave the page.
+document.querySelector(".skip").href = location.pathname + location.search + "#content";
 if (document.documentElement.hasAttribute("data-specs")) {
   article.setAttribute("aria-busy", "true");
   article.innerHTML = "<p>Loading…</p>";
@@ -29,7 +31,10 @@ if (document.documentElement.hasAttribute("data-specs")) {
     article.removeAttribute("aria-busy");
     article.innerHTML = '<p>Could not load the specs. <a href="https://github.com/omnibus-library/omnibus/tree/main/openspec">Read them on GitHub</a>.</p>';
   });
-} else document.querySelector(".menu-btn")?.remove();
+} else {
+  for (const selector of [".menu-btn", ".brand-docs", "#side"]) document.querySelector(selector)?.remove();
+  document.querySelector(".docs").style.display = "block";
+}
 </script>
 </body>
 </html>
