@@ -1,11 +1,13 @@
 package com.omnibus.omnibus.feature.stats
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.omnibus.omnibus.data.stats.ReadingActivity
-import com.omnibus.omnibus.data.stats.ReadingActivityResult
 import com.omnibus.omnibus.data.stats.StatsError
+import com.omnibus.omnibus.data.stats.StatsRange
 import com.omnibus.omnibus.data.stats.StatsRepository
+import com.omnibus.omnibus.data.stats.StatsResult
+import com.omnibus.omnibus.data.stats.StatsSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -13,100 +15,213 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
 /**
- * Owns the Stats page. The screen calls [load] each time it comes on screen, so the view model loads nothing on its own.
- * While there is no chart, a load shows the saved one before it asks the server. Each load is tagged, so a superseded
- * load never overwrites a newer one.
+ * Owns the Stats page. It holds two scopes apart: the reader's overall stats, which feed the header and general stats,
+ * and the chosen range's, which feed the time range recap. Each fails on its own. Lifetime is the overall summary, so
+ * it needs no load of its own.
+ *
+ * The screen calls [load] each time it comes on screen, so the view model loads nothing on its own. Each load is
+ * tagged, so a superseded load never overwrites a newer one. Nothing is kept once the view model is cleared.
  */
 @HiltViewModel
 class StatsViewModel @Inject constructor(
     private val statsRepository: StatsRepository,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(StatsUIState())
+    private val _uiState = MutableStateFlow(
+        StatsUIState(
+            range = savedStateHandle.get<String>(KEY_RANGE)
+                ?.let { name -> StatsRange.entries.firstOrNull { it.name == name } }
+                ?: StatsRange.Month,
+        ),
+    )
 
     /** The page's state. */
     val uiState: StateFlow<StatsUIState> = _uiState.asStateFlow()
 
-    /** Bumped by every load, so results from an older load are ignored. */
-    private var loadToken = 0
-    private var loadJob: Job? = null
+    /** Bumped by every overall load, so results from an older one are ignored. */
+    private var overallToken = 0
+    private var overallJob: Job? = null
 
-    /** Loads the activity because the page came on screen. A chart already there stays until the new one arrives. */
-    fun load() = load(refreshing = false)
+    /** The same, for each range's loads. */
+    private val rangeTokens = mutableMapOf<StatsRange, Int>()
+    private val rangeJobs = mutableMapOf<StatsRange, Job>()
 
-    /** Reloads the activity for pull to refresh. What is on screen, an error included, stays until the result arrives. */
-    fun refresh() = load(refreshing = true)
+    private var refreshJob: Job? = null
 
-    /** Reloads the activity after a full-screen error. */
-    fun retry() = load(refreshing = false)
+    /** Reloads the page because it came on screen. What is on screen stays until the new stats arrive. */
+    fun load() = loadPage(refreshing = false)
 
-    private fun load(refreshing: Boolean) {
-        val token = ++loadToken
-        loadJob?.cancel()
-        _uiState.update { it.copy(loadFailure = it.loadFailure.takeIf { refreshing }, isRefreshing = refreshing) }
-        loadJob = viewModelScope.launch {
-            if (_uiState.value.activity == null) showSaved(token)
-            val result = statsRepository.refresh()
-            if (token != loadToken) return@launch
-            _uiState.update { it.applied(result).copy(isRefreshing = false) }
+    /** Reloads the page for pull to refresh. What is on screen, an error included, stays until the result arrives. */
+    fun refresh() = loadPage(refreshing = true)
+
+    /** Reloads the whole page after the page error. */
+    fun retry() = loadPage(refreshing = false)
+
+    /** Shows [range] in the recap, loading it. A range already loaded stays on screen while it reloads. */
+    fun selectRange(range: StatsRange) {
+        if (range == _uiState.value.range) return
+        savedStateHandle[KEY_RANGE] = range.name
+        _uiState.update { it.copy(range = range, deviceToday = statsRepository.today()) }
+        loadRange(range, keepFailure = false)
+    }
+
+    /** Reloads the chosen range after the recap's error. */
+    fun retryRange() {
+        loadRange(_uiState.value.range, keepFailure = false)
+    }
+
+    private fun loadPage(refreshing: Boolean) {
+        refreshJob?.cancel()
+        _uiState.update {
+            it.copy(
+                overallFailure = it.overallFailure.takeIf { refreshing },
+                isRefreshing = refreshing,
+                deviceToday = statsRepository.today(),
+            )
+        }
+        val jobs = listOfNotNull(loadOverall(), loadRange(_uiState.value.range, keepFailure = refreshing))
+        if (refreshing) {
+            refreshJob = viewModelScope.launch {
+                jobs.joinAll()
+                _uiState.update { it.copy(isRefreshing = false) }
+            }
         }
     }
 
-    /** Puts the saved chart up, if there is one, so it doesn't wait for the server. */
-    private suspend fun showSaved(token: Int) {
-        val saved = statsRepository.savedActivity() ?: return
-        if (token != loadToken) return
-        _uiState.update { it.copy(activity = saved, loadFailure = null) }
+    private fun loadOverall(): Job {
+        val token = ++overallToken
+        overallJob?.cancel()
+        return viewModelScope.launch {
+            val result = statsRepository.load(StatsRange.Lifetime)
+            if (token != overallToken) return@launch
+            _uiState.update { state ->
+                when (result) {
+                    is StatsResult.Success -> state.copy(overall = result.summary, overallFailure = null)
+                    // A failure only shows when there are no stats. With some on screen, they stay as they were.
+                    else -> if (state.overall == null) state.copy(overallFailure = result.failure()) else state
+                }
+            }
+        }.also { overallJob = it }
     }
 
-    private fun StatsUIState.applied(result: ReadingActivityResult): StatsUIState = when (result) {
-        is ReadingActivityResult.Success -> copy(activity = result.activity, loadFailure = null)
-        ReadingActivityResult.NoServer -> failed(StatsLoadFailure.SessionExpired)
-        is ReadingActivityResult.Failure -> failed(
-            when (result.error) {
-                StatsError.Unreachable -> StatsLoadFailure.Unreachable
-                StatsError.SessionExpired -> StatsLoadFailure.SessionExpired
-                StatsError.UnexpectedResponse, is StatsError.Http -> StatsLoadFailure.WentWrong
-            },
-        )
+    /**
+     * Loads [range] for the recap, or does nothing for Lifetime, which the overall load covers. [keepFailure] leaves an
+     * error on screen until the answer arrives, as a pull to refresh does.
+     */
+    private fun loadRange(range: StatsRange, keepFailure: Boolean): Job? {
+        if (range == StatsRange.Lifetime) return null
+        val token = (rangeTokens[range] ?: 0) + 1
+        rangeTokens[range] = token
+        rangeJobs[range]?.cancel()
+        if (!keepFailure) _uiState.update { it.copy(rangeFailures = it.rangeFailures - range) }
+        return viewModelScope.launch {
+            val result = statsRepository.load(range)
+            if (token != rangeTokens[range]) return@launch
+            _uiState.update { state ->
+                when (result) {
+                    is StatsResult.Success -> state.copy(
+                        rangeSummaries = state.rangeSummaries + (range to result.summary),
+                        rangeFailures = state.rangeFailures - range,
+                    )
+                    else -> if (range in state.rangeSummaries) {
+                        state
+                    } else {
+                        state.copy(rangeFailures = state.rangeFailures + (range to result.failure()))
+                    }
+                }
+            }
+        }.also { rangeJobs[range] = it }
     }
 
-    /** A failure only shows when there is no chart. With one on screen, it stays as it was. */
-    private fun StatsUIState.failed(failure: StatsLoadFailure): StatsUIState =
-        if (activity == null) copy(loadFailure = failure) else this
+    private fun StatsResult.failure(): StatsLoadFailure = when (this) {
+        is StatsResult.Success -> error("A success is not a failure")
+        StatsResult.NoServer -> StatsLoadFailure.SessionExpired
+        is StatsResult.Failure -> when (error) {
+            StatsError.Unreachable -> StatsLoadFailure.Unreachable
+            StatsError.SessionExpired -> StatsLoadFailure.SessionExpired
+            StatsError.UnexpectedResponse, is StatsError.Http -> StatsLoadFailure.WentWrong
+        }
+    }
+
+    private companion object {
+        const val KEY_RANGE = "stats_range"
+    }
 }
 
 /** What fills the page under the title. */
-enum class StatsScreenState { Loading, Loaded, Unreachable, WentWrong, SessionExpired }
+enum class StatsScreenState { Loading, Loaded, NewReader, Unreachable, WentWrong, SessionExpired }
 
-/** Why a load with no chart on screen failed. */
+/** Why a load with nothing on screen failed. */
 enum class StatsLoadFailure { Unreachable, WentWrong, SessionExpired }
+
+/** What the time range recap shows below its tabs and label. */
+sealed interface RecapState {
+
+    /** The range's data hasn't arrived, so its cards show placeholders. */
+    data object Loading : RecapState
+
+    /** The range's [summary]. */
+    data class Loaded(val summary: StatsSummary) : RecapState
+
+    /** The range failed to load with nothing to show. */
+    data class Failed(val failure: StatsLoadFailure) : RecapState
+}
 
 /**
  * What the Stats page shows.
  *
- * @property activity The activity last loaded or saved, kept through failed reloads, or null while there is neither.
- * @property loadFailure Why there is no activity, when a load failed with none on screen.
+ * @property range The range the recap shows.
+ * @property deviceToday Today on the device's calendar, as days since 1970-01-01, for the range label until the range
+ *   has loaded.
+ * @property overall The reader's overall stats, kept through failed reloads, or null until they first load.
+ * @property overallFailure Why the overall stats failed to load with none on screen.
+ * @property rangeSummaries Each range loaded so far, kept through failed reloads. Lifetime is [overall] instead.
+ * @property rangeFailures Why a range failed to load with nothing to show for it.
  * @property isRefreshing Whether a pull to refresh is in progress.
  */
 data class StatsUIState(
-    val activity: ReadingActivity? = null,
-    val loadFailure: StatsLoadFailure? = null,
+    val range: StatsRange = StatsRange.Month,
+    val deviceToday: Long = 0L,
+    val overall: StatsSummary? = null,
+    val overallFailure: StatsLoadFailure? = null,
+    val rangeSummaries: Map<StatsRange, StatsSummary> = emptyMap(),
+    val rangeFailures: Map<StatsRange, StatsLoadFailure> = emptyMap(),
     val isRefreshing: Boolean = false,
 ) {
 
     /** The state under the title. */
     val screen: StatsScreenState
         get() = when {
-            activity != null -> StatsScreenState.Loaded
-            else -> when (loadFailure) {
+            overall != null -> if (overall.isNewReader()) StatsScreenState.NewReader else StatsScreenState.Loaded
+            else -> when (overallFailure) {
                 null -> StatsScreenState.Loading
                 StatsLoadFailure.Unreachable -> StatsScreenState.Unreachable
                 StatsLoadFailure.WentWrong -> StatsScreenState.WentWrong
                 StatsLoadFailure.SessionExpired -> StatsScreenState.SessionExpired
             }
         }
+
+    /** What the recap shows for [range]. */
+    val recap: RecapState
+        get() {
+            val summary = if (range == StatsRange.Lifetime) overall else rangeSummaries[range]
+            val failure = if (range == StatsRange.Lifetime) overallFailure else rangeFailures[range]
+            return when {
+                summary != null -> RecapState.Loaded(summary)
+                failure != null -> RecapState.Failed(failure)
+                else -> RecapState.Loading
+            }
+        }
+
+    /** The recap's label: the range counted to the server's today, or to the device's until the range has loaded. */
+    val rangeLabel: String
+        get() = rangeLabel(range, (recap as? RecapState.Loaded)?.summary?.asOfDay ?: deviceToday)
 }
+
+/** Whether the reader has never read, listened or finished a book. Only meaningful for the overall summary. */
+private fun StatsSummary.isNewReader(): Boolean = readingSeconds == 0L && listeningSeconds == 0L && booksFinished == 0

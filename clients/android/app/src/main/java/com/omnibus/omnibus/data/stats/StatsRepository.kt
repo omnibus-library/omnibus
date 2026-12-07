@@ -3,24 +3,24 @@ package com.omnibus.omnibus.data.stats
 /** The signed-in reader's stats. Each call answers with a result rather than an exception. */
 interface StatsRepository {
 
-    /** The activity last loaded for the account signed in now, or null when none is saved. Makes no request. */
-    suspend fun savedActivity(): ReadingActivity?
+    /** Loads the reader's stats for [range] from the server. Nothing is kept on the device. */
+    suspend fun load(range: StatsRange): StatsResult
 
-    /** Loads the reader's reading activity from the server, and saves it when that succeeds. */
-    suspend fun refresh(): ReadingActivityResult
+    /** Today on the device's calendar, as days since 1970-01-01. Makes no request. */
+    fun today(): Long
 }
 
-/** The outcome of [StatsRepository.refresh]. */
-sealed interface ReadingActivityResult {
+/** The outcome of [StatsRepository.load]. */
+sealed interface StatsResult {
 
-    /** The reader's [activity]. */
-    data class Success(val activity: ReadingActivity) : ReadingActivityResult
+    /** The reader's stats for the range asked for. */
+    data class Success(val summary: StatsSummary) : StatsResult
 
     /** No server is saved, so no request was made. */
-    data object NoServer : ReadingActivityResult
+    data object NoServer : StatsResult
 
     /** [error] is why the read failed. The UI layer decides what to show for it. */
-    data class Failure(val error: StatsError) : ReadingActivityResult
+    data class Failure(val error: StatsError) : StatsResult
 }
 
 /** Why a stats read failed. */

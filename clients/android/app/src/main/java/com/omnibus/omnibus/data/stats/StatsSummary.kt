@@ -1,0 +1,53 @@
+package com.omnibus.omnibus.data.stats
+
+/** A stretch of time the server sums the reader's stats over, each counted to today. */
+enum class StatsRange {
+    Week,
+    Month,
+    Year,
+
+    /** Everything the reader has tracked. Its summary is the reader's overall stats. */
+    Lifetime,
+}
+
+/**
+ * The reader's stats for one [StatsRange]. Figures that ignore the range on the server, such as [activity], are the
+ * same in every range's summary.
+ *
+ * @property asOfDay The server's today for the reader's time zone, as days since 1970-01-01.
+ * @property activity What the reading activity chart draws. Only the [StatsRange.Lifetime] summary holds the busiest day
+ *   of all.
+ * @property readingSeconds Time read in the range.
+ * @property listeningSeconds Time listened in the range.
+ * @property booksFinished Books finished in the range.
+ * @property pagesRead Estimated pages read in the range, or null when the server has no estimate.
+ * @property pagesDetail How the range's books split by whether their pages can be measured.
+ * @property averageStars The average rating given to books finished in the range, or null when none was rated.
+ * @property previous The same elapsed stretch of the range before, or null when the server didn't send it.
+ */
+data class StatsSummary(
+    val asOfDay: Long,
+    val activity: ReadingActivity,
+    val readingSeconds: Long,
+    val listeningSeconds: Long,
+    val booksFinished: Int,
+    val pagesRead: Long?,
+    val pagesDetail: PagesDetail,
+    val averageStars: Double?,
+    val previous: PeriodTotals?,
+)
+
+/** How many of a range's books have pages that can be measured, have none, or are audiobooks. */
+data class PagesDetail(
+    val measuredBooks: Int,
+    val unmeasuredBooks: Int,
+    val audioBooks: Int,
+)
+
+/** The totals of the stretch a range is compared with. [averageStars] is null when no book in it was rated. */
+data class PeriodTotals(
+    val booksFinished: Int,
+    val averageStars: Double?,
+    val listeningSeconds: Long,
+    val pagesRead: Long,
+)

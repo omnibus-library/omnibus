@@ -2,7 +2,7 @@
 
 | Version | Status | Last updated |
 |---|---|---|
-| 1.2.0 | Accepted | 2026-11-30 |
+| 2.0.0 | Accepted | 2026-12-03 |
 
 ## Summary
 
@@ -34,7 +34,7 @@ This spec sets where the app keeps data on the device, and how that data belongs
 | Active library | The library the app is showing. There is at most one. |
 | Book | A book in a library, identified by the server's book id. The same id on another server is a different book. |
 | Per-book data | Data about one book in one library: its reading and listening positions, its listening sessions, its playback speed and its dismissed resume offer. |
-| Per-library data | Data that belongs to one library and is meaningless on another server: its books and their per-book data, its saved reading activity, its session and its covers. |
+| Per-library data | Data that belongs to one library and is meaningless on another server: its books and their per-book data, its session and its covers. |
 | Device-wide data | Data shared by every library on the device. |
 | Pending change | A change saved on the device that the server hasn't accepted yet. |
 
@@ -43,16 +43,14 @@ This spec sets where the app keeps data on the device, and how that data belongs
 ## How data relates
 
 ```
-libraries 1 ──┬──< reading_activity        0..n  (one per username)
-              └──< books 1 ──┬── reading_positions        0..1
-                             ├── listening_positions      0..1  (cached and pending)
-                             ├── playback_rates           0..1  (cached and pending)
-                             ├── dismissed_resume_offers  0..1
-                             └──< listening_sessions      0..n
+libraries 1 ──< books 1 ──┬── reading_positions        0..1
+                          ├── listening_positions      0..1  (cached and pending)
+                          ├── playback_rates           0..1  (cached and pending)
+                          ├── dismissed_resume_offers  0..1
+                          └──< listening_sessions      0..n
 ```
 
 - A library has any number of books. A book belongs to exactly one library.
-- A library has at most one saved reading activity for each username. It belongs to that user of the library, not to a book.
 - A book has at most one reading position, one listening position, one playback speed and one dismissed resume offer, and any number of listening sessions waiting to be sent.
 
 ## Where data lives
@@ -66,7 +64,6 @@ libraries 1 ──┬──< reading_activity        0..n  (one per username)
 | Listening sessions waiting to be sent | Per book | Database: `listening_sessions` |
 | Playback speed, cached and pending | Per book | Database: `playback_rates` |
 | Dismissed resume offer | Per book | Database: `dismissed_resume_offers` |
-| Reading activity, as last loaded | Per library and username | Database: `reading_activity` |
 | Sessions (auth tokens) | Per library | Encrypted DataStore `auth_token.preferences_pb`, one key per library |
 | Library to open after a switch (pending opening) | Device-wide, temporary | DataStore `pending_opening.preferences_pb` |
 | Offline covers | Per library | Disk cache at `files/covers/<library id>/` |
@@ -93,10 +90,8 @@ libraries 1 ──┬──< reading_activity        0..n  (one per username)
   - a listening position: the position in seconds, the book file id, and the device time it was saved, as one cached and at most one pending value per book;
   - a listening session: the book, its start and end, its progress, its client id, and the device's UTC offset and time zone;
   - a playback speed: one cached and at most one pending value per book;
-  - a dismissed resume offer: the source clock of the dismissed position, per book;
-  - a reading activity: the username it was loaded for, its last day, the busiest day's seconds, and the seconds of each of its active days.
-- A reading activity MUST only be shown while its library is signed in to the username it was loaded for. Why: a library keeps its data after its session ends, and the username it records can change.
-- Saving a reading activity MUST replace only the one saved for the same library and username. Why: activity is a user's own.
+  - a dismissed resume offer: the source clock of the dismissed position, per book.
+- Reading stats MUST NOT be kept on the device. Why: stats are only useful when they are current.
 - A pending listening position or playback speed MUST only be cleared while it still equals the value that was sent, so a newer change made during the send is kept.
 - Listening sessions MUST be sent in the order they were queued.
 - A reading position that failed to send MUST NOT be retried. It stays as the book's local position, as before.
@@ -110,7 +105,7 @@ libraries 1 ──┬──< reading_activity        0..n  (one per username)
 
 ### Removing a library
 
-- Removing a library MUST delete, together, its row, its books, all their per-book data and its reading activity.
+- Removing a library MUST delete, together, its row, its books and all their per-book data.
 - Removing a library MUST also clear its session and delete its cover directory.
 - Adding the same address again MUST start with no data from the removed library.
 
@@ -153,10 +148,9 @@ The data layer follows `docs/engineering/feature-layers.md`.
   - `libraries`: id (a UUID), address (normalized with `ServerAddress.normalize`), name (blank means the host), username (null until known), when added, when last used, and whether it is active.
   - `books`: a local id (auto-generated), `library_id` (foreign key to `libraries.id`) and `book_uuid` (the server's id). `(library_id, book_uuid)` is unique and indexed.
   - `reading_positions`, `listening_positions`, `playback_rates`, `dismissed_resume_offers`: `book_id` (foreign key to `books.id`) as the primary key, plus the fields under "What is stored". `listening_positions` and `playback_rates` keep the cached and pending values as separate columns, each pending group nullable.
-  - `reading_activity`: `library_id` (foreign key to `libraries.id`) and `username` together as the primary key, `as_of_day` (days since 1970-01-01), `busiest_day_seconds`, and `days`, a JSON object from day to seconds. The days are only read and written together.
   - `listening_sessions`: the client id as the primary key, `book_id` (foreign key to `books.id`, indexed), a queue order, plus the fields under "What is stored".
 - **DAOs.** A `BookDao` beside the libraries code finds or creates a book's row for `(library_id, book_uuid)`. One DAO per domain sits beside that domain's code in `data/<domain>/local/`. Every query for per-book data takes the library id and the book uuid, and joins through `books`; a write first finds or creates the book's row, in the same transaction.
-- **Stores.** `ReadingPositionStore`, `AudioPositionStore`, `PlaybackRateCache` and `CrossFormatDismissStore` keep their interfaces. Their implementations move to Room and scope every call to the active library. `ReadingActivityStore` reads the active library, and saves to the library the activity was requested for.
+- **Stores.** `ReadingPositionStore`, `AudioPositionStore`, `PlaybackRateCache` and `CrossFormatDismissStore` keep their interfaces. Their implementations move to Room and scope every call to the active library.
 - **Active library.** Read from the database when it is first needed, never when a class is injected, because first-time setup creates the first library in the running process.
 - **Sessions.** `LibraryTokenStore` keys tokens by library id (`auth_token.<library id>`) in the existing encrypted DataStore file. `AuthTokenStore` and `StoredAuthTokenProvider` mean the active library's token.
 - **Covers.** The Coil disk cache's directory is the active library's cover directory. Keeping every library's covers under `files/covers/` lets one backup rule exclude them all, since backup rules don't take wildcards.
@@ -168,12 +162,16 @@ The data layer follows `docs/engineering/feature-layers.md`.
 | Name | Value | Meaning |
 |---|---|---|
 | Database name | `omnibus.db` | File name of the database. |
-| Schema version | 2 | The current version of the schema. Version 2 added `reading_activity`. |
+| Schema version | 3 | The current version of the schema. Version 2 added `reading_activity`, and version 3 dropped it. |
 | Cover cache size | 256 MB | Largest each library's cover cache grows. |
 
 ---
 
 ## Changelog
+
+**2.0.0** (2026-12-03)
+
+- Removes the saved reading activity and drops the `reading_activity` table (schema version 3). Why: the Stats page no longer shows stats offline, so nothing about a reader's stats is kept on the device.
 
 **1.2.0** (2026-11-30)
 

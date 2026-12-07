@@ -52,86 +52,28 @@ Below the chart, inside the card, the page MUST show a legend: the word "Less", 
 - **THEN** the end of the word "More" is directly below the right edge of the visible area of the chart
 
 ### Requirement: Fitting the window
-When the chart is wider than the card, it MUST scroll sideways inside the card and MUST first appear scrolled to the newest day. The month labels MUST scroll with the squares. The title, card, label and legend MUST NOT scroll sideways. Rotating the device or reloading MUST NOT move a chart the reader has scrolled.
+When the chart is wider than the card, it MUST scroll sideways inside the card and MUST first appear scrolled to the newest day. When the chart is narrower than the card, it MUST sit at the card's leading edge and MUST NOT scroll. The month labels MUST scroll with the squares. The label and legend MUST NOT scroll sideways. Rotating the device or reloading MUST NOT move a chart the reader has scrolled.
 
 #### Scenario: Narrow phone
-- **WHEN** the page opens on a window too narrow for all 26 columns
-- **THEN** the card is as wide as the page allows, and today's column is fully visible
+- **WHEN** the page opens in a window too narrow for all 26 columns
+- **THEN** today's column is fully visible at the card's trailing edge
 - **AND** the reader can scroll back to the oldest column
 
 #### Scenario: Wide window
-- **WHEN** the window is wide enough for all 26 columns
-- **THEN** the whole chart is visible inside a card that is only as wide as the chart and its legend, with its leading edge lined up with the page title
+- **WHEN** the card is wider than all 26 columns
+- **THEN** the whole chart is visible from the card's leading edge
 - **AND** the chart does not scroll sideways
 
 ### Requirement: No activity
-When no day in the chart has any reading or listening, the page MUST still show the chart with every square empty, and MUST show the text "No reading or listening in the last 26 weeks." below it. The text MUST NOT appear otherwise.
+When the chart is shown and no day in it has any reading or listening, the chart MUST show every square empty, and MUST show the text "No reading or listening in the last 26 weeks." below it. The text MUST NOT appear otherwise.
+
+#### Scenario: Only older activity
+- **WHEN** the reader's only reading was 200 days ago
+- **THEN** the card shows an empty grid, the legend and "No reading or listening in the last 26 weeks."
 
 #### Scenario: New reader
 - **WHEN** a reader who has never read or listened opens the Stats tab
-- **THEN** the page shows an empty grid, the legend and "No reading or listening in the last 26 weeks."
-
-### Requirement: Loading
-While the first load is in progress and there is no chart to show, the page MUST show a spinner with the text "Loading" below the title.
-
-#### Scenario: First open
-- **WHEN** the reader opens the Stats tab, nothing has been loaded or saved, and the server hasn't answered yet
-- **THEN** the page shows the title, a spinner and "Loading"
-
-### Requirement: Load failure with nothing to show
-When a load fails and there is no chart to show, the page MUST show an error below the title with a "Try again" button that loads again. The text MUST be:
-
-| Cause | Heading | Message |
-|---|---|---|
-| Server can't be reached | "Can't reach your server" | "Check your connection, then try again." |
-| Session rejected | "Stats aren't loading" | "Your session expired. Sign in again." |
-| Any other failure | "Stats aren't loading" | "Your server couldn't load your stats. Try again in a moment." |
-
-#### Scenario: Offline on first open
-- **WHEN** the device is offline, no activity is saved and the reader opens the Stats tab
-- **THEN** the page shows "Can't reach your server", "Check your connection, then try again." and "Try again"
-
-#### Scenario: Retry succeeds
-- **WHEN** the server is reachable again and the reader taps "Try again"
-- **THEN** the page shows the loading state and then the chart
-
-### Requirement: Reloading
-The page MUST load the activity again each time it comes on screen, including when the reader returns to the app, and when the reader pulls down to refresh. A reload MUST keep the current chart on screen until new data arrives. A reload that fails MUST leave the chart unchanged and show no error.
-
-#### Scenario: Returning to the tab
-- **WHEN** the reader reads a book and then returns to the Stats tab
-- **THEN** the chart reloads without being replaced by the loading state
-
-#### Scenario: Pull to refresh while offline
-- **WHEN** the chart is on screen, the device is offline and the reader pulls to refresh
-- **THEN** the refresh indicator goes away and the chart stays as it was
-
-### Requirement: Saved activity
-The app MUST save on the device the activity it last loaded successfully for each library and username. When the reader opens the page, the chart saved for the library and username in use MUST appear without waiting for the server, and a successful load MUST replace it. A saved chart MUST end on the day it ended when it was loaded, because the app doesn't know what happened after that.
-
-#### Scenario: Offline after an earlier visit
-- **WHEN** the reader has seen the chart before, closes the app, goes offline, and opens the Stats tab
-- **THEN** the saved chart is shown, with no error
-
-#### Scenario: Server answers after the saved chart is shown
-- **WHEN** the saved chart is on screen and the server returns newer activity
-- **THEN** the chart updates to the newer activity
-
-### Requirement: Saved activity belongs to one account
-Saved activity MUST only be shown for the library and username it was loaded for. Loading activity for one library or username MUST NOT replace what is saved for another. Removing a library MUST delete all of its saved activity.
-The reason is that activity is a reader's own, and the same username in two libraries isn't the same account.
-
-#### Scenario: Another library
-- **WHEN** the reader switches to a library whose activity has never been loaded, while offline
-- **THEN** no other library's chart is shown, and the page shows "Can't reach your server"
-
-#### Scenario: Each library keeps its own chart
-- **WHEN** the reader has seen the chart in two libraries, and the activity can't be loaded in either
-- **THEN** each library's Stats page shows the chart saved for that library
-
-#### Scenario: Another account on the same server
-- **WHEN** the reader removes a library, adds the same server with a different account, and the new account's activity can't be loaded
-- **THEN** the first account's chart is not shown
+- **THEN** the chart isn't shown, because the page shows its new-reader state instead
 
 ### Requirement: Screen reader summary
 A screen reader MUST read the chart as a single item, saying "Reading activity, last 26 weeks. N active days.", where N is the number of days in the chart with any reading or listening; with one such day it MUST say "1 active day". It MUST NOT stop on individual squares or on the legend.
@@ -142,8 +84,8 @@ The reason is that 182 separate squares can't be usefully stepped through.
 - **THEN** TalkBack reads "Reading activity, last 26 weeks. 12 active days."
 - **AND** the next swipe moves past the chart and its legend
 
-### Requirement: Card
-The chart, its month labels, its legend and the label "Reading Activity" (shown in capitals) MUST be shown together in one card. The label MUST sit in the card's top left corner, above the chart. The card MUST have its own surface, set apart from the page background, with rounded corners. It MUST be only as wide as its content, and no wider than the page, with its leading edge lined up with the page title's. The card MUST NOT scroll sideways; only the squares and month labels inside it do.
+### Requirement: Card in the grid
+The chart, its month labels, its legend and the label "Reading Activity" (shown in capitals) MUST be shown together in one card, sized as a card in the general stats grid that `stats-page` defines. The label MUST sit in the card's top left corner, above the chart. The card MUST have its own surface with rounded corners, and MUST take its grid column's width and its row's height. Only the squares and month labels scroll sideways, not the card.
 
 #### Scenario: Chart in a card
 - **WHEN** the chart is shown
@@ -155,6 +97,35 @@ The chart, its month labels, its legend and the label "Reading Activity" (shown 
 - **THEN** the squares and month labels move inside the card
 - **AND** the card's edges, the label and the legend stay where they are
 
-#### Scenario: Card hugs its content
-- **WHEN** the window is wider than the chart and its legend
-- **THEN** the card is only as wide as the chart and legend, with page background beside it
+#### Scenario: Card beside another card
+- **WHEN** the window has room for two cards in a row
+- **THEN** the card is as wide as the card beside it, and as tall as the taller of the two
+
+### Requirement: Scroll edge fades
+Each side of the chart that has squares scrolled out of view MUST fade into the card's surface over about 28dp, covering the squares and month labels there. A side with nothing beyond it MUST NOT fade.
+The reason is that a hard cut at the card's edge doesn't show that there is more to scroll to.
+
+#### Scenario: Opened on today
+- **WHEN** the chart first appears in a card too narrow for all 26 columns
+- **THEN** the leading side fades, and the trailing side doesn't
+
+#### Scenario: Scrolled partway
+- **WHEN** the reader has scrolled the chart so that columns are hidden on both sides
+- **THEN** both sides fade
+
+#### Scenario: Chart fits
+- **WHEN** the card is wider than all 26 columns
+- **THEN** neither side fades
+
+### Requirement: Square size
+The squares MUST be at least 11dp wide and tall. When the card is taller than the chart needs at that size, because a taller card shares its row, the squares MUST grow until the label, month labels, chart and legend fill the card's height. The squares MUST stay square, and the gap between them MUST stay 3/11 of a square's width. The label, the month labels and the legend MUST keep their size. There is no largest size.
+
+#### Scenario: Card alone in its row
+- **WHEN** the card fills its own row on a phone
+- **THEN** the squares are 11dp
+
+#### Scenario: Taller card beside it
+- **WHEN** the card shares a row with a card twice its natural height
+- **THEN** the squares are larger, so the chart fills the card's height
+- **AND** the month labels are still shown above the columns, at their usual size
+- **AND** the legend is still shown below the chart

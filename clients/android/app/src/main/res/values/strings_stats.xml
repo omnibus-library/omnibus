@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Stats tab (openspec reading-activity) -->
+<!-- The Stats tab (openspec stats-page and the stats-* and reading-activity specs) -->
 <resources>
     <string name="stats_title">Stats</string>
     <!-- The label in the top left of the reading activity card, shown in capitals. -->
@@ -14,8 +14,6 @@
         <item quantity="one">Reading activity, last 26 weeks. %d active day.</item>
         <item quantity="other">Reading activity, last 26 weeks. %d active days.</item>
     </plurals>
-    <!-- The page's loading label. -->
-    <string name="stats_loading">Loading</string>
     <!-- The state when the server cannot be reached. -->
     <string name="stats_unreachable_title">Can\'t reach your server</string>
     <string name="stats_unreachable_body">Check your connection, then try again.</string>
@@ -24,4 +22,19 @@
     <string name="stats_went_wrong_body">Your server couldn\'t load your stats. Try again in a moment.</string>
     <!-- The error states' button. -->
     <string name="stats_try_again">Try again</string>
+    <!-- The time range recap's tabs, shown in capitals. -->
+    <string name="stats_range_week">Week</string>
+    <string name="stats_range_month">Month</string>
+    <string name="stats_range_year">Year</string>
+    <string name="stats_range_lifetime">Lifetime</string>
+    <!-- The range totals tiles' labels, shown in capitals. -->
+    <string name="stats_total_finished">Finished</string>
+    <string name="stats_total_pages_read">Pages read</string>
+    <string name="stats_total_listening">Listening</string>
+    <string name="stats_total_how_you_rated">How you rated</string>
+    <!-- The page for a reader who has never read, listened or finished a book. -->
+    <string name="stats_new_reader_title">No reading activity yet</string>
+    <string name="stats_new_reader_body">Open a book or start an audiobook and your stats will begin to fill in.</string>
+    <!-- The line at the bottom of the page. The server caches each reader's stats for 60 seconds. -->
+    <string name="stats_footer">Stats are accurate to the last ~60 seconds.</string>
 </resources>

@@ -9,9 +9,6 @@ import com.omnibus.omnibus.testing.testOmnibusHttpClient
 import com.omnibus.omnibus.testing.unmockAndroidLog
 import com.omnibus.omnibus.testing.unreachableUrl
 import com.omnibus.omnibus.testing.withMockServer
-import com.omnibus.omnibus.testing.withScriptedServer
-import com.omnibus.omnibus.data.stats.local.TestReadingActivityStore
-import com.omnibus.omnibus.data.stats.local.randomActivityAccount
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeTypeOf
@@ -38,14 +35,17 @@ class DefaultStatsRepositoryTest : DescribeSpec({
         baseUrl: HttpUrl? = null,
         timeSource: TestTimeSource = TestTimeSource(randomLong()),
         zone: TimeZone = TimeZone.getTimeZone("UTC"),
-        store: TestReadingActivityStore = TestReadingActivityStore(),
     ) = DefaultStatsRepository(
         ioDispatcher = Dispatchers.Unconfined,
         omnibusHttpClient = testOmnibusHttpClient(baseUrl),
         timeSource = timeSource,
         deviceTimeZone = DeviceTimeZone { zone },
-        store = store,
     )
+
+    /** The summary the server's answer [body] reads as. */
+    suspend fun summaryOf(body: String): StatsSummary = withMockServer(reply(200, body)) { server ->
+        sut(server.url("/")).load(randomStatsRange()).shouldBeTypeOf<StatsResult.Success>().summary
+    }
 
     /** The activity the server's answer [body] reads as. */
     suspend fun activityOf(
@@ -53,7 +53,8 @@ class DefaultStatsRepositoryTest : DescribeSpec({
         timeSource: TestTimeSource = TestTimeSource(randomLong()),
         zone: TimeZone = TimeZone.getTimeZone("UTC"),
     ): ReadingActivity = withMockServer(reply(200, body)) { server ->
-        sut(server.url("/"), timeSource, zone).refresh().shouldBeTypeOf<ReadingActivityResult.Success>().activity
+        sut(server.url("/"), timeSource, zone).load(StatsRange.Lifetime).shouldBeTypeOf<StatsResult.Success>().summary
+            .activity
     }
 
     beforeSpec { mockAndroidLog() }
@@ -62,14 +63,30 @@ class DefaultStatsRepositoryTest : DescribeSpec({
 
     describe("the request") {
 
-        it("asks for the stats of all time") {
+        it("gets the stats") {
             withMockServer(reply(200, body("2026-03-15"))) { server ->
-                sut(server.url("/")).refresh()
+                sut(server.url("/")).load(randomStatsRange())
 
                 val request = server.takeRequest()
                 request.method shouldBe "GET"
                 request.url.encodedPath shouldBe "/api/stats"
-                request.url.queryParameter("range") shouldBe "all_time"
+            }
+        }
+
+        it("asks for the range, whichever it is") {
+            checkAll(
+                Exhaustive.of(
+                    StatsRange.Week to "week",
+                    StatsRange.Month to "month",
+                    StatsRange.Year to "year",
+                    StatsRange.Lifetime to "all_time",
+                ),
+            ) { (range, query) ->
+                withMockServer(reply(200, body("2026-03-15"))) { server ->
+                    sut(server.url("/")).load(range)
+
+                    server.takeRequest().url.queryParameter("range") shouldBe query
+                }
             }
         }
 
@@ -83,7 +100,7 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                 ),
             ) { (zone, now, offset) ->
                 withMockServer(reply(200, body("2026-03-15"))) { server ->
-                    sut(server.url("/"), TestTimeSource(now), TimeZone.getTimeZone(zone)).refresh()
+                    sut(server.url("/"), TestTimeSource(now), TimeZone.getTimeZone(zone)).load(randomStatsRange())
 
                     server.takeRequest().url.queryParameter("utc_offset_minutes") shouldBe offset
                 }
@@ -151,73 +168,89 @@ class DefaultStatsRepositoryTest : DescribeSpec({
         }
     }
 
-    describe("saving what is loaded") {
+    describe("reading the totals") {
 
-        context("when the library has an account") {
+        it("maps each figure the server sends") {
+            val summary = summaryOf(
+                """{"as_of_day":"2026-03-15","heatmap":[],"reading_seconds":4200,"listening_seconds":3600,""" +
+                    """"books_finished":3,"pages_read":1167,"avg_stars":4.25,""" +
+                    """"pages_detail":{"measured_books":2,"unmeasured_books":1,"audio_books":4},""" +
+                    """"previous":{"books_finished":1,"avg_stars":3.5,"listening_seconds":60,"pages_read":900}}""",
+            )
 
-            it("saves the activity as that account's") {
-                val account = randomActivityAccount()
-                val store = TestReadingActivityStore().apply { currentAccount = account }
-                withMockServer(reply(200, body("2026-03-15", "2026-03-15" to 60L))) { server ->
-                    val result = sut(server.url("/"), store = store).refresh()
+            summary.copy(activity = ReadingActivity(0L, 0L, emptyMap())) shouldBe StatsSummary(
+                asOfDay = day("2026-03-15"),
+                activity = ReadingActivity(0L, 0L, emptyMap()),
+                readingSeconds = 4_200L,
+                listeningSeconds = 3_600L,
+                booksFinished = 3,
+                pagesRead = 1_167L,
+                pagesDetail = PagesDetail(measuredBooks = 2, unmeasuredBooks = 1, audioBooks = 4),
+                averageStars = 4.25,
+                previous = PeriodTotals(booksFinished = 1, averageStars = 3.5, listeningSeconds = 60L, pagesRead = 900L),
+            )
+        }
 
-                    val activity = result.shouldBeTypeOf<ReadingActivityResult.Success>().activity
-                    store.saves shouldBe listOf(account to activity)
-                }
-            }
+        context("when the figures are absent") {
 
-            context("when the account changes while the request is on its way") {
+            it("reads none of them as zero, unknown or not sent") {
+                val summary = summaryOf(body("2026-03-15"))
 
-                it("saves the activity as the account that asked for it") {
-                    val asked = randomActivityAccount()
-                    val store = TestReadingActivityStore().apply { currentAccount = asked }
-                    withScriptedServer {
-                        script.answer(reply(200, body("2026-03-15"))) {
-                            store.currentAccount = asked.copy(username = "${asked.username}x")
-                        }
-
-                        sut(url, store = store).refresh()
-
-                        store.saves.map { it.first } shouldBe listOf(asked)
-                    }
-                }
-            }
-
-            context("when the load fails") {
-
-                it("saves nothing, whatever the failure") {
-                    checkAll(Exhaustive.of(reply(401), reply(500), reply(200, "{}"))) { response ->
-                        val store = TestReadingActivityStore().apply { currentAccount = randomActivityAccount() }
-                        withMockServer(response) { server ->
-                            sut(server.url("/"), store = store).refresh()
-
-                            store.saves shouldBe emptyList()
-                        }
-                    }
-                }
+                summary.copy(activity = ReadingActivity(0L, 0L, emptyMap())) shouldBe StatsSummary(
+                    asOfDay = day("2026-03-15"),
+                    activity = ReadingActivity(0L, 0L, emptyMap()),
+                    readingSeconds = 0L,
+                    listeningSeconds = 0L,
+                    booksFinished = 0,
+                    pagesRead = null,
+                    pagesDetail = PagesDetail(0, 0, 0),
+                    averageStars = null,
+                    previous = null,
+                )
             }
         }
 
-        context("when the library has no known account") {
+        context("when the figures are null") {
 
-            it("saves nothing") {
-                val store = TestReadingActivityStore()
-                withMockServer(reply(200, body("2026-03-15"))) { server ->
-                    sut(server.url("/"), store = store).refresh()
+            it("reads them as zero, unknown or not sent") {
+                val summary = summaryOf(
+                    """{"as_of_day":"2026-03-15","heatmap":[],"reading_seconds":null,"listening_seconds":null,""" +
+                        """"books_finished":null,"pages_read":null,"avg_stars":null,"pages_detail":null,""" +
+                        """"previous":null}""",
+                )
 
-                    store.saves shouldBe emptyList()
-                }
+                summary.copy(activity = ReadingActivity(0L, 0L, emptyMap())) shouldBe StatsSummary(
+                    asOfDay = day("2026-03-15"),
+                    activity = ReadingActivity(0L, 0L, emptyMap()),
+                    readingSeconds = 0L,
+                    listeningSeconds = 0L,
+                    booksFinished = 0,
+                    pagesRead = null,
+                    pagesDetail = PagesDetail(0, 0, 0),
+                    averageStars = null,
+                    previous = null,
+                )
+            }
+        }
+
+        context("when the stretch before has no rating") {
+
+            it("reads its average as unknown") {
+                val summary = summaryOf(
+                    """{"heatmap":[],"previous":{"books_finished":0,"avg_stars":null,""" +
+                        """"listening_seconds":0,"pages_read":0}}""",
+                )
+
+                summary.previous shouldBe PeriodTotals(0, null, 0L, 0L)
             }
         }
     }
 
-    describe("the saved activity") {
+    describe("today") {
 
-        it("is what the store holds") {
-            val activity = randomReadingActivity()
-            val store = TestReadingActivityStore().apply { stored = activity }
-
-            sut(store = store).savedActivity() shouldBe activity
+        it("is the day it is in the device's time zone") {
+            sut(timeSource = TestTimeSource(LATE_ON_15_MARCH), zone = TimeZone.getTimeZone("Asia/Tokyo")).today() shouldBe
+                day("2026-03-16")
         }
     }
 
@@ -232,7 +265,7 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                 ),
             ) { (code, error) ->
                 withMockServer(reply(code)) { server ->
-                    sut(server.url("/")).refresh() shouldBe ReadingActivityResult.Failure(error)
+                    sut(server.url("/")).load(randomStatsRange()) shouldBe StatsResult.Failure(error)
                 }
             }
         }
@@ -240,8 +273,8 @@ class DefaultStatsRepositoryTest : DescribeSpec({
         it("reports a body that is not the stats as an unexpected response") {
             checkAll(Exhaustive.of("", "not json", "{}", """{"as_of_day":"2026-03-15","heatmap":7}""")) { body ->
                 withMockServer(reply(200, body)) { server ->
-                    sut(server.url("/")).refresh() shouldBe
-                        ReadingActivityResult.Failure(StatsError.UnexpectedResponse)
+                    sut(server.url("/")).load(randomStatsRange()) shouldBe
+                        StatsResult.Failure(StatsError.UnexpectedResponse)
                 }
             }
         }
@@ -249,14 +282,27 @@ class DefaultStatsRepositoryTest : DescribeSpec({
         context("when the server cannot be reached") {
 
             it("reports Unreachable") {
-                sut(unreachableUrl()).refresh() shouldBe ReadingActivityResult.Failure(StatsError.Unreachable)
+                sut(unreachableUrl()).load(randomStatsRange()) shouldBe StatsResult.Failure(StatsError.Unreachable)
+            }
+
+            context("when an earlier load succeeded") {
+
+                it("reports Unreachable rather than the stats it loaded before") {
+                    val range = randomStatsRange()
+                    val subject = withMockServer(reply(200, body("2026-03-15", "2026-03-15" to 600L))) { server ->
+                        sut(server.url("/")).also { it.load(range).shouldBeTypeOf<StatsResult.Success>() }
+                    }
+
+                    // The server has shut down since.
+                    subject.load(range) shouldBe StatsResult.Failure(StatsError.Unreachable)
+                }
             }
         }
 
         context("when no server is saved") {
 
             it("reports NoServer") {
-                sut(baseUrl = null).refresh() shouldBe ReadingActivityResult.NoServer
+                sut(baseUrl = null).load(randomStatsRange()) shouldBe StatsResult.NoServer
             }
         }
     }

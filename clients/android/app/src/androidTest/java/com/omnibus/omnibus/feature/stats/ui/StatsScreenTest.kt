@@ -1,11 +1,21 @@
 package com.omnibus.omnibus.feature.stats.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -13,39 +23,73 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.omnibus.omnibus.data.stats.PagesDetail
+import com.omnibus.omnibus.data.stats.PeriodTotals
 import com.omnibus.omnibus.data.stats.ReadingActivity
-import com.omnibus.omnibus.data.stats.ReadingActivityResult
 import com.omnibus.omnibus.data.stats.StatsError
+import com.omnibus.omnibus.data.stats.StatsRange
 import com.omnibus.omnibus.data.stats.StatsRepository
+import com.omnibus.omnibus.data.stats.StatsResult
+import com.omnibus.omnibus.data.stats.StatsSummary
 import com.omnibus.omnibus.feature.stats.StatsLoadFailure
 import com.omnibus.omnibus.feature.stats.StatsUIState
 import com.omnibus.omnibus.feature.stats.StatsViewModel
+import com.omnibus.omnibus.feature.stats.rangeTotals
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 private const val EMPTY_LINE = "No reading or listening in the last 26 weeks."
+private const val FOOTER = "Stats are accurate to the last ~60 seconds."
+private const val LAST_DAY = 20_527L // 15 March 2026
 
-private fun activity(secondsByDay: Map<Long, Long> = mapOf(20_000L to 600L)) =
-    ReadingActivity(lastDay = 20_000L, busiestDaySeconds = 600L, secondsByDay = secondsByDay)
+private fun summary(
+    secondsByDay: Map<Long, Long> = mapOf(LAST_DAY to 600L),
+    readingSeconds: Long = 600L,
+) = StatsSummary(
+    asOfDay = LAST_DAY,
+    activity = ReadingActivity(lastDay = LAST_DAY, busiestDaySeconds = 600L, secondsByDay = secondsByDay),
+    readingSeconds = readingSeconds,
+    listeningSeconds = 0L,
+    booksFinished = 4,
+    pagesRead = 880L,
+    pagesDetail = PagesDetail(2, 0, 0),
+    averageStars = null,
+    previous = PeriodTotals(booksFinished = 4, averageStars = null, listeningSeconds = 0L, pagesRead = 1_000L),
+)
 
-/** Answers every call with [result] at once and counts the calls. */
-private class AnsweringStatsRepository(private val result: ReadingActivityResult) : StatsRepository {
-    @Volatile
-    var calls = 0
+private fun loaded(overall: StatsSummary = summary(), month: StatsSummary = summary()) = StatsUIState(
+    deviceToday = LAST_DAY,
+    overall = overall,
+    rangeSummaries = mapOf(StatsRange.Month to month),
+)
 
-    override suspend fun savedActivity(): ReadingActivity? = null
+private val newReader = summary(secondsByDay = emptyMap(), readingSeconds = 0L).copy(booksFinished = 0)
 
-    override suspend fun refresh(): ReadingActivityResult {
-        calls++
-        return result
+/** Answers every call for a range with its result at once, and counts the calls. */
+private class AnsweringStatsRepository(private val result: (StatsRange) -> StatsResult) : StatsRepository {
+    val calls = AtomicInteger()
+
+    override suspend fun load(range: StatsRange): StatsResult {
+        calls.incrementAndGet()
+        return result(range)
     }
+
+    override fun today(): Long = LAST_DAY
 }
+
+/** Every node under this one, at any depth. */
+private fun SemanticsNode.descendants(): List<SemanticsNode> = children.flatMap { listOf(it) + it.descendants() }
 
 private class TestLifecycleOwner : LifecycleOwner {
     override val lifecycle = LifecycleRegistry.createUnsafe(this)
@@ -57,8 +101,24 @@ class StatsScreenTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private fun setContent(uiState: StatsUIState, onRefresh: () -> Unit = {}, onRetry: () -> Unit = {}) {
-        rule.setContent { OmnibusTheme { StatsContent(uiState = uiState, onRefresh = onRefresh, onRetry = onRetry) } }
+    private fun setContent(
+        uiState: StatsUIState,
+        onRefresh: () -> Unit = {},
+        onRetry: () -> Unit = {},
+        onSelectRange: (StatsRange) -> Unit = {},
+        onRetryRange: () -> Unit = {},
+    ) {
+        rule.setContent {
+            OmnibusTheme {
+                StatsContent(
+                    uiState = uiState,
+                    onRefresh = onRefresh,
+                    onRetry = onRetry,
+                    onSelectRange = onSelectRange,
+                    onRetryRange = onRetryRange,
+                )
+            }
+        }
     }
 
     /** The title is merged into one heading with the masthead's wordmark. */
@@ -71,39 +131,68 @@ class StatsScreenTest {
         rule.onNodeWithText("Try again").performScrollTo().assertIsDisplayed()
     }
 
+    private fun tab(label: String) = rule.onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+
     @Test
-    fun saysLoadingUnderTheTitle() {
-        setContent(StatsUIState())
+    fun drawsTheRecapsTabsAndLabelsWhileLoading() {
+        setContent(StatsUIState(deviceToday = LAST_DAY))
 
         assertTitled()
-        rule.onNodeWithText("Loading").performScrollTo().assertIsDisplayed()
+        tab("MONTH").assertIsDisplayed()
+        rule.onNodeWithTag(RangeTotalsTestTags.TILE + "Finished").performScrollTo().assertIsDisplayed()
+        rule.onNode(isHeading() and hasText("READING ACTIVITY")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun showsNoSpinnerWhileLoading() {
+        setContent(StatsUIState(deviceToday = LAST_DAY))
+
+        rule.onAllNodesWithText("Loading").assertCountEquals(0)
+    }
+
+    @Test
+    fun showsNothingUnderConstruction() {
+        val repository = AnsweringStatsRepository { StatsResult.Success(summary()) }
+        val viewModel = StatsViewModel(repository, SavedStateHandle())
+        rule.setContent { OmnibusTheme { StatsScreen(viewModel = viewModel) } }
+        rule.waitUntil { repository.calls.get() == 2 }
+        rule.onNodeWithTag(StatsScreenTestTags.GENERAL_STATS).assertExists()
+
+        rule.onAllNodesWithText("UNDER CONSTRUCTION", substring = true, ignoreCase = true).assertCountEquals(0)
     }
 
     @Test
     fun saysTheServerCannotBeReached() {
-        setContent(StatsUIState(loadFailure = StatsLoadFailure.Unreachable))
+        setContent(StatsUIState(overallFailure = StatsLoadFailure.Unreachable))
 
         assertError("Can't reach your server", "Check your connection, then try again.")
     }
 
     @Test
     fun saysTheStatsAreNotLoading() {
-        setContent(StatsUIState(loadFailure = StatsLoadFailure.WentWrong))
+        setContent(StatsUIState(overallFailure = StatsLoadFailure.WentWrong))
 
         assertError("Stats aren't loading", "Your server couldn't load your stats. Try again in a moment.")
     }
 
     @Test
     fun saysTheSessionExpired() {
-        setContent(StatsUIState(loadFailure = StatsLoadFailure.SessionExpired))
+        setContent(StatsUIState(overallFailure = StatsLoadFailure.SessionExpired))
 
         assertError("Stats aren't loading", "Your session expired. Sign in again.")
     }
 
     @Test
+    fun showsNoRecapWithThePageError() {
+        setContent(StatsUIState(overallFailure = StatsLoadFailure.Unreachable))
+
+        rule.onAllNodesWithText("MONTH").assertCountEquals(0)
+    }
+
+    @Test
     fun tryAgainRetries() {
         var retries = 0
-        setContent(StatsUIState(loadFailure = StatsLoadFailure.Unreachable), onRetry = { retries++ })
+        setContent(StatsUIState(overallFailure = StatsLoadFailure.Unreachable), onRetry = { retries++ })
 
         rule.onNodeWithText("Try again").performScrollTo().performClick()
 
@@ -111,31 +200,225 @@ class StatsScreenTest {
     }
 
     @Test
-    fun labelsTheCardInCapitals() {
-        setContent(StatsUIState(activity = activity()))
+    fun welcomesANewReader() {
+        setContent(loaded(overall = newReader))
 
-        assertTitled()
-        rule.onNode(isHeading() and hasText("READING ACTIVITY")).assertIsDisplayed()
+        rule.onNodeWithText("No reading activity yet").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Open a book or start an audiobook and your stats will begin to fill in.").performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun showsNoSectionsToANewReader() {
+        setContent(loaded(overall = newReader))
+
+        rule.onAllNodesWithText("MONTH").assertCountEquals(0)
+        rule.onAllNodesWithText("READING ACTIVITY").assertCountEquals(0)
+    }
+
+    @Test
+    fun endsWithTheFooter() {
+        setContent(loaded())
+
+        rule.onNodeWithText(FOOTER).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun putsTheSectionsInOrder() {
+        setContent(loaded())
+
+        val recap = rule.boundsOf(RangeRecapTestTags.RECAP)
+        val general = rule.boundsOf(StatsScreenTestTags.GENERAL_STATS)
+        val footer = rule.boundsOf(StatsScreenTestTags.FOOTER)
+        assertTrue("the recap should end above general stats", recap.bottom <= general.top)
+        assertTrue("the footer should start below general stats", general.bottom <= footer.top)
+    }
+
+    @Test
+    fun showsNothingBelowTheFooter() {
+        setContent(loaded())
+
+        val footer = rule.boundsOf(StatsScreenTestTags.FOOTER)
+        val page = rule.onNodeWithTag(StatsScreenTestTags.PAGE_SCROLLER, useUnmergedTree = true).fetchSemanticsNode()
+        val lowest = with(page.layoutInfo.density) { page.descendants().maxOf { (it.positionInRoot.y + it.size.height).toDp() } }
+        assertEquals("nothing on the page should end below the footer", footer.bottom.value, lowest.value, 1f)
+    }
+
+    @Test
+    fun showsNoFooterWithThePageError() {
+        setContent(StatsUIState(overallFailure = StatsLoadFailure.Unreachable))
+
+        rule.onAllNodesWithText(FOOTER).assertCountEquals(0)
+    }
+
+    @Test
+    fun showsNoFooterToANewReader() {
+        setContent(loaded(overall = newReader))
+
+        rule.onAllNodesWithText(FOOTER).assertCountEquals(0)
+    }
+
+    @Test
+    fun marksTheChosenTab() {
+        setContent(loaded())
+
+        tab("MONTH").assertIsSelected()
+    }
+
+    @Test
+    fun namesTheRangeInItsLabel() {
+        setContent(loaded())
+
+        rule.onNodeWithText("March 2026 · month to date").assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingATabPicksItsRange() {
+        val picked = mutableListOf<StatsRange>()
+        setContent(loaded(), onSelectRange = { picked += it })
+
+        tab("YEAR").performClick()
+
+        rule.runOnIdle { assertEquals(listOf(StatsRange.Year), picked) }
+    }
+
+    @Test
+    fun swipingTheRecapPicksNoRange() {
+        val picked = mutableListOf<StatsRange>()
+        setContent(loaded(), onSelectRange = { picked += it })
+
+        rule.onNodeWithTag(RangeRecapTestTags.RECAP).performTouchInput { swipeLeft() }
+        rule.onNodeWithTag(RangeRecapTestTags.RECAP).performTouchInput { swipeRight() }
+
+        rule.runOnIdle { assertEquals(emptyList<StatsRange>(), picked) }
+    }
+
+    @Test
+    fun showsAFailedRangesErrorInTheRecap() {
+        setContent(loaded().copy(range = StatsRange.Year, rangeFailures = mapOf(StatsRange.Year to StatsLoadFailure.Unreachable)))
+
+        assertError("Can't reach your server", "Check your connection, then try again.")
+        tab("YEAR").assertIsSelected()
+        rule.onNode(isHeading() and hasText("READING ACTIVITY")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun tryAgainInTheRecapReloadsTheRange() {
+        var retries = 0
+        var pageRetries = 0
+        setContent(
+            loaded().copy(range = StatsRange.Year, rangeFailures = mapOf(StatsRange.Year to StatsLoadFailure.Unreachable)),
+            onRetry = { pageRetries++ },
+            onRetryRange = { retries++ },
+        )
+
+        rule.onNodeWithText("Try again").performScrollTo().performClick()
+
+        rule.runOnIdle { assertEquals(1 to 0, retries to pageRetries) }
+    }
+
+    @Test
+    fun keepsTheTabsUsableWithARangeError() {
+        val picked = mutableListOf<StatsRange>()
+        setContent(
+            loaded().copy(range = StatsRange.Year, rangeFailures = mapOf(StatsRange.Year to StatsLoadFailure.Unreachable)),
+            onSelectRange = { picked += it },
+        )
+
+        tab("MONTH").performClick()
+
+        rule.runOnIdle { assertEquals(listOf(StatsRange.Month), picked) }
+    }
+
+    @Test
+    fun readsEachTotalsTileAsOneItem() {
+        setContent(loaded())
+
+        rule.onNodeWithTag(RangeTotalsTestTags.TILE + "Finished").performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Finished, 4 books, flat")))
+        rule.onNodeWithTag(RangeTotalsTestTags.TILE + "PagesRead").performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Pages read, 880 pages, −12%")))
+    }
+
+    @Test
+    fun putsTheTotalsTilesInOrder() {
+        setContent(loaded())
+
+        val tops = listOf("Finished", "PagesRead", "Listening", "HowYouRated").map { name ->
+            rule.boundsOf(RangeTotalsTestTags.TILE + name).let { it.top.value * 10_000 + it.left.value }
+        }
+        assertEquals(tops.sorted(), tops)
+    }
+
+    @Test
+    fun hasNoTileLabelAsAnItemOfItsOwn() {
+        setContent(loaded())
+        rule.onNodeWithTag(RangeTotalsTestTags.TILE + "Listening").assertExists()
+
+        rule.onAllNodesWithText("LISTENING").assertCountEquals(0)
+    }
+
+    @Test
+    fun readsTheListeningTileWithItsBadge() {
+        val month = summary().let { it.copy(listeningSeconds = 36_000L, previous = it.previous?.copy(listeningSeconds = 0L)) }
+        setContent(loaded(month = month))
+
+        rule.onNodeWithTag(RangeTotalsTestTags.TILE + "Listening").performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Listening, 10 hours, new")))
+    }
+
+    @Test
+    fun keepsTheTotalsTilesHeightWhenSwitchingToLifetime() {
+        val compared = summary().copy(averageStars = 4.0)
+        var range by mutableStateOf(StatsRange.Month)
+        rule.setContent {
+            OmnibusTheme {
+                ProvideStatsSurface(recapCardSurface()) { RangeTotalsTiles(tiles = rangeTotals(compared, range)) }
+            }
+        }
+        val month = rule.boundsOf(RangeTotalsTestTags.TILE + "Finished").let { it.bottom - it.top }
+
+        range = StatsRange.Lifetime
+        rule.onNodeWithTag(RangeTotalsTestTags.TILE + "Finished")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Finished, 4 books")))
+
+        val lifetime = rule.boundsOf(RangeTotalsTestTags.TILE + "Finished").let { it.bottom - it.top }
+        assertEquals(month.value, lifetime.value, 0.5f)
+    }
+
+    @Test
+    fun theTotalsTilesDoNothingWhenTapped() {
+        setContent(loaded())
+
+        rule.onNodeWithTag(RangeTotalsTestTags.TILE + "Finished")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+    }
+
+    @Test
+    fun labelsTheActivityCardInCapitals() {
+        setContent(loaded())
+
+        rule.onNode(isHeading() and hasText("READING ACTIVITY")).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun saysNothingAboutAnEmptyChartWhenADayIsActive() {
-        setContent(StatsUIState(activity = activity()))
+        setContent(loaded())
 
         rule.onAllNodesWithText(EMPTY_LINE).assertCountEquals(0)
     }
 
     @Test
     fun saysSoWhenNoDayIsActive() {
-        setContent(StatsUIState(activity = activity(secondsByDay = emptyMap())))
+        setContent(loaded(overall = summary(secondsByDay = emptyMap())))
 
         rule.onNodeWithText(EMPTY_LINE).performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun pullingAChartDownRefreshes() {
+    fun pullingTheStatsDownRefreshes() {
         var refreshes = 0
-        setContent(StatsUIState(activity = activity()), onRefresh = { refreshes++ })
+        setContent(loaded(), onRefresh = { refreshes++ })
 
         rule.onNodeWithTag(StatsScreenTestTags.PAGE_SCROLLER).performTouchInput { swipeDown() }
 
@@ -145,7 +428,7 @@ class StatsScreenTest {
     @Test
     fun pullingAnErrorDownRefreshes() {
         var refreshes = 0
-        setContent(StatsUIState(loadFailure = StatsLoadFailure.Unreachable), onRefresh = { refreshes++ })
+        setContent(StatsUIState(overallFailure = StatsLoadFailure.Unreachable), onRefresh = { refreshes++ })
 
         rule.onNodeWithTag(StatsScreenTestTags.PAGE_SCROLLER).performTouchInput { swipeDown() }
 
@@ -154,8 +437,8 @@ class StatsScreenTest {
 
     @Test
     fun loadsEachTimeItResumes() {
-        val repository = AnsweringStatsRepository(ReadingActivityResult.Success(activity()))
-        val viewModel = StatsViewModel(repository)
+        val repository = AnsweringStatsRepository { StatsResult.Success(summary()) }
+        val viewModel = StatsViewModel(repository, SavedStateHandle())
         val owner = TestLifecycleOwner()
         fun moveTo(state: Lifecycle.State) {
             rule.runOnUiThread { owner.lifecycle.currentState = state }
@@ -168,35 +451,63 @@ class StatsScreenTest {
             }
         }
         rule.waitForIdle()
-        assertEquals(1, repository.calls)
+        // The overall stats and the month.
+        assertEquals(2, repository.calls.get())
 
         moveTo(Lifecycle.State.STARTED)
         moveTo(Lifecycle.State.RESUMED)
 
-        assertEquals(2, repository.calls)
+        assertEquals(4, repository.calls.get())
     }
 
     @Test
     fun theScreensTryAgainLoadsAgain() {
-        val repository = AnsweringStatsRepository(ReadingActivityResult.Failure(StatsError.Unreachable))
-        val viewModel = StatsViewModel(repository)
+        val repository = AnsweringStatsRepository { StatsResult.Failure(StatsError.Unreachable) }
+        val viewModel = StatsViewModel(repository, SavedStateHandle())
         rule.setContent { OmnibusTheme { StatsScreen(viewModel = viewModel) } }
-        rule.waitUntil { repository.calls == 1 }
+        rule.waitUntil { repository.calls.get() == 2 }
 
         rule.onNodeWithText("Try again").performScrollTo().performClick()
 
-        rule.waitUntil { repository.calls == 2 }
+        rule.waitUntil { repository.calls.get() == 4 }
+    }
+
+    @Test
+    fun theRecapsTryAgainLoadsTheRangeAgain() {
+        val repository = AnsweringStatsRepository { range ->
+            if (range == StatsRange.Lifetime) StatsResult.Success(summary()) else StatsResult.Failure(StatsError.Unreachable)
+        }
+        val viewModel = StatsViewModel(repository, SavedStateHandle())
+        rule.setContent { OmnibusTheme { StatsScreen(viewModel = viewModel) } }
+        rule.waitUntil { repository.calls.get() == 2 }
+
+        rule.onNodeWithText("Try again").performScrollTo().performClick()
+
+        rule.waitUntil { repository.calls.get() == 3 }
     }
 
     @Test
     fun pullingTheScreenDownLoadsAgain() {
-        val repository = AnsweringStatsRepository(ReadingActivityResult.Success(activity()))
-        val viewModel = StatsViewModel(repository)
+        val repository = AnsweringStatsRepository { StatsResult.Success(summary()) }
+        val viewModel = StatsViewModel(repository, SavedStateHandle())
         rule.setContent { OmnibusTheme { StatsScreen(viewModel = viewModel) } }
-        rule.waitUntil { repository.calls == 1 }
+        rule.waitUntil { repository.calls.get() == 2 }
 
         rule.onNodeWithTag(StatsScreenTestTags.PAGE_SCROLLER).performTouchInput { swipeDown() }
 
-        rule.waitUntil { repository.calls == 2 }
+        rule.waitUntil { repository.calls.get() == 4 }
+    }
+
+    @Test
+    fun keepsTheChosenRangeWhenThePageIsRecreated() {
+        val handle = SavedStateHandle()
+        val repository = AnsweringStatsRepository { StatsResult.Success(summary()) }
+        var viewModel by mutableStateOf(StatsViewModel(repository, handle))
+        rule.setContent { OmnibusTheme { StatsScreen(viewModel = viewModel) } }
+        tab("YEAR").performClick()
+
+        rule.runOnIdle { viewModel = StatsViewModel(repository, handle) }
+
+        tab("YEAR").assertIsSelected()
     }
 }

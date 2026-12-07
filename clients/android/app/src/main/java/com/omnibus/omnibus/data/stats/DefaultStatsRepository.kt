@@ -3,7 +3,7 @@ package com.omnibus.omnibus.data.stats
 import android.util.Log
 import com.omnibus.omnibus.data.audiobook.position.DeviceTimeZone
 import com.omnibus.omnibus.data.network.OmnibusHttpClient
-import com.omnibus.omnibus.data.stats.local.ReadingActivityStore
+import com.omnibus.omnibus.data.stats.remote.PeriodComparisonDto
 import com.omnibus.omnibus.data.stats.remote.StatsJson
 import com.omnibus.omnibus.data.stats.remote.StatsSummaryResponseDto
 import com.omnibus.omnibus.di.IoDispatcher
@@ -23,28 +23,20 @@ class DefaultStatsRepository @Inject constructor(
     private val omnibusHttpClient: OmnibusHttpClient,
     private val timeSource: TimeSource,
     private val deviceTimeZone: DeviceTimeZone,
-    private val store: ReadingActivityStore,
 ) : StatsRepository {
 
-    override suspend fun savedActivity(): ReadingActivity? = withContext(ioDispatcher) { store.read() }
+    override suspend fun load(range: StatsRange): StatsResult = withContext(ioDispatcher) { request(range) }
 
-    override suspend fun refresh(): ReadingActivityResult = withContext(ioDispatcher) {
-        // Taken before the request, so the answer is filed under the account that asked for it, even if that changes.
-        val account = store.account()
-        val result = request()
-        if (account != null && result is ReadingActivityResult.Success) store.save(account, result.activity)
-        result
-    }
+    override fun today(): Long = epochDayAt(timeSource.nowMillis(), deviceTimeZone.current())
 
-    /** One GET of the stats, reduced to the activity or a [StatsError]. */
-    private suspend fun request(): ReadingActivityResult {
-        val builder = omnibusHttpClient.request(STATS_PATH) ?: return ReadingActivityResult.NoServer
+    /** One GET of the stats for [range], reduced to its summary or a [StatsError]. */
+    private suspend fun request(range: StatsRange): StatsResult {
+        val builder = omnibusHttpClient.request(STATS_PATH) ?: return StatsResult.NoServer
         val now = timeSource.nowMillis()
         val zone = deviceTimeZone.current()
-        // The server cuts the activity to the range, so only all time holds the whole chart and the busiest day. Without
-        // the offset it uses the last reading session's, which can put today on the wrong day.
+        // Without the offset the server uses the last reading session's, which can put today on the wrong day.
         val url = builder.build().url.newBuilder()
-            .addQueryParameter("range", RANGE_ALL_TIME)
+            .addQueryParameter("range", range.wireName)
             .addQueryParameter("utc_offset_minutes", (zone.getOffset(now) / MILLIS_PER_MINUTE).toString())
             .build()
         val request = builder.url(url).get().build()
@@ -54,27 +46,56 @@ class DefaultStatsRepository @Inject constructor(
                 when {
                     response.isSuccessful -> {
                         val dto = StatsJson.decodeFromString<StatsSummaryResponseDto>(response.body.string())
-                        ReadingActivityResult.Success(dto.toActivity(today = epochDayAt(now, zone)))
+                        StatsResult.Success(dto.toSummary(today = epochDayAt(now, zone)))
                     }
-                    response.code == HTTP_UNAUTHORIZED -> ReadingActivityResult.Failure(StatsError.SessionExpired)
-                    else -> ReadingActivityResult.Failure(StatsError.Http(response.code))
+                    response.code == HTTP_UNAUTHORIZED -> StatsResult.Failure(StatsError.SessionExpired)
+                    else -> StatsResult.Failure(StatsError.Http(response.code))
                 }
             }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: IOException) {
             Log.w(TAG, "Unable to reach the server for the stats", ex)
-            ReadingActivityResult.Failure(StatsError.Unreachable)
+            StatsResult.Failure(StatsError.Unreachable)
         } catch (ex: Exception) {
             // A body that doesn't decode lands here too.
             Log.w(TAG, "Unexpected stats response", ex)
-            ReadingActivityResult.Failure(StatsError.UnexpectedResponse)
+            StatsResult.Failure(StatsError.UnexpectedResponse)
         }
     }
 
-    /** Cuts the all-time activity down to the chart's days, keeping the busiest day of all. [today] stands in for a missing as-of day. */
-    private fun StatsSummaryResponseDto.toActivity(today: Long): ReadingActivity {
+    /** [today] stands in for a missing as-of day. */
+    private fun StatsSummaryResponseDto.toSummary(today: Long): StatsSummary {
         val lastDay = epochDayOf(asOfDay) ?: today
+        return StatsSummary(
+            asOfDay = lastDay,
+            activity = toActivity(lastDay),
+            readingSeconds = readingSeconds,
+            listeningSeconds = listeningSeconds,
+            booksFinished = booksFinished,
+            pagesRead = pagesRead,
+            pagesDetail = PagesDetail(
+                measuredBooks = pagesDetail.measuredBooks,
+                unmeasuredBooks = pagesDetail.unmeasuredBooks,
+                audioBooks = pagesDetail.audioBooks,
+            ),
+            averageStars = avgStars,
+            previous = previous?.toTotals(),
+        )
+    }
+
+    private fun PeriodComparisonDto.toTotals() = PeriodTotals(
+        booksFinished = booksFinished,
+        averageStars = avgStars,
+        listeningSeconds = listeningSeconds,
+        pagesRead = pagesRead,
+    )
+
+    /**
+     * Cuts the activity down to the chart's days, keeping the busiest day the server sent. The server cuts the heatmap
+     * to the range, so only the all-time answer holds the whole chart and the busiest day of all.
+     */
+    private fun StatsSummaryResponseDto.toActivity(lastDay: Long): ReadingActivity {
         val totals = mutableMapOf<Long, Long>()
         for (entry in heatmap) {
             val day = epochDayOf(entry.day) ?: continue
@@ -90,8 +111,16 @@ class DefaultStatsRepository @Inject constructor(
     private companion object {
         const val TAG = "DefaultStatsRepository"
         const val STATS_PATH = "api/stats"
-        const val RANGE_ALL_TIME = "all_time"
         const val MILLIS_PER_MINUTE = 60_000
         const val HTTP_UNAUTHORIZED = 401
+
+        /** The range's `range` query value. */
+        val StatsRange.wireName: String
+            get() = when (this) {
+                StatsRange.Week -> "week"
+                StatsRange.Month -> "month"
+                StatsRange.Year -> "year"
+                StatsRange.Lifetime -> "all_time"
+            }
     }
 }

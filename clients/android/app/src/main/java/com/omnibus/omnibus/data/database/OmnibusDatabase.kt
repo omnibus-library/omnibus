@@ -16,8 +16,6 @@ import com.omnibus.omnibus.data.libraries.local.LibrariesDao
 import com.omnibus.omnibus.data.libraries.local.LibraryEntity
 import com.omnibus.omnibus.data.progress.local.ReadingPositionDao
 import com.omnibus.omnibus.data.progress.local.ReadingPositionEntity
-import com.omnibus.omnibus.data.stats.local.ReadingActivityDao
-import com.omnibus.omnibus.data.stats.local.ReadingActivityEntity
 
 /**
  * The app's Room database, `omnibus.db`. Every version after the first ships with a migration, listed in
@@ -33,9 +31,8 @@ import com.omnibus.omnibus.data.stats.local.ReadingActivityEntity
         ListeningSessionEntity::class,
         PlaybackRateEntity::class,
         DismissedResumeOfferEntity::class,
-        ReadingActivityEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class OmnibusDatabase : RoomDatabase() {
@@ -52,12 +49,10 @@ abstract class OmnibusDatabase : RoomDatabase() {
 
     abstract fun dismissedResumeOfferDao(): DismissedResumeOfferDao
 
-    abstract fun readingActivityDao(): ReadingActivityDao
-
     companion object {
         const val NAME = "omnibus.db"
 
         /** Every migration, oldest first. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
     }
 }

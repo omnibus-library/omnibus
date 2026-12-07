@@ -2,6 +2,7 @@ package com.omnibus.omnibus.feature.stats.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -29,6 +30,9 @@ private const val NARROW = 0.25f
 
 private const val HOST = "card-host"
 
+/** More than the month labels above the squares and the gap under them take at any font scale a test runs at. */
+private const val MONTH_LABELS_AT_MOST = 40f
+
 private val grid = activityGrid(
     ReadingActivity(lastDay = LAST_DAY, busiestDaySeconds = 600L, secondsByDay = mapOf(LAST_DAY to 600L)),
 )
@@ -46,13 +50,22 @@ class ActivityCardTest {
 
     private val width: (DpRect) -> Float = { it.right.value - it.left.value }
 
-    /** The card in a host that takes [fraction] of the window, and with a [scale] of the device's density. */
-    private fun setCard(fraction: Float = 1f, scale: Float = 1f) {
+    private val height: (DpRect) -> Float = { it.bottom.value - it.top.value }
+
+    /**
+     * The card filling a host that takes [fraction] of the window, with a [scale] of the device's density, and sized
+     * down by [height] as a grid row would.
+     */
+    private fun setCard(fraction: Float = 1f, scale: Float = 1f, height: Modifier = Modifier) {
         rule.setContent {
             val device = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(device.density * scale, device.fontScale)) {
                 OmnibusTheme {
-                    Box(Modifier.fillMaxWidth(fraction).testTag(HOST)) { ActivityCard(grid) }
+                    ProvideStatsSurface(pageCardSurface()) {
+                        Box(Modifier.fillMaxWidth(fraction).testTag(HOST)) {
+                            ActivityCard(grid, Modifier.fillMaxWidth().then(height))
+                        }
+                    }
                 }
             }
         }
@@ -116,12 +129,20 @@ class ActivityCardTest {
     }
 
     @Test
-    fun isOnlyAsWideAsItsContentWhenTheChartFits() {
+    fun fillsItsCellWhenTheChartFits() {
         setWideCard()
 
-        assertTrue(
-            "the card should leave page background beside it",
-            width(bounds(ActivityChartTestTags.CARD)) < width(bounds(HOST)) / 2,
+        assertEquals(width(bounds(HOST)), width(bounds(ActivityChartTestTags.CARD)), 1f)
+    }
+
+    @Test
+    fun putsAChartThatFitsAtTheLeadingEdge() {
+        setWideCard()
+
+        assertEquals(
+            bounds(ActivityChartTestTags.LABEL).left.value,
+            bounds(ActivityChartTestTags.GRID).left.value,
+            1f,
         )
     }
 
@@ -130,6 +151,25 @@ class ActivityCardTest {
         setCard(fraction = NARROW)
 
         assertEquals(width(bounds(HOST)), width(bounds(ActivityChartTestTags.CARD)), 1f)
+    }
+
+    @Test
+    fun growsTheSquaresToFillATallerRow() {
+        // As tall as the window, which is far taller than the card needs on any device.
+        setCard(height = Modifier.fillMaxHeight())
+
+        val squares = height(bounds(ActivityChartTestTags.GRID)) - MONTH_LABELS_AT_MOST
+        assertTrue("seven 11dp squares and their gaps are 95dp; these are $squares", squares > 95f * 1.5f)
+    }
+
+    @Test
+    fun keepsTheLegendUnderTheChartInATallerRow() {
+        setCard(height = Modifier.fillMaxHeight())
+
+        val chart = bounds(ActivityChartTestTags.GRID)
+        val legend = bounds(ActivityChartTestTags.LEGEND)
+        assertTrue("the legend should be below the chart", legend.top >= chart.bottom)
+        assertInside(legend, bounds(ActivityChartTestTags.CARD))
     }
 
     @Test

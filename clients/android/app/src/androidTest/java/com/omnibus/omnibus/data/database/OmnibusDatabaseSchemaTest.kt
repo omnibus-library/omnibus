@@ -22,9 +22,9 @@ class OmnibusDatabaseSchemaTest {
     }
 
     @Test
-    fun issue379_tc1_matchesTheExportedVersion2Schema() = runBlocking {
-        // The exported version 2 schema, written as Room creates it, then opened by the current code.
-        helper.createDatabase(DATABASE_NAME, 2).close()
+    fun matchesTheExportedVersion3Schema() = runBlocking {
+        // The exported version 3 schema, written as Room creates it, then opened by the current code.
+        helper.createDatabase(DATABASE_NAME, 3).close()
         val database = Room.databaseBuilder(instrumentation.targetContext, OmnibusDatabase::class.java, DATABASE_NAME)
             .build()
 
@@ -43,11 +43,50 @@ class OmnibusDatabaseSchemaTest {
     }
 
     @Test
-    fun migratingFromVersion1MatchesTheExportedVersion2Schema() {
+    fun migratingFromVersion1MatchesTheExportedVersion3Schema() {
         helper.createDatabase(DATABASE_NAME, 1).close()
 
         // Throws when the migrated tables differ from the exported schema.
-        helper.runMigrationsAndValidate(DATABASE_NAME, 2, true, *OmnibusDatabase.MIGRATIONS).close()
+        helper.runMigrationsAndValidate(DATABASE_NAME, 3, true, *OmnibusDatabase.MIGRATIONS).close()
+    }
+
+    @Test
+    fun migratingFromVersion2MatchesTheExportedVersion3Schema() {
+        helper.createDatabase(DATABASE_NAME, 2).close()
+
+        helper.runMigrationsAndValidate(DATABASE_NAME, 3, true, *OmnibusDatabase.MIGRATIONS).close()
+    }
+
+    @Test
+    fun migratingFromVersion2DropsTheSavedReadingActivity() {
+        helper.createDatabase(DATABASE_NAME, 2).use { database ->
+            VERSION_1_ROWS.values.forEach { database.execSQL(it) }
+            database.execSQL(READING_ACTIVITY_ROW)
+        }
+
+        helper.runMigrationsAndValidate(DATABASE_NAME, 3, true, *OmnibusDatabase.MIGRATIONS).use { database ->
+            database.query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'reading_activity'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun migratingFromVersion2KeepsEveryOtherRow() {
+        helper.createDatabase(DATABASE_NAME, 2).use { database ->
+            VERSION_1_ROWS.values.forEach { database.execSQL(it) }
+            database.execSQL(READING_ACTIVITY_ROW)
+        }
+
+        helper.runMigrationsAndValidate(DATABASE_NAME, 3, true, *OmnibusDatabase.MIGRATIONS).use { database ->
+            for (table in VERSION_1_ROWS.keys) {
+                database.query("SELECT COUNT(*) FROM $table").use { cursor ->
+                    cursor.moveToFirst()
+                    assertEquals("rows of $table", 1, cursor.getInt(0))
+                }
+            }
+        }
     }
 
     @Test
@@ -56,7 +95,7 @@ class OmnibusDatabaseSchemaTest {
             VERSION_1_ROWS.values.forEach { database.execSQL(it) }
         }
 
-        helper.runMigrationsAndValidate(DATABASE_NAME, 2, true, *OmnibusDatabase.MIGRATIONS).use { database ->
+        helper.runMigrationsAndValidate(DATABASE_NAME, 3, true, *OmnibusDatabase.MIGRATIONS).use { database ->
             for (table in VERSION_1_ROWS.keys) {
                 database.query("SELECT COUNT(*) FROM $table").use { cursor ->
                     cursor.moveToFirst()
@@ -73,8 +112,8 @@ class OmnibusDatabaseSchemaTest {
             .addMigrations(*OmnibusDatabase.MIGRATIONS)
             .build()
 
-        // Opening runs the migration and checks the result.
-        assertEquals(2, database.openHelper.writableDatabase.version)
+        // Opening runs the migrations and checks the result.
+        assertEquals(3, database.openHelper.writableDatabase.version)
 
         database.close()
     }
@@ -94,6 +133,9 @@ class OmnibusDatabaseSchemaTest {
             "dismissed_resume_offers" to "INSERT INTO dismissed_resume_offers (book_id, source_clock) VALUES (1, 10)",
         )
 
+        const val READING_ACTIVITY_ROW = "INSERT INTO reading_activity " +
+            "(library_id, username, as_of_day, busiest_day_seconds, days) VALUES ('lib', 'reader', 1, 2, '{}')"
+
         const val DATABASE_NAME = "schema-test.db"
 
         val EXPECTED_TABLES = listOf(
@@ -103,7 +145,6 @@ class OmnibusDatabaseSchemaTest {
             "listening_positions",
             "listening_sessions",
             "playback_rates",
-            "reading_activity",
             "reading_positions",
         )
     }

@@ -1,5 +1,8 @@
 package com.omnibus.omnibus.data.stats
 
+import com.omnibus.omnibus.testing.TEST_RANDOM
+import com.omnibus.omnibus.testing.randomBoolean
+import com.omnibus.omnibus.testing.randomDouble
 import com.omnibus.omnibus.testing.randomInt
 import com.omnibus.omnibus.testing.randomLong
 
@@ -13,5 +16,36 @@ fun randomReadingActivity(): ReadingActivity {
         lastDay = lastDay,
         busiestDaySeconds = busiestInChart + randomLong(0L..3_600L),
         secondsByDay = secondsByDay,
+    )
+}
+
+fun randomStatsRange(): StatsRange = StatsRange.entries.random(TEST_RANDOM)
+
+fun randomPagesDetail(): PagesDetail = PagesDetail(
+    measuredBooks = randomInt(0..50),
+    unmeasuredBooks = randomInt(0..50),
+    audioBooks = randomInt(0..50),
+)
+
+fun randomPeriodTotals(): PeriodTotals = PeriodTotals(
+    booksFinished = randomInt(0..100),
+    averageStars = if (randomBoolean()) randomDouble(0.5, 5.0) else null,
+    listeningSeconds = randomLong(0L..1_000_000L),
+    pagesRead = randomLong(0L..100_000L),
+)
+
+/** A summary whose stats are random, and whose reader may or may not have read, listened or finished anything. */
+fun randomStatsSummary(): StatsSummary {
+    val activity = randomReadingActivity()
+    return StatsSummary(
+        asOfDay = activity.lastDay,
+        activity = activity,
+        readingSeconds = randomLong(0L..1_000_000L),
+        listeningSeconds = randomLong(0L..1_000_000L),
+        booksFinished = randomInt(0..100),
+        pagesRead = if (randomBoolean()) randomLong(0L..100_000L) else null,
+        pagesDetail = randomPagesDetail(),
+        averageStars = if (randomBoolean()) randomDouble(0.5, 5.0) else null,
+        previous = if (randomBoolean()) randomPeriodTotals() else null,
     )
 }

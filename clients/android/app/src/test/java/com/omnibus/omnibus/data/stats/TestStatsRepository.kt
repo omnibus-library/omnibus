@@ -4,30 +4,40 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 
 /**
- * In-memory [StatsRepository] for tests. A [refresh] takes its result from [results] *before* it waits on the head of
- * [gates], so a gated call still returns the result it queued. A call with no result never answers.
+ * In-memory [StatsRepository] for tests. A [load] takes its result from the queue for its range in [results] *before*
+ * it waits on the head of that range's [gates], so a gated call still returns the result it queued. A call with no
+ * result never answers.
  */
 class TestStatsRepository : StatsRepository {
 
-    /** The next call's result, in call order. */
-    val results = ArrayDeque<ReadingActivityResult>()
+    /** Each range's next results, in call order. */
+    val results = mutableMapOf<StatsRange, ArrayDeque<StatsResult>>()
 
-    /** When non-empty, the next call waits on the head after taking its result. */
-    val gates = ArrayDeque<CompletableDeferred<Unit>>()
+    /** When a range's queue is non-empty, its next call waits on the head after taking its result. */
+    val gates = mutableMapOf<StatsRange, ArrayDeque<CompletableDeferred<Unit>>>()
 
-    /** What [savedActivity] answers. */
-    var saved: ReadingActivity? = null
+    /** What [today] answers. */
+    var deviceToday: Long = 0L
 
-    override suspend fun savedActivity(): ReadingActivity? = saved
+    /** Every range [load] was called for, in call order. */
+    val loads = mutableListOf<StatsRange>()
 
-    /** How many times [refresh] was called. */
-    var refreshCalls = 0
-        private set
+    /** Queues [result] as the next answer for [range]. */
+    fun answer(range: StatsRange, result: StatsResult) {
+        results.getOrPut(range) { ArrayDeque() } += result
+    }
 
-    override suspend fun refresh(): ReadingActivityResult {
-        refreshCalls++
-        val result = results.removeFirstOrNull() ?: awaitCancellation()
-        gates.removeFirstOrNull()?.await()
+    /** Makes the next call for [range] wait on [gate]. */
+    fun gate(range: StatsRange, gate: CompletableDeferred<Unit>) {
+        gates.getOrPut(range) { ArrayDeque() } += gate
+    }
+
+    override suspend fun load(range: StatsRange): StatsResult {
+        loads += range
+        val result = results[range]?.removeFirstOrNull() ?: awaitCancellation()
+        gates[range]?.removeFirstOrNull()?.await()
         return result
     }
+
+    override fun today(): Long = deviceToday
 }
