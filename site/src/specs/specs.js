@@ -517,7 +517,9 @@ export async function main() {
   }
   document.title = `${result.title} · Omnibus specs`;
   document.getElementById("side").innerHTML = result.nav;
-  document.querySelector("article.prose").innerHTML = result.body;
+  const article = document.querySelector("article.prose");
+  article.innerHTML = result.body;
+  article.removeAttribute("aria-busy");
   document.addEventListener("click", onClick);
   window.addEventListener("hashchange", () => reveal(location.hash));
   reveal(location.hash);

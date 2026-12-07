@@ -169,6 +169,13 @@ class NotFoundPageTests(Scratch):
         self.assertLess(text.index("createElement('base')"), text.index("<link"))
         self.assertLess(text.index("<meta charset"), text.index("createElement('base')"))
 
+    def test_404_page_shows_loading_not_the_not_found_copy_on_a_specs_path(self):
+        text = self.build_with_404()
+        specs_branch = text.split('hasAttribute("data-specs")')[1].split("} else")[0]
+        self.assertIn('setAttribute("aria-busy", "true")', specs_branch)
+        self.assertIn("Loading…", specs_branch)
+        self.assertIn("<h1>Nothing here</h1>", text.split("<script type=\"module\">")[0])
+
     def test_404_page_loads_the_renderer_only_under_specs(self):
         text = self.build_with_404()
         self.assertIn('import("./specs/specs.js").then((m) => m.main())', text)

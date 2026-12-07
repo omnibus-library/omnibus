@@ -21,8 +21,15 @@
 <!-- /docs:header -->
 <div class="docs"><nav class="side" id="side" aria-label="Specs"></nav><main class="doc" id="content"><article class="prose"><h1>Nothing here</h1><p>There is no page at this address. <a href="index.html">Go to the Omnibus home page</a>.</p><noscript><p>Specs need JavaScript. <a href="https://github.com/omnibus-library/omnibus/tree/main/openspec">Read them on GitHub</a>.</p></noscript></article></main></div>
 <script type="module">
-if (document.documentElement.hasAttribute("data-specs")) import("./specs/specs.js").then((m) => m.main());
-else document.querySelector(".menu-btn")?.remove();
+const article = document.querySelector("article.prose");
+if (document.documentElement.hasAttribute("data-specs")) {
+  article.setAttribute("aria-busy", "true");
+  article.innerHTML = "<p>Loading…</p>";
+  import("./specs/specs.js").then((m) => m.main()).catch(() => {
+    article.removeAttribute("aria-busy");
+    article.innerHTML = '<p>Could not load the specs. <a href="https://github.com/omnibus-library/omnibus/tree/main/openspec">Read them on GitHub</a>.</p>';
+  });
+} else document.querySelector(".menu-btn")?.remove();
 </script>
 </body>
 </html>
