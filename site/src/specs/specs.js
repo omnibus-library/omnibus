@@ -425,8 +425,6 @@ async function drawPage(page, target) {
 
 async function drawPreview(page, target) {
   const { pr } = target;
-  let files;
-  let tree;
   try {
     const pull = parsePull(await getJson(page.fetch, `${API}/pulls/${pr}`));
     if (pull.merged) {
@@ -434,13 +432,13 @@ async function drawPreview(page, target) {
       return { kind: "redirect", to: onMain ? pageHref(page.base, target.page) : page.base };
     }
     if (pull.state !== "open") return prNotice(pr, "note", `PR #${pr} was closed without merging.`);
-    files = await pullFiles(page.fetch, pr);
-    tree = overlay(page.tree, files, `${RAW}/${pull.headRepo}/${pull.sha}/`);
+    const files = await pullFiles(page.fetch, pr);
+    const tree = overlay(page.tree, files, `${RAW}/${pull.headRepo}/${pull.sha}/`);
+    const shown = await drawPage({ ...page, base: `${page.base}pr-${pr}/`, tree, preview: { pr, files } }, target.page);
+    return { ...shown, body: banner(pr) + shown.body };
   } catch (error) {
     return loadFailure(pr, error);
   }
-  const shown = await drawPage({ ...page, base: `${page.base}pr-${pr}/`, tree, preview: { pr, files } }, target.page);
-  return { ...shown, body: banner(pr) + shown.body };
 }
 
 async function draw(pathname, { root, fetch }) {

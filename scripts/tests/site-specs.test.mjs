@@ -887,3 +887,19 @@ test("a_delta_heading_without_requirements_is_still_a_structured_file", () => {
     [["ADDED", 0]],
   );
 });
+
+test("raw_fetch_failure_shows_pr_load_failure", async () => {
+  for (const status of [404, 429]) {
+    const options = { files: added(...FAVORITE_SHELVES), manifest: MAIN_WITHOUT_FAVORITES, raw: {} };
+    const fetch = previewFetch(options);
+
+    const view = await render("/omnibus/specs/pr-3163/changes/favorite-shelves/", {
+      root: ROOT,
+      fetch: async (url) => (url.startsWith(RAW) ? response(status, "") : fetch(url)),
+    });
+
+    assert.ok(view.body.includes("Could not load PR #3163."), status);
+    assert.ok(view.body.includes(`href="${PR_URL}"`), status);
+    assert.ok(!view.body.includes("Could not load the specs."), status);
+  }
+});
