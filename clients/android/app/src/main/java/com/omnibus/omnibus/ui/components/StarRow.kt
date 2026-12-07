@@ -1,4 +1,4 @@
-package com.omnibus.omnibus.feature.bookdetail.reviews.stars
+package com.omnibus.omnibus.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -20,8 +20,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.R
-import com.omnibus.omnibus.feature.bookdetail.reviews.halfStarRound
-import com.omnibus.omnibus.feature.bookdetail.reviews.starNumber
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import java.util.Locale
 
@@ -36,7 +34,7 @@ fun StarRow(rating: Float, starSize: Dp, tint: Color, modifier: Modifier = Modif
     val shown = halfStarRound(rating)
     val configuration = LocalConfiguration.current
     val locale = remember(configuration) { configuration.locales[0] ?: Locale.getDefault() }
-    val description = stringResource(R.string.book_detail_reviews_stars_description, starNumber(shown, locale))
+    val description = stringResource(R.string.star_row_description, starNumber(shown, locale))
     val outline = OmnibusTheme.palette.ink0.copy(alpha = 0.55f)
 
     Row(

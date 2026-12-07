@@ -65,8 +65,18 @@ fun randomStatsSummary(): StatsSummary {
         topAuthors = List(randomInt(0..8)) { randomRankedTime() },
         topSubjects = List(randomInt(0..8)) { randomRankedTime() },
         booksPerMonth = randomBooksPerMonth(),
+        finishedBooks = List(randomInt(0..10)) { randomFinishedBook() },
     )
 }
+
+/** A finished book that may or may not have an author, a cover or a rating, which is in half stars from 0.5 to 5. */
+fun randomFinishedBook(): FinishedBook = FinishedBook(
+    bookUuid = randomString(),
+    title = randomString(),
+    author = if (randomBoolean()) randomString() else null,
+    hasCover = randomBoolean(),
+    rating = if (randomBoolean()) randomInt(1..10) / 2.0 else null,
+)
 
 fun randomMonthBooks(): MonthBooks =
     MonthBooks(year = randomInt(2000..2060), month = randomInt(1..12), books = randomInt(0..20))

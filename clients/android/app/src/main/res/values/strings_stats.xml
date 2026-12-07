@@ -70,6 +70,12 @@
     <string name="stats_in_progress_pace">At this pace you finish the year on</string>
     <!-- What a screen reader says double tapping an In progress row does. -->
     <string name="stats_in_progress_open">Open book</string>
+    <!-- The Recently finished card's label, shown in capitals. -->
+    <string name="stats_recently_finished_label">Recently finished</string>
+    <!-- The Recently finished card's text in place of its rows when the reader has never finished a book. -->
+    <string name="stats_recently_finished_empty">Nothing finished yet.</string>
+    <!-- What a screen reader says double tapping a Recently finished row does. -->
+    <string name="stats_recently_finished_open">Open book</string>
     <!-- The page for a reader who has never read, listened or finished a book. -->
     <string name="stats_new_reader_title">No reading activity yet</string>
     <string name="stats_new_reader_body">Open a book or start an audiobook and your stats will begin to fill in.</string>

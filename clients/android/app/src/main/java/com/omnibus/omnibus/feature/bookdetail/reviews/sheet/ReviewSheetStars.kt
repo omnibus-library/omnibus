@@ -71,10 +71,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnibus.omnibus.R
-import com.omnibus.omnibus.feature.bookdetail.reviews.halfStarRound
-import com.omnibus.omnibus.feature.bookdetail.reviews.starNumber
 import com.omnibus.omnibus.feature.bookdetail.reviews.stars.halfStepAt
 import com.omnibus.omnibus.feature.bookdetail.reviews.stars.toggledRating
+import com.omnibus.omnibus.ui.components.halfStarRound
+import com.omnibus.omnibus.ui.components.starNumber
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.displayTextStyle
 import com.omnibus.omnibus.ui.theme.uiTextStyle

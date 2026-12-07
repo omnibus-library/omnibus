@@ -16,6 +16,8 @@ import com.omnibus.omnibus.feature.bookdetail.BookDetailTabController
 import com.omnibus.omnibus.testing.randomBoolean
 import com.omnibus.omnibus.testing.randomInt
 import com.omnibus.omnibus.testing.randomString
+import com.omnibus.omnibus.ui.components.halfStarRound
+import com.omnibus.omnibus.ui.components.starNumber
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Exhaustive

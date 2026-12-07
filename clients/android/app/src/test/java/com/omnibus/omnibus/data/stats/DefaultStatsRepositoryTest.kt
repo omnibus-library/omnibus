@@ -187,7 +187,9 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     """"superlatives":{"longest_book":{"book_uuid":"b1","title":"Dune","value":897}},""" +
                     """"busiest_week_start":"2026-03-09","busiest_week_seconds":19800,""" +
                     """"top_authors":[{"name":"Le Guin","seconds":7200}],"top_tags":[{"name":"Fantasy","seconds":3600}],""" +
-                    """"books_per_month":[{"month":"2026-02","books":2},{"month":"2026-03","books":1}]}""",
+                    """"books_per_month":[{"month":"2026-02","books":2},{"month":"2026-03","books":1}],""" +
+                    """"finished_books":[{"book_uuid":"b2","title":"Dune","author":"Frank Herbert",""" +
+                    """"finished_at":1773500000,"cover_url":"/api/covers/b2","rating":4.5}]}""",
             )
 
             summary.copy(activity = ReadingActivity(0L, 0L, emptyMap())) shouldBe StatsSummary(
@@ -215,6 +217,7 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                 topAuthors = listOf(RankedTime("Le Guin", 7_200L)),
                 topSubjects = listOf(RankedTime("Fantasy", 3_600L)),
                 booksPerMonth = listOf(MonthBooks(2026, 2, 2), MonthBooks(2026, 3, 1)),
+                finishedBooks = listOf(FinishedBook("b2", "Dune", "Frank Herbert", hasCover = true, rating = 4.5)),
             )
         }
 
@@ -248,6 +251,7 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     topAuthors = emptyList(),
                     topSubjects = emptyList(),
                     booksPerMonth = emptyList(),
+                    finishedBooks = emptyList(),
                 )
             }
         }
@@ -261,7 +265,8 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                         """"previous":null,"current_streak_days":null,"longest_streak_days":null,""" +
                         """"books_this_year":null,"genre_share":null,"genre_tagged_books":null,"books_active":null,""" +
                         """"superlatives":null,"busiest_week_start":null,"busiest_week_seconds":null,""" +
-                        """"top_authors":null,"top_tags":null,"books_per_month":null}""",
+                        """"top_authors":null,"top_tags":null,"books_per_month":null,""" +
+                        """"finished_books":null}""",
                 )
 
                 summary.copy(activity = ReadingActivity(0L, 0L, emptyMap())) shouldBe StatsSummary(
@@ -289,6 +294,7 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     topAuthors = emptyList(),
                     topSubjects = emptyList(),
                     booksPerMonth = emptyList(),
+                    finishedBooks = emptyList(),
                 )
             }
         }
@@ -420,6 +426,51 @@ class DefaultStatsRepositoryTest : DescribeSpec({
         it("reads a negative count as none") {
             summaryOf("""{"heatmap":[],"books_per_month":[{"month":"2026-03","books":-2}]}""").booksPerMonth shouldBe
                 listOf(MonthBooks(2026, 3, 0))
+        }
+    }
+
+    describe("reading the finished books") {
+
+        it("keeps each book in the server's order") {
+            val summary = summaryOf(
+                """{"heatmap":[],"finished_books":[""" +
+                    """{"book_uuid":"b1","title":"Morning Star","author":"Pierce Brown","finished_at":1773500000,""" +
+                    """"cover_url":"/api/covers/b1","rating":5},""" +
+                    """{"book_uuid":"b2","title":"Reaper","author":"Leigh Bardugo","finished_at":1773400000,""" +
+                    """"cover_url":"/api/covers/b2","rating":1.5}]}""",
+            )
+
+            summary.finishedBooks shouldBe listOf(
+                FinishedBook("b1", "Morning Star", "Pierce Brown", hasCover = true, rating = 5.0),
+                FinishedBook("b2", "Reaper", "Leigh Bardugo", hasCover = true, rating = 1.5),
+            )
+        }
+
+        context("when a book's optional fields are absent") {
+
+            it("reads them as none") {
+                summaryOf("""{"heatmap":[],"finished_books":[{"book_uuid":"b1","title":"Reaper","finished_at":1}]}""")
+                    .finishedBooks shouldBe listOf(FinishedBook("b1", "Reaper", null, hasCover = false, rating = null))
+            }
+        }
+
+        context("when a book's optional fields are null") {
+
+            it("reads them as none") {
+                summaryOf(
+                    """{"heatmap":[],"finished_books":[{"book_uuid":"b1","title":"Reaper","finished_at":1,""" +
+                        """"author":null,"cover_url":null,"rating":null}]}""",
+                ).finishedBooks shouldBe listOf(FinishedBook("b1", "Reaper", null, hasCover = false, rating = null))
+            }
+        }
+
+        context("when a book's author is blank") {
+
+            it("reads it as none") {
+                summaryOf(
+                    """{"heatmap":[],"finished_books":[{"book_uuid":"b1","title":"Reaper","author":" ","finished_at":1}]}""",
+                ).finishedBooks.single().author shouldBe null
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import android.util.Log
 import com.omnibus.omnibus.data.audiobook.position.DeviceTimeZone
 import com.omnibus.omnibus.data.network.OmnibusHttpClient
 import com.omnibus.omnibus.data.stats.remote.BookSuperlativeDto
+import com.omnibus.omnibus.data.stats.remote.FinishedBookDto
 import com.omnibus.omnibus.data.stats.remote.MonthCountDto
 import com.omnibus.omnibus.data.stats.remote.PeriodComparisonDto
 import com.omnibus.omnibus.data.stats.remote.RankedEntityDto
@@ -101,6 +102,7 @@ class DefaultStatsRepository @Inject constructor(
             topAuthors = topAuthors.map { it.toRankedTime() },
             topSubjects = topTags.map { it.toRankedTime() },
             booksPerMonth = booksPerMonth.mapNotNull { it.toMonthBooks() },
+            finishedBooks = finishedBooks.map { it.toFinishedBook() },
         )
     }
 
@@ -122,6 +124,15 @@ class DefaultStatsRepository @Inject constructor(
         if (monthNumber !in 1..MONTHS_PER_YEAR) return null
         return MonthBooks(year = match.groupValues[1].toInt(), month = monthNumber, books = books.coerceAtLeast(0))
     }
+
+    /** A blank author reads as none. */
+    private fun FinishedBookDto.toFinishedBook() = FinishedBook(
+        bookUuid = bookUuid,
+        title = title,
+        author = author?.takeIf { it.isNotBlank() },
+        hasCover = coverUrl != null,
+        rating = rating,
+    )
 
     private fun RankedEntityDto.toRankedTime() = RankedTime(name = name, seconds = seconds)
 

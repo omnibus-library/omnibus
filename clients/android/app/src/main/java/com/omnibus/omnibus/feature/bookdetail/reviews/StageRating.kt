@@ -44,7 +44,8 @@ import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.feature.bookdetail.BookDetailSection
 import com.omnibus.omnibus.feature.bookdetail.BookDetailSectionContext
 import com.omnibus.omnibus.feature.bookdetail.reviews.mine.rememberReviewSavePulse
-import com.omnibus.omnibus.feature.bookdetail.reviews.stars.StarRow
+import com.omnibus.omnibus.ui.components.StarRow
+import com.omnibus.omnibus.ui.components.starNumber
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.rememberReducedMotion
 import java.util.Locale

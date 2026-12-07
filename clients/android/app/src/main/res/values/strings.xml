@@ -60,6 +60,9 @@
     <!-- Masthead -->
     <string name="masthead_add_books">Add books</string>
 
+    <!-- Star row: what a screen reader says for a row of rating stars. %1$s is a rating, such as 4.5. -->
+    <string name="star_row_description">%1$s out of 5 stars</string>
+
     <!-- Add books -->
     <string name="add_books_title">Add books</string>
     <string name="add_books_done">Done</string>

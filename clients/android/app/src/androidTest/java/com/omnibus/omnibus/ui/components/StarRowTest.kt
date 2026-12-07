@@ -1,4 +1,4 @@
-package com.omnibus.omnibus.feature.bookdetail.reviews
+package com.omnibus.omnibus.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.feature.bookdetail.detailText
-import com.omnibus.omnibus.feature.bookdetail.reviews.stars.StarRow
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,7 +35,7 @@ class StarRowTest {
         }
 
         val row = rule.onNodeWithTag("row", useUnmergedTree = true)
-        row.assertContentDescriptionEquals(detailText(R.string.book_detail_reviews_stars_description, "3.5"))
+        row.assertContentDescriptionEquals(detailText(R.string.star_row_description, "3.5"))
         assertTrue(row.fetchSemanticsNode().children.none { it.config.contains(SemanticsProperties.ContentDescription) })
     }
 }

@@ -37,8 +37,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.R
-import com.omnibus.omnibus.feature.bookdetail.reviews.halfStarRound
-import com.omnibus.omnibus.feature.bookdetail.reviews.starNumber
+import com.omnibus.omnibus.ui.components.halfStarRound
+import com.omnibus.omnibus.ui.components.starNumber
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import java.util.Locale
 
@@ -164,7 +164,7 @@ fun StarRatingInput(
 
 /**
  * The star's outline in a 24-unit square, as the design draws it: five points, in order. This is the same geometry as
- * [com.omnibus.omnibus.feature.bookdetail.reviews.stars.StarRow]'s star, so keep the two in step.
+ * [com.omnibus.omnibus.ui.components.StarRow]'s star, so keep the two in step.
  */
 private val INPUT_STAR_POINTS = floatArrayOf(
     12f, 2.8f, 14.8f, 8.6f, 21.1f, 9.5f, 16.5f, 13.9f, 17.6f, 20.2f,

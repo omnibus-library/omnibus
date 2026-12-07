@@ -3,7 +3,7 @@ package com.omnibus.omnibus.feature.bookdetail.reviews.sheet
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.omnibus.omnibus.R
-import com.omnibus.omnibus.feature.bookdetail.reviews.halfStarRound
+import com.omnibus.omnibus.ui.components.halfStarRound
 
 /** The word the sheet shows under a rating. There is one for each half star from 0.5 to 5, in order. */
 enum class RatingWord { NotForMe, DidntWork, HardGoing, HadItsMoments, MixedFeelings, LikedIt, LikedItALot, ReallyGood, LovedIt, AFavorite }

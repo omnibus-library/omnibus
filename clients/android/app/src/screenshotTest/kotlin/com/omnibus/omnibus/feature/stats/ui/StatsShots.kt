@@ -9,6 +9,7 @@ import com.omnibus.omnibus.data.library.ResolvedPosition
 import com.omnibus.omnibus.data.library.ResumePoint
 import com.omnibus.omnibus.data.stats.BookRecord
 import com.omnibus.omnibus.data.stats.DayRecord
+import com.omnibus.omnibus.data.stats.FinishedBook
 import com.omnibus.omnibus.data.stats.GenreShare
 import com.omnibus.omnibus.data.stats.MonthBooks
 import com.omnibus.omnibus.data.stats.PagesDetail
@@ -100,6 +101,19 @@ internal fun shotOverall(activity: ReadingActivity = shotActivity()) = StatsSumm
         val month = 3 + index // Months since January 2025, from April.
         MonthBooks(year = 2025 + month / 12, month = month % 12 + 1, books = books)
     },
+    finishedBooks = shotFinishedBooks(),
+)
+
+/**
+ * Five finished books, most recently finished first, without cover art: full, half and no stars, a title too long for
+ * a phone's row, and a fifth the card leaves out.
+ */
+internal fun shotFinishedBooks(): List<FinishedBook> = listOf(
+    FinishedBook("b-hunger-games", "The Hunger Games", "Suzanne Collins", hasCover = false, rating = 4.0),
+    FinishedBook("b-morning-star", "Morning Star", "Pierce Brown", hasCover = false, rating = 1.5),
+    FinishedBook("b-reaper", "Reaper", "Leigh Bardugo", hasCover = false, rating = null),
+    FinishedBook("b-monte-cristo", "The Count of Monte Cristo", "Alexandre Dumas", hasCover = false, rating = 5.0),
+    FinishedBook("b-old-man", "The Old Man and the Sea", "Ernest Hemingway", hasCover = false, rating = 3.5),
 )
 
 /** A book of the library, without cover art, so its generated plate shows. */

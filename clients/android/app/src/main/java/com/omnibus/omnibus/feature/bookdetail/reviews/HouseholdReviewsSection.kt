@@ -48,9 +48,10 @@ import com.omnibus.omnibus.R
 import com.omnibus.omnibus.feature.bookdetail.BookDetailSection
 import com.omnibus.omnibus.feature.bookdetail.BookDetailSectionContext
 import com.omnibus.omnibus.feature.bookdetail.format.BookDetailFormat
-import com.omnibus.omnibus.feature.bookdetail.reviews.stars.StarRow
 import com.omnibus.omnibus.ui.components.ReaderAvatar
+import com.omnibus.omnibus.ui.components.StarRow
 import com.omnibus.omnibus.ui.components.TextLinkButton
+import com.omnibus.omnibus.ui.components.starNumber
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.displayTextStyle
 import com.omnibus.omnibus.ui.theme.uiTextStyle

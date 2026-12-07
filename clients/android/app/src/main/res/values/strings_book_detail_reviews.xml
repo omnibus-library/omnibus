@@ -10,8 +10,6 @@
     <string name="book_detail_reviews_stage_failed">Couldn\'t load reviews.</string>
     <!-- %1$s is the state, such as "No reviews yet." -->
     <string name="book_detail_reviews_stage_opens">%1$s Opens Reviews.</string>
-    <!-- %1$s is a rating, such as 4.5. -->
-    <string name="book_detail_reviews_stars_description">%1$s out of 5 stars</string>
     <string name="book_detail_reviews_empty_title">No ratings or reviews yet</string>
     <string name="book_detail_reviews_empty_message">Nobody in your household has rated or reviewed this book.</string>
     <string name="book_detail_reviews_household">Household</string>

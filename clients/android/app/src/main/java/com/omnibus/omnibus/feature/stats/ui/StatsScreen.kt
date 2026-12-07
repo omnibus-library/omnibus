@@ -39,6 +39,7 @@ import com.omnibus.omnibus.feature.stats.StatsScreenState
 import com.omnibus.omnibus.feature.stats.StatsUIState
 import com.omnibus.omnibus.feature.stats.StatsViewModel
 import com.omnibus.omnibus.feature.stats.activityGrid
+import com.omnibus.omnibus.feature.stats.recentlyFinished
 import com.omnibus.omnibus.ui.components.EmptyStateView
 import com.omnibus.omnibus.ui.components.ErrorStateView
 import com.omnibus.omnibus.ui.components.Masthead
@@ -196,7 +197,7 @@ private fun StatsSections(
 
 /**
  * The cards that don't follow the range, in their order. [overall] is null while the stats load. The In progress card
- * is left out when the open books couldn't load.
+ * is left out when the open books couldn't load. Recently finished is all time, so it reads [overall] too.
  */
 @Composable
 private fun GeneralStats(
@@ -207,11 +208,13 @@ private fun GeneralStats(
     modifier: Modifier = Modifier,
 ) {
     val grid = remember(overall) { overall?.let { activityGrid(it.activity) } }
+    val finished = remember(overall) { overall?.let { recentlyFinished(it.finishedBooks) } }
     StatsGrid(minWidth = CARD_MIN_WIDTH, modifier = modifier.testTag(StatsScreenTestTags.GENERAL_STATS)) { item ->
         ActivityCard(grid = grid, modifier = item)
         if (inProgress != InProgressState.Hidden) {
             InProgressCard(state = inProgress, pace = pace, onOpenBook = onOpenBook, modifier = item)
         }
+        RecentlyFinishedCard(rows = finished, onOpenBook = onOpenBook, modifier = item)
     }
 }
 

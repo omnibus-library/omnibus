@@ -46,6 +46,7 @@ enum class StatsRange {
  * @property topSubjects The subjects with the most time in their books in the range, most first.
  * @property booksPerMonth Books finished in each of the last 12 months, oldest first, ending with the current month.
  *   The range never cuts it.
+ * @property finishedBooks Books finished in the range, most recently finished first. The server sends up to 100.
  */
 data class StatsSummary(
     val asOfDay: Long,
@@ -72,6 +73,7 @@ data class StatsSummary(
     val topAuthors: List<RankedTime>,
     val topSubjects: List<RankedTime>,
     val booksPerMonth: List<MonthBooks>,
+    val finishedBooks: List<FinishedBook>,
 )
 
 /** Hours in a day, the entries in [StatsSummary.secondsByHour]. */
@@ -124,6 +126,21 @@ data class DayRecord(val day: Long, val seconds: Long)
 
 /** An author or subject, with the time spent in its books. */
 data class RankedTime(val name: String, val seconds: Long)
+
+/**
+ * A book the reader finished.
+ *
+ * @property author The book's first author, or null when it has none.
+ * @property hasCover Whether the book has cover art.
+ * @property rating The reader's rating, from 0.5 to 5 stars, or null when they haven't rated it.
+ */
+data class FinishedBook(
+    val bookUuid: String,
+    val title: String,
+    val author: String?,
+    val hasCover: Boolean,
+    val rating: Double?,
+)
 
 /** The books finished in one calendar [month] (1 for January) of [year]. */
 data class MonthBooks(val year: Int, val month: Int, val books: Int)

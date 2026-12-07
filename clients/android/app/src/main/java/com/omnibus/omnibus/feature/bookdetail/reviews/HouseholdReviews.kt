@@ -7,12 +7,7 @@ import com.omnibus.omnibus.data.reviews.BookReviews
 import com.omnibus.omnibus.data.reviews.ReviewsState
 import com.omnibus.omnibus.feature.bookdetail.BookDetailTab
 import com.omnibus.omnibus.feature.bookdetail.BookDetailTabController
-import java.math.BigDecimal
-import java.math.RoundingMode
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
-import java.util.Locale
-import kotlin.math.floor
+import com.omnibus.omnibus.ui.components.halfStarRound
 
 /** The household's average rating and how many ratings it is from. */
 internal data class HouseholdAverage(val average: Float, val count: Int)
@@ -27,20 +22,6 @@ internal fun householdAverage(reviews: BookReviews): HouseholdAverage? {
     val ratings = reviews.others.mapNotNull { it.rating } + listOfNotNull(reviews.mine?.rating)
     if (ratings.isEmpty()) return null
     return HouseholdAverage(ratings.sum() / ratings.size, ratings.size)
-}
-
-/** The nearest multiple of half a star, with halves rounding up, clamped to 0..5. NaN is zero. */
-internal fun halfStarRound(value: Float): Float =
-    if (value.isNaN()) 0f else (floor(value * 2f + 0.5f) / 2f).coerceIn(0f, 5f)
-
-/**
- * A number for display: rounded half up to one decimal, with a trailing ".0" dropped and the locale's decimal
- * separator. It rounds the decimal text of the float, so 4.35 reads "4.4" as a reader expects.
- */
-internal fun starNumber(value: Float, locale: Locale): String {
-    if (!value.isFinite()) return "0"
-    val rounded = BigDecimal(value.toString()).setScale(1, RoundingMode.HALF_UP)
-    return DecimalFormat("0.#", DecimalFormatSymbols.getInstance(locale)).format(rounded)
 }
 
 /** How a review's text reads on the list: as text, as an image the app can't show, as a rating alone, or nothing. */

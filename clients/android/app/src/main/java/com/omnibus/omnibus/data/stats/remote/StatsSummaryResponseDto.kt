@@ -43,6 +43,7 @@ internal data class StatsSummaryResponseDto(
     @SerialName("top_authors") val topAuthors: List<RankedEntityDto> = emptyList(),
     @SerialName("top_tags") val topTags: List<RankedEntityDto> = emptyList(),
     @SerialName("books_per_month") val booksPerMonth: List<MonthCountDto> = emptyList(),
+    @SerialName("finished_books") val finishedBooks: List<FinishedBookDto> = emptyList(),
 )
 
 /** The seconds read and listened on one `YYYY-MM-DD` day. The server sends active days only. */
@@ -126,4 +127,14 @@ internal data class RankedEntityDto(
 internal data class MonthCountDto(
     val month: String = "",
     val books: Int = 0,
+)
+
+/** A book finished in the range. `cover_url` is only read for whether it is there. */
+@Serializable
+internal data class FinishedBookDto(
+    @SerialName("book_uuid") val bookUuid: String = "",
+    val title: String = "",
+    val author: String? = null,
+    @SerialName("cover_url") val coverUrl: String? = null,
+    val rating: Double? = null,
 )
