@@ -899,6 +899,7 @@ struct BookDetailView: View {
                 if toPlayer {
                     Image(systemName: "headphones")
                         .font(.system(size: 18, weight: .medium))
+                        .accessibilityHidden(true)
                 } else {
                     Image(systemName: "book")
                         .font(.system(size: 18, weight: .medium))
@@ -910,6 +911,7 @@ struct BookDetailView: View {
                                 CubicKeyframe(1, duration: 0.32)
                             }
                         }
+                        .accessibilityHidden(true)
                 }
                 Text(DetailRead.actionLabel(
                     status: model.readStatus,
@@ -936,15 +938,10 @@ struct BookDetailView: View {
                     listen(book)
                 }
             } label: {
-                if toPlayer {
-                    Image(systemName: "book")
-                        .font(.system(size: 18, weight: .medium))
-                } else {
-                    Image(systemName: "headphones")
-                        .font(.system(size: 18, weight: .medium))
-                        .symbolEffect(.bounce, value: listenPulses)
-                        .symbolEffectsRemoved(reduceMotion)
-                }
+                Image(systemName: toPlayer ? "book" : "headphones")
+                    .font(.system(size: 18, weight: .medium))
+                    .symbolEffect(.bounce, value: listenPulses)
+                    .symbolEffectsRemoved(reduceMotion)
             }
             .buttonStyle(BarRoundStyle(washed: true))
             .disabled(needsConnection)

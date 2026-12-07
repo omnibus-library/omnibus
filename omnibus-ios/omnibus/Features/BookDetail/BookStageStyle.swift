@@ -333,10 +333,10 @@ struct ReadAlongMark: View {
             // The headphones come after the circle, or its erasing takes them too.
             ZStack {
                 Circle()
-                    .frame(width: 13, height: 13)
+                    .frame(width: 16, height: 16)
                     .blendMode(.destinationOut)
                 Image(systemName: "headphones")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
