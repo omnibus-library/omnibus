@@ -110,7 +110,8 @@
 
   var h2s = heads.filter(function (h) { return h.tagName === 'H2'; });
   var layout = document.querySelector('.docs');
-  if (h2s.length >= 2 && layout) {
+  // a tabbed page (a spec change) navigates with its tabs, and its hidden panels' headings are not on this page yet
+  if (h2s.length >= 2 && layout && !article.querySelector('.panel')) {
     var toc = document.createElement('nav');
     toc.className = 'toc';
     toc.setAttribute('aria-label', 'On this page');
