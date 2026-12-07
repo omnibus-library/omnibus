@@ -263,9 +263,10 @@ async function openPrsHtml({ fetch, root, lookupTimeoutMs }) {
     const { items } = await getJson(fetch, `https://api.github.com/search/issues?q=repo%3Aomnibus-library%2Fomnibus+${OPEN_SPEC_PRS}`, init);
     if (!Array.isArray(items) || !items.every((item) => Number.isInteger(item?.number))) throw new Error("unexpected search result");
     const changed = await Promise.all(items.map((item) => getJson(fetch, `${API}/pulls/${item.number}/files?per_page=${FILES_PER_PAGE}`, init)));
-    const cards = items.map(({ number }, i) => {
+    const cards = items.flatMap(({ number }, i) => {
       const found = touched(changed[i].filter((file) => file.status !== "removed").map((file) => file.filename));
       const folders = found.changes.length + found.archive.length ? [...found.changes, ...found.archive] : found.capabilities;
+      if (folders.length === 0) return []; // a labelled PR that no longer changes specs has nothing to list
       return `<a class="card" href="${esc(`${root}specs/pr-${number}/`)}"><strong>#${number}</strong><span>${esc(folders.join(", "))}</span></a>`;
     });
     return cards.length ? `<div class="cards">${cards.join("")}</div>` : "<p>No open PRs change specs.</p>";

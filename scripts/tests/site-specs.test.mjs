@@ -948,3 +948,16 @@ test("image_renders_as_link_not_img", () => {
     assert.ok(html.includes("alt text"), src);
   }
 });
+
+test("open_pr_without_spec_files_is_skipped", async () => {
+  const stale = added("docs/outside.md", "openspec/config.yaml", "openspec/changes/archive/.gitkeep");
+
+  const mixed = await homeOf({ search: searchOf(7, 3163), files: { 7: stale, 3163: added(...FAVORITE_SHELVES) } });
+  const group = mixed.body.split('<h2 id="open-spec-prs">')[1];
+  assert.ok(group.includes("<strong>#3163</strong>"));
+  assert.ok(!group.includes("#7"));
+  assert.ok(!group.includes("<span></span>"));
+
+  const only = await homeOf({ search: searchOf(7), files: { 7: stale } });
+  assert.ok(only.body.split('<h2 id="open-spec-prs">')[1].includes("No open PRs change specs."));
+});
