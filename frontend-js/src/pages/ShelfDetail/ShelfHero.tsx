@@ -226,8 +226,8 @@ function ShelfActions({ shelf, access, full, onAdd, onEdit }: ActionsProps) {
         {/* A favorite is the viewer's own, so it is never locked. */}
         <FavoriteButton
           favorite={shelf.favorite}
-          busy={favorite.isPending}
-          onToggle={() => favorite.mutate(!shelf.favorite)}
+          busy={favorite.busy}
+          onToggle={() => favorite.toggle(!shelf.favorite)}
         />
         <button
           type="button"

@@ -924,7 +924,7 @@ export const ShelvesFailing: Story = {
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const retry = await canvas.findByRole("button", {
-      name: "Your favorite shelves didn’t load. Try again",
+      name: "Favorites didn’t load. Try again",
     });
     await expect(
       canvasElement.querySelectorAll(".lmq-shent-pending"),

@@ -6,7 +6,7 @@ The Library page's shelf row lists every shelf a reader owns plus every public s
 
 ## What Changes
 
-- Each reader can **favorite** any shelf they can see — their own, their wishlist, another reader's public shelf or wishlist, and (for admins) another account's private shelf. The UI shows a star icon labelled "Favorite" / "Favorited"; the code and API call it `favorite`.
+- Each reader can **favorite** any shelf they can see — their own, another reader's public shelf, and (for admins) another account's private shelf. The UI shows a star icon labelled "Favorite" / "Favorited"; the code and API call it `favorite`.
 - Favorites are private to the reader: a shelf's owner never learns who favorited it or how many did.
 - The Library row (web `ShelfGallery`, iOS `ShelvesRail`) becomes a strict filter: "All Books" first, then only the reader's favorites, in today's order. A reader with no favorites sees "All Books" alone, with no hint. **BREAKING** (behavioural): the row no longer shows unfavorited shelves, and the "hide empty shelves" rule is dropped — a favorited empty shelf shows.
 - Favorites are toggled from the "All shelves" page cards (web and iOS), the shelf page header, and the iOS long-press menu (shared by the shelves grid and the Library row) — no row entry carries a visible star. On iOS the toggle is disabled offline.
