@@ -108,6 +108,17 @@ class StampTests(unittest.TestCase):
             site_docs.stamp(self.site)
 
 
+class ChromeDepthTests(unittest.TestCase):
+    def test_chrome_prefixes_every_link_for_a_page_at_the_site_root(self):
+        head = site_docs.render_head("Specs · Omnibus specs", root="", docs="docs/")
+        header = site_docs.render_header(root="", docs="docs/", section=("Specs", "specs/"))
+        for want in ('href="assets/omnibus-stoat.png"', 'href="docs/docs.css"', "<title>Specs · Omnibus specs</title>"):
+            self.assertIn(want, head)
+        for want in ('href="index.html"', 'href="index.html#journey"', '<a class="brand-docs" href="specs/">Specs</a>',
+                     'href="docs/install.html"'):
+            self.assertIn(want, header)
+
+
 class CheckTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

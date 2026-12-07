@@ -4,17 +4,17 @@ Prerequisite: the Proposal 1 comps are signed off on #3172 (with the differences
 
 ## 1. Publish step (scripts, pages.yml)
 
-- [ ] 1.1 Copy fixtures into `scripts/tests/fixtures/openspec/`: the favorite-shelves change from #3163, one omnibus-android delta with a table, MODIFIED and REMOVED requirements, one archived change, one capability, plus a `config.yaml` and a `.gitkeep`. Verify that the files match their sources byte for byte.
-- [ ] 1.2 Add `scripts/site_specs.py build <out>` and `check`: copy `openspec/` into `<out>/specs/openspec/`, write `<out>/specs/manifest.json` (sorted paths, without `config.yaml` and `.gitkeep`), and fail on a capability named `changes` or `pr-*`. Tests in `scripts/tests/site-specs.test.py`: `build_writes_sorted_manifest_without_config_or_gitkeep`, `check_rejects_capability_named_changes`, `check_rejects_capability_starting_with_pr`.
-- [ ] 1.3 Have `build` stamp a shell `index.html` for `specs/`, each capability, each active change and each archived change. Each shell carries the `site_docs.py` chrome, the folder-derived `<title>` and a `<noscript>` link to the source on GitHub. Tests: `build_stamps_shell_per_route_with_folder_title`, `archived_title_drops_date_prefix`, `shell_noscript_links_to_github_source`.
-- [ ] 1.4 Add the `just site-specs-test` (both suites; Node through `scripts/with-dev-env.sh web`) and `just site-preview` (build into a temp dir and serve it) recipes, and add `site-specs-test` to `just test`. Verify that `just site-preview` serves `/specs/` locally.
-- [ ] 1.5 Update `pages.yml`: add `openspec/**` and `scripts/site_specs.py` to its paths, and run `python3 scripts/site_specs.py build "$work"` after the copy. Add a `site-specs` job to `script-tests.yml` running both suites and `site_specs.py check`, path-gated on `openspec/**`, `site/**` and the script. Verify by running the publish steps against a temp dir locally.
-- [ ] 1.6 Describe `/specs` and `site_specs.py` in the `site/` section of `docs/architecture.md` and the `site/` paragraph of `CLAUDE.md`. Verify that `just site-docs-check` still passes.
+- [x] 1.1 Copy fixtures into `scripts/tests/fixtures/openspec/`: the favorite-shelves change from #3163, one omnibus-android delta with a table, MODIFIED and REMOVED requirements, one archived change, one capability, plus a `config.yaml` and a `.gitkeep`. Verify that the files match their sources byte for byte.
+- [x] 1.2 Add `scripts/site_specs.py build <out>` and `check`: copy `openspec/` into `<out>/specs/openspec/`, write `<out>/specs/manifest.json` (sorted paths, without `config.yaml` and `.gitkeep`), and fail on a capability named `changes` or `pr-*`. Tests in `scripts/tests/site-specs.test.py`: `build_writes_sorted_manifest_without_config_or_gitkeep`, `check_rejects_capability_named_changes`, `check_rejects_capability_starting_with_pr`.
+- [x] 1.3 Have `build` stamp a shell `index.html` for `specs/`, each capability, each active change and each archived change. Each shell carries the `site_docs.py` chrome, the folder-derived `<title>` and a `<noscript>` link to the source on GitHub. Tests: `build_stamps_shell_per_route_with_folder_title`, `archived_title_drops_date_prefix`, `shell_noscript_links_to_github_source`.
+- [x] 1.4 Add the `just site-specs-test` (both suites; Node through `scripts/with-dev-env.sh web`) and `just site-preview` (build into a temp dir and serve it) recipes, and add `site-specs-test` to `just test`. Verify that `just site-preview` serves `/specs/` locally.
+- [x] 1.5 Update `pages.yml`: add `openspec/**` and `scripts/site_specs.py` to its paths, and run `python3 scripts/site_specs.py build "$work"` after the copy. Add a `site-specs` job to `script-tests.yml` running both suites and `site_specs.py check`, path-gated on `openspec/**`, `site/**` and the script. Verify by running the publish steps against a temp dir locally.
+- [x] 1.6 Describe `/specs` and `site_specs.py` in the `site/` section of `docs/architecture.md` and the `site/` paragraph of `CLAUDE.md`. Verify that `just site-docs-check` still passes.
 
 ## 2. Parsing (site/src/specs)
 
-- [ ] 2.1 Vendor `marked` as one pinned ES module in `site/src/specs/vendor/`, with its version and licence in the header. Verify that its licence file sits beside it.
-- [ ] 2.2 Add `site/src/specs/parse.js`:
+- [x] 2.1 Vendor `marked` as one pinned ES module in `site/src/specs/vendor/`, with its version and licence in the header. Verify that its licence file sits beside it.
+- [x] 2.2 Add `site/src/specs/parse.js`:
   - split a file into delta sections, requirements, scenarios, WHEN/THEN/AND steps, Reason/Migration and RENAMED pairs
   - fall back to plain markdown when the file has no `### Requirement:` heading
   - escape raw HTML
@@ -32,8 +32,8 @@ Prerequisite: the Proposal 1 comps are signed off on #3172 (with the differences
 
 ## 3. Main pages (site/src/specs)
 
-- [ ] 3.1 Add the renderer `site/src/specs/specs.js`: work out the base path, load the manifest, and route `/specs/`, `/specs/<capability>/`, `/specs/changes/<change>/` and `/specs/changes/archive/<dated-change>/`. Unknown paths get the not-found state. Tests for the route table and the manifest-to-groups derivation in `site-specs.test.mjs`, with `fetch` injected: `routes_capability_change_and_archive_paths`, `unknown_path_is_not_found`, `groups_manifest_into_changes_capabilities_archive`.
-- [ ] 3.2 Draw the home page, capability page and change tabs per the Proposal 1 comps:
+- [x] 3.1 Add the renderer `site/src/specs/specs.js`: work out the base path, load the manifest, and route `/specs/`, `/specs/<capability>/`, `/specs/changes/<change>/` and `/specs/changes/archive/<dated-change>/`. Unknown paths get the not-found state. Tests for the route table and the manifest-to-groups derivation in `site-specs.test.mjs`, with `fetch` injected: `routes_capability_change_and_archive_paths`, `unknown_path_is_not_found`, `groups_manifest_into_changes_capabilities_archive`.
+- [x] 3.2 Draw the home page, capability page and change tabs per the Proposal 1 comps:
   - delta kind labels
   - MODIFIED as new text only
   - Reason/Migration on REMOVED
@@ -44,8 +44,8 @@ Prerequisite: the Proposal 1 comps are signed off on #3172 (with the differences
 
 ## 4. PR previews (site/src/404.html, site/src/specs)
 
-- [ ] 4.1 Add `site/src/404.html`: under `/specs/` it loads the renderer, and elsewhere it shows a plain not-found page linking home. Verify both paths in `just site-preview`, whose server must serve `404.html` for misses the way GitHub Pages does.
-- [ ] 4.2 Add the PR data source:
+- [x] 4.1 Add `site/src/404.html`: under `/specs/` it loads the renderer, and elsewhere it shows a plain not-found page linking home. Verify both paths in `just site-preview`, whose server must serve `404.html` for misses the way GitHub Pages does.
+- [x] 4.2 Add the PR data source:
   - fetch `pulls/{n}` and `pulls/{n}/files`, following pagination
   - overlay the PR's `openspec/` changes on `main`'s manifest
   - read changed files from `raw.githubusercontent.com` at the head SHA
@@ -55,18 +55,18 @@ Prerequisite: the Proposal 1 comps are signed off on #3172 (with the differences
   - `overlay_adds_modifies_removes_and_renames`
   - `untouched_files_read_from_site_copy`
   - `pr_index_lists_touched_changes_and_capabilities`
-- [ ] 4.3 Handle closed PRs and failures: merged redirects to the `main` path, or to `/specs/` when that path is gone; closed-unmerged shows a notice; an API 403 with `x-ratelimit-remaining: 0` shows the reset time; any other failure says the PR could not load. Tests:
+- [x] 4.3 Handle closed PRs and failures: merged redirects to the `main` path, or to `/specs/` when that path is gone; closed-unmerged shows a notice; an API 403 with `x-ratelimit-remaining: 0` shows the reset time; any other failure says the PR could not load. Tests:
   - `merged_pr_redirects_to_main_path`
   - `merged_pr_redirects_home_when_path_gone`
   - `closed_pr_shows_notice_without_content`
   - `rate_limit_shows_reset_time`
   - `unknown_pr_shows_load_failure`
-- [ ] 4.4 Add the open-PRs group to the home page: one search for `label:openspec` plus one files call per result. A failure there shows an error in that group only. Tests: `home_lists_open_spec_prs_with_change_folders`, `open_pr_failure_leaves_other_groups`.
+- [x] 4.4 Add the open-PRs group to the home page: one search for `label:openspec` plus one files call per result. A failure there shows an error in that group only. Tests: `home_lists_open_spec_prs_with_change_folders`, `open_pr_failure_leaves_other_groups`.
 
 ## 5. PR comment (scripts, workflow)
 
-- [ ] 5.1 Add `site_specs.py comment`: from a PR number and its changed paths, write a markdown body linking `/specs/pr-<n>/` and the preview page of each touched change and capability. Write nothing when no path is under `openspec/changes/` or `openspec/specs/`. Tests: `comment_links_each_touched_change_and_capability`, `comment_empty_for_config_only_paths`.
-- [ ] 5.2 Add `.github/workflows/specs-preview.yml`:
+- [x] 5.1 Add `site_specs.py comment`: from a PR number and its changed paths, write a markdown body linking `/specs/pr-<n>/` and the preview page of each touched change and capability. Write nothing when no path is under `openspec/changes/` or `openspec/specs/`. Tests: `comment_links_each_touched_change_and_capability`, `comment_empty_for_config_only_paths`.
+- [x] 5.2 Add `.github/workflows/specs-preview.yml`:
   - `pull_request` (`opened`, `synchronize`, `reopened`) with paths `openspec/changes/**` and `openspec/specs/**`
   - skipped unless `head.repo.full_name == github.repository`
   - `pull-requests: write`
