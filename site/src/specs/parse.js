@@ -1,0 +1,165 @@
+// Turns OpenSpec markdown into structure and safe HTML for the /specs renderer.
+// Pure: no DOM and no network, so `node --test` runs it directly.
+import { Marked, Renderer } from "./vendor/marked.esm.js";
+
+/** @typedef {{ keyword: string, text: string }} Step   keyword as written: WHEN | THEN | AND | GIVEN … */
+/** @typedef {{ name: string, steps: Step[], prose: string }} Scenario */
+/** @typedef {{ name: string, anchor: string, body: string, scenarios: Scenario[], reason: string | null, migration: string | null }} Requirement */
+/** @typedef {{ kind: 'ADDED' | 'MODIFIED' | 'REMOVED' | 'RENAMED' | null, heading: string, intro: string, requirements: Requirement[], renames: { from: string, to: string }[] }} Section */
+/** @typedef {{ purpose: string, sections: Section[] }} Spec */
+
+const SECTION = /^## (.*?)\s*$/;
+const REQUIREMENT = /^### Requirement:[ \t]*(.*?)\s*$/;
+const SCENARIO = /^#### Scenario:[ \t]*(.*?)\s*$/;
+const FENCE = /^\s{0,3}(```|~~~)/;
+const STEP = /^\s*[-*]\s+\*\*([A-Z]+)\*\*:?\s*(.*)$/;
+const REMOVAL_LABEL = /^\*\*(Reason|Migration)(?:\*\*:|:\*\*)[ \t]*/gm;
+const RENAME_FROM = /^\s*[-*]\s+FROM:\s*`?(?:### Requirement:)?\s*(.*?)`?\s*$/;
+const RENAME_TO = /^\s*[-*]\s+TO:\s*`?(?:### Requirement:)?\s*(.*?)`?\s*$/;
+const KINDS = ["ADDED", "MODIFIED", "REMOVED", "RENAMED"];
+const COMMENT = /<!--[\s\S]*?-->/g;
+const SAFE_SCHEMES = new Set(["http:", "https:", "mailto:"]);
+
+/** Escapes text for an HTML text node or a double-quoted attribute. */
+export function escapeHtml(text) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+/** Whether a browser would follow `href` to a web page or mail client; resolving it parses the way a browser does. */
+function isSafeHref(href) {
+  try {
+    return SAFE_SCHEMES.has(new URL(href, "https://specs.invalid/").protocol);
+  } catch {
+    return false;
+  }
+}
+
+const marked = new Marked({
+  renderer: {
+    html({ text, block }) {
+      const shown = escapeHtml(text.replace(COMMENT, ""));
+      if (!block) return shown;
+      return shown.trim() ? `<p>${shown.trim()}</p>\n` : "";
+    },
+    // The default link renderer leaves entities in href unescaped, so `java&#115;cript:` would reach the browser decoded.
+    link({ href, title, tokens }) {
+      const text = this.parser.parseInline(tokens);
+      if (!isSafeHref(href)) return text;
+      return `<a href="${escapeHtml(href)}"${title ? ` title="${escapeHtml(title)}"` : ""}>${text}</a>`;
+    },
+    table(token) {
+      return `<div class="table-wrap">${Renderer.prototype.table.call(this, token)}</div>`;
+    },
+  },
+});
+
+/** Renders markdown to HTML with raw HTML shown as text (comments dropped) and only web and mail links kept. */
+export function markdown(text) {
+  return marked.parse(text, { async: false });
+}
+
+/** A page title from a folder name: no leading date, spaces for hyphens, first letter capitalised. */
+export function titleFromFolder(name) {
+  const words = name.replace(/^\d{4}-\d{2}-\d{2}-/, "").replaceAll("-", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The anchor for a requirement name: lowercase, each run of non-letters and non-digits one hyphen. */
+export function anchor(name) {
+  return name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** Splits `lines` at each line matching `heading` (outside code fences): the lines before the first, then a group per heading. */
+function groups(lines, heading) {
+  const before = [];
+  const items = [];
+  let fenced = false;
+  for (const line of lines) {
+    if (FENCE.test(line)) fenced = !fenced;
+    const match = fenced ? null : heading.exec(line);
+    if (match) items.push({ name: match[1], lines: [] });
+    else (items.at(-1)?.lines ?? before).push(line);
+  }
+  return { before, items };
+}
+
+/** Splits a REMOVED requirement's text into what precedes the Reason and Migration labels and each label's text. */
+function splitRemoval(body) {
+  const fields = { Reason: null, Migration: null };
+  const labels = [...body.matchAll(REMOVAL_LABEL)];
+  labels.forEach((label, i) => {
+    const end = labels[i + 1]?.index ?? body.length;
+    fields[label[1]] = body.slice(label.index + label[0].length, end).trim();
+  });
+  return { body: body.slice(0, labels[0]?.index ?? body.length).trim(), reason: fields.Reason, migration: fields.Migration };
+}
+
+function parseScenario({ name, lines }) {
+  const steps = [];
+  const prose = [];
+  for (const line of lines) {
+    const step = STEP.exec(line);
+    if (step) steps.push({ keyword: step[1], text: step[2] });
+    else if (!line.trim()) {
+      if (prose.length) prose.push(line);
+    } else if (steps.length && !prose.length && /^\s/.test(line)) steps.at(-1).text += `\n${line.trim()}`;
+    else prose.push(line);
+  }
+  return { name, steps, prose: prose.join("\n").trim() };
+}
+
+function parseRequirement(kind, { name, lines }) {
+  const { before, items } = groups(lines, SCENARIO);
+  const text = before.join("\n").trim();
+  const removal = kind === "REMOVED" ? splitRemoval(text) : { body: text, reason: null, migration: null };
+  return { name, anchor: anchor(name), scenarios: items.map(parseScenario), ...removal };
+}
+
+/** The old and new names in a RENAMED section's FROM/TO bullets, and the lines that were not part of a pair. */
+function parseRenames(lines) {
+  const renames = [];
+  const rest = [];
+  let from = null;
+  for (const line of lines) {
+    const start = RENAME_FROM.exec(line);
+    const end = RENAME_TO.exec(line);
+    if (start) from = start[1];
+    else if (end && from !== null) {
+      renames.push({ from, to: end[1] });
+      from = null;
+    } else rest.push(line);
+  }
+  return { renames, rest };
+}
+
+function parseSection({ name, lines }) {
+  const kind = KINDS.find((k) => name === `${k} Requirements`) ?? null;
+  const { before, items } = groups(lines, REQUIREMENT);
+  const { renames, rest } = kind === "RENAMED" ? parseRenames(before) : { renames: [], rest: before };
+  return {
+    kind,
+    heading: name,
+    intro: rest.join("\n").trim(),
+    requirements: items.map((item) => parseRequirement(kind, item)),
+    renames,
+  };
+}
+
+/**
+ * Splits an OpenSpec file into its purpose and delta sections.
+ * Returns null when it has no `### Requirement:` heading, so the caller renders it as plain markdown.
+ * @returns {Spec | null}
+ */
+export function parseSpec(text) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  if (groups(lines, REQUIREMENT).items.length === 0) return null;
+  const { items } = groups(lines, SECTION);
+  const purpose = items.find((item) => item.name === "Purpose");
+  return {
+    purpose: purpose ? purpose.lines.join("\n").trim() : "",
+    sections: items.filter((item) => item.name !== "Purpose").map(parseSection),
+  };
+}
