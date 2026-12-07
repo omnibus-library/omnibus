@@ -1,12 +1,5 @@
 package com.omnibus.omnibus.feature.bookdetail.actionbar
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -14,6 +7,36 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
+
+private const val BOOK_LEFT_PAGE = "M12 6.5C10.4 5.2 8 4.5 4.5 4.5H3v13.5h1.5c3.5 0 5.9.7 7.5 2"
+private const val BOOK_RIGHT_PAGE = "M12 6.5c1.6-1.3 4-2 7.5-2H21v13.5h-1.5c-3.5 0-5.9.7-7.5 2"
+private const val BOOK_SPINE = "M12 6.5v13.5"
+private const val BOOK_STROKE = 1.8f
+private const val BOOK_SCALE = 22f / 24f
+private const val BADGE_SCALE = 12f / 24f
+
+// Copied from res/drawable/ic_category_audiobooks.xml, whose 24 by 24 art spans 3 to 21 on both axes.
+private const val HEADPHONES =
+    "M3,14h3a2,2 0 0,1 2,2v3a2,2 0 0,1 -2,2H5a2,2 0 0,1 -2,-2v-7a9,9 0 0,1 18,0v7a2,2 0 0,1 -2,2h-1" +
+        "a2,2 0 0,1 -2,-2v-3a2,2 0 0,1 2,-2h3"
+
+// The viewport rectangle and a circle of diameter 17 near its bottom-trailing corner, wound the other way so the
+// non-zero clip leaves the circle empty.
+private const val BADGE_CUT_OUT = "M0 0H28V28H0ZM28 19.5a8.5 8.5 0 1 0-17 0a8.5 8.5 0 1 0 17 0Z"
+
+private fun ImageVector.Builder.addStroke(pathData: String, width: Float): ImageVector.Builder = addPath(
+    pathData = addPathNodes(pathData),
+    fill = null,
+    stroke = SolidColor(Color.White),
+    strokeLineWidth = width,
+    strokeLineCap = StrokeCap.Round,
+    strokeLineJoin = StrokeJoin.Round,
+)
+
+private fun ImageVector.Builder.addBook(): ImageVector.Builder = this
+    .addStroke(BOOK_LEFT_PAGE, BOOK_STROKE)
+    .addStroke(BOOK_RIGHT_PAGE, BOOK_STROKE)
+    .addStroke(BOOK_SPINE, BOOK_STROKE)
 
 /** The open book for the reading labels, drawn in code from the design's 24 by 24 path. */
 internal val OpenBookIcon: ImageVector by lazy {
@@ -24,79 +47,27 @@ internal val OpenBookIcon: ImageVector by lazy {
         viewportWidth = 24f,
         viewportHeight = 24f,
     )
-        .addPath(
-            pathData = addPathNodes("M12 6.5C10.4 5.2 8 4.5 4.5 4.5H3v13.5h1.5c3.5 0 5.9.7 7.5 2"),
-            fill = null,
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 1.8f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        )
-        .addPath(
-            pathData = addPathNodes("M12 6.5c1.6-1.3 4-2 7.5-2H21v13.5h-1.5c-3.5 0-5.9.7-7.5 2"),
-            fill = null,
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 1.8f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        )
-        .addPath(
-            pathData = addPathNodes("M12 6.5v13.5"),
-            fill = null,
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 1.8f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        )
+        .addBook()
         .build()
 }
 
-/** The book with sound waves for Immersive read, drawn in code from the design's 24 by 24 path. */
-internal val ImmersiveReadIcon: ImageVector by lazy {
+/** The open book with a headphones badge in a round cut-out at its bottom-trailing corner, for Read along. */
+internal val ReadAlongIcon: ImageVector by lazy {
     ImageVector.Builder(
-        name = "ActionBarImmersiveRead",
-        defaultWidth = 21.dp,
-        defaultHeight = 21.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f,
+        name = "ActionBarReadAlong",
+        defaultWidth = 28.dp,
+        defaultHeight = 28.dp,
+        viewportWidth = 28f,
+        viewportHeight = 28f,
+        autoMirror = true,
     )
-        .addPath(
-            pathData = addPathNodes(
-                "M4 5.2A2 2 0 0 1 6 4h4.2a1.8 1.8 0 0 1 1.8 1.8V18a1.6 1.6 0 0 0-1.6-1.6H6A2 2 0 0 1 4 14.4V5.2z",
-            ),
-            fill = null,
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 1.7f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        )
-        .addPath(
-            pathData = addPathNodes("M15.5 8v8M18.5 6v12M21 9.5v5"),
-            fill = null,
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 1.7f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        )
+        .addGroup(clipPathData = addPathNodes(BADGE_CUT_OUT))
+        .addGroup(scaleX = BOOK_SCALE, scaleY = BOOK_SCALE)
+        .addBook()
+        .clearGroup()
+        .clearGroup()
+        // Centred on the cut-out, with the stroke widened so the scaled headphones weigh as much as the book.
+        .addGroup(scaleX = BADGE_SCALE, scaleY = BADGE_SCALE, translationX = 13.5f, translationY = 13.5f)
+        .addStroke(HEADPHONES, BOOK_STROKE * BOOK_SCALE / BADGE_SCALE)
         .build()
-}
-
-/** The four-bar audio mark for the listening labels: 18 by 16 dp, bars 3 dp wide with 2 dp gaps, bottom-aligned. */
-@Composable
-internal fun AudioBarsMark(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(width = 18.dp, height = 16.dp)) {
-        val barWidth = 3.dp.toPx()
-        val gap = 2.dp.toPx()
-        val radius = CornerRadius(1.5.dp.toPx())
-        val heights = listOf(0.45f, 1f, 0.6f, 0.8f)
-        heights.forEachIndexed { index, fraction ->
-            val barHeight = size.height * fraction
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(index * (barWidth + gap), size.height - barHeight),
-                size = Size(barWidth, barHeight),
-                cornerRadius = radius,
-            )
-        }
-    }
 }

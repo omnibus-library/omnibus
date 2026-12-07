@@ -21,6 +21,7 @@ import com.omnibus.omnibus.feature.bookdetail.detailText
 import com.omnibus.omnibus.feature.bookdetail.testDetailBook
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -36,6 +37,7 @@ private val playerTo = BookDetailDestination.Player(testDetailBook().uuid, 7L)
  */
 private fun ComposeContentTestRule.setBar(
     model: State<ActionBarModel>,
+    reducedMotion: Boolean = true,
     onNavigate: (BookDetailDestination) -> Unit = {},
 ) {
     setContent {
@@ -45,7 +47,7 @@ private fun ComposeContentTestRule.setBar(
                 colors = actionBarColors(testDetailBook()),
                 onNavigate = onNavigate,
                 modifier = Modifier.fillMaxWidth(),
-                reducedMotion = true,
+                reducedMotion = reducedMotion,
             )
         }
     }
@@ -77,6 +79,23 @@ class BookActionBarTest {
         rule.waitForIdle()
 
         assertEquals(listOf(readerTo, playerTo, playerTo, playerTo), calls)
+    }
+
+    @Test
+    fun issue443_listeningGlyphStaysUnflippedWhenTheLabelChangesMidFlip() {
+        rule.mainClock.autoAdvance = false
+        val model = mutableStateOf<ActionBarModel>(primary(ActionLabel.ContinueReading(4)))
+        rule.setBar(model, reducedMotion = false)
+        fun iconScale() = rule.onNodeWithTag(ActionBarTestTags.ICON, useUnmergedTree = true)
+            .fetchSemanticsNode().config[ActionBarIconScaleKey]
+
+        rule.onNodeWithTag(ActionBarTestTags.BUTTON).performClick()
+        rule.mainClock.advanceTimeBy(100L)
+        assertNotEquals(1f, iconScale(), 1e-3f)
+        rule.runOnUiThread { model.value = primary(ActionLabel.ContinueListening, destination = playerTo) }
+        rule.mainClock.advanceTimeByFrame()
+
+        assertEquals(1f, iconScale(), 1e-3f)
     }
 
     // TC-47

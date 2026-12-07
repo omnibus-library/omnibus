@@ -29,7 +29,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
@@ -58,7 +60,6 @@ internal object ActionBarTestTags {
     const val ROUND_READ = "book-action-bar-round-read"
     const val ROUND_LISTEN = "book-action-bar-round-listen"
     const val ROUND_IMMERSIVE = "book-action-bar-round-immersive"
-    const val LISTEN_BAR = "book-action-bar-listen-bar"
 }
 
 /** The Check in pill's wash and 1 dp rim. */
@@ -203,7 +204,7 @@ private fun MainButton(
     )
     val fill = fillState.value
     val flip = remember { Animatable(1f) }
-    val iconScale = flip.value
+    val iconScale = if (primary.label.isListening) 1f else flip.value
     val scope = rememberCoroutineScope()
     val flips = !primary.label.isListening && !reducedMotion
     Box(
@@ -245,23 +246,20 @@ private fun MainButton(
             horizontalArrangement = Arrangement.spacedBy(9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val iconModifier = Modifier.testTag(ActionBarTestTags.ICON)
-            if (primary.label.isListening) {
-                AudioBarsMark(
-                    colors.content,
-                    iconModifier.semantics { this[ActionBarIconScaleKey] = 1f },
-                )
-            } else {
-                Icon(
-                    OpenBookIcon,
-                    contentDescription = null,
-                    tint = colors.content,
-                    modifier = iconModifier
-                        .size(21.dp)
-                        .graphicsLayer { scaleX = iconScale }
-                        .semantics { this[ActionBarIconScaleKey] = iconScale },
-                )
-            }
+            Icon(
+                painter = if (primary.label.isListening) {
+                    painterResource(R.drawable.ic_category_audiobooks)
+                } else {
+                    rememberVectorPainter(OpenBookIcon)
+                },
+                contentDescription = null,
+                tint = colors.content,
+                modifier = Modifier
+                    .testTag(ActionBarTestTags.ICON)
+                    .size(21.dp)
+                    .graphicsLayer { scaleX = iconScale }
+                    .semantics { this[ActionBarIconScaleKey] = iconScale },
+            )
             Text(
                 text,
                 modifier = Modifier.weight(1f, fill = false).testTag(ActionBarTestTags.LABEL),

@@ -15,9 +15,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import com.omnibus.omnibus.R
 import com.omnibus.omnibus.feature.bookdetail.BookDetailDestination
-import com.omnibus.omnibus.feature.bookdetail.detailText
 import com.omnibus.omnibus.feature.bookdetail.testDetailBook
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Oklch
@@ -37,7 +35,6 @@ private val listenOff = RoundAction.Listen(false, ListenTarget.Open(BookDetailDe
  */
 private fun ComposeContentTestRule.setRoundButtons(
     actions: State<List<RoundAction>>,
-    reducedMotion: Boolean = true,
     onRead: (RoundAction.Read) -> Unit = {},
     onListen: (RoundAction.Listen) -> Unit = {},
     onImmersiveRead: (RoundAction.ImmersiveRead) -> Unit = {},
@@ -51,7 +48,6 @@ private fun ComposeContentTestRule.setRoundButtons(
                     onRead = onRead,
                     onListen = onListen,
                     onImmersiveRead = onImmersiveRead,
-                    reducedMotion = reducedMotion,
                 )
             }
         }
@@ -71,7 +67,7 @@ class ActionBarRoundButtonsTest {
         rule.setRoundButtons(actions, onRead = { calls += it })
 
         rule.onNodeWithTag(ActionBarTestTags.ROUND_READ)
-            .assertContentDescriptionEquals(detailText(R.string.book_detail_listen_read))
+            .assertContentDescriptionEquals("Read")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
 
         rule.onNodeWithTag(ActionBarTestTags.ROUND_READ).performClick()
@@ -79,35 +75,12 @@ class ActionBarRoundButtonsTest {
         assertEquals(listOf(readTo), calls)
     }
 
-    // TC-12
     @Test
-    fun issue99_tc12_tapDoesNotWaitForPulse() {
-        rule.mainClock.autoAdvance = false
-        val calls = mutableListOf<RoundAction.Listen>()
+    fun issue443_enabledListenIsDescribedAsListen() {
         val actions = mutableStateOf<List<RoundAction>>(listOf(listenOn, immersive))
-        rule.setRoundButtons(actions, reducedMotion = false, onListen = { calls += it })
+        rule.setRoundButtons(actions)
 
-        rule.onNodeWithTag(ActionBarTestTags.ROUND_LISTEN).performClick()
-        rule.waitForIdle()
-        assertEquals(listOf(listenOn), calls)
-    }
-
-    // TC-13
-    @Test
-    fun issue99_tc13_reducedMotionNeverAnimatesBars() {
-        rule.mainClock.autoAdvance = false
-        val actions = mutableStateOf<List<RoundAction>>(listOf(listenOn, immersive))
-        rule.setRoundButtons(actions, reducedMotion = true)
-
-        rule.onNodeWithTag(ActionBarTestTags.ROUND_LISTEN).performClick()
-        rule.mainClock.advanceTimeBy(3_000L)
-        rule.waitForIdle()
-
-        for (index in ListenBarRest.indices) {
-            val scale = rule.onNodeWithTag("${ActionBarTestTags.LISTEN_BAR}-$index", useUnmergedTree = true)
-                .fetchSemanticsNode().config[ListenBarScaleKey]
-            assertEquals(ListenBarRest[index], scale, 1e-4f)
-        }
+        rule.onNodeWithTag(ActionBarTestTags.ROUND_LISTEN).assertContentDescriptionEquals("Listen")
     }
 
     // TC-21
@@ -118,7 +91,7 @@ class ActionBarRoundButtonsTest {
         rule.setRoundButtons(actions, onListen = { calls += it })
 
         rule.onNodeWithTag(ActionBarTestTags.ROUND_LISTEN)
-            .assertContentDescriptionEquals(detailText(R.string.book_detail_listen_listen_offline))
+            .assertContentDescriptionEquals("Listen. The audiobook needs a connection.")
             .assertIsNotEnabled()
         rule.onNodeWithTag(ActionBarTestTags.ROUND_LISTEN).performClick()
         rule.waitForIdle()
@@ -127,13 +100,13 @@ class ActionBarRoundButtonsTest {
 
     // TC-42
     @Test
-    fun issue99_tc42_immersiveDescribedAndClickable() {
+    fun issue99_tc42_readAlongDescribedAndClickable() {
         val calls = mutableListOf<RoundAction.ImmersiveRead>()
         val actions = mutableStateOf<List<RoundAction>>(listOf(listenOn, immersive))
         rule.setRoundButtons(actions, onImmersiveRead = { calls += it })
 
         rule.onNodeWithTag(ActionBarTestTags.ROUND_IMMERSIVE)
-            .assertContentDescriptionEquals(detailText(R.string.book_detail_listen_immersive_read))
+            .assertContentDescriptionEquals("Read along")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .performClick()
         rule.waitForIdle()

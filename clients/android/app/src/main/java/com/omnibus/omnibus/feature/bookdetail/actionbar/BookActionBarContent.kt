@@ -22,7 +22,7 @@ import com.omnibus.omnibus.ui.theme.rememberReducedMotion
  * @param listenColors The Listen button's wash and rim.
  * @param chooserAccent The chooser's accent colour.
  * @param onLoadAudio Starts the audiobook on the given file, or the server's choice, for the immersive read.
- * @param reducedMotion Passed to the main button and the round buttons.
+ * @param reducedMotion Passed to the main button.
  */
 @Composable
 internal fun BookActionBarContent(
@@ -60,7 +60,6 @@ internal fun BookActionBarContent(
                     if (immersive.loadsAudio) onLoadAudio(immersive.audioFileId)
                     onNavigate(immersive.reader)
                 },
-                reducedMotion = reducedMotion,
             )
         },
     )
