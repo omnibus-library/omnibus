@@ -222,7 +222,7 @@ class NotFoundPageTests(Scratch):
 
     def test_404_page_loads_the_renderer_only_under_specs(self):
         text = self.build_with_404()
-        self.assertIn('import("./specs/specs.js").then((m) => m.main())', text)
+        self.assertIn('import(new URL("specs/specs.js", document.baseURI).href).then((m) => m.main())', text)
         self.assertIn('document.documentElement.hasAttribute("data-specs")', text)
         self.assertIn("https://github.com/omnibus-library/omnibus/tree/main/openspec", text.split("<noscript>")[1])
 
