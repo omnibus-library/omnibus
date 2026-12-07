@@ -25,7 +25,8 @@ use crate::http_errors::invalid_filter;
 ///
 /// Every shelf you can see: your own, every public shelf, and every shelf at all when you
 /// are an admin. Each comes with its book count, up to four member uuids for a cover
-/// mosaic, and whether you have favorited it.
+/// mosaic, and whether you have favorited it. Your own shelves come first, then everyone
+/// else's. The list stops at 500 shelves, keeping your favorites over the rest.
 #[utoipa::path(
     get,
     path = "/api/shelves",

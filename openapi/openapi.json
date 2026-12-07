@@ -8478,7 +8478,7 @@
           "Shelves"
         ],
         "summary": "List shelves",
-        "description": "Every shelf you can see: your own, every public shelf, and every shelf at all when you\nare an admin. Each comes with its book count, up to four member uuids for a cover\nmosaic, and whether you have favorited it.",
+        "description": "Every shelf you can see: your own, every public shelf, and every shelf at all when you\nare an admin. Each comes with its book count, up to four member uuids for a cover\nmosaic, and whether you have favorited it. Your own shelves come first, then everyone\nelse's. The list stops at 500 shelves, keeping your favorites over the rest.",
         "operationId": "list_shelves",
         "responses": {
           "200": {
