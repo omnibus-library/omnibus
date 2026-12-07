@@ -62,11 +62,11 @@ A favorite on a shelf the reader can no longer view SHALL be kept but SHALL have
 - **THEN** it is not favorited and does not appear on the creator's Library row
 
 ### Requirement: Existing readers keep their own shelves on upgrade
-Upgrading to this change SHALL favorite, for every existing reader, each shelf they own except their wishlist, including empty shelves. It SHALL NOT favorite any shelf a reader does not own. A reader created after the upgrade SHALL start with no favorites.
+Upgrading to this change SHALL favorite, for every existing reader, each shelf they own, including empty shelves. It SHALL NOT favorite any shelf a reader does not own. A reader created after the upgrade SHALL start with no favorites.
 
-#### Scenario: Upgrade with own, empty, wishlist and shared shelves
-- **WHEN** a reader owning a non-empty shelf, an empty shelf and a wishlist, who can also see another reader's public shelf, upgrades
-- **THEN** the non-empty and empty shelves are favorited, and the wishlist and the other reader's shelf are not
+#### Scenario: Upgrade with own, empty and shared shelves
+- **WHEN** a reader owning a non-empty shelf and an empty shelf, who can also see another reader's public shelf, upgrades
+- **THEN** the non-empty and empty shelves are favorited, and the other reader's shelf is not
 
 #### Scenario: New account after upgrade
 - **WHEN** an account is created after the upgrade
@@ -108,6 +108,17 @@ Web and iOS SHALL offer a star toggle, labelled "Favorite" when off and "Favorit
 #### Scenario: Unfavorite from the iOS row's long-press menu
 - **WHEN** an iOS reader long-presses a card on the Library row and chooses "Favorited"
 - **THEN** the menu closes and that card leaves the row
+
+### Requirement: A refused favorite toggle reverts and says why
+When the server refuses a favorite toggle on web or iOS, the toggle SHALL return to the state the server holds, and the reader SHALL be told which shelf failed and why, even if that shelf is no longer on screen. Web SHALL say it in a toast and iOS in an alert, which names a shelf deleted or no longer shared as such.
+
+#### Scenario: Server error while unfavoriting on the web
+- **WHEN** a web reader unfavorites a shelf and the server answers with an error
+- **THEN** the star reads "Favorited" again and a toast names the shelf and the error
+
+#### Scenario: Shelf deleted before an iOS toggle lands
+- **WHEN** an iOS reader toggles the star on a shelf that was deleted or unshared meanwhile
+- **THEN** the star returns to its stored state and an alert says the shelf was deleted or is no longer shared
 
 ### Requirement: The iOS favorite toggle needs a connection
 On iOS, the favorite toggle SHALL be disabled while offline, and SHALL NOT queue a change for later. The Library row SHALL keep showing the favorites last read from the server while offline.
