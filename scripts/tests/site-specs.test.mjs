@@ -738,7 +738,7 @@ test("unknown_pr_shows_load_failure", async () => {
 
 const SEARCH = "https://api.github.com/search/issues?q=repo%3Aomnibus-library%2Fomnibus+is%3Apr+is%3Aopen+label%3Aopenspec";
 const LIMIT_HEADERS = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1796659200" };
-const filesCall = (pr) => `${PULLS}/${pr}/files?per_page=100`;
+const filesCall = (pr, page = 1) => `${PULLS}/${pr}/files?per_page=100&page=${page}`;
 
 /** The fixture site plus a fake search answering `search()` and each PR's changed files from `files[pr]`. */
 function homeFetch({ search, files = {}, calls = [] }) {
@@ -746,8 +746,13 @@ function homeFetch({ search, files = {}, calls = [] }) {
   return async (url) => {
     calls.push(url);
     if (url === SEARCH) return search();
-    const pr = Object.keys(files).find((number) => url === filesCall(number));
-    if (pr) return typeof files[pr] === "function" ? files[pr]() : response(200, JSON.stringify(files[pr]));
+    for (const [pr, list] of Object.entries(files)) {
+      const prefix = filesCall(pr, "");
+      if (!url.startsWith(prefix)) continue;
+      if (typeof list === "function") return list();
+      const page = Number(url.slice(prefix.length));
+      return response(200, JSON.stringify(list.slice((page - 1) * 100, page * 100)));
+    }
     return site(url);
   };
 }
@@ -1010,4 +1015,15 @@ test("stalled_preview_shows_pr_load_failure", { timeout: 5000 }, async () => {
   } finally {
     clearTimeout(keepLoopAlive);
   }
+});
+
+test("open_pr_with_spec_files_past_first_page_is_listed", async () => {
+  const filler = Array.from({ length: 100 }, (_, i) => ({ filename: `docs/page-${i}.md`, status: "added" }));
+  const calls = [];
+
+  const view = await homeOf({ search: searchOf(3163), files: { 3163: [...filler, ...added(...FAVORITE_SHELVES)] }, calls });
+
+  const group = view.body.split('<h2 id="open-spec-prs">')[1];
+  assert.ok(group.includes("<strong>#3163</strong><span>favorite-shelves</span>"));
+  assert.ok(calls.includes(filesCall(3163, 2)));
 });

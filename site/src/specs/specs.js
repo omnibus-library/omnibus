@@ -269,7 +269,7 @@ async function openPrsHtml({ fetch: network, root, lookupTimeoutMs }) {
   try {
     const { items } = await getJson(fetch, `https://api.github.com/search/issues?q=repo%3Aomnibus-library%2Fomnibus+${OPEN_SPEC_PRS}`);
     if (!Array.isArray(items) || !items.every((item) => Number.isInteger(item?.number))) throw new Error("unexpected search result");
-    const changed = await Promise.all(items.map((item) => getJson(fetch, `${API}/pulls/${item.number}/files?per_page=${FILES_PER_PAGE}`)));
+    const changed = await Promise.all(items.map((item) => pullFiles(fetch, item.number)));
     const cards = items.flatMap(({ number }, i) => {
       const found = touched(changed[i].filter((file) => file.status !== "removed").map((file) => file.filename));
       const folders = found.changes.length + found.archive.length ? [...found.changes, ...found.archive] : found.capabilities;
