@@ -896,23 +896,17 @@ struct BookDetailView: View {
             }
         } label: {
             HStack(spacing: 9) {
-                if toPlayer {
-                    Image(systemName: "headphones")
-                        .font(.system(size: 18, weight: .medium))
-                        .accessibilityHidden(true)
-                } else {
-                    Image(systemName: "book")
-                        .font(.system(size: 18, weight: .medium))
-                        .keyframeAnimator(initialValue: 1.0, trigger: leafTurns) { view, scale in
-                            view.scaleEffect(x: reduceMotion ? 1 : scale)
-                        } keyframes: { _ in
-                            KeyframeTrack {
-                                CubicKeyframe(-1, duration: 0.32)
-                                CubicKeyframe(1, duration: 0.32)
-                            }
+                Image(systemName: toPlayer ? "headphones" : "book")
+                    .font(.system(size: 18, weight: .medium))
+                    .keyframeAnimator(initialValue: 1.0, trigger: leafTurns) { view, scale in
+                        view.scaleEffect(x: reduceMotion ? 1 : scale)
+                    } keyframes: { _ in
+                        KeyframeTrack {
+                            CubicKeyframe(-1, duration: 0.32)
+                            CubicKeyframe(1, duration: 0.32)
                         }
-                        .accessibilityHidden(true)
-                }
+                    }
+                    .accessibilityHidden(true)
                 Text(DetailRead.actionLabel(
                     status: model.readStatus,
                     hasPosition: model.hasPosition,
