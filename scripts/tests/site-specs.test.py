@@ -276,6 +276,27 @@ class ReservedNameTests(Scratch):
         with self.assertRaisesRegex(SystemExit, "pr-reviews"):
             site_specs.build(openspec, self.out)
 
+    def test_check_rejects_reserved_name_in_change_delta(self):
+        for delta, name in [
+            ("changes/favorite-shelves/specs", "pr-reviews"),
+            ("changes/archive/2026-12-02-add-stats-page-spec/specs", "changes"),
+        ]:
+            openspec = self.root / "openspec"
+            shutil.copytree(FIXTURES, openspec)
+            (openspec / delta / name).mkdir()
+            (openspec / delta / name / "spec.md").write_text("## Purpose\n\nx\n")
+            with self.assertRaisesRegex(SystemExit, f"openspec/{delta}/{name}"):
+                site_specs.check(openspec)
+            with self.assertRaisesRegex(SystemExit, name):
+                site_specs.build(openspec, self.out)
+            self.assertFalse(self.out.exists())
+            shutil.rmtree(openspec)
+
+    def test_check_passes_when_openspec_has_no_specs_folder(self):
+        openspec = self.root / "openspec"
+        (openspec / "changes").mkdir(parents=True)
+        site_specs.check(openspec)
+
     def test_main_returns_1_and_writes_nothing_for_a_colliding_capability(self):
         openspec = self.openspec_with_capability("pr-reviews")
         err = io.StringIO()

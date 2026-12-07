@@ -34,16 +34,19 @@ SITE_URL = "https://omnibus-library.github.io/omnibus"
 PAGES_PREFIX = "/omnibus"
 RESERVED = "changes"
 RESERVED_PREFIX = "pr-"
+CAPABILITY_FOLDERS = ("specs/*", "changes/*/specs/*", "changes/archive/*/specs/*")
 
 
 def check(openspec: Path) -> None:
-    """Fail when a capability folder is named like a /specs route."""
-    for folder in sorted((openspec / "specs").iterdir()):
-        name = folder.name
-        if folder.is_dir() and (name == RESERVED or name.startswith(RESERVED_PREFIX)):
-            raise SystemExit(
-                f"openspec/specs/{name}: capability name collides with the /specs/{name}/ route; rename the folder"
-            )
+    """Fail when a capability folder, in openspec/specs/ or in any change's deltas, is named like a /specs route."""
+    for pattern in CAPABILITY_FOLDERS:
+        for folder in sorted(openspec.glob(pattern)):
+            name = folder.name
+            if folder.is_dir() and (name == RESERVED or name.startswith(RESERVED_PREFIX)):
+                raise SystemExit(
+                    f"openspec/{folder.relative_to(openspec).as_posix()}: "
+                    f"capability name collides with the /specs/{name}/ route; rename the folder"
+                )
 
 
 def manifest_paths(openspec: Path) -> list[str]:
