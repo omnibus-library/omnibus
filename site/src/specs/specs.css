@@ -1,0 +1,60 @@
+/* Omnibus specs: the components docs.css lacks (tabs, requirement cards,
+ * scenario rows, delta tags, the status line, the preview banner and the
+ * review-link buttons). Colours, type and radii come from its custom
+ * properties, so the light palette applies with no rules of its own.
+ */
+
+/* ── status line ──────────────────────────────────────────────── */
+.status{font-size:14px;color:var(--muted)}
+.status>*+*::before{content:"·";margin:0 .6em}
+
+/* ── review links ─────────────────────────────────────────────── */
+.review-links{display:flex;flex-wrap:wrap;gap:8px}
+.prose .review-link{display:inline-flex;align-items:center;height:32px;padding:0 14px;border:1px solid var(--line-strong);border-radius:999px;color:var(--ink);font-size:13.5px;font-weight:600;text-decoration:none}
+.prose .review-link:hover{border-color:var(--accent)}
+
+/* ── preview banner ───────────────────────────────────────────── */
+.preview-banner{padding:10px 14px;border:1px solid var(--accent);border-radius:10px;background:var(--accent-soft);color:var(--ink);font-size:14.5px}
+.prose .preview-banner a{color:var(--ink);font-weight:600}
+
+/* ── tabs ─────────────────────────────────────────────────────── */
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line)}
+.prose .tab{flex:none;margin-bottom:-1px;padding:10px 14px;border-bottom:2px solid transparent;color:var(--muted);font:13px var(--mono);text-decoration:none;white-space:nowrap}
+.prose .tab:hover{color:var(--ink)}
+.prose .tab[aria-current="true"]{border-bottom-color:var(--accent);color:var(--ink)}
+.panel>*{margin:0}
+.panel>*+*{margin-top:1.1em}
+@media (min-width:640px){
+  .tabs{flex-wrap:wrap;overflow-x:visible}
+}
+
+/* ── requirement cards ────────────────────────────────────────── */
+.req{padding:22px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.req>*{margin:0}
+.req>*+*{margin-top:.9em}
+.req-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.prose .req h3{margin:0;font-family:var(--serif);font-size:24px;font-weight:600;line-height:1.2}
+.req-body>*+*{margin-top:.8em}
+.req dd>*{margin:0}
+.req dd>*+*{margin-top:.5em}
+.rename{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
+
+/* ── delta tags ───────────────────────────────────────────────── */
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font:600 11px/1.5 var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.tag-added{background:color-mix(in srgb,var(--tip) 14%,transparent);color:var(--tip)}
+.tag-modified{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.tag-removed{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.tag-renamed{background:color-mix(in srgb,var(--muted) 14%,transparent);color:var(--muted)}
+
+/* ── scenario rows ────────────────────────────────────────────── */
+.scenario{padding-left:16px;border-left:2px solid var(--line-strong)}
+.scenario-name{margin:0;color:var(--ink);font-weight:600}
+.scenario-step{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:0 12px;margin-top:6px}
+.kw{font:600 11px/2.1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.kw-when{color:var(--accent)}
+.kw-then{color:var(--tip)}
+.step-text>*{margin:0}
+.step-text>*+*{margin-top:.5em}
+.scenario-prose{margin-top:6px}
+.scenario-prose>*{margin:0}
+.scenario-prose>*+*{margin-top:.5em}

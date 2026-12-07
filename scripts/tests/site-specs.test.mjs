@@ -264,3 +264,150 @@ test("render_never_rejects_when_the_manifest_is_unavailable", async () => {
     assert.ok(view.body.includes(`href="${OPENSPEC_TREE}"`));
   }
 });
+
+const pageOf = async (path, extra) => render(`/omnibus/${path}`, { root: ROOT, fetch: siteFetch(extra) });
+
+/** A site whose manifest lists `files` (path under openspec/ → text), served in place of the fixtures. */
+function siteOf(files) {
+  const extra = { [`${ROOT}specs/manifest.json`]: response(200, JSON.stringify(Object.keys(files).map((path) => `openspec/${path}`).sort())) };
+  for (const [path, text] of Object.entries(files)) extra[`${ROOT}specs/openspec/${path}`] = response(200, text);
+  return extra;
+}
+
+const idsOf = (html) => [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
+
+/** The HTML of the tab panel with this id, up to the next panel. */
+const panelOf = (html, id) => html.split(`<section class="panel" id="${id}"`)[1].split('<section class="panel"')[0];
+
+test("home_lists_changes_capabilities_and_a_collapsed_archive", async () => {
+  const view = await pageOf("specs/");
+
+  assert.equal(view.kind, "page");
+  const order = ["active-changes", "capabilities", "archived-changes"].map((id) => view.body.indexOf(`<h2 id="${id}"`));
+  assert.ok(order.every((at) => at > -1) && order[0] < order[1] && order[1] < order[2], order.join());
+  assert.ok(view.body.includes('<a class="card" href="/omnibus/specs/changes/favorite-shelves/"><strong>Favorite shelves</strong><span>favorite-shelves</span></a>'));
+  assert.ok(view.body.includes('href="/omnibus/specs/reading-activity/"'));
+  const archive = view.body.split("<details>")[1];
+  assert.ok(archive.includes('href="/omnibus/specs/changes/archive/2026-12-02-add-stats-page-spec/"'));
+  assert.ok(!view.body.includes("<details open"));
+});
+
+test("home_says_when_a_group_is_empty", async () => {
+  const view = await pageOf("specs/", siteOf({ "changes/only-one/proposal.md": "# x\n" }));
+
+  assert.ok(view.body.includes("No archived changes yet."));
+  assert.ok(view.body.includes("No capabilities yet."));
+  assert.ok(!view.body.includes("No active changes."));
+});
+
+test("contents_bar_groups_pages_and_marks_the_current_one", async () => {
+  const view = await pageOf("specs/changes/favorite-shelves/");
+
+  const heads = [...view.nav.matchAll(/<p class="side-h">([^<]+)<\/p>/g)].map((match) => match[1]);
+  assert.deepEqual(heads, ["Overview", "Changes", "Capabilities", "Archived"]);
+  assert.ok(view.nav.includes('class="side-filter"'));
+  assert.deepEqual(
+    [...view.nav.matchAll(/<a href="([^"]+)" aria-current="page">/g)].map((match) => match[1]),
+    ["/omnibus/specs/changes/favorite-shelves/"],
+  );
+});
+
+test("capability_page_shows_purpose_and_every_requirement_with_scenarios", async () => {
+  const view = await pageOf("specs/reading-activity/");
+
+  assert.ok(view.body.includes("Shows the signed-in reader, on the Stats tab, a calendar grid"));
+  assert.ok(view.body.includes('<h3 id="days-shown">Days shown</h3>'));
+  assert.ok(view.body.includes("Month starts in the middle of a column"));
+  assert.ok(view.body.includes('<span class="kw kw-and">AND</span>'));
+});
+
+test("change_page_offers_tab_per_existing_file", async () => {
+  const view = await pageOf("specs/changes/favorite-shelves/");
+
+  const tabs = [...view.body.matchAll(/<a class="tab"[^>]*>([^<]+)<\/a>/g)].map((match) => match[1]);
+  assert.deepEqual(tabs, ["proposal.md", "design.md", "tasks.md", "specs/shelf-favorites"]);
+  assert.ok(view.body.includes('href="/omnibus/specs/changes/favorite-shelves/#spec-shelf-favorites"'));
+  assert.ok(view.body.includes('<section class="panel" id="proposal">'));
+  assert.ok(view.body.includes('<section class="panel" id="spec-shelf-favorites" hidden>'));
+  assert.equal(view.body.match(/aria-current="true"/g).length, 1);
+  assert.ok(view.body.includes('href="https://github.com/omnibus-library/omnibus/tree/main/openspec/changes/favorite-shelves">View on GitHub</a>'));
+});
+
+test("change_page_has_no_tab_for_a_missing_file", async () => {
+  const view = await pageOf("specs/changes/x/", siteOf({ "changes/x/proposal.md": "# Proposal\n", "changes/x/design.md": "# Design\n" }));
+
+  const tabs = [...view.body.matchAll(/<a class="tab"[^>]*>([^<]+)<\/a>/g)].map((match) => match[1]);
+  assert.deepEqual(tabs, ["proposal.md", "design.md"]);
+});
+
+test("archived_change_shows_date_and_capabilities", async () => {
+  const view = await pageOf("specs/changes/archive/2026-12-02-add-stats-page-spec/");
+
+  assert.ok(view.body.includes("Archived on 2026-12-02"));
+  assert.ok(view.body.includes('<a href="/omnibus/specs/reading-activity/">reading-activity</a>'));
+  assert.ok(view.body.includes('<a href="/omnibus/specs/stats-page/">stats-page</a>'));
+  assert.ok(view.body.includes("/tree/main/openspec/changes/archive/2026-12-02-add-stats-page-spec"));
+});
+
+test("delta_labels_each_requirement_kind", async () => {
+  const view = await pageOf("specs/changes/define-stats-page-layout/");
+
+  const reading = panelOf(view.body, "spec-reading-activity");
+  assert.ok(reading.includes('<span class="tag tag-modified">MODIFIED</span>'));
+  assert.ok(reading.includes('<span class="tag tag-removed">REMOVED</span>'));
+  assert.ok(reading.includes("<dt>Reason</dt>"));
+  assert.ok(reading.includes("Loading now covers every section of the page"));
+  assert.ok(reading.includes("<dt>Migration</dt>"));
+  assert.ok(panelOf(view.body, "spec-stats-page").includes("<table>"));
+});
+
+test("delta_shows_renamed_requirement_names", async () => {
+  const delta = "## RENAMED Requirements\n\n- FROM: `### Requirement: Old`\n- TO: `### Requirement: New`\n\n## ADDED Requirements\n\n### Requirement: Fresh\nText.\n";
+  const view = await pageOf("specs/changes/x/", siteOf({ "changes/x/specs/cap/spec.md": delta }));
+
+  assert.ok(view.body.includes('<span class="tag tag-renamed">RENAMED</span>'));
+  assert.match(view.body, /Old<\/s>\s*→\s*<strong>New/);
+});
+
+test("spec_file_without_requirements_renders_as_markdown", async () => {
+  const view = await pageOf("specs/changes/x/", siteOf({ "changes/x/specs/cap/spec.md": "# Notes\n\nPlain **text** only.\n" }));
+
+  assert.ok(panelOf(view.body, "spec-cap").includes("<strong>text</strong>"));
+  assert.ok(!view.body.includes('class="req"'));
+});
+
+test("capability_only_in_delta_links_proposing_change", async () => {
+  const view = await pageOf("specs/stats-page/");
+
+  assert.equal(view.title, "Stats page");
+  assert.ok(view.body.includes("No spec on main yet"));
+  assert.ok(view.body.includes('<a href="/omnibus/specs/changes/define-stats-page-layout/#spec-stats-page">Define stats page layout</a>'));
+  assert.ok(!view.body.includes("add-stats-page-spec"));
+});
+
+test("every_heading_the_page_draws_has_a_unique_id", async () => {
+  const view = await pageOf("specs/changes/define-stats-page-layout/");
+
+  const ids = idsOf(view.body);
+  assert.equal(new Set(ids).size, ids.length);
+  const drawn = panelOf(view.body, "spec-reading-activity") + panelOf(view.body, "spec-stats-page");
+  const headings = [...drawn.matchAll(/<h[23]( id="[^"]+")?>/g)];
+  assert.ok(headings.length > 10);
+  assert.ok(headings.every((match) => match[1]));
+});
+
+test("repeated_requirement_names_keep_the_first_anchor", async () => {
+  const twice = "## ADDED Requirements\n\n### Requirement: Same name\nA.\n\n### Requirement: Same name\nB.\n";
+  const view = await pageOf("specs/cap/", siteOf({ "specs/cap/spec.md": twice }));
+
+  assert.ok(view.body.includes('<h3 id="same-name">Same name</h3>'));
+  assert.ok(view.body.includes('<h3 id="same-name-2">Same name</h3>'));
+});
+
+test("requirement_names_from_files_are_escaped", async () => {
+  const hostile = "## ADDED Requirements\n\n### Requirement: <img src=x onerror=alert(1)>\nText.\n";
+  const view = await pageOf("specs/cap/", siteOf({ "specs/cap/spec.md": hostile }));
+
+  assert.ok(!view.body.includes("<img"));
+  assert.ok(view.body.includes("&lt;img src=x onerror=alert(1)&gt;"));
+});
