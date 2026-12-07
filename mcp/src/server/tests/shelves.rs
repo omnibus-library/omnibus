@@ -84,6 +84,7 @@ fn sample_shelf() -> Shelf {
         }],
         book_count: 2,
         sync_to_kobo: false,
+        favorite: true,
     }
 }
 
@@ -227,6 +228,7 @@ async fn create_shelf_sends_the_previewed_rule_as_the_create_payload() {
             match_mode: Some(MatchMode::All),
             rules: Some(candidate_rules()),
             book_uuids: None,
+            favorite: None,
         }))
         .await
         .unwrap();
@@ -241,6 +243,28 @@ async fn create_shelf_sends_the_previewed_rule_as_the_create_payload() {
     assert_eq!(body["rules"][0]["value"], "le guin");
     assert_eq!(body["rules"][1]["value"], "epub");
     assert_eq!(body["book_uuids"], serde_json::json!([]));
+    assert_eq!(body["favorite"], true);
+}
+
+#[tokio::test]
+async fn create_shelf_sends_favorite_false_when_the_agent_opts_out() {
+    let (service, stub) = shelf_stub_service().await;
+    service
+        .create_shelf(Parameters(CreateShelfParams {
+            kind: ShelfKind::Manual,
+            name: "Off the row".into(),
+            description: None,
+            visibility: None,
+            match_mode: None,
+            rules: None,
+            book_uuids: None,
+            favorite: Some(false),
+        }))
+        .await
+        .unwrap();
+
+    let body = stub.last_create_body.lock().unwrap().clone().unwrap();
+    assert_eq!(body["favorite"], false);
 }
 
 #[tokio::test]
@@ -370,6 +394,7 @@ async fn create_shelf_rejects_invalid_kind_combinations_locally() {
             match_mode: None,
             rules: None,
             book_uuids: None,
+            favorite: None,
         }))
         .await
     {

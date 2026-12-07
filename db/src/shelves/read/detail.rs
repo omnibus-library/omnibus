@@ -1,6 +1,6 @@
 //! Single-shelf reads: a shelf's own detail + member page, the create-modal
 //! rule preview, per-book "which shelves" membership, and the Kobo sync
-//! membership union. The multi-shelf rail lives in [`super::summary`].
+//! membership union, and the viewer's favorite flag. The multi-shelf rail lives in [`super::summary`].
 
 use std::collections::HashSet;
 
@@ -160,7 +160,25 @@ pub async fn shelf_exclusive_hidden_uuids(
     Ok(hidden)
 }
 
+/// Whether `user_id` has favorited `shelf_id`, regardless of whether they can
+/// still see it.
+pub async fn is_favorite(
+    pool: &SqlitePool,
+    user_id: i64,
+    shelf_id: i64,
+) -> Result<bool, ShelfError> {
+    Ok(sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM shelf_favorites WHERE user_id = ? AND shelf_id = ?)",
+    )
+    .bind(user_id)
+    .bind(shelf_id)
+    .fetch_one(pool)
+    .await?)
+}
+
 /// Full shelf detail (including its rules), or `None` if the id is unknown.
+/// Viewer-agnostic, so `favorite` reads false; a caller with a viewer sets it
+/// from [`is_favorite`].
 pub async fn get_shelf(pool: &SqlitePool, id: i64) -> Result<Option<Shelf>, ShelfError> {
     let Some(r) = sqlx::query(
         "SELECT s.id, s.owner_user_id, COALESCE(u.display_name, u.username) AS owner_username,
@@ -217,6 +235,7 @@ pub async fn get_shelf(pool: &SqlitePool, id: i64) -> Result<Option<Shelf>, Shel
         rules,
         book_count,
         sync_to_kobo: r.try_get::<i64, _>("sync_to_kobo")? != 0,
+        favorite: false,
     }))
 }
 

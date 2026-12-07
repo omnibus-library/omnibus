@@ -1,6 +1,7 @@
 //! Tests for shelf wire types: rule field/op token round-tripping, smart
 //! and manual shelf create/update validation, and length/count caps on
-//! rules, descriptions, names, and book uuid lists.
+//! rules, descriptions, names, and book uuid lists, and the `favorite`
+//! defaults.
 
 use super::*;
 
@@ -112,6 +113,7 @@ fn create_validate_rejects_overlong_description_and_accepts_description_at_cap()
         match_mode: None,
         rules: vec![],
         book_uuids: vec![],
+        favorite: true,
     };
 
     let overlong = CreateShelfRequest {
@@ -160,6 +162,7 @@ fn create_validate_enforces_smart_invariants() {
             value: "Fantasy".into(),
         }],
         book_uuids: vec![],
+        favorite: true,
     };
     assert!(smart.validate().is_ok());
 
@@ -186,6 +189,7 @@ fn create_validate_enforces_manual_invariants() {
         match_mode: None,
         rules: vec![],
         book_uuids: vec!["u1".into(), "u2".into()],
+        favorite: true,
     };
     assert!(manual.validate().is_ok());
 
@@ -206,6 +210,7 @@ fn create_validate_rejects_too_many_book_uuids_and_overlong_uuid() {
         match_mode: None,
         rules: vec![],
         book_uuids: vec!["u1".into(), "u2".into()],
+        favorite: true,
     };
     assert!(base.validate().is_ok());
 
@@ -239,6 +244,7 @@ fn create_validate_rejects_too_many_smart_rules() {
         match_mode: Some(MatchMode::Any),
         rules: std::iter::repeat_n(rule, MAX_PREVIEW_RULES + 1).collect(),
         book_uuids: vec![],
+        favorite: true,
     };
     assert!(too_many.validate().is_err());
 }
@@ -273,6 +279,7 @@ fn create_validate_rejects_blank_and_overlong_names() {
         match_mode: None,
         rules: vec![],
         book_uuids: vec![],
+        favorite: true,
     };
     assert!(base.validate().is_err());
 
@@ -315,4 +322,23 @@ fn shelf_page_query_honours_an_explicit_sort_and_falls_back_on_an_unknown_one() 
     let bogus: ShelfPageQuery =
         serde_json::from_value(serde_json::json!({"sort": "nonsense"})).unwrap();
     assert_eq!(bogus.sort_key(), SortKey::RecentlyInteracted);
+}
+
+#[test]
+fn create_shelf_request_favorites_by_default_when_the_field_is_absent() {
+    let body = serde_json::json!({ "kind": "manual", "name": "Picks" });
+    let req: CreateShelfRequest = serde_json::from_value(body).unwrap();
+    assert!(req.favorite);
+
+    let body = serde_json::json!({ "kind": "manual", "name": "Picks", "favorite": false });
+    let req: CreateShelfRequest = serde_json::from_value(body).unwrap();
+    assert!(!req.favorite);
+}
+
+#[test]
+fn shelf_summary_from_an_older_server_reads_as_not_favorited() {
+    let json = r#"{"id":1,"owner_user_id":1,"owner_username":"a","kind":"manual",
+        "name":"Old","visibility":"private","accent":null,"book_count":0}"#;
+    let summary: ShelfSummary = serde_json::from_str(json).unwrap();
+    assert!(!summary.favorite);
 }

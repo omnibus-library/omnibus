@@ -36,7 +36,7 @@ See proposal.md for the motivation and specs/shelf-favorites/spec.md for the beh
 
 **Wire types.**
 - `ShelfSummary.favorite` and `Shelf.favorite` are `bool` with `#[serde(default)]`.
-- `CreateShelfRequest.favorite` is a `bool` that defaults to `true` through a serde default function. Older clients and the MCP tool leave it out and get the agreed default.
+- `CreateShelfRequest.favorite` is a `bool` that defaults to `true` through a serde default function. Older clients leave it out and get the agreed default; the MCP tool sends `true` unless the agent sets it.
 - `create_shelf` inserts the favorite row in its existing transaction.
 
 **Backfill in the migration itself.**
@@ -46,7 +46,7 @@ INSERT INTO shelf_favorites (user_id, shelf_id)
 SELECT owner_user_id, id FROM shelves WHERE kind <> 'wishlist';
 ```
 
-The data is pure SQL, so no boot backfill is needed. It runs exactly once, because the migrator records the version. Wishlists provisioned later (`db/src/shelves/provision.rs`) insert no favorite.
+The data is pure SQL, so no boot backfill is needed. It runs exactly once, because the migrator records the version. Wishlist shelves are retired: `retire_wishlist_shelves` in `db/src/pool.rs` deletes any left at boot, so none is ever favorited.
 
 **Clients filter on `favorite`.** Web `railShelves` becomes `all.filter(s => s.favorite)`. The list already holds only visible shelves, so the old own/public, wishlist and empty-shelf rules go away. `selectionOffRail` reuses `railShelves`, so a shelf that is no longer a favorite still falls back to "All Books" with no new code. The iOS `railShelves` does the same.
 
@@ -57,7 +57,7 @@ The data is pure SQL, so no boot backfill is needed. It runs exactly once, becau
 - iOS: calls the route, then refreshes `CacheKey.shelves` and `CacheKey.shelfPreviews`. The item is disabled when the app is offline. `shelfPreviews` fetches a cover page only for favorites, which cuts the cold-open round trips.
 - The star is a new `StarGlyph` on web and SF Symbols `star` / `star.fill` on iOS. Exact placement and styling come from the Figma comps.
 
-**MCP.** The listing passes `favorite` through from the REST response. The `create_shelf` tool gains an optional `favorite` argument and leaves it out unless the agent sets it, so the server's default of true applies.
+**MCP.** The listing passes `favorite` through from the REST response. The `create_shelf` tool gains an optional `favorite` argument and sends `true` unless the agent sets it, matching the server's own default.
 
 ## Risks / Trade-offs
 
@@ -70,7 +70,7 @@ The data is pure SQL, so no boot backfill is needed. It runs exactly once, becau
 ## Migration Plan
 
 1. Migration `NNNN_shelf_favorites.sql`, taking the next free number at PR time per rule 06: create the table and index, then the backfill `INSERT`. Then update `db/migrations.lock`.
-2. Deploy is a normal release. There's no rollback beyond restoring a backup, since migrations are forward-only. An older binary ignores the new table.
+2. Deploy is a normal release. Rollback means restoring a backup the operator took before upgrading (the app takes none), so back up the database before deploying. Migrations are forward-only: an older binary refuses to boot (sqlx `VersionMissing`) once this migration is applied.
 3. Suggested PR stack:
    - `-1`: db, shared, server, MCP and OpenAPI.
    - `-2`: web.

@@ -16,11 +16,13 @@ mod tests;
 
 pub use filter::Viewer;
 pub use read::{
-    get_shelf, kobo_synced_book_uuids, list_visible_shelves, manual_shelves_containing,
-    preview_rule, shelf_exclusive_hidden_uuids, shelf_page, smart_shelves_containing,
-    LIST_SHELVES_LIMIT,
+    get_shelf, is_favorite, kobo_synced_book_uuids, list_visible_shelves,
+    manual_shelves_containing, preview_rule, shelf_exclusive_hidden_uuids, shelf_page,
+    smart_shelves_containing, LIST_SHELVES_LIMIT,
 };
-pub use write::{add_books, create_shelf, delete_shelf, remove_book, update_shelf};
+pub use write::{
+    add_books, clear_favorite, create_shelf, delete_shelf, remove_book, set_favorite, update_shelf,
+};
 
 /// Errors from the shelves data layer.
 #[derive(Debug, thiserror::Error)]

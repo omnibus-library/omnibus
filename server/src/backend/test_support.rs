@@ -677,6 +677,7 @@ pub(crate) async fn opt_in(pool: &sqlx::SqlitePool, user_id: i64, uuids: &[Strin
             match_mode: None,
             rules: Vec::new(),
             book_uuids: uuids.to_vec(),
+            favorite: true,
         },
     )
     .await

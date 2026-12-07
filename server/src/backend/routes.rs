@@ -273,6 +273,7 @@ fn shelf_routes() -> OpenApiRouter<AppState> {
             shelves::delete_shelf
         ))
         .routes(routes!(shelves::get_shelf_page))
+        .routes(routes!(shelves::favorite_shelf, shelves::unfavorite_shelf))
         .routes(routes!(shelves::add_shelf_books))
         .routes(routes!(shelves::remove_shelf_book))
 }

@@ -300,3 +300,21 @@ async fn create_shelf_propagates_db_error_when_pool_is_closed() {
         .unwrap_err();
     assert!(matches!(err, ShelfError::Sqlx(_)));
 }
+
+#[tokio::test]
+async fn create_shelf_favorites_the_new_shelf_for_its_creator_when_asked() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let owner = make_user(&pool, "owner", false).await;
+
+    let starred = create_shelf(&pool, owner, &manual_req("Starred", vec![]))
+        .await
+        .unwrap();
+    let mut req = manual_req("Unstarred", vec![]);
+    req.favorite = false;
+    let unstarred = create_shelf(&pool, owner, &req).await.unwrap();
+
+    assert!(starred.favorite);
+    assert!(is_favorite(&pool, owner, starred.id).await.unwrap());
+    assert!(!unstarred.favorite);
+    assert!(!is_favorite(&pool, owner, unstarred.id).await.unwrap());
+}

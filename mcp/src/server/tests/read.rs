@@ -128,7 +128,8 @@ fn get_info_advertises_the_stoat_icon_as_a_png_data_uri() {
 fn shelf_row(id: i64, kind: &str, name: &str) -> serde_json::Value {
     serde_json::json!({
         "id": id, "owner_user_id": 1, "owner_username": "reader", "kind": kind,
-        "name": name, "visibility": "private", "accent": null, "book_count": 2
+        "name": name, "visibility": "private", "accent": null, "book_count": 2,
+        "favorite": id % 2 == 0
     })
 }
 
@@ -254,6 +255,25 @@ async fn list_shelves_tool_skips_a_shelf_of_a_kind_it_cannot_read() {
 
     let names: Vec<&str> = shelves.0.shelves.iter().map(|s| s.name.as_str()).collect();
     assert_eq!(names, ["Winter reads"]);
+}
+
+#[tokio::test]
+async fn list_shelves_tool_carries_each_shelfs_favorite_flag() {
+    let service = stub_service_listing(serde_json::json!([
+        shelf_row(2, "manual", "Winter reads"),
+        shelf_row(3, "smart", "Unstarred"),
+    ]))
+    .await;
+
+    let shelves = service.list_shelves().await.unwrap();
+
+    let flags: Vec<(&str, bool)> = shelves
+        .0
+        .shelves
+        .iter()
+        .map(|s| (s.name.as_str(), s.favorite))
+        .collect();
+    assert_eq!(flags, [("Winter reads", true), ("Unstarred", false)]);
 }
 
 #[tokio::test]

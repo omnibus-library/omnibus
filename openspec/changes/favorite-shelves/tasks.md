@@ -4,22 +4,22 @@ Prerequisite: the Figma comps for the star (on shelf cards, the shelf page heade
 
 ## 1. Data layer (db)
 
-- [ ] 1.1 Add migration `NNNN_shelf_favorites.sql` per rule 06: the `shelf_favorites` table (PK `(user_id, shelf_id)`, both FKs `ON DELETE CASCADE`, index on `shelf_id`) plus the backfill of each user's own non-wishlist shelves. Run `UPDATE_MIGRATION_LOCK=1 cargo test -p omnibus-db migration_lock`. Verify with a test in `db/src/shelves/tests/listing.rs` that seeds own, empty, wishlist and another user's public shelf before migrating, then asserts only the first two are favorited (`migration_backfills_own_non_wishlist_shelves_as_favorites`).
-- [ ] 1.2 Add `set_favorite`, `clear_favorite` and `is_favorite` to `db/src/shelves/write.rs` / `read/`, errors on the module's `ShelfError`. Tests in a new `db/src/shelves/tests/favorites.rs`: set and clear are idempotent, deleting the shelf removes the row, deleting the user removes the row.
-- [ ] 1.3 Make `list_visible_shelves` return `favorite` for the viewer. Tests in `listing.rs`: one reader's favorite doesn't show for another; a favorite on a shelf that went private is absent from the list and returns once the shelf is public again.
-- [ ] 1.4 Make `create_shelf` insert the favorite row in its transaction when asked. Test in `crud.rs` for both `true` and `false`. Confirm in `wishlist.rs` that a newly provisioned wishlist is not favorited.
+- [x] 1.1 Add migration `NNNN_shelf_favorites.sql` per rule 06: the `shelf_favorites` table (PK `(user_id, shelf_id)`, both FKs `ON DELETE CASCADE`, index on `shelf_id`) plus the backfill of each user's own non-wishlist shelves. Run `UPDATE_MIGRATION_LOCK=1 cargo test -p omnibus-db migration_lock`. Verify with a test in `db/src/shelves/tests/listing.rs` that seeds own, empty, wishlist and another user's public shelf before migrating, then asserts only the first two are favorited (`migration_backfills_own_non_wishlist_shelves_as_favorites`).
+- [x] 1.2 Add `set_favorite`, `clear_favorite` and `is_favorite` to `db/src/shelves/write.rs` / `read/`, errors on the module's `ShelfError`. Tests in a new `db/src/shelves/tests/favorites.rs`: set and clear are idempotent, deleting the shelf removes the row, deleting the user removes the row.
+- [x] 1.3 Make `list_visible_shelves` return `favorite` for the viewer. Tests in `listing.rs`: one reader's favorite doesn't show for another; a favorite on a shelf that went private is absent from the list and returns once the shelf is public again.
+- [x] 1.4 Make `create_shelf` insert the favorite row in its transaction when asked. Test in `crud.rs` for both `true` and `false`. Wishlist shelves are retired (the boot sweep `retire_wishlist_shelves` removes them), so there is no wishlist case to check.
 
 ## 2. Wire types and REST API (shared, server)
 
-- [ ] 2.1 Add `favorite: bool` (`#[serde(default)]`) to `ShelfSummary` and `Shelf`, and `favorite: bool` defaulting to `true` to `CreateShelfRequest`, in `shared/src/shelves.rs`. A serde test in `shared` checks that a create body without `favorite` decodes as `true`.
-- [ ] 2.2 Have `GET /api/shelves/{id}` set `favorite` through `is_favorite` after `load_for_view`, and have `POST /api/shelves` pass `favorite` through. Integration tests in `server/src/backend/shelves/tests.rs`: create without the field reads back favorited, and create with `false` doesn't.
-- [ ] 2.3 Add `PUT` and `DELETE /api/shelves/{id}/favorite` (204), with `#[utoipa::path]`, registered with `routes!`. Tests: 204 on own, public, another reader's wishlist, and admin on a private shelf; 404 for a non-admin on a private shelf and for an unknown id; 401 unauthenticated; 5xx on a closed pool; repeated calls succeed; the owner's list never reflects another reader's favorite.
-- [ ] 2.4 Run `just openapi-gen` and commit `openapi/openapi.json`. Verify that the stale-contract test passes.
-- [ ] 2.5 Re-check the `add-backend-route` skill per rule 98, since `db/migrations/` changed.
+- [x] 2.1 Add `favorite: bool` (`#[serde(default)]`) to `ShelfSummary` and `Shelf`, and `favorite: bool` defaulting to `true` to `CreateShelfRequest`, in `shared/src/shelves.rs`. A serde test in `shared` checks that a create body without `favorite` decodes as `true`.
+- [x] 2.2 Have `GET /api/shelves/{id}` set `favorite` through `is_favorite` after `load_for_view`, and have `POST /api/shelves` pass `favorite` through. Integration tests in `server/src/backend/shelves/tests.rs`: create without the field reads back favorited, and create with `false` doesn't.
+- [x] 2.3 Add `PUT` and `DELETE /api/shelves/{id}/favorite` (204), with `#[utoipa::path]`, registered with `routes!`. Tests: 204 on own, public, and admin on a private shelf; 404 for a non-admin on a private shelf and for an unknown id; 401 unauthenticated; 5xx on a closed pool; repeated calls succeed; the owner's list never reflects another reader's favorite.
+- [x] 2.4 Run `just openapi-gen` and commit `openapi/openapi.json`. Verify that the stale-contract test passes.
+- [x] 2.5 Re-check the `add-backend-route` skill per rule 98, since `db/migrations/` changed.
 
 ## 3. MCP
 
-- [ ] 3.1 Add an optional `favorite` argument to `create_shelf` in `mcp/src/tools/shelves.rs`, left out unless the agent sets it, and make sure the listing shows `favorite`. Tests in `mcp/src/server/tests/shelves.rs`: the default favorites the shelf, `false` doesn't, and the listing carries the field.
+- [x] 3.1 Add an optional `favorite` argument to `create_shelf` in `mcp/src/tools/shelves.rs`, sent as `true` unless the agent sets it (the server's own default), and make sure the listing shows `favorite`. Tests in `mcp/src/server/tests/shelves.rs`: the default favorites the shelf, `false` doesn't, and the listing carries the field.
 
 ## 4. Web client (frontend-js)
 
