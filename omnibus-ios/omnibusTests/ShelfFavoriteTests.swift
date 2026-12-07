@@ -77,6 +77,7 @@ struct ShelfFavoriteRaceTests {
         for try await read in stream { shown.append(read.value.map(\.shelf.favorite)) }
 
         #expect(await reads.count == 2)
+        #expect(shown.first == [true], "the star shows as soon as it lands")
         #expect(shown.allSatisfy { $0 == [true] }, "the old flag is never shown once the star lands")
         #expect(try await storedFlags(store) == [true])
     }

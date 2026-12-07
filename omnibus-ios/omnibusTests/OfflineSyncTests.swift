@@ -754,6 +754,28 @@ struct GuardedRevalidationTests {
         #expect(shown.map(\.isFresh) == [false])
     }
 
+    @Test("an answer another read already stored counts as stored, and is not asked for again")
+    func answerAnOverlappingReadStoredIsNotAskedAgain() async throws {
+        let (store, file) = await scratchStore(filePrefix: "guarded-read")
+        defer { try? FileManager.default.removeItem(atPath: file) }
+        let seed = try JSONEncoder().encode(page(stars: 2))
+        await store.cachePut(key, seed)
+
+        let log = RequestLog()
+        let key = self.key
+        let answer = page(stars: 5, html: "<p>x</p>")
+        let shown = try await reads(store: store, cached: seed) {
+            _ = await log.next()
+            // A second read of the key, out at the same time, stores this same answer first.
+            await store.cachePut(key, try JSONEncoder().encode(answer))
+            return answer
+        }
+
+        #expect(await log.count == 1)
+        #expect(shown.map(\.value) == [answer])
+        #expect(shown.map(\.isFresh) == [true])
+    }
+
     @Test("asking again happens once, the replica shown each time it moves")
     func askingAgainIsBounded() async throws {
         let (store, file) = await scratchStore(filePrefix: "guarded-read")

@@ -330,6 +330,8 @@ enum Cache {
     /// When something did, the replica is newer than this answer and is shown
     /// at once — and since that write's own refresh may never come, the
     /// server is asked once more if the write has already left the queue. A
+    /// key moved only by another read storing this same answer counts as
+    /// stored: asking again would buy nothing but a second request. A
     /// retry that fails after the replica went out ends quietly when offline,
     /// as `live` does. A store that never opened (online-only) has nothing to
     /// protect, and the answer goes out as it would without the guard; so does
@@ -362,6 +364,11 @@ enum Cache {
             var outcome = GuardedPut.stored
             if !queued, let storedData {
                 outcome = await store.cachePut(key, storedData, ifGeneration: generation)
+                if outcome == .moved, let current = await store.cacheGet(key),
+                   sameJSON(current, storedData)
+                {
+                    outcome = .stored
+                }
                 if outcome == .stored { await adopted?(fresh) }
             }
             if queued || outcome == .moved {
@@ -387,6 +394,16 @@ enum Cache {
             break
         }
         continuation.finish()
+    }
+
+    /// Whether two stored answers hold the same JSON. Bytes alone can't say:
+    /// `JSONEncoder` orders an object's keys differently from one encode to the next.
+    private static func sameJSON(_ lhs: Data, _ rhs: Data) -> Bool {
+        if lhs == rhs { return true }
+        guard let left = try? JSONSerialization.jsonObject(with: lhs, options: .fragmentsAllowed),
+              let right = try? JSONSerialization.jsonObject(with: rhs, options: .fragmentsAllowed)
+        else { return false }
+        return (left as? NSObject)?.isEqual(right) ?? false
     }
 
     /// Whether the server's answer can be trusted to replace the replica.
