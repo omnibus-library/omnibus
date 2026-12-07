@@ -33,19 +33,6 @@
   border-color: var(--accent-soft);
 }
 
-.shf-error {
-  position: absolute;
-  top: 44px;
-  right: 10px;
-  z-index: 1;
-  margin: 0;
-  padding: 4px 8px;
-  border-radius: var(--r-sm);
-  background: var(--bg-3);
-  color: var(--bad);
-  font-size: 12px;
-}
-
 .shf-button[data-favorite="true"] svg {
   color: var(--accent);
 }

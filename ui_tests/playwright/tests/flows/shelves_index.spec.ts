@@ -414,10 +414,10 @@ test.describe("shelves index", () => {
         );
       });
 
-      await test.step("check the star is off and the card says why", async () => {
-        await expect(shelvesIndexPage.favoriteError(shelf.id)).toHaveText(
-          "Couldn’t change favorite",
-        );
+      await test.step("check the star is off and a toast says why", async () => {
+        await expect(
+          shelvesIndexPage.favoriteFailure(shelf.name),
+        ).toBeVisible();
         await expect(star).toHaveAccessibleName("Favorite");
       });
     });
