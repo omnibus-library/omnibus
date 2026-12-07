@@ -98,3 +98,19 @@ async fn set_favorite_propagates_db_error_when_pool_is_closed() {
     let err = set_favorite(&pool, 1, 1).await.unwrap_err();
     assert!(matches!(err, ShelfError::Sqlx(_)));
 }
+
+#[tokio::test]
+async fn clear_favorite_propagates_db_error_when_pool_is_closed() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    pool.close().await;
+    let err = clear_favorite(&pool, 1, 1).await.unwrap_err();
+    assert!(matches!(err, ShelfError::Sqlx(_)));
+}
+
+#[tokio::test]
+async fn is_favorite_propagates_db_error_when_pool_is_closed() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    pool.close().await;
+    let err = is_favorite(&pool, 1, 1).await.unwrap_err();
+    assert!(matches!(err, ShelfError::Sqlx(_)));
+}

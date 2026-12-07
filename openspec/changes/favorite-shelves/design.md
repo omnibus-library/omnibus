@@ -70,7 +70,7 @@ The data is pure SQL, so no boot backfill is needed. It runs exactly once, becau
 ## Migration Plan
 
 1. Migration `NNNN_shelf_favorites.sql`, taking the next free number at PR time per rule 06: create the table and index, then the backfill `INSERT`. Then update `db/migrations.lock`.
-2. Deploy is a normal release. There's no rollback beyond restoring a backup, since migrations are forward-only. An older binary ignores the new table.
+2. Deploy is a normal release. There's no rollback beyond restoring the pre-upgrade backup, since migrations are forward-only: an older binary refuses to boot (sqlx `VersionMissing`) once this migration is applied.
 3. Suggested PR stack:
    - `-1`: db, shared, server, MCP and OpenAPI.
    - `-2`: web.
