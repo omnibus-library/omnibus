@@ -324,32 +324,25 @@ struct BarRoundStyle: ButtonStyle {
     }
 }
 
-/// The immersive-read glyph: a page beside sound bars, drawn to match the
-/// design's mark — no SF Symbol says "read along".
-struct ImmersiveReadMark: View {
-    var size: CGFloat = 21
-
+/// Read along: the open book with a headphones badge punched into its corner.
+struct ReadAlongMark: View {
     var body: some View {
-        // Laid out on the mark's 24pt grid, scaled to `size`.
-        let unit = size / 24
-        let stroke = 1.9 * unit
-
-        HStack(alignment: .center, spacing: 3.5 * unit) {
-            RoundedRectangle(cornerRadius: 2 * unit, style: .continuous)
-                .strokeBorder(lineWidth: stroke)
-                .frame(width: 8 * unit, height: 14 * unit)
-            HStack(alignment: .center, spacing: 1.1 * unit) {
-                bar(8, unit: unit, stroke: stroke)
-                bar(12, unit: unit, stroke: stroke)
-                bar(5, unit: unit, stroke: stroke)
+        ZStack {
+            Image(systemName: "book")
+                .font(.system(size: 18, weight: .medium))
+            // The headphones come after the circle, or its erasing takes them too.
+            ZStack {
+                Circle()
+                    .frame(width: 13, height: 13)
+                    .blendMode(.destinationOut)
+                Image(systemName: "headphones")
+                    .font(.system(size: 9, weight: .semibold))
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
-        .frame(width: size, height: size)
-    }
-
-    private func bar(_ height: CGFloat, unit: CGFloat, stroke: CGFloat) -> some View {
-        Capsule()
-            .frame(width: stroke, height: height * unit)
+        .frame(width: 28, height: 28)
+        // Erase within the mark only, so the button's ground shows through the gap.
+        .compositingGroup()
     }
 }
 

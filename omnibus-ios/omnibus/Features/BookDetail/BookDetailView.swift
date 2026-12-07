@@ -958,10 +958,10 @@ struct BookDetailView: View {
                 Haptics.tap()
                 immersiveRead(book)
             } label: {
-                ImmersiveReadMark()
+                ReadAlongMark()
             }
             .buttonStyle(BarRoundStyle())
-            .accessibilityLabel("Immersive read")
+            .accessibilityLabel("Read along")
             .accessibilityIdentifier("bar-immersive-read")
         }
     }
