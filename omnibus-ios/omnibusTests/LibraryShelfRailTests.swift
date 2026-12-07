@@ -1,12 +1,11 @@
 //  LibraryShelfRailTests.swift
 //  Which shelves reach the landing rail.
 //
-//  `GET /api/shelves` answers with everything the caller may *see*, not
-//  everything they own — a public shelf from another account, and for an admin
-//  every account's private ones too. Rendering that verbatim filled the rail
-//  with other people's; restricting it to shelves you own emptied it for
-//  everyone who had never made one, hiding the only real shelf on a shared
-//  instance. The line that holds is *yours, or shared on purpose*.
+//  The reader's favorites, and nothing else, once the server flags them. A
+//  server older than favorites sends no flag, and there the old line holds:
+//  `GET /api/shelves` answers with everything the caller may *see* — a public
+//  shelf from another account, and for an admin every account's private ones
+//  too — so the rail keeps *yours, or shared on purpose*.
 
 import Testing
 
@@ -14,12 +13,12 @@ import Testing
 
 private func preview(
     id: Int64 = 1, owner: Int64 = 7, kind: ShelfKind = .manual, name: String = "Reread",
-    books: Int64 = 3, visibility: ShelfVisibility = .public
+    books: Int64 = 3, visibility: ShelfVisibility = .public, favorite: Bool? = nil
 ) -> ShelfPreview {
     ShelfPreview(
         shelf: ShelfSummary(
             id: id, ownerUserId: owner, ownerUsername: "owner-\(owner)", kind: kind,
-            name: name, visibility: visibility, accent: nil, bookCount: books
+            name: name, visibility: visibility, accent: nil, bookCount: books, favorite: favorite
         ),
         covers: []
     )
@@ -27,6 +26,67 @@ private func preview(
 
 @Suite("Landing shelves rail")
 struct LibraryShelfRailTests {
+    @Test("keeps only the favorites once the server flags them")
+    func keepsOnlyFavorites() {
+        // Three of your own, one favorited: the rail is that one.
+        let rail = LibraryModel.railShelves(
+            [
+                preview(id: 1, owner: 7, favorite: false),
+                preview(id: 2, owner: 7, favorite: true),
+                preview(id: 3, owner: 7, favorite: false),
+            ],
+            userId: 7
+        )
+        #expect(rail.map(\.id) == [2])
+    }
+
+    @Test("keeps a favorite with nothing on it")
+    func keepsAnEmptyFavorite() {
+        let empty = preview(id: 1, owner: 7, books: 0, favorite: true)
+        #expect(LibraryModel.railShelves([empty], userId: 7).map(\.id) == [1])
+    }
+
+    @Test("a reader with no favorites gets an empty rail")
+    func noFavoritesLeavesTheRailEmpty() {
+        // Not the old rule's own-and-public set: the flag is there, it just
+        // says no on every shelf.
+        let rail = LibraryModel.railShelves(
+            [preview(id: 1, owner: 7, favorite: false), preview(id: 2, owner: 9, favorite: false)],
+            userId: 7
+        )
+        #expect(rail.isEmpty)
+    }
+
+    @Test("a favorite on someone else's shelf reaches the rail")
+    func keepsAFavoriteOnAnotherReadersShelf() {
+        // The server only lists what you may see, and checks it as it reads.
+        let rail = LibraryModel.railShelves(
+            [preview(id: 1, owner: 9, visibility: .private, favorite: true)], userId: 7
+        )
+        #expect(rail.map(\.id) == [1])
+    }
+
+    @Test("favorites keep the server's order")
+    func favoritesKeepTheServersOrder() {
+        let rail = LibraryModel.railShelves(
+            [preview(id: 3, favorite: true), preview(id: 1, favorite: false), preview(id: 2, favorite: true)],
+            userId: 7
+        )
+        #expect(rail.map(\.id) == [3, 2])
+    }
+
+    @Test("an older server's unflagged list keeps the old rule")
+    func olderServerFallsBackToTheOldRule() {
+        // Reading a missing flag as "no" would empty every reader's rail.
+        let rail = LibraryModel.railShelves(
+            [preview(id: 1, owner: 7), preview(id: 2, owner: 9, visibility: .private), preview(id: 3, owner: 9)],
+            userId: 7
+        )
+        #expect(rail.map(\.id) == [1, 3])
+    }
+
+    // The old rule, which an older server's list still gets.
+
     @Test("keeps the signed-in user's own shelves")
     func keepsOwnShelves() {
         let mine = preview(id: 1, owner: 7)

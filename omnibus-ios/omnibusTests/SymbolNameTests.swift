@@ -29,6 +29,8 @@ struct SymbolNameTests {
     func shelfMenuGlyphsResolve() {
         #expect(UIImage(systemName: ShelfMenuGlyph.edit) != nil)
         #expect(UIImage(systemName: ShelfMenuGlyph.delete) != nil)
+        #expect(UIImage(systemName: ShelfMenuGlyph.favorite) != nil)
+        #expect(UIImage(systemName: ShelfMenuGlyph.favorited) != nil)
     }
 
     @Test("the shelf's off-the-network glyph resolves")

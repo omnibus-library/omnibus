@@ -33,6 +33,10 @@ struct ShelfDetailView: View {
     @State private var isGone = false
     @State private var showAddBooks = false
     @State private var showEdit = false
+    /// The star tap the reader just made, shown until the detail read agrees.
+    @State private var favoritePending: Bool?
+    @State private var favoriteBusy = false
+    @State private var favoriteFailed = false
     @State private var scrollY: CGFloat = 0
     @Environment(AppState.self) private var app
 
@@ -133,6 +137,9 @@ struct ShelfDetailView: View {
             FadingBarTitle(title: identity?.name ?? "", scrollY: scrollY, appearsAfter: 76)
         }
         .toolbar {
+            if let identity, ShelfActions.offersFavorite(identity) {
+                ToolbarItem(placement: .topBarTrailing) { favoriteButton(identity) }
+            }
             if canEdit {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -172,6 +179,45 @@ struct ShelfDetailView: View {
         }
         .refreshTask { await load(force: true) }
         .task(id: filters.clauses) { await load() }
+        .alert(ShelfFavorite.failureTitle, isPresented: $favoriteFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(ShelfFavorite.failureMessage)
+        }
+    }
+
+    /// Favorite or unfavorite this shelf: the same toggle as the tile's star,
+    /// open to every reader who can see the shelf, owner or not.
+    private func favoriteButton(_ identity: ShelfSummary) -> some View {
+        let isOn = ShelfActions.shownFavorite(pending: favoritePending, stored: identity.favorite)
+        return Button {
+            Task { await toggleFavorite(to: !isOn) }
+        } label: {
+            Image(systemName: ShelfActions.favoriteGlyph(isOn))
+                .foregroundStyle(isOn ? palette.accentColor : palette.ink0Color)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .disabled(!ShelfActions.canToggleFavorite(
+            isOnline: Connectivity.shared.isOnline, isBusy: favoriteBusy
+        ))
+        .accessibilityLabel(ShelfActions.favoriteLabel(isOn))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier("shelf-favorite")
+    }
+
+    private func toggleFavorite(to next: Bool) async {
+        Haptics.select()
+        withAnimation(Motion.snap) { favoritePending = next }
+        favoriteBusy = true
+        defer { favoriteBusy = false }
+        do {
+            try await UserDataService.setFavorite(id: id, next)
+            shelf?.favorite = next
+            indexed?.shelf.favorite = next
+        } catch {
+            favoriteFailed = true
+        }
+        withAnimation(Motion.snap) { favoritePending = nil }
     }
 
     /// A shelf you can fill asks to be filled; one driven by rules explains
@@ -304,7 +350,8 @@ struct ShelfDetailView: View {
             name: shelf.name,
             visibility: shelf.visibility,
             accent: shelf.accent,
-            bookCount: shelf.bookCount
+            bookCount: shelf.bookCount,
+            favorite: shelf.favorite
         )
     }
 

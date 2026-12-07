@@ -205,6 +205,12 @@ extension LibraryModel {
         }
     }
 
+    /// A shelf was favorited or unfavorited: the rail moves, but no membership
+    /// does, so the grid stays where the reader scrolled it whatever the filter.
+    func favoritesMoved() async {
+        await refreshShelves()
+    }
+
     var tabState: LibraryTabState {
         Self.tabState(
             hasBooks: !books.isEmpty, isLoading: isLoading || !hasAnswered, error: error,

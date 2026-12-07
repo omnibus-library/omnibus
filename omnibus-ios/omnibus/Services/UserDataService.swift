@@ -748,8 +748,10 @@ enum UserDataService {
 
     // MARK: - Shelves
 
+    // The shelf reads guard writes: a favorite toggle patches them in place,
+    // and a read already out when it lands would put the old flag back.
     static func shelves() -> AsyncThrowingStream<CacheRead<[ShelfSummary]>, Error> {
-        Cache.live(CacheKey.shelves) {
+        Cache.live(CacheKey.shelves, guardsWrites: true) {
             try await fetchShelves()
         }
     }
@@ -768,7 +770,7 @@ enum UserDataService {
     /// unit, which keeps this to a single round of requests on a cold open and
     /// none at all on a warm one.
     static func shelfPreviews() -> AsyncThrowingStream<CacheRead<[ShelfPreview]>, Error> {
-        Cache.live(CacheKey.shelfPreviews) {
+        Cache.live(CacheKey.shelfPreviews, guardsWrites: true) {
             let shelves = try await fetchShelves()
 
             return await withTaskGroup(of: (Int, ShelfPreview).self) { group in
@@ -794,7 +796,7 @@ enum UserDataService {
     }
 
     static func shelf(id: Int64) -> AsyncThrowingStream<CacheRead<Shelf>, Error> {
-        Cache.live(CacheKey.shelf(id)) {
+        Cache.live(CacheKey.shelf(id), guardsWrites: true) {
             try await APIClient.shared.get("/api/shelves/\(id)")
         }
     }
@@ -873,6 +875,50 @@ enum UserDataService {
         await dropShelfPages(id)
         await shelvesChanged()
         return shelf
+    }
+
+    /// Favorite a shelf, or stop, for the signed-in reader. Direct and never
+    /// queued: rule 08 keeps configuration out of the outbox, so the toggle is
+    /// disabled offline rather than replayed later. The cached lists take the
+    /// new flag at once and the mounted ones re-read — the rail and lists
+    /// only, since no shelf's membership moved.
+    static func setFavorite(id: Int64, _ favorite: Bool) async throws {
+        let path = "/api/shelves/\(id)/favorite"
+        let _: Empty = favorite
+            ? try await APIClient.shared.put(path, body: Empty())
+            : try await APIClient.shared.delete(path)
+        await markFavoriteLocally(id: id, favorite)
+        await MainActor.run {
+            ReplicaInvalidations.shared.note(keys: [ReplicaInvalidations.shelfFavorites])
+        }
+    }
+
+    /// Put the flag on every cached copy of the shelf, each in one store step.
+    /// A write the guarded shelf reads see, so an answer fetched before it is
+    /// refused rather than stored over it.
+    static func markFavoriteLocally(
+        id: Int64, _ favorite: Bool, in store: OfflineStore = .shared
+    ) async {
+        await updateCached(CacheKey.shelves, in: store) { (shelves: inout [ShelfSummary]) in
+            ShelfFavorite.mark(&shelves, id: id, favorite)
+        }
+        await updateCached(CacheKey.shelfPreviews, in: store) { (previews: inout [ShelfPreview]) in
+            ShelfFavorite.mark(&previews, id: id, favorite)
+        }
+        await updateCached(CacheKey.shelf(id), in: store) { (shelf: inout Shelf) in
+            shelf.favorite = favorite
+        }
+    }
+
+    /// `Cache.mutate` over any store, read and written in one actor step.
+    private static func updateCached<T: Codable & Sendable>(
+        _ key: String, in store: OfflineStore, _ change: @escaping @Sendable (inout T) -> Void
+    ) async {
+        await store.cacheUpdate(key) { data in
+            guard let data, var value = try? JSONDecoder().decode(T.self, from: data) else { return nil }
+            change(&value)
+            return try? JSONEncoder().encode(value)
+        }
     }
 
     /// Delete a shelf. Unlike a create this has a real server id to name, so it

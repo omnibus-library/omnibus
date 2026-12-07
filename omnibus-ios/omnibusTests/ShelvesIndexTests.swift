@@ -100,4 +100,24 @@ struct ShelvesIndexTests {
         defaults.set("no_such_sort", forKey: ShelvesSort.defaultsKey)
         #expect(ShelvesSort.load(from: defaults) == .name)
     }
+
+    @Test func favoriteStarShowsTheTapUntilTheStoredFlagCatchesUp() {
+        #expect(ShelfActions.shownFavorite(pending: nil, stored: true))
+        #expect(!ShelfActions.shownFavorite(pending: nil, stored: false))
+        #expect(!ShelfActions.shownFavorite(pending: nil, stored: nil))
+        #expect(ShelfActions.shownFavorite(pending: true, stored: false))
+        #expect(!ShelfActions.shownFavorite(pending: false, stored: true))
+    }
+
+    @Test func favoriteToggleMarksOnlyThatShelfInTheCachedIndex() {
+        var previews = household
+        ShelfFavorite.mark(&previews, id: 4, true)
+        #expect(previews.map(\.shelf.favorite) == [nil, nil, true, nil])
+        ShelfFavorite.mark(&previews, id: 4, false)
+        #expect(previews.first { $0.id == 4 }?.shelf.favorite == false)
+
+        var summaries = household.map(\.shelf)
+        ShelfFavorite.mark(&summaries, id: 2, true)
+        #expect(summaries.map(\.favorite) == [true, nil, nil, nil])
+    }
 }

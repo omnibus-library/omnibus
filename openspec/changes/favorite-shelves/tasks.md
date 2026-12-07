@@ -31,16 +31,19 @@ Prerequisite: the Figma comps for the star (on shelf cards, the shelf page heade
 
 ## 5. iOS client (omnibus-ios)
 
-- [ ] 5.1 Add an optional `favorite` to `ShelfSummary` / `Shelf` in `Models/Models.swift`. Make `railShelves` in `LibraryView.swift` filter on `favorite`, falling back to the old rule when no shelf carries the field. Update `LibraryShelfRailTests.swift`: favorites only, an empty favorite shown, no favorites leaves the row empty, and the old-server fallback.
-- [ ] 5.2 Make `UserDataService.shelfPreviews()` fetch cover pages for favorites only, and add `setFavorite(id:_:)`, which calls the route and refreshes the `shelves` and `shelfPreviews` caches. Test in `ShelfMemberReadTests.swift` or a new `ShelfFavoriteTests.swift`.
-- [ ] 5.3 Add a Favorite / Favorited item to `ShelfContextMenu`, shared by the grid and the row and disabled offline, and a star to `ShelfCard` on the shelves index and to the shelf page header, matching the comps. Extend `ShelfActionsTests.swift` with the offline-disabled rule and `ShelvesIndexTests.swift` with the toggle state. Name the glyphs in `ShelfMenuGlyph` so the existing resolve test covers them.
-- [ ] 5.4 Add the Favorite toggle, on by default, to `CreateShelfSheet.swift`, sending `favorite`. Add a unit test on the request it builds.
-- [ ] 5.5 Run `just ios-test`, then do an `ios-validate` tour covering the row, the grid star, the long-press menu online and offline, and the create sheet.
+- [x] 5.1 Add an optional `favorite` to `ShelfSummary` / `Shelf` in `Models/Models.swift`. Make `railShelves` in `LibraryView.swift` filter on `favorite`, falling back to the old rule when no shelf carries the field. Update `LibraryShelfRailTests.swift`: favorites only, an empty favorite shown, no favorites leaves the row empty, and the old-server fallback.
+- [x] 5.2 Make `UserDataService.shelfPreviews()` fetch cover pages for favorites only, and add `setFavorite(id:_:)`, which calls the route and refreshes the `shelves` and `shelfPreviews` caches. Test in `ShelfMemberReadTests.swift` or a new `ShelfFavoriteTests.swift`.
+  - Done differently: `shelfPreviews()` still fetches covers for every shelf. The All shelves grid and the add-to-shelf sheet read the same previews, so narrowing it blanked their tiles.
+- [x] 5.3 Add a Favorite / Favorited item to `ShelfContextMenu`, shared by the grid and the row and disabled offline, and a star to `ShelfCard` on the shelves index and to the shelf page header, matching the comps. Extend `ShelfActionsTests.swift` with the offline-disabled rule and `ShelvesIndexTests.swift` with the toggle state. Name the glyphs in `ShelfMenuGlyph` so the existing resolve test covers them.
+  - The index draws `ShelfTile`, not `ShelfCard`, so the star sits on the tile. The shelf page's star is in its bar beside the pencil. Against a server with no `favorite` field, no surface offers the star.
+- [x] 5.4 Add the Favorite toggle, on by default, to `CreateShelfSheet.swift`, sending `favorite`. Add a unit test on the request it builds.
+- [x] 5.5 Run `just ios-test`, then do an `ios-validate` tour covering the row, the grid star, the long-press menu online and offline, and the create sheet.
 
 ## 6. Integration
 
-- [ ] 6.1 Run `just check` (lint plus every Rust suite) and the `frontend-js` checks (biome, tsc, vitest). All must be green.
-- [ ] 6.2 Upgrade check: start a dev server on a copy of a pre-change database with own, empty, wishlist and shared shelves. Confirm each reader's row shows exactly their own non-wishlist shelves on web and iOS.
+- [x] 6.1 Run `just check` (lint plus every Rust suite) and the `frontend-js` checks (biome, tsc, vitest). All must be green.
+  - `scratch-server-test` fails the same way on `main` (the `/private/tmp` path on this host), so it isn't this change's.
+- [x] 6.2 Upgrade check: start a dev server on a copy of a pre-change database with own, empty, wishlist and shared shelves. Confirm each reader's row shows exactly their own non-wishlist shelves on web and iOS.
 
 ## Workflow follow-up
 
