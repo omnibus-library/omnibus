@@ -3,6 +3,7 @@ import { buildShelf } from "../data/shelves";
 import { uniqueSuffix } from "../data/unique";
 import { FIXTURE_BOOKS } from "../fixtures/epubs";
 import { expect, test } from "../fixtures/pageFixtures";
+import { failing } from "../utils/api";
 import { fetchBookUuidByTitle } from "../utils/ebooks";
 import { fixturesDir, seedLibrary } from "../utils/seed";
 
@@ -17,7 +18,7 @@ test.describe("shelves index", () => {
     ownShelf,
   }) => {
     // No account starts with a shelf, so the viewer's group needs one to lead the page.
-    await ownShelf("E2E Layout");
+    const shelf = await ownShelf("E2E Layout");
 
     await test.step("open the index", async () => {
       await shelvesIndexPage.goto();
@@ -33,19 +34,18 @@ test.describe("shelves index", () => {
       await expect(shelvesIndexPage.firstGroupHeading).toHaveText(
         "Your shelves",
       );
+      // A shelf made through the API is a favorite unless it says otherwise.
+      await expect(
+        shelvesIndexPage.favoriteStar(shelf.id),
+      ).toHaveAccessibleName("Favorited");
     });
   });
 
+  // The section is drawn even for a reader with no favorites.
   test("reach the index from the library's shelves row", async ({
     libraryPage,
     shelvesIndexPage,
-    ownShelf,
-    request,
   }) => {
-    // The row shows only once a shelf holds a book.
-    const alpha = await fetchBookUuidByTitle(request, "Alpha");
-    await ownShelf("E2E Index Row", { book_uuids: [alpha] });
-
     await test.step("open the library", async () => {
       await libraryPage.goto();
     });
@@ -314,6 +314,111 @@ test.describe("shelves index", () => {
         await expect
           .poll(() => shelvesIndexPage.groupCount())
           .toBeGreaterThan(1);
+      });
+    });
+  });
+
+  test.describe("favorites", () => {
+    test("favorite another reader's shelf from its card and find it on the library row", async ({
+      shelvesIndexPage,
+      libraryPage,
+      ownShelf,
+      expectMutation,
+      request,
+    }) => {
+      const alpha = await fetchBookUuidByTitle(request, "Alpha");
+      // The reader's favorite is theirs alone, so the admin starts without it.
+      const shelf = await ownShelf(
+        "E2E Index Star",
+        { visibility: "public", book_uuids: [alpha] },
+        "reader",
+      );
+      const star = shelvesIndexPage.favoriteStar(shelf.id);
+
+      await test.step("open the index", async () => {
+        await shelvesIndexPage.goto();
+        await expect(star).toHaveAccessibleName("Favorite");
+        await expect(star).toHaveAttribute("data-favorite", "false");
+      });
+
+      await test.step("star the shelf", async () => {
+        await expectMutation(shelves.favorite(shelf.id), () =>
+          shelvesIndexPage.toggleFavorite(shelf.id),
+        );
+      });
+
+      await test.step("check the star is on, after a reload too", async () => {
+        await expect(star).toHaveAccessibleName("Favorited");
+        await expect(star).toHaveAttribute("data-favorite", "true");
+        await shelvesIndexPage.reload();
+        await expect(star).toHaveAccessibleName("Favorited");
+      });
+
+      await test.step("check the library row carries it", async () => {
+        await shelvesIndexPage.topNav.openLibrary();
+        await libraryPage.assertDisplayed();
+        await expect(libraryPage.galleryShelfTile(shelf.id)).toBeVisible();
+      });
+    });
+
+    test("unfavorite a shelf from its card and drop it from the library row", async ({
+      shelvesIndexPage,
+      libraryPage,
+      ownShelf,
+      expectMutation,
+    }) => {
+      const shelf = await ownShelf("E2E Index Unstar");
+      const star = shelvesIndexPage.favoriteStar(shelf.id);
+
+      await test.step("find the shelf on the library row", async () => {
+        await libraryPage.goto();
+        await expect(libraryPage.galleryShelfTile(shelf.id)).toBeVisible();
+      });
+
+      await test.step("unstar it on the index", async () => {
+        await libraryPage.shelfGallery.openAllShelves();
+        await shelvesIndexPage.assertDisplayed();
+        await expect(star).toHaveAccessibleName("Favorited");
+        await expectMutation(shelves.unfavorite(shelf.id), () =>
+          shelvesIndexPage.toggleFavorite(shelf.id),
+        );
+        await expect(star).toHaveAccessibleName("Favorite");
+      });
+
+      await test.step("check the library row no longer carries it", async () => {
+        await shelvesIndexPage.topNav.openLibrary();
+        await expect(libraryPage.shelfGallery.allBooksTile).toBeVisible();
+        await expect(libraryPage.galleryShelfTile(shelf.id)).toHaveCount(0);
+        // The card stays: a shelf off the row is not gone.
+        await libraryPage.shelfGallery.openAllShelves();
+        await expect(shelvesIndexPage.shelfCard(shelf.id)).toBeVisible();
+      });
+    });
+
+    test("put the star back and say so when favoriting fails", async ({
+      shelvesIndexPage,
+      ownShelf,
+      expectMutation,
+    }) => {
+      const shelf = await ownShelf("E2E Index Star Fail", { favorite: false });
+      const star = shelvesIndexPage.favoriteStar(shelf.id);
+
+      await test.step("open the index while favoriting fails", async () => {
+        await shelvesIndexPage.forceServerError(shelves.favorite());
+        await shelvesIndexPage.goto();
+      });
+
+      await test.step("star the shelf", async () => {
+        await expectMutation(failing(shelves.favorite(shelf.id)), () =>
+          shelvesIndexPage.toggleFavorite(shelf.id),
+        );
+      });
+
+      await test.step("check the star is off and the card says why", async () => {
+        await expect(shelvesIndexPage.favoriteError(shelf.id)).toHaveText(
+          "Couldn’t change favorite",
+        );
+        await expect(star).toHaveAccessibleName("Favorite");
       });
     });
   });

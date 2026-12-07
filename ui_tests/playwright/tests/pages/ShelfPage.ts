@@ -25,6 +25,9 @@ export class ShelfPage extends BasePage {
   readonly backLink: Locator;
   readonly addBooksButton: Locator;
   readonly editButton: Locator;
+  /** Never locked, even on a shelf the viewer can't change. */
+  readonly favoriteButton: Locator;
+  readonly favoriteError: Locator;
   readonly moreButton: Locator;
   readonly lockNote: Locator;
   readonly bookGrid: Locator;
@@ -59,6 +62,8 @@ export class ShelfPage extends BasePage {
     this.backLink = page.getByTestId("shelf-back");
     this.addBooksButton = page.getByTestId("shelf-add-books");
     this.editButton = page.getByTestId("shelf-edit");
+    this.favoriteButton = page.getByTestId("shelf-favorite");
+    this.favoriteError = page.getByTestId("shelf-favorite-error");
     this.moreButton = page.getByTestId("shelf-actions");
     this.lockNote = page.getByTestId("shelf-lock-reason");
     this.bookGrid = page.getByTestId("shelf-grid");
@@ -138,6 +143,11 @@ export class ShelfPage extends BasePage {
   /** Presses Edit shelf while it is greyed, to show it is inert. */
   async openEditShelfAnyway(): Promise<void> {
     await this.editButton.click({ force: true });
+  }
+
+  /** Favorites the shelf, or unfavorites it. */
+  async toggleFavorite(): Promise<void> {
+    await this.favoriteButton.click();
   }
 
   async removeBook(bookUuid: string): Promise<void> {

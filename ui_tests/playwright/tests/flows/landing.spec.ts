@@ -28,8 +28,8 @@ test.describe("library page", () => {
     });
   });
 
-  // The row shows only once the reader has a shelf with books on it, so this
-  // runs as the worker reader, whose `filterShelf` no other spec sees.
+  // Runs as the worker reader, whose `filterShelf` is a favorite no other spec
+  // sees, so the row has a shelf tile to show.
   test("show the shelves row", async ({ readerLibraryPage, filterShelf }) => {
     const gallery = readerLibraryPage.shelfGallery;
 

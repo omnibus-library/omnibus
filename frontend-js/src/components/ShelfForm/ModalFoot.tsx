@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Button } from "../Button/Button";
 import { BusyLabel } from "../Loading/Loading";
 
@@ -7,6 +8,8 @@ type ModalFootProps = {
   busy: boolean;
   onCancel: () => void;
   cancelTestId?: string;
+  /** Sits at the start of the row, before the buttons. */
+  lead?: ReactNode;
   submit: {
     label: string;
     busyLabel: string;
@@ -23,10 +26,12 @@ export function ModalFoot({
   busy,
   onCancel,
   cancelTestId,
+  lead,
   submit,
 }: ModalFootProps) {
   return (
     <div className={className}>
+      {lead}
       <Button
         className="shelf-btn-ghost"
         data-testid={cancelTestId}

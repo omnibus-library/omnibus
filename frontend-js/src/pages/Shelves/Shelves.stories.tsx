@@ -1,17 +1,21 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { http } from "msw";
 import { Route, Routes } from "react-router";
 import { expect, waitFor, within } from "storybook/test";
 import type { CreateShelfRequest } from "../../api/generated/schemas";
 import {
   createShelfHandler,
+  deferred,
   failing,
   hanging,
+  shelfFavoriteHandlers,
   shelvesHandler,
 } from "../../testing/handlers";
 import { aWireShelf, aWireShelfDetail, WIRE_ADA } from "../../testing/wire";
 import { Shelves } from "./Shelves";
 
 const created: CreateShelfRequest[] = [];
+const favoriteWrites: string[] = [];
 
 const BOB = { owner_user_id: 2, owner_username: "bob" };
 
@@ -285,5 +289,158 @@ export const NewShelfFromEmpty: Story = {
     await waitFor(() =>
       expect(canvas.queryByRole("dialog", { name: "New shelf" })).toBeNull(),
     );
+  },
+};
+
+/** Bob's public shelf starts unfavorited: its star flips the label both ways and sends each change. */
+export const FavoriteToggle: Story = {
+  beforeEach({ msw }) {
+    favoriteWrites.length = 0;
+    msw.use(
+      ...shelfFavoriteHandlers(
+        SHELVES.map((s) => (s.id === 6 ? { ...s, favorite: false } : s)),
+        favoriteWrites,
+      ),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const star = await canvas.findByTestId("shelf-favorite-6");
+    await expect(star).toHaveAccessibleName("Favorite");
+    await expect(star).toHaveAccessibleDescription("Bob’s picks");
+
+    await userEvent.click(star);
+    await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
+    // A click while the first save is in flight is ignored, so wait for it to settle.
+    await waitFor(() => expect(star).toHaveAttribute("aria-busy", "false"));
+    await expect(favoriteWrites).toEqual(["favorite:6"]);
+
+    await userEvent.click(star);
+    await waitFor(() => expect(star).toHaveAccessibleName("Favorite"));
+    await expect(favoriteWrites).toEqual(["favorite:6", "unfavorite:6"]);
+  },
+};
+
+/** A refused toggle puts the star back and says so. */
+export const FavoriteRefused: Story = {
+  beforeEach({ msw }) {
+    favoriteWrites.length = 0;
+    msw.use(
+      ...shelfFavoriteHandlers(SHELVES, favoriteWrites, { refuse: true }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const star = await canvas.findByTestId("shelf-favorite-3");
+    await expect(star).toHaveAccessibleName("Favorited");
+
+    await userEvent.click(star);
+
+    await expect(
+      await canvas.findByTestId("shelf-favorite-error-3"),
+    ).toHaveTextContent("Couldn’t change favorite");
+    await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
+    await expect(favoriteWrites).toEqual(["unfavorite:3"]);
+  },
+};
+
+// Holds FavoriteInFlight's PUT until the story releases it.
+let favoriteGate = deferred();
+// Every favorite write FavoriteInFlight sends, logged as it arrives rather than as it is answered.
+const favoriteSent: string[] = [];
+
+/** A second click while the first change is on its way is ignored, so the two can't land out of order. */
+export const FavoriteInFlight: Story = {
+  beforeEach({ msw }) {
+    favoriteWrites.length = 0;
+    favoriteSent.length = 0;
+    favoriteGate = deferred();
+    msw.use(
+      // Both answer nothing once they have logged (the PUT once released), so the request falls through to the handlers below.
+      http.put("/api/shelves/:id/favorite", ({ params }) => {
+        favoriteSent.push(`favorite:${params.id}`);
+        return favoriteGate.promise;
+      }),
+      http.delete("/api/shelves/:id/favorite", ({ params }) => {
+        favoriteSent.push(`unfavorite:${params.id}`);
+      }),
+      ...shelfFavoriteHandlers(
+        SHELVES.map((s) => (s.id === 6 ? { ...s, favorite: false } : s)),
+        favoriteWrites,
+      ),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const star = await canvas.findByTestId("shelf-favorite-6");
+
+    await userEvent.click(star);
+    await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
+    await expect(star).toHaveAttribute("aria-busy", "true");
+    await userEvent.click(star);
+
+    favoriteGate.release();
+    // Not busy means no write for this shelf is pending, so any second write has already arrived.
+    await waitFor(() => expect(star).toHaveAttribute("aria-busy", "false"));
+    await expect(star).toHaveAccessibleName("Favorited");
+    await expect(favoriteSent).toEqual(["favorite:6"]);
+    await expect(favoriteWrites).toEqual(["favorite:6"]);
+  },
+};
+
+// Hold FavoriteTwoAtOnce's PUTs for shelves 4 and 6 until the story releases each.
+let gate4 = deferred();
+let gate6 = deferred();
+// How many times the shelf list has been read.
+let listReads = 0;
+
+/** Two shelves starred at once both stay starred, and only the last save to settle reads the list again. */
+export const FavoriteTwoAtOnce: Story = {
+  beforeEach({ msw }) {
+    favoriteWrites.length = 0;
+    favoriteSent.length = 0;
+    gate4 = deferred();
+    gate6 = deferred();
+    listReads = 0;
+    msw.use(
+      // Each answers nothing once it has logged (the PUT once released), so the request falls through to the handlers below.
+      http.get("/api/shelves", () => {
+        listReads += 1;
+      }),
+      http.put("/api/shelves/:id/favorite", ({ params }) => {
+        favoriteSent.push(`favorite:${params.id}`);
+        return (params.id === "4" ? gate4 : gate6).promise;
+      }),
+      ...shelfFavoriteHandlers(
+        SHELVES.map((s) =>
+          s.id === 4 || s.id === 6 ? { ...s, favorite: false } : s,
+        ),
+        favoriteWrites,
+      ),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const first = await canvas.findByTestId("shelf-favorite-4");
+    const second = await canvas.findByTestId("shelf-favorite-6");
+    const reads = listReads;
+
+    await userEvent.click(first);
+    await userEvent.click(second);
+    await waitFor(() =>
+      expect(favoriteSent).toEqual(["favorite:4", "favorite:6"]),
+    );
+    await expect(first).toHaveAccessibleName("Favorited");
+    await expect(second).toHaveAccessibleName("Favorited");
+
+    gate4.release();
+    // Not busy means the first save has settled, along with any read it started.
+    await waitFor(() => expect(first).toHaveAttribute("aria-busy", "false"));
+    await expect(listReads).toBe(reads);
+    await expect(first).toHaveAccessibleName("Favorited");
+    await expect(second).toHaveAccessibleName("Favorited");
+
+    gate6.release();
+    await waitFor(() => expect(second).toHaveAttribute("aria-busy", "false"));
+    await expect(listReads).toBe(reads + 1);
+    await expect(first).toHaveAccessibleName("Favorited");
+    await expect(second).toHaveAccessibleName("Favorited");
+    await expect(favoriteWrites).toEqual(["favorite:4", "favorite:6"]);
   },
 };

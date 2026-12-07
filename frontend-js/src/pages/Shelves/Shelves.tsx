@@ -6,6 +6,7 @@ import { LockGlyph } from "../../components/Glyphs/Glyphs";
 import { Loading } from "../../components/Loading/Loading";
 import { PageError } from "../../components/PageState/PageState";
 import { PageTitle } from "../../components/PageTitle/PageTitle";
+import { FavoriteBadge } from "../../components/ShelfFavorite/ShelfFavorite";
 import { CreateShelfModal } from "../../components/ShelfForm/CreateShelfModal";
 import {
   accentStyle,
@@ -250,6 +251,11 @@ export function Shelves() {
                           ownerLabel={owner.isViewer ? "You" : shelf.owner.name}
                         />
                       </Link>
+                      {/* Beside the link, not in it: a control can't nest inside one. */}
+                      <FavoriteBadge
+                        shelf={shelf}
+                        describedBy={`shelf-card-name-${shelf.id}`}
+                      />
                     </div>
                   ))}
                 </div>

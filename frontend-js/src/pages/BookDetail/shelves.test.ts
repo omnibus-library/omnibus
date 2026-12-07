@@ -24,6 +24,7 @@ function aShelf(overrides: Partial<Shelf> = {}): Shelf {
     accent: null,
     bookCount: 0,
     covers: [],
+    favorite: true,
     owner: { id: ADA.id, name: "ada", hasAvatar: false },
     ...overrides,
   };

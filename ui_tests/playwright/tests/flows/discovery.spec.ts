@@ -60,7 +60,7 @@ test.describe("author page", () => {
     request,
   }) => {
     const name = "Niklaus Wirth";
-    // The row lists only a shelf with books, so it holds one not by Wirth.
+    // A shelf of a book not by Wirth, so selecting it hides his.
     const shelf = await ownShelf("Show in library", {
       book_uuids: [await fetchBookUuidByTitle(request, "Alpha")],
     });

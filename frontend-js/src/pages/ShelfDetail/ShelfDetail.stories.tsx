@@ -223,6 +223,66 @@ export const KoboToggleFailing: Story = {
   },
 };
 
+/** The owner's own shelf starts favorited: its header button flips both ways and sends each change. */
+export const FavoriteToggle: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const star = await canvas.findByTestId("shelf-favorite");
+    await expect(star).toHaveAccessibleName("Favorited");
+
+    await userEvent.click(star);
+    await waitFor(() => expect(star).toHaveAccessibleName("Favorite"));
+    // A click while the first save is in flight is ignored, so wait for it to settle.
+    await waitFor(() => expect(star).toHaveAttribute("aria-busy", "false"));
+    await userEvent.click(star);
+    await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
+
+    await expect(writes).toEqual([
+      { op: "favorite", on: false },
+      { op: "favorite", on: true },
+    ]);
+  },
+};
+
+/** Another reader's shelf locks its edits but never the favorite, which is the viewer's own. */
+export const FavoriteOnOthersShelf: Story = {
+  parameters: { user: NOT_ADMIN },
+  beforeEach({ msw }) {
+    msw.use(
+      ...shelfDetailHandlers(
+        aWireShelfDetail({ visibility: "public", favorite: false, ...BOB }),
+        MEMBERS,
+        writes,
+      ),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const star = await canvas.findByTestId("shelf-favorite");
+    await expect(star).toHaveAccessibleName("Favorite");
+    await expect(star).not.toHaveAttribute("aria-disabled");
+
+    await userEvent.click(star);
+
+    await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
+    await expect(writes).toEqual([{ op: "favorite", on: true }]);
+  },
+};
+
+export const FavoriteFailing: Story = {
+  beforeEach({ msw }) {
+    msw.use(failing("delete", "/api/shelves/:id/favorite", 500));
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByTestId("shelf-favorite"));
+
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "Couldn’t change favorite: failed with 500",
+    );
+    await expect(canvas.getByTestId("shelf-favorite")).toHaveAccessibleName(
+      "Favorited",
+    );
+  },
+};
+
 const patches: string[] = [];
 
 export const KoboTogglePending: Story = {

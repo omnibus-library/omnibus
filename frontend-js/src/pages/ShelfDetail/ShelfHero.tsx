@@ -19,6 +19,10 @@ import {
 } from "../../components/Glyphs/Glyphs";
 import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
 import {
+  FavoriteButton,
+  useShelfFavorite,
+} from "../../components/ShelfFavorite/ShelfFavorite";
+import {
   kindLabel,
   ruleText,
   visibilityLabel,
@@ -180,7 +184,7 @@ type ActionsProps = {
   onEdit: () => void;
 };
 
-/** Add books, Edit shelf and ⋯: each stays put but greyed and inert, described by the lock note, when the viewer can't edit. */
+/** Add books, Favorite, Edit shelf and ⋯: all but Favorite stay put but greyed and inert, described by the lock note, when the viewer can't edit. */
 function ShelfActions({ shelf, access, full, onAdd, onEdit }: ActionsProps) {
   const client = useQueryClient();
   // Lives here, not in the menu, which unmounts on choosing an item.
@@ -189,6 +193,7 @@ function ShelfActions({ shelf, access, full, onAdd, onEdit }: ActionsProps) {
       updateShelf(shelf.id, { sync_to_kobo: !shelf.syncToKobo }),
     onSuccess: () => invalidateShelf(client, shelf.id),
   });
+  const favorite = useShelfFavorite(shelf.id);
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const editable = canEdit(access);
@@ -218,6 +223,12 @@ function ShelfActions({ shelf, access, full, onAdd, onEdit }: ActionsProps) {
             Add books
           </button>
         )}
+        {/* A favorite is the viewer's own, so it is never locked. */}
+        <FavoriteButton
+          favorite={shelf.favorite}
+          busy={favorite.busy}
+          onToggle={() => favorite.toggle(!shelf.favorite)}
+        />
         <button
           type="button"
           className={manual ? "btn shd-action" : "btn primary shd-action"}
@@ -275,6 +286,15 @@ function ShelfActions({ shelf, access, full, onAdd, onEdit }: ActionsProps) {
           data-testid="shelf-kobo-error"
         >
           {`Couldn’t change Kobo sync: ${toggle.error.message}`}
+        </p>
+      )}
+      {favorite.error && (
+        <p
+          role="alert"
+          className="error shd-alert"
+          data-testid="shelf-favorite-error"
+        >
+          {`Couldn’t change favorite: ${favorite.error.message}`}
         </p>
       )}
       {deleting && (
