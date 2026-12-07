@@ -7,13 +7,16 @@ name: Pages
 # branch per sha, ~17k files, with the site root a redirect into the newest
 # `main` report. That publishing is gone (see e2e.yml), so this workflow owns
 # the branch outright and force-pushes a single-commit orphan: the tree is
-# exactly `site/src/`, and no report history accumulates behind it.
+# `site/src/` plus the /specs build of `openspec/`, and no report history
+# accumulates behind it.
 
 on:
   push:
     branches: [main]
     paths:
       - "site/**"
+      - "openspec/**"
+      - "scripts/site_specs.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -38,8 +41,9 @@ jobs:
       - name: Check docs pages
         run: python3 scripts/site_docs.py check
 
-      # No build step: site/src/ is what gets served. `.nojekyll` keeps Pages
-      # from running Jekyll over it (which would drop any _-prefixed path).
+      # No bundler: site/src/ plus the /specs copy of openspec/ is what gets
+      # served. `.nojekyll` keeps Pages from running Jekyll over it (which
+      # would drop any _-prefixed path).
       - name: Publish site/src to gh-pages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -49,6 +53,7 @@ jobs:
 
           work="$(mktemp -d)"
           cp -R site/src/. "$work/"
+          python3 scripts/site_specs.py build "$work"
           touch "$work/.nojekyll"
 
           cd "$work"
