@@ -9,7 +9,6 @@ import {
   type UserId,
 } from "../../api";
 import { bookCount } from "../../format";
-import { useCurrentUser } from "../../session";
 import {
   loadShelfSelection,
   type Prefs,

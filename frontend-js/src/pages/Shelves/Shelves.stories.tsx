@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { http } from "msw";
 import { Route, Routes } from "react-router";
 import { expect, waitFor, within } from "storybook/test";
 import type { CreateShelfRequest } from "../../api/generated/schemas";
 import {
   createShelfHandler,
+  deferred,
   failing,
   hanging,
   shelfFavoriteHandlers,
@@ -335,5 +337,40 @@ export const FavoriteRefused: Story = {
     ).toHaveTextContent("Couldn’t change favorite");
     await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
     await expect(favoriteWrites).toEqual(["unfavorite:3"]);
+  },
+};
+
+// Holds FavoriteInFlight's PUT until the story releases it.
+let favoriteGate = deferred();
+
+/** A second click while the first change is on its way is ignored, so the two can't land out of order. */
+export const FavoriteInFlight: Story = {
+  beforeEach({ msw }) {
+    favoriteWrites.length = 0;
+    favoriteGate = deferred();
+    msw.use(
+      // Answers nothing once released, so the request falls through to the handlers below.
+      http.put("/api/shelves/:id/favorite", () => favoriteGate.promise),
+      ...shelfFavoriteHandlers(
+        SHELVES.map((s) => (s.id === 6 ? { ...s, favorite: false } : s)),
+        favoriteWrites,
+      ),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const star = await canvas.findByTestId("shelf-favorite-6");
+
+    await userEvent.click(star);
+    await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
+    await expect(star).toHaveAttribute("aria-busy", "true");
+    await userEvent.click(star);
+    // Long enough for an unguarded second click to flip the star and send its DELETE.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await expect(star).toHaveAccessibleName("Favorited");
+
+    favoriteGate.release();
+    await waitFor(() => expect(star).toHaveAttribute("aria-busy", "false"));
+    await expect(star).toHaveAccessibleName("Favorited");
+    await expect(favoriteWrites).toEqual(["favorite:6"]);
   },
 };

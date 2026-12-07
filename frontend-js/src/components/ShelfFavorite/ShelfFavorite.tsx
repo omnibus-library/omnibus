@@ -14,12 +14,19 @@ export const favoriteLabel = (favorite: boolean) =>
 
 /**
  * Favorites or unfavorites shelf `id`. The shelf list and the shelf's own
- * detail flip at once, roll back when the server refuses, and are read again
+ * detail flip at once, flip back when the server refuses, and are read again
  * either way.
  */
 export function useShelfFavorite(id: number) {
   const client = useQueryClient();
   const detailKey = shelfQuery(id).queryKey;
+  // Only this shelf's entry moves: a snapshot of the whole list would also undo other shelves' toggles still in flight.
+  const flip = (favorite: boolean) => {
+    client.setQueryData(shelvesQuery.queryKey, (list) =>
+      list?.map((s) => (s.id === id ? { ...s, favorite } : s)),
+    );
+    client.setQueryData(detailKey, (d) => d && { ...d, favorite });
+  };
   return useMutation({
     mutationFn: (favorite: boolean) => setShelfFavorite(id, favorite),
     onMutate: async (favorite: boolean) => {
@@ -27,22 +34,9 @@ export function useShelfFavorite(id: number) {
         client.cancelQueries({ queryKey: shelvesQuery.queryKey }),
         client.cancelQueries({ queryKey: detailKey }),
       ]);
-      const list = client.getQueryData(shelvesQuery.queryKey);
-      const detail = client.getQueryData(detailKey);
-      if (list) {
-        client.setQueryData(
-          shelvesQuery.queryKey,
-          list.map((s) => (s.id === id ? { ...s, favorite } : s)),
-        );
-      }
-      if (detail)
-        client.setQueryData(detailKey, (d) => d && { ...d, favorite });
-      return { list, detail };
+      flip(favorite);
     },
-    onError: (_error, _favorite, before) => {
-      if (before?.list) client.setQueryData(shelvesQuery.queryKey, before.list);
-      if (before?.detail) client.setQueryData(detailKey, before.detail);
-    },
+    onError: (_error, favorite) => flip(!favorite),
     onSettled: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: shelvesQuery.queryKey }),
@@ -71,7 +65,9 @@ export function FavoriteBadge({
         aria-label={label}
         aria-describedby={describedBy}
         title={label}
-        onClick={() => toggle.mutate(!shelf.favorite)}
+        aria-busy={toggle.isPending}
+        // A second toggle while one is in flight could reach the server first and leave the opposite of the last click.
+        onClick={() => !toggle.isPending && toggle.mutate(!shelf.favorite)}
       >
         <StarGlyph size={13} filled={shelf.favorite} />
       </button>
@@ -91,9 +87,12 @@ export function FavoriteBadge({
 /** The labelled star in a shelf page's action bar; the bar owns the toggle, so its error can sit below the bar. */
 export function FavoriteButton({
   favorite,
+  busy,
   onToggle,
 }: {
   favorite: boolean;
+  /** A change is in flight, so clicks are ignored until it settles. */
+  busy: boolean;
   onToggle: () => void;
 }) {
   return (
@@ -102,7 +101,8 @@ export function FavoriteButton({
       className="btn shd-action shf-button"
       data-testid="shelf-favorite"
       data-favorite={favorite}
-      onClick={onToggle}
+      aria-busy={busy}
+      onClick={() => !busy && onToggle()}
     >
       <StarGlyph filled={favorite} />
       {favoriteLabel(favorite)}

@@ -906,24 +906,44 @@ export const ShelvesLoading: Story = {
   },
 };
 
+// Whether the shelves list answers; ShelvesFailing brings it back before its retry.
+let shelvesUp = false;
+
+/** A failed list says so in the row, unlike a reader with no favorites, and its retry fills the row. */
 export const ShelvesFailing: Story = {
   beforeEach({ msw }) {
+    shelvesUp = false;
     msw.use(
       libraryHandler(aWireLibrary(6), 10),
-      failing("get", "/api/shelves", 500),
-    );
-  },
-  play: async ({ canvas, canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelectorAll(".lmq-shent-pending")).toHaveLength(
-        0,
+      http.get("/api/shelves", () =>
+        shelvesUp
+          ? HttpResponse.json(SHELF_LIST)
+          : new HttpResponse("failed with 500", { status: 500 }),
       ),
     );
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const retry = await canvas.findByRole("button", {
+      name: "Your favorite shelves didn’t load. Try again",
+    });
     await expect(
-      await canvas.findByRole("button", { name: "All Books, 6 books" }),
+      canvasElement.querySelectorAll(".lmq-shent-pending"),
+    ).toHaveLength(0);
+    await expect(
+      canvas.getByRole("button", { name: "All Books, 6 books" }),
     ).toBeInTheDocument();
     await expect(
       canvas.queryByRole("button", { name: /^Winter reads/ }),
+    ).not.toBeInTheDocument();
+
+    shelvesUp = true;
+    await userEvent.click(retry);
+
+    await expect(
+      await canvas.findByRole("button", { name: "Winter reads, 5 books" }),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.queryByTestId("gallery-shelves-retry"),
     ).not.toBeInTheDocument();
   },
 };

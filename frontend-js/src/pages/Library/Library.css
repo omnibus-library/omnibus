@@ -893,6 +893,12 @@
   border-radius: 3px;
   color: var(--ink-3);
 }
+.lmq-shent-failed .lmq-shent-name {
+  color: var(--ink-2);
+}
+.lmq-shent-failed .lmq-shent-meta {
+  color: var(--accent);
+}
 .lmq-shent:hover .lmq-shent-name {
   color: var(--ink-0);
 }
