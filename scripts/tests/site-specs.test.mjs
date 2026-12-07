@@ -903,3 +903,23 @@ test("raw_fetch_failure_shows_pr_load_failure", async () => {
     assert.ok(!view.body.includes("Could not load the specs."), status);
   }
 });
+
+test("stalled_open_pr_lookup_still_draws_home", { timeout: 5000 }, async () => {
+  const site = homeFetch({ search: searchOf(3163), files: { 3163: added(...FAVORITE_SHELVES) } });
+  /** Never answers, and only gives up when the caller passed a signal that aborts. */
+  const stall = (init) => new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal.reason)));
+
+  const keepLoopAlive = setTimeout(() => {}, 4000); // AbortSignal.timeout's own timer does not hold a Node process open
+  try {
+    for (const stalled of [SEARCH, filesCall(3163)]) {
+      const fetch = (url, init) => (url === stalled ? stall(init) : site(url, init));
+
+      const view = await render("/omnibus/specs/", { root: ROOT, fetch, lookupTimeoutMs: 20 });
+
+      assert.ok(view.body.split('<h2 id="open-spec-prs">')[1].includes("Could not load open PRs."), stalled);
+      assert.ok(view.body.includes('<a class="card" href="/omnibus/specs/changes/favorite-shelves/">'), stalled);
+    }
+  } finally {
+    clearTimeout(keepLoopAlive);
+  }
+});

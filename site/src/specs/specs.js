@@ -7,6 +7,7 @@ const OPENSPEC_TREE = `${GITHUB}/tree/main/openspec`;
 const API = "https://api.github.com/repos/omnibus-library/omnibus";
 const RAW = "https://raw.githubusercontent.com";
 const OPEN_SPEC_PRS = "is%3Apr+is%3Aopen+label%3Aopenspec";
+const LOOKUP_TIMEOUT_MS = 8000;
 const DOCUMENTS = ["proposal.md", "design.md", "tasks.md"];
 const FILES_PER_PAGE = 100;
 const MAX_FILE_PAGES = 30; // GitHub lists at most 3,000 files of a pull request
@@ -16,7 +17,7 @@ const COMMIT_SHA = /^[0-9a-f]{40}$/;
 /** @typedef {{ kind: 'home' } | { kind: 'capability', name: string } | { kind: 'change', name: string }
  *   | { kind: 'archived', name: string } | { kind: 'pr', pr: number, page: Route } | { kind: 'not-found' }} Route */
 /** @typedef {{ kind: 'page', title: string, nav: string, body: string } | { kind: 'redirect', to: string }} View */
-/** @typedef {{ root: string, fetch: typeof fetch, tree: Map<string, string>, base: string, preview: { pr: number, files: PrFile[] } | null }} Page
+/** @typedef {{ root: string, fetch: typeof fetch, lookupTimeoutMs: number, tree: Map<string, string>, base: string, preview: { pr: number, files: PrFile[] } | null }} Page
  *   `tree` maps each openspec/ path to the URL of its text, `base` is the path every link stays under, `preview` the pull request shown */
 /** @typedef {{ filename: string, status: string, previous_filename?: string }} PrFile */
 
@@ -153,8 +154,8 @@ class RateLimited extends Error {
   }
 }
 
-async function getJson(fetch, url) {
-  const res = await fetch(url);
+async function getJson(fetch, url, init) {
+  const res = await fetch(url, init);
   if (res.ok) return res.json();
   if ((res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0") {
     throw new RateLimited(Number.parseInt(res.headers.get("x-ratelimit-reset") ?? "", 10));
@@ -255,11 +256,13 @@ function homeBody(found, base, openPrs) {
 }
 
 /** The home page's open-PR group: a card for each open PR labelled `openspec`, or why they could not be listed. */
-async function openPrsHtml({ fetch, root }) {
+async function openPrsHtml({ fetch, root, lookupTimeoutMs }) {
+  // One budget for the search and every files call, so a stalled network shows the group's error instead of a blank page.
+  const init = { signal: AbortSignal.timeout(lookupTimeoutMs) };
   try {
-    const { items } = await getJson(fetch, `https://api.github.com/search/issues?q=repo%3Aomnibus-library%2Fomnibus+${OPEN_SPEC_PRS}`);
+    const { items } = await getJson(fetch, `https://api.github.com/search/issues?q=repo%3Aomnibus-library%2Fomnibus+${OPEN_SPEC_PRS}`, init);
     if (!Array.isArray(items) || !items.every((item) => Number.isInteger(item?.number))) throw new Error("unexpected search result");
-    const changed = await Promise.all(items.map((item) => getJson(fetch, `${API}/pulls/${item.number}/files?per_page=${FILES_PER_PAGE}`)));
+    const changed = await Promise.all(items.map((item) => getJson(fetch, `${API}/pulls/${item.number}/files?per_page=${FILES_PER_PAGE}`, init)));
     const cards = items.map(({ number }, i) => {
       const found = touched(changed[i].filter((file) => file.status !== "removed").map((file) => file.filename));
       const folders = found.changes.length + found.archive.length ? [...found.changes, ...found.archive] : found.capabilities;
@@ -441,20 +444,20 @@ async function drawPreview(page, target) {
   }
 }
 
-async function draw(pathname, { root, fetch }) {
+async function draw(pathname, { root, fetch, lookupTimeoutMs = LOOKUP_TIMEOUT_MS }) {
   const target = route(pathname, root);
   if (target.kind === "not-found") return notFound(root);
   const paths = await getJson(fetch, `${root}specs/manifest.json`);
   if (!Array.isArray(paths)) throw new Error("manifest.json is not a list");
   const base = `${root}specs/`;
-  const page = { root, fetch, base, preview: null, tree: new Map(paths.map((path) => [path, `${base}${path}`])) };
+  const page = { root, fetch, lookupTimeoutMs, base, preview: null, tree: new Map(paths.map((path) => [path, `${base}${path}`])) };
   return target.kind === "pr" ? drawPreview(page, target) : drawPage(page, target);
 }
 
 /**
  * The view for a URL path: a page to draw, or a redirect. Never rejects: a failure is a page that says so.
  * @param {string} pathname
- * @param {{ root: string, fetch: typeof fetch }} context  `root` is the site root path, e.g. `/omnibus/`
+ * @param {{ root: string, fetch: typeof fetch, lookupTimeoutMs?: number }} context  `root` is the site root path, e.g. `/omnibus/`
  * @returns {Promise<View>}
  */
 export async function render(pathname, context) {
