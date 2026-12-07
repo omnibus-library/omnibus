@@ -2086,7 +2086,6 @@ export const NewShelfFromGallery: Story = {
         match_mode: null,
         rules: [],
         book_uuids: [],
-        favorite: true,
       },
     ]);
     await waitFor(() => expect(shelfReads).toBe(2));

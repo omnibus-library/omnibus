@@ -65,7 +65,6 @@ export const CreateSmart: Story = {
         match_mode: "all",
         rules: [{ field: "tag", op: "is", value: "Fantasy" }],
         book_uuids: [],
-        favorite: true,
       },
     ]);
   },
@@ -122,7 +121,6 @@ export const Prefilled: Story = {
           { field: "format", op: "includes", value: "epub" },
         ],
         book_uuids: [],
-        favorite: true,
       },
     ]);
   },
@@ -158,7 +156,6 @@ export const CreateHandPicked: Story = {
         match_mode: null,
         rules: [],
         book_uuids: [uuidOf(1), uuidOf(3)],
-        favorite: true,
       },
     ]);
   },

@@ -218,7 +218,6 @@ export const SaveAsShelf: Story = {
           { field: "format", op: "includes", value: "epub" },
         ],
         book_uuids: [],
-        favorite: true,
       },
     ]);
     // The new shelf is not opened, but the shelf list is stale now.
