@@ -875,6 +875,29 @@ enum UserDataService {
         return shelf
     }
 
+    /// Favorite a shelf, or stop, for the signed-in reader. Direct and never
+    /// queued: rule 08 keeps configuration out of the outbox, so the toggle is
+    /// disabled offline rather than replayed later. The cached lists take the
+    /// new flag at once and the mounted ones re-read.
+    static func setFavorite(id: Int64, _ favorite: Bool) async throws {
+        let path = "/api/shelves/\(id)/favorite"
+        let _: Empty = favorite
+            ? try await APIClient.shared.put(path, body: Empty())
+            : try await APIClient.shared.delete(path)
+        await Cache.mutate(CacheKey.shelves) { (shelves: inout [ShelfSummary]) in
+            ShelfFavorite.mark(&shelves, id: id, favorite)
+        }
+        await Cache.mutate(CacheKey.shelfPreviews) { (previews: inout [ShelfPreview]) in
+            ShelfFavorite.mark(&previews, id: id, favorite)
+        }
+        await Cache.mutate(CacheKey.shelf(id)) { (shelf: inout Shelf) in
+            shelf.favorite = favorite
+        }
+        await MainActor.run {
+            ReplicaInvalidations.shared.note(keys: [CacheKey.shelves, CacheKey.shelfPreviews])
+        }
+    }
+
     /// Delete a shelf. Unlike a create this has a real server id to name, so it
     /// queues like any other write and applies on reconnect.
     static func deleteShelf(id: Int64) async {

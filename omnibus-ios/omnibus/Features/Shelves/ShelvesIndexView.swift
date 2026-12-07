@@ -208,6 +208,13 @@ struct ShelvesView: View {
                     Task { await load(force: true) }
                 }
                 .accessibilityIdentifier("shelf-card-\(preview.shelf.id)")
+                // Beside the link, not in it: a tap on the star never opens the
+                // shelf, and the card's identifier doesn't swallow the star's.
+                .overlay(alignment: .topTrailing) {
+                    if ShelfActions.offersFavorite(preview.shelf) {
+                        FavoriteStarBadge(shelf: preview.shelf).padding(2)
+                    }
+                }
             }
         }
         .screenPadding()

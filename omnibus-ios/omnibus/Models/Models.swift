@@ -1359,9 +1359,12 @@ struct ShelfSummary: Codable, Hashable, Sendable, Identifiable {
     var bookCount: Int64
     /// Optional so a shelf list cached before the field was read still decodes.
     var ownerHasAvatar: Bool?
+    /// Whether the signed-in reader favorited it, so it sits on their Library
+    /// row. `nil` from a server older than favorites, which sends no flag.
+    var favorite: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, name, visibility, accent
+        case id, kind, name, visibility, accent, favorite
         case ownerUserId = "owner_user_id"
         case ownerUsername = "owner_username"
         case bookCount = "book_count"
@@ -1391,9 +1394,11 @@ struct Shelf: Codable, Hashable, Sendable, Identifiable {
     var matchMode: MatchMode?
     var rules: [ShelfRule] = []
     var bookCount: Int64
+    /// As on `ShelfSummary`: the reader's own flag, `nil` from an older server.
+    var favorite: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, name, description, visibility, accent, rules
+        case id, kind, name, description, visibility, accent, rules, favorite
         case ownerUserId = "owner_user_id"
         case ownerUsername = "owner_username"
         case matchMode = "match_mode"
@@ -1421,9 +1426,11 @@ struct CreateShelfRequest: Codable, Sendable {
     var matchMode: MatchMode?
     var rules: [ShelfRule] = []
     var bookUUIDs: [String] = []
+    /// Put it on the creator's Library row. An older server ignores the field.
+    var favorite = true
 
     enum CodingKeys: String, CodingKey {
-        case kind, name, description, visibility, rules
+        case kind, name, description, visibility, rules, favorite
         case matchMode = "match_mode"
         case bookUUIDs = "book_uuids"
     }
