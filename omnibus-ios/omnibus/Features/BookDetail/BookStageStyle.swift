@@ -324,44 +324,6 @@ struct BarRoundStyle: ButtonStyle {
     }
 }
 
-/// Four level bars: what stands for listening on the page's controls.
-struct AudioBarsMark: View {
-    /// The bars' resting heights, as fractions of the mark's.
-    var levels: [CGFloat] = [0.45, 1, 0.6, 0.8]
-    var height: CGFloat = 16
-    /// Bumped to set the bars moving for a moment.
-    var pulse = 0
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(alignment: .bottom, spacing: 2) {
-            ForEach(Array(levels.enumerated()), id: \.offset) { index, level in
-                Capsule()
-                    .frame(width: 3, height: height)
-                    .keyframeAnimator(initialValue: level, trigger: pulse) { view, scale in
-                        view.scaleEffect(y: reduceMotion ? level : scale, anchor: .bottom)
-                    } keyframes: { _ in
-                        KeyframeTrack {
-                            // A jump, not a 1 ms ramp: restarted mid-flight, a
-                            // ramp's speed carries into the next keyframe.
-                            MoveKeyframe(level)
-                            LinearKeyframe(level, duration: 0.001 + Double(index) * 0.09)
-                            CubicKeyframe(0.2, duration: 0.2)
-                            CubicKeyframe(1, duration: 0.2)
-                            CubicKeyframe(0.2, duration: 0.2)
-                            CubicKeyframe(1, duration: 0.2)
-                            CubicKeyframe(0.2, duration: 0.2)
-                            CubicKeyframe(1, duration: 0.2)
-                            CubicKeyframe(level, duration: 0.2)
-                        }
-                    }
-            }
-        }
-        .frame(height: height, alignment: .bottom)
-    }
-}
-
 /// The immersive-read glyph: a page beside sound bars, drawn to match the
 /// design's mark — no SF Symbol says "read along".
 struct ImmersiveReadMark: View {

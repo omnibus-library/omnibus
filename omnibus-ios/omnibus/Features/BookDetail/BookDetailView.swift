@@ -107,7 +107,7 @@ struct BookDetailView: View {
     @State private var toast: String?
     /// Bumped to flip the book mark on the primary action.
     @State private var leafTurns = 0
-    /// Bumped to set the bars on the Listen button moving.
+    /// Bumped to bounce the headphones on the Listen button.
     @State private var listenPulses = 0
 
     private var downloads = DownloadManager.shared
@@ -897,7 +897,8 @@ struct BookDetailView: View {
         } label: {
             HStack(spacing: 9) {
                 if toPlayer {
-                    AudioBarsMark()
+                    Image(systemName: "headphones")
+                        .font(.system(size: 18, weight: .medium))
                 } else {
                     Image(systemName: "book")
                         .font(.system(size: 18, weight: .medium))
@@ -939,7 +940,10 @@ struct BookDetailView: View {
                     Image(systemName: "book")
                         .font(.system(size: 18, weight: .medium))
                 } else {
-                    AudioBarsMark(levels: [0.3, 1, 0.55, 0.8], pulse: listenPulses)
+                    Image(systemName: "headphones")
+                        .font(.system(size: 18, weight: .medium))
+                        .symbolEffect(.bounce, value: listenPulses)
+                        .symbolEffectsRemoved(reduceMotion)
                 }
             }
             .buttonStyle(BarRoundStyle(washed: true))
