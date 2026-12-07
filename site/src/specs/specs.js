@@ -4,12 +4,20 @@ import { anchor, escapeHtml as esc, markdown, parseSpec, titleFromFolder } from 
 
 const GITHUB = "https://github.com/omnibus-library/omnibus";
 const OPENSPEC_TREE = `${GITHUB}/tree/main/openspec`;
+const API = "https://api.github.com/repos/omnibus-library/omnibus";
+const RAW = "https://raw.githubusercontent.com";
 const DOCUMENTS = ["proposal.md", "design.md", "tasks.md"];
+const FILES_PER_PAGE = 100;
+const MAX_FILE_PAGES = 30; // GitHub lists at most 3,000 files of a pull request
+const REPO_NAME = /^[\w.-]+\/[\w.-]+$/;
+const COMMIT_SHA = /^[0-9a-f]{40}$/;
 
 /** @typedef {{ kind: 'home' } | { kind: 'capability', name: string } | { kind: 'change', name: string }
  *   | { kind: 'archived', name: string } | { kind: 'pr', pr: number, page: Route } | { kind: 'not-found' }} Route */
 /** @typedef {{ kind: 'page', title: string, nav: string, body: string } | { kind: 'redirect', to: string }} View */
-/** @typedef {{ fetch: typeof fetch, tree: Map<string, string>, base: string }} Page   `tree` maps each openspec/ path to the URL of its text, `base` is the path every link stays under */
+/** @typedef {{ root: string, fetch: typeof fetch, tree: Map<string, string>, base: string, preview: { pr: number, files: PrFile[] } | null }} Page
+ *   `tree` maps each openspec/ path to the URL of its text, `base` is the path every link stays under, `preview` the pull request shown */
+/** @typedef {{ filename: string, status: string, previous_filename?: string }} PrFile */
 
 const NOT_FOUND = { kind: "not-found" };
 
@@ -57,6 +65,45 @@ export function groups(paths) {
     else if (area === "changes" && a !== "archive" && b !== undefined) changes.add(a);
   }
   return { changes: [...changes].sort(), capabilities: [...capabilities].sort(), archive: [...archive].sort().reverse() };
+}
+
+/** Whether a path is a file the site publishes from openspec/ (the manifest leaves out config.yaml and .gitkeep). */
+function isPublished(path) {
+  return path.startsWith("openspec/") && path !== "openspec/config.yaml" && !path.endsWith("/.gitkeep");
+}
+
+/** The changes, archived changes and capabilities a list of changed paths touches. */
+export function touched(paths) {
+  const changes = new Set();
+  const archive = new Set();
+  const capabilities = new Set();
+  for (const path of paths.filter(isPublished)) {
+    const [area, a, b, c, d] = path.split("/").slice(1);
+    if (area === "specs" && b !== undefined) capabilities.add(a);
+    else if (area === "changes" && a === "archive" && c !== undefined) archive.add(b);
+    else if (area === "changes" && a !== "archive" && b !== undefined) {
+      changes.add(a);
+      if (b === "specs" && d !== undefined) capabilities.add(c);
+    }
+  }
+  return { changes: [...changes].sort(), archive: [...archive].sort().reverse(), capabilities: [...capabilities].sort() };
+}
+
+/**
+ * `sources` (path to URL) with a pull request's files laid over it: changed files read from `rawBase`, removed ones dropped.
+ * @param {Map<string, string>} sources
+ * @param {PrFile[]} files
+ * @param {string} rawBase  where the PR's head commit serves its files, ending in `/`
+ */
+export function overlay(sources, files, rawBase) {
+  const result = new Map(sources);
+  for (const { filename, status, previous_filename: previous } of files) {
+    if (status === "removed" || status === "renamed") result.delete(status === "renamed" ? previous : filename);
+    if (status !== "removed" && isPublished(filename)) {
+      result.set(filename, rawBase + filename.split("/").map(encodeURIComponent).join("/"));
+    }
+  }
+  return result;
 }
 
 const seg = encodeURIComponent;
@@ -111,12 +158,12 @@ async function readText({ fetch, tree }, path) {
 
 // ── contents bar ────────────────────────────────────────────────
 
-function contentsBar(found, base, target) {
+function contentsBar(found, base, target, overview) {
   const link = (text, href, here) => `<li><a href="${esc(href)}"${here ? ' aria-current="page"' : ""}>${esc(text)}</a></li>`;
   const named = (names, dir, kind) =>
     names.map((name) => link(titleFromFolder(name), `${base}${dir}${seg(name)}/`, target.kind === kind && target.name === name));
   const sections = [
-    ["Overview", [link("Specs", base, target.kind === "home")]],
+    ["Overview", [link(overview, base, target.kind === "home")]],
     ["Changes", named(found.changes, "changes/", "change")],
     ["Capabilities", named(found.capabilities, "", "capability")],
     ["Archived", named(found.archive, "changes/archive/", "archived")],
@@ -234,7 +281,7 @@ async function changeBody(page, target) {
     capabilities.length ? `Touches ${capabilities.map((c) => `<a href="${esc(`${base}${seg(c)}/`)}">${esc(c)}</a>`).join(", ")}` : "",
   ].filter(Boolean);
   const status = facts.length ? `<p class="status">${facts.map((fact) => `<span>${fact}</span>`).join("")}</p>` : "";
-  const source = `${OPENSPEC_TREE}/changes/${target.kind === "archived" ? "archive/" : ""}${seg(target.name)}`;
+  const source = page.preview ? `${GITHUB}/pull/${page.preview.pr}/files` : `${OPENSPEC_TREE}/changes/${target.kind === "archived" ? "archive/" : ""}${seg(target.name)}`;
   const tabLinks = panels.map(
     (tab, i) => `<a class="tab" href="${esc(`${here}#${tab.id}`)}" data-panel="${esc(tab.id)}"${i === 0 ? ' aria-current="true"' : ""}>${esc(tab.label)}</a>`,
   );
@@ -246,29 +293,96 @@ async function changeBody(page, target) {
   );
 }
 
-async function draw(pathname, { root, fetch }) {
-  const target = route(pathname, root);
-  if (target.kind === "not-found" || target.kind === "pr") return notFound(root);
-  const paths = await getJson(fetch, `${root}specs/manifest.json`);
-  if (!Array.isArray(paths)) throw new Error("manifest.json is not a list");
-  const base = `${root}specs/`;
-  const page = { fetch, base, tree: new Map(paths.map((path) => [path, `${base}${path}`])) };
-  const found = groups(paths);
-  const nav = contentsBar(found, base, target);
-  if (target.kind === "home") return pageView("Specs", homeBody(found, base), nav);
+function loadFailure(pr) {
+  const warn = `<div class="callout warn"><p>Could not load PR #${pr}. <a href="${GITHUB}/pull/${pr}">View it on GitHub</a>.</p></div>`;
+  return pageView(`PR #${pr}`, `<h1>PR #${pr}</h1>${warn}`);
+}
+
+/** The fields of a pull request response the preview needs; the head commit only matters while the PR is open. */
+function parsePull(json) {
+  const { state, merged, head } = json ?? {};
+  if (typeof state !== "string" || typeof merged !== "boolean") throw new Error("unexpected pull request");
+  const sha = head?.sha;
+  const headRepo = head?.repo?.full_name;
+  if (state === "open" && !(COMMIT_SHA.test(sha) && REPO_NAME.test(headRepo))) throw new Error("pull request has no head commit");
+  return { state, merged, sha, headRepo };
+}
+
+/** Every file a pull request changes, following the API's pages of 100. */
+async function pullFiles(fetch, pr) {
+  const files = [];
+  for (let page = 1; page <= MAX_FILE_PAGES; page++) {
+    const batch = await getJson(fetch, `${API}/pulls/${pr}/files?per_page=${FILES_PER_PAGE}&page=${page}`);
+    if (!Array.isArray(batch)) throw new Error("unexpected file list");
+    files.push(...batch);
+    if (batch.length < FILES_PER_PAGE) break;
+  }
+  return files;
+}
+
+function banner(pr) {
+  const link = `<a href="${GITHUB}/pull/${pr}">Preview of unmerged PR #${pr}</a>`;
+  return `<p class="preview-banner">${link}. These pages show the PR's spec files over what main holds.</p>`;
+}
+
+function indexBody({ base, preview: { pr, files } }) {
+  const found = touched(files.filter((file) => file.status !== "removed").map((file) => file.filename));
+  const group = (id, heading, names, hrefOf) =>
+    names.length ? `<h2 id="${id}">${heading}</h2><div class="cards">${names.map((name) => card(hrefOf(name), name)).join("")}</div>` : "";
+  const listed =
+    group("changes", "Changes", found.changes, (n) => `${base}changes/${seg(n)}/`) +
+    group("capabilities", "Capabilities", found.capabilities, (n) => `${base}${seg(n)}/`) +
+    group("archived-changes", "Archived changes", found.archive, (n) => `${base}changes/archive/${seg(n)}/`);
+  const github = `<div class="review-links"><a class="review-link" href="${GITHUB}/pull/${pr}">View PR #${pr} on GitHub</a></div>`;
+  return `<h1>PR #${pr}</h1>${listed || "<p>This PR changes no specs.</p>"}${github}`;
+}
+
+async function drawPage(page, target) {
+  const { preview } = page;
+  const found = groups([...page.tree.keys()]);
+  const nav = contentsBar(found, page.base, target, preview ? `PR #${preview.pr}` : "Specs");
+  if (target.kind === "home") {
+    return preview ? pageView(`PR #${preview.pr}`, indexBody(page), nav) : pageView("Specs", homeBody(found, page.base), nav);
+  }
 
   const title = titleFromFolder(target.name);
   switch (target.kind) {
     case "capability": {
-      if (!found.capabilities.includes(target.name) && proposers(found, page.tree, target.name).length === 0) return notFound(root);
+      if (!found.capabilities.includes(target.name) && proposers(found, page.tree, target.name).length === 0) return notFound(page.root);
       return pageView(title, await capabilityBody(page, found, target.name), nav);
     }
     case "change":
     case "archived": {
-      if (!(target.kind === "change" ? found.changes : found.archive).includes(target.name)) return notFound(root);
+      if (!(target.kind === "change" ? found.changes : found.archive).includes(target.name)) return notFound(page.root);
       return pageView(title, await changeBody(page, target), nav);
     }
   }
+}
+
+async function drawPreview(page, target) {
+  const { pr } = target;
+  let files;
+  let tree;
+  try {
+    const pull = parsePull(await getJson(page.fetch, `${API}/pulls/${pr}`));
+    if (pull.state !== "open") throw new Error(`PR #${pr} is ${pull.state}`);
+    files = await pullFiles(page.fetch, pr);
+    tree = overlay(page.tree, files, `${RAW}/${pull.headRepo}/${pull.sha}/`);
+  } catch {
+    return loadFailure(pr);
+  }
+  const shown = await drawPage({ ...page, base: `${page.base}pr-${pr}/`, tree, preview: { pr, files } }, target.page);
+  return { ...shown, body: banner(pr) + shown.body };
+}
+
+async function draw(pathname, { root, fetch }) {
+  const target = route(pathname, root);
+  if (target.kind === "not-found") return notFound(root);
+  const paths = await getJson(fetch, `${root}specs/manifest.json`);
+  if (!Array.isArray(paths)) throw new Error("manifest.json is not a list");
+  const base = `${root}specs/`;
+  const page = { root, fetch, base, preview: null, tree: new Map(paths.map((path) => [path, `${base}${path}`])) };
+  return target.kind === "pr" ? drawPreview(page, target) : drawPage(page, target);
 }
 
 /**

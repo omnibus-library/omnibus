@@ -16,6 +16,7 @@
 /* ── preview banner ───────────────────────────────────────────── */
 .preview-banner{padding:10px 14px;border:1px solid var(--accent);border-radius:10px;background:var(--accent-soft);color:var(--ink);font-size:14.5px}
 .prose .preview-banner a{color:var(--ink);font-weight:600}
+.prose .preview-banner+h1{margin-top:.6em}
 
 /* ── tabs ─────────────────────────────────────────────────────── */
 .tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line)}

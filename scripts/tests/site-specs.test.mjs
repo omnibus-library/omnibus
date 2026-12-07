@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { anchor, markdown, parseSpec, titleFromFolder } from "../../site/src/specs/parse.js";
-import { groups, render, route } from "../../site/src/specs/specs.js";
+import { groups, overlay, render, route, touched } from "../../site/src/specs/specs.js";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "openspec");
 const ROOT = "/omnibus/";
@@ -410,4 +410,223 @@ test("requirement_names_from_files_are_escaped", async () => {
 
   assert.ok(!view.body.includes("<img"));
   assert.ok(view.body.includes("&lt;img src=x onerror=alert(1)&gt;"));
+});
+
+// ── PR previews ─────────────────────────────────────────────────
+
+const PULLS = "https://api.github.com/repos/omnibus-library/omnibus/pulls";
+const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
+const RAW = `https://raw.githubusercontent.com/omnibus-library/omnibus/${SHA}/`;
+const PR_URL = "https://github.com/omnibus-library/omnibus/pull/3163";
+
+const openPull = () =>
+  response(
+    200,
+    JSON.stringify({
+      state: "open",
+      merged: false,
+      title: "chore: propose favorite shelves (OpenSpec)",
+      head: { sha: SHA, repo: { full_name: "omnibus-library/omnibus" } },
+    }),
+  );
+
+const added = (...paths) => paths.map((filename) => ({ filename, status: "added" }));
+
+const FAVORITE_SHELVES = [
+  "openspec/changes/favorite-shelves/.openspec.yaml",
+  "openspec/changes/favorite-shelves/design.md",
+  "openspec/changes/favorite-shelves/proposal.md",
+  "openspec/changes/favorite-shelves/specs/shelf-favorites/spec.md",
+  "openspec/changes/favorite-shelves/tasks.md",
+];
+
+/** What main publishes before PR #3163 adds its change: the fixture manifest without favorite-shelves. */
+const MAIN_WITHOUT_FAVORITES = MANIFEST.filter((path) => !path.includes("favorite-shelves"));
+
+/** The files a PR adds, as raw.githubusercontent.com serves them at the head commit; `edits` replaces a file's text. */
+const rawFiles = (paths, edits = {}) =>
+  Object.fromEntries(paths.map((path) => [path, edits[path] ?? fixture(path.replace("openspec/", ""))]));
+
+/** A fetch for the fixture site plus a fake GitHub: PR `pr`'s pull answer, its changed `files` and the head commit's `raw` files. */
+function previewFetch({ pr = 3163, pull = openPull, files = [], manifest = MANIFEST, raw = {}, calls = [] }) {
+  const site = siteFetch({ [`${ROOT}specs/manifest.json`]: response(200, JSON.stringify(manifest)) });
+  return async (url) => {
+    calls.push(url);
+    if (url === `${PULLS}/${pr}`) return pull();
+    const filesUrl = `${PULLS}/${pr}/files?per_page=100&page=`;
+    if (url.startsWith(filesUrl)) {
+      const page = Number(url.slice(filesUrl.length));
+      return response(200, JSON.stringify(files.slice((page - 1) * 100, page * 100)));
+    }
+    if (url.startsWith(RAW)) {
+      const path = url.slice(RAW.length);
+      return path in raw ? response(200, raw[path]) : response(404, "");
+    }
+    return site(url);
+  };
+}
+
+const previewOf = (path, options) => render(`/omnibus/${path}`, { root: ROOT, fetch: previewFetch(options) });
+
+const favoritesPr = () => ({
+  files: added(...FAVORITE_SHELVES),
+  manifest: MAIN_WITHOUT_FAVORITES,
+  raw: rawFiles(FAVORITE_SHELVES),
+});
+
+test("overlay_adds_modifies_removes_and_renames", () => {
+  const sources = new Map([
+    ["openspec/changes/kept/proposal.md", "site/kept"],
+    ["openspec/changes/edited/proposal.md", "site/edited"],
+    ["openspec/changes/gone/proposal.md", "site/gone"],
+    ["openspec/changes/old-name/proposal.md", "site/old-name"],
+  ]);
+  const files = [
+    { filename: "openspec/changes/fresh/proposal.md", status: "added" },
+    { filename: "openspec/changes/edited/proposal.md", status: "modified" },
+    { filename: "openspec/changes/touched/proposal.md", status: "changed" },
+    { filename: "openspec/changes/copied/proposal.md", status: "copied" },
+    { filename: "openspec/changes/gone/proposal.md", status: "removed" },
+    { filename: "openspec/changes/new-name/proposal.md", status: "renamed", previous_filename: "openspec/changes/old-name/proposal.md" },
+    { filename: "docs/outside.md", status: "added" },
+    { filename: "docs/old.md", status: "renamed", previous_filename: "openspec/changes/kept/outside.md" },
+  ];
+
+  const result = overlay(sources, files, "https://raw.example/o/r/abc/");
+
+  assert.deepEqual(Object.fromEntries(result), {
+    "openspec/changes/kept/proposal.md": "site/kept",
+    "openspec/changes/edited/proposal.md": "https://raw.example/o/r/abc/openspec/changes/edited/proposal.md",
+    "openspec/changes/fresh/proposal.md": "https://raw.example/o/r/abc/openspec/changes/fresh/proposal.md",
+    "openspec/changes/touched/proposal.md": "https://raw.example/o/r/abc/openspec/changes/touched/proposal.md",
+    "openspec/changes/copied/proposal.md": "https://raw.example/o/r/abc/openspec/changes/copied/proposal.md",
+    "openspec/changes/new-name/proposal.md": "https://raw.example/o/r/abc/openspec/changes/new-name/proposal.md",
+  });
+  assert.equal(sources.size, 4);
+});
+
+test("overlay_leaves_out_the_config_and_gitkeep_files_the_manifest_leaves_out", () => {
+  const files = added("openspec/config.yaml", "openspec/changes/archive/.gitkeep", "openspec/changes/x/proposal.md");
+
+  assert.deepEqual([...overlay(new Map(), files, RAW).keys()], ["openspec/changes/x/proposal.md"]);
+});
+
+test("untouched_files_read_from_site_copy", async () => {
+  const edited = "openspec/changes/favorite-shelves/proposal.md";
+  const calls = [];
+  const options = { ...favoritesPr(), manifest: MANIFEST, files: [{ filename: edited, status: "modified" }], raw: rawFiles([edited], { [edited]: "# Edited in the PR\n" }), calls };
+
+  const view = await previewOf("specs/pr-3163/changes/favorite-shelves/", options);
+
+  assert.ok(view.body.includes("Edited in the PR"));
+  assert.ok(calls.includes(`${RAW}${edited}`));
+  assert.ok(calls.includes(`${ROOT}specs/openspec/changes/favorite-shelves/design.md`));
+  assert.ok(!calls.includes(`${ROOT}specs/${edited}`));
+});
+
+test("untouched_capability_shows_main_under_the_banner", async () => {
+  const view = await previewOf("specs/pr-3163/reading-activity/", favoritesPr());
+
+  assert.ok(view.body.includes('<h3 id="days-shown">Days shown</h3>'));
+  assert.ok(view.body.includes("Preview of unmerged PR #3163"));
+});
+
+test("touched_rule_maps_paths_to_changes_archive_and_capabilities", () => {
+  const paths = [
+    "openspec/changes/new-change/proposal.md",
+    "openspec/changes/new-change/specs/cap-a/spec.md",
+    "openspec/changes/other/specs/cap-b/spec.md",
+    "openspec/changes/archive/2026-01-01-done/specs/ignored/spec.md",
+    "openspec/specs/cap-c/spec.md",
+    "openspec/changes/archive/.gitkeep",
+    "openspec/specs/.gitkeep",
+    "openspec/config.yaml",
+    "openspec/changes/README.md",
+    "docs/outside.md",
+  ];
+
+  assert.deepEqual(touched(paths), {
+    changes: ["new-change", "other"],
+    archive: ["2026-01-01-done"],
+    capabilities: ["cap-a", "cap-b", "cap-c"],
+  });
+});
+
+test("pr_index_lists_touched_changes_and_capabilities", async () => {
+  const view = await previewOf("specs/pr-3163/", favoritesPr());
+
+  assert.equal(view.title, "PR #3163");
+  assert.ok(view.body.includes('href="/omnibus/specs/pr-3163/changes/favorite-shelves/"'));
+  assert.ok(view.body.includes('href="/omnibus/specs/pr-3163/shelf-favorites/"'));
+  assert.ok(view.body.includes(`href="${PR_URL}"`));
+  assert.ok(!view.body.includes("define-stats-page-layout"));
+});
+
+test("pr_index_says_when_the_pr_changes_no_specs", async () => {
+  const view = await previewOf("specs/pr-3163/", { files: added("docs/outside.md") });
+
+  assert.ok(view.body.includes("This PR changes no specs."));
+});
+
+test("pr_index_skips_files_the_pr_removed", async () => {
+  const removed = [{ filename: "openspec/changes/favorite-shelves/proposal.md", status: "removed" }];
+
+  const view = await previewOf("specs/pr-3163/", { files: removed });
+
+  assert.ok(view.body.includes("This PR changes no specs."));
+});
+
+test("preview_of_a_capability_the_pr_only_proposes_links_its_change", async () => {
+  const view = await previewOf("specs/pr-3163/shelf-favorites/", favoritesPr());
+
+  assert.ok(view.body.includes('href="/omnibus/specs/pr-3163/changes/favorite-shelves/#spec-shelf-favorites"'));
+  assert.ok(!view.body.includes("Nothing is at this path."));
+});
+
+test("preview_pages_carry_the_banner_and_keep_links_under_the_pr", async () => {
+  for (const path of ["specs/pr-3163/", "specs/pr-3163/changes/favorite-shelves/", "specs/pr-3163/reading-activity/", "specs/pr-3163/changes/define-stats-page-layout/"]) {
+    const view = await previewOf(path, favoritesPr());
+
+    assert.ok(view.body.startsWith(`<p class="preview-banner"><a href="${PR_URL}">Preview of unmerged PR #3163</a>`), path);
+    const links = [...(view.nav + view.body).matchAll(/href="(\/omnibus\/[^"]*)"/g)].map((match) => match[1]);
+    assert.ok(links.length > 5, path);
+    assert.deepEqual(links.filter((href) => !href.startsWith("/omnibus/specs/pr-3163/")), [], path);
+  }
+});
+
+test("preview_titles_come_from_folder_names_not_the_pr_title", async () => {
+  const view = await previewOf("specs/pr-3163/changes/favorite-shelves/", favoritesPr());
+
+  assert.equal(view.title, "Favorite shelves");
+  assert.ok(!view.body.includes("propose favorite shelves"));
+});
+
+test("preview_follows_the_files_pagination", async () => {
+  const filler = Array.from({ length: 100 }, (_, i) => ({ filename: `docs/page-${i}.md`, status: "added" }));
+  const calls = [];
+  const options = { ...favoritesPr(), files: [...filler, ...added(...FAVORITE_SHELVES)], calls };
+
+  const view = await previewOf("specs/pr-3163/", options);
+
+  assert.ok(view.body.includes('href="/omnibus/specs/pr-3163/changes/favorite-shelves/"'));
+  assert.ok(calls.includes(`${PULLS}/3163/files?per_page=100&page=2`));
+  assert.ok(!calls.includes(`${PULLS}/3163/files?per_page=100&page=3`));
+});
+
+test("preview_asks_the_pull_before_its_files", async () => {
+  const calls = [];
+
+  await previewOf("specs/pr-3163/", { ...favoritesPr(), calls });
+
+  const api = calls.filter((url) => url.startsWith("https://api.github.com/"));
+  assert.deepEqual(api, [`${PULLS}/3163`, `${PULLS}/3163/files?per_page=100&page=1`]);
+});
+
+test("preview_without_a_head_commit_is_a_load_failure", async () => {
+  const pull = () => response(200, JSON.stringify({ state: "open", merged: false, head: {} }));
+
+  const view = await previewOf("specs/pr-3163/", { ...favoritesPr(), pull });
+
+  assert.ok(view.body.includes("Could not load PR #3163."));
+  assert.ok(view.body.includes(`href="${PR_URL}"`));
 });
