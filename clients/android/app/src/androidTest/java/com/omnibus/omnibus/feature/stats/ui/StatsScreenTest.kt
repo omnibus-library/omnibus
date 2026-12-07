@@ -186,6 +186,11 @@ private fun finishedBooks(count: Int) =
 
 private const val HUNGER_GAMES_ROW = "The Hunger Games, Suzanne Collins, rated 4 out of 5"
 
+private const val BOOKS_BY_MONTH_LABEL = "BOOKS FINISHED · TRAILING 12 MONTHS"
+
+/** [books] finished in November 2025, inside the 12 months to [LAST_DAY], and none in any other month. */
+private fun novemberOnly(books: Int) = listOf(MonthBooks(2025, 11, books))
+
 private val newReader = summary(secondsByDay = emptyMap(), readingSeconds = 0L).copy(booksFinished = 0)
 
 /** Answers every call for a range with its result at once, and counts the calls. */
@@ -1363,5 +1368,91 @@ class StatsScreenTest {
         row(HUNGER_GAMES_ROW).performScrollTo().performClick()
 
         rule.runOnIdle { assertEquals(listOf("The Hunger Games"), opened) }
+    }
+
+    private fun booksByMonthChart() = rule.onNodeWithTag(BooksByMonthTestTags.CHART, useUnmergedTree = true)
+
+    @Test
+    fun labelsTheBooksByMonthCard() {
+        setContent(loaded())
+
+        rule.onNode(isHeading() and hasText(BOOKS_BY_MONTH_LABEL)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun labelsTheBooksByMonthCardWhileLoading() {
+        setContent(StatsUIState(deviceToday = LAST_DAY))
+
+        rule.onNode(isHeading() and hasText(BOOKS_BY_MONTH_LABEL)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun drawsAPlaceholderForTheAverageWhileLoading() {
+        setContent(StatsUIState(deviceToday = LAST_DAY))
+
+        rule.onAllNodesWithTag(BooksByMonthTestTags.AVERAGE_PLACEHOLDER).assertCountEquals(1)
+    }
+
+    @Test
+    fun putsBooksByMonthAfterRecentlyFinished() {
+        setContent(loaded(overall = summary(finishedBooks = finishedBooks(1))))
+
+        val finished = rule.boundsOf(RecentlyFinishedTestTags.CARD)
+        val byMonth = rule.boundsOf(BooksByMonthTestTags.CARD)
+        // Beside Recently finished in a wide window, below it in a narrow one.
+        assertTrue(
+            "Books by month at $byMonth is not after Recently finished at $finished",
+            byMonth.top >= finished.bottom || (byMonth.top == finished.top && byMonth.left >= finished.right),
+        )
+    }
+
+    @Test
+    fun showsTheMonthlyAverage() {
+        setContent(loaded(overall = summary(booksPerMonth = novemberOnly(18))))
+
+        rule.onNodeWithText("avg 1.5 / month").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun keepsTheMonthlyAverageWhenTheRangeChanges() {
+        val week = summary(booksPerMonth = novemberOnly(6))
+        setContent(
+            loaded(overall = summary(booksPerMonth = novemberOnly(18)))
+                .copy(range = StatsRange.Week, rangeSummaries = mapOf(StatsRange.Week to week)),
+        )
+
+        rule.onNodeWithText("avg 1.5 / month").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun readsTheBooksByMonthChartAsOneItem() {
+        setContent(loaded(overall = summary(booksPerMonth = novemberOnly(18))))
+
+        booksByMonthChart().performScrollTo().assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.ContentDescription,
+                listOf("Books finished, last 12 months. 18 in total, most in November."),
+            ),
+        )
+    }
+
+    @Test
+    fun saysNoBooksWereFinishedInAnEmptyChart() {
+        setContent(loaded(overall = summary(booksPerMonth = emptyList())))
+
+        booksByMonthChart().performScrollTo().assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.ContentDescription,
+                listOf("Books finished, last 12 months. None finished."),
+            ),
+        )
+    }
+
+    @Test
+    fun readsNoMonthOnItsOwn() {
+        setContent(loaded(overall = summary(booksPerMonth = novemberOnly(37))))
+
+        rule.onAllNodesWithText("37").assertCountEquals(0)
+        rule.onAllNodesWithText("N").assertCountEquals(0)
     }
 }

@@ -76,6 +76,8 @@
     <string name="stats_recently_finished_empty">Nothing finished yet.</string>
     <!-- What a screen reader says double tapping a Recently finished row does. -->
     <string name="stats_recently_finished_open">Open book</string>
+    <!-- The books by month card's label, shown in capitals. -->
+    <string name="stats_books_by_month_label">Books finished · trailing 12 months</string>
     <!-- The page for a reader who has never read, listened or finished a book. -->
     <string name="stats_new_reader_title">No reading activity yet</string>
     <string name="stats_new_reader_body">Open a book or start an audiobook and your stats will begin to fill in.</string>
