@@ -494,15 +494,16 @@ function reveal(hash) {
 }
 
 function onClick(event) {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const tab = event.target.closest("a.tab");
   if (tab) {
+    // A tab's href is absolute, so the browser can open a modified click in a new tab itself.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     openPanel(tab.dataset.panel);
     history.replaceState(null, "", `${location.pathname}#${tab.dataset.panel}`);
     return;
   }
-  // 404.html runs under a <base>, so a bare #hash link would leave the page; move the hash ourselves.
+  // 404.html runs under a <base>, so a bare #hash link would leave the page, modified click or not; move the hash ourselves.
   const jump = event.target.closest('a[href^="#"]');
   if (!jump) return;
   event.preventDefault();
