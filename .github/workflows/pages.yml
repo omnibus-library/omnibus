@@ -17,6 +17,7 @@ on:
       - "site/**"
       - "openspec/**"
       - "scripts/site_specs.py"
+      - "scripts/site_docs.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
