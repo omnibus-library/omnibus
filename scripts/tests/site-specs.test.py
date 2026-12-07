@@ -7,11 +7,16 @@ documents into the marketing site as /specs.
 
 from __future__ import annotations
 
+import http.client
 import io
 import json
+import re
+import select
 import shutil
+import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
@@ -166,6 +171,85 @@ class ReservedNameTests(Scratch):
 
     def test_main_check_passes_on_the_fixtures(self):
         self.assertEqual(site_specs.main(["check", "--openspec", str(FIXTURES)]), 0)
+
+
+class PreviewServerTests(Scratch):
+    ROOT_404 = "<p>root 404 page</p>"
+
+    def serve(self, files: dict[str, str]):
+        site = self.root / "site"
+        for rel, text in files.items():
+            (site / rel).parent.mkdir(parents=True, exist_ok=True)
+            (site / rel).write_text(text)
+        server = site_specs.make_server(site, 0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server.server_address[1]
+
+    @staticmethod
+    def get(port: int, path: str) -> tuple[int, dict[str, str], str]:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            conn.request("GET", path)
+            res = conn.getresponse()
+            return res.status, dict(res.getheaders()), res.read().decode()
+        finally:
+            conn.close()
+
+    def test_preview_server_answers_miss_with_root_404_page(self):
+        port = self.serve({"404.html": self.ROOT_404, "specs/manifest.json": "[]"})
+        for path in ("/specs/pr-1/x/", "/omnibus/nope"):
+            status, _, body = self.get(port, path)
+            self.assertEqual((status, body), (404, self.ROOT_404), path)
+
+    def test_preview_server_answers_a_plain_404_without_a_root_404_page(self):
+        port = self.serve({"specs/manifest.json": "[]"})
+        status, _, body = self.get(port, "/nope")
+        self.assertEqual(status, 404)
+        self.assertNotIn(self.ROOT_404, body)
+
+    def test_preview_server_serves_site_under_omnibus_prefix(self):
+        port = self.serve({"specs/manifest.json": '["openspec/x"]'})
+        plain = self.get(port, "/specs/manifest.json")
+        prefixed = self.get(port, "/omnibus/specs/manifest.json")
+        self.assertEqual((plain[0], prefixed[0]), (200, 200))
+        self.assertEqual(plain[2], prefixed[2])
+        status, headers, _ = self.get(port, "/omnibus/specs")
+        self.assertEqual((status, headers["Location"]), (301, "/omnibus/specs/"))
+
+    def test_preview_server_does_not_list_a_folder_without_an_index(self):
+        port = self.serve({"404.html": self.ROOT_404, "specs/manifest.json": "[]"})
+        status, _, body = self.get(port, "/specs/")
+        self.assertEqual((status, body), (404, self.ROOT_404))
+
+
+class PreviewCommandTests(unittest.TestCase):
+    def read_line(self, proc: subprocess.Popen) -> str:
+        ready, _, _ = select.select([proc.stdout], [], [], 60)
+        self.assertTrue(ready, "preview printed nothing within 60s")
+        return proc.stdout.readline().rstrip("\n")
+
+    def test_preview_prints_both_urls_and_serves_the_built_site(self):
+        proc = subprocess.Popen(
+            [sys.executable, str(SCRIPTS / "site_specs.py"), "preview", "--openspec", str(FIXTURES)],
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        self.addCleanup(proc.stdout.close)
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.terminate)
+        first, second = self.read_line(proc), self.read_line(proc)
+        port = re.fullmatch(r"site preview: http://127\.0\.0\.1:(\d+)/specs/", first).group(1)
+        self.assertEqual(second, f"also under:   http://127.0.0.1:{port}/omnibus/specs/")
+        conn = http.client.HTTPConnection("127.0.0.1", int(port), timeout=10)
+        conn.request("GET", "/omnibus/specs/changes/favorite-shelves/")
+        res = conn.getresponse()
+        self.assertEqual(res.status, 200)
+        self.assertIn("<title>Favorite shelves · Omnibus specs</title>", res.read().decode())
+        conn.close()
 
 
 if __name__ == "__main__":

@@ -7,20 +7,28 @@ titled page shell for every route on main.
 
     python3 scripts/site_specs.py build <out>   # copy openspec/, write the manifest and the page shells into <out>/specs/
     python3 scripts/site_specs.py check         # the same validation, writing nothing (CI)
+    python3 scripts/site_specs.py preview       # build the site into a temp dir and serve it, as GitHub Pages would
 """
 
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import re
 import shutil
+import signal
 import sys
+import tempfile
+from http import HTTPStatus
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import site_docs
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+SITE_SRC = REPO_ROOT / "site" / "src"
+PAGES_PREFIX = "/omnibus"
 RESERVED = "changes"
 RESERVED_PREFIX = "pr-"
 
@@ -114,6 +122,55 @@ def build(openspec: Path, out: Path) -> None:
         dest.write_text(shell(page_title, source, len(dest.parent.relative_to(out).parts)))
 
 
+class PagesHandler(SimpleHTTPRequestHandler):
+    """Serves a folder the way GitHub Pages does: a miss answers 404 with the root 404.html, a folder needs an index."""
+
+    def translate_path(self, path: str) -> str:
+        if path == PAGES_PREFIX or path.startswith(f"{PAGES_PREFIX}/"):
+            path = path.removeprefix(PAGES_PREFIX) or "/"
+        return super().translate_path(path)
+
+    def list_directory(self, path):
+        self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+
+    def send_error(self, code, message=None, explain=None):
+        page = Path(self.directory) / "404.html"
+        if code != HTTPStatus.NOT_FOUND or not page.is_file():
+            return super().send_error(code, message, explain)
+        body = page.read_bytes()
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def log_message(self, format, *args):
+        pass
+
+
+def make_server(directory: Path, port: int) -> ThreadingHTTPServer:
+    """A loopback server for `directory`, also mounted under /omnibus/ like the project site; port 0 picks a free one."""
+    return ThreadingHTTPServer(("127.0.0.1", port), functools.partial(PagesHandler, directory=str(directory)))
+
+
+def preview(openspec: Path, port: int) -> None:
+    """Build the site into a temp dir, print its URLs, and serve it until interrupted."""
+    signal.signal(signal.SIGTERM, signal.default_int_handler)  # so a killed preview still removes its temp dir
+    with tempfile.TemporaryDirectory() as tmp:
+        site = Path(tmp)
+        shutil.copytree(SITE_SRC, site, dirs_exist_ok=True)
+        build(openspec, site)
+        with make_server(site, port) as server:
+            bound = server.server_address[1]
+            print(f"site preview: http://127.0.0.1:{bound}/specs/", flush=True)
+            print(f"also under:   http://127.0.0.1:{bound}{PAGES_PREFIX}/specs/", flush=True)
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -122,11 +179,15 @@ def main(argv: list[str] | None = None) -> int:
     bd = sub.add_parser("build", parents=[common], help="copy openspec/ and write the manifest into <out>/specs/")
     bd.add_argument("out", type=Path)
     sub.add_parser("check", parents=[common], help="validate capability names, writing nothing")
+    pv = sub.add_parser("preview", parents=[common], help="build into a temp dir and serve it locally")
+    pv.add_argument("--port", type=int, default=0, help="port to listen on (default: any free one)")
     args = parser.parse_args(argv)
 
     try:
         if args.cmd == "build":
             build(args.openspec, args.out)
+        elif args.cmd == "preview":
+            preview(args.openspec, args.port)
         else:
             check(args.openspec)
     except SystemExit as e:
