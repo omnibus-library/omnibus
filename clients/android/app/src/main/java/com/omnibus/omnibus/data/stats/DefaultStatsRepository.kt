@@ -4,6 +4,7 @@ import android.util.Log
 import com.omnibus.omnibus.data.audiobook.position.DeviceTimeZone
 import com.omnibus.omnibus.data.network.OmnibusHttpClient
 import com.omnibus.omnibus.data.stats.remote.BookSuperlativeDto
+import com.omnibus.omnibus.data.stats.remote.MonthCountDto
 import com.omnibus.omnibus.data.stats.remote.PeriodComparisonDto
 import com.omnibus.omnibus.data.stats.remote.RankedEntityDto
 import com.omnibus.omnibus.data.stats.remote.StatsJson
@@ -99,6 +100,7 @@ class DefaultStatsRepository @Inject constructor(
             busiestWeekSeconds = busiestWeekSeconds.coerceAtLeast(0),
             topAuthors = topAuthors.map { it.toRankedTime() },
             topSubjects = topTags.map { it.toRankedTime() },
+            booksPerMonth = booksPerMonth.mapNotNull { it.toMonthBooks() },
         )
     }
 
@@ -112,6 +114,14 @@ class DefaultStatsRepository @Inject constructor(
     )
 
     private fun BookSuperlativeDto.toRecord() = BookRecord(bookId = bookUuid, title = title, value = value)
+
+    /** A month that can't be read is left out, as there is nothing to place it by. */
+    private fun MonthCountDto.toMonthBooks(): MonthBooks? {
+        val match = MONTH_PATTERN.matchEntire(month) ?: return null
+        val monthNumber = match.groupValues[2].toInt()
+        if (monthNumber !in 1..MONTHS_PER_YEAR) return null
+        return MonthBooks(year = match.groupValues[1].toInt(), month = monthNumber, books = books.coerceAtLeast(0))
+    }
 
     private fun RankedEntityDto.toRankedTime() = RankedTime(name = name, seconds = seconds)
 
@@ -153,6 +163,10 @@ class DefaultStatsRepository @Inject constructor(
         const val STATS_PATH = "api/stats"
         const val MILLIS_PER_MINUTE = 60_000
         const val HTTP_UNAUTHORIZED = 401
+        const val MONTHS_PER_YEAR = 12
+
+        /** A `YYYY-MM` month. */
+        val MONTH_PATTERN = Regex("""(\d{4})-(\d{2})""")
 
         /** The range's `range` query value. */
         val StatsRange.wireName: String

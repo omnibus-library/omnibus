@@ -26,7 +26,7 @@ class TestBookDetailRepository(
     override fun getBooksPageFlow(query: BooksPageQuery, cursor: String?): Flow<LibraryPageResult> =
         flowOf(LibraryPageResult.NoServer)
 
-    override fun getRecentProgressFlow(): Flow<RecentProgressResult> = flowOf(RecentProgressResult.NoServer)
+    override fun getRecentProgressFlow(limit: Int): Flow<RecentProgressResult> = flowOf(RecentProgressResult.NoServer)
 
     override fun getShelfPreviewsFlow(): Flow<ShelfPreviewsResult> = flowOf(ShelfPreviewsResult.NoServer)
 

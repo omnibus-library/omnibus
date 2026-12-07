@@ -43,8 +43,11 @@ class TestLibraryRepository : LibraryRepository {
         if (script != null) script(this) else emit(defaultResult ?: awaitCancellation())
     }
 
-    /** The number of [getRecentProgressFlow] calls, in call order. */
+    /** The number of [getRecentProgressFlow] calls. */
     var recentProgressRequests = 0
+
+    /** The limit of every [getRecentProgressFlow] call, in call order. */
+    val recentProgressLimits = mutableListOf<Int>()
 
     private val recentScripts = ArrayDeque<suspend FlowCollector<RecentProgressResult>.() -> Unit>()
 
@@ -61,8 +64,9 @@ class TestLibraryRepository : LibraryRepository {
         recentScripts.addLast { emit(deferred.await()) }
     }
 
-    override fun getRecentProgressFlow(): Flow<RecentProgressResult> = flow {
+    override fun getRecentProgressFlow(limit: Int): Flow<RecentProgressResult> = flow {
         recentProgressRequests++
+        recentProgressLimits += limit
         val script = recentScripts.removeFirstOrNull()
         if (script != null) script(this) else emit(defaultRecentProgress ?: awaitCancellation())
     }

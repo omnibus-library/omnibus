@@ -1,8 +1,16 @@
 package com.omnibus.omnibus.feature.stats.ui
 
+import com.omnibus.omnibus.data.library.Book
+import com.omnibus.omnibus.data.library.Creator
+import com.omnibus.omnibus.data.library.PositionConfidence
+import com.omnibus.omnibus.data.library.ProgressFormat
+import com.omnibus.omnibus.data.library.ProgressRecord
+import com.omnibus.omnibus.data.library.ResolvedPosition
+import com.omnibus.omnibus.data.library.ResumePoint
 import com.omnibus.omnibus.data.stats.BookRecord
 import com.omnibus.omnibus.data.stats.DayRecord
 import com.omnibus.omnibus.data.stats.GenreShare
+import com.omnibus.omnibus.data.stats.MonthBooks
 import com.omnibus.omnibus.data.stats.PagesDetail
 import com.omnibus.omnibus.data.stats.PeriodTotals
 import com.omnibus.omnibus.data.stats.RankedTime
@@ -87,6 +95,65 @@ internal fun shotOverall(activity: ReadingActivity = shotActivity()) = StatsSumm
     busiestWeekSeconds = 52_200L,
     topAuthors = listOf(RankedTime("Ursula K. Le Guin", 309_600L), RankedTime("N. K. Jemisin", 180_000L)),
     topSubjects = listOf(RankedTime("Fantasy", 540_000L), RankedTime("Science fiction", 410_000L)),
+    // April 2025 to March 2026, with this year's 18 books, which pace out at 89 by 15 March.
+    booksPerMonth = listOf(4, 3, 5, 6, 4, 3, 2, 5, 4, 8, 6, 4).mapIndexed { index, books ->
+        val month = 3 + index // Months since January 2025, from April.
+        MonthBooks(year = 2025 + month / 12, month = month % 12 + 1, books = books)
+    },
+)
+
+/** A book of the library, without cover art, so its generated plate shows. */
+private fun shotBook(uuid: String, title: String, author: String) = Book(
+    id = uuid.hashCode().toLong(),
+    uniqueIdentifier = uuid,
+    filename = "$uuid.epub",
+    title = title,
+    creators = listOf(Creator(author, "aut", null, null)),
+    coverUrl = null,
+    accent = null,
+    formats = listOf("epub"),
+    series = null,
+    seriesIndex = null,
+    hasPhysical = false,
+    addedAt = null,
+    lastInteractedAt = null,
+    bookFiles = emptyList(),
+)
+
+/** An open book at [percent], in [chapter] of [chapters], or in [part] of [parts], whichever is given. */
+private fun shotOpenBook(
+    book: Book,
+    percent: Double? = null,
+    chapter: Pair<Int, Int>? = null,
+    part: Pair<Int, Int>? = null,
+) = ResumePoint(
+    record = ProgressRecord(
+        bookUuid = book.uuid,
+        format = if (part != null) ProgressFormat.Listening else ProgressFormat.Reading,
+        epubCfi = null,
+        audioPositionSeconds = null,
+        progressPercent = percent,
+        updatedAt = 0L,
+        clientUpdatedAt = null,
+        bookFileId = null,
+        totalDurationSeconds = null,
+        resolved = chapter?.let { (number, total) -> ResolvedPosition(number, total, null, null, PositionConfidence.High) },
+    ),
+    book = book,
+    audioPart = part?.first,
+    audioPartCount = part?.second,
+    playbackRate = null,
+)
+
+/**
+ * Four open books, most recently opened first: a percent, a chapter with a title too long for a phone's row, a part,
+ * and a fourth that only makes the card say it shows three.
+ */
+internal fun shotOpenBooks(): List<ResumePoint> = listOf(
+    shotOpenBook(shotBook("b-catching-fire", "Catching Fire", "Suzanne Collins"), percent = 31.0),
+    shotOpenBook(shotBook("b-left-hand", "The Left Hand of Darkness", "Ursula K. Le Guin"), chapter = 4 to 20),
+    shotOpenBook(shotBook("b-hail-mary", "Project Hail Mary", "Andy Weir"), part = 2 to 5),
+    shotOpenBook(shotBook("b-piranesi", "Piranesi", "Susanna Clarke"), percent = 88.0),
 )
 
 /**
@@ -136,6 +203,7 @@ internal fun shotLoaded(range: StatsRange = StatsRange.Month) = StatsUIState(
     deviceToday = SHOT_LAST_DAY,
     overall = shotOverall(),
     rangeSummaries = mapOf(StatsRange.Month to shotMonth()),
+    openBooks = shotOpenBooks(),
 )
 
 /** The page on its first load. */

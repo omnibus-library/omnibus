@@ -64,7 +64,17 @@ fun randomStatsSummary(): StatsSummary {
         busiestWeekSeconds = randomLong(0L..200_000L),
         topAuthors = List(randomInt(0..8)) { randomRankedTime() },
         topSubjects = List(randomInt(0..8)) { randomRankedTime() },
+        booksPerMonth = randomBooksPerMonth(),
     )
+}
+
+fun randomMonthBooks(): MonthBooks =
+    MonthBooks(year = randomInt(2000..2060), month = randomInt(1..12), books = randomInt(0..20))
+
+/** The 12 months ending with a random one between 2000 and 2060, each with up to 20 books. */
+fun randomBooksPerMonth(): List<MonthBooks> {
+    val last = randomInt(2000 * 12..2060 * 12 + 11)
+    return (last - 11..last).map { index -> MonthBooks(year = index / 12, month = index % 12 + 1, books = randomInt(0..20)) }
 }
 
 /** A book record whose figure may be anything from 0 to a long book's pages or a long sitting's seconds. */

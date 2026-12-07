@@ -3,6 +3,9 @@ package com.omnibus.omnibus.feature.stats
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.omnibus.omnibus.data.library.LibraryRepository
+import com.omnibus.omnibus.data.library.RecentProgressResult
+import com.omnibus.omnibus.data.library.ResumePoint
 import com.omnibus.omnibus.data.stats.StatsError
 import com.omnibus.omnibus.data.stats.StatsRange
 import com.omnibus.omnibus.data.stats.StatsRepository
@@ -14,14 +17,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
 /**
- * Owns the Stats page. It holds two scopes apart: the reader's overall stats, which feed the header and general stats,
- * and the chosen range's, which feed the time range recap. Each fails on its own. Lifetime is the overall summary, so
- * it needs no load of its own.
+ * Owns the Stats page. It holds three loads apart: the reader's overall stats, which feed the header and general stats,
+ * the chosen range's, which feed the time range recap, and the reader's open books, which feed the In progress card.
+ * Each fails on its own. Lifetime is the overall summary, so it needs no load of its own.
  *
  * The screen calls [load] each time it comes on screen, so the view model loads nothing on its own. Each load is
  * tagged, so a superseded load never overwrites a newer one. Nothing is kept once the view model is cleared.
@@ -29,6 +33,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class StatsViewModel @Inject constructor(
     private val statsRepository: StatsRepository,
+    private val libraryRepository: LibraryRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -50,6 +55,10 @@ class StatsViewModel @Inject constructor(
     /** The same, for each range's loads. */
     private val rangeTokens = mutableMapOf<StatsRange, Int>()
     private val rangeJobs = mutableMapOf<StatsRange, Job>()
+
+    /** The same, for the open books. */
+    private var openBooksToken = 0
+    private var openBooksJob: Job? = null
 
     private var refreshJob: Job? = null
 
@@ -80,11 +89,16 @@ class StatsViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 overallFailure = it.overallFailure.takeIf { refreshing },
+                openBooksFailed = it.openBooksFailed && refreshing,
                 isRefreshing = refreshing,
                 deviceToday = statsRepository.today(),
             )
         }
-        val jobs = listOfNotNull(loadOverall(), loadRange(_uiState.value.range, keepFailure = refreshing))
+        val jobs = listOfNotNull(
+            loadOverall(),
+            loadRange(_uiState.value.range, keepFailure = refreshing),
+            loadOpenBooks(),
+        )
         if (refreshing) {
             refreshJob = viewModelScope.launch {
                 jobs.joinAll()
@@ -107,6 +121,23 @@ class StatsViewModel @Inject constructor(
                 }
             }
         }.also { overallJob = it }
+    }
+
+    /** Loads the reader's open books, one more than the card shows, so it knows when there are more. */
+    private fun loadOpenBooks(): Job {
+        val token = ++openBooksToken
+        openBooksJob?.cancel()
+        return viewModelScope.launch {
+            val result = libraryRepository.getRecentProgressFlow(IN_PROGRESS_REQUESTED).lastOrNull()
+            if (token != openBooksToken) return@launch
+            _uiState.update { state ->
+                when (result) {
+                    is RecentProgressResult.Success -> state.copy(openBooks = result.points, openBooksFailed = false)
+                    // With books on screen, they stay as they were.
+                    else -> if (state.openBooks == null) state.copy(openBooksFailed = true) else state
+                }
+            }
+        }.also { openBooksJob = it }
     }
 
     /**
@@ -159,6 +190,19 @@ enum class StatsScreenState { Loading, Loaded, NewReader, Unreachable, WentWrong
 /** Why a load with nothing on screen failed. */
 enum class StatsLoadFailure { Unreachable, WentWrong, SessionExpired }
 
+/** What the In progress card shows. */
+sealed interface InProgressState {
+
+    /** The open books haven't arrived, so the card shows placeholders. */
+    data object Loading : InProgressState
+
+    /** The card's rows. */
+    data class Loaded(val inProgress: InProgress) : InProgressState
+
+    /** The open books failed to load with none on screen, so the card isn't shown. */
+    data object Hidden : InProgressState
+}
+
 /** What the time range recap shows below its tabs and label. */
 sealed interface RecapState {
 
@@ -182,6 +226,9 @@ sealed interface RecapState {
  * @property overallFailure Why the overall stats failed to load with none on screen.
  * @property rangeSummaries Each range loaded so far, kept through failed reloads. Lifetime is [overall] instead.
  * @property rangeFailures Why a range failed to load with nothing to show for it.
+ * @property openBooks The reader's open books, most recently opened first, kept through failed reloads, or null until
+ *   they first load.
+ * @property openBooksFailed Whether the open books failed to load with none on screen.
  * @property isRefreshing Whether a pull to refresh is in progress.
  */
 data class StatsUIState(
@@ -191,8 +238,22 @@ data class StatsUIState(
     val overallFailure: StatsLoadFailure? = null,
     val rangeSummaries: Map<StatsRange, StatsSummary> = emptyMap(),
     val rangeFailures: Map<StatsRange, StatsLoadFailure> = emptyMap(),
+    val openBooks: List<ResumePoint>? = null,
+    val openBooksFailed: Boolean = false,
     val isRefreshing: Boolean = false,
 ) {
+
+    /** What the In progress card shows. */
+    val inProgressCard: InProgressState
+        get() = when {
+            openBooks != null -> InProgressState.Loaded(inProgress(openBooks))
+            openBooksFailed -> InProgressState.Hidden
+            else -> InProgressState.Loading
+        }
+
+    /** The In progress card's footer figure, such as "20 books", or null when it isn't shown. */
+    val pace: String?
+        get() = overall?.let { yearPace(it.asOfDay, it.booksPerMonth) }
 
     /** The state under the title. */
     val screen: StatsScreenState

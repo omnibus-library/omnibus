@@ -77,8 +77,8 @@ class DefaultLibraryRepository @Inject constructor(
         )
     }
 
-    override fun getRecentProgressFlow(): Flow<RecentProgressResult> = flow {
-        val params = listOf("limit" to RECENT_LIMIT.toString())
+    override fun getRecentProgressFlow(limit: Int): Flow<RecentProgressResult> = flow {
+        val params = listOf("limit" to limit.toString())
 
         val read = get(RECENT_PROGRESS_PATH, params = params) { response ->
             LibraryJson.decodeFromString<List<ResumePointDto>>(response.body.string())
@@ -243,7 +243,6 @@ class DefaultLibraryRepository @Inject constructor(
         const val SERIES_PATH = "api/series"
 
         const val PAGE_SIZE = 60
-        const val RECENT_LIMIT = 5
         const val SHELF_COVER_COUNT = 4
 
         const val HTTP_NOT_FOUND = 404

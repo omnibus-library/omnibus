@@ -60,6 +60,16 @@
     <string name="stats_standout_top_subject">Most-read subject</string>
     <!-- Under the standout tiles when Fastest read is one of them. The server only counts books with 30 minutes of recorded time. -->
     <string name="stats_standouts_fastest_note">Fastest read counts days from your first tracked session, over books with at least 30 m of recorded time — reading done before tracking, or on a device that reports nothing, can only make a book look faster than it was.</string>
+    <!-- The In progress card's label, shown in capitals. -->
+    <string name="stats_in_progress_label">In progress</string>
+    <!-- The In progress card's text in place of its rows when the reader has no open books. -->
+    <string name="stats_in_progress_empty">Nothing open right now.</string>
+    <!-- Under the In progress card's rows when the reader has more open books than the three it lists. -->
+    <string name="stats_in_progress_more">Showing the 3 most recently opened.</string>
+    <!-- Before the number of books, such as "20 books", the reader finishes the year on at this pace. -->
+    <string name="stats_in_progress_pace">At this pace you finish the year on</string>
+    <!-- What a screen reader says double tapping an In progress row does. -->
+    <string name="stats_in_progress_open">Open book</string>
     <!-- The page for a reader who has never read, listened or finished a book. -->
     <string name="stats_new_reader_title">No reading activity yet</string>
     <string name="stats_new_reader_body">Open a book or start an audiobook and your stats will begin to fill in.</string>

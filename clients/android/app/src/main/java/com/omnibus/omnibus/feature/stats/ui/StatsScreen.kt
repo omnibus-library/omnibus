@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.stats.StatsRange
 import com.omnibus.omnibus.data.stats.StatsSummary
+import com.omnibus.omnibus.feature.stats.InProgressState
 import com.omnibus.omnibus.feature.stats.StatsLoadFailure
 import com.omnibus.omnibus.feature.stats.StatsScreenState
 import com.omnibus.omnibus.feature.stats.StatsUIState
@@ -52,9 +53,14 @@ internal object StatsScreenTestTags {
     const val FOOTER = "stats-footer"
 }
 
-/** The Stats tab: the signed-in reader's own stats. It loads each time it comes on screen. */
+/**
+ * The Stats tab: the signed-in reader's own stats. It loads each time it comes on screen.
+ *
+ * @param onOpenBook Called with a book's uuid when the reader taps it.
+ */
 @Composable
 fun StatsScreen(
+    onOpenBook: (uuid: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
@@ -72,6 +78,7 @@ fun StatsScreen(
         onRetry = viewModel::retry,
         onSelectRange = viewModel::selectRange,
         onRetryRange = viewModel::retryRange,
+        onOpenBook = onOpenBook,
         modifier = modifier,
     )
 }
@@ -89,6 +96,7 @@ internal fun StatsContent(
     onRetry: () -> Unit,
     onSelectRange: (StatsRange) -> Unit,
     onRetryRange: () -> Unit,
+    onOpenBook: (uuid: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().background(OmnibusTheme.palette.bg0)) {
@@ -112,6 +120,7 @@ internal fun StatsContent(
                             uiState = uiState,
                             onSelectRange = onSelectRange,
                             onRetryRange = onRetryRange,
+                            onOpenBook = onOpenBook,
                         )
 
                         StatsScreenState.NewReader -> CentredState(Modifier.heightIn(min = height)) {
@@ -146,6 +155,7 @@ private fun StatsSections(
     uiState: StatsUIState,
     onSelectRange: (StatsRange) -> Unit,
     onRetryRange: () -> Unit,
+    onOpenBook: (uuid: String) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm, bottom = Spacing.xl),
@@ -166,6 +176,9 @@ private fun StatsSections(
         ProvideStatsSurface(pageCardSurface()) {
             GeneralStats(
                 overall = uiState.overall,
+                inProgress = uiState.inProgressCard,
+                pace = uiState.pace,
+                onOpenBook = onOpenBook,
                 modifier = Modifier.padding(horizontal = Spacing.screen),
             )
         }
@@ -181,12 +194,24 @@ private fun StatsSections(
     }
 }
 
-/** The cards that don't follow the range, in their order. [overall] is null while the stats load. */
+/**
+ * The cards that don't follow the range, in their order. [overall] is null while the stats load. The In progress card
+ * is left out when the open books couldn't load.
+ */
 @Composable
-private fun GeneralStats(overall: StatsSummary?, modifier: Modifier = Modifier) {
+private fun GeneralStats(
+    overall: StatsSummary?,
+    inProgress: InProgressState,
+    pace: String?,
+    onOpenBook: (uuid: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val grid = remember(overall) { overall?.let { activityGrid(it.activity) } }
     StatsGrid(minWidth = CARD_MIN_WIDTH, modifier = modifier.testTag(StatsScreenTestTags.GENERAL_STATS)) { item ->
         ActivityCard(grid = grid, modifier = item)
+        if (inProgress != InProgressState.Hidden) {
+            InProgressCard(state = inProgress, pace = pace, onOpenBook = onOpenBook, modifier = item)
+        }
     }
 }
 
@@ -222,6 +247,13 @@ internal fun StatsError(
 @PreviewLightDark
 private fun StatsContentPreview() {
     OmnibusTheme {
-        StatsContent(uiState = StatsUIState(), onRefresh = {}, onRetry = {}, onSelectRange = {}, onRetryRange = {})
+        StatsContent(
+            uiState = StatsUIState(),
+            onRefresh = {},
+            onRetry = {},
+            onSelectRange = {},
+            onRetryRange = {},
+            onOpenBook = {},
+        )
     }
 }

@@ -1,12 +1,18 @@
 package com.omnibus.omnibus.feature.stats
 
 import androidx.lifecycle.SavedStateHandle
+import com.omnibus.omnibus.data.library.LibraryError
+import com.omnibus.omnibus.data.library.RecentProgressResult
+import com.omnibus.omnibus.data.library.ResumePoint
+import com.omnibus.omnibus.data.library.TestLibraryRepository
+import com.omnibus.omnibus.data.library.randomResumePoint
 import com.omnibus.omnibus.data.stats.StatsError
 import com.omnibus.omnibus.data.stats.StatsRange
 import com.omnibus.omnibus.data.stats.StatsResult
 import com.omnibus.omnibus.data.stats.StatsSummary
 import com.omnibus.omnibus.data.stats.TestStatsRepository
 import com.omnibus.omnibus.data.stats.randomStatsSummary
+import com.omnibus.omnibus.testing.randomInt
 import com.omnibus.omnibus.testing.randomLong
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -46,6 +52,17 @@ private val PAGE_STATES = mapOf(
     StatsLoadFailure.WentWrong to StatsScreenState.WentWrong,
 )
 
+/** Every way the open books can fail to load. */
+private val OPEN_BOOKS_FAILURES = listOf(
+    RecentProgressResult.NoServer,
+    RecentProgressResult.Failure(LibraryError.Unreachable),
+    RecentProgressResult.Failure(LibraryError.SessionExpired),
+    RecentProgressResult.Failure(LibraryError.UnexpectedResponse),
+    RecentProgressResult.Failure(LibraryError.Http(500, null)),
+)
+
+private fun openBooks(count: Int = randomInt(0..4)): List<ResumePoint> = List(count) { randomResumePoint() }
+
 /** The ranges with a load of their own. */
 private val OWN_LOAD_RANGES = listOf(StatsRange.Week, StatsRange.Month, StatsRange.Year)
 
@@ -58,17 +75,19 @@ class StatsViewModelTest : DescribeSpec({
     fun sut(
         repository: TestStatsRepository = TestStatsRepository(),
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
-    ) = StatsViewModel(repository, savedStateHandle)
+        library: TestLibraryRepository = TestLibraryRepository(),
+    ) = StatsViewModel(repository, library, savedStateHandle)
 
     /** A view model that has loaded [overall] and the Month [month]. */
     fun loaded(
         repository: TestStatsRepository,
         overall: StatsSummary = readerSummary(),
         month: StatsSummary = randomStatsSummary(),
+        library: TestLibraryRepository = TestLibraryRepository(),
     ): StatsViewModel {
         repository.answer(StatsRange.Lifetime, succeeds(overall))
         repository.answer(StatsRange.Month, succeeds(month))
-        return sut(repository).apply { load() }
+        return sut(repository, library = library).apply { load() }
     }
 
     describe("creating the page") {
@@ -456,7 +475,7 @@ class StatsViewModelTest : DescribeSpec({
             }
         }
 
-        context("when both answer") {
+        context("when the overall stats and the range answer") {
 
             it("replaces what was shown") {
                 val repository = TestStatsRepository()
@@ -472,11 +491,46 @@ class StatsViewModelTest : DescribeSpec({
                     (overall to RecapState.Loaded(month))
             }
 
+            context("when the open books answer") {
+
+                it("takes the refresh indicator away") {
+                    val repository = TestStatsRepository()
+                    val library = TestLibraryRepository()
+                    val viewModel = loaded(repository, library = library)
+                    repository.answer(StatsRange.Lifetime, succeeds(readerSummary()))
+                    repository.answer(StatsRange.Month, succeeds())
+                    library.enqueueRecent(RecentProgressResult.Success(openBooks()))
+
+                    viewModel.refresh()
+
+                    viewModel.uiState.value.isRefreshing shouldBe false
+                }
+            }
+
+            context("when the open books have not answered") {
+
+                it("keeps the refresh indicator") {
+                    val repository = TestStatsRepository()
+                    val viewModel = loaded(repository)
+                    repository.answer(StatsRange.Lifetime, succeeds(readerSummary()))
+                    repository.answer(StatsRange.Month, succeeds())
+
+                    viewModel.refresh()
+
+                    viewModel.uiState.value.isRefreshing shouldBe true
+                }
+            }
+        }
+
+        context("when every load fails") {
+
             it("takes the refresh indicator away") {
                 val repository = TestStatsRepository()
-                val viewModel = loaded(repository)
-                repository.answer(StatsRange.Lifetime, succeeds(readerSummary()))
-                repository.answer(StatsRange.Month, succeeds())
+                val library = TestLibraryRepository()
+                val viewModel = loaded(repository, library = library)
+                repository.answer(StatsRange.Lifetime, fails(StatsError.Unreachable))
+                repository.answer(StatsRange.Month, fails(StatsError.Unreachable))
+                library.enqueueRecent(RecentProgressResult.Failure(LibraryError.Unreachable))
 
                 viewModel.refresh()
 
@@ -502,7 +556,10 @@ class StatsViewModelTest : DescribeSpec({
             it("leaves every section as it was with no error, whatever the cause") {
                 checkAll(Exhaustive.of(*FAILURES.toTypedArray())) { (result, _) ->
                     val repository = TestStatsRepository()
-                    val viewModel = loaded(repository)
+                    val library = TestLibraryRepository()
+                    library.enqueueRecent(RecentProgressResult.Success(openBooks()))
+                    library.enqueueRecent(RecentProgressResult.Failure(LibraryError.Unreachable))
+                    val viewModel = loaded(repository, library = library)
                     val shown = viewModel.uiState.value
                     repository.answer(StatsRange.Lifetime, result)
                     repository.answer(StatsRange.Month, result)
@@ -567,6 +624,199 @@ class StatsViewModelTest : DescribeSpec({
                 viewModel.load()
 
                 viewModel.uiState.value.isRefreshing shouldBe false
+            }
+        }
+    }
+
+    describe("the open books") {
+
+        it("asks for one more than the card shows") {
+            val library = TestLibraryRepository()
+
+            sut(library = library).load()
+
+            library.recentProgressLimits shouldBe listOf(4)
+        }
+
+        it("loads again on every reload, whichever it is") {
+            checkAll(
+                Exhaustive.of<(StatsViewModel) -> Unit>(
+                    { it.load() },
+                    { it.refresh() },
+                    { it.retry() },
+                ),
+            ) { reload ->
+                val library = TestLibraryRepository()
+                val viewModel = sut(library = library).apply { load() }
+
+                reload(viewModel)
+
+                library.recentProgressRequests shouldBe 2
+            }
+        }
+
+        context("when they have not answered") {
+
+            it("draws the card's placeholders") {
+                val viewModel = sut()
+
+                viewModel.load()
+
+                viewModel.uiState.value.inProgressCard shouldBe InProgressState.Loading
+            }
+        }
+
+        context("when they answer") {
+
+            it("lists them") {
+                val library = TestLibraryRepository()
+                val points = openBooks()
+                library.enqueueRecent(RecentProgressResult.Success(points))
+
+                val viewModel = sut(library = library).apply { load() }
+
+                viewModel.uiState.value.inProgressCard shouldBe InProgressState.Loaded(inProgress(points))
+            }
+        }
+
+        context("when the reader has more than three open books") {
+
+            it("lists the three most recently opened") {
+                val library = TestLibraryRepository()
+                val points = openBooks(count = 4)
+                library.enqueueRecent(RecentProgressResult.Success(points))
+
+                val viewModel = sut(library = library).apply { load() }
+
+                val card = viewModel.uiState.value.inProgressCard as InProgressState.Loaded
+                card.inProgress.books.map { it.book } shouldBe points.take(3).map { it.book }
+            }
+
+            it("says there are more") {
+                val library = TestLibraryRepository()
+                library.enqueueRecent(RecentProgressResult.Success(openBooks(count = 4)))
+
+                val viewModel = sut(library = library).apply { load() }
+
+                (viewModel.uiState.value.inProgressCard as InProgressState.Loaded).inProgress.more shouldBe true
+            }
+        }
+
+        context("when they fail with none on screen") {
+
+            it("hides the card, whatever the cause") {
+                checkAll(Exhaustive.of(*OPEN_BOOKS_FAILURES.toTypedArray())) { failure ->
+                    val library = TestLibraryRepository()
+                    library.enqueueRecent(failure)
+
+                    val viewModel = loaded(TestStatsRepository(), library = library)
+
+                    viewModel.uiState.value.inProgressCard shouldBe InProgressState.Hidden
+                }
+            }
+
+            it("leaves the rest of the page as it was") {
+                val repository = TestStatsRepository()
+                val overall = readerSummary()
+                val month = randomStatsSummary()
+                val library = TestLibraryRepository()
+                library.enqueueRecent(RecentProgressResult.Failure(LibraryError.Unreachable))
+
+                val viewModel = loaded(repository, overall = overall, month = month, library = library)
+
+                viewModel.uiState.value.let { Triple(it.screen, it.overall, it.recap) } shouldBe
+                    Triple(StatsScreenState.Loaded, overall, RecapState.Loaded(month))
+            }
+
+            it("keeps the card hidden under a pull to refresh until they answer") {
+                val library = TestLibraryRepository()
+                library.enqueueRecent(RecentProgressResult.Failure(LibraryError.Unreachable))
+                val viewModel = loaded(TestStatsRepository(), library = library)
+
+                viewModel.refresh()
+
+                viewModel.uiState.value.inProgressCard shouldBe InProgressState.Hidden
+            }
+
+            it("draws the card's placeholders again when the page comes back on screen") {
+                val library = TestLibraryRepository()
+                library.enqueueRecent(RecentProgressResult.Failure(LibraryError.Unreachable))
+                val viewModel = loaded(TestStatsRepository(), library = library)
+
+                viewModel.load()
+
+                viewModel.uiState.value.inProgressCard shouldBe InProgressState.Loading
+            }
+
+            it("shows them once a reload answers") {
+                val library = TestLibraryRepository()
+                val points = openBooks()
+                library.enqueueRecent(RecentProgressResult.Failure(LibraryError.Unreachable))
+                library.enqueueRecent(RecentProgressResult.Success(points))
+                val viewModel = loaded(TestStatsRepository(), library = library)
+
+                viewModel.refresh()
+
+                viewModel.uiState.value.inProgressCard shouldBe InProgressState.Loaded(inProgress(points))
+            }
+        }
+
+        context("when a reload fails with books on screen") {
+
+            it("keeps the rows, whatever the cause and the reload") {
+                checkAll(Exhaustive.of(*OPEN_BOOKS_FAILURES.toTypedArray())) { failure ->
+                    listOf<(StatsViewModel) -> Unit>({ it.load() }, { it.refresh() }, { it.retry() }).forEach { reload ->
+                        val library = TestLibraryRepository()
+                        val points = openBooks()
+                        library.enqueueRecent(RecentProgressResult.Success(points))
+                        library.enqueueRecent(failure)
+                        val viewModel = loaded(TestStatsRepository(), library = library)
+
+                        reload(viewModel)
+
+                        viewModel.uiState.value.inProgressCard shouldBe InProgressState.Loaded(inProgress(points))
+                    }
+                }
+            }
+        }
+
+        context("when an older load answers last") {
+
+            it("leaves the newer result") {
+                val library = TestLibraryRepository()
+                val older = CompletableDeferred<RecentProgressResult>()
+                val fresh = openBooks()
+                library.enqueueRecent(older)
+                library.enqueueRecent(RecentProgressResult.Success(fresh))
+                val viewModel = sut(library = library).apply { load() }
+                viewModel.load()
+
+                older.complete(RecentProgressResult.Success(openBooks()))
+
+                viewModel.uiState.value.inProgressCard shouldBe InProgressState.Loaded(inProgress(fresh))
+            }
+        }
+    }
+
+    describe("the year's pace") {
+
+        it("comes from the overall stats") {
+            val repository = TestStatsRepository()
+            val overall = readerSummary()
+
+            val viewModel = loaded(repository, overall = overall)
+
+            viewModel.uiState.value.pace shouldBe yearPace(overall.asOfDay, overall.booksPerMonth)
+        }
+
+        context("when the overall stats have not loaded") {
+
+            it("is not shown") {
+                val viewModel = sut()
+
+                viewModel.load()
+
+                viewModel.uiState.value.pace shouldBe null
             }
         }
     }

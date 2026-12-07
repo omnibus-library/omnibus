@@ -5,6 +5,7 @@ import com.omnibus.omnibus.data.network.TestServerBaseUrlProvider
 import com.omnibus.omnibus.testing.mockAndroidLog
 import com.omnibus.omnibus.testing.nextRequest
 import com.omnibus.omnibus.testing.randomEnum
+import com.omnibus.omnibus.testing.randomInt
 import com.omnibus.omnibus.testing.randomString
 import com.omnibus.omnibus.testing.reply
 import com.omnibus.omnibus.testing.testOmnibusHttpClient
@@ -339,6 +340,31 @@ class DefaultLibraryRepositoryTest : DescribeSpec({
                 sut(server).getRecentProgressFlow().single() shouldBe RecentProgressResult.Success(emptyList())
 
                 server.nextRequest().url.encodedPath shouldBe "/api/progress/recent"
+            }
+        }
+
+        context("when no limit is given") {
+            it("asks for five") {
+                withMockServer { server ->
+                    server.enqueue(reply(200, "[]"))
+
+                    sut(server).getRecentProgressFlow().single()
+
+                    server.nextRequest().url.queryParameter("limit") shouldBe "5"
+                }
+            }
+        }
+
+        context("when a limit is given") {
+            it("asks for that many") {
+                withMockServer { server ->
+                    val limit = randomInt(1..50)
+                    server.enqueue(reply(200, "[]"))
+
+                    sut(server).getRecentProgressFlow(limit).single()
+
+                    server.nextRequest().url.queryParameter("limit") shouldBe limit.toString()
+                }
             }
         }
 

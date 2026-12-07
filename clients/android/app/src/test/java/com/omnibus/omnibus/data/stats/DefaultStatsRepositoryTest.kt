@@ -186,7 +186,8 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     """"genre_tagged_books":6,"books_active":8,""" +
                     """"superlatives":{"longest_book":{"book_uuid":"b1","title":"Dune","value":897}},""" +
                     """"busiest_week_start":"2026-03-09","busiest_week_seconds":19800,""" +
-                    """"top_authors":[{"name":"Le Guin","seconds":7200}],"top_tags":[{"name":"Fantasy","seconds":3600}]}""",
+                    """"top_authors":[{"name":"Le Guin","seconds":7200}],"top_tags":[{"name":"Fantasy","seconds":3600}],""" +
+                    """"books_per_month":[{"month":"2026-02","books":2},{"month":"2026-03","books":1}]}""",
             )
 
             summary.copy(activity = ReadingActivity(0L, 0L, emptyMap())) shouldBe StatsSummary(
@@ -213,6 +214,7 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                 busiestWeekSeconds = 19_800L,
                 topAuthors = listOf(RankedTime("Le Guin", 7_200L)),
                 topSubjects = listOf(RankedTime("Fantasy", 3_600L)),
+                booksPerMonth = listOf(MonthBooks(2026, 2, 2), MonthBooks(2026, 3, 1)),
             )
         }
 
@@ -245,6 +247,7 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     busiestWeekSeconds = 0L,
                     topAuthors = emptyList(),
                     topSubjects = emptyList(),
+                    booksPerMonth = emptyList(),
                 )
             }
         }
@@ -258,7 +261,7 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                         """"previous":null,"current_streak_days":null,"longest_streak_days":null,""" +
                         """"books_this_year":null,"genre_share":null,"genre_tagged_books":null,"books_active":null,""" +
                         """"superlatives":null,"busiest_week_start":null,"busiest_week_seconds":null,""" +
-                        """"top_authors":null,"top_tags":null}""",
+                        """"top_authors":null,"top_tags":null,"books_per_month":null}""",
                 )
 
                 summary.copy(activity = ReadingActivity(0L, 0L, emptyMap())) shouldBe StatsSummary(
@@ -285,6 +288,7 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                     busiestWeekSeconds = 0L,
                     topAuthors = emptyList(),
                     topSubjects = emptyList(),
+                    booksPerMonth = emptyList(),
                 )
             }
         }
@@ -393,6 +397,29 @@ class DefaultStatsRepositoryTest : DescribeSpec({
                 summaryOf("""{"heatmap":[],"superlatives":{"biggest_day":{"day":"soon","seconds":600}}}""")
                     .records.biggestDay shouldBe null
             }
+        }
+    }
+
+    describe("reading the books per month") {
+
+        it("keeps each month with its books, in the server's order") {
+            val summary = summaryOf(
+                """{"heatmap":[],"books_per_month":[{"month":"2025-12","books":4},{"month":"2026-01","books":0}]}""",
+            )
+
+            summary.booksPerMonth shouldBe listOf(MonthBooks(2025, 12, 4), MonthBooks(2026, 1, 0))
+        }
+
+        it("leaves out a month it cannot read") {
+            checkAll(Exhaustive.of("soon", "2026-13", "2026-00", "2026-3", "")) { month ->
+                summaryOf("""{"heatmap":[],"books_per_month":[{"month":"$month","books":4}]}""")
+                    .booksPerMonth shouldBe emptyList()
+            }
+        }
+
+        it("reads a negative count as none") {
+            summaryOf("""{"heatmap":[],"books_per_month":[{"month":"2026-03","books":-2}]}""").booksPerMonth shouldBe
+                listOf(MonthBooks(2026, 3, 0))
         }
     }
 

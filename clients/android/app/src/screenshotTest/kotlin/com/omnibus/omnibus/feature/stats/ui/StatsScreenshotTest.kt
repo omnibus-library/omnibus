@@ -9,7 +9,16 @@ import com.omnibus.omnibus.screenshot.Shot
 
 @Composable
 private fun Page(uiState: StatsUIState) {
-    Shot { StatsContent(uiState = uiState, onRefresh = {}, onRetry = {}, onSelectRange = {}, onRetryRange = {}) }
+    Shot {
+        StatsContent(
+            uiState = uiState,
+            onRefresh = {},
+            onRetry = {},
+            onSelectRange = {},
+            onRetryRange = {},
+            onOpenBook = {},
+        )
+    }
 }
 
 @PreviewTest

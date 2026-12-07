@@ -44,6 +44,8 @@ enum class StatsRange {
  * @property busiestWeekSeconds Time in the busiest week, counting only its days inside the range.
  * @property topAuthors The authors with the most time in their books in the range, most first.
  * @property topSubjects The subjects with the most time in their books in the range, most first.
+ * @property booksPerMonth Books finished in each of the last 12 months, oldest first, ending with the current month.
+ *   The range never cuts it.
  */
 data class StatsSummary(
     val asOfDay: Long,
@@ -69,6 +71,7 @@ data class StatsSummary(
     val busiestWeekSeconds: Long,
     val topAuthors: List<RankedTime>,
     val topSubjects: List<RankedTime>,
+    val booksPerMonth: List<MonthBooks>,
 )
 
 /** Hours in a day, the entries in [StatsSummary.secondsByHour]. */
@@ -121,3 +124,6 @@ data class DayRecord(val day: Long, val seconds: Long)
 
 /** An author or subject, with the time spent in its books. */
 data class RankedTime(val name: String, val seconds: Long)
+
+/** The books finished in one calendar [month] (1 for January) of [year]. */
+data class MonthBooks(val year: Int, val month: Int, val books: Int)

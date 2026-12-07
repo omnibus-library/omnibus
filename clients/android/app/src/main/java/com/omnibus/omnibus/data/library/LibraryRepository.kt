@@ -14,8 +14,8 @@ interface LibraryRepository {
         cursor: String? = null,
     ): Flow<LibraryPageResult>
 
-    /** The most recent resume points, newest first. */
-    fun getRecentProgressFlow(): Flow<RecentProgressResult>
+    /** Up to [limit] of the most recent resume points, newest first. */
+    fun getRecentProgressFlow(limit: Int = DEFAULT_RECENT_PROGRESS_LIMIT): Flow<RecentProgressResult>
 
     /**
      * Every shelf the user can see, in the server's order, each with the uuids of up to four covers. One request.
@@ -30,6 +30,9 @@ interface LibraryRepository {
     /** Every book of series [seriesId], whatever the category, in the server's order. */
     fun getSeriesBooksFlow(seriesId: Long): Flow<SeriesBooksResult>
 }
+
+/** How many resume points [LibraryRepository.getRecentProgressFlow] asks for unless told otherwise. */
+const val DEFAULT_RECENT_PROGRESS_LIMIT = 5
 
 /** The sort keys the server accepts for a books page. [apiName] is what goes on the wire. */
 enum class LibrarySort(val apiName: String) {

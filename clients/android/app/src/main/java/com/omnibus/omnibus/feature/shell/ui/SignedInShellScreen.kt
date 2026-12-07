@@ -311,7 +311,11 @@ private fun SignedInShellContent(
                                 )
                             }
                         }
-                        entry<StatsRoot> { ShellPaddedEntry { StatsScreen() } }
+                        entry<StatsRoot> {
+                            ShellPaddedEntry {
+                                StatsScreen(onOpenBook = { navigator.navigateTo(BookDetailRoute(it), ShellTab.Stats) })
+                            }
+                        }
                         entry<YouRoot> {
                             ShellPaddedEntry {
                                 YouScreen(

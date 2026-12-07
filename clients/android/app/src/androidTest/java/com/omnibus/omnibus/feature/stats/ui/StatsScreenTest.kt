@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
@@ -36,7 +38,20 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.omnibus.omnibus.data.library.Book
+import com.omnibus.omnibus.data.library.BookResult
+import com.omnibus.omnibus.data.library.BooksPageQuery
+import com.omnibus.omnibus.data.library.Creator
+import com.omnibus.omnibus.data.library.LibraryPageResult
+import com.omnibus.omnibus.data.library.LibraryRepository
+import com.omnibus.omnibus.data.library.ProgressFormat
+import com.omnibus.omnibus.data.library.ProgressRecord
+import com.omnibus.omnibus.data.library.RecentProgressResult
+import com.omnibus.omnibus.data.library.ResumePoint
+import com.omnibus.omnibus.data.library.SeriesBooksResult
+import com.omnibus.omnibus.data.library.ShelfPreviewsResult
 import com.omnibus.omnibus.data.stats.GenreShare
+import com.omnibus.omnibus.data.stats.MonthBooks
 import com.omnibus.omnibus.data.stats.PagesDetail
 import com.omnibus.omnibus.data.stats.PeriodTotals
 import com.omnibus.omnibus.data.stats.RankedTime
@@ -53,6 +68,9 @@ import com.omnibus.omnibus.feature.stats.StatsViewModel
 import com.omnibus.omnibus.feature.stats.rangeTotals
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -80,6 +98,7 @@ private fun summary(
     busiestWeekSeconds: Long = 0L,
     topAuthors: List<RankedTime> = emptyList(),
     topSubjects: List<RankedTime> = emptyList(),
+    booksPerMonth: List<MonthBooks> = emptyList(),
 ) = StatsSummary(
     asOfDay = LAST_DAY,
     activity = ReadingActivity(lastDay = LAST_DAY, busiestDaySeconds = 600L, secondsByDay = secondsByDay),
@@ -104,6 +123,7 @@ private fun summary(
     busiestWeekSeconds = busiestWeekSeconds,
     topAuthors = topAuthors,
     topSubjects = topSubjects,
+    booksPerMonth = booksPerMonth,
 )
 
 /** [count] active days, ending today and one apart, so all of them fall in a spark of at least four weeks. */
@@ -114,6 +134,41 @@ private fun loaded(overall: StatsSummary = summary(), month: StatsSummary = summ
     overall = overall,
     rangeSummaries = mapOf(StatsRange.Month to month),
 )
+
+/** A book [title] by [author], whose uuid is its title. */
+private fun openBook(title: String, author: String = "Suzanne Collins", percent: Double? = 31.0) = ResumePoint(
+    record = ProgressRecord(title, ProgressFormat.Reading, null, null, percent, 0L, null, null, null, null),
+    book = Book(
+        id = 1L,
+        uniqueIdentifier = title,
+        filename = "$title.epub",
+        title = title,
+        creators = listOf(Creator(author, "aut", null, null)),
+        coverUrl = null,
+        accent = null,
+        formats = listOf("epub"),
+        series = null,
+        seriesIndex = null,
+        hasPhysical = false,
+        addedAt = null,
+        lastInteractedAt = null,
+        bookFiles = emptyList(),
+    ),
+    audioPart = null,
+    audioPartCount = null,
+    playbackRate = null,
+)
+
+/** [count] open books, the first of them Catching Fire. */
+private fun openBooks(count: Int) = List(count) { if (it == 0) openBook("Catching Fire") else openBook("Book $it") }
+
+/** 10 January 2026, under 15% of the year in. */
+private const val EARLY_JANUARY = LAST_DAY - 64
+
+/** Three books in 2026 by 15 March, 74 days in: a pace of 15. */
+private val THREE_THIS_YEAR = listOf(MonthBooks(2025, 12, 4), MonthBooks(2026, 1, 2), MonthBooks(2026, 2, 1))
+
+private const val PACE_LABEL = "At this pace you finish the year on"
 
 private val newReader = summary(secondsByDay = emptyMap(), readingSeconds = 0L).copy(booksFinished = 0)
 
@@ -132,6 +187,27 @@ private class AnsweringStatsRepository(private val result: (StatsRange) -> Stats
 /** Every node under this one, at any depth. */
 private fun SemanticsNode.descendants(): List<SemanticsNode> = children.flatMap { listOf(it) + it.descendants() }
 
+/** A library whose only live read is the recent progress, which answers [result] at once and counts the calls. */
+private class AnsweringLibraryRepository(
+    private val result: RecentProgressResult = RecentProgressResult.Success(emptyList()),
+) : LibraryRepository {
+    val recentCalls = AtomicInteger()
+
+    override fun getRecentProgressFlow(limit: Int): Flow<RecentProgressResult> = flow {
+        recentCalls.incrementAndGet()
+        emit(result)
+    }
+
+    override fun getBooksPageFlow(query: BooksPageQuery, cursor: String?): Flow<LibraryPageResult> =
+        flowOf(LibraryPageResult.NoServer)
+
+    override fun getShelfPreviewsFlow(): Flow<ShelfPreviewsResult> = flowOf(ShelfPreviewsResult.NoServer)
+
+    override fun getBookFlow(uuid: String): Flow<BookResult> = flowOf(BookResult.NoServer)
+
+    override fun getSeriesBooksFlow(seriesId: Long): Flow<SeriesBooksResult> = flowOf(SeriesBooksResult.NoServer)
+}
+
 private class TestLifecycleOwner : LifecycleOwner {
     override val lifecycle = LifecycleRegistry.createUnsafe(this)
 }
@@ -148,6 +224,7 @@ class StatsScreenTest {
         onRetry: () -> Unit = {},
         onSelectRange: (StatsRange) -> Unit = {},
         onRetryRange: () -> Unit = {},
+        onOpenBook: (String) -> Unit = {},
     ) {
         rule.setContent {
             OmnibusTheme {
@@ -157,6 +234,7 @@ class StatsScreenTest {
                     onRetry = onRetry,
                     onSelectRange = onSelectRange,
                     onRetryRange = onRetryRange,
+                    onOpenBook = onOpenBook,
                 )
             }
         }
@@ -194,8 +272,8 @@ class StatsScreenTest {
     @Test
     fun showsNothingUnderConstruction() {
         val repository = AnsweringStatsRepository { StatsResult.Success(summary()) }
-        val viewModel = StatsViewModel(repository, SavedStateHandle())
-        rule.setContent { OmnibusTheme { StatsScreen(viewModel = viewModel) } }
+        val viewModel = StatsViewModel(repository, AnsweringLibraryRepository(), SavedStateHandle())
+        rule.setContent { OmnibusTheme { StatsScreen(onOpenBook = {}, viewModel = viewModel) } }
         rule.waitUntil { repository.calls.get() == 2 }
         rule.onNodeWithTag(StatsScreenTestTags.GENERAL_STATS).assertExists()
 
@@ -417,7 +495,14 @@ class StatsScreenTest {
         )
         rule.setContent {
             OmnibusTheme {
-                StatsContent(uiState = uiState, onRefresh = {}, onRetry = {}, onSelectRange = {}, onRetryRange = {})
+                StatsContent(
+                    uiState = uiState,
+                    onRefresh = {},
+                    onRetry = {},
+                    onSelectRange = {},
+                    onRetryRange = {},
+                    onOpenBook = {},
+                )
             }
         }
         rule.onNodeWithText("3 days.").assertIsDisplayed()
@@ -608,7 +693,7 @@ class StatsScreenTest {
     @Test
     fun loadsEachTimeItResumes() {
         val repository = AnsweringStatsRepository { StatsResult.Success(summary()) }
-        val viewModel = StatsViewModel(repository, SavedStateHandle())
+        val viewModel = StatsViewModel(repository, AnsweringLibraryRepository(), SavedStateHandle())
         val owner = TestLifecycleOwner()
         fun moveTo(state: Lifecycle.State) {
             rule.runOnUiThread { owner.lifecycle.currentState = state }
@@ -617,7 +702,7 @@ class StatsScreenTest {
         moveTo(Lifecycle.State.RESUMED)
         rule.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
-                OmnibusTheme { StatsScreen(viewModel = viewModel) }
+                OmnibusTheme { StatsScreen(onOpenBook = {}, viewModel = viewModel) }
             }
         }
         rule.waitForIdle()
@@ -633,8 +718,8 @@ class StatsScreenTest {
     @Test
     fun theScreensTryAgainLoadsAgain() {
         val repository = AnsweringStatsRepository { StatsResult.Failure(StatsError.Unreachable) }
-        val viewModel = StatsViewModel(repository, SavedStateHandle())
-        rule.setContent { OmnibusTheme { StatsScreen(viewModel = viewModel) } }
+        val viewModel = StatsViewModel(repository, AnsweringLibraryRepository(), SavedStateHandle())
+        rule.setContent { OmnibusTheme { StatsScreen(onOpenBook = {}, viewModel = viewModel) } }
         rule.waitUntil { repository.calls.get() == 2 }
 
         rule.onNodeWithText("Try again").performScrollTo().performClick()
@@ -647,8 +732,8 @@ class StatsScreenTest {
         val repository = AnsweringStatsRepository { range ->
             if (range == StatsRange.Lifetime) StatsResult.Success(summary()) else StatsResult.Failure(StatsError.Unreachable)
         }
-        val viewModel = StatsViewModel(repository, SavedStateHandle())
-        rule.setContent { OmnibusTheme { StatsScreen(viewModel = viewModel) } }
+        val viewModel = StatsViewModel(repository, AnsweringLibraryRepository(), SavedStateHandle())
+        rule.setContent { OmnibusTheme { StatsScreen(onOpenBook = {}, viewModel = viewModel) } }
         rule.waitUntil { repository.calls.get() == 2 }
 
         rule.onNodeWithText("Try again").performScrollTo().performClick()
@@ -659,8 +744,8 @@ class StatsScreenTest {
     @Test
     fun pullingTheScreenDownLoadsAgain() {
         val repository = AnsweringStatsRepository { StatsResult.Success(summary()) }
-        val viewModel = StatsViewModel(repository, SavedStateHandle())
-        rule.setContent { OmnibusTheme { StatsScreen(viewModel = viewModel) } }
+        val viewModel = StatsViewModel(repository, AnsweringLibraryRepository(), SavedStateHandle())
+        rule.setContent { OmnibusTheme { StatsScreen(onOpenBook = {}, viewModel = viewModel) } }
         rule.waitUntil { repository.calls.get() == 2 }
 
         rule.onNodeWithTag(StatsScreenTestTags.PAGE_SCROLLER).performTouchInput { swipeDown() }
@@ -672,11 +757,11 @@ class StatsScreenTest {
     fun keepsTheChosenRangeWhenThePageIsRecreated() {
         val handle = SavedStateHandle()
         val repository = AnsweringStatsRepository { StatsResult.Success(summary()) }
-        var viewModel by mutableStateOf(StatsViewModel(repository, handle))
-        rule.setContent { OmnibusTheme { StatsScreen(viewModel = viewModel) } }
+        var viewModel by mutableStateOf(StatsViewModel(repository, AnsweringLibraryRepository(), handle))
+        rule.setContent { OmnibusTheme { StatsScreen(onOpenBook = {}, viewModel = viewModel) } }
         tab("YEAR").performClick()
 
-        rule.runOnIdle { viewModel = StatsViewModel(repository, handle) }
+        rule.runOnIdle { viewModel = StatsViewModel(repository, AnsweringLibraryRepository(), handle) }
 
         tab("YEAR").assertIsSelected()
     }
@@ -915,5 +1000,202 @@ class StatsScreenTest {
 
         rule.onAllNodesWithText("Horror").assertCountEquals(0)
         rule.onAllNodesWithText("tagged").assertCountEquals(0)
+    }
+
+    private fun row(description: String) = rule.onNode(hasContentDescription(description))
+
+    @Test
+    fun labelsTheInProgressCard() {
+        setContent(loaded().copy(openBooks = openBooks(1)))
+
+        rule.onNode(isHeading() and hasText("IN PROGRESS")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun labelsTheInProgressCardWhileLoading() {
+        setContent(StatsUIState(deviceToday = LAST_DAY))
+
+        rule.onNode(isHeading() and hasText("IN PROGRESS")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun putsInProgressAfterReadingActivity() {
+        setContent(loaded().copy(openBooks = openBooks(1)))
+
+        val activity = rule.boundsOf(ActivityChartTestTags.CARD)
+        val inProgress = rule.boundsOf(InProgressTestTags.CARD)
+        // Beside reading activity in a wide window, below it in a narrow one.
+        assertTrue(
+            "In progress at $inProgress is not after reading activity at $activity",
+            inProgress.top >= activity.bottom || (inProgress.top == activity.top && inProgress.left >= activity.right),
+        )
+    }
+
+    @Test
+    fun listsTheMostRecentlyOpenedFirst() {
+        setContent(loaded().copy(openBooks = openBooks(3)))
+
+        val tops = listOf("Catching Fire", "Book 1", "Book 2").map { rule.boundsOf(InProgressTestTags.ROW + it).top }
+        assertEquals(tops.sorted(), tops)
+    }
+
+    @Test
+    fun keepsTheOpenBooksWhenTheRangeChanges() {
+        var uiState by mutableStateOf(
+            loaded().copy(
+                openBooks = openBooks(2),
+                rangeSummaries = mapOf(StatsRange.Month to summary(), StatsRange.Year to summary()),
+            ),
+        )
+        rule.setContent {
+            OmnibusTheme {
+                StatsContent(
+                    uiState = uiState,
+                    onRefresh = {},
+                    onRetry = {},
+                    onSelectRange = {},
+                    onRetryRange = {},
+                    onOpenBook = {},
+                )
+            }
+        }
+        rule.runOnIdle { uiState = uiState.copy(range = StatsRange.Year) }
+        tab("YEAR").assertIsSelected()
+
+        assertEquals(
+            listOf("Catching Fire, Suzanne Collins, 31%", "Book 1, Suzanne Collins, 31%"),
+            openBookRows(),
+        )
+    }
+
+    /** What a screen reader reads for each open book row, top to bottom. */
+    private fun openBookRows(): List<String> = rule.onAllNodes(
+        SemanticsMatcher("is an open book row") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(InProgressTestTags.ROW) == true
+        },
+    ).fetchSemanticsNodes()
+        .sortedBy { it.positionInRoot.y }
+        .map { it.config[SemanticsProperties.ContentDescription].joinToString() }
+
+    @Test
+    fun saysWhenNothingIsOpen() {
+        setContent(loaded().copy(openBooks = emptyList()))
+
+        rule.onNodeWithText("Nothing open right now.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun saysItShowsThreeOfMoreOpenBooks() {
+        setContent(loaded().copy(openBooks = openBooks(4)))
+
+        rule.onNodeWithText("Showing the 3 most recently opened.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun listsThreeOfMoreOpenBooks() {
+        setContent(loaded().copy(openBooks = openBooks(4)))
+
+        rule.onAllNodes(
+            SemanticsMatcher("is an open book row") {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(InProgressTestTags.ROW) == true
+            },
+        ).assertCountEquals(3)
+    }
+
+    @Test
+    fun saysNothingMoreWithThreeOpenBooks() {
+        setContent(loaded().copy(openBooks = openBooks(3)))
+
+        rule.onAllNodesWithText("most recently opened", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun showsThePace() {
+        setContent(loaded(overall = summary(booksPerMonth = THREE_THIS_YEAR)).copy(openBooks = openBooks(1)))
+
+        rule.onNodeWithText(PACE_LABEL).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("15 books").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun showsNoPaceEarlyInTheYear() {
+        val overall = summary(booksPerMonth = THREE_THIS_YEAR).copy(asOfDay = EARLY_JANUARY)
+        setContent(loaded(overall = overall).copy(openBooks = openBooks(1)))
+
+        rule.onAllNodesWithText(PACE_LABEL).assertCountEquals(0)
+    }
+
+    @Test
+    fun showsNoPaceWithNoBooksThisYear() {
+        setContent(loaded(overall = summary(booksPerMonth = emptyList())).copy(openBooks = openBooks(1)))
+
+        rule.onAllNodesWithText(PACE_LABEL).assertCountEquals(0)
+    }
+
+    @Test
+    fun readsEachOpenBookAsOneItem() {
+        setContent(loaded().copy(openBooks = openBooks(1)))
+
+        row("Catching Fire, Suzanne Collins, 31%").performScrollTo().assertIsDisplayed()
+        rule.onAllNodesWithText("Catching Fire").assertCountEquals(0)
+    }
+
+    @Test
+    fun anOpenBookHasAnActionToOpenIt() {
+        setContent(loaded().copy(openBooks = openBooks(1)))
+
+        row("Catching Fire, Suzanne Collins, 31%").performScrollTo().assert(
+            SemanticsMatcher("can be opened") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open book" },
+        )
+    }
+
+    @Test
+    fun tappingAnOpenBookOpensIt() {
+        val opened = mutableListOf<String>()
+        setContent(loaded().copy(openBooks = openBooks(2)), onOpenBook = { opened += it })
+
+        row("Catching Fire, Suzanne Collins, 31%").performScrollTo().performClick()
+
+        rule.runOnIdle { assertEquals(listOf("Catching Fire"), opened) }
+    }
+
+    @Test
+    fun theOpenActionOpensTheBook() {
+        val opened = mutableListOf<String>()
+        setContent(loaded().copy(openBooks = openBooks(2)), onOpenBook = { opened += it })
+
+        row("Catching Fire, Suzanne Collins, 31%").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+
+        rule.runOnIdle { assertEquals(listOf("Catching Fire"), opened) }
+    }
+
+    @Test
+    fun hidesInProgressWhenTheOpenBooksFail() {
+        setContent(loaded().copy(openBooksFailed = true))
+
+        rule.onAllNodesWithTag(InProgressTestTags.CARD).assertCountEquals(0)
+    }
+
+    @Test
+    fun keepsTheOtherCardsWhenTheOpenBooksFail() {
+        setContent(loaded().copy(openBooksFailed = true))
+
+        rule.onNode(isHeading() and hasText("READING ACTIVITY")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun theScreenLoadsTheOpenBooksAgainWhenPulledDown() {
+        val library = AnsweringLibraryRepository(RecentProgressResult.Success(openBooks(1)))
+        val viewModel = StatsViewModel(
+            AnsweringStatsRepository { StatsResult.Success(summary()) },
+            library,
+            SavedStateHandle(),
+        )
+        rule.setContent { OmnibusTheme { StatsScreen(onOpenBook = {}, viewModel = viewModel) } }
+        rule.waitUntil { library.recentCalls.get() == 1 }
+
+        rule.onNodeWithTag(StatsScreenTestTags.PAGE_SCROLLER).performTouchInput { swipeDown() }
+
+        rule.waitUntil { library.recentCalls.get() == 2 }
     }
 }
