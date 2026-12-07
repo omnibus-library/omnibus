@@ -67,6 +67,7 @@ private struct ShelfContextMenuModifier: ViewModifier {
     @State private var showEditor = false
     @State private var confirmDelete = false
     @State private var favoriteFailed = false
+    @State private var favoriteFailure = ""
 
     private var canEdit: Bool {
         ShelfActions.canEdit(
@@ -118,7 +119,7 @@ private struct ShelfContextMenuModifier: ViewModifier {
             .alert(ShelfFavorite.failureTitle, isPresented: $favoriteFailed) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text(ShelfFavorite.failureMessage)
+                Text(favoriteFailure)
             }
     }
 
@@ -132,6 +133,7 @@ private struct ShelfContextMenuModifier: ViewModifier {
                     try await UserDataService.setFavorite(id: shelf.id, !isOn)
                     Haptics.select()
                 } catch {
+                    favoriteFailure = ShelfFavorite.failureMessage(error)
                     favoriteFailed = true
                 }
             }

@@ -611,6 +611,36 @@ struct ReviewReplicaTests {
 
 // MARK: - Guarded revalidation
 
+/// A page whose decoding runs a hook once: the moment a guarded read has read
+/// the replica and is about to show it.
+private struct ProbePage: Codable, Equatable, Sendable {
+    static let onDecode = OnceHook()
+    var stars: Int
+
+    init(stars: Int) { self.stars = stars }
+
+    init(from decoder: Decoder) throws {
+        stars = try decoder.container(keyedBy: CodingKeys.self).decode(Int.self, forKey: .stars)
+        Self.onDecode.fire()
+    }
+}
+
+/// An action run the first time it is fired after being armed.
+private final class OnceHook: @unchecked Sendable {
+    private let lock = NSLock()
+    private var action: (@Sendable () -> Void)?
+
+    func arm(_ action: @escaping @Sendable () -> Void) { lock.withLock { self.action = action } }
+
+    func fire() {
+        let action = lock.withLock {
+            defer { self.action = nil }
+            return self.action
+        }
+        action?()
+    }
+}
+
 /// Counts the requests a read makes, and lets each one act while "out".
 private actor RequestLog {
     private(set) var count = 0
@@ -772,13 +802,92 @@ struct GuardedRevalidationTests {
         let shown = try await reads(store: store, cached: seed) {
             _ = await log.next()
             // A second read of the key, out at the same time, stores this same answer first.
-            await store.cachePut(key, overlapping)
+            await store.cachePut(key, overlapping, ifGeneration: await store.cacheGeneration(key))
             return answer
         }
 
         #expect(await log.count == 1)
         #expect(shown.map(\.value) == [answer])
         #expect(shown.map(\.isFresh) == [true])
+    }
+
+    @Test("a local write that nets the replica to the answer is not taken for the server's")
+    func localWriteMatchingTheAnswerIsNotTakenAsStored() async throws {
+        let (store, file) = await scratchStore(filePrefix: "guarded-read")
+        defer { try? FileManager.default.removeItem(atPath: file) }
+        let seed = try JSONEncoder().encode(page(stars: 2))
+        await store.cachePut(key, seed)
+
+        let log = RequestLog()
+        let book = self.book
+        // The review was already deleted elsewhere, so the server answers what the delete here leaves.
+        let answer = BookReviews.empty
+        let shown = try await reads(store: store, cached: seed) {
+            if await log.next() == 1 {
+                // The delete reaches the replica before the outbox does.
+                await UserDataService.mutateLocalReviews(book, in: store) { $0 = $0.deletingMine() }
+                return answer
+            }
+            await store.enqueue(
+                kind: OpKind.review(book), path: "/api/reviews/\(book)", method: "DELETE",
+                body: nil, coalesce: true
+            )
+            return answer
+        }
+
+        #expect(shown.map(\.value) == [answer])
+        #expect(shown.map(\.isFresh) == [false], "the delete was never sent, so nothing confirmed it")
+    }
+
+    @Test("a write landing after the replica is read still ends on the newest copy")
+    func writeLandingAfterTheReplicaIsReadEndsOnTheNewestCopy() async throws {
+        let (store, file) = await scratchStore(filePrefix: "guarded-read")
+        defer { try? FileManager.default.removeItem(atPath: file) }
+        let encoder = JSONEncoder()
+        let seed = try encoder.encode(ProbePage(stars: 1))
+        let older = try encoder.encode(ProbePage(stars: 2))
+        let newer = try encoder.encode(ProbePage(stars: 3))
+        await store.cachePut(key, seed)
+
+        let key = self.key
+        let book = self.book
+        // Lands as the read decodes the replica it is about to show, before it
+        // has decided whether to ask again: written, then queued.
+        ProbePage.onDecode.arm {
+            let landed = DispatchSemaphore(value: 0)
+            Task.detached {
+                await store.cachePut(key, newer)
+                await store.enqueue(
+                    kind: OpKind.review(book), path: "/api/reviews/\(book)", method: "PATCH",
+                    body: nil, coalesce: false
+                )
+                landed.signal()
+            }
+            _ = landed.wait(timeout: .now() + 5)
+        }
+        let log = RequestLog()
+        var shown: [CacheRead<ProbePage>] = []
+        let stream = AsyncThrowingStream<CacheRead<ProbePage>, Error> { continuation in
+            Task {
+                do {
+                    try await Cache.revalidateGuarded(
+                        key, cachedData: seed, store: store,
+                        fetch: {
+                            // A write that already landed moves the key while the first request is out.
+                            if await log.next() == 1 { await store.cachePut(key, older) }
+                            return ProbePage(stars: 1)
+                        },
+                        into: continuation
+                    )
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+        }
+        for try await read in stream { shown.append(read) }
+
+        #expect(shown.last?.value == ProbePage(stars: 3), "the read never ends on a copy the replica has moved past")
+        #expect(shown.allSatisfy { !$0.isFresh })
     }
 
     @Test("asking again happens once, the replica shown each time it moves")

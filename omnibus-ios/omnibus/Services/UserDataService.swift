@@ -940,11 +940,12 @@ enum UserDataService {
         if landed { await invalidateShelves() }
     }
 
-    private static func removeShelfLocally(_ id: Int64) async {
-        await Cache.mutate(CacheKey.shelves) { (shelves: inout [ShelfSummary]) in
+    /// Splice the shelf out of the cached lists, each in one store step.
+    static func removeShelfLocally(_ id: Int64, in store: OfflineStore = .shared) async {
+        await updateCached(CacheKey.shelves, in: store) { (shelves: inout [ShelfSummary]) in
             shelves.removeAll { $0.id == id }
         }
-        await Cache.mutate(CacheKey.shelfPreviews) { (previews: inout [ShelfPreview]) in
+        await updateCached(CacheKey.shelfPreviews, in: store) { (previews: inout [ShelfPreview]) in
             previews.removeAll { $0.shelf.id == id }
         }
     }
@@ -1016,12 +1017,13 @@ enum UserDataService {
 
     /// Keep the "N books" on the shelf lists in step with a membership change,
     /// so a shelf edited offline doesn't read as the count it had beforehand.
-    private static func adjustShelfCount(_ shelfId: Int64, by delta: Int) async {
-        await Cache.mutate(CacheKey.shelves) { (shelves: inout [ShelfSummary]) in
+    /// Each list in one store step, so a favorite landing alongside survives.
+    static func adjustShelfCount(_ shelfId: Int64, by delta: Int, in store: OfflineStore = .shared) async {
+        await updateCached(CacheKey.shelves, in: store) { (shelves: inout [ShelfSummary]) in
             guard let index = shelves.firstIndex(where: { $0.id == shelfId }) else { return }
             shelves[index].bookCount = max(0, shelves[index].bookCount + Int64(delta))
         }
-        await Cache.mutate(CacheKey.shelfPreviews) { (previews: inout [ShelfPreview]) in
+        await updateCached(CacheKey.shelfPreviews, in: store) { (previews: inout [ShelfPreview]) in
             guard let index = previews.firstIndex(where: { $0.shelf.id == shelfId }) else { return }
             previews[index].shelf.bookCount = max(0, previews[index].shelf.bookCount + Int64(delta))
         }

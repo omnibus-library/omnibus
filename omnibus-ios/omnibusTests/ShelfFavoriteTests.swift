@@ -102,6 +102,60 @@ struct ShelfFavoriteRaceTests {
         #expect(try await storedFlags(store) == [false])
         #expect(await store.cacheGet(CacheKey.shelf(1)) == nil, "nothing cached is nothing to patch")
     }
+
+    @Test func aFavoriteLandingBesideACountChangeOrADeleteKeepsAllThree() async throws {
+        let (store, file) = await scratchStore(filePrefix: "favorite-count")
+        defer { try? FileManager.default.removeItem(atPath: file) }
+        let encoder = JSONEncoder()
+        let shelves = [summary(1, favorite: false), summary(2, favorite: false), summary(3, favorite: false)]
+        var lost = 0
+        // Each change is a whole read-change-write, so any order of the three must keep all of them.
+        for _ in 0..<200 {
+            await store.cachePut(CacheKey.shelves, try encoder.encode(shelves))
+            await store.cachePut(
+                CacheKey.shelfPreviews, try encoder.encode(shelves.map { ShelfPreview(shelf: $0, covers: []) })
+            )
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await UserDataService.adjustShelfCount(1, by: 1, in: store) }
+                group.addTask { await UserDataService.markFavoriteLocally(id: 2, true, in: store) }
+                group.addTask { await UserDataService.removeShelfLocally(3, in: store) }
+            }
+            let list = try JSONDecoder().decode(
+                [ShelfSummary].self, from: try #require(await store.cacheGet(CacheKey.shelves))
+            )
+            let previews = try JSONDecoder().decode(
+                [ShelfPreview].self, from: try #require(await store.cacheGet(CacheKey.shelfPreviews))
+            )
+            for kept in [list, previews.map(\.shelf)]
+            where kept.map(\.id) != [1, 2] || kept.map(\.bookCount) != [1, 0]
+                || kept.map(\.favorite) != [false, true]
+            {
+                lost += 1
+            }
+        }
+        #expect(lost == 0, "a change was written over by one that read the list before it")
+    }
+}
+
+@Suite("What a failed favorite says")
+struct ShelfFavoriteFailureTests {
+    @Test func aShelfTheServerNoLongerHasSaysSo() {
+        let message = ShelfFavorite.failureMessage(APIError.http(status: 404, message: "shelf not found"))
+        #expect(message == "This shelf was deleted, or is no longer shared with you.")
+    }
+
+    @Test func noConnectionAsksToCheckIt() {
+        #expect(ShelfFavorite.failureMessage(APIError.offline) == "Check your connection and try again.")
+        #expect(
+            ShelfFavorite.failureMessage(APIError.transport("The request timed out."))
+                == "Check your connection and try again."
+        )
+    }
+
+    @Test func anotherServerErrorSaysWhatTheServerSaid() {
+        #expect(ShelfFavorite.failureMessage(APIError.http(status: 500, message: "")) == "Server error (500).")
+        #expect(ShelfFavorite.failureMessage(APIError.unauthorized) == "Your session expired. Sign in again.")
+    }
 }
 
 struct ShelfFavoriteTests {
