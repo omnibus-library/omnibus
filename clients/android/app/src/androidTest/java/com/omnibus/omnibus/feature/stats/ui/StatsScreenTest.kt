@@ -65,6 +65,7 @@ import com.omnibus.omnibus.data.stats.StatsRecords
 import com.omnibus.omnibus.data.stats.StatsRepository
 import com.omnibus.omnibus.data.stats.StatsResult
 import com.omnibus.omnibus.data.stats.StatsSummary
+import com.omnibus.omnibus.feature.stats.RangeTotal
 import com.omnibus.omnibus.feature.stats.StatsLoadFailure
 import com.omnibus.omnibus.feature.stats.StatsUIState
 import com.omnibus.omnibus.feature.stats.StatsViewModel
@@ -372,6 +373,23 @@ class StatsScreenTest {
         val footer = rule.boundsOf(StatsScreenTestTags.FOOTER)
         assertTrue("the recap should end above general stats", recap.bottom <= general.top)
         assertTrue("the footer should start below general stats", general.bottom <= footer.top)
+    }
+
+    @Test
+    fun spansTheRecapAcrossTheWindowWithItsCardsOnTheGutter() {
+        setContent(loaded())
+
+        val window = rule.onRoot().fetchSemanticsNode().let { root ->
+            with(root.layoutInfo.density) { root.size.width.toDp() }
+        }
+        val recap = rule.boundsOf(RangeRecapTestTags.RECAP)
+        val general = rule.boundsOf(StatsScreenTestTags.GENERAL_STATS)
+        val tiles = RangeTotal.entries.map { rule.boundsOf(RangeTotalsTestTags.TILE + it.name) }
+        assertEquals("the recap should start at the window's edge", 0f, recap.left.value, 0.5f)
+        assertEquals("the recap should end at the window's edge", window.value, recap.right.value, 0.5f)
+        // The grid rounds its cells down to whole pixels, so a full row can end up to a pixel per column short.
+        assertEquals("the recap's tiles should start in line with general stats", general.left.value, tiles.minOf { it.left.value }, 1f)
+        assertEquals("the recap's tiles should end in line with general stats", general.right.value, tiles.maxOf { it.right.value }, 1f)
     }
 
     @Test

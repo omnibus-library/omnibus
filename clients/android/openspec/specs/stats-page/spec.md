@@ -65,7 +65,7 @@ Cards MUST appear in the order their section lists them, skipping any that aren'
 - **THEN** the next card in the order takes its place, with no gap
 
 ### Requirement: Time range recap
-The time range recap MUST be one container with its own surface, set apart from the page background, with rounded corners. Along its top it MUST show four tabs, "Week", "Month", "Year" and "Lifetime" (shown in capitals), with the chosen tab marked. Below the tabs it MUST show the range label, and below that the cards for the chosen range, on a surface raised from the container's. The range MUST change only when the reader taps a tab. Swiping the container MUST NOT change it.
+The time range recap MUST be one full-width band with its own surface, set apart from the page background. Along its top it MUST show four tabs, "Week", "Month", "Year" and "Lifetime" (shown in capitals), with the chosen tab marked. Below the tabs it MUST show the range label, and below that the cards for the chosen range, on a surface raised from the band's. The range MUST change only when the reader taps a tab. Swiping the band MUST NOT change it.
 
 #### Scenario: Picking a range
 - **WHEN** the reader taps "YEAR"
@@ -206,3 +206,15 @@ The reason is that the server caches each reader's stats for 60 seconds, so a bo
 #### Scenario: Bottom of the page
 - **WHEN** the reader scrolls to the bottom of the page
 - **THEN** the last thing shown is "Stats are accurate to the last ~60 seconds."
+
+### Requirement: Recap band edges
+The recap band MUST reach both sides of the window, with square corners and no border at its sides. A hairline MUST run along its top and its bottom. Its contents MUST sit within the page gutter, so its cards line up with the general stats cards.
+The reason is that a card's rounded corners and side borders look cut off where they meet the screen edge.
+
+#### Scenario: Phone
+- **WHEN** the recap is on screen on a phone
+- **THEN** its surface reaches both sides of the window, and its cards start and end at the page gutter
+
+#### Scenario: Unfolded foldable
+- **WHEN** the recap is on screen in a window with room for two cards
+- **THEN** its surface still reaches both sides of the window, and its cards start and end in line with the general stats cards
