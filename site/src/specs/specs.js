@@ -6,6 +6,7 @@ const GITHUB = "https://github.com/omnibus-library/omnibus";
 const OPENSPEC_TREE = `${GITHUB}/tree/main/openspec`;
 const API = "https://api.github.com/repos/omnibus-library/omnibus";
 const RAW = "https://raw.githubusercontent.com";
+const OPEN_SPEC_PRS = "is%3Apr+is%3Aopen+label%3Aopenspec";
 const DOCUMENTS = ["proposal.md", "design.md", "tasks.md"];
 const FILES_PER_PAGE = 100;
 const MAX_FILE_PAGES = 30; // GitHub lists at most 3,000 files of a pull request
@@ -239,7 +240,7 @@ function cardGroup(names, hrefOf, empty) {
   return names.length ? `<div class="cards">${names.map((name) => card(hrefOf(name), name)).join("")}</div>` : `<p>${empty}</p>`;
 }
 
-function homeBody(found, base) {
+function homeBody(found, base, openPrs) {
   const archived = found.archive.length;
   const archive = archived
     ? `<details><summary>${archived} archived ${archived === 1 ? "change" : "changes"}</summary>${cardGroup(found.archive, (n) => `${base}changes/archive/${seg(n)}/`)}</details>`
@@ -248,8 +249,27 @@ function homeBody(found, base) {
     `<h1>Specs</h1>` +
     `<h2 id="active-changes">Active changes</h2>${cardGroup(found.changes, (n) => `${base}changes/${seg(n)}/`, "No active changes.")}` +
     `<h2 id="capabilities">Capabilities</h2>${cardGroup(found.capabilities, (n) => `${base}${seg(n)}/`, "No capabilities yet.")}` +
-    `<h2 id="archived-changes">Archived changes</h2>${archive}`
+    `<h2 id="archived-changes">Archived changes</h2>${archive}` +
+    `<h2 id="open-spec-prs">Open spec PRs</h2>${openPrs}`
   );
+}
+
+/** The home page's open-PR group: a card for each open PR labelled `openspec`, or why they could not be listed. */
+async function openPrsHtml({ fetch, root }) {
+  try {
+    const { items } = await getJson(fetch, `https://api.github.com/search/issues?q=repo%3Aomnibus-library%2Fomnibus+${OPEN_SPEC_PRS}`);
+    if (!Array.isArray(items) || !items.every((item) => Number.isInteger(item?.number))) throw new Error("unexpected search result");
+    const changed = await Promise.all(items.map((item) => getJson(fetch, `${API}/pulls/${item.number}/files?per_page=${FILES_PER_PAGE}`)));
+    const cards = items.map(({ number }, i) => {
+      const found = touched(changed[i].filter((file) => file.status !== "removed").map((file) => file.filename));
+      const folders = found.changes.length + found.archive.length ? [...found.changes, ...found.archive] : found.capabilities;
+      return `<a class="card" href="${esc(`${root}specs/pr-${number}/`)}"><strong>#${number}</strong><span>${esc(folders.join(", "))}</span></a>`;
+    });
+    return cards.length ? `<div class="cards">${cards.join("")}</div>` : "<p>No open PRs change specs.</p>";
+  } catch (error) {
+    const reason = error instanceof RateLimited ? limitText(error.reset) : "Could not load open PRs.";
+    return `<div class="callout warn"><p>${reason} <a href="${GITHUB}/pulls?q=${OPEN_SPEC_PRS}">View them on GitHub</a>.</p></div>`;
+  }
 }
 
 function crumbs(base, where) {
@@ -393,7 +413,8 @@ async function drawPage(page, target) {
   const found = groups([...page.tree.keys()]);
   const nav = contentsBar(found, page.base, target, preview ? `PR #${preview.pr}` : "Specs");
   if (target.kind === "home") {
-    return preview ? pageView(`PR #${preview.pr}`, indexBody(page), nav) : pageView("Specs", homeBody(found, page.base), nav);
+    if (preview) return pageView(`PR #${preview.pr}`, indexBody(page), nav);
+    return pageView("Specs", homeBody(found, page.base, await openPrsHtml(page)), nav);
   }
 
   if (!exists(page.tree, found, target)) return notFound(page.root);

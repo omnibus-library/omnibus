@@ -61,7 +61,7 @@ Prerequisite: the Proposal 1 comps are signed off on #3172 (with the differences
   - `closed_pr_shows_notice_without_content`
   - `rate_limit_shows_reset_time`
   - `unknown_pr_shows_load_failure`
-- [ ] 4.4 Add the open-PRs group to the home page: one search for `label:openspec` plus one files call per result. A failure there shows an error in that group only. Tests: `home_lists_open_spec_prs_with_change_folders`, `open_pr_failure_leaves_other_groups`.
+- [x] 4.4 Add the open-PRs group to the home page: one search for `label:openspec` plus one files call per result. A failure there shows an error in that group only. Tests: `home_lists_open_spec_prs_with_change_folders`, `open_pr_failure_leaves_other_groups`.
 
 ## 5. PR comment (scripts, workflow)
 

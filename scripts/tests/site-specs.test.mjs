@@ -731,3 +731,96 @@ test("unknown_pr_shows_load_failure", async () => {
     assert.ok(view.body.includes('href="https://github.com/omnibus-library/omnibus/pull/999999"'));
   }
 });
+
+// ── open spec PRs on the home page ──────────────────────────────
+
+const SEARCH = "https://api.github.com/search/issues?q=repo%3Aomnibus-library%2Fomnibus+is%3Apr+is%3Aopen+label%3Aopenspec";
+const LIMIT_HEADERS = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1796659200" };
+const filesCall = (pr) => `${PULLS}/${pr}/files?per_page=100`;
+
+/** The fixture site plus a fake search answering `search()` and each PR's changed files from `files[pr]`. */
+function homeFetch({ search, files = {}, calls = [] }) {
+  const site = siteFetch();
+  return async (url) => {
+    calls.push(url);
+    if (url === SEARCH) return search();
+    const pr = Object.keys(files).find((number) => url === filesCall(number));
+    if (pr) return typeof files[pr] === "function" ? files[pr]() : response(200, JSON.stringify(files[pr]));
+    return site(url);
+  };
+}
+
+const searchOf = (...numbers) => () =>
+  response(200, JSON.stringify({ items: numbers.map((number) => ({ number, title: "chore: propose favorite shelves (OpenSpec)" })) }));
+
+const homeOf = (options) => render("/omnibus/specs/", { root: ROOT, fetch: homeFetch(options) });
+
+test("home_lists_open_spec_prs_with_change_folders", async () => {
+  const calls = [];
+
+  const view = await homeOf({ search: searchOf(3163), files: { 3163: added(...FAVORITE_SHELVES) }, calls });
+
+  const group = view.body.split('<h2 id="open-spec-prs">')[1];
+  assert.ok(group.includes('<a class="card" href="/omnibus/specs/pr-3163/"><strong>#3163</strong><span>favorite-shelves</span></a>'));
+  assert.ok(!view.body.includes("propose favorite shelves"));
+  assert.deepEqual(
+    calls.filter((url) => url.startsWith("https://api.github.com/")),
+    [SEARCH, filesCall(3163)],
+  );
+});
+
+test("home_lists_open_spec_prs_after_the_archive", async () => {
+  const view = await homeOf({ search: searchOf(3163), files: { 3163: added(...FAVORITE_SHELVES) } });
+
+  assert.ok(view.body.indexOf('<h2 id="archived-changes"') < view.body.indexOf('<h2 id="open-spec-prs"'));
+});
+
+test("home_names_the_capabilities_of_an_open_pr_that_changes_no_change_folder", async () => {
+  const files = { 7: added("openspec/specs/shelf-favorites/spec.md", "openspec/config.yaml") };
+
+  const view = await homeOf({ search: searchOf(7), files });
+
+  assert.ok(view.body.includes("<strong>#7</strong><span>shelf-favorites</span>"));
+});
+
+test("home_says_when_no_open_pr_changes_specs", async () => {
+  const calls = [];
+
+  const view = await homeOf({ search: searchOf(), calls });
+
+  assert.ok(view.body.includes("No open PRs change specs."));
+  assert.ok(!calls.some((url) => url.includes("/pulls/")));
+});
+
+test("open_pr_failure_leaves_other_groups", async () => {
+  for (const options of [
+    { search: () => response(500, "") },
+    { search: searchOf(3163), files: { 3163: () => response(500, "") } },
+    { search: () => response(200, "{}") },
+  ]) {
+    const view = await homeOf(options);
+
+    const group = view.body.split('<h2 id="open-spec-prs">')[1];
+    assert.ok(group.includes("Could not load open PRs."));
+    assert.ok(view.body.includes('<a class="card" href="/omnibus/specs/changes/favorite-shelves/">'));
+    assert.ok(view.body.includes('<a class="card" href="/omnibus/specs/reading-activity/">'));
+    assert.ok(view.body.includes("1 archived change"));
+  }
+});
+
+test("open_pr_rate_limit_shows_the_reset_time_in_that_group_only", async () => {
+  const view = await homeOf({ search: () => response(403, "{}", LIMIT_HEADERS) });
+
+  const group = view.body.split('<h2 id="open-spec-prs">')[1];
+  assert.ok(group.includes(LIMIT_PHRASE));
+  assert.ok(group.includes('<time datetime="2026-12-07T16:00:00.000Z">'));
+  assert.ok(view.body.includes('<a class="card" href="/omnibus/specs/changes/favorite-shelves/">'));
+});
+
+test("a_pr_preview_page_does_not_search_for_open_prs", async () => {
+  const calls = [];
+
+  await previewOf("specs/pr-3163/", { ...favoritesPr(), calls });
+
+  assert.ok(!calls.includes(SEARCH));
+});
