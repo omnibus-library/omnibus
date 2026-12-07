@@ -161,6 +161,11 @@ function hasRequirements(lines) {
   return groups(lines, REQUIREMENT).items.length > 0;
 }
 
+/** Whether a `## ` section is a spec delta: it holds a requirement, or a RENAMED section with a FROM/TO pair. */
+function isDelta({ name, lines }) {
+  return hasRequirements(lines) || (kindOf(name) === "RENAMED" && parseRenames(lines).renames.length > 0);
+}
+
 function parseSection({ name, lines }) {
   const kind = kindOf(name);
   const { before, items } = groups(lines, REQUIREMENT);
@@ -176,7 +181,7 @@ function parseSection({ name, lines }) {
 
 /**
  * Splits an OpenSpec file into its purpose and delta sections.
- * Returns null when it has no requirement or delta section, or a requirement outside any section,
+ * Returns null when no section holds a requirement or a rename, or a requirement sits outside any section,
  * so the caller renders it as plain markdown.
  * @returns {Spec | null}
  */
@@ -184,7 +189,7 @@ export function parseSpec(text) {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const { before, items } = groups(lines, SECTION);
   if (hasRequirements(before)) return null;
-  if (!items.some((item) => kindOf(item.name) || hasRequirements(item.lines))) return null;
+  if (!items.some(isDelta)) return null;
   const purpose = items.find((item) => item.name === "Purpose");
   return {
     purpose: purpose ? purpose.lines.join("\n").trim() : "",

@@ -884,13 +884,15 @@ test("requirement_outside_section_falls_back_to_markdown", () => {
   assert.equal(parseSpec("### Requirement: X\nText.\n\n## ADDED Requirements\n\n### Requirement: Y\nMore.\n"), null);
 });
 
-test("a_delta_heading_without_requirements_is_still_a_structured_file", () => {
-  const spec = parseSpec("## ADDED Requirements\n\nNothing yet.\n");
+test("delta_heading_without_requirements_falls_back_to_markdown", () => {
+  assert.equal(parseSpec("## ADDED Requirements\n\nNothing yet.\n"), null);
+  assert.equal(parseSpec("## Purpose\n\nSomething.\n\n## RENAMED Requirements\n\nNone this time.\n"), null);
+});
 
-  assert.deepEqual(
-    spec.sections.map((section) => [section.kind, section.requirements.length]),
-    [["ADDED", 0]],
-  );
+test("renamed_pair_without_any_requirement_heading_stays_structured", () => {
+  const spec = parseSpec("## RENAMED Requirements\n\n- FROM: `### Requirement: Old`\n- TO: `### Requirement: New`\n");
+
+  assert.deepEqual(spec.sections[0].renames, [{ from: "Old", to: "New" }]);
 });
 
 test("raw_fetch_failure_shows_pr_load_failure", async () => {
