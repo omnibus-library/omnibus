@@ -38,7 +38,9 @@ CAPABILITY_FOLDERS = ("specs/*", "changes/*/specs/*", "changes/archive/*/specs/*
 
 
 def check(openspec: Path) -> None:
-    """Fail when a capability folder, in openspec/specs/ or in any change's deltas, is named like a /specs route."""
+    """Fail when `openspec` is no folder, or a capability folder in it or in a change's deltas is named like a /specs route."""
+    if not openspec.is_dir():
+        raise SystemExit(f"{openspec}: no such openspec folder; check --openspec")
     for pattern in CAPABILITY_FOLDERS:
         for folder in sorted(openspec.glob(pattern)):
             name = folder.name

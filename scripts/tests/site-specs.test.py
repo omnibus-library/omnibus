@@ -315,6 +315,18 @@ class ReservedNameTests(Scratch):
             self.assertFalse(self.out.exists())
             shutil.rmtree(openspec)
 
+    def test_check_fails_when_openspec_dir_missing(self):
+        missing = self.root / "opnspec"
+        with self.assertRaisesRegex(SystemExit, "opnspec"):
+            site_specs.check(missing)
+        with self.assertRaisesRegex(SystemExit, "opnspec"):
+            site_specs.build(missing, self.out)
+        self.assertFalse(self.out.exists())
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(site_specs.main(["check", "--openspec", str(missing)]), 1)
+        self.assertIn("opnspec", err.getvalue())
+
     def test_check_passes_when_openspec_has_no_specs_folder(self):
         openspec = self.root / "openspec"
         (openspec / "changes").mkdir(parents=True)
