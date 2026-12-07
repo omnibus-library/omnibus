@@ -64,9 +64,11 @@ export class ShelvesIndexPage extends BasePage {
     return this.page.getByTestId(`shelf-favorite-${shelfId}`);
   }
 
-  /** The alert a card shows when its star's save fails. */
-  favoriteError(shelfId: number): Locator {
-    return this.page.getByTestId(`shelf-favorite-error-${shelfId}`);
+  /** The toast a refused star raises once it has put the old state back. */
+  favoriteFailure(shelfName: string): Locator {
+    return this.page
+      .getByRole("status")
+      .filter({ hasText: new RegExp(`Couldn’t (un)?favorite ${shelfName}`) });
   }
 
   /** The group of shelves one owner holds. */

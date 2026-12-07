@@ -27,7 +27,8 @@ export class ShelfPage extends BasePage {
   readonly editButton: Locator;
   /** Never locked, even on a shelf the viewer can't change. */
   readonly favoriteButton: Locator;
-  readonly favoriteError: Locator;
+  /** The toast a refused favorite raises once the button has put the old state back. */
+  readonly favoriteFailure: Locator;
   readonly moreButton: Locator;
   readonly lockNote: Locator;
   readonly bookGrid: Locator;
@@ -63,7 +64,9 @@ export class ShelfPage extends BasePage {
     this.addBooksButton = page.getByTestId("shelf-add-books");
     this.editButton = page.getByTestId("shelf-edit");
     this.favoriteButton = page.getByTestId("shelf-favorite");
-    this.favoriteError = page.getByTestId("shelf-favorite-error");
+    this.favoriteFailure = page
+      .getByRole("status")
+      .filter({ hasText: /Couldn’t (un)?favorite/ });
     this.moreButton = page.getByTestId("shelf-actions");
     this.lockNote = page.getByTestId("shelf-lock-reason");
     this.bookGrid = page.getByTestId("shelf-grid");

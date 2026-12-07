@@ -2,7 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { delay, http } from "msw";
 import { expect, waitFor, within } from "storybook/test";
 import { getGetShelfMockHandler404 } from "../../api/generated/omnibus.msw";
-import { failing, hanging, shelfDetailHandlers } from "../../testing/handlers";
+import {
+  deferred,
+  failing,
+  hanging,
+  shelfDetailHandlers,
+} from "../../testing/handlers";
 import { aWireShelfDetail } from "../../testing/wire";
 import type { ShelfDetail } from "./ShelfDetail";
 import {
@@ -236,10 +241,13 @@ export const FavoriteToggle: Story = {
     await userEvent.click(star);
     await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
 
-    await expect(writes).toEqual([
-      { op: "favorite", on: false },
-      { op: "favorite", on: true },
-    ]);
+    // The star flips before the request goes out, so wait for it to arrive.
+    await waitFor(() =>
+      expect(writes).toEqual([
+        { op: "favorite", on: false },
+        { op: "favorite", on: true },
+      ]),
+    );
   },
 };
 
@@ -274,11 +282,58 @@ export const FavoriteFailing: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByTestId("shelf-favorite"));
 
-    await expect(await canvas.findByRole("alert")).toHaveTextContent(
-      "Couldn’t change favorite: failed with 500",
-    );
+    await expect(
+      await canvas.findByText(
+        "Couldn’t unfavorite Winter reads: failed with 500",
+      ),
+    ).toBeInTheDocument();
     await expect(canvas.getByTestId("shelf-favorite")).toHaveAccessibleName(
       "Favorited",
+    );
+  },
+};
+
+// Holds FavoriteSurvivesARename's DELETE until the story releases it.
+let unfavoriteGate = deferred();
+
+/** Renaming the shelf while an unfavorite is on its way reads the shelf again, and the star keeps the reader's choice. */
+export const FavoriteSurvivesARename: Story = {
+  beforeEach({ msw }) {
+    unfavoriteGate = deferred();
+    msw.use(
+      // Answers nothing once released, so the request falls through to the shelf's own handlers.
+      http.delete("/api/shelves/:id/favorite", () => unfavoriteGate.promise),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const star = await canvas.findByTestId("shelf-favorite");
+    await userEvent.click(star);
+    await waitFor(() => expect(star).toHaveAccessibleName("Favorite"));
+
+    await userEvent.click(canvas.getByRole("button", { name: "Edit shelf" }));
+    const dialog = await canvas.findByRole("dialog");
+    const name = within(dialog).getByRole("textbox", { name: "Shelf name" });
+    await userEvent.clear(name);
+    await userEvent.type(name, "Spring reads");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await canvas.findByRole("heading", { level: 1, name: "Spring reads" });
+    // The rename's own read of the shelf still says favorited: the unfavorite hasn't landed.
+    await waitFor(() =>
+      expect(writes.filter((w) => w.op === "patch")).toHaveLength(1),
+    );
+    await expect(canvas.getByTestId("shelf-favorite")).toHaveAccessibleName(
+      "Favorite",
+    );
+
+    unfavoriteGate.release();
+    await waitFor(() =>
+      expect(canvas.getByTestId("shelf-favorite")).toHaveAttribute(
+        "aria-busy",
+        "false",
+      ),
+    );
+    await expect(canvas.getByTestId("shelf-favorite")).toHaveAccessibleName(
+      "Favorite",
     );
   },
 };

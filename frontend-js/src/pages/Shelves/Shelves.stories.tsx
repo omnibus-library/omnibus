@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { http } from "msw";
+import { HttpResponse, http } from "msw";
 import { Route, Routes } from "react-router";
 import { expect, waitFor, within } from "storybook/test";
 import type { CreateShelfRequest } from "../../api/generated/schemas";
@@ -316,11 +316,14 @@ export const FavoriteToggle: Story = {
 
     await userEvent.click(star);
     await waitFor(() => expect(star).toHaveAccessibleName("Favorite"));
-    await expect(favoriteWrites).toEqual(["favorite:6", "unfavorite:6"]);
+    // The star flips before the request goes out, so wait for it to arrive.
+    await waitFor(() =>
+      expect(favoriteWrites).toEqual(["favorite:6", "unfavorite:6"]),
+    );
   },
 };
 
-/** A refused toggle puts the star back and says so. */
+/** A refused toggle puts the star back and says so in a toast. */
 export const FavoriteRefused: Story = {
   beforeEach({ msw }) {
     favoriteWrites.length = 0;
@@ -335,8 +338,10 @@ export const FavoriteRefused: Story = {
     await userEvent.click(star);
 
     await expect(
-      await canvas.findByTestId("shelf-favorite-error-3"),
-    ).toHaveTextContent("Couldn’t change favorite");
+      await canvas.findByText(
+        "Couldn’t unfavorite Winter reads: failed with 500",
+      ),
+    ).toBeInTheDocument();
     await waitFor(() => expect(star).toHaveAccessibleName("Favorited"));
     await expect(favoriteWrites).toEqual(["unfavorite:3"]);
   },
@@ -442,5 +447,43 @@ export const FavoriteTwoAtOnce: Story = {
     await expect(first).toHaveAccessibleName("Favorited");
     await expect(second).toHaveAccessibleName("Favorited");
     await expect(favoriteWrites).toEqual(["favorite:4", "favorite:6"]);
+  },
+};
+
+// Holds FavoriteRefusedOffScreen's DELETE until the story releases it, then refuses it.
+let refuseGate = deferred();
+
+/** A refusal that lands after its card was filtered away still says so, and the star is back once the card returns. */
+export const FavoriteRefusedOffScreen: Story = {
+  beforeEach({ msw }) {
+    refuseGate = deferred();
+    msw.use(
+      http.delete("/api/shelves/:id/favorite", async () => {
+        await refuseGate.promise;
+        return new HttpResponse("failed with 500", { status: 500 });
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const star = await canvas.findByTestId("shelf-favorite-3");
+    await userEvent.click(star);
+    await waitFor(() => expect(star).toHaveAccessibleName("Favorite"));
+
+    const filter = canvas.getByTestId("shelves-filter");
+    await userEvent.type(filter, "Bob");
+    await waitFor(() =>
+      expect(canvas.queryByTestId("shelf-favorite-3")).toBeNull(),
+    );
+    refuseGate.release();
+
+    await expect(
+      await canvas.findByText(
+        "Couldn’t unfavorite Winter reads: failed with 500",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.clear(filter);
+    await expect(
+      await canvas.findByTestId("shelf-favorite-3"),
+    ).toHaveAccessibleName("Favorited");
   },
 };
