@@ -416,7 +416,7 @@ jobs:
       # events — pushes to `main` skip this and just leave the artifact.
       - name: Post / update PR comment
         if: always() && github.event_name == 'pull_request'
-        uses: marocchino/sticky-pull-request-comment@v2
+        uses: marocchino/sticky-pull-request-comment@v3.0.5
         with:
           header: cargo-audit-report
           path: audit-report.md
