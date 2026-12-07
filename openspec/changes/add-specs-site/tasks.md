@@ -9,7 +9,7 @@ Prerequisite: the Proposal 1 comps are signed off on #3172 (with the differences
 - [x] 1.3 Have `build` stamp a shell `index.html` for `specs/`, each capability, each active change and each archived change. Each shell carries the `site_docs.py` chrome, the folder-derived `<title>` and a `<noscript>` link to the source on GitHub. Tests: `build_stamps_shell_per_route_with_folder_title`, `archived_title_drops_date_prefix`, `shell_noscript_links_to_github_source`.
 - [x] 1.4 Add the `just site-specs-test` (both suites; Node through `scripts/with-dev-env.sh web`) and `just site-preview` (build into a temp dir and serve it) recipes, and add `site-specs-test` to `just test`. Verify that `just site-preview` serves `/specs/` locally.
 - [x] 1.5 Update `pages.yml`: add `openspec/**` and `scripts/site_specs.py` to its paths, and run `python3 scripts/site_specs.py build "$work"` after the copy. Add a `site-specs` job to `script-tests.yml` running both suites and `site_specs.py check`, path-gated on `openspec/**`, `site/**` and the script. Verify by running the publish steps against a temp dir locally.
-- [ ] 1.6 Describe `/specs` and `site_specs.py` in the `site/` section of `docs/architecture.md` and the `site/` paragraph of `CLAUDE.md`. Verify that `just site-docs-check` still passes.
+- [x] 1.6 Describe `/specs` and `site_specs.py` in the `site/` section of `docs/architecture.md` and the `site/` paragraph of `CLAUDE.md`. Verify that `just site-docs-check` still passes.
 
 ## 2. Parsing (site/src/specs)
 

@@ -10,7 +10,7 @@
     {
       "name": "site",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "3081", "--directory", "site/src"],
+      "runtimeArgs": ["scripts/site_specs.py", "preview", "--port", "3081"],
       "port": 3081
     }
   ]
