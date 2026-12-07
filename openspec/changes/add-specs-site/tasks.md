@@ -13,7 +13,7 @@ Prerequisite: the Proposal 1 comps are signed off on #3172 (with the differences
 
 ## 2. Parsing (site/src/specs)
 
-- [ ] 2.1 Vendor `marked` as one pinned ES module in `site/src/specs/vendor/`, with its version and licence in the header. Verify that its licence file sits beside it.
+- [x] 2.1 Vendor `marked` as one pinned ES module in `site/src/specs/vendor/`, with its version and licence in the header. Verify that its licence file sits beside it.
 - [ ] 2.2 Add `site/src/specs/parse.js`:
   - split a file into delta sections, requirements, scenarios, WHEN/THEN/AND steps, Reason/Migration and RENAMED pairs
   - fall back to plain markdown when the file has no `### Requirement:` heading
