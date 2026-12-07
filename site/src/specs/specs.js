@@ -222,10 +222,15 @@ function renameHtml({ from, to }) {
   return `<p class="rename"><span class="tag tag-renamed">RENAMED</span> <s>${esc(from)}</s> → <strong>${esc(to)}</strong></p>`;
 }
 
+/** A file drawn as plain markdown, without its leading title: the page already has a heading. */
+function plainMarkdown(text) {
+  return markdown(text.replace(LEADING_TITLE, ""));
+}
+
 /** HTML for a spec file's text; one that is not in the OpenSpec layout is drawn as plain markdown. */
 function specHtml(text, ids) {
   const spec = parseSpec(text);
-  if (!spec) return markdown(text);
+  if (!spec) return plainMarkdown(text);
   // A requirement's anchor is part of its contract, so it claims its id before any heading the page adds.
   const claimed = new Map(spec.sections.flatMap((section) => section.requirements).map((r) => [r, ids(r.anchor)]));
   const purpose = spec.purpose ? `<h2 id="${esc(ids("purpose"))}">Purpose</h2>${markdown(spec.purpose)}` : "";
@@ -329,7 +334,7 @@ async function changeBody(page, target) {
   ];
   const texts = await Promise.all(tabs.map((tab) => readText(page, tab.path)));
   const ids = idAllocator();
-  const panels = tabs.map((tab, i) => ({ ...tab, id: ids(tab.id), html: tab.spec ? specHtml(texts[i], ids) : markdown(texts[i].replace(LEADING_TITLE, "")) }));
+  const panels = tabs.map((tab, i) => ({ ...tab, id: ids(tab.id), html: tab.spec ? specHtml(texts[i], ids) : plainMarkdown(texts[i]) }));
 
   const date = target.kind === "archived" ? /^(\d{4}-\d{2}-\d{2})-/.exec(target.name)?.[1] : null;
   const facts = [

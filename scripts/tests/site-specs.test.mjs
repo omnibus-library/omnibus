@@ -1045,3 +1045,16 @@ test("image_inside_link_renders_one_anchor", () => {
 
   assert.ok(markdown("![pic](https://x.example/a.png) and [t](https://x.example/b.png)").includes('<a href="https://x.example/a.png">pic</a>'));
 });
+
+test("fallback_spec_tab_drops_leading_h1", async () => {
+  const text = "# Spec Delta\n\nPlain **text** only.\n\n# Later\n";
+
+  const change = await pageOf("specs/changes/x/", siteOf({ "changes/x/specs/cap/spec.md": text }));
+  const panel = panelOf(change.body, "spec-cap");
+  assert.ok(!panel.includes("<h1>Spec Delta</h1>"));
+  assert.ok(panel.includes("<strong>text</strong>"));
+  assert.ok(panel.includes("<h1>Later</h1>"));
+
+  const capability = await pageOf("specs/cap/", siteOf({ "specs/cap/spec.md": text }));
+  assert.ok(!capability.body.includes("Spec Delta"));
+});
