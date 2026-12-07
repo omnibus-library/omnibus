@@ -764,10 +764,15 @@ struct GuardedRevalidationTests {
         let log = RequestLog()
         let key = self.key
         let answer = page(stars: 5, html: "<p>x</p>")
+        // Bytes that never equal a compact encode, so the match must come from parsing.
+        let pretty = JSONEncoder()
+        pretty.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let overlapping = try pretty.encode(answer)
+        #expect(overlapping != (try JSONEncoder().encode(answer)))
         let shown = try await reads(store: store, cached: seed) {
             _ = await log.next()
             // A second read of the key, out at the same time, stores this same answer first.
-            await store.cachePut(key, try JSONEncoder().encode(answer))
+            await store.cachePut(key, overlapping)
             return answer
         }
 
