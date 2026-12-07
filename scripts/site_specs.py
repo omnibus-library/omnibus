@@ -69,7 +69,7 @@ def main_pages(paths: list[str]) -> list[tuple[str, str, str]]:
     changes: set[str] = set()
     archived: set[str] = set()
     capabilities: set[str] = set()
-    proposed: dict[str, set[str]] = {}
+    proposed: dict[str, str] = {}  # capability -> its first proposing change, as paths arrive sorted
     for path in paths:
         match path.split("/")[1:]:
             case ["specs", capability, "spec.md"]:
@@ -78,15 +78,15 @@ def main_pages(paths: list[str]) -> list[tuple[str, str, str]]:
                 archived.add(folder)
             case ["changes", folder, "specs", capability, "spec.md"] if folder != "archive":
                 changes.add(folder)
-                proposed.setdefault(capability, set()).add(folder)
+                proposed.setdefault(capability, folder)
             case ["changes", folder, _, *_] if folder != "archive":
                 changes.add(folder)
     pages = [("", "Specs", "tree/main/openspec")]
     pages += [(c, title(c), f"blob/main/openspec/specs/{c}/spec.md") for c in sorted(capabilities)]
     # A capability with no spec yet still has a page, linking the first change that proposes it.
-    for capability, proposers in sorted(proposed.items()):
+    for capability, folder in sorted(proposed.items()):
         if capability not in capabilities:
-            pages.append((capability, title(capability), f"blob/main/openspec/changes/{min(proposers)}/specs/{capability}/spec.md"))
+            pages.append((capability, title(capability), f"blob/main/openspec/changes/{folder}/specs/{capability}/spec.md"))
     pages += [(f"changes/{c}", title(c), f"tree/main/openspec/changes/{c}") for c in sorted(changes)]
     pages += [(f"changes/archive/{d}", title(d), f"tree/main/openspec/changes/archive/{d}") for d in sorted(archived)]
     return pages
