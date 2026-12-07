@@ -32,7 +32,7 @@ Prerequisite: the Proposal 1 comps are signed off on #3172 (with the differences
 
 ## 3. Main pages (site/src/specs)
 
-- [ ] 3.1 Add the renderer `site/src/specs/specs.js`: work out the base path, load the manifest, and route `/specs/`, `/specs/<capability>/`, `/specs/changes/<change>/` and `/specs/changes/archive/<dated-change>/`. Unknown paths get the not-found state. Tests for the route table and the manifest-to-groups derivation in `site-specs.test.mjs`, with `fetch` injected: `routes_capability_change_and_archive_paths`, `unknown_path_is_not_found`, `groups_manifest_into_changes_capabilities_archive`.
+- [x] 3.1 Add the renderer `site/src/specs/specs.js`: work out the base path, load the manifest, and route `/specs/`, `/specs/<capability>/`, `/specs/changes/<change>/` and `/specs/changes/archive/<dated-change>/`. Unknown paths get the not-found state. Tests for the route table and the manifest-to-groups derivation in `site-specs.test.mjs`, with `fetch` injected: `routes_capability_change_and_archive_paths`, `unknown_path_is_not_found`, `groups_manifest_into_changes_capabilities_archive`.
 - [ ] 3.2 Draw the home page, capability page and change tabs per the Proposal 1 comps:
   - delta kind labels
   - MODIFIED as new text only
