@@ -1027,3 +1027,21 @@ test("open_pr_with_spec_files_past_first_page_is_listed", async () => {
   assert.ok(group.includes("<strong>#3163</strong><span>favorite-shelves</span>"));
   assert.ok(calls.includes(filesCall(3163, 2)));
 });
+
+test("image_inside_link_renders_one_anchor", () => {
+  const linked = markdown("[![Diagram <x>](https://x.example/a.png)](https://x.example/b.png)");
+  assert.equal(linked.match(/<a /g).length, 1);
+  assert.ok(linked.includes('<a href="https://x.example/b.png">Diagram &lt;x&gt;</a>'));
+
+  const rich = markdown("[**bold** ![pic](https://x.example/a.png)](https://x.example/b.png)");
+  assert.equal(rich.match(/<a /g).length, 1);
+  assert.ok(rich.includes("<strong>bold</strong> pic"));
+
+  const bare = markdown("[![](https://x.example/a.png)](https://x.example/b.png)");
+  assert.ok(bare.includes('<a href="https://x.example/b.png">https://x.example/a.png</a>'));
+
+  const unsafe = markdown("[![pic](https://x.example/a.png)](javascript:alert(1))");
+  assert.ok(!unsafe.includes("<a") && unsafe.includes("pic"));
+
+  assert.ok(markdown("![pic](https://x.example/a.png) and [t](https://x.example/b.png)").includes('<a href="https://x.example/a.png">pic</a>'));
+});

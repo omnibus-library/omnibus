@@ -41,6 +41,8 @@ function linkHtml(href, title, inner) {
   return `<a href="${escapeHtml(href)}"${title ? ` title="${escapeHtml(title)}"` : ""}>${inner}</a>`;
 }
 
+let insideLink = false;
+
 const marked = new Marked({
   renderer: {
     html({ text, block }) {
@@ -50,11 +52,17 @@ const marked = new Marked({
     },
     // The default link renderer leaves entities in href unescaped, so `java&#115;cript:` would reach the browser decoded.
     link({ href, title, tokens }) {
-      return linkHtml(href, title, this.parser.parseInline(tokens));
+      insideLink = true;
+      try {
+        return linkHtml(href, title, this.parser.parseInline(tokens));
+      } finally {
+        insideLink = false;
+      }
     },
-    // Nothing loads from a third party on view: an image becomes a link to it.
+    // Nothing loads from a third party on view: an image becomes a link to it, or plain text inside a link.
     image({ href, title, text }) {
-      return linkHtml(href, title, escapeHtml(text || href));
+      const label = escapeHtml(text || href);
+      return insideLink ? label : linkHtml(href, title, label);
     },
     table(token) {
       return `<div class="table-wrap">${Renderer.prototype.table.call(this, token)}</div>`;
