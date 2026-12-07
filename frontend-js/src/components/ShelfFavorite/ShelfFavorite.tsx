@@ -1,4 +1,5 @@
 import {
+  type QueryClient,
   useIsMutating,
   useMutation,
   useQueryClient,
@@ -19,6 +20,9 @@ export const favoriteLabel = (favorite: boolean) =>
 // Every favorite write shares the first part, so a filter on it alone matches them all.
 const favoriteKey = (id: number) => ["shelf-favorite", id] as const;
 
+// Favorite writes per client not yet settling: isMutating can't say, since a write stays pending until its onSettled resolves.
+const unsettled = new WeakMap<QueryClient, number>();
+
 /**
  * Favorites or unfavorites shelf `id`. The shelf list and the shelf's own
  * detail flip at once, flip back when the server refuses, and are read again
@@ -38,6 +42,7 @@ export function useShelfFavorite(id: number) {
     mutationKey: favoriteKey(id),
     mutationFn: (favorite: boolean) => setShelfFavorite(id, favorite),
     onMutate: async (favorite: boolean) => {
+      unsettled.set(client, (unsettled.get(client) ?? 0) + 1);
       await Promise.all([
         client.cancelQueries({ queryKey: shelvesQuery.queryKey }),
         client.cancelQueries({ queryKey: detailKey }),
@@ -45,14 +50,17 @@ export function useShelfFavorite(id: number) {
       flip(favorite);
     },
     onError: (_error, favorite) => flip(!favorite),
-    onSettled: () =>
-      Promise.all([
-        // This write still counts as pending here; while another shelf's is in flight, the list it reads would unstar that one, so the last to settle reads it.
-        client.isMutating({ mutationKey: ["shelf-favorite"] }) > 1
+    onSettled: () => {
+      const left = (unsettled.get(client) ?? 1) - 1;
+      unsettled.set(client, left);
+      return Promise.all([
+        // While another shelf's write is in flight, the list it reads would unstar that one, so the last to settle reads it.
+        left > 0
           ? undefined
           : client.invalidateQueries({ queryKey: shelvesQuery.queryKey }),
         client.invalidateQueries({ queryKey: detailKey }),
-      ]),
+      ]);
+    },
   });
   // From the mutation cache, not this hook's state: another star for the shelf, or the one before a remount, may hold the write.
   const busy = useIsMutating({ mutationKey: favoriteKey(id) }) > 0;
