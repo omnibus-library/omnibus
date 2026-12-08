@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.20](https://github.com/omnibus-library/omnibus-android/compare/v0.1.19...v0.1.20) (2026-12-08)
+
+
+### Features
+
+* **stats:** fill every row of the stats grids ([#449](https://github.com/omnibus-library/omnibus-android/issues/449)) ([12954f5](https://github.com/omnibus-library/omnibus-android/commit/12954f5671a623253b0f0a2f593a49a3eeec1e75))
+* **stats:** give the Stats page its sections, range tabs and range totals ([#432](https://github.com/omnibus-library/omnibus-android/issues/432)) ([8eb0e0b](https://github.com/omnibus-library/omnibus-android/commit/8eb0e0ba6641c8657b74c7cf88afb8c76b7274af))
+* **stats:** show the books finished in each of the last 12 months ([#439](https://github.com/omnibus-library/omnibus-android/issues/439)) ([b5d4442](https://github.com/omnibus-library/omnibus-android/commit/b5d4442c091c91302315bf7d31bc342b4248d901))
+* **stats:** show the books in progress in general stats ([#437](https://github.com/omnibus-library/omnibus-android/issues/437)) ([22b7abc](https://github.com/omnibus-library/omnibus-android/commit/22b7abcc3064109282125d813d934653b09583d0))
+* **stats:** show the range's standouts at the end of the recap ([#436](https://github.com/omnibus-library/omnibus-android/issues/436)) ([a0d2993](https://github.com/omnibus-library/omnibus-android/commit/a0d29937b781f65e59ba7b6abb39cdbe1ed678e2))
+* **stats:** show the reader's run at the top of the Stats page ([#433](https://github.com/omnibus-library/omnibus-android/issues/433)) ([87f235b](https://github.com/omnibus-library/omnibus-android/commit/87f235bf84a9827d94e1289f1dee870d73d178c5))
+* **stats:** show the recently finished books in general stats ([#438](https://github.com/omnibus-library/omnibus-android/issues/438)) ([77f7a30](https://github.com/omnibus-library/omnibus-android/commit/77f7a30b7235df2554ce5b0125757e1278ec41e0))
+* **stats:** show when the reader reads with a reading clock in the recap ([#434](https://github.com/omnibus-library/omnibus-android/issues/434)) ([b86bbcd](https://github.com/omnibus-library/omnibus-android/commit/b86bbcd640a7efdab790f92f76243879bd6215a8))
+* **stats:** show where the time went in the recap ([#435](https://github.com/omnibus-library/omnibus-android/issues/435)) ([f8cbe4e](https://github.com/omnibus-library/omnibus-android/commit/f8cbe4e4b80f4c1a84d56ce58812ac7509e253ac))
+
+
+### Bug Fixes
+
+* **book-detail:** show headphones for Listen and a Read along glyph ([#445](https://github.com/omnibus-library/omnibus-android/issues/445)) ([46bc64b](https://github.com/omnibus-library/omnibus-android/commit/46bc64b81b878499e3f3434c7681963a47c1903b))
+* **stats:** draw the time range recap as a full-width band ([#444](https://github.com/omnibus-library/omnibus-android/issues/444)) ([581c120](https://github.com/omnibus-library/omnibus-android/commit/581c12036aafefb88f4f7aadc0b16286a605651e))
+
 ## [0.1.19](https://github.com/omnibus-library/omnibus-android/compare/v0.1.18...v0.1.19) (2026-12-03)
 
 
