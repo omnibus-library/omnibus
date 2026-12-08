@@ -26,9 +26,10 @@ RUN cargo build --release --locked -p omnibus --bin omnibus
 ###############################################################################
 FROM node:26-trixie-slim AS react
 
+# Node 25+ no longer bundles corepack, so it comes from npm.
 RUN apt-get update && apt-get install -y --no-install-recommends brotli \
     && rm -rf /var/lib/apt/lists/* \
-    && corepack enable
+    && npm install --global corepack && corepack enable
 
 WORKDIR /src
 # orval generates the API client from the spec during `pnpm install`.
