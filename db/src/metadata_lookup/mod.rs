@@ -1,11 +1,13 @@
-//! Server-side book-metadata resolution against the external providers. Three
-//! shapes for three questions: the **ladder** ([`search_provider_by_isbn`])
+//! Server-side book-metadata resolution against the external providers. Four
+//! shapes for four questions: the **ladder** ([`search_provider_by_isbn`])
 //! walks providers in order and returns the first good answer, right for a
 //! scanned barcode; the **title search** ([`search_provider_by_title`]) asks
 //! every provider at once, ranks the merged pile and resolves one edition per
-//! row it returns, right for a reader typing a title; the **fan-out**
-//! ([`search_all_providers`]) keeps answers attributed and un-collapsed, right
-//! for the editor's edition picker.
+//! row it returns, right for a reader typing a title; the **request search**
+//! ([`search_provider_by_title_for_request`]) ranks the same pile but resolves
+//! nothing, so a book with no ISBN stays in it, right for a request or wishlist
+//! pick; the **fan-out** ([`search_all_providers`]) keeps answers attributed and
+//! un-collapsed, right for the editor's edition picker.
 
 mod config;
 pub(crate) mod cover;
@@ -32,7 +34,7 @@ pub use throttle::ThrottleTracker;
 
 use omnibus_shared::isbn::{normalize_isbn, IsbnError};
 use omnibus_shared::metadata_lookup::{
-    ExternalBookMeta, MetadataProvider, ProviderEdition, ProviderSearchStatus,
+    ExternalBookMeta, MetadataProvider, ProviderEdition, ProviderSearchSource, ProviderSearchStatus,
 };
 
 /// Max rows a title search returns, and the page size asked of each provider upstream.
@@ -97,10 +99,7 @@ pub async fn search_provider_by_title(
     }))
     .await;
 
-    let terminal = providers::ladder(config)
-        .into_iter()
-        .find(|rung| rung.terminal)
-        .map(|rung| rung.provider);
+    let terminal = terminal_provider(config);
     let mut metas = Vec::new();
     let mut terminal_error = None;
     for (source, outcome) in resolved {
@@ -118,7 +117,7 @@ pub async fn search_provider_by_title(
             unresolved
                 .into_iter()
                 .filter(|row| !row.provider_ref.starts_with("/works/"))
-                .filter_map(|row| ExternalBookMeta::try_from(row).ok()),
+                .filter_map(narrow_to_check_in),
         );
         metas = dedupe_by_isbn(metas);
         metas.truncate(SEARCH_LIMIT);
@@ -126,11 +125,51 @@ pub async fn search_provider_by_title(
     if !metas.is_empty() {
         return Ok(metas);
     }
-    // Empty: an error only when the last-resort catalog (the ladder's terminal
-    // provider) failed or is cooling down, so no other provider's outage, and
-    // Hardcover's never, turns a miss into one.
-    let search_error = searched
-        .sources
+    empty_answer(terminal, searched.sources, terminal_error)
+}
+
+/// Search the providers by title text for a book request or a wishlist pick. Asks
+/// every configured provider once and returns the top [`SEARCH_LIMIT`] ranked rows as
+/// they came. Nothing is resolved to a printing, so a row may have no ISBN. An Open
+/// Library row's `isbn` list spans every printing of the work, so its ISBN is dropped.
+pub async fn search_provider_by_title_for_request(
+    config: &MetadataLookupConfig,
+    query: &str,
+) -> Result<Vec<ExternalBookMeta>, MetadataLookupError> {
+    let searched = search_all_providers(config, &SearchQuery::from_text(query), None).await;
+    let metas: Vec<ExternalBookMeta> = relevance::rank_merged(searched.editions)
+        .into_iter()
+        .take(SEARCH_LIMIT)
+        .map(|mut row| {
+            if row.source == MetadataProvider::OpenLibrary {
+                row.isbn13 = None;
+            }
+            row.into()
+        })
+        .collect();
+    if metas.is_empty() {
+        return empty_answer(terminal_provider(config), searched.sources, None);
+    }
+    Ok(metas)
+}
+
+/// The ladder's last-resort catalog: the one provider whose failure makes a miss an error.
+fn terminal_provider(config: &MetadataLookupConfig) -> Option<MetadataProvider> {
+    providers::ladder(config)
+        .into_iter()
+        .find(|rung| rung.terminal)
+        .map(|rung| rung.provider)
+}
+
+/// What an empty title search answers: an error only when the terminal catalog failed
+/// (`resolve_error`, or its row in `sources`) or is cooling down, so no other provider's
+/// outage, and Hardcover's never, turns a miss into one.
+fn empty_answer(
+    terminal: Option<MetadataProvider>,
+    sources: Vec<ProviderSearchSource>,
+    resolve_error: Option<anyhow::Error>,
+) -> Result<Vec<ExternalBookMeta>, MetadataLookupError> {
+    let search_error = sources
         .into_iter()
         .filter(|row| Some(row.provider) == terminal)
         .find_map(|row| match row.status {
@@ -141,7 +180,7 @@ pub async fn search_provider_by_title(
             )),
             _ => None,
         });
-    match terminal_error.or(search_error) {
+    match resolve_error.or(search_error) {
         Some(e) => Err(MetadataLookupError::Provider(e)),
         None => Ok(Vec::new()),
     }
@@ -175,14 +214,12 @@ async fn climb(
             continue;
         }
         match providers::run(rung.provider, config, query).await {
-            // The ladder hands callers the frozen check-in payload, not the
-            // picker's richer candidate; an ISBN lookup's candidate always
-            // names its edition, so nothing is dropped here.
+            // The ladder hands callers the lean record, not the picker's richer
+            // candidate; an ISBN lookup's candidate always names its edition, so
+            // nothing is dropped here.
             Ok(found) => {
-                let narrowed: Vec<ExternalBookMeta> = found
-                    .into_iter()
-                    .filter_map(|e| ExternalBookMeta::try_from(e).ok())
-                    .collect();
+                let narrowed: Vec<ExternalBookMeta> =
+                    found.into_iter().filter_map(narrow_to_check_in).collect();
                 if !narrowed.is_empty() {
                     return Ok(narrowed);
                 }
@@ -215,7 +252,7 @@ async fn resolve_for_check_in(
 ) -> anyhow::Result<Option<ExternalBookMeta>> {
     let is_work = candidate.provider_ref.starts_with("/works/");
     if !is_work && candidate.isbn13.is_some() {
-        return Ok(ExternalBookMeta::try_from(candidate).ok());
+        return Ok(narrow_to_check_in(candidate));
     }
     // A re-read of a Google Books row would find the same identifiers.
     if !is_work && candidate.source != MetadataProvider::Hardcover {
@@ -232,7 +269,7 @@ async fn resolve_for_check_in(
         // Best-effort: a failed resolve is the same miss as an unresolvable row.
         return Ok(
             match providers::by_ref(candidate.source, config, &candidate.provider_ref).await {
-                Ok(detail) => detail.and_then(|d| ExternalBookMeta::try_from(d).ok()),
+                Ok(detail) => detail.and_then(narrow_to_check_in),
                 Err(e) => {
                     tracing::warn!("{:?} edition resolve failed: {e:#}", candidate.source);
                     None
@@ -254,19 +291,31 @@ async fn resolve_for_check_in(
     candidate.isbn13 = Some(edition.isbn13);
     candidate.publisher = edition.publisher;
     candidate.pages = edition.pages;
-    let Ok(mut meta) = ExternalBookMeta::try_from(candidate) else {
+    let Some(mut meta) = narrow_to_check_in(candidate) else {
         return Ok(None);
     };
     meta.format = edition.format;
     Ok(Some(meta))
 }
 
+/// A candidate as the check-in payload, or `None` without an ISBN-13: check-in
+/// stores the ISBN per physical copy, and installed iOS decodes `isbn13` as a
+/// non-optional `String`, so a record without one must never reach it.
+fn narrow_to_check_in(candidate: ProviderEdition) -> Option<ExternalBookMeta> {
+    candidate.isbn13.is_some().then(|| candidate.into())
+}
+
 /// Drop repeat editions (Google Books in particular answers the same ISBN
-/// more than once), keeping first-seen order.
+/// more than once), keeping first-seen order. A row without an ISBN has nothing to
+/// repeat, so it is always kept.
 fn dedupe_by_isbn(results: Vec<ExternalBookMeta>) -> Vec<ExternalBookMeta> {
     let mut seen = std::collections::HashSet::new();
     results
         .into_iter()
-        .filter(|m| seen.insert(m.isbn13.clone()))
+        .filter(|m| {
+            m.isbn13
+                .as_ref()
+                .is_none_or(|isbn| seen.insert(isbn.clone()))
+        })
         .collect()
 }

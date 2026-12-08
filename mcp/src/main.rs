@@ -12,7 +12,7 @@ use omnibus_mcp::config::Config;
 use omnibus_mcp::server::OmnibusMcp;
 
 const USAGE: &str = "\
-omnibus-mcp — read-only MCP stdio server for an Omnibus instance
+omnibus-mcp — MCP stdio server for an Omnibus instance
 
 USAGE:
   omnibus-mcp [--url <base-url>] [--username <name>] [--password <password>]

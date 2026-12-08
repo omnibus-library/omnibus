@@ -14,32 +14,18 @@ import Testing
 struct ShelfCardAttributionTests {
     @Test("attributes a shelf owned by someone else")
     func attributesAnotherAccountsShelf() {
-        #expect(
-            ShelfCard.showsOwnerAttribution(viewerId: 7, ownerUserId: 9, kind: .manual)
-        )
+        #expect(ShelfCard.showsOwnerAttribution(viewerId: 7, ownerUserId: 9))
     }
 
     @Test("leaves your own shelf unattributed")
     func leavesYourOwnUnattributed() {
-        #expect(
-            !ShelfCard.showsOwnerAttribution(viewerId: 7, ownerUserId: 7, kind: .manual)
-        )
+        #expect(!ShelfCard.showsOwnerAttribution(viewerId: 7, ownerUserId: 7))
     }
 
     @Test("withholds attribution while the viewer is unknown")
     func withholdsWhileTheViewerIsUnresolved() {
         // Guessing "someone else's" before `confirmIdentity` returns would
         // label the viewer's own shelves as borrowed for that moment.
-        #expect(
-            !ShelfCard.showsOwnerAttribution(viewerId: nil, ownerUserId: 9, kind: .manual)
-        )
-    }
-
-    @Test("never attributes a wishlist")
-    func neverAttributesAWishlist() {
-        // Its name already opens with the owner, so the suffix would repeat it.
-        #expect(
-            !ShelfCard.showsOwnerAttribution(viewerId: 7, ownerUserId: 9, kind: .wishlist)
-        )
+        #expect(!ShelfCard.showsOwnerAttribution(viewerId: nil, ownerUserId: 9))
     }
 }

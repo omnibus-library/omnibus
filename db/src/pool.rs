@@ -37,8 +37,6 @@ pub enum InitDbError {
     #[error(transparent)]
     MissingFiles(#[from] MissingFilesError),
     #[error(transparent)]
-    Shelves(#[from] crate::shelves::ShelfError),
-    #[error(transparent)]
     Overrides(#[from] crate::metadata_overrides::MetadataOverridesError),
     #[error(transparent)]
     Physical(#[from] crate::physical::PhysicalError),
@@ -168,14 +166,23 @@ async fn run_boot_backfills(pool: &SqlitePool) -> Result<(), InitDbError> {
     // F10 missing-files flags for rows already fileless before migration 0029,
     // starting their GC clock at boot time.
     crate::missing_files::backfill_missing_files_flags(pool).await?;
-    // #1187 built-in Wishlist shelf for any user missing one (migration 0047
-    // seeds existing users; this catches gaps and future rows).
-    crate::shelves::provision_wishlist_shelves(pool).await?;
+    // Drop wishlist shelves left by a release before their retirement (or re-provisioned on a rollback).
+    retire_wishlist_shelves(pool).await?;
     // #2245 nav-sized avatar thumbnails for uploads that predate migration
     // 0086. Unlike its neighbours this one decodes and re-encodes an image,
     // but it is bounded by the number of users who have set an avatar and
     // touches no filesystem.
     crate::auth::backfill_avatar_thumbs(pool).await?;
+    Ok(())
+}
+
+/// Delete every `kind = 'wishlist'` shelf; `wishlist_entries` is the wishlist. A sweep
+/// rather than a migration so the previous release still boots (sqlx `VersionMissing`),
+/// and the `kind` CHECK stays open so that release can re-provision on a rollback.
+async fn retire_wishlist_shelves(pool: &SqlitePool) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM shelves WHERE kind = 'wishlist'")
+        .execute(pool)
+        .await?;
     Ok(())
 }
 

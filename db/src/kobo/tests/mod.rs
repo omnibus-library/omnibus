@@ -38,6 +38,7 @@ async fn synced_manual_shelf(pool: &SqlitePool, owner: i64, name: &str, uuids: &
             match_mode: None,
             rules: Vec::new(),
             book_uuids: uuids.to_vec(),
+            favorite: true,
         },
     )
     .await
@@ -106,6 +107,7 @@ async fn sync_books_excludes_books_that_are_on_no_opted_in_shelf() {
             match_mode: None,
             rules: Vec::new(),
             book_uuids: vec![unflagged.clone()],
+            favorite: true,
         },
     )
     .await
@@ -262,6 +264,7 @@ async fn sync_books_includes_smart_shelf_membership() {
                 value: "Frank Herbert".into(),
             }],
             book_uuids: Vec::new(),
+            favorite: true,
         },
     )
     .await

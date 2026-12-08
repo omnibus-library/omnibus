@@ -22,7 +22,7 @@ export const scan = {
     post(scanUrls.resolveMeta, { meta }),
 
   search: (query: string): ExpectMutationOptions =>
-    post(scanUrls.search, { query }),
+    post(scanUrls.search, { query, purpose: "check_in" }),
 
   checkIn: (
     book: { uuid: string; isbn13: string },

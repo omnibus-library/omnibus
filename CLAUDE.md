@@ -33,7 +33,7 @@ Numbered rules in [.claude/rules/](.claude/rules/), applied in order. Follow the
 
 **Design:** [DESIGN.md](DESIGN.md) is the web client's visual system — tokens, type, depth, components, do's and don'ts. Read it before any UI change; `.impeccable/design.json` is its machine-readable sidecar. [PRODUCT.md](PRODUCT.md) holds the product truth behind it (users, positioning, principles), and [omnibus-ios/PRODUCT.md](omnibus-ios/PRODUCT.md) adds what is specific to iOS.
 
-**Line-count cap:** every file in `CLAUDE.md`, `AGENTS.md`, and `.claude/` stays under ~200 lines. Split by topic when it grows past that — enforced by rule 99.
+**Line-count cap:** every file in `CLAUDE.md`, `AGENTS.md`, and `.claude/` stays under ~200 lines (the generated `openspec*` skills are exempt). Split by topic when it grows past that — enforced by rule 99.
 
 **Path-scoped rules:** a topic rule opens with `paths:` frontmatter, so Claude Code loads it only once a matching file is touched; only 01, 02, 03, 05, 98 and 99 load every session. Give a new topic rule the same — Claude Code warns once the always-loaded instruction files pass 120k chars in total.
 
@@ -45,10 +45,12 @@ Auto-discoverable skills in [.claude/skills/](.claude/skills/) — Claude Code l
 - [agentic-exploration](.claude/skills/agentic-exploration/SKILL.md) — run the exploratory testing swarm against the persistent instance: snapshot, provision accounts, sample flows from [docs/qa/agentic_exploration/](docs/qa/agentic_exploration/start.md), fan out one agent per reader.
 - [add-playwright-flow](.claude/skills/add-playwright-flow/SKILL.md) — adding a new E2E spec.
 - [create-github-issue](.claude/skills/create-github-issue/SKILL.md) — filing GitHub issues in the omnibus house style: bracketed `[Scope]` title prefixes, a standard body template, consistent labels, and native sub-issue linking.
+- [omnibus-figma](.claude/skills/omnibus-figma/SKILL.md) — house rules for the Omnibus Figma files through figma-console: frame names, status badges, proposal sections, audits, status reconciliation against main, and archiving a file or library.
 - [ui-validate](.claude/skills/ui-validate/SKILL.md) — bring up a port-walking dev server, log in as the seeded admin, drive the browser, poll `/api/_health` for rebuild signal, and check the change against its flow doc.
 - [kobo-validate](.claude/skills/kobo-validate/SKILL.md) — hands-on Kobo sync checks with `mock-kobo serve`'s control API, against a dev server or omnibus-test, cross-client interleavings included.
 - [koreader-validate](.claude/skills/koreader-validate/SKILL.md) — hands-on KOReader sync checks with a real KOReader in Docker (`just koreader --local`, or `--plugin` against a remote server).
 - [ios-validate](.claude/skills/ios-validate/SKILL.md) — screenshot tours of the native iOS app: a scratch server, a simulator per worktree, screens opened by DEBUG deep link.
+- [openspec](.agents/skills/openspec/SKILL.md) and its `openspec-*` siblings — spec-driven planning: `/openspec-propose` writes a change's proposal, spec deltas, design and tasks under [openspec/](openspec/), `/openspec-apply-change` builds it, `/openspec-archive-change` folds it into `openspec/specs/`. Generated into `.agents/skills/` (where Codex reads them; `.claude/skills/` symlinks them) by the `openspec` CLI in the default shell — regenerate with `openspec update`, never hand-edit. Repo context and task rules live in [openspec/config.yaml](openspec/config.yaml).
 
 ### Browser tools
 
@@ -64,7 +66,7 @@ The web client is `frontend-js/`, a React SPA (Vite + pnpm) whose API client is 
 
 Alongside it, `omnibus-ios/` is a native SwiftUI client — an Xcode project, not a Cargo crate; `just ios-build` / `ios-test` / `ios-test-ui` / `ios-sim` wrap xcodebuild + simctl for it (no cargo target touches it). It speaks the same `/api/*` REST surface. The Android app lives in its own repo.
 
-`site/` is the marketing site served at <https://omnibus-library.github.io/omnibus/> — static HTML with no build step, published to the `gh-pages` branch by `.github/workflows/pages.yml`. Its app screens are stills exported from the Omnibus Marketing Figma comps, not live markup; see the `site/` section of [docs/architecture.md](docs/architecture.md).
+`site/` is the marketing site served at <https://omnibus-library.github.io/omnibus/> — static HTML with no build step, published to the `gh-pages` branch by `.github/workflows/pages.yml`. Its app screens are stills exported from the Omnibus Marketing Figma comps, not live markup. The user documentation lives beside it in `site/src/docs/`, its shared chrome stamped from `site/docs-nav.json` by `just site-docs` and checked by `just site-docs-check`; `/specs` renders `openspec/` (`scripts/site_specs.py` builds it at publish), and `just site-preview` serves the built site locally; see the `site/` section of [docs/architecture.md](docs/architecture.md).
 
 The `/api/*` REST surface is described by [openapi/openapi.json](openapi/openapi.json), the contract every client builds against, generated from the handlers (see [the REST contract](docs/architecture.md#the-rest-contract)).
 

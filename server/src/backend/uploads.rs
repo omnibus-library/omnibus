@@ -370,7 +370,7 @@ async fn stream_upload_to_tempfile(
             f.write_all(&pending)
                 .await
                 .map_err(|e| UploadError::internal("write upload chunk", e))?;
-            pending = Vec::new();
+            pending.clear();
             staged = Some((tmp, f, ext));
             continue;
         }

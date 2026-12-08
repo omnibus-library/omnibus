@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -89,7 +89,7 @@ jobs:
       # suite timing out were undiagnosable without it.
       - name: Upload xcresult on failure
         if: ${{ failure() && hashFiles('ios-test-results/unit.xcresult/**') != '' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unit-xcresult
           path: ios-test-results/unit.xcresult
@@ -168,7 +168,7 @@ jobs:
       # with `xcrun xcresulttool get test-results tests --path ui.xcresult`.
       - name: Upload xcresult on failure
         if: ${{ failure() && hashFiles('ios-test-results/ui.xcresult/**') != '' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ui-xcresult
           path: ios-test-results/ui.xcresult

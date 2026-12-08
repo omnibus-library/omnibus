@@ -13,8 +13,8 @@ import Observation
 
 /// The calls the Notifications screens make, as closures so tests can hand in a fake.
 struct NotificationsAPI: Sendable {
+    /// The public URL in effect, which the screen's links note names; it is set on its own screen.
     var publicURL: @Sendable () async throws -> PublicURLStatus
-    var setPublicURL: @Sendable (String?) async throws -> PublicURLStatus
     var connections: @Sendable () async throws -> NotificationConnections
     var create: @Sendable (NotificationConnectionInput) async throws -> NotificationConnection
     var update: @Sendable (Int64, NotificationConnectionInput) async throws -> NotificationConnection
@@ -25,7 +25,6 @@ struct NotificationsAPI: Sendable {
 
     static let live = NotificationsAPI(
         publicURL: { try await NotificationService.publicURL() },
-        setPublicURL: { try await NotificationService.setPublicURL($0) },
         connections: { try await NotificationService.connections() },
         create: { try await NotificationService.create($0) },
         update: { try await NotificationService.update(id: $0, $1) },
@@ -39,18 +38,6 @@ struct NotificationsAPI: Sendable {
 final class NotificationsModel {
     /// Nil until the first read answers.
     private(set) var publicURL: PublicURLStatus?
-    /// What the field holds. Editing it clears the last save's outcome.
-    var publicURLText = "" {
-        didSet {
-            guard publicURLText != oldValue else { return }
-            publicURLError = nil
-            publicURLSaved = false
-        }
-    }
-    private(set) var publicURLError: String?
-    private(set) var isSavingPublicURL = false
-    /// True from a landed save until the field is edited again.
-    private(set) var publicURLSaved = false
 
     /// Nil until the first read answers.
     private(set) var list: NotificationConnections?
@@ -63,8 +50,6 @@ final class NotificationsModel {
     /// Something the list says about a row no longer on it.
     private(set) var listNotice: String?
 
-    /// The field's value as last seeded, so a refresh doesn't overwrite typing.
-    private var seededText = ""
     /// Moved by every write that lands; a read started before one is stale.
     private var epoch = 0
     /// Reads a load makes before it gives up on outrunning the writes.
@@ -76,8 +61,6 @@ final class NotificationsModel {
     }
 
     var isLoaded: Bool { publicURL != nil && list != nil }
-    /// Whether the field differs from what the server last said, so there is something to save.
-    var isPublicURLEdited: Bool { publicURLText != seededText }
     var connections: [NotificationConnection] { list?.connections ?? [] }
     var availableEvents: [NotificationEventName] { list?.availableEvents ?? [] }
 
@@ -93,7 +76,7 @@ final class NotificationsModel {
                 let (freshStatus, freshList) = try await (status, connections)
                 // A write landed while this read was out, so it may predate it.
                 guard epoch == started else { continue }
-                seed(freshStatus)
+                publicURL = freshStatus
                 list = freshList
                 failure = nil
                 listNotice = nil
@@ -106,45 +89,9 @@ final class NotificationsModel {
         }
     }
 
-    // MARK: - Public URL
-
-    /// Saves what the field holds; a blank field clears the saved URL.
-    func savePublicURL() async {
-        await writePublicURL(publicURLText.nilIfBlank)
-    }
-
-    func clearPublicURL() async {
-        await writePublicURL(nil)
-    }
-
-    /// A refusal keeps what was typed and shows the server's reason under it.
-    private func writePublicURL(_ url: String?) async {
-        guard !isSavingPublicURL else { return }
-        isSavingPublicURL = true
-        defer { isSavingPublicURL = false }
-        do {
-            let status = try await api.setPublicURL(url)
-            epoch += 1
-            publicURL = status
-            seededText = Self.fieldText(status)
-            publicURLText = seededText
-            publicURLSaved = true
-        } catch {
-            publicURLError = NotificationsFlow.message(error)
-        }
-    }
-
-    /// Only a value saved here fills the field: an environment value isn't one to edit.
-    nonisolated static func fieldText(_ status: PublicURLStatus) -> String {
-        status.source == .settings ? status.url ?? "" : ""
-    }
-
-    private func seed(_ status: PublicURLStatus) {
+    /// Takes the public URL another screen saved or read; a read that answers replaces it.
+    func adopt(_ status: PublicURLStatus) {
         publicURL = status
-        let next = Self.fieldText(status)
-        // Untouched since the last seed, so it follows the server.
-        if publicURLText == seededText { publicURLText = next }
-        seededText = next
     }
 
     // MARK: - Connections

@@ -35,8 +35,6 @@ export function EditShelfModal({
   onSaved: (shelf: ShelfDetail) => void;
 }) {
   const smart = shelf.kind === "smart";
-  // A Wishlist is the system's: the server rejects the Kobo opt-in, so it is never offered.
-  const showKobo = shelf.kind !== "wishlist";
   const [name, setName] = useState(shelf.name);
   const [visibility, setVisibility] = useState(shelf.visibility);
   const [syncToKobo, setSyncToKobo] = useState(shelf.syncToKobo);
@@ -57,7 +55,7 @@ export function EditShelfModal({
     const result = updateRequest({
       name,
       visibility,
-      syncToKobo: showKobo ? syncToKobo : null,
+      syncToKobo,
       smart: smart ? { matchMode, drafts } : null,
     });
     if ("error" in result) {
@@ -101,25 +99,23 @@ export function EditShelfModal({
           />
         </div>
       )}
-      {showKobo && (
-        <div className="shelf-modal-kobo">
-          <span className="shelf-kobo-label">Sync to my devices</span>
-          <div className="shelf-kobo-toggle">
-            {KOBO.map(([on, label, testid]) => (
-              <button
-                key={label}
-                type="button"
-                className="shelf-toggle-btn"
-                aria-pressed={syncToKobo === on}
-                data-testid={testid}
-                onClick={() => setSyncToKobo(on)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+      <div className="shelf-modal-kobo">
+        <span className="shelf-kobo-label">Sync to my devices</span>
+        <div className="shelf-kobo-toggle">
+          {KOBO.map(([on, label, testid]) => (
+            <button
+              key={label}
+              type="button"
+              className="shelf-toggle-btn"
+              aria-pressed={syncToKobo === on}
+              data-testid={testid}
+              onClick={() => setSyncToKobo(on)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      )}
+      </div>
       {error && (
         <p
           role="alert"

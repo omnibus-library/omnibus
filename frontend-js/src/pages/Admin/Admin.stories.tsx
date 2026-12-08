@@ -7,6 +7,8 @@ import {
   adminHandlers,
   aWireAdminUsers,
   aWireKeyStatus,
+  aWirePublicUrl,
+  publicUrlHandlers,
   type UserWrites,
   usersHandlers,
 } from "../../testing/adminHandlers";
@@ -59,7 +61,9 @@ export const Sidebar: Story = {
       "maintenance",
       "metadata",
       "cleanup",
+      "general",
       "people",
+      "sharing",
       "integrations",
       "notifications",
       "health",
@@ -73,7 +77,9 @@ export const Sidebar: Story = {
       "Maintenance",
       "Metadata",
       "Cleanup",
+      "General",
       "People",
+      "Sharing",
       "Integrations",
       "Notifications",
       "Health",
@@ -177,14 +183,85 @@ export const ShowsTheNotificationCards: Story = {
     ).toBeInTheDocument();
     const headings = await canvas.findAllByRole("heading", { level: 3 });
     await expect(headings.map((h) => h.textContent)).toEqual([
-      "Public server URL",
+      "Links in notifications",
       "Notification connections",
     ]);
     await expect(
       await canvas.findByRole("listitem", { name: "Phone" }),
     ).toBeInTheDocument();
+    // The address is set in General; here it is shown, with the way there.
+    const note = await canvas.findByTestId("notification-links-url");
+    await waitFor(() =>
+      expect(note).toHaveTextContent(
+        "A notification’s link opens the request at https://books.example.com.",
+      ),
+    );
+    await expect(
+      within(note).getByRole("link", { name: "Change it in General" }),
+    ).toHaveAttribute("href", "/admin?section=general");
     await waitFor(() =>
       expect(document.title).toBe("Omnibus | Notifications · Administration"),
+    );
+  },
+};
+
+export const NotificationsWarnWhenNoPublicUrlIsSet: Story = {
+  args: { path: "/admin?section=notifications" },
+  beforeEach({ msw }) {
+    msw.use(
+      ...publicUrlHandlers(aWirePublicUrl({ url: null, source: "none" })),
+    );
+  },
+  play: async ({ canvas }) => {
+    const note = await canvas.findByTestId("notification-links-url");
+    await waitFor(() =>
+      expect(note).toHaveTextContent(
+        "No public server URL is set. Notifications still send, without a link to open.",
+      ),
+    );
+    await expect(note).toHaveAttribute("role", "status");
+    await expect(
+      within(note).getByRole("link", { name: "Set it in General" }),
+    ).toHaveAttribute("href", "/admin?section=general");
+  },
+};
+
+export const ShowsThePublicUrlInGeneral: Story = {
+  args: { path: "/admin?section=general" },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("heading", { level: 2, name: "General" }),
+    ).toBeInTheDocument();
+    const headings = await canvas.findAllByRole("heading", { level: 3 });
+    await expect(headings.map((h) => h.textContent)).toEqual([
+      "Public server URL",
+    ]);
+    await waitFor(() =>
+      expect(canvas.getByLabelText("Public server URL")).toHaveValue(
+        "https://books.example.com",
+      ),
+    );
+    await expect(canvas.getByTestId("admin-nav-general")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  },
+};
+
+export const ShowsThePublicReviewsCardInSharing: Story = {
+  args: { path: "/admin?section=sharing" },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("heading", { level: 2, name: "Sharing" }),
+    ).toBeInTheDocument();
+    await expect(
+      await canvas.findByRole("heading", { level: 3, name: "Public reviews" }),
+    ).toBeInTheDocument();
+    await expect(
+      await canvas.findByRole("listitem", { name: /Piranesi/ }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.title).toBe("Omnibus | Sharing · Administration"),
     );
   },
 };

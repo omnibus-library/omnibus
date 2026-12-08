@@ -108,27 +108,6 @@ export const EditKoboOn: Story = {
   },
 };
 
-export const EditWishlist: Story = {
-  args: {
-    shelf: toShelfDetail(
-      aWireShelfDetail({ id: 3, kind: "wishlist", name: "Wishlist" }),
-    ),
-  },
-  play: async ({ args, canvas, userEvent }) => {
-    await expect(
-      canvas.getByText("Wishlist", { selector: ".shelf-badge" }),
-    ).toBeInTheDocument();
-    await expect(canvas.queryByText("Sync to my devices")).toBeNull();
-
-    await userEvent.click(canvas.getByRole("button", { name: "Save" }));
-
-    await waitFor(() => expect(args.onSaved).toHaveBeenCalledOnce());
-    await expect(writes).toEqual([
-      { op: "patch", body: { name: "Wishlist", visibility: "private" } },
-    ]);
-  },
-};
-
 export const EditNameRequired: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.clear(canvas.getByRole("textbox", { name: "Shelf name" }));

@@ -1,7 +1,8 @@
 //! Tests for journal markdown rendering: basic formatting and strikethrough,
 //! HTML sanitization (script tags, event-handler attributes, non-checkbox
-//! inputs), spoiler-marker wrapping, task-list checkboxes, and image
-//! handling (captioned figures, offsite-source stripping).
+//! inputs), spoiler-marker wrapping, task-list checkboxes, image handling
+//! (captioned figures, offsite-source stripping), and the plain-text form link
+//! previews use.
 
 use super::*;
 
@@ -250,4 +251,24 @@ fn render_drops_hand_authored_buttons() {
     assert!(!html.contains("type=\"submit\""), "got: {html}");
     assert!(!html.contains("onclick"), "handler dropped: {html}");
     assert!(html.contains("boom"), "its text survives as text: {html}");
+}
+
+#[test]
+fn plain_text_drops_formatting_and_joins_blocks_with_a_space() {
+    let text = plain_text(
+        "# Verdict\n\n**Loved** it.\nA *slow*, [odd](https://x.example) start.\n\n- one\n- `two`",
+    );
+    assert_eq!(text, "Verdict Loved it. A slow, odd start. one two");
+}
+
+#[test]
+fn plain_text_veils_every_spoiler() {
+    let text = plain_text("The captain ||was the signal|| all along, ||and the ship||.");
+    assert_eq!(text, "The captain [spoiler] all along, [spoiler].");
+    assert!(!text.contains("signal"), "got: {text}");
+}
+
+#[test]
+fn plain_text_leaves_an_unterminated_spoiler_marker_literal() {
+    assert_eq!(plain_text("before || after"), "before || after");
 }

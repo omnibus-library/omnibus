@@ -177,6 +177,7 @@
   gap: 18px;
 }
 .shv-cell {
+  position: relative;
   display: flex;
   min-width: 0;
 }

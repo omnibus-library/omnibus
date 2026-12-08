@@ -1,7 +1,8 @@
 //! `list_visible_shelves` and the shelf page: owner/public/admin scoping,
 //! the viewer's own shelves first, the hard cap, batched per-shelf counts,
 //! the mosaic cover uuids, owner attribution by display name, the
-//! recently-interacted ordering, and the Author axis over edited books.
+//! recently-interacted ordering, the Author axis over edited books, the
+//! viewer's favorite flag, and the favorites backfill migration.
 
 use omnibus_shared::{
     MatchMode, RuleField, RuleOp, ShelfRule, SortDir, SortKey, ViewFilters, Visibility,
@@ -9,12 +10,8 @@ use omnibus_shared::{
 
 use super::super::*;
 use super::{make_user, manual_req, smart_req, tag_rule};
-use crate::physical::add_wishlist_entry;
 use crate::pool::init_db;
-use crate::test_support::{
-    seed_discovery_fixture, seed_minimal_books, uuid_by_title, wishlist_shelf_id,
-};
-use omnibus_shared::physical::WishlistSource;
+use crate::test_support::{seed_discovery_fixture, seed_minimal_books, uuid_by_title};
 
 #[tokio::test]
 async fn list_visible_scopes_by_owner_public_and_admin() {
@@ -162,6 +159,32 @@ async fn list_visible_shelves_caps_response_at_hard_limit() {
 }
 
 #[tokio::test]
+async fn list_visible_shelves_keeps_a_favorite_that_sorts_past_the_cap() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let owner = make_user(&pool, "owner", false).await;
+    let over_cap = LIST_SHELVES_LIMIT + 50;
+    seed_shelves_raw(&pool, owner, over_cap).await;
+    let last: i64 = sqlx::query_scalar("SELECT id FROM shelves WHERE position = ?")
+        .bind(over_cap)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    set_favorite(&pool, owner, last).await.unwrap();
+
+    let list = list_visible_shelves(&pool, owner, false).await.unwrap();
+
+    assert_eq!(list.len() as i64, LIST_SHELVES_LIMIT);
+    let tail = list.last().unwrap();
+    assert_eq!(
+        (tail.id, tail.favorite),
+        (last, true),
+        "favorite dropped by the cap"
+    );
+    let names: Vec<_> = list[..3].iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["Shelf 1", "Shelf 2", "Shelf 3"], "order changed");
+}
+
+#[tokio::test]
 async fn list_visible_shelves_reports_correct_per_shelf_counts_when_batched() {
     // Exercises the batched rule-load / manual-count path with more than one
     // shelf of each kind, so a shelf_id mix-up in the batching would surface
@@ -299,7 +322,7 @@ async fn list_visible_shelves_caps_manual_cover_uuids_at_four_cover_bearing_memb
 }
 
 #[tokio::test]
-async fn list_visible_shelves_returns_smart_and_wishlist_cover_uuids() {
+async fn list_visible_shelves_returns_smart_cover_uuids() {
     let (pool, _covers) = seed_discovery_fixture().await;
     let owner = make_user(&pool, "owner", false).await;
     // Every fixture book except Saga Two gets a cover; the smart mosaic must
@@ -318,34 +341,14 @@ async fn list_visible_shelves_returns_smart_and_wishlist_cover_uuids() {
     .unwrap();
 
     let saga1 = uuid_by_title(&pool, "Saga: Book One").await;
-    let standalone = uuid_by_title(&pool, "Standalone").await;
-    let wishlist = wishlist_shelf_id(&pool, owner).await;
-    add_wishlist_entry(&pool, owner, &saga1, WishlistSource::Detail)
-        .await
-        .unwrap();
-    add_wishlist_entry(&pool, owner, &standalone, WishlistSource::Detail)
-        .await
-        .unwrap();
 
     let shelves = list_visible_shelves(&pool, owner, false).await.unwrap();
-    let covers_for = |id: i64| {
-        shelves
-            .iter()
-            .find(|s| s.id == id)
-            .unwrap()
-            .cover_uuids
-            .clone()
-    };
+    let summary = shelves.iter().find(|s| s.id == fiction.id).unwrap();
 
     assert_eq!(
-        covers_for(fiction.id),
-        vec![saga1.clone()],
+        summary.cover_uuids,
+        vec![saga1],
         "only the cover-bearing fiction match feeds the smart mosaic"
-    );
-    assert_eq!(
-        covers_for(wishlist),
-        vec![standalone, saga1],
-        "wishlist mosaic is newest-entry first, matching fetch_wishlist order"
     );
 }
 
@@ -603,4 +606,141 @@ async fn list_visible_shelves_picks_smart_mosaic_covers_by_the_edited_title() {
         summary.cover_uuids,
         vec!["uuid-6", "uuid-1", "uuid-2", "uuid-3"]
     );
+}
+
+#[tokio::test]
+async fn list_visible_shelves_flags_only_the_viewers_own_favorites() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let alice = make_user(&pool, "alice", false).await;
+    let bob = make_user(&pool, "bob", false).await;
+    let mut public = manual_req("Alice public", vec![]);
+    public.visibility = Visibility::Public;
+    let shared = create_shelf(&pool, alice, &public).await.unwrap();
+    let mut unstarred = manual_req("Alice unstarred", vec![]);
+    unstarred.favorite = false;
+    create_shelf(&pool, alice, &unstarred).await.unwrap();
+
+    // Bob's favorite is his alone: Alice's flag is her own creation default.
+    set_favorite(&pool, bob, shared.id).await.unwrap();
+    clear_favorite(&pool, alice, shared.id).await.unwrap();
+
+    let flags = |shelves: Vec<omnibus_shared::ShelfSummary>| {
+        shelves
+            .into_iter()
+            .map(|s| (s.name, s.favorite))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        flags(list_visible_shelves(&pool, alice, false).await.unwrap()),
+        [
+            ("Alice public".to_string(), false),
+            ("Alice unstarred".to_string(), false)
+        ]
+    );
+    assert_eq!(
+        flags(list_visible_shelves(&pool, bob, false).await.unwrap()),
+        [("Alice public".to_string(), true)]
+    );
+}
+
+#[tokio::test]
+async fn list_visible_shelves_hides_a_favorite_while_private_and_restores_it_once_public() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let alice = make_user(&pool, "alice", false).await;
+    let bob = make_user(&pool, "bob", false).await;
+    let mut public = manual_req("Shared", vec![]);
+    public.visibility = Visibility::Public;
+    let shelf = create_shelf(&pool, alice, &public).await.unwrap();
+    set_favorite(&pool, bob, shelf.id).await.unwrap();
+    let set_visibility = |visibility| omnibus_shared::UpdateShelfRequest {
+        visibility: Some(visibility),
+        ..Default::default()
+    };
+
+    update_shelf(&pool, shelf.id, &set_visibility(Visibility::Private))
+        .await
+        .unwrap();
+    assert!(list_visible_shelves(&pool, bob, false)
+        .await
+        .unwrap()
+        .is_empty());
+
+    update_shelf(&pool, shelf.id, &set_visibility(Visibility::Public))
+        .await
+        .unwrap();
+    let back = list_visible_shelves(&pool, bob, false).await.unwrap();
+    assert_eq!(back.len(), 1);
+    assert!(back[0].favorite);
+}
+
+/// The favorites migration's version.
+const SHELF_FAVORITES_VERSION: i64 = 123;
+
+/// Run every migration below `SHELF_FAVORITES_VERSION` (`below`) or that one
+/// alone, on one connection so the in-memory database is shared.
+async fn run_migrations(pool: &sqlx::SqlitePool, below: bool) {
+    static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+    for m in MIGRATOR.iter().filter(|m| {
+        if below {
+            m.version < SHELF_FAVORITES_VERSION
+        } else {
+            m.version == SHELF_FAVORITES_VERSION
+        }
+    }) {
+        sqlx::raw_sql(&m.sql).execute(pool).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn migration_backfills_own_non_wishlist_shelves_as_favorites() {
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    run_migrations(&pool, true).await;
+    sqlx::raw_sql(
+        "INSERT INTO users (id, username, password_hash) VALUES (1, 'ada', 'x'), (2, 'bo', 'x');
+         INSERT INTO shelves (id, owner_user_id, kind, name, visibility) VALUES
+             (1, 1, 'manual', 'Read', 'private'),
+             (2, 1, 'smart', 'Empty', 'private'),
+             (3, 1, 'wishlist', 'Wishlist', 'public'),
+             (4, 2, 'manual', 'Bo shared', 'public');
+         INSERT INTO shelf_books (shelf_id, book_uuid) VALUES (1, 'uuid-1');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    run_migrations(&pool, false).await;
+
+    let ada: Vec<i64> = sqlx::query_scalar(
+        "SELECT shelf_id FROM shelf_favorites WHERE user_id = 1 ORDER BY shelf_id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(ada, [1, 2]);
+    // Bo owns shelf 4, so it is Bo's favorite; it never becomes Ada's.
+    let bo: Vec<i64> = sqlx::query_scalar("SELECT shelf_id FROM shelf_favorites WHERE user_id = 2")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(bo, [4]);
+}
+
+#[tokio::test]
+async fn a_user_created_after_the_migration_starts_with_no_favorites() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = crate::auth::create_user(&pool, "newcomer", "correct horse battery")
+        .await
+        .unwrap();
+
+    let favorites: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM shelf_favorites WHERE user_id = ?")
+            .bind(user.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(favorites, 0);
 }

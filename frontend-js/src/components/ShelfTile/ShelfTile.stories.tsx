@@ -20,6 +20,7 @@ function aShelf(overrides: Partial<Shelf> = {}): Shelf {
     accent: "oklch(0.6 0.15 250)",
     bookCount: 2,
     covers: [],
+    favorite: true,
     owner: { id: ADA.id, name: "ada", hasAvatar: false },
     ...overrides,
   };
@@ -99,20 +100,5 @@ export const SomeoneElsesShelfNamesItsOwner: Story = {
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("by grace")).toBeInTheDocument();
-  },
-};
-
-export const WishlistShowsTheBareOwnerName: Story = {
-  args: {
-    shelf: aShelf({
-      kind: "wishlist",
-      name: "grace's Wishlist",
-      owner: { id: 9 as UserId, name: "grace", hasAvatar: false },
-    }),
-  },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText("Wishlist")).toBeInTheDocument();
-    await expect(canvas.getByText("grace")).toBeInTheDocument();
-    await expect(canvas.queryByText("by grace")).not.toBeInTheDocument();
   },
 };

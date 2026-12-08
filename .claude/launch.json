@@ -12,6 +12,12 @@
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "http.server", "3081", "--directory", "site/src"],
       "port": 3081
+    },
+    {
+      "name": "specs",
+      "runtimeExecutable": "nix",
+      "runtimeArgs": ["develop", ".#web", "--command", "python3", "scripts/site_specs.py", "preview", "--port", "3083"],
+      "port": 3083
     }
   ]
 }

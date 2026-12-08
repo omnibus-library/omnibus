@@ -19,6 +19,10 @@ import {
 } from "../../components/Glyphs/Glyphs";
 import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
 import {
+  FavoriteButton,
+  useShelfFavorite,
+} from "../../components/ShelfFavorite/ShelfFavorite";
+import {
   kindLabel,
   ruleText,
   visibilityLabel,
@@ -30,7 +34,6 @@ import type { FullList } from "./narrow";
 import {
   addBooksState,
   canEdit,
-  lockDetail,
   lockHeadline,
   type ShelfAccess,
 } from "./shelfAccess";
@@ -63,11 +66,7 @@ function OwnerLine({
   shelf: ShelfDetail;
   access: ShelfAccess;
 }) {
-  const own =
-    access.kind === "owner" ||
-    (access.kind === "locked" &&
-      access.reason.why === "wishlist" &&
-      access.reason.own);
+  const own = access.kind === "owner";
   return (
     <div className="shd-owner" data-testid="shelf-owner">
       <span className="shd-owner-av" aria-hidden="true">
@@ -185,7 +184,7 @@ type ActionsProps = {
   onEdit: () => void;
 };
 
-/** Add books, Edit shelf and ⋯: each stays put but greyed and inert, described by the lock note, when the viewer can't edit. */
+/** Add books, Favorite, Edit shelf and ⋯: all but Favorite stay put but greyed and inert, described by the lock note, when the viewer can't edit. */
 function ShelfActions({ shelf, access, full, onAdd, onEdit }: ActionsProps) {
   const client = useQueryClient();
   // Lives here, not in the menu, which unmounts on choosing an item.
@@ -194,6 +193,7 @@ function ShelfActions({ shelf, access, full, onAdd, onEdit }: ActionsProps) {
       updateShelf(shelf.id, { sync_to_kobo: !shelf.syncToKobo }),
     onSuccess: () => invalidateShelf(client, shelf.id),
   });
+  const favorite = useShelfFavorite(shelf);
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const editable = canEdit(access);
@@ -223,6 +223,12 @@ function ShelfActions({ shelf, access, full, onAdd, onEdit }: ActionsProps) {
             Add books
           </button>
         )}
+        {/* A favorite is the viewer's own, so it is never locked. */}
+        <FavoriteButton
+          favorite={shelf.favorite}
+          busy={favorite.busy}
+          onToggle={() => favorite.toggle(!shelf.favorite)}
+        />
         <button
           type="button"
           className={manual ? "btn shd-action" : "btn primary shd-action"}
@@ -304,7 +310,10 @@ function AccessNote({ access }: { access: ShelfAccess }) {
       </span>
       <div className="shd-note-text">
         <strong>{lockHeadline(access.reason)}</strong>
-        <span>{lockDetail(access.reason)}</span>
+        <span>
+          Only its owner or an admin can rename it, change its books, or delete
+          it.
+        </span>
       </div>
     </div>
   );

@@ -29,6 +29,8 @@ struct SymbolNameTests {
     func shelfMenuGlyphsResolve() {
         #expect(UIImage(systemName: ShelfMenuGlyph.edit) != nil)
         #expect(UIImage(systemName: ShelfMenuGlyph.delete) != nil)
+        #expect(UIImage(systemName: ShelfMenuGlyph.favorite) != nil)
+        #expect(UIImage(systemName: ShelfMenuGlyph.favorited) != nil)
     }
 
     @Test("the shelf's off-the-network glyph resolves")
@@ -40,7 +42,7 @@ struct SymbolNameTests {
 
     @Test("the shelf tile's kind and visibility glyphs resolve")
     func shelfTileGlyphsResolve() {
-        for kind in [ShelfKind.smart, .manual, .wishlist] {
+        for kind in [ShelfKind.smart, .manual] {
             #expect(UIImage(systemName: kind.glyph) != nil)
         }
         for visibility in [ShelfVisibility.private, .public] {

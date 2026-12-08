@@ -327,6 +327,18 @@ describe("metaDetails", () => {
     expect(metaDetails(meta)).toBe("Paperback · ISBN 9780316229265");
   });
 
+  it("leaves the ISBN out when the record has none", () => {
+    const meta = anExternalBook({
+      first_publish_year: null,
+      publisher: null,
+      pages: null,
+      format: "Paperback",
+      isbn13: undefined,
+    });
+
+    expect(metaDetails(meta)).toBe("Paperback");
+  });
+
   it("is null when it carried none", () => {
     expect(
       metaDetails(

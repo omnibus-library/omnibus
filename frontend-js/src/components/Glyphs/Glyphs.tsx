@@ -271,7 +271,7 @@ export function CogGlyph({ size = 13 }: GlyphProps) {
   );
 }
 
-/** A heart, marking the Wishlist shelf. */
+/** A heart, marking the Wishlist. */
 export function HeartGlyph({
   size = 13,
   strokeWidth = 2,
@@ -286,6 +286,25 @@ export function HeartGlyph({
       aria-hidden="true"
     >
       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+    </svg>
+  );
+}
+
+/** A five-point star, marking a favorite shelf: outlined when off, filled when on. */
+export function StarGlyph({
+  size = 14,
+  filled = false,
+}: GlyphProps & { filled?: boolean }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      {...stroked}
+      fill={filled ? "currentColor" : "none"}
+      aria-hidden="true"
+    >
+      <path d="M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95z" />
     </svg>
   );
 }
@@ -496,6 +515,22 @@ export function PencilGlyph({ size = 15 }: GlyphProps) {
       aria-hidden="true"
     >
       <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+    </svg>
+  );
+}
+
+/** Two chain links, for a shareable link; stroked like the pencil beside it. */
+export function LinkGlyph({ size = 15 }: GlyphProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      {...stroked}
+      aria-hidden="true"
+    >
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
     </svg>
   );
 }

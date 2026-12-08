@@ -14,7 +14,6 @@ import {
   CaretRightGlyph,
   ChevronRightGlyph,
   CogGlyph,
-  HeartGlyph,
   PlusGlyph,
 } from "../../components/Glyphs/Glyphs";
 import { Skeleton } from "../../components/Loading/Loading";
@@ -56,8 +55,7 @@ function Peek({ covers, glyph }: { covers: BookUuid[]; glyph?: ReactNode }) {
 }
 
 function badgeFor(kind: Shelf["kind"]): ReactNode {
-  if (kind === "smart") return <CogGlyph />;
-  return kind === "wishlist" ? <HeartGlyph /> : null;
+  return kind === "smart" ? <CogGlyph /> : null;
 }
 
 function ShelfEntry({
@@ -152,9 +150,8 @@ export function ShelfGallery({
   const shelves = useQuery(shelvesQuery);
   const client = useQueryClient();
   const [creating, setCreating] = useState(false);
-  const rail = shelves.data ? railShelves(shelves.data, viewerId) : [];
-  // Only a list that loaded can say there is nothing to show; a failed one keeps the row.
-  const shown = !(shelves.isSuccess && rail.length === 0);
+  // With no favorites the row holds All Books alone, and says nothing more; a list that never loaded says so instead.
+  const rail = shelves.data ? railShelves(shelves.data) : [];
   // A callback ref, so a row that remounts is measured again.
   const [row, setRow] = useState<HTMLDivElement | null>(null);
   const reach = useRowReach(row);
@@ -176,7 +173,6 @@ export function ShelfGallery({
       behavior: prefersReducedMotion() ? "auto" : "smooth",
     });
   };
-  if (!shown) return null;
   return (
     <>
       <section className="lmq-shelves" aria-labelledby="lmq-shelves-title">
@@ -257,6 +253,18 @@ export function ShelfGallery({
                 />
               );
             })}
+            {shelves.isError && !shelves.data && (
+              <button
+                type="button"
+                className="lmq-shent lmq-shent-failed"
+                data-testid="gallery-shelves-retry"
+                aria-label="Favorites didn’t load. Try again"
+                onClick={() => shelves.refetch()}
+              >
+                <span className="lmq-shent-name">Favorites didn’t load</span>
+                <span className="lmq-shent-meta">Try again</span>
+              </button>
+            )}
             {shelves.isPending &&
               [0, 1, 2].map((i) => (
                 <span

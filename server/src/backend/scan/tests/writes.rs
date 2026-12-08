@@ -232,6 +232,36 @@ async fn api_scan_wishlist_add_records_entry_by_meta() {
 }
 
 #[tokio::test]
+async fn api_scan_wishlist_add_records_entry_by_meta_with_no_isbn() {
+    let (app, _state, pool) = fixture().await;
+    let user = auth_test_support::create_user(&pool, "alice").await;
+    let token = auth_test_support::bearer_token(&pool, user.id).await;
+    let mut meta = external_meta_json("Flowers of Esthelm", ISBN);
+    meta.as_object_mut().unwrap().remove("isbn13");
+
+    let res = app
+        .oneshot(post(
+            "/api/scan/wishlist",
+            &token,
+            serde_json::json!({ "meta": meta, "source": "detail" }),
+        ))
+        .await
+        .unwrap();
+
+    assert_eq!(res.status(), StatusCode::OK);
+    let body: BookRef = json_body(res).await;
+    let book = omnibus_db::get_book_by_uuid(&pool, &body.book_uuid)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(book.title.as_deref(), Some("Flowers of Esthelm"));
+    assert_eq!(book.isbn13, None);
+    let entries = omnibus_db::list_wishlist(&pool, user.id).await.unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].book_uuid, body.book_uuid);
+}
+
+#[tokio::test]
 async fn api_scan_wishlist_add_prefers_book_uuid_over_meta_when_both_given() {
     let (app, _state, pool) = fixture().await;
     let uuid = seed_book_with_isbn(&pool, "Effective Java", ISBN).await;
@@ -330,6 +360,33 @@ async fn api_scan_add_physical_only_returns_400_for_an_oversized_meta_title() {
         .await
         .unwrap();
     assert_eq!(count, 0, "an invalid request must not create a book");
+}
+
+#[tokio::test]
+async fn api_scan_add_physical_only_returns_400_for_a_meta_with_no_isbn() {
+    let (app, _state, pool) = fixture().await;
+    let user = auth_test_support::create_user(&pool, "alice").await;
+    let token = auth_test_support::bearer_token(&pool, user.id).await;
+    let mut meta = external_meta_json("Flowers of Esthelm", ISBN);
+    meta.as_object_mut().unwrap().remove("isbn13");
+
+    let res = app
+        .oneshot(post(
+            "/api/scan/physical-only",
+            &token,
+            serde_json::json!({ "meta": meta }),
+        ))
+        .await
+        .unwrap();
+
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let body = body_string(res).await;
+    assert!(body.contains("isbn13"), "got: {body}");
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM books")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0, "a refused request must not create a book");
 }
 
 #[tokio::test]

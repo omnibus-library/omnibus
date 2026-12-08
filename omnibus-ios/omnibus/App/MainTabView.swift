@@ -25,6 +25,8 @@ enum Destination: Hashable {
     case genre(name: String)
     case settings
     case notifications
+    case publicServerURL
+    case reviewLinks
     case readingGoals
     case statsExclusions
     case downloads
@@ -423,6 +425,10 @@ struct DestinationRouter: ViewModifier {
                 SettingsView()
             case .notifications:
                 NotificationsView()
+            case .publicServerURL:
+                PublicServerURLView()
+            case .reviewLinks:
+                ReviewLinksView()
             case .readingGoals:
                 ReadingGoalsView()
             case .statsExclusions:

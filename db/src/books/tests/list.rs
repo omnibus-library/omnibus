@@ -106,9 +106,9 @@ async fn library_from_db_combined_returns_books_from_both_paths() {
         .await
         .unwrap();
     let titles: Vec<_> = lib.books.iter().filter_map(|b| b.title.clone()).collect();
-    assert!(titles.contains(&"Ebook A".to_string()));
-    assert!(titles.contains(&"Audio B".to_string()));
-    assert!(titles.contains(&"Audio C".to_string()));
+    assert!(titles.iter().any(|t| t == "Ebook A"));
+    assert!(titles.iter().any(|t| t == "Audio B"));
+    assert!(titles.iter().any(|t| t == "Audio C"));
     assert_eq!(lib.books.len(), 3);
     assert_eq!(lib.path.as_deref(), Some("/ebooks"));
 }

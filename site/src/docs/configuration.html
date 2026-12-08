@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Configuration reference · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Configuration reference · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Every environment variable the Omnibus server reads: what it does, its default, and whether the app or the variable wins when both are set.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html" aria-current="page">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Administration</p>
+<!-- /docs:crumbs -->
+<h1>Configuration reference</h1>
+<p class="lede">Every environment variable the Omnibus server reads, with what it does and its default. Most installs need only the handful <a href="install.html#what-to-edit">Install with Docker</a> covers; the rest are here for when you need them.</p>
+
+<h2 id="setting-variables">Setting a variable</h2>
+<p>With Docker Compose, add the variable to the <code>environment:</code> block of the <code>omnibus</code> service, then run <code>docker compose up -d</code>. That recreates the container with the new value; <code>docker compose restart</code> alone keeps the old one.</p>
+<pre><code>    environment:
+      OMNIBUS_TRUST_FORWARDED_FOR: "1"
+      OMNIBUS_MAX_UPLOAD_BYTES: "4294967296"</code></pre>
+<ul>
+  <li><strong>On and off.</strong> Switches turn on with <code>1</code>, <code>true</code> or <code>yes</code>. <code>OMNIBUS_SECURE_COOKIES</code> is on unless set to <code>0</code>, <code>false</code> or <code>no</code>.</li>
+  <li><strong>Sizes</strong> are in bytes, and <strong>timeouts</strong> in seconds.</li>
+  <li><strong>Paths</strong> are paths inside the container. Make them absolute.</li>
+  <li>A running container keeps the values it started with, so a change needs the container recreated.</li>
+</ul>
+<p>Where this page gives two defaults, the first is the server's own and the second is what the Docker image sets.</p>
+
+<h2 id="app-or-env">When the app has the same setting</h2>
+<p>Some settings can be made in the app as well. Which one wins depends on the setting:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Setting</th><th>Variables</th><th>In the app</th><th>Which wins</th></tr></thead>
+  <tbody>
+    <tr><td>Library folders</td><td><code>EBOOK_LIBRARY_PATH</code>, <code>AUDIOBOOK_LIBRARY_PATH</code></td><td><strong>Administration › Sources</strong></td><td>The variables. They overwrite the saved folders on every start.</td></tr>
+    <tr><td>Mail server</td><td><code>SMTP_*</code></td><td rowspan="4"><strong>Administration › Integrations</strong></td><td rowspan="5">The app. When nothing is saved, the variable's value is copied in at start, and from then on changes in the app stick. Clearing the saved value falls back to the variable, and the next start copies it in again.</td></tr>
+    <tr><td>Hardcover key</td><td><code>HARDCOVER_API_KEY</code></td></tr>
+    <tr><td>Google Books key</td><td><code>GOOGLE_BOOKS_API_KEY</code></td></tr>
+    <tr><td>Calibre path</td><td><code>OMNIBUS_EBOOK_CONVERT_PATH</code></td></tr>
+    <tr><td>Public server URL</td><td><code>OMNIBUS_PUBLIC_URL</code></td><td><strong>Administration › General</strong></td></tr>
+    <tr><td>Prowlarr API key</td><td><code>OMNIBUS_PROWLARR_API_KEY</code></td><td><strong>Administration › Integrations</strong></td><td>The app. The variable is used only while no key is saved, and is never copied in.</td></tr>
+    <tr><td>Book requests on or off</td><td><code>OMNIBUS_BOOK_REQUESTS</code></td><td>None</td><td>Only the variable.</td></tr>
+    <tr><td>Hosted MCP endpoint</td><td>None</td><td><strong>Administration › Integrations</strong></td><td>Only the app.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="server-and-network">Server and network</h2>
+<dl>
+  <div><dt><code>PORT</code></dt><dd>The port the server listens on. Default <code>8080</code>; the image sets <code>3000</code>. In Docker, leave it alone and change the left side of <code>ports:</code> instead.</dd></div>
+  <div><dt><code>IP</code></dt><dd>The address the server listens on, as an IP address (<code>localhost</code> isn't accepted). Default <code>127.0.0.1</code>; the image sets <code>0.0.0.0</code>. A value that doesn't parse logs a warning and falls back to the default.</dd></div>
+  <div><dt><code>PUID</code>, <code>PGID</code></dt><dd>Docker image only. The user and group the server runs as, so the files it writes are owned by you. Default <code>1000</code>.</dd></div>
+  <div><dt><code>OMNIBUS_PUBLIC_ORIGIN</code></dt><dd>The address people open Omnibus at, scheme and port included, such as <code>https://books.example.com</code>; separate several with commas. Changes a signed-in browser sends are refused with a 403 unless the page's address is listed here or matches the request's <code>Host</code> header, which matters behind a proxy that rewrites <code>Host</code>. Links Omnibus builds itself, such as a Kobo's download links, also take their scheme and port from it. Not set by default.</dd></div>
+  <div><dt><code>OMNIBUS_SECURE_COOKIES</code></dt><dd>Marks the sign-in cookie secure, so browsers send it only over HTTPS. On by default. Set <code>0</code> only while you reach Omnibus over plain <code>http://</code> at an address other than <code>localhost</code>. See <a href="reverse-proxy.html">HTTPS and reverse proxies</a>.</dd></div>
+  <div><dt><code>OMNIBUS_TRUST_FORWARDED_FOR</code></dt><dd>Use the last address in the <code>X-Forwarded-For</code> header as the client's address, for rate limits and the request log. Off by default. Turn it on only behind exactly one reverse proxy that sets the header and that every request goes through; on a server people reach directly it lets anyone dodge the sign-in limit. See <a href="reverse-proxy.html">HTTPS and reverse proxies</a>.</dd></div>
+  <div><dt><code>TMPDIR</code></dt><dd>A standard variable rather than an Omnibus one: the folder uploads are staged in before they're filed. Default <code>/tmp</code>. Point it at a volume with room for your largest upload if <code>/tmp</code> is small.</dd></div>
+</dl>
+
+<h2 id="security">Security and sign-in</h2>
+<dl>
+  <div><dt><code>OMNIBUS_INITIAL_ADMIN</code></dt><dd>A username to make an admin as the server starts, for getting admin rights back. It does nothing if no account has that name, and it acts on every start while set, so remove it straight after use. See <a href="backups-and-updates.html#locked-out">Getting admin rights back</a>.</dd></div>
+  <div><dt><code>OMNIBUS_METRICS_TOKEN</code></dt><dd>The token Prometheus must send to read <code>/metrics</code>. Not set by default, and while it isn't, <code>/metrics</code> answers 404. See <a href="admin-health.html">Health, logs and metrics</a>.</dd></div>
+</dl>
+
+<h2 id="libraries-and-storage">Libraries and storage</h2>
+<dl>
+  <div><dt><code>EBOOK_LIBRARY_PATH</code>, <code>AUDIOBOOK_LIBRARY_PATH</code></dt><dd>The ebook and audiobook library folders, as the container sees them. When either is set, both are written to the settings on every start, so set both or neither: setting one alone clears the other folder, and Omnibus then treats that library as removed. Remove both to manage the folders in <strong>Administration › Sources</strong> (see <a href="admin-sources.html">Library sources</a>). Not set by default; the install guide sets <code>/books</code> and <code>/audiobooks</code>.</dd></div>
+  <div><dt><code>DATABASE_URL</code></dt><dd>Where the SQLite database is. Default <code>sqlite://omnibus.db?mode=rwc</code>; the image sets <code>sqlite:///config/omnibus.db?mode=rwc</code>. <code>mode=rwc</code> creates the file if it's missing.</dd></div>
+  <div><dt><code>OMNIBUS_COVERS_DIR</code></dt><dd>Where cover images are kept. Default <code>./covers</code>; the image sets <code>/config/covers</code>. Back it up.</dd></div>
+  <div><dt><code>OMNIBUS_JOURNAL_IMAGES_DIR</code></dt><dd>Where images in journal entries are kept. Default <code>$OMNIBUS_DATA_DIR/journal-images</code>; the image sets <code>/config/journal-images</code>. Back it up.</dd></div>
+  <div><dt><code>OMNIBUS_DATA_DIR</code></dt><dd>The base folder for caches and logs: audiobook transcodes, KEPUB and converted copies, rebuilt EPUBs and log files each go in a folder under it unless their own variable says otherwise. Default <code>./data</code>; the image sets <code>/cache/data</code>.</dd></div>
+  <div><dt><code>OMNIBUS_THUMBS_DIR</code></dt><dd>Where cover thumbnails are cached. Default <code>./thumbs</code>; the image sets <code>/cache/thumbs</code>.</dd></div>
+  <div><dt><code>OMNIBUS_THUMBS_CAP_BYTES</code></dt><dd>How big the thumbnail cache may grow before the least recently used thumbnails are deleted. Default 1 GiB (<code>1073741824</code>). A library of 1,600 books uses about 50 MB.</dd></div>
+  <div><dt><code>OMNIBUS_MAX_UPLOAD_BYTES</code></dt><dd>The largest book or audiobook someone can upload from the app; larger files are refused. Not set by default, which means no limit. For example, <code>4294967296</code> is 4 GiB.</dd></div>
+  <div><dt><code>OMNIBUS_PDF_PARSE_MAX_BYTES</code></dt><dd>The largest PDF Omnibus will open to read. A bigger PDF is still listed, but only by its file name, with no cover, page count or text. Default 512 MiB (<code>536870912</code>).</dd></div>
+  <div><dt><code>OMNIBUS_PDF_TEXT_MAX_BYTES</code></dt><dd>The largest PDF Omnibus reads the text of, for full-text search, the chapter list and the word count. A bigger PDF keeps its cover, metadata and page count. Default 128 MiB (<code>134217728</code>).</dd></div>
+</dl>
+
+<h2 id="audiobooks">Audiobook streaming</h2>
+<dl>
+  <div><dt><code>OMNIBUS_FFMPEG_PATH</code></dt><dd>The ffmpeg program used to prepare audiobooks for streaming. Default: <code>ffmpeg</code> found on the <code>PATH</code>. The image includes it.</dd></div>
+  <div><dt><code>OMNIBUS_HLS_CAP_BYTES</code></dt><dd>How big the audiobook streaming cache may grow before old entries are deleted. It lives in <code>$OMNIBUS_DATA_DIR/hls</code>. Default 5 GiB (<code>5368709120</code>).</dd></div>
+  <div><dt><code>OMNIBUS_HLS_TRANSCODE_TIMEOUT_SECS</code></dt><dd>How long ffmpeg may spend preparing one audiobook before Omnibus stops it. Default <code>1800</code> (30 minutes). Raise it for very long audiobooks on slow hardware.</dd></div>
+</dl>
+
+<h2 id="devices">Devices and downloads</h2>
+<dl>
+  <div><dt><code>OMNIBUS_KEPUBIFY_PATH</code></dt><dd>The kepubify program that turns an EPUB into the KEPUB a Kobo reads best. Default: <code>kepubify</code> found on the <code>PATH</code>. The image includes it. Without it, Kobo downloads fall back to plain EPUB and the server logs one warning at start.</dd></div>
+  <div><dt><code>OMNIBUS_KEPUB_DIR</code></dt><dd>Where converted KEPUBs are cached. Default <code>$OMNIBUS_DATA_DIR/kepub</code>. Safe to delete.</dd></div>
+  <div><dt><code>OMNIBUS_EXPORT_EPUB_DIR</code></dt><dd>Where Omnibus caches EPUBs rebuilt with your <a href="editing-metadata.html">metadata edits</a> and covers, which is what downloads and Kobo sync send for an edited book. Default <code>$OMNIBUS_DATA_DIR/export-epub</code>. Safe to delete.</dd></div>
+  <div><dt><code>OMNIBUS_EXPORT_EPUB_CAP_BYTES</code></dt><dd>How big that cache may grow before the oldest files are deleted. Default 5 GiB (<code>5368709120</code>).</dd></div>
+</dl>
+<p>Kobo sync also reads <code>OMNIBUS_PUBLIC_ORIGIN</code>; see <a href="#server-and-network">Server and network</a>. Send to Kindle uses the <a href="#email">mail server</a>.</p>
+
+<h2 id="calibre">Calibre conversion</h2>
+<dl>
+  <div><dt><code>OMNIBUS_EBOOK_CONVERT_PATH</code></dt><dd>Calibre's <code>ebook-convert</code> program. Default: <code>ebook-convert</code> found on the <code>PATH</code>. Calibre isn't in the image; <a href="admin-integrations.html#calibre">Integrations</a> shows how to add it. Without it, conversion is off and the server logs one warning at start. The app wins: a path saved under <strong>Administration › Integrations</strong> takes precedence.</dd></div>
+  <div><dt><code>OMNIBUS_CONVERT_DIR</code></dt><dd>Where converted files are cached. Default <code>$OMNIBUS_DATA_DIR/convert</code>. Safe to delete.</dd></div>
+  <div><dt><code>OMNIBUS_CONVERT_TIMEOUT_SECS</code></dt><dd>How long one conversion may run before Omnibus stops it. Default <code>600</code> (10 minutes).</dd></div>
+</dl>
+
+<h2 id="metadata">Metadata providers</h2>
+<p>Both keys are server-wide and the app wins; see <a href="admin-integrations.html">Integrations</a>.</p>
+<dl>
+  <div><dt><code>HARDCOVER_API_KEY</code></dt><dd>A Hardcover API token. Turns on "Readers also enjoyed" suggestions, makes Hardcover the first source for book summaries, and adds it as the last try for ISBN lookups. Not set by default.</dd></div>
+  <div><dt><code>GOOGLE_BOOKS_API_KEY</code></dt><dd>A Google Books API key, so ISBN and title lookups don't run into the shared anonymous quota. With a key, ISBN lookups ask Google Books first; without one, Open Library. Not set by default.</dd></div>
+</dl>
+
+<h2 id="email">Email</h2>
+<p>The mail server <a href="kindle.html">Send to Kindle</a> sends through. The app wins; see <a href="admin-integrations.html#email">Integrations</a>. <code>SMTP_HOST</code> and <code>SMTP_FROM_EMAIL</code> are both needed for the rest to count.</p>
+<dl>
+  <div><dt><code>SMTP_HOST</code></dt><dd>The outgoing mail server, such as <code>smtp.example.com</code>.</dd></div>
+  <div><dt><code>SMTP_PORT</code></dt><dd>Default <code>587</code>.</dd></div>
+  <div><dt><code>SMTP_SECURITY</code></dt><dd><code>starttls</code> (the default) or <code>tls</code> for encryption from the first byte, usually on port 465. Any other value counts as <code>starttls</code>.</dd></div>
+  <div><dt><code>SMTP_USERNAME</code>, <code>SMTP_PASSWORD</code></dt><dd>The mail server login. Leave both unset for a relay that needs none.</dd></div>
+  <div><dt><code>SMTP_FROM_EMAIL</code></dt><dd>The address books are sent from.</dd></div>
+</dl>
+
+<h2 id="notifications">Notifications</h2>
+<dl>
+  <div><dt><code>OMNIBUS_PUBLIC_URL</code></dt><dd>The address readers reach Omnibus at, used for links in notifications and for reviews shared by link, such as <code>https://books.example.com</code>. An absolute <code>http</code> or <code>https</code> URL with no username, password, query or fragment; an address it can't accept is skipped with a warning. The app wins; see <a href="admin-sharing.html#public-url">Server address and sharing</a>. Unrelated to <code>OMNIBUS_PUBLIC_ORIGIN</code>.</dd></div>
+</dl>
+
+<h2 id="book-requests">Book requests</h2>
+<dl>
+  <div><dt><code>OMNIBUS_BOOK_REQUESTS</code></dt><dd>Turns on <a href="book-requests.html">book requests</a>. Off by default, and while it's off every request control and setting is hidden. Only the variable turns it on.</dd></div>
+  <div><dt><code>OMNIBUS_PROWLARR_API_KEY</code></dt><dd>The Prowlarr API key, used only while none is saved under <strong>Administration › Integrations › Book requests</strong>. Never copied into the settings, so removing the variable removes the key. Needs <code>OMNIBUS_BOOK_REQUESTS</code>.</dd></div>
+</dl>
+
+<h2 id="mcp">MCP</h2>
+<p>The hosted MCP endpoint has no variable; an admin turns it on under <strong>Administration › Integrations</strong>. These three are read by the separate <code>omnibus-mcp</code> program you can run on your own computer, not by the server. See <a href="mcp.html">MCP server</a>.</p>
+<dl>
+  <div><dt><code>OMNIBUS_MCP_URL</code></dt><dd>The Omnibus address to connect to, such as <code>https://books.example.com</code>.</dd></div>
+  <div><dt><code>OMNIBUS_MCP_USERNAME</code>, <code>OMNIBUS_MCP_PASSWORD</code></dt><dd>The account it signs in as. It keeps the password so it can sign in again on its own after a week unused. The account's permissions limit what it can do. The <code>--url</code>, <code>--username</code> and <code>--password</code> options win over these.</dd></div>
+</dl>
+
+<h2 id="logging">Logging</h2>
+<dl>
+  <div><dt><code>RUST_LOG</code></dt><dd>How much the server logs, to its output and to the log files alike. Default <code>info,omnibus=debug</code>: one line per request plus the server's own events, with extra detail from Omnibus itself. <code>info</code> is quieter, <code>warn</code> quieter still.</dd></div>
+  <div><dt><code>OMNIBUS_LOG_DIR</code></dt><dd>Where the daily log files go. Default <code>$OMNIBUS_DATA_DIR/logs</code>, which is <code>/cache/data/logs</code> in the image. See <a href="admin-health.html">Health, logs and metrics</a>.</dd></div>
+</dl>
+
+<h2 id="set-by-the-image">Set by the image</h2>
+<p>The Docker image sets these itself. You don't need to touch them.</p>
+<dl>
+  <div><dt><code>OMNIBUS_VERSION</code></dt><dd>The release the image was built from, reported as <code>version</code> by <code>/api/_health</code>. A build from source reports <code>dev</code>.</dd></div>
+  <div><dt><code>OMNIBUS_REACT_DIR</code></dt><dd>The folder holding the web app's files; the image uses <code>/app/react</code>. Without it the API still answers but the web app doesn't load.</dd></div>
+  <div><dt><code>OMNIBUS_REACT</code></dt><dd>No longer used and ignored. Remove it from older compose files whenever you like.</dd></div>
+</dl>
+
+<h2 id="development-only">Development only</h2>
+<p>These two exist for people working on Omnibus. The Docker image, like any release build, ignores them and logs a warning if they're set.</p>
+<dl>
+  <div><dt><code>OMNIBUS_DEV_SEED_USER</code></dt><dd><code>username:password</code> for an admin account a development server creates as it starts.</dd></div>
+  <div><dt><code>OMNIBUS_DEV_DISABLE_RATE_LIMITS</code></dt><dd>Turns off the per-address rate limits on a development server.</dd></div>
+</dl>
+<p>The repository's <a href="https://github.com/omnibus-library/omnibus/blob/main/.env.example"><code>.env.example</code></a> lists every variable, including the ones only the project's own development tools read.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="backups-and-updates.html"><small>Previous</small><span>Backups and updates</span></a>
+  <a class="next" href="rest-api.html"><small>Next</small><span>REST API</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/configuration.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

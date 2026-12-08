@@ -449,6 +449,15 @@ struct LibraryModelFilterTests {
         #expect(model.books.map(\.uuid) == ["stale"])
     }
 
+    @Test func aFavoriteChangeLeavesAGridFilteredByShelf() async {
+        let defaults = scratchDefaults()
+        LibraryFilterPreference(clauses: [shelfClause]).save(to: defaults)
+        let model = model(LibraryFilterStore(defaults: defaults))
+        model.books = [stale]
+        await model.favoritesMoved()
+        #expect(model.books.map(\.uuid) == ["stale"], "a favorite moves the rail, never a membership")
+    }
+
     @Test func reloadingForAFilterChangeDropsTheGridDrawnUnderTheOldOne() async {
         let store = LibraryFilterStore(defaults: scratchDefaults())
         store.apply(FilterClause(field: .tag, mode: .include, values: ["no-such-tag-\(UUID().uuidString)"]))
@@ -602,12 +611,12 @@ struct FilterOptionTests {
         #expect(FilterOption.stranded(["99"], in: [], field: .shelf).map(\.label) == ["unavailable shelf"])
     }
 
-    @Test func shelfOptionsOfferHandPickedShelvesAndWishlistsButNoSmartOnes() {
+    @Test func shelfOptionsOfferHandPickedShelvesButNoSmartOnes() {
         let options = FilterOption.shelves(
-            [shelf(12, "Faves"), shelf(14, "ana's wishlist", kind: .wishlist), shelf(15, "Rule", kind: .smart)],
+            [shelf(12, "Faves"), shelf(15, "Rule", kind: .smart)],
             viewerId: 1
         )
-        #expect(options.map(\.value) == ["12", "14"])
+        #expect(options.map(\.value) == ["12"])
     }
 
     @Test func shelfOptionsNameAnotherReadersShelfWithItsOwner() {

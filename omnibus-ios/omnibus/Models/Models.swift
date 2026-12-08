@@ -524,6 +524,13 @@ struct UserSummary: Codable, Hashable, Sendable {
     }
 }
 
+/// A list element that costs only itself when this app can't read it, so one value a
+/// different server version adds or drops doesn't fail the whole list.
+struct Lossy<Wrapped: Decodable>: Decodable {
+    let value: Wrapped?
+    init(from decoder: Decoder) { value = try? Wrapped(from: decoder) }
+}
+
 /// `UserSummary.statsExclusionsSetting` and the body of `POST /api/account/stats-exclusions`.
 struct StatsExclusions: Codable, Hashable, Sendable {
     var clauses: [FilterClause]
@@ -534,12 +541,8 @@ struct StatsExclusions: Codable, Hashable, Sendable {
 
     /// A clause naming a field a newer server added costs that clause, not the whole `/me` read.
     init(from decoder: Decoder) throws {
-        struct Lossy: Decodable {
-            let clause: FilterClause?
-            init(from decoder: Decoder) { clause = try? FilterClause(from: decoder) }
-        }
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        clauses = try container.decodeIfPresent([Lossy].self, forKey: .clauses)?.compactMap(\.clause) ?? []
+        clauses = try container.decodeIfPresent([Lossy<FilterClause>].self, forKey: .clauses)?.compactMap(\.value) ?? []
     }
 
     enum CodingKeys: String, CodingKey { case clauses }
@@ -1267,9 +1270,7 @@ struct UpdateJournalEntry: Codable, Sendable {
 // MARK: - Shelves
 
 enum ShelfKind: String, Codable, Sendable {
-    case smart, manual, wishlist
-
-    var isSystem: Bool { self == .wishlist }
+    case smart, manual
 }
 
 enum ShelfVisibility: String, Codable, Sendable {
@@ -1358,13 +1359,25 @@ struct ShelfSummary: Codable, Hashable, Sendable, Identifiable {
     var bookCount: Int64
     /// Optional so a shelf list cached before the field was read still decodes.
     var ownerHasAvatar: Bool?
+    /// Whether the signed-in reader favorited it, so it sits on their Library
+    /// row. `nil` from a server older than favorites, which sends no flag.
+    var favorite: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, name, visibility, accent
+        case id, kind, name, visibility, accent, favorite
         case ownerUserId = "owner_user_id"
         case ownerUsername = "owner_username"
         case bookCount = "book_count"
         case ownerHasAvatar = "owner_has_avatar"
+    }
+}
+
+/// `GET /api/shelves`, minus any shelf this app can't read (an older server's wishlists).
+struct ShelfSummaryList: Decodable {
+    var shelves: [ShelfSummary]
+
+    init(from decoder: Decoder) throws {
+        shelves = try decoder.singleValueContainer().decode([Lossy<ShelfSummary>].self).compactMap(\.value)
     }
 }
 
@@ -1381,9 +1394,11 @@ struct Shelf: Codable, Hashable, Sendable, Identifiable {
     var matchMode: MatchMode?
     var rules: [ShelfRule] = []
     var bookCount: Int64
+    /// As on `ShelfSummary`: the reader's own flag, `nil` from an older server.
+    var favorite: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, name, description, visibility, accent, rules
+        case id, kind, name, description, visibility, accent, rules, favorite
         case ownerUserId = "owner_user_id"
         case ownerUsername = "owner_username"
         case matchMode = "match_mode"
@@ -1411,9 +1426,11 @@ struct CreateShelfRequest: Codable, Sendable {
     var matchMode: MatchMode?
     var rules: [ShelfRule] = []
     var bookUUIDs: [String] = []
+    /// Put it on the creator's Library row. An older server ignores the field.
+    var favorite = true
 
     enum CodingKeys: String, CodingKey {
-        case kind, name, description, visibility, rules
+        case kind, name, description, visibility, rules, favorite
         case matchMode = "match_mode"
         case bookUUIDs = "book_uuids"
     }
@@ -2291,7 +2308,9 @@ struct ScanBook: Codable, Hashable, Sendable {
 }
 
 struct ExternalBookMeta: Codable, Hashable, Sendable {
-    var isbn13: String
+    /// Absent for a whole work or a book with no ISBN; a check-in search never
+    /// returns a record without one.
+    var isbn13: String?
     var title: String
     var authors: [String]
     var year: String?
@@ -2322,6 +2341,14 @@ struct ExternalBookMeta: Codable, Hashable, Sendable {
 /// resolves to `unresolved`.
 struct ScanSearchRequest: Codable, Sendable {
     var query: String
+    /// Left out, the server answers a check-in search: ISBN-bearing rows only.
+    var purpose: ScanSearchPurpose? = nil
+}
+
+/// What a title search is for. `request` also returns books with no ISBN; the
+/// check-in search leaves the field out, which the server reads as `check_in`.
+enum ScanSearchPurpose: String, Codable, Sendable {
+    case request
 }
 
 /// The search answer: provider candidates, each complete enough to feed

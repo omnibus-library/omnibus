@@ -40,6 +40,29 @@ mod post_start_request_from_meta {
     }
 
     #[tokio::test]
+    async fn records_a_looking_request_from_a_record_with_no_isbn_with_201() {
+        let (app, _, pool) = fixture_book_requests(true).await;
+        let (ada, token) = requester(&pool, "ada").await;
+        let meta = ExternalBookMeta {
+            isbn13: None,
+            ..external_meta("Flowers of Esthelm")
+        };
+
+        let res = start(&app, &token, "ebook", &meta).await;
+
+        assert_eq!(res.status(), StatusCode::CREATED);
+        let body: BookRequest = body_json(res).await;
+        assert_eq!(body.user_id, ada);
+        assert_eq!(body.state, RequestState::Looking);
+        let book = omnibus_db::get_book_by_uuid(&pool, &body.book_uuid)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(book.title.as_deref(), Some("Flowers of Esthelm"));
+        assert_eq!(book.isbn13, None);
+    }
+
+    #[tokio::test]
     async fn charges_the_start_to_the_reader_s_start_log() {
         let (app, state, pool) = fixture_book_requests(true).await;
         let (ada, token) = requester(&pool, "ada").await;

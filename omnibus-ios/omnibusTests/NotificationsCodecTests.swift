@@ -134,7 +134,7 @@ struct NotificationsCodecTests {
         #expect(status.source == .unknown("cluster"))
         #expect(status.url == "https://b.example")
         #expect(NotificationsFlow.sourceLine(status) == "Set.")
-        #expect(NotificationsModel.fieldText(status).isEmpty)
+        #expect(PublicURLModel.fieldText(status).isEmpty)
         #expect(NotificationsFlow.sourceLine(PublicURLStatus(url: nil, source: .unknown("cluster"))) == "Not set.")
     }
 

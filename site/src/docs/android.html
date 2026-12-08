@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Android app · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Android app · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="The native Omnibus app for Android: installing the signed APK from GitHub, connecting to your server over HTTPS, saving several libraries, and what the app does today.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html" aria-current="page">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Mobile</p>
+<!-- /docs:crumbs -->
+<h1>Android app</h1>
+<p class="lede">Omnibus has a native Android app for browsing your library, reading EPUBs, listening to audiobooks and scanning the books on your shelves. It's young and growing quickly; this page covers what it does today.</p>
+
+<p>The Android app lives in its own repository, <a href="https://github.com/omnibus-library/omnibus-android">omnibus-android</a>, and is released separately from the server, with its own version numbers. New versions come out often, as often as nightly when something has changed. It isn't on Google Play; you install it from GitHub.</p>
+
+<h2 id="before-you-start">Before you start</h2>
+<ul>
+  <li><strong>Android 7.0 or later.</strong></li>
+  <li><strong>Your server on HTTPS.</strong> Android doesn't let the app connect to a server over plain <code>http://</code>, so the address you give it has to start with <code>https://</code>. <a href="reverse-proxy.html">HTTPS and reverse proxies</a> shows how to put Omnibus behind one. Until then, use the <a href="mobile-web.html">web app in your phone's browser</a>.</li>
+  <li><strong>A connection to the server while you read and listen.</strong> The app keeps your library's catalogue on the phone, so you can browse it offline, but it doesn't download books yet, so they open only while it can reach your server.</li>
+</ul>
+
+<h2 id="install">Installing it</h2>
+<ol class="steps">
+  <li><p>On the phone, open the <a href="https://github.com/omnibus-library/omnibus-android/releases">omnibus-android releases page</a>. Under the newest release, open <strong>Assets</strong> and tap <code>omnibus-X.Y.Z.apk</code> to download it.</p></li>
+  <li><p>Open the downloaded file, from the download notification or your Files app.</p></li>
+  <li><p>The first time, Android asks whether your browser may install apps. Open its settings, turn on <strong>Allow from this source</strong>, and go back. Depending on your phone, Android may also ask you to confirm installing an app from outside Google Play.</p></li>
+  <li><p>Tap <strong>Install</strong>, then <strong>Open</strong>.</p></li>
+</ol>
+<p>To update, download the newer APK and install it over the one you have; there's no need to uninstall first. Every release is signed with the same key, so your saved libraries and data carry over. Uninstalling deletes them. The <a href="https://github.com/omnibus-library/omnibus-android/releases">release notes</a> list what changed in each version.</p>
+
+<h2 id="signing-in">Signing in</h2>
+<ol class="steps">
+  <li><p>On <strong>Connect to Omnibus</strong>, type your server's address under <strong>Server address</strong>, starting with <code>https://</code>. Include the port unless it's 443.</p></li>
+  <li><p>Tap <strong>Connect</strong>. The app checks the server answers before going on.</p></li>
+  <li><p>On <strong>Welcome back</strong>, enter your <strong>Username</strong> and <strong>Password</strong> and tap <strong>Sign in</strong>.</p></li>
+</ol>
+<p>No account yet? Tap <strong>Register</strong>, choose a username and a password of at least 10 characters, and tap <strong>Create account</strong>, if your server allows sign-ups. <strong>Use a different server</strong> goes back to the address.</p>
+<p>The app signs in with a token rather than a browser cookie, so <code>OMNIBUS_PUBLIC_ORIGIN</code> doesn't affect it.</p>
+
+<h2 id="libraries">More than one server</h2>
+<p>If you have accounts on more than one Omnibus server (your own and a friend's, say), the Android app saves each as a <strong>library</strong>, with its own sign-in and its own data on the phone, and switches between them without signing out.</p>
+<dl>
+  <div><dt>Switch library</dt><dd>On the <strong>You</strong> tab, tap the account card at the top (or <strong>Switch</strong>), then tap another library. The app sends any changes waiting for the current server first, then opens the other one. If those changes can't be sent, it asks before switching.</dd></div>
+  <div><dt>Add a library</dt><dd>In the same sheet, tap <strong>Add library</strong> and connect and sign in as above. An address you've already saved offers to switch to it instead.</dd></div>
+  <div><dt>Rename a library</dt><dd><strong>You</strong> › <strong>Libraries</strong> (or <strong>Manage libraries</strong> in the sheet), tap the library and edit its <strong>Name</strong>. Leave it blank to use the address.</dd></div>
+  <div><dt>Remove a library</dt><dd>On the same screen, tap <strong>Remove library</strong> and confirm. This is how you sign out: you're signed out of that server and its data on the phone is deleted. If changes from the phone haven't reached that server yet, you can cancel or <strong>Remove anyway</strong> and lose them.</dd></div>
+</dl>
+<p>If a server ends your session, its library is marked <strong>Signed out</strong>. Opening it takes you to <strong>Welcome back</strong> to sign in again, with <strong>Switch library</strong> to go elsewhere instead.</p>
+
+<h2 id="whats-in-the-app">What's in the app</h2>
+<p>Four tabs, the same as the iPhone app's: <strong>Library</strong>, <strong>Search</strong>, <strong>Stats</strong> and <strong>You</strong>. On a wide screen, such as a tablet or an unfolded phone, they move to a rail down the side. The app follows the phone's light or dark setting.</p>
+<dl>
+  <div><dt>Library</dt><dd>Continue cards for the books you're in, with <strong>Read</strong> or <strong>Play</strong>; your shelves; and <strong>All books</strong>. <strong>Filter and sort</strong> shows <strong>All</strong>, <strong>Ebooks</strong> or <strong>Audiobooks</strong>, sorts by title, author, series, recently interacted, last updated or newest added, and has <strong>Group by series</strong>, which folds each series into a stack you can unfold in place. An <strong>Offline</strong> pill shows when the server can't be reached.</dd></div>
+  <div><dt>Search</dt><dd>Books, authors, series, tags and genres as you type, with <strong>See all</strong> for the full list. See <a href="search.html">Search</a>.</dd></div>
+  <div><dt>Book pages</dt><dd>Read status, your rating and review, and the <strong>Overview</strong>, <strong>Reviews</strong>, <strong>Highlights</strong> and <strong>Files</strong> tabs, with the household's activity, reviews and journal entries. Editors can add and remove genres and tags. The <strong>…</strong> menu has <strong>Add to shelf</strong>, <strong>Bookmarks</strong>, <strong>Export…</strong> (Send to Kindle, Send to Kobo, or download a copy to share), <strong>Remove from wishlist</strong>, and for admins <strong>Merge with…</strong> and <strong>Delete files…</strong>. See <a href="book-pages.html">Book pages</a>.</dd></div>
+  <div><dt>Series pages</dt><dd>Every book in a series, in order.</dd></div>
+  <div><dt>Reading</dt><dd>EPUBs, at your place from any device. Tap the edges to turn, swipe, or tap the middle for the controls; the menu holds <strong>Contents</strong>, <strong>Bookmarks</strong> and <strong>Themes &amp; Settings</strong> (page colour, typeface, size, line height, margins, a <strong>Slide</strong>, <strong>Curl</strong> or <strong>None</strong> page turn, and <strong>Justify text</strong>). Tap the ribbon to bookmark a page. Select text to highlight it in one of five colours, copy or share it, or add a note; tap a highlight to recolour it, edit its note or delete it. If another device read further, a banner offers to go there. See <a href="reading.html">Reading ebooks</a>.</dd></div>
+  <div><dt>Listening</dt><dd>The audiobook player, with chapters, back 15 and forward 30 seconds, <strong>Speed</strong> (0.5× to 3.0×), <strong>Car Mode</strong>, a <strong>Sleep</strong> timer, <strong>Bookmark</strong> and <strong>Sync here</strong> for a book with an ebook too. A mini player follows you around the app, and playback shows in the notification shade and on the lock screen, where Bluetooth controls work too. See <a href="audiobooks.html">Listening to audiobooks</a>.</dd></div>
+  <div><dt>Scanning a barcode</dt><dd>Tap <strong>Add books</strong> on the Library, then <strong>Scan a barcode</strong>, to check in a printed copy, or add it as a physical book or to your wishlist. You can type the ISBN or search by title instead, and turn on the torch. See <a href="physical-books.html">Physical books</a>.</dd></div>
+  <div><dt>Shelves</dt><dd>Your shelves and everyone's public ones. Open a shelf to see and filter its books. On your own shelves (and anyone's, for an admin) you can edit the name, description, visibility and conditions, or delete the shelf. Add a book to a shelf, or take it off, from the book's <strong>…</strong> menu. See <a href="shelves.html">Shelves and smart shelves</a>.</dd></div>
+  <div><dt>Stats</dt><dd>Your reading and listening activity over the last 26 weeks, as a chart that's kept for offline. The full stats page is on the <a href="stats-and-goals.html">web</a>.</dd></div>
+  <div><dt>Requests</dt><dd>When book requests are on for you, <strong>You</strong> › <strong>Requests</strong> shows them, with a count of books waiting on you, and a book's <strong>Files</strong> tab can start one. See <a href="book-requests.html">Book requests</a>.</dd></div>
+</dl>
+
+<h2 id="not-yet">Not in the Android app yet</h2>
+<p>For these, use the <a href="mobile-web.html">web app</a> on the phone or a computer:</p>
+<ul>
+  <li>Downloading books to read or listen to offline.</li>
+  <li>PDFs and comics. The reader opens EPUBs only.</li>
+  <li>Uploading books, and adding to your wishlist from <strong>Add books</strong>.</li>
+  <li>Creating a shelf, and adding books from a shelf's own page.</li>
+  <li>Writing journal entries; the app shows them.</li>
+  <li>Editing a book's details beyond its genres and tags.</li>
+  <li>Your profile, theme, goals, Kindle address and other <a href="settings.html">settings</a>, and administration.</li>
+</ul>
+<p>Something not working as it should? Report it on the <a href="https://github.com/omnibus-library/omnibus-android/issues">Android app's issues</a> or ask on <a href="https://discord.gg/hb6Q3hWuq">Discord</a>.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="ios-widgets-carplay.html"><small>Previous</small><span>Widgets, Siri and CarPlay</span></a>
+  <a class="next" href="mobile-web.html"><small>Next</small><span>In a phone browser</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/android.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

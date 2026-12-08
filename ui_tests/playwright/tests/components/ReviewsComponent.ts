@@ -36,6 +36,14 @@ export class ReviewsComponent extends BaseComponent {
   readonly deleteError: Locator;
   private readonly confirmDeleteButton: Locator;
 
+  /** The link tool, shown once the review has stars or text and links are available. */
+  readonly shareButton: Locator;
+  readonly shareDialog: Locator;
+  private readonly createLinkButton: Locator;
+  /** The link, once made, in a field to copy from. */
+  readonly shareLinkField: Locator;
+  readonly shareError: Locator;
+
   readonly composer: Locator;
   /** The review text's field: its toolbar and its editor, inert while a save is out. */
   readonly textField: Locator;
@@ -80,6 +88,16 @@ export class ReviewsComponent extends BaseComponent {
       name: "Delete",
       exact: true,
     });
+
+    this.shareButton = this.myReview.getByRole("button", {
+      name: "Share review",
+    });
+    this.shareDialog = page.getByRole("dialog", { name: "Share your review" });
+    this.createLinkButton = this.shareDialog.getByRole("button", {
+      name: "Create link",
+    });
+    this.shareLinkField = this.shareDialog.getByLabel("Link");
+    this.shareError = this.shareDialog.getByRole("alert");
 
     this.composer = page.getByTestId("review-composer");
     this.textField = this.composer.getByTestId("review-body-field");
@@ -188,6 +206,14 @@ export class ReviewsComponent extends BaseComponent {
 
   async toggleSpoiler(): Promise<void> {
     await this.spoilerCheckbox.click();
+  }
+
+  async openShareDialog(): Promise<void> {
+    await this.shareButton.click();
+  }
+
+  async createLink(): Promise<void> {
+    await this.createLinkButton.click();
   }
 
   async openDeleteDialog(): Promise<void> {

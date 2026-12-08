@@ -260,6 +260,7 @@ async fn api_get_ebooks_filter_param_ignores_another_readers_private_shelf() {
             match_mode: None,
             rules: vec![],
             book_uuids: vec![db::test_support::uuid_by_scan_key(&pool, "alpha.epub").await],
+            favorite: true,
         },
     )
     .await

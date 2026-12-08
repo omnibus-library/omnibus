@@ -37,8 +37,8 @@ struct FilterOption: Hashable, Sendable, Identifiable {
         return options
     }
 
-    /// Hand-picked shelves and wishlists, valued by id. A smart shelf is never
-    /// offered: the server matches no book against one.
+    /// Hand-picked shelves, valued by id. A smart shelf is never offered: the
+    /// server matches no book against one.
     static func shelves(_ shelves: [ShelfSummary], viewerId: Int64?) -> [FilterOption] {
         shelves
             .filter { $0.kind != .smart }
@@ -53,7 +53,7 @@ struct FilterOption: Hashable, Sendable, Identifiable {
     /// A shelf's name, followed by its owner's when it is another reader's, so
     /// two shelves of one name stay apart.
     static func shelfLabel(_ shelf: ShelfSummary, viewerId: Int64?) -> String {
-        ShelfCard.showsOwnerAttribution(viewerId: viewerId, ownerUserId: shelf.ownerUserId, kind: shelf.kind)
+        ShelfCard.showsOwnerAttribution(viewerId: viewerId, ownerUserId: shelf.ownerUserId)
             ? "\(shelf.name) · \(shelf.ownerUsername)"
             : shelf.name
     }

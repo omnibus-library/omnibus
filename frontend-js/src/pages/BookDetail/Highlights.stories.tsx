@@ -139,6 +139,53 @@ export const Passages: Story = {
   },
 };
 
+export const ANoteShowsItsMarkdown: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...highlightsHandlers([
+        aWireHighlight({
+          id: 1,
+          note: "Remember **this** one.",
+          note_html: "<p>Remember <strong>this</strong> one.</p>",
+        }),
+      ]),
+    );
+  },
+  play: async ({ canvas }) => {
+    const note = await canvas.findByTestId("highlight-note");
+
+    await expect(note).toHaveTextContent(/^Remember this one\.$/);
+    await expect(within(note).getByText("this").tagName).toBe("STRONG");
+  },
+};
+
+export const ANoteWithABigHeadingAndWideCodeStaysInsideItsCard: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...highlightsHandlers([
+        aWireHighlight({
+          id: 1,
+          note: "# Big",
+          note_html: `<h1>Big</h1><p>${"w".repeat(120)}</p><pre><code>${"x".repeat(200)}</code></pre><img alt="wide" width="900" height="30" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
+        }),
+      ]),
+    );
+  },
+  play: async ({ canvas }) => {
+    const note = await canvas.findByTestId("highlight-note");
+    const list = canvas.getByTestId("highlights-list");
+
+    await expect(
+      getComputedStyle(within(note).getByRole("heading")).fontSize,
+    ).toBe(getComputedStyle(note).fontSize);
+    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+    // The code wraps in place: no scroll region of its own to reach by keyboard.
+    const code = note.querySelector("pre");
+    if (!code) throw new Error("the note has no code block");
+    await expect(code.scrollWidth).toBeLessThanOrEqual(code.clientWidth);
+  },
+};
+
 export const OpensTheReaderAtThePassage: Story = {
   beforeEach({ msw }) {
     msw.use(...highlightsHandlers(PASSAGES));

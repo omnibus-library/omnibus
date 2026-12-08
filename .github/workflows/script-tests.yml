@@ -3,7 +3,9 @@
 # scratch-dir regression test, `just koreader`'s preflight checks, run-dir
 # lifecycle, and home linking and plugin-zip install, the Docker entrypoint's
 # bash suite, the dev server's process-tree stop, its React build swap, the
-# iOS simulator and pose scripts, and the migration-number check.
+# iOS simulator and pose scripts, the migration-number check, the docs
+# pages' stamping script along with the pages it stamps, and the specs site's
+# publish script and renderer.
 #
 # The TestFlight scripts only ever execute against Apple's live API — one
 # during a release dispatch, one on a daily schedule — so a regression is
@@ -56,6 +58,14 @@ on:
       - "scripts/ios-pose.sh"
       - "scripts/lib/ios-pose-helper.m"
       - "scripts/tests/ios-pose.test.sh"
+      - "scripts/site_docs.py"
+      - "scripts/tests/site-docs.test.py"
+      - "scripts/site_specs.py"
+      - "scripts/tests/site-specs.test.py"
+      - "scripts/tests/site-specs.test.mjs"
+      - "scripts/tests/fixtures/openspec/**"
+      - "openspec/**"
+      - "site/**"
       - ".github/workflows/script-tests.yml"
   pull_request:
     paths:
@@ -90,6 +100,14 @@ on:
       - "scripts/ios-pose.sh"
       - "scripts/lib/ios-pose-helper.m"
       - "scripts/tests/ios-pose.test.sh"
+      - "scripts/site_docs.py"
+      - "scripts/tests/site-docs.test.py"
+      - "scripts/site_specs.py"
+      - "scripts/tests/site-specs.test.py"
+      - "scripts/tests/site-specs.test.mjs"
+      - "scripts/tests/fixtures/openspec/**"
+      - "openspec/**"
+      - "site/**"
       - ".github/workflows/script-tests.yml"
 
 permissions:
@@ -233,3 +251,50 @@ jobs:
 
       - name: Run suite
         run: bash scripts/tests/check-migration-numbers.test.sh
+
+  # The docs pages on the marketing site: the stamping script's own suite, then
+  # the pages themselves — chrome current, every page in the nav, every
+  # relative link and #anchor resolving. Path-gated on site/** so a page edit
+  # is checked before pages.yml publishes it.
+  site-docs:
+    name: site_docs.py
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Run suite
+        run: python scripts/tests/site-docs.test.py
+
+      - name: Check docs pages
+        run: python scripts/site_docs.py check
+
+  # The /specs pages of the marketing site: the publish script's suite and the
+  # renderer's, then the name check the publish runs. Path-gated on
+  # openspec/** and site/** so a spec or renderer edit is checked before
+  # pages.yml publishes it.
+  site-specs:
+    name: site_specs.py
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      - name: Run Python suite
+        run: python scripts/tests/site-specs.test.py
+
+      - name: Run renderer suite
+        run: node --test scripts/tests/site-specs.test.mjs
+
+      - name: Check capability names
+        run: python scripts/site_specs.py check

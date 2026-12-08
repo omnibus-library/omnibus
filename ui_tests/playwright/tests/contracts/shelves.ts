@@ -56,6 +56,14 @@ export const shelves = {
   delete: (id?: number): ExpectMutationOptions =>
     call("DELETE", shelfUrl(id), 204),
 
+  /** Puts the shelf on the asking reader's Library row. */
+  favorite: (id?: number): ExpectMutationOptions =>
+    call("PUT", shelfUrl(id, String.raw`\/favorite`), 204),
+
+  /** Takes the shelf off the asking reader's Library row. */
+  unfavorite: (id?: number): ExpectMutationOptions =>
+    call("DELETE", shelfUrl(id, String.raw`\/favorite`), 204),
+
   addBooks: (id?: number, bookUuids?: string[]): ExpectMutationOptions =>
     call(
       "POST",

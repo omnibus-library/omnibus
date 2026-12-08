@@ -324,70 +324,25 @@ struct BarRoundStyle: ButtonStyle {
     }
 }
 
-/// Four level bars: what stands for listening on the page's controls.
-struct AudioBarsMark: View {
-    /// The bars' resting heights, as fractions of the mark's.
-    var levels: [CGFloat] = [0.45, 1, 0.6, 0.8]
-    var height: CGFloat = 16
-    /// Bumped to set the bars moving for a moment.
-    var pulse = 0
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
+/// Read along: the open book with a headphones badge punched into its corner.
+struct ReadAlongMark: View {
     var body: some View {
-        HStack(alignment: .bottom, spacing: 2) {
-            ForEach(Array(levels.enumerated()), id: \.offset) { index, level in
-                Capsule()
-                    .frame(width: 3, height: height)
-                    .keyframeAnimator(initialValue: level, trigger: pulse) { view, scale in
-                        view.scaleEffect(y: reduceMotion ? level : scale, anchor: .bottom)
-                    } keyframes: { _ in
-                        KeyframeTrack {
-                            // A jump, not a 1 ms ramp: restarted mid-flight, a
-                            // ramp's speed carries into the next keyframe.
-                            MoveKeyframe(level)
-                            LinearKeyframe(level, duration: 0.001 + Double(index) * 0.09)
-                            CubicKeyframe(0.2, duration: 0.2)
-                            CubicKeyframe(1, duration: 0.2)
-                            CubicKeyframe(0.2, duration: 0.2)
-                            CubicKeyframe(1, duration: 0.2)
-                            CubicKeyframe(0.2, duration: 0.2)
-                            CubicKeyframe(1, duration: 0.2)
-                            CubicKeyframe(level, duration: 0.2)
-                        }
-                    }
+        ZStack {
+            Image(systemName: "book")
+                .font(.system(size: 18, weight: .medium))
+            // The headphones come after the circle, or its erasing takes them too.
+            ZStack {
+                Circle()
+                    .frame(width: 16, height: 16)
+                    .blendMode(.destinationOut)
+                Image(systemName: "headphones")
+                    .font(.system(size: 11, weight: .semibold))
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
-        .frame(height: height, alignment: .bottom)
-    }
-}
-
-/// The immersive-read glyph: a page beside sound bars, drawn to match the
-/// design's mark — no SF Symbol says "read along".
-struct ImmersiveReadMark: View {
-    var size: CGFloat = 21
-
-    var body: some View {
-        // Laid out on the mark's 24pt grid, scaled to `size`.
-        let unit = size / 24
-        let stroke = 1.9 * unit
-
-        HStack(alignment: .center, spacing: 3.5 * unit) {
-            RoundedRectangle(cornerRadius: 2 * unit, style: .continuous)
-                .strokeBorder(lineWidth: stroke)
-                .frame(width: 8 * unit, height: 14 * unit)
-            HStack(alignment: .center, spacing: 1.1 * unit) {
-                bar(8, unit: unit, stroke: stroke)
-                bar(12, unit: unit, stroke: stroke)
-                bar(5, unit: unit, stroke: stroke)
-            }
-        }
-        .frame(width: size, height: size)
-    }
-
-    private func bar(_ height: CGFloat, unit: CGFloat, stroke: CGFloat) -> some View {
-        Capsule()
-            .frame(width: stroke, height: height * unit)
+        .frame(width: 28, height: 28)
+        // Erase within the mark only, so the button's ground shows through the gap.
+        .compositingGroup()
     }
 }
 

@@ -53,6 +53,13 @@ struct DebugScreenLinkTests {
         #expect(!Destination.notifications.hidesTabBar)
     }
 
+    @Test func publicURLOpensOverServerSettings() {
+        #expect(
+            route("omnibus://debug/screen/you/settings/public-url")
+                == ScreenRoute(tab: .you, path: [.settings, .publicServerURL])
+        )
+    }
+
     @Test func theRequestPageLeavesTheTabBarUp() {
         #expect(!Destination.bookRequest(uuid: "u-1").hidesTabBar)
     }

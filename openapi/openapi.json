@@ -1203,6 +1203,67 @@
         }
       }
     },
+    "/api/admin/review-shares": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List shared reviews",
+        "description": "Every review a reader has shared by link, newest link first: who wrote it, the book,\nwhen the link was made and the link itself. A review whose link would open nothing,\nbecause its book is gone, isn't listed. Needs an admin account.",
+        "operationId": "get_shared_reviews",
+        "responses": {
+          "200": {
+            "description": "The shared reviews, newest link first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SharedReviewListing"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't an admin."
+          }
+        }
+      }
+    },
+    "/api/admin/review-shares/{review_id}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Stop sharing a reader's review",
+        "description": "Ends one reader's link for good, whoever made it. Their review stays as it is, and\nthey can share it again, which makes a new link. Needs an admin account.",
+        "operationId": "delete_shared_review",
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "description": "The shared review's `review_id`, from `GET /api/admin/review-shares`.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The link no longer opens."
+          },
+          "403": {
+            "description": "You aren't an admin."
+          },
+          "404": {
+            "description": "No shared review has that id."
+          }
+        }
+      }
+    },
     "/api/admin/rewrite-all-epubs": {
       "post": {
         "tags": [
@@ -5585,7 +5646,7 @@
           "Journals"
         ],
         "summary": "Delete a journal entry",
-        "description": "Deletes one of your entries. An uploaded image it showed, and no other journal entry or\nreview still shows, is deleted.",
+        "description": "Deletes one of your entries. An uploaded image it showed, and no other journal entry,\nreview or highlight note still shows, is deleted.",
         "operationId": "delete_journal",
         "parameters": [
           {
@@ -5612,7 +5673,7 @@
           "Journals"
         ],
         "summary": "Edit a journal entry",
-        "description": "Replaces the body and progress of one of your entries. Send `status` to publish a draft\nor turn an entry back into one; leave it out to keep the status. An uploaded image the\nchange drops, and no journal entry or review still shows, is deleted.",
+        "description": "Replaces the body and progress of one of your entries. Send `status` to publish a draft\nor turn an entry back into one; leave it out to keep the status. An uploaded image the\nchange drops, and no journal entry, review or highlight note still shows, is deleted.",
         "operationId": "patch_journal",
         "parameters": [
           {
@@ -7225,7 +7286,7 @@
           "Reviews"
         ],
         "summary": "Delete your review of a book",
-        "description": "Removes your stars, text and private notes together. An uploaded image they showed,\nand no journal entry or review still shows, is deleted. Succeeds whether or not you had\nreviewed the book.",
+        "description": "Removes your stars, text and private notes together. An uploaded image they showed,\nand no journal entry, review or highlight note still shows, is deleted. Succeeds whether\nor not you had reviewed the book.",
         "operationId": "delete_review",
         "parameters": [
           {
@@ -7249,7 +7310,7 @@
           "Reviews"
         ],
         "summary": "Change your review of a book",
-        "description": "Creates the review on first write. Only the fields you send change: leave a field out\nto keep it. Send `stars`, `body_md` or `notes_md` as null to clear it. `spoiler` takes\ntrue or false; a null counts as leaving it out, so it keeps the flag rather than\nclearing it. Stars, text and notes are independent, so clearing the stars keeps your\ntext. The body is `null` when the change left the review with no stars, text or notes,\nwhich deletes it.\n\nText and notes can embed images uploaded with `POST /api/journals/images`. An uploaded\nimage the change drops, and no journal entry or review still shows, is deleted.",
+        "description": "Creates the review on first write. Only the fields you send change: leave a field out\nto keep it. Send `stars`, `body_md` or `notes_md` as null to clear it. `spoiler` takes\ntrue or false; a null counts as leaving it out, so it keeps the flag rather than\nclearing it. Stars, text and notes are independent, so clearing the stars keeps your\ntext. The body is `null` when the change left the review with no stars, text or notes,\nwhich deletes it.\n\nText and notes can embed images uploaded with `POST /api/journals/images`. An uploaded\nimage the change drops, and no journal entry, review or highlight note still shows, is\ndeleted.",
         "operationId": "patch_review",
         "parameters": [
           {
@@ -7295,6 +7356,100 @@
           },
           "404": {
             "description": "No book has that uuid."
+          }
+        }
+      }
+    },
+    "/api/reviews/{uuid}/share": {
+      "get": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Get your review's share link",
+        "description": "Whether this server hands out links to reviews, and the link to your review of the\nbook if you made one. A server hands links out once an admin has turned review links\non and set its public URL; `blocked_by` says which of the two is missing.",
+        "operationId": "get_review_share",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether links are available, and your review's link if it has one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewShare"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Share your review",
+        "description": "Makes a link anyone can open, without an account, to read your review's stars and\ntext, with your name and the book's title, authors and cover. Your private notes are\nnever shown. A review keeps one link, so sharing it again returns the same one. The\nlink stops working when you or an admin stop sharing it, when you delete the review or\nleave it holding only private notes, and while review links are off or the server has\nno public URL.",
+        "operationId": "post_review_share",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your review's link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewShare"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book has that uuid."
+          },
+          "409": {
+            "description": "Review links are off, the server has no public URL for links to use, or your review of the book has no stars or text to share."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Stop sharing your review",
+        "description": "Your review's link stops working for good; sharing again makes a new one. Succeeds\nwhether or not the review was shared.",
+        "operationId": "delete_review_share",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Your review has no link."
           }
         }
       }
@@ -7410,7 +7565,7 @@
             }
           },
           "400": {
-            "description": "A field of `meta` is too long, or `note` is longer than 4096 characters; the body says which."
+            "description": "`meta` has no valid ISBN in `isbn13`, a field of `meta` is too long, or `note` is longer than 4096 characters; the body says which."
           }
         }
       }
@@ -7494,7 +7649,7 @@
           "Physical books"
         ],
         "summary": "Search the providers by title",
-        "description": "Searches the metadata providers by free text, for when an ISBN resolves to\n`unresolved`. Pass the result the reader picks to `POST /api/scan/resolve-meta`. An\nempty list means the providers answered and none matched.",
+        "description": "Searches the metadata providers by free text, for when an ISBN resolves to\n`unresolved`. Pass the result the reader picks to `POST /api/scan/resolve-meta`. An\nempty list means the providers answered and none matched. Set `purpose` to `request`\nfor a book request or a wishlist pick: the answer then keeps books with no ISBN.",
         "operationId": "search_providers_by_title",
         "requestBody": {
           "content": {
@@ -8266,13 +8421,64 @@
         }
       }
     },
+    "/api/settings/review-links": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Check whether review links are on",
+        "description": "Whether readers may share a review by public link. Needs an admin account.",
+        "operationId": "get_review_links",
+        "responses": {
+          "200": {
+            "description": "Whether review links are on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewLinksStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't an admin."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Turn review links on or off",
+        "description": "Chooses whether readers may share a review by public link. Off is the default. Turning\nlinks off stops every link from opening at once and keeps each one, so turning them\nback on restores the links nobody stopped. Links also need the server's public URL,\nwhich `POST /api/settings/public-url` sets. Needs an admin account.",
+        "operationId": "post_review_links",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewLinksStatus"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The setting is saved."
+          },
+          "403": {
+            "description": "You aren't an admin."
+          }
+        }
+      }
+    },
     "/api/shelves": {
       "get": {
         "tags": [
           "Shelves"
         ],
         "summary": "List shelves",
-        "description": "Every shelf you can see: your own, every public shelf, and every shelf at all when you\nare an admin. Each comes with its book count and up to four member uuids for a cover\nmosaic.",
+        "description": "Every shelf you can see: your own, every public shelf, and every shelf at all when you\nare an admin. Each comes with its book count, up to four member uuids for a cover\nmosaic, and whether you have favorited it. Your own shelves come first, then everyone\nelse's. The list stops at 500 shelves, keeping your favorites over the rest.",
         "operationId": "list_shelves",
         "responses": {
           "200": {
@@ -8295,7 +8501,7 @@
           "Shelves"
         ],
         "summary": "Create a shelf",
-        "description": "Creates a shelf you own. A smart shelf needs `match_mode` and at least one rule, and\ntakes no `book_uuids`. A hand-picked shelf takes no rules, and can start with\n`book_uuids`. A `wishlist` shelf can't be created: every reader has one already.",
+        "description": "Creates a shelf you own. A smart shelf needs `match_mode` and at least one rule, and\ntakes no `book_uuids`. A hand-picked shelf takes no rules, and can start with\n`book_uuids`. The new shelf is one of your favorites unless `favorite` is false.",
         "operationId": "create_shelf",
         "requestBody": {
           "content": {
@@ -8445,7 +8651,7 @@
           "Shelves"
         ],
         "summary": "Get a shelf",
-        "description": "One shelf's details, with its rules when it is a smart shelf.",
+        "description": "One shelf's details, with its rules when it is a smart shelf, and whether you have\nfavorited it.",
         "operationId": "get_shelf",
         "parameters": [
           {
@@ -8480,7 +8686,7 @@
           "Shelves"
         ],
         "summary": "Delete a shelf",
-        "description": "Deletes the shelf, its rules and its list of books; the books stay in the library.\nOnly the shelf's owner or an admin can delete it, and the Wishlist shelf can't be\ndeleted.",
+        "description": "Deletes the shelf, its rules and its list of books; the books stay in the library.\nOnly the shelf's owner or an admin can delete it.",
         "operationId": "delete_shelf",
         "parameters": [
           {
@@ -8499,7 +8705,7 @@
             "description": "The shelf is deleted."
           },
           "403": {
-            "description": "The shelf is someone else's, or it is the Wishlist shelf."
+            "description": "The shelf is someone else's."
           },
           "404": {
             "description": "No shelf has that id, or it is another reader's private shelf."
@@ -8511,7 +8717,7 @@
           "Shelves"
         ],
         "summary": "Update a shelf",
-        "description": "Changes the fields you send and leaves the rest. `rules` replaces the whole rule set.\nOnly the shelf's owner or an admin can change it, and the Wishlist shelf can't be\nchanged at all.",
+        "description": "Changes the fields you send and leaves the rest. `rules` replaces the whole rule set.\nOnly the shelf's owner or an admin can change it.",
         "operationId": "update_shelf",
         "parameters": [
           {
@@ -8547,7 +8753,7 @@
             }
           },
           "403": {
-            "description": "The shelf is someone else's, or it is the Wishlist shelf."
+            "description": "The shelf is someone else's."
           },
           "404": {
             "description": "No shelf has that id, or it is another reader's private shelf."
@@ -8567,7 +8773,7 @@
           "Shelves"
         ],
         "summary": "Add books to a shelf",
-        "description": "Appends books to a hand-picked shelf. A book already on it stays where it is. Every\nuuid must match a book, or nothing is added. Only the shelf's owner or an admin can\nadd books, and the Wishlist shelf can't be edited this way.",
+        "description": "Appends books to a hand-picked shelf. A book already on it stays where it is. Every\nuuid must match a book, or nothing is added. Only the shelf's owner or an admin can\nadd books.",
         "operationId": "add_shelf_books",
         "parameters": [
           {
@@ -8596,7 +8802,7 @@
             "description": "The books are on the shelf."
           },
           "403": {
-            "description": "The shelf is someone else's, or it is the Wishlist shelf."
+            "description": "The shelf is someone else's."
           },
           "404": {
             "description": "No shelf has that id, it is another reader's private shelf, or a uuid matches no book."
@@ -8613,7 +8819,7 @@
           "Shelves"
         ],
         "summary": "Remove a book from a shelf",
-        "description": "Takes the book off a hand-picked shelf. Removing a book that isn't on the shelf, or an\nunknown uuid, still succeeds. Only the shelf's owner or an admin can remove books, and\nthe Wishlist shelf can't be edited this way.",
+        "description": "Takes the book off a hand-picked shelf. Removing a book that isn't on the shelf, or an\nunknown uuid, still succeeds. Only the shelf's owner or an admin can remove books.",
         "operationId": "remove_shelf_book",
         "parameters": [
           {
@@ -8641,7 +8847,65 @@
             "description": "The book is off the shelf."
           },
           "403": {
-            "description": "The shelf is someone else's, or it is the Wishlist shelf."
+            "description": "The shelf is someone else's."
+          },
+          "404": {
+            "description": "No shelf has that id, or it is another reader's private shelf."
+          }
+        }
+      }
+    },
+    "/api/shelves/{id}/favorite": {
+      "put": {
+        "tags": [
+          "Shelves"
+        ],
+        "summary": "Favorite a shelf",
+        "description": "Puts a shelf you can see on your Library row. Your favorites are yours alone: the\nshelf's owner never learns who favorited it. Favoriting a shelf twice changes nothing.",
+        "operationId": "favorite_shelf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The shelf's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The shelf is a favorite."
+          },
+          "404": {
+            "description": "No shelf has that id, or it is another reader's private shelf."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Shelves"
+        ],
+        "summary": "Unfavorite a shelf",
+        "description": "Takes a shelf off your Library row; it stays on the All shelves page. Unfavoriting a\nshelf that isn't a favorite changes nothing.",
+        "operationId": "unfavorite_shelf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The shelf's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The shelf is not a favorite."
           },
           "404": {
             "description": "No shelf has that id, or it is another reader's private shelf."
@@ -9781,7 +10045,7 @@
       },
       "AddPhysicalOnlyRequest": {
         "type": "object",
-        "description": "A book the library doesn't have, to add as a physical copy only. The server creates a\nbook with no files and checks in its first copy.",
+        "description": "A book the library doesn't have, to add as a physical copy only. The server creates a\nbook with no files and checks in its first copy. `meta.isbn13` must be a valid ISBN,\nsince a copy is filed by its ISBN; a record with none, or with an identifier that\nisn't an ISBN, is refused.",
         "required": [
           "meta"
         ],
@@ -12763,7 +13027,7 @@
       },
       "CreateShelfRequest": {
         "type": "object",
-        "description": "A new shelf. A `smart` shelf needs `match_mode` and at least one rule, and takes no\n`book_uuids`. A `manual` shelf takes no `match_mode` or rules, and may start with\n`book_uuids`. A `wishlist` shelf can't be created. `name` is 1 to 120 characters and\n`description` at most 2048.",
+        "description": "A new shelf. A `smart` shelf needs `match_mode` and at least one rule, and takes no\n`book_uuids`. A `manual` shelf takes no `match_mode` or rules, and may start with\n`book_uuids`. `name` is 1 to 120 characters and `description` at most 2048.",
         "required": [
           "kind",
           "name"
@@ -12780,6 +13044,11 @@
               "string",
               "null"
             ]
+          },
+          "favorite": {
+            "type": "boolean",
+            "description": "Whether to favorite the new shelf for you, putting it on your Library row. True\nwhen left out.",
+            "default": true
           },
           "kind": {
             "$ref": "#/components/schemas/ShelfKind"
@@ -13726,9 +13995,8 @@
       },
       "ExternalBookMeta": {
         "type": "object",
-        "description": "Book metadata from an external provider. Only `isbn13`, `title` and `source` are\nalways set, and providers differ on the rest. `cover_url` points at the provider's\nimage, which the server downloads only when it creates a book from this metadata, for a\nwishlist entry, a physical copy or a request.",
+        "description": "Book metadata from an external provider. Only `title` and `source` are always set,\nand providers differ on the rest. `cover_url` points at the provider's\nimage, which the server downloads only when it creates a book from this metadata, for a\nwishlist entry, a physical copy or a request.",
         "required": [
-          "isbn13",
           "title",
           "authors",
           "source"
@@ -13768,8 +14036,11 @@
             "description": "The edition's physical format as the provider names it, such as `Paperback`."
           },
           "isbn13": {
-            "type": "string",
-            "description": "The ISBN-13 that matched, as 13 digits with no hyphens."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ISBN-13 that matched, as 13 digits with no hyphens. Absent for a whole work or\na book that has none. A check-in search never returns a record without one."
           },
           "pages": {
             "type": [
@@ -14139,7 +14410,14 @@
               "string",
               "null"
             ],
-            "description": "The note on the highlight. Null when it has none."
+            "description": "The note on the highlight, as Markdown. Null when it has none."
+          },
+          "note_html": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`note` rendered to HTML, with unsafe markup removed. Null when the highlight has no note."
           },
           "percent_through_book": {
             "type": [
@@ -17129,6 +17407,18 @@
           }
         }
       },
+      "ReviewLinksStatus": {
+        "type": "object",
+        "description": "Whether readers may share a review by public link. `GET /api/settings/review-links`\nreturns it and `POST /api/settings/review-links` takes it.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "ReviewPatch": {
         "type": "object",
         "description": "The changes `PATCH /api/reviews/{uuid}` makes to your review of a book. A field left\nout stays as it is; `stars`, `body_md` or `notes_md` sent as null is cleared. Blank\ntext counts as null. A review left with no stars, text or notes is deleted.",
@@ -17160,6 +17450,45 @@
             "description": "The star rating, from 0.5 to 5 in half-star steps. Null clears the stars and keeps\nany text and notes."
           }
         }
+      },
+      "ReviewShare": {
+        "type": "object",
+        "description": "Your review's public link: whether this server hands links out, and yours if you made one.",
+        "required": [
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "Whether this server hands out links: an admin has turned review links on and set\nthe server's public URL. While false, no link opens, including one made earlier."
+          },
+          "blocked_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReviewShareBlock",
+                "description": "Why links are unavailable: `disabled` when an admin has them off, `no_public_url`\nwhen they are on but the server has no public URL. Null while `available` is true."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The link anyone can open to read your review's stars and text, never your private\nnotes. Null when you haven't shared the review, or while `available` is false."
+          }
+        }
+      },
+      "ReviewShareBlock": {
+        "type": "string",
+        "description": "Why a server isn't handing out review links.",
+        "enum": [
+          "disabled",
+          "no_public_url"
+        ]
       },
       "ReviewSummary": {
         "type": "object",
@@ -17442,6 +17771,14 @@
         ],
         "description": "What an ISBN, or a picked title-search result, matched, and so what a client can\noffer next. `kind` says which case it is. A `close_match` is never acted on by\nitself. The reader confirms it before anything is written."
       },
+      "ScanSearchPurpose": {
+        "type": "string",
+        "description": "What a title search is for, which sets the rows it returns. `check_in` returns only\nrows with an `isbn13`, each resolved to one printing of the book, and leaves out a book\nwhose providers name no printing. `request` asks each provider once and returns its rows\nas they are, so a row has no `isbn13` when the provider names a whole work or the book\nhas none.",
+        "enum": [
+          "check_in",
+          "request"
+        ]
+      },
       "ScanSearchRequest": {
         "type": "object",
         "description": "Free text to search the metadata providers for, up to 200 characters. It is the\nfallback when an ISBN lookup comes back `unresolved`.",
@@ -17449,6 +17786,10 @@
           "query"
         ],
         "properties": {
+          "purpose": {
+            "$ref": "#/components/schemas/ScanSearchPurpose",
+            "description": "What the search is for. Left out, it is a `check_in` search."
+          },
           "query": {
             "type": "string"
           }
@@ -18082,6 +18423,59 @@
           }
         }
       },
+      "SharedReviewListing": {
+        "type": "object",
+        "description": "One review a reader has shared by link, as an admin lists them.",
+        "required": [
+          "review_id",
+          "user_id",
+          "username",
+          "book_uuid",
+          "shared_at",
+          "shared_at_iso"
+        ],
+        "properties": {
+          "book_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The book's title, with any metadata edits applied. Null when the book has none."
+          },
+          "book_uuid": {
+            "type": "string"
+          },
+          "review_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Names the link to `DELETE /api/admin/review-shares/{review_id}`."
+          },
+          "shared_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the reader made the link, in Unix seconds."
+          },
+          "shared_at_iso": {
+            "type": "string",
+            "description": "The same moment as `shared_at`, as an ISO 8601 string in UTC."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The link itself. Null while review links are off or the server has no public URL,\nwhen it wouldn't open."
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string",
+            "description": "The reviewer's display name, or their username when they have none."
+          }
+        }
+      },
       "Shelf": {
         "type": "object",
         "description": "A shelf in full, with its description, conditions and match mode.",
@@ -18111,6 +18505,10 @@
               "string",
               "null"
             ]
+          },
+          "favorite": {
+            "type": "boolean",
+            "description": "Whether you have favorited this shelf. Favorites choose the shelves the Library\nrow lists, and are yours alone: no one else sees them."
           },
           "id": {
             "type": "integer",
@@ -18165,8 +18563,7 @@
         "description": "The kind of a shelf, fixed when it is created.",
         "enum": [
           "smart",
-          "manual",
-          "wishlist"
+          "manual"
         ]
       },
       "ShelfPage": {
@@ -18233,6 +18630,10 @@
               "type": "string"
             },
             "description": "The uuids of up to four of the shelf's books that have covers, in the shelf's\norder."
+          },
+          "favorite": {
+            "type": "boolean",
+            "description": "Whether you have favorited this shelf. Favorites choose the shelves the Library\nrow lists, and are yours alone: no one else sees them."
           },
           "id": {
             "type": "integer",

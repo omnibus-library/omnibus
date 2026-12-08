@@ -33,7 +33,6 @@ const SORTS = [
 const EMPTY = {
   manual: "No books on this shelf yet.",
   smart: "No books match this shelf’s rules yet.",
-  wishlist: "Nothing on this wishlist yet.",
 } as const;
 
 type BooksProps = {

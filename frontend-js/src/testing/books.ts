@@ -66,6 +66,7 @@ export function aShelf(overrides: Partial<Shelf> = {}): Shelf {
     owner: { id: userId(1), name: "ada", hasAvatar: false },
     bookCount: 12,
     covers: [],
+    favorite: true,
     ...overrides,
   };
 }

@@ -114,7 +114,8 @@ export function annotationHandlers(
     http.patch("/api/highlights/:id/note", async ({ params, request }) => {
       const body = UpdateHighlightNote.parse(await request.json());
       record("PATCH", `/api/highlights/${params.id}/note`, body);
-      change(Number(params.id), { note: body.note ?? null });
+      // The fake renders nothing, so the old note's html must go with the old note.
+      change(Number(params.id), { note: body.note ?? null, note_html: null });
       return new HttpResponse(null, { status: 204 });
     }),
     http.delete("/api/highlights/:id", ({ params }) => {

@@ -330,6 +330,9 @@ enum Cache {
     /// When something did, the replica is newer than this answer and is shown
     /// at once — and since that write's own refresh may never come, the
     /// server is asked once more if the write has already left the queue. A
+    /// key moved only by another read storing this same answer, with nothing
+    /// queued for it, counts as stored: asking again would buy nothing. A local
+    /// write that leaves the same bytes doesn't, since it may not be queued yet. A
     /// retry that fails after the replica went out ends quietly when offline,
     /// as `live` does. A store that never opened (online-only) has nothing to
     /// protect, and the answer goes out as it would without the guard; so does
@@ -360,13 +363,26 @@ enum Cache {
             let freshData = try? encoder.encode(fresh)
             let storedData = storing.map { try? encoder.encode($0(fresh)) } ?? freshData
             var outcome = GuardedPut.stored
+            // The replica as a refused put found it, and whether a write for it
+            // is still queued — read together, so they describe one state.
+            var replica: Data?
+            var stillQueued = queued
             if !queued, let storedData {
                 outcome = await store.cachePut(key, storedData, ifGeneration: generation)
+                if outcome == .moved {
+                    let held = await store.heldReplica(key)
+                    replica = held.data
+                    stillQueued = OutboxScope.isBlocked(key, by: held.pendingKinds)
+                    if held.isAnswer, !stillQueued, let replica, sameJSON(replica, storedData) {
+                        outcome = .stored
+                    }
+                }
                 if outcome == .stored { await adopted?(fresh) }
             }
             if queued || outcome == .moved {
                 guard !Task.isCancelled else { break }
-                if let current = await store.cacheGet(key), current != shown,
+                if queued { replica = await store.cacheGet(key) }
+                if let current = replica, current != shown,
                    let value = try? decoder.decode(T.self, from: current)
                 {
                     continuation.yield(CacheRead(value: value, isFresh: false))
@@ -374,9 +390,7 @@ enum Cache {
                 }
                 // Ask again only once the write that moved it has landed: a
                 // queued one is still ahead of the server.
-                let pending = await store.pendingKinds()
-                let landed = !queued && !OutboxScope.isBlocked(key, by: pending)
-                if attempt == 0, landed { continue }
+                if attempt == 0, !stillQueued { continue }
                 if shown != nil { break }
                 // Nothing held at all: this answer is still the best there is.
             }
@@ -387,6 +401,16 @@ enum Cache {
             break
         }
         continuation.finish()
+    }
+
+    /// Whether two stored answers hold the same JSON. Bytes alone can't say:
+    /// `JSONEncoder` orders an object's keys differently from one encode to the next.
+    private static func sameJSON(_ lhs: Data, _ rhs: Data) -> Bool {
+        if lhs == rhs { return true }
+        guard let left = try? JSONSerialization.jsonObject(with: lhs, options: .fragmentsAllowed),
+              let right = try? JSONSerialization.jsonObject(with: rhs, options: .fragmentsAllowed)
+        else { return false }
+        return (left as? NSObject)?.isEqual(right) ?? false
     }
 
     /// Whether the server's answer can be trusted to replace the replica.

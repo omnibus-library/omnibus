@@ -12,6 +12,7 @@ use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
 use crate::anchor::{position_key, AnchorIndex, AnnotationOrder};
 use crate::helpers::CLIENT_CREATED_AT_SQL;
+use crate::journals::markdown;
 use crate::resolve_canonical_book_uuid;
 
 mod backfill;
@@ -614,12 +615,14 @@ async fn delete_with_tombstones(
 fn row_to_highlight(row: &sqlx::sqlite::SqliteRow) -> Result<Highlight, HighlightError> {
     let color_str: String = row.try_get("color")?;
     let color = HighlightColor::parse(&color_str).unwrap_or(HighlightColor::Amber);
+    let note: Option<String> = row.try_get("note")?;
     Ok(Highlight {
         id: row.try_get("id")?,
         book_uuid: row.try_get::<String, _>("book_uuid")?,
         epub_cfi_range: row.try_get("epub_cfi_range")?,
         color,
-        note: row.try_get("note")?,
+        note_html: note.as_deref().map(markdown::render),
+        note,
         text: row.try_get("text")?,
         client_id: row.try_get("client_id")?,
         created_at: row.try_get("created_at")?,

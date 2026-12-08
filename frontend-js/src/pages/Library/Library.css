@@ -893,6 +893,12 @@
   border-radius: 3px;
   color: var(--ink-3);
 }
+.lmq-shent-failed .lmq-shent-name {
+  color: var(--ink-2);
+}
+.lmq-shent-failed .lmq-shent-meta {
+  color: var(--accent);
+}
 .lmq-shent:hover .lmq-shent-name {
   color: var(--ink-0);
 }
@@ -1591,7 +1597,10 @@
     transition: none;
   }
 }
-.lmq > *:has(.fb-pop) {
+/* An open filter popover, or Save as shelf's modal, rises over the grid that
+   follows its section, which the section's own z-index would otherwise keep
+   on top. */
+.lmq > *:has(.fb-pop, .shelf-modal-overlay) {
   z-index: 41;
 }
 @keyframes lib-sweep-in {

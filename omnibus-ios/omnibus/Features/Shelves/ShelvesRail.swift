@@ -1,5 +1,5 @@
 //  ShelvesRail.swift
-//  Shelves on the landing screen.
+//  Shelves on the landing screen: the ones the reader favorited.
 //
 //  Behind a browse pill, shelves were effectively invisible — you had to know
 //  they existed to find them. As a rail under Continue they read as a real part

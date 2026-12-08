@@ -1,13 +1,13 @@
 //  ShelfEmptyCopyTests.swift
 //  What an empty shelf says about itself, per kind.
 //
-//  The three kinds fill by three different mechanisms — by hand, by a rule, by
-//  checking a copy in — and only the first has an action to offer here. The
-//  page used to give every one of them the smart shelf's line, so a wishlist
-//  with nothing on it reported that no books matched conditions it does not
-//  have. `nil` is the fourth case and the one that regressed in the field:
-//  offline, before the detail read lands, the kind is unknown, and the page
-//  must describe the shelf without inventing machinery for it.
+//  The two kinds fill by two different mechanisms — by hand, by a rule — and
+//  only the first has an action to offer here. The page used to give every
+//  kind the smart shelf's line, so a hand-filled shelf with nothing on it
+//  reported that no books matched conditions it does not have. `nil` is the
+//  third case and the one that regressed in the field: offline, before the
+//  detail read lands, the kind is unknown, and the page must describe the
+//  shelf without inventing machinery for it.
 
 import Testing
 
@@ -29,20 +29,11 @@ struct ShelfEmptyCopyTests {
         #expect(copy.message.contains("rules"))
     }
 
-    @Test("tells the wishlist to check a copy in, not that nothing matched conditions")
-    func wishlistSpeaksOfCheckingIn() {
-        let copy = ShelfEmptyCopy.forKind(.wishlist)
-        #expect(copy.actionTitle == nil)
-        #expect(copy.message.contains("Check in"))
-        #expect(!copy.message.contains("rules"))
-    }
-
     @Test("claims no mechanism when the kind is still unknown")
     func unknownKindStaysNeutral() {
         let copy = ShelfEmptyCopy.forKind(nil)
         #expect(copy.actionTitle == nil)
         #expect(!copy.message.contains("rules"))
-        #expect(!copy.message.contains("Check in"))
     }
 
     @Test("agrees with itself on number when the members haven't reached the device")
@@ -59,7 +50,7 @@ struct ShelfEmptyCopyTests {
 
     @Test("every kind says something, and never repeats the smart shelf's line")
     func noKindBorrowsAnother() {
-        let kinds: [ShelfKind?] = [.manual, .smart, .wishlist, nil]
+        let kinds: [ShelfKind?] = [.manual, .smart, nil]
         let messages = kinds.map { ShelfEmptyCopy.forKind($0).message }
         #expect(messages.allSatisfy { !$0.isEmpty })
         #expect(Set(messages).count == messages.count)
@@ -75,11 +66,6 @@ struct ShelfMetaLineTests {
             id: 1, ownerUserId: 1, ownerUsername: "reader", kind: kind,
             name: "A shelf", visibility: visibility, accent: nil, bookCount: count
         )
-    }
-
-    @Test("names the wishlist as a wishlist rather than as a manual shelf")
-    func wishlistNamesItself() {
-        #expect(ShelfDetailView.metaLine(shelf(kind: .wishlist)) == "0 books · Wishlist")
     }
 
     @Test("names a manual shelf")

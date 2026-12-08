@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+(function () {
+  // shortcut: off /specs the root is guessed from the /omnibus/ project prefix; revisit if the site moves
+  var m = /^(\/(?:[^/]+\/)?)specs(\/|$)/.exec(location.pathname);
+  var root = m ? m[1] : location.pathname.indexOf('/omnibus/') === 0 ? '/omnibus/' : '/';
+  if (m) document.documentElement.setAttribute('data-specs', '');
+  document.head.appendChild(Object.assign(document.createElement('base'), { href: root }));
+})();
+</script>
+<!-- docs:head -->
+<!-- /docs:head -->
+<link rel="stylesheet" href="specs/specs.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<!-- /docs:header -->
+<div class="docs"><nav class="side" id="side" aria-label="Specs"></nav><main class="doc" id="content"><article class="prose"><h1>Nothing here</h1><p>There is no page at this address. <a href="index.html">Go to the Omnibus home page</a>.</p><noscript><p>Looking for a spec? <a href="https://github.com/omnibus-library/omnibus/tree/main/openspec">Read them on GitHub</a>.</p></noscript></article></main></div>
+<script type="module">
+const article = document.querySelector("article.prose");
+// A bare #content would resolve against the <base> and leave the page.
+document.querySelector(".skip").href = location.pathname + location.search + "#content";
+if (document.documentElement.hasAttribute("data-specs")) {
+  article.setAttribute("aria-busy", "true");
+  document.title = "Specs · Omnibus specs";
+  article.innerHTML = "<h1>Specs</h1><p>Loading…</p>";
+  // WebKit resolves a dynamic import against the page URL, not the injected <base>.
+  import(new URL("specs/specs.js", document.baseURI).href).then((m) => m.main()).catch(() => {
+    article.removeAttribute("aria-busy");
+    article.innerHTML = '<h1>Specs</h1><p>Could not load the specs. <a href="https://github.com/omnibus-library/omnibus/tree/main/openspec">Read them on GitHub</a>.</p>';
+  });
+} else {
+  for (const selector of [".menu-btn", ".brand-docs", "#side"]) document.querySelector(selector)?.remove();
+  document.querySelector(".docs").style.display = "block";
+}
+</script>
+</body>
+</html>

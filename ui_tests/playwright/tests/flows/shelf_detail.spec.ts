@@ -1,6 +1,4 @@
-import { scan } from "../contracts/scan";
 import { shelves } from "../contracts/shelves";
-import { type BookRef, buildExternalBook, notInLibrary } from "../data/scan";
 import { smartShelfBy } from "../data/shelves";
 import { FIXTURE_BOOKS } from "../fixtures/epubs";
 import { expect, test } from "../fixtures/pageFixtures";
@@ -31,6 +29,8 @@ test.describe("shelf page", () => {
       await expect(shelfPage.addBooksButton).toBeEnabled();
       await expect(shelfPage.editButton).toBeEnabled();
       await expect(shelfPage.moreButton).toBeEnabled();
+      // A shelf made through the API is a favorite unless it says otherwise.
+      await expect(shelfPage.favoriteButton).toHaveText("Favorited");
       await expect(shelfPage.lockNote).toHaveCount(0);
       await expect(shelfPage.bookGrid).toContainText("Alpha");
       await expect(shelfPage.backLink).toHaveAttribute("href", "/shelves");
@@ -56,53 +56,6 @@ test.describe("shelf page", () => {
 
     await test.step("check the book page shows", async () => {
       await bookDetailPage.assertDisplayedFor(alpha);
-    });
-  });
-
-  test("update the count after a check-in adds to this shelf", async ({
-    readerShelfPage,
-    readerWishlist,
-    createdBookUuids,
-    readerExpectMutation,
-  }) => {
-    // The reader's own wishlist: no other spec writes it while this one runs.
-    const overlay = readerShelfPage.checkInOverlay;
-    const book = buildExternalBook();
-    let before = 0;
-
-    await test.step("open the wishlist shelf", async () => {
-      await readerShelfPage.goto(readerWishlist.id);
-      await expect(readerShelfPage.count).toHaveText(/^\d+$/);
-      before = Number(await readerShelfPage.count.innerText());
-    });
-
-    await test.step("look up a book only the providers know", async () => {
-      await overlay.stubIsbnLookup(notInLibrary(book));
-      await readerShelfPage.topNav.openCheckIn();
-      await readerExpectMutation(scan.resolve(book.isbn13), () =>
-        overlay.lookUpIsbn(book.isbn13),
-      );
-      await expect(overlay.chooseScreen).toBeVisible();
-    });
-
-    await test.step("add it to the wishlist", async () => {
-      const { response } = await readerExpectMutation(
-        scan.wishlist("manual"),
-        () => overlay.addToWishlist(),
-      );
-      const added: BookRef = await response.json();
-      createdBookUuids.add(added.book_uuid);
-      await expect(overlay.successScreen).toContainText("On your wishlist");
-    });
-
-    await test.step("close the overlay", async () => {
-      await overlay.close();
-      await overlay.assertDismissed();
-    });
-
-    await test.step("check the shelf counts and lists the new book", async () => {
-      await expect(readerShelfPage.bookGrid).toContainText(book.title);
-      await expect(readerShelfPage.count).toHaveText(String(before + 1));
     });
   });
 
@@ -431,6 +384,74 @@ test.describe("shelf page", () => {
     });
   });
 
+  test.describe("favorites", () => {
+    test("favorite a shelf from its page and find it on the library row", async ({
+      shelfPage,
+      libraryPage,
+      ownShelf,
+      expectMutation,
+    }) => {
+      const shelf = await ownShelf("E2E Detail Favorite", { favorite: false });
+
+      await test.step("open the shelf", async () => {
+        await shelfPage.goto(shelf.id);
+        await expect(shelfPage.favoriteButton).toHaveText("Favorite");
+        await expect(shelfPage.favoriteButton).toHaveAttribute(
+          "data-favorite",
+          "false",
+        );
+      });
+
+      await test.step("favorite it", async () => {
+        await expectMutation(shelves.favorite(shelf.id), () =>
+          shelfPage.toggleFavorite(),
+        );
+      });
+
+      await test.step("check it reads Favorited, after a reload too", async () => {
+        await expect(shelfPage.favoriteButton).toHaveText("Favorited");
+        await shelfPage.reload();
+        await expect(shelfPage.favoriteButton).toHaveText("Favorited");
+        await expect(shelfPage.favoriteButton).toHaveAttribute(
+          "data-favorite",
+          "true",
+        );
+      });
+
+      await test.step("check the library row carries it", async () => {
+        await shelfPage.topNav.openLibrary();
+        await libraryPage.assertDisplayed();
+        await expect(libraryPage.galleryShelfTile(shelf.id)).toBeVisible();
+      });
+    });
+
+    test("keep the favorite and say so when unfavoriting fails", async ({
+      shelfPage,
+      ownShelf,
+      expectMutation,
+    }) => {
+      const shelf = await ownShelf("E2E Detail Unfavorite Fail");
+
+      await test.step("open the shelf while unfavoriting fails", async () => {
+        await shelfPage.goto(shelf.id);
+        await shelfPage.forceServerError(shelves.unfavorite());
+      });
+
+      await test.step("unfavorite it", async () => {
+        await expectMutation(failing(shelves.unfavorite(shelf.id)), () =>
+          shelfPage.toggleFavorite(),
+        );
+      });
+
+      await test.step("check it is still a favorite and the page says why", async () => {
+        await expect(shelfPage.favoriteFailure).toContainText(
+          `Couldn’t unfavorite ${shelf.name}`,
+        );
+        await expect(shelfPage.favoriteButton).toHaveText("Favorited");
+      });
+    });
+  });
+
   test.describe("smart shelves", () => {
     // "Ada Lovelace" matches the Alpha fixtures, which are read and never written.
     const ada = smartShelfBy("Ada Lovelace");
@@ -473,36 +494,8 @@ test.describe("shelf page", () => {
     });
   });
 
-  // The admin may change every shelf but a Wishlist; the other locks are a reader's view.
+  // The admin may change every shelf; the lock is a reader's view.
   test.describe("access", () => {
-    test("grey out every change on a Wishlist and say why", async ({
-      shelfPage,
-      adminWishlist,
-    }) => {
-      await test.step("open the admin's own Wishlist", async () => {
-        await shelfPage.goto(adminWishlist.id);
-      });
-
-      await test.step("check every change is greyed with a reason", async () => {
-        await expect(shelfPage.editButton).toBeDisabled();
-        await expect(shelfPage.moreButton).toBeDisabled();
-        await expect(shelfPage.addBooksButton).toHaveCount(0);
-        await expect(shelfPage.lockNote).toContainText(
-          "Your wishlist can’t be edited here.",
-        );
-        await expect(shelfPage.editButton).toHaveAttribute(
-          "aria-describedby",
-          "shd-lock-reason",
-        );
-      });
-
-      // A greyed control is inert, not merely styled.
-      await test.step("press Edit shelf anyway", async () => {
-        await shelfPage.openEditShelfAnyway();
-        await expect(shelfPage.editShelfModal.root).toHaveCount(0);
-      });
-    });
-
     test("grey out another reader's shelf and name its owner", async ({
       readerShelfPage,
       ownShelf,
@@ -520,6 +513,12 @@ test.describe("shelf page", () => {
         await expect(readerShelfPage.addBooksButton).toBeDisabled();
         await expect(readerShelfPage.editButton).toBeDisabled();
         await expect(readerShelfPage.moreButton).toBeDisabled();
+        await expect(readerShelfPage.editButton).toHaveAttribute(
+          "aria-describedby",
+          "shd-lock-reason",
+        );
+        // A favorite is the reader's own, so the lock leaves it alone.
+        await expect(readerShelfPage.favoriteButton).toBeEnabled();
       });
 
       await test.step("check the note names the owner", async () => {
@@ -533,6 +532,44 @@ test.describe("shelf page", () => {
       await test.step("press Add books anyway", async () => {
         await readerShelfPage.openAddBooksAnyway();
         await expect(readerShelfPage.addBooksModal.root).toHaveCount(0);
+      });
+
+      // A greyed control is inert, not merely styled.
+      await test.step("press Edit shelf anyway", async () => {
+        await readerShelfPage.openEditShelfAnyway();
+        await expect(readerShelfPage.editShelfModal.root).toHaveCount(0);
+      });
+    });
+
+    test("favorite another reader's locked shelf and find it on the library row", async ({
+      readerShelfPage,
+      readerLibraryPage,
+      ownShelf,
+      readerExpectMutation,
+    }) => {
+      const shelf = await ownShelf("E2E Detail Locked Favorite", {
+        visibility: "public",
+      });
+
+      await test.step("open the admin's public shelf as a reader", async () => {
+        await readerShelfPage.goto(shelf.id);
+        await expect(readerShelfPage.editButton).toBeDisabled();
+        // The admin's favorite is theirs, not the reader's.
+        await expect(readerShelfPage.favoriteButton).toHaveText("Favorite");
+      });
+
+      await test.step("favorite it", async () => {
+        await readerExpectMutation(shelves.favorite(shelf.id), () =>
+          readerShelfPage.toggleFavorite(),
+        );
+      });
+
+      await test.step("check the reader's library row carries it", async () => {
+        await expect(readerShelfPage.favoriteButton).toHaveText("Favorited");
+        await readerLibraryPage.goto();
+        await expect(
+          readerLibraryPage.galleryShelfTile(shelf.id),
+        ).toBeVisible();
       });
     });
 

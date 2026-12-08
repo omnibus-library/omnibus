@@ -6,6 +6,7 @@ import { LockGlyph } from "../../components/Glyphs/Glyphs";
 import { Loading } from "../../components/Loading/Loading";
 import { PageError } from "../../components/PageState/PageState";
 import { PageTitle } from "../../components/PageTitle/PageTitle";
+import { FavoriteBadge } from "../../components/ShelfFavorite/ShelfFavorite";
 import { CreateShelfModal } from "../../components/ShelfForm/CreateShelfModal";
 import {
   accentStyle,
@@ -28,6 +29,7 @@ import {
 } from "./shelvesIndex";
 import "../../components/Chip/Chip.css";
 import "../../components/DiscPage/DiscPage.css";
+import { ToastProvider } from "../../components/Toast/Toast";
 import "./Shelves.css";
 
 const SORTS = [
@@ -35,8 +37,7 @@ const SORTS = [
   ["book_count", "Most books", "shelves-sort-count"],
 ] as const satisfies readonly [ShelvesSort, string, string][];
 
-/** `/shelves`: every shelf the reader can see, grouped by owner with their own first. */
-export function Shelves() {
+function ShelvesPage() {
   const viewer = useCurrentUser();
   const shelves = useQuery(shelvesQuery);
   const client = useQueryClient();
@@ -250,6 +251,11 @@ export function Shelves() {
                           ownerLabel={owner.isViewer ? "You" : shelf.owner.name}
                         />
                       </Link>
+                      {/* Beside the link, not in it: a control can't nest inside one. */}
+                      <FavoriteBadge
+                        shelf={shelf}
+                        describedBy={`shelf-card-name-${shelf.id}`}
+                      />
                     </div>
                   ))}
                 </div>
@@ -269,5 +275,14 @@ export function Shelves() {
         />
       )}
     </>
+  );
+}
+
+/** `/shelves`: every shelf the reader can see, grouped by owner with their own first. Under a toast, which a refused favorite speaks through. */
+export function Shelves() {
+  return (
+    <ToastProvider>
+      <ShelvesPage />
+    </ToastProvider>
   );
 }

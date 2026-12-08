@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Physical books · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Physical books · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Check in the print books you own by ISBN, typed or scanned, and see them beside the ebook and audiobook. How a lookup works, and how to note or remove a copy.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html" aria-current="page">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Your library</p>
+<!-- /docs:crumbs -->
+<h1>Physical books</h1>
+<p class="lede">Omnibus can keep track of the print books on your shelves as well as the files on your disk. Check in a copy by its ISBN and it sits beside any ebook or audiobook of the same book, so you can see everything you own of it in one place.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone</li><li>Android</li></ul>
+
+<h2 id="what-a-copy-is">What a physical copy is</h2>
+<p>A physical copy is a record that someone in the household owns a printed copy of a book: who checked it in and when, the ISBN it was found under, and an optional note, such as the edition or which shelf it lives on. It has no file, so it can't be read in Omnibus.</p>
+<ul>
+  <li><strong>It belongs to a book.</strong> A copy of a book you already have as an EPUB is filed on that book, beside its files. A book you own only on paper becomes a book with no files and one copy.</li>
+  <li><strong>Everyone can see it.</strong> Copies are library-wide. The book page says whose collection each copy is in, and the library's table view shows <strong>PHYS</strong> in the Formats column.</li>
+  <li><strong>Anyone can check one in.</strong> No special permission is needed.</li>
+</ul>
+
+<h2 id="checking-in">Checking in a copy</h2>
+<ol class="steps">
+  <li><p>Click <strong>Add</strong> in the top bar and choose <strong>Add a copy you own</strong>. A dialog opens over the page you're on.</p></li>
+  <li><p>Type the ISBN from the back cover into <strong>ISBN</strong> and click <strong>Find book</strong>. Ten or thirteen digits both work, with or without hyphens; Omnibus checks the number before it looks it up, and says so if a digit is wrong.</p>
+  <p>No ISBN to hand? Search by <strong>Title</strong> under it instead and pick the edition you own from the results. Or choose <strong>Scan a barcode</strong> to use your camera (see <a href="#scanning">Scanning a barcode</a>).</p></li>
+  <li><p>Omnibus looks the book up and shows what it found. What happens next depends on the answer; <a href="#outcomes">What the lookup can find</a> lists each one.</p></li>
+  <li><p>For a book that's already in the library, the confirm screen is titled <strong>I own this copy</strong>. Add an <strong>Edition note</strong> if you like, then click <strong>Add my copy</strong>.</p></li>
+  <li><p>The dialog says <strong>In your physical collection</strong>. Choose <strong>View book</strong>, or <strong>Add another</strong> to check in the next one.</p></li>
+</ol>
+<p>A book you wished for also offers <strong>Add a copy you own</strong> on its page, with its ISBN already filled in.</p>
+
+<h3 id="scanning">Scanning a barcode</h3>
+<ul>
+  <li><strong>In a browser</strong>, <strong>Scan a barcode</strong> asks for the camera, then reads the ISBN as soon as you hold the back cover in the frame. If the camera isn't allowed or isn't there, the dialog says so and you can type the number instead. Browsers only offer the camera to pages served over HTTPS or from <code>localhost</code>; see <a href="reverse-proxy.html">HTTPS and reverse proxies</a>.</li>
+  <li><strong>On iPhone</strong>, tap the add button at the top of the Library tab and choose <strong>Scan a barcode</strong>. Under the camera you can also type the ISBN or the title instead. See <a href="ios.html">iPhone and iPad app</a>.</li>
+  <li><strong>On Android</strong>, open <strong>Add books</strong> and choose <strong>Scan a barcode</strong>. See <a href="android.html">Android app</a>.</li>
+</ul>
+<p>A lookup needs a connection on every device.</p>
+
+<h2 id="how-lookup-works">How a lookup works</h2>
+<ol>
+  <li><strong>Your library first.</strong> Omnibus looks for a book in the library that already carries that ISBN.</li>
+  <li><strong>Then the book catalogues.</strong> If an admin has added a Google Books API key, Omnibus asks Google Books and then Open Library; without one, Open Library first and then Google Books. Hardcover is asked last, when it has a key. A series or first-publication year the answer leaves out is filled in from Open Library.</li>
+  <li><strong>Then your library again, by name.</strong> Print and digital editions have different ISBNs, so when the catalogues know the book, Omnibus checks whether a library book has the same title and author, and asks you before filing anything against it.</li>
+</ol>
+<p>A title search asks every catalogue at once and lists the best matches. Without a Google Books key the dialog notes that Open Library may not have the newest books. An admin adds the key under <strong>Administration › Integrations</strong>; see <a href="admin-integrations.html">Integrations</a>.</p>
+
+<h3 id="outcomes">What the lookup can find</h3>
+<dl>
+  <div>
+    <dt>The book's page opens</dt>
+    <dd>A book in the library carries this ISBN and already has a print copy, so there's nothing to add.</dd>
+  </div>
+  <div>
+    <dt>I own this copy</dt>
+    <dd>The book is in the library: as files, as someone else's print copy, or on a wishlist. The line under the heading says which. <strong>Add my copy</strong> files your copy against it. If the book is on your own wishlist, adding your copy takes it off.</dd>
+  </div>
+  <div>
+    <dt>Is this the book? / Which one is this?</dt>
+    <dd>The ISBN isn't on any book in the library, but the title and author match one or more. Choose <strong>Yes, that's it</strong> or <strong>This one</strong> to file your copy there, or <strong>No, different book</strong> or <strong>None of these</strong> to treat it as a new book.</dd>
+  </div>
+  <div>
+    <dt>Not in your library</dt>
+    <dd>The catalogues know the book, the library doesn't. Choose <strong>I own it — add to my collection</strong> to add it as a paper-only book with your copy and the catalogue's cover; <strong>I already have this book</strong> to find it in your library yourself; <strong>Add to my wishlist</strong>; or <strong>Not the right book?</strong> to start again.</dd>
+  </div>
+  <div>
+    <dt>We couldn't find that ISBN</dt>
+    <dd>Neither the library nor the catalogues know the number. Choose <strong>Search by title instead</strong>, <strong>I already have this book</strong>, or <strong>Try another ISBN</strong>.</dd>
+  </div>
+</dl>
+<p><strong>I already have this book</strong> opens <strong>Which book is this?</strong>: search your library by title or author, then choose <strong>This one</strong>. Your copy is filed on that book, so there's no duplicate to merge later.</p>
+
+<h2 id="on-the-book-page">Your copy on the book page</h2>
+<p>Open the book and choose the <strong>Files &amp; Details</strong> tab. Under <strong>Physical copies</strong>, each copy has its own row: <strong>Physical copy</strong>, then when it was added and by whom ("by you" for your own), its ISBN, and its note. A book with files keeps them alongside; a paper-only book can't be opened in the reader.</p>
+
+<h2 id="notes-and-removing">Adding a note, or removing a copy</h2>
+<p>Only the person who checked a copy in, or an admin, can change it. They see two buttons on its row.</p>
+<dl>
+  <div>
+    <dt><strong>Add a note</strong> / <strong>Edit note</strong></dt>
+    <dd>Opens an <strong>Edition note</strong> field. Click <strong>Save</strong>. A blank note clears it.</dd>
+  </div>
+  <div>
+    <dt><strong>Remove…</strong></dt>
+    <dd>Asks <strong>Remove this copy?</strong> Click <strong>I sold it</strong> to remove the copy. The book and its files stay.</dd>
+  </div>
+</dl>
+<p>Removing the last copy of a book that has no files asks <strong>Remove your last copy</strong>, with two ways out:</p>
+<ul>
+  <li><strong>Move to wishlist</strong> removes the copy and puts the book on your wishlist, so you can keep track of it.</li>
+  <li><strong>Remove from library</strong> removes the copy and the book itself, for everyone, with its wishlist entries and reviews. It's offered to admins and readers with the <strong>Edit metadata</strong> permission.</li>
+</ul>
+<p>An admin can also remove copies, along with files, from <strong>Delete files…</strong> on the book page: see <a href="merging-and-deleting.html#deleting">Deleting a book</a>. On iPhone you can check a copy in with an edition note; changing the note or removing a copy is done on the web.</p>
+
+<h2 id="copies-and-wishlists">Physical copies and wishlists</h2>
+<p>A physical copy is a book you have; a <a href="wishlists.html">wishlist</a> entry is a print book you'd like. Checking in a copy takes the book off every reader's wishlist, since the household now has it. Getting the ebook or audiobook doesn't: a wish is for print, so it stays until a copy is checked in.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="adding-books.html"><small>Previous</small><span>Adding books</span></a>
+  <a class="next" href="wishlists.html"><small>Next</small><span>Wishlists</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/physical-books.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

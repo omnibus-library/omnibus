@@ -8,11 +8,9 @@ export type ShelfFacts = {
   manualIds: number[];
   /** Smart shelves whose rules match it. */
   smartIds: number[];
-  /** Whether the book is on the reader's Wishlist, read with the shelves so the two agree. */
-  wished: boolean;
 };
 
-/** The hand-picked shelves the viewer may change: theirs, or anyone's for an admin; never smart or Wishlist. */
+/** The hand-picked shelves the viewer may change: theirs, or anyone's for an admin; never smart. */
 export const pickerTargets = (all: readonly Shelf[], viewer: User) =>
   all.filter(
     (s) => s.kind === "manual" && (s.owner.id === viewer.id || viewer.isAdmin),
@@ -21,16 +19,12 @@ export const pickerTargets = (all: readonly Shelf[], viewer: User) =>
 const named = (all: readonly Shelf[], ids: readonly number[]) =>
   all.filter((s) => ids.includes(s.id));
 
-/** Every shelf of the viewer's holding the book, in the order the block draws them: hand-picked, matching smart, then the Wishlist when wished. Another reader's shelf is theirs, not a place the viewer filed the book. */
+/** Every shelf of the viewer's holding the book, in the order the block draws them: hand-picked, then matching smart. Another reader's shelf is theirs, not a place the viewer filed the book. */
 export function heldShelves(facts: ShelfFacts, viewer: User): Shelf[] {
   const mine = (s: Shelf) => s.owner.id === viewer.id;
-  const wishlist = facts.wished
-    ? facts.all.filter((s) => s.kind === "wishlist" && mine(s))
-    : [];
   return [
     ...named(facts.all, facts.manualIds).filter(mine),
     ...named(facts.all, facts.smartIds).filter(mine),
-    ...wishlist,
   ];
 }
 

@@ -1,7 +1,7 @@
 //  NotificationsFlow.swift
 //  What the Notifications screen says, decided apart from the views so it can
-//  be tested without one: event and priority names, where the public URL
-//  comes from, a connection's one-line address, its last delivery, and the
+//  be tested without one: event and priority names, the public URL and where
+//  it comes from, a connection's one-line address, its last delivery, and the
 //  words an error is shown in.
 
 import Foundation
@@ -43,7 +43,16 @@ enum NotificationsFlow {
     }
 
     static let publicURLExplainer =
-        "Links in notifications open the request at this address. Without one, notifications still send, with no link."
+        "The address your household reaches Omnibus at, and the one every link that leaves the app is built on: the link in a notification, and the link to a review a reader shares. Without it, notifications are still sent, just without a link, and review links don\u{2019}t work."
+
+    /// How Notifications speaks of the public URL it builds links on, now set on its own screen.
+    static func linksNote(_ status: PublicURLStatus) -> String {
+        if let url = status.url {
+            "A notification\u{2019}s link opens the request at \(url)."
+        } else {
+            "No public server URL is set. Notifications still send, without a link to open."
+        }
+    }
 
     /// Where the URL in effect comes from. A source this build doesn't know claims none.
     static func sourceLine(_ status: PublicURLStatus) -> String {

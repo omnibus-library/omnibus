@@ -57,9 +57,10 @@ highlights changed.
 - It survives leaving the reader and coming back.
 - The note is attached to the right highlight, with the text you typed.
 - It appears in the book's saved-passages list on the detail page. That list's
-  **Open in book** link is in scope to read, not to follow: following it moves
-  your reading position, which contradicts the `reader.close` you are about
-  to journal.
+  **Open in book** link opens the reader at the passage without saving a
+  position there; your saved place moves only once you turn a page. So if you
+  follow it, turn no page before you leave, or the position you settled on
+  will no longer match the `reader.close` you are about to journal.
 - Colour changes and deletions persist.
 
 ## Fail
@@ -80,3 +81,6 @@ highlights changed.
   `fail` unless the result is plainly wrong.
 - Another agent's highlights on the same book are invisible to you by design.
   Seeing none from anyone else is correct.
+- A note is shown as rendered Markdown in the drawer and on the detail page, so
+  typed `*`, `#` or `||` disappear and a spoiler is blurred; **Edit note** shows
+  the raw text you typed. Check the typed text there, not in the rendered note.

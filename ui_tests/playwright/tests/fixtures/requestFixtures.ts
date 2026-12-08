@@ -16,6 +16,7 @@ import { PhysicalRequests } from "../apiRequests/PhysicalRequests";
 import { ProgressRequests } from "../apiRequests/ProgressRequests";
 import { RatingsRequests } from "../apiRequests/RatingsRequests";
 import { ReadStatusRequests } from "../apiRequests/ReadStatusRequests";
+import { ReviewSharingRequests } from "../apiRequests/ReviewSharingRequests";
 import { ReviewsRequests } from "../apiRequests/ReviewsRequests";
 import { ScanRequests } from "../apiRequests/ScanRequests";
 import { SettingsRequests } from "../apiRequests/SettingsRequests";
@@ -53,6 +54,7 @@ type RequestFixtures = {
   statsRequests: StatsRequests;
   bookRequestsRequests: BookRequestsRequests;
   notificationsRequests: NotificationsRequests;
+  reviewSharingRequests: ReviewSharingRequests;
 };
 
 /**
@@ -162,6 +164,10 @@ export const test = base.extend<RequestFixtures>({
 
   notificationsRequests: async ({ request }, use) => {
     await use(new NotificationsRequests(request));
+  },
+
+  reviewSharingRequests: async ({ request }, use) => {
+    await use(new ReviewSharingRequests(request));
   },
 });
 

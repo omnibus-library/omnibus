@@ -1,6 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
 import { AddBooksModalComponent } from "../components/AddBooksModalComponent";
-import { CheckInOverlayComponent } from "../components/CheckInOverlayComponent";
 import { EditShelfModalComponent } from "../components/EditShelfModalComponent";
 import { FilterBarComponent } from "../components/FilterBarComponent";
 import { TopNavComponent } from "../components/TopNavComponent";
@@ -15,7 +14,6 @@ export class ShelfPage extends BasePage {
 
   readonly topNav: TopNavComponent;
   readonly addBooksModal: AddBooksModalComponent;
-  readonly checkInOverlay: CheckInOverlayComponent;
   readonly editShelfModal: EditShelfModalComponent;
   readonly filterBar: FilterBarComponent;
 
@@ -27,6 +25,10 @@ export class ShelfPage extends BasePage {
   readonly backLink: Locator;
   readonly addBooksButton: Locator;
   readonly editButton: Locator;
+  /** Never locked, even on a shelf the viewer can't change. */
+  readonly favoriteButton: Locator;
+  /** The toast a refused favorite raises once the button has put the old state back. */
+  readonly favoriteFailure: Locator;
   readonly moreButton: Locator;
   readonly lockNote: Locator;
   readonly bookGrid: Locator;
@@ -51,7 +53,6 @@ export class ShelfPage extends BasePage {
     super(page);
     this.topNav = new TopNavComponent(page);
     this.addBooksModal = new AddBooksModalComponent(page);
-    this.checkInOverlay = new CheckInOverlayComponent(page);
     this.editShelfModal = new EditShelfModalComponent(page);
     this.filterBar = new FilterBarComponent(page);
     this.titleHeading = page.getByRole("heading", { level: 1 });
@@ -62,6 +63,10 @@ export class ShelfPage extends BasePage {
     this.backLink = page.getByTestId("shelf-back");
     this.addBooksButton = page.getByTestId("shelf-add-books");
     this.editButton = page.getByTestId("shelf-edit");
+    this.favoriteButton = page.getByTestId("shelf-favorite");
+    this.favoriteFailure = page
+      .getByRole("status")
+      .filter({ hasText: /Couldn’t (un)?favorite/ });
     this.moreButton = page.getByTestId("shelf-actions");
     this.lockNote = page.getByTestId("shelf-lock-reason");
     this.bookGrid = page.getByTestId("shelf-grid");
@@ -141,6 +146,11 @@ export class ShelfPage extends BasePage {
   /** Presses Edit shelf while it is greyed, to show it is inert. */
   async openEditShelfAnyway(): Promise<void> {
     await this.editButton.click({ force: true });
+  }
+
+  /** Favorites the shelf, or unfavorites it. */
+  async toggleFavorite(): Promise<void> {
+    await this.favoriteButton.click();
   }
 
   async removeBook(bookUuid: string): Promise<void> {

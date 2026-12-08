@@ -22,8 +22,7 @@ when the viewer can't change the shelf, each described by the
 `shelf-lock-reason` note that says why. `toBeDisabled()` matches that — and so
 does Playwright's actionability check, so a plain `click()` on one waits out
 its timeout: assert it's inert with `click({ force: true })`, then that nothing
-opened. The suite's admin may change every shelf but a Wishlist, so its own
-Wishlist is the only locked shelf it sees; the not-your-shelf lock needs a
+opened. The suite's admin may change every shelf, so the lock needs a
 second, non-admin reader on a cookie-less context (`shelf_detail.spec.ts`).
 
 **The library picker holds one page, not the library.**
@@ -191,6 +190,8 @@ the one-string source line (`request-version-meta`), so `RequestsPage.version`
 matches it there; a version's name is a `link` (`pageLinkOf`) when the source gave
 a page; Show more hides choosable versions past the first four (tried ones always
 show).
+
+**A review's Share tool is not always there.** `ReviewsComponent.shareButton` shows for a reader only while review links are on and a public URL is set (`publicReviewLinks`); an admin always gets it. The page a link opens is server-rendered HTML with no React root, so `SharedReviewPage` is not a `BasePage`. Its `hostNote` (the "Host your own Omnibus" note) is dismissed per browser context, in localStorage.
 
 **The filter bar and what reads its saved filter** (the facets, their menus,
 the shelf lens and `/shelves/:id` states) have their own file:

@@ -1,0 +1,58 @@
+name: Specs preview
+
+# Links a pull request that changes `openspec/changes/**` or `openspec/specs/**`
+# to its rendered preview on the specs site, and labels it `openspec`, the label
+# the specs home page lists open PRs by. One sticky comment per PR, edited on
+# every push. The preview itself needs no deploy: the site renders it in the
+# browser from the PR's files.
+#
+# Same-repo PRs only. A fork's token cannot write, and `pull_request_target`
+# would hand a write token to an event that untrusted code triggers.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "openspec/changes/**"
+      - "openspec/specs/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: specs-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  comment:
+    name: comment spec preview links
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The REST files list pages through every file; `gh pr view --json files`
+      # stops at 100, which would miss a spec file in a large PR.
+      - name: Write the comment
+        id: body
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" \
+            --jq '.[] | select(.status != "removed") | .filename' \
+            | python3 scripts/site_specs.py comment "$PR" > body.md
+          if [ -s body.md ]; then echo "post=true" >> "$GITHUB_OUTPUT"; else echo "post=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Post / update PR comment
+        if: steps.body.outputs.post == 'true'
+        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        with:
+          header: specs-preview
+          path: body.md
+
+      - name: Label the PR
+        if: steps.body.outputs.post == 'true'
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR}/labels" -f "labels[]=openspec"

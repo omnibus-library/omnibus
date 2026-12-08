@@ -1,7 +1,9 @@
 //! Shelf REST handlers (`/api/shelves*`): list the caller's visible shelves,
 //! create/update/delete a shelf, edit hand-picked membership, and preview an
-//! unsaved smart rule. A shelf is visible to its owner, any admin, or — when
-//! public — everyone; mutations require owner-or-admin.
+//! unsaved smart rule, and set the caller's favorites. A shelf is visible to
+//! its owner, any admin, or — when public — everyone; mutations require
+//! owner-or-admin, but any viewer may favorite a shelf, since a favorite is
+//! the viewer's own.
 
 use axum::{
     extract::{Path, Query, State},
@@ -22,8 +24,9 @@ use crate::http_errors::invalid_filter;
 /// List shelves
 ///
 /// Every shelf you can see: your own, every public shelf, and every shelf at all when you
-/// are an admin. Each comes with its book count and up to four member uuids for a cover
-/// mosaic.
+/// are an admin. Each comes with its book count, up to four member uuids for a cover
+/// mosaic, and whether you have favorited it. Your own shelves come first, then everyone
+/// else's. The list stops at 500 shelves, keeping your favorites over the rest.
 #[utoipa::path(
     get,
     path = "/api/shelves",
@@ -87,7 +90,7 @@ pub(super) async fn smart_shelves_containing(
 ///
 /// Creates a shelf you own. A smart shelf needs `match_mode` and at least one rule, and
 /// takes no `book_uuids`. A hand-picked shelf takes no rules, and can start with
-/// `book_uuids`. A `wishlist` shelf can't be created: every reader has one already.
+/// `book_uuids`. The new shelf is one of your favorites unless `favorite` is false.
 #[utoipa::path(
     post,
     path = "/api/shelves",
@@ -116,7 +119,8 @@ pub(super) async fn create_shelf(
 
 /// Get a shelf
 ///
-/// One shelf's details, with its rules when it is a smart shelf.
+/// One shelf's details, with its rules when it is a smart shelf, and whether you have
+/// favorited it.
 #[utoipa::path(
     get,
     path = "/api/shelves/{id}",
@@ -133,7 +137,7 @@ pub(super) async fn get_shelf(
     Path(id): Path<i64>,
 ) -> Response {
     match load_for_view(&state, id, &user).await {
-        Ok(shelf) => Json(shelf).into_response(),
+        Ok(shelf) => with_favorite(&state, shelf, &user).await,
         Err(resp) => resp,
     }
 }
@@ -192,8 +196,7 @@ pub(super) async fn get_shelf_page(
 /// Update a shelf
 ///
 /// Changes the fields you send and leaves the rest. `rules` replaces the whole rule set.
-/// Only the shelf's owner or an admin can change it, and the Wishlist shelf can't be
-/// changed at all.
+/// Only the shelf's owner or an admin can change it.
 #[utoipa::path(
     patch,
     path = "/api/shelves/{id}",
@@ -202,7 +205,7 @@ pub(super) async fn get_shelf_page(
     request_body = UpdateShelfRequest,
     responses(
         (status = 200, description = "The updated shelf.", body = Shelf),
-        (status = 403, description = "The shelf is someone else's, or it is the Wishlist shelf."),
+        (status = 403, description = "The shelf is someone else's."),
         (status = 404, description = "No shelf has that id, or it is another reader's private shelf."),
         (status = 409, description = "You already have a shelf with that name."),
         (status = 422, description = "A field is invalid, or the change would give a hand-picked shelf rules or leave a smart shelf with none; the body says which."),
@@ -221,7 +224,7 @@ pub(super) async fn update_shelf(
         return resp;
     }
     match db::update_shelf(&state.pool, id, &req).await {
-        Ok(shelf) => Json(shelf).into_response(),
+        Ok(shelf) => with_favorite(&state, shelf, &user).await,
         Err(e) => map_err(e),
     }
 }
@@ -229,8 +232,7 @@ pub(super) async fn update_shelf(
 /// Delete a shelf
 ///
 /// Deletes the shelf, its rules and its list of books; the books stay in the library.
-/// Only the shelf's owner or an admin can delete it, and the Wishlist shelf can't be
-/// deleted.
+/// Only the shelf's owner or an admin can delete it.
 #[utoipa::path(
     delete,
     path = "/api/shelves/{id}",
@@ -238,7 +240,7 @@ pub(super) async fn update_shelf(
     params(("id" = i64, Path, description = "The shelf's id.")),
     responses(
         (status = 204, description = "The shelf is deleted."),
-        (status = 403, description = "The shelf is someone else's, or it is the Wishlist shelf."),
+        (status = 403, description = "The shelf is someone else's."),
         (status = 404, description = "No shelf has that id, or it is another reader's private shelf."),
     ),
 )]
@@ -260,7 +262,7 @@ pub(super) async fn delete_shelf(
 ///
 /// Appends books to a hand-picked shelf. A book already on it stays where it is. Every
 /// uuid must match a book, or nothing is added. Only the shelf's owner or an admin can
-/// add books, and the Wishlist shelf can't be edited this way.
+/// add books.
 #[utoipa::path(
     post,
     path = "/api/shelves/{id}/books",
@@ -269,7 +271,7 @@ pub(super) async fn delete_shelf(
     request_body = AddBooksRequest,
     responses(
         (status = 204, description = "The books are on the shelf."),
-        (status = 403, description = "The shelf is someone else's, or it is the Wishlist shelf."),
+        (status = 403, description = "The shelf is someone else's."),
         (status = 404, description = "No shelf has that id, it is another reader's private shelf, or a uuid matches no book."),
         (status = 422, description = "More than 2000 uuids, or a uuid longer than 64 bytes."),
     ),
@@ -295,8 +297,7 @@ pub(super) async fn add_shelf_books(
 /// Remove a book from a shelf
 ///
 /// Takes the book off a hand-picked shelf. Removing a book that isn't on the shelf, or an
-/// unknown uuid, still succeeds. Only the shelf's owner or an admin can remove books, and
-/// the Wishlist shelf can't be edited this way.
+/// unknown uuid, still succeeds. Only the shelf's owner or an admin can remove books.
 #[utoipa::path(
     delete,
     path = "/api/shelves/{id}/books/{uuid}",
@@ -307,7 +308,7 @@ pub(super) async fn add_shelf_books(
     ),
     responses(
         (status = 204, description = "The book is off the shelf."),
-        (status = 403, description = "The shelf is someone else's, or it is the Wishlist shelf."),
+        (status = 403, description = "The shelf is someone else's."),
         (status = 404, description = "No shelf has that id, or it is another reader's private shelf."),
     ),
 )]
@@ -320,6 +321,62 @@ pub(super) async fn remove_shelf_book(
         return resp;
     }
     match db::remove_book(&state.pool, id, &uuid).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => map_err(e),
+    }
+}
+
+/// Favorite a shelf
+///
+/// Puts a shelf you can see on your Library row. Your favorites are yours alone: the
+/// shelf's owner never learns who favorited it. Favoriting a shelf twice changes nothing.
+#[utoipa::path(
+    put,
+    path = "/api/shelves/{id}/favorite",
+    tag = "Shelves",
+    params(("id" = i64, Path, description = "The shelf's id.")),
+    responses(
+        (status = 204, description = "The shelf is a favorite."),
+        (status = 404, description = "No shelf has that id, or it is another reader's private shelf."),
+    ),
+)]
+pub(super) async fn favorite_shelf(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Response {
+    if let Err(resp) = load_for_view(&state, id, &user).await {
+        return resp;
+    }
+    match db::set_favorite(&state.pool, user.id, id).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => map_err(e),
+    }
+}
+
+/// Unfavorite a shelf
+///
+/// Takes a shelf off your Library row; it stays on the All shelves page. Unfavoriting a
+/// shelf that isn't a favorite changes nothing.
+#[utoipa::path(
+    delete,
+    path = "/api/shelves/{id}/favorite",
+    tag = "Shelves",
+    params(("id" = i64, Path, description = "The shelf's id.")),
+    responses(
+        (status = 204, description = "The shelf is not a favorite."),
+        (status = 404, description = "No shelf has that id, or it is another reader's private shelf."),
+    ),
+)]
+pub(super) async fn unfavorite_shelf(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Response {
+    if let Err(resp) = load_for_view(&state, id, &user).await {
+        return resp;
+    }
+    match db::clear_favorite(&state.pool, user.id, id).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => map_err(e),
     }
@@ -382,6 +439,17 @@ async fn load_for_edit(state: &AppState, id: i64, user: &AuthUser) -> Result<She
     }
 }
 
+/// Answer with `shelf`, its `favorite` set for the caller.
+async fn with_favorite(state: &AppState, mut shelf: Shelf, user: &AuthUser) -> Response {
+    match db::is_favorite(&state.pool, user.id, shelf.id).await {
+        Ok(favorite) => {
+            shelf.favorite = favorite;
+            Json(shelf).into_response()
+        }
+        Err(e) => map_err(e),
+    }
+}
+
 async fn fetch(state: &AppState, id: i64) -> Result<Shelf, Response> {
     match db::get_shelf(&state.pool, id).await {
         Ok(Some(shelf)) => Ok(shelf),
@@ -401,9 +469,6 @@ fn map_err(e: ShelfError) -> Response {
             .into_response(),
         ShelfError::BookNotFound => (StatusCode::NOT_FOUND, "book not found").into_response(),
         ShelfError::InvalidRule(msg) => (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response(),
-        ShelfError::SystemShelf => {
-            (StatusCode::FORBIDDEN, "system shelves cannot be modified").into_response()
-        }
         ShelfError::Sqlx(e) => internal("shelf operation", e),
     }
 }

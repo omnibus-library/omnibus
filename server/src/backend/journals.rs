@@ -100,7 +100,7 @@ async fn resolve_id(state: &AppState, user_id: i64, raw: &str) -> Result<i64, Jo
 ///
 /// Replaces the body and progress of one of your entries. Send `status` to publish a draft
 /// or turn an entry back into one; leave it out to keep the status. An uploaded image the
-/// change drops, and no journal entry or review still shows, is deleted.
+/// change drops, and no journal entry, review or highlight note still shows, is deleted.
 #[utoipa::path(
     patch,
     path = "/api/journals/{id}",
@@ -220,6 +220,12 @@ pub(super) async fn post_journal_image(
     ),
 )]
 pub(super) async fn get_journal_image(_user: MediaAuthUser, Path(name): Path<String>) -> Response {
+    journal_image_response(name).await
+}
+
+/// An uploaded journal or review image by name, `404` when there is none: the body of
+/// [`get_journal_image`], for the routes that authorise the read some other way.
+pub(super) async fn journal_image_response(name: String) -> Response {
     // Sync `std::fs` read — run on the blocking pool.
     match tokio::task::spawn_blocking(move || db::journal_images::read_journal_image(&name)).await {
         Ok(Some((mime, bytes))) => (
@@ -247,8 +253,8 @@ pub(super) async fn get_journal_image(_user: MediaAuthUser, Path(name): Path<Str
 
 /// Delete a journal entry
 ///
-/// Deletes one of your entries. An uploaded image it showed, and no other journal entry or
-/// review still shows, is deleted.
+/// Deletes one of your entries. An uploaded image it showed, and no other journal entry,
+/// review or highlight note still shows, is deleted.
 #[utoipa::path(
     delete,
     path = "/api/journals/{id}",

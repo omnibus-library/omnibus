@@ -7,7 +7,6 @@
 use crate::books::BooksError;
 
 pub(crate) mod filter;
-pub(crate) mod provision;
 mod read;
 mod rules;
 mod write;
@@ -16,13 +15,14 @@ mod write;
 mod tests;
 
 pub use filter::Viewer;
-pub use provision::{provision_wishlist_shelf, provision_wishlist_shelves};
 pub use read::{
-    get_shelf, kobo_synced_book_uuids, list_visible_shelves, manual_shelves_containing,
-    preview_rule, shelf_exclusive_hidden_uuids, shelf_page, smart_shelves_containing,
-    LIST_SHELVES_LIMIT,
+    get_shelf, is_favorite, kobo_synced_book_uuids, list_visible_shelves,
+    manual_shelves_containing, preview_rule, shelf_exclusive_hidden_uuids, shelf_page,
+    smart_shelves_containing, LIST_SHELVES_LIMIT,
 };
-pub use write::{add_books, create_shelf, delete_shelf, remove_book, update_shelf};
+pub use write::{
+    add_books, clear_favorite, create_shelf, delete_shelf, remove_book, set_favorite, update_shelf,
+};
 
 /// Errors from the shelves data layer.
 #[derive(Debug, thiserror::Error)]
@@ -37,10 +37,6 @@ pub enum ShelfError {
     /// A smart rule couldn't be translated (bad value, unsupported field/op).
     #[error("invalid rule: {0}")]
     InvalidRule(String),
-    /// The target is a system shelf (e.g. the built-in Wishlist): it can't be
-    /// renamed, deleted, reconfigured, or have its membership edited by hand.
-    #[error("system shelves cannot be modified")]
-    SystemShelf,
     #[error(transparent)]
     Sqlx(#[from] sqlx::Error),
 }

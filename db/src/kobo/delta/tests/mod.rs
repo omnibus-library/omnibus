@@ -40,6 +40,7 @@ async fn synced_shelf(pool: &SqlitePool, owner: i64, name: &str, uuids: &[String
             match_mode: None,
             rules: Vec::new(),
             book_uuids: uuids.to_vec(),
+            favorite: true,
         },
     )
     .await

@@ -4,7 +4,6 @@ import { plural } from "../../format";
 import {
   BookmarkGlyph,
   CogGlyph,
-  HeartGlyph,
   LockGlyph,
   PeopleGlyph,
   PlusGlyph,
@@ -18,13 +17,11 @@ export const LEDGE_BOOKS = 4;
 const KIND_LABEL = {
   smart: "Smart",
   manual: "Hand-picked",
-  wishlist: "Wishlist",
 } satisfies Record<Shelf["kind"], string>;
 
 const EMPTY_LEDGE = {
   smart: "No matches yet",
   manual: "Empty shelf",
-  wishlist: "Nothing wished for",
 } satisfies Record<Shelf["kind"], string>;
 
 /** The glyph marking a shelf's kind. */
@@ -34,8 +31,6 @@ export function KindGlyph({ kind }: { kind: Shelf["kind"] }) {
       return <CogGlyph />;
     case "manual":
       return <BookmarkGlyph />;
-    case "wishlist":
-      return <HeartGlyph />;
     default: {
       const _exhaustive: never = kind;
       return _exhaustive;
@@ -48,16 +43,13 @@ export const accentStyle = (shelf: Shelf): CSSProperties => ({
   "--shelf-accent": shelf.accent ?? "var(--accent)",
 });
 
-/** Whether a tile says whose shelf this is: a stranger's, other than a Wishlist, whose name already does. */
+/** Whether a tile says whose shelf this is: a stranger's. */
 const showsOwner = (viewerId: UserId, shelf: Shelf) =>
-  viewerId !== shelf.owner.id && shelf.kind !== "wishlist";
+  viewerId !== shelf.owner.id;
 
-/** Whose shelf this is, as the viewer reads it: "You", "by {name}", or the bare name for a Wishlist. */
+/** Whose shelf this is, as the viewer reads it: "You" or "by {name}". */
 export function ownerLabel(viewerId: UserId, shelf: Shelf): string {
-  if (viewerId === shelf.owner.id) return "You";
-  return showsOwner(viewerId, shelf)
-    ? `by ${shelf.owner.name}`
-    : shelf.owner.name;
+  return showsOwner(viewerId, shelf) ? `by ${shelf.owner.name}` : "You";
 }
 
 /** The ids naming a tile: the shelf's name, then its owner's wherever the tile says whose it is. */

@@ -115,6 +115,36 @@ modules dir:
 module-map-test:
     python3 scripts/tests/module-map.test.py
 
+# Rewrite the docs pages' shared chrome (head, header, contents bar, pager,
+# footer) from site/docs-nav.json, after adding, renaming or reordering a page.
+# `--create-missing` stubs a page the nav names but disk lacks.
+[positional-arguments]
+site-docs *args:
+    python3 scripts/site_docs.py stamp "$@"
+
+# Check the docs pages: chrome current, every page in the nav, every relative
+# link and #anchor resolving. CI runs this before publishing the site.
+site-docs-check:
+    python3 scripts/site_docs.py check
+
+# Unit tests for scripts/site_docs.py. Stdlib unittest, like explore-test.
+site-docs-test:
+    python3 scripts/tests/site-docs.test.py
+
+# Tests for the /specs site: scripts/site_specs.py (stdlib unittest) and the
+# renderer in site/src/specs/ (node --test, through the web shell for Node).
+site-specs-test:
+    python3 scripts/tests/site-specs.test.py
+    scripts/with-dev-env.sh web node --test scripts/tests/site-specs.test.mjs
+
+# Build the site with /specs into a temp dir and serve it on a free loopback
+# port, 404.html and the /omnibus/ project prefix included, as GitHub Pages
+# does. `--port N` pins the port; `--openspec DIR` previews another tree, e.g.
+# scripts/tests/fixtures/openspec.
+[positional-arguments]
+site-preview *args:
+    python3 scripts/site_specs.py preview "$@"
+
 # Unit tests for scripts/koreader_report.py (the KOReader lane's PASS/FAIL
 # report). Stdlib unittest, like explore-test.
 koreader-report-test:
@@ -171,7 +201,7 @@ migration-numbers:
 # Run every unit/integration suite: the Rust matrix first, then the script
 # suites. Rust leads so a failing script suite can't stop the recipe
 # before the cargo results are in.
-test: test-rust explore-test module-map-test koreader-report-test koreader-plugin-test scratch-server-test koreader-dev-test koreader-home-test dev-server-down-test dev-react-build-test ios-sim-test migration-numbers-test
+test: test-rust explore-test module-map-test site-docs-test site-specs-test koreader-report-test koreader-plugin-test scratch-server-test koreader-dev-test koreader-home-test dev-server-down-test dev-react-build-test ios-sim-test migration-numbers-test
 
 # The Rust half of `just test`: every crate via cargo-nextest (the same runner
 # CI uses, so local and CI results match; no doctests in the tree, which is all

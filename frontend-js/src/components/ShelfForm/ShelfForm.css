@@ -281,3 +281,20 @@
   border-radius: 999px;
   padding: 4px 11px;
 }
+
+/* The create modal's Favorite checkbox, at the start of the footer row. */
+.shelf-favorite-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  color: var(--ink-1);
+  font-size: 13px;
+  cursor: pointer;
+}
+.shelf-favorite-check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+}
