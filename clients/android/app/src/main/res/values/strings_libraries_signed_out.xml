@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The re-sign-in screen's body under the address (#372). %1$s is the library's name, such as "Mum's library". -->
+    <string name="libraries_signed_out_body">Your session on %1$s has ended. Sign in to open it again.</string>
+    <!-- The re-sign-in screen's link to the library switcher sheet (#372). -->
+    <string name="libraries_signed_out_switch">Switch library</string>
+    <!-- The pill on a signed-out library's row in the switcher sheet (#372). -->
+    <string name="libraries_signed_out_tag">Signed out</string>
+    <!-- Read after a signed-out row's name, and after "current" on the open row (#372). -->
+    <string name="libraries_signed_out_state">signed out</string>
+    <!-- The locked username field's TalkBack label (#372). %1$s is the username, such as "hoon". -->
+    <string name="libraries_signed_out_username_description">Username, %1$s</string>
+</resources>

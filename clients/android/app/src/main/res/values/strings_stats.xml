@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Stats tab (openspec stats-page and the stats-* and reading-activity specs) -->
+<resources>
+    <string name="stats_title">Stats</string>
+    <!-- The label in the top left of the reading activity card, shown in capitals. -->
+    <string name="stats_activity_label">Reading Activity</string>
+    <!-- Under the right end of the Stats header's spark of daily reading, which ends today. -->
+    <string name="stats_spark_today">today</string>
+    <!-- The ends of the chart's legend. -->
+    <string name="stats_activity_legend_less">Less</string>
+    <string name="stats_activity_legend_more">More</string>
+    <!-- Shown under the chart when none of its days has any activity. -->
+    <string name="stats_activity_empty">No reading or listening in the last 26 weeks.</string>
+    <!-- What TalkBack reads for the whole chart. %d is the number of days with activity. -->
+    <plurals name="stats_activity_a11y_summary">
+        <item quantity="one">Reading activity, last 26 weeks. %d active day.</item>
+        <item quantity="other">Reading activity, last 26 weeks. %d active days.</item>
+    </plurals>
+    <!-- The state when the server cannot be reached. -->
+    <string name="stats_unreachable_title">Can\'t reach your server</string>
+    <string name="stats_unreachable_body">Check your connection, then try again.</string>
+    <!-- The state when the stats could not be loaded for another reason, and the heading when the session expired. -->
+    <string name="stats_went_wrong_title">Stats aren\'t loading</string>
+    <string name="stats_went_wrong_body">Your server couldn\'t load your stats. Try again in a moment.</string>
+    <!-- The error states' button. -->
+    <string name="stats_try_again">Try again</string>
+    <!-- The time range recap's tabs, shown in capitals. -->
+    <string name="stats_range_week">Week</string>
+    <string name="stats_range_month">Month</string>
+    <string name="stats_range_year">Year</string>
+    <string name="stats_range_lifetime">Lifetime</string>
+    <!-- The range totals tiles' labels, shown in capitals. -->
+    <string name="stats_total_finished">Finished</string>
+    <string name="stats_total_pages_read">Pages read</string>
+    <string name="stats_total_listening">Listening</string>
+    <string name="stats_total_how_you_rated">How you rated</string>
+    <!-- The reading clock card's label, shown in capitals. -->
+    <string name="stats_clock_label">Your reading clock</string>
+    <!-- Under the busiest hour in the centre of the reading clock's dial, shown in capitals. -->
+    <string name="stats_clock_peak_hour">Peak hour</string>
+    <!-- The reading clock card's text when none of the range's time has a recorded local hour. -->
+    <string name="stats_clock_empty">No activity with a recorded local time in this period yet.</string>
+    <!-- The time split card's label, shown in capitals. -->
+    <string name="stats_split_label">Where the time went</string>
+    <!-- Under the number of the range's books with a genre, in the centre of the time split card's donut. -->
+    <string name="stats_split_tagged">tagged</string>
+    <!-- The time split card's text in place of the donut when none of the range's books has a genre. -->
+    <string name="stats_split_empty">No tagged reading in this period yet.</string>
+    <!-- The names of the time split card's two bars: the range's time spent reading, and spent listening. -->
+    <string name="stats_split_read">Read</string>
+    <string name="stats_split_listened">Listened</string>
+    <!-- The standout tiles' labels, shown in capitals. -->
+    <string name="stats_standout_longest_book">Longest book</string>
+    <string name="stats_standout_shortest_book">Shortest book</string>
+    <string name="stats_standout_fastest_read">Fastest read</string>
+    <string name="stats_standout_longest_sitting">Longest sitting</string>
+    <string name="stats_standout_biggest_day">Biggest day</string>
+    <string name="stats_standout_busiest_week">Busiest week</string>
+    <string name="stats_standout_top_author">Most-read author</string>
+    <string name="stats_standout_top_subject">Most-read subject</string>
+    <!-- Under the standout tiles when Fastest read is one of them. The server only counts books with 30 minutes of recorded time. -->
+    <string name="stats_standouts_fastest_note">Fastest read counts days from your first tracked session, over books with at least 30 m of recorded time — reading done before tracking, or on a device that reports nothing, can only make a book look faster than it was.</string>
+    <!-- The In progress card's label, shown in capitals. -->
+    <string name="stats_in_progress_label">In progress</string>
+    <!-- The In progress card's text in place of its rows when the reader has no open books. -->
+    <string name="stats_in_progress_empty">Nothing open right now.</string>
+    <!-- Under the In progress card's rows when the reader has more open books than the three it lists. -->
+    <string name="stats_in_progress_more">Showing the 3 most recently opened.</string>
+    <!-- Before the number of books, such as "20 books", the reader finishes the year on at this pace. -->
+    <string name="stats_in_progress_pace">At this pace you finish the year on</string>
+    <!-- What a screen reader says double tapping an In progress row does. -->
+    <string name="stats_in_progress_open">Open book</string>
+    <!-- The Recently finished card's label, shown in capitals. -->
+    <string name="stats_recently_finished_label">Recently finished</string>
+    <!-- The Recently finished card's text in place of its rows when the reader has never finished a book. -->
+    <string name="stats_recently_finished_empty">Nothing finished yet.</string>
+    <!-- What a screen reader says double tapping a Recently finished row does. -->
+    <string name="stats_recently_finished_open">Open book</string>
+    <!-- The books by month card's label, shown in capitals. -->
+    <string name="stats_books_by_month_label">Books finished · trailing 12 months</string>
+    <!-- The page for a reader who has never read, listened or finished a book. -->
+    <string name="stats_new_reader_title">No reading activity yet</string>
+    <string name="stats_new_reader_body">Open a book or start an audiobook and your stats will begin to fill in.</string>
+    <!-- The line at the bottom of the page. The server caches each reader's stats for 60 seconds. -->
+    <string name="stats_footer">Stats are accurate to the last ~60 seconds.</string>
+</resources>

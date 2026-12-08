@@ -1,0 +1,15 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Stats page
+The Stats tab MUST show a page titled "Stats", with its content below the title. The title MUST stay on screen in every state of the page. The page MUST scroll vertically when it is taller than the window.
+
+#### Scenario: Opening the tab
+- **WHEN** the reader selects the Stats tab
+- **THEN** the page shows the title "Stats"
+- **AND** no "UNDER CONSTRUCTION" text or illustration is shown
+
+#### Scenario: Short window
+- **WHEN** the page is shown on a phone held sideways
+- **THEN** the reader can scroll to reach all of the page's content
