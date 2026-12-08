@@ -85,7 +85,7 @@ The reason is that 182 separate squares can't be usefully stepped through.
 - **AND** the next swipe moves past the chart and its legend
 
 ### Requirement: Card in the grid
-The chart, its month labels, its legend and the label "Reading Activity" (shown in capitals) MUST be shown together in one card, sized as a card in the general stats grid that `stats-page` defines. The label MUST sit in the card's top left corner, above the chart. The card MUST have its own surface with rounded corners, and MUST take its grid column's width and its row's height. Only the squares and month labels scroll sideways, not the card.
+The chart, its month labels, its legend and the label "Reading Activity" (shown in capitals) MUST be shown together in one card, sized as a card in the general stats grid that `stats-page` defines. The label MUST sit in the card's top left corner, above the chart. The card MUST have its own surface with rounded corners, and MUST take its share of its row's width and its row's height. Only the squares and month labels scroll sideways, not the card.
 
 #### Scenario: Chart in a card
 - **WHEN** the chart is shown

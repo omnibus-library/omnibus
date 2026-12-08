@@ -102,12 +102,16 @@ private fun RecapCards(summary: StatsSummary?, range: StatsRange) {
     ProvideStatsSurface(recapCardSurface()) {
         Column(verticalArrangement = Arrangement.spacedBy(GRID_GAP)) {
             val tiles = remember(summary, range) { summary?.let { rangeTotals(it, range) } }
-            RangeTotalsTiles(tiles)
-            StatsGrid(minWidth = CARD_MIN_WIDTH) { item ->
-                ReadingClockCard(summary, item)
-                TimeSplitCard(summary, item)
+            val standouts = remember(summary) { summary?.let(::standouts) }
+            val card = Modifier.statsGridItem(CARD_MIN_WIDTH)
+            // One grid, so a tile can share a row with a card.
+            StatsGrid {
+                RangeTotalsTiles(tiles)
+                ReadingClockCard(summary, card)
+                TimeSplitCard(summary, card)
+                StandoutTiles(standouts)
             }
-            StandoutTiles(remember(summary) { summary?.let(::standouts) })
+            FastestReadNote(standouts)
         }
     }
 }

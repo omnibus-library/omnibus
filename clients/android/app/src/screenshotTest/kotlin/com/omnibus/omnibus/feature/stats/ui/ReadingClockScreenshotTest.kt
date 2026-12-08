@@ -19,10 +19,10 @@ import com.omnibus.omnibus.ui.theme.OmnibusTheme
 private fun ClockGrid(summary: StatsSummary?) {
     Shot {
         ProvideStatsSurface(recapCardSurface()) {
-            StatsGrid(
-                minWidth = CARD_MIN_WIDTH,
-                modifier = Modifier.background(OmnibusTheme.palette.bg1).padding(20.dp),
-            ) { item -> ReadingClockCard(summary, item) }
+            StatsGrid(Modifier.background(OmnibusTheme.palette.bg1).padding(20.dp)) {
+                val item = Modifier.statsGridItem(CARD_MIN_WIDTH)
+                ReadingClockCard(summary, item)
+            }
         }
     }
 }

@@ -19,10 +19,10 @@ import com.omnibus.omnibus.ui.theme.OmnibusTheme
 private fun BooksByMonthGrid(month: BooksByMonth?) {
     Shot {
         ProvideStatsSurface(pageCardSurface()) {
-            StatsGrid(
-                minWidth = CARD_MIN_WIDTH,
-                modifier = Modifier.background(OmnibusTheme.palette.bg0).padding(20.dp),
-            ) { item -> BooksByMonthCard(month = month, modifier = item) }
+            StatsGrid(Modifier.background(OmnibusTheme.palette.bg0).padding(20.dp)) {
+                val item = Modifier.statsGridItem(CARD_MIN_WIDTH)
+                BooksByMonthCard(month = month, modifier = item)
+            }
         }
     }
 }

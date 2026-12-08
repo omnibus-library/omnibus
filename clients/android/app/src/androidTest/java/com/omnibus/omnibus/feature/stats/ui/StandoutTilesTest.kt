@@ -46,7 +46,10 @@ class StandoutTilesTest {
         rule.setContent {
             OmnibusTheme {
                 ProvideStatsSurface(recapCardSurface()) {
-                    StandoutTiles(standouts, Modifier.fillMaxWidth())
+                    Column(Modifier.fillMaxWidth()) {
+                        StatsGrid { StandoutTiles(standouts) }
+                        FastestReadNote(standouts)
+                    }
                 }
             }
         }

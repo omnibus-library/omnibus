@@ -54,17 +54,16 @@ private val BAR_HEIGHT = 4.dp
 private val TOTALS = RangeTotal.entries
 
 /**
- * The four range totals tiles in a tile grid. [tiles] is null while the range loads, which draws each tile's label with
- * a placeholder in place of its value, and an empty badge and bar.
+ * The four range totals tiles, as tiles of the [StatsGrid] they are called in. [tiles] is null while the range loads,
+ * which draws each tile's label with a placeholder in place of its value, and an empty badge and bar.
  */
 @Composable
-internal fun RangeTotalsTiles(tiles: List<RangeTotalTile>?, modifier: Modifier = Modifier) {
-    StatsGrid(minWidth = TILE_MIN_WIDTH, modifier = modifier) { item ->
-        if (tiles == null) {
-            TOTALS.forEach { LoadingTile(it, item) }
-        } else {
-            tiles.forEach { RangeTotalTileView(it, item) }
-        }
+internal fun RangeTotalsTiles(tiles: List<RangeTotalTile>?) {
+    val item = Modifier.statsGridItem(TILE_MIN_WIDTH)
+    if (tiles == null) {
+        TOTALS.forEach { LoadingTile(it, item) }
+    } else {
+        tiles.forEach { RangeTotalTileView(it, item) }
     }
 }
 

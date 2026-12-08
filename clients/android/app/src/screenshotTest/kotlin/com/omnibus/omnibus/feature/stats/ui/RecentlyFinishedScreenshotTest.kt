@@ -18,10 +18,10 @@ import com.omnibus.omnibus.ui.theme.OmnibusTheme
 private fun RecentlyFinishedGrid(rows: List<FinishedRow>?) {
     Shot {
         ProvideStatsSurface(pageCardSurface()) {
-            StatsGrid(
-                minWidth = CARD_MIN_WIDTH,
-                modifier = Modifier.background(OmnibusTheme.palette.bg0).padding(20.dp),
-            ) { item -> RecentlyFinishedCard(rows = rows, onOpenBook = {}, modifier = item) }
+            StatsGrid(Modifier.background(OmnibusTheme.palette.bg0).padding(20.dp)) {
+                val item = Modifier.statsGridItem(CARD_MIN_WIDTH)
+                RecentlyFinishedCard(rows = rows, onOpenBook = {}, modifier = item)
+            }
         }
     }
 }

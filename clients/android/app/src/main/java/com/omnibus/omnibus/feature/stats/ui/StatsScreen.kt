@@ -212,7 +212,8 @@ private fun GeneralStats(
     val grid = remember(overall) { overall?.let { activityGrid(it.activity) } }
     val finished = remember(overall) { overall?.let { recentlyFinished(it.finishedBooks) } }
     val byMonth = remember(overall) { overall?.let { booksByMonth(it.asOfDay, it.booksPerMonth) } }
-    StatsGrid(minWidth = CARD_MIN_WIDTH, modifier = modifier.testTag(StatsScreenTestTags.GENERAL_STATS)) { item ->
+    val item = Modifier.statsGridItem(CARD_MIN_WIDTH)
+    StatsGrid(modifier.testTag(StatsScreenTestTags.GENERAL_STATS)) {
         ActivityCard(grid = grid, modifier = item)
         if (inProgress != InProgressState.Hidden) {
             InProgressCard(state = inProgress, pace = pace, onOpenBook = onOpenBook, modifier = item)

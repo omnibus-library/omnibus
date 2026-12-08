@@ -1,6 +1,10 @@
 package com.omnibus.omnibus.feature.stats.ui
 
 import androidx.compose.foundation.layout.width
+import com.omnibus.omnibus.feature.stats.Standout
+import com.omnibus.omnibus.feature.stats.RecapState
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -393,6 +397,31 @@ class StatsScreenTest {
     }
 
     @Test
+    fun packsTheRecapsTilesAndCardsIntoBalancedRowsAt600dp() {
+        rule.setContent {
+            OmnibusTheme {
+                // As wide as a small tablet, whatever the device; the recap's gutters leave a 560dp grid.
+                Box(Modifier.requiredWidth(600.dp)) {
+                    RangeRecap(StatsRange.Month, "Label", RecapState.Loading, onSelectRange = {}, onRetryRange = {})
+                }
+            }
+        }
+        fun top(tag: String) = rule.boundsOf(tag).top.value
+        fun total(it: RangeTotal) = top(RangeTotalsTestTags.TILE + it.name)
+        fun standout(it: Standout) = top(StandoutsTestTags.TILE + it.name)
+        val rows = listOf(
+            listOf(total(RangeTotal.Finished), total(RangeTotal.PagesRead), total(RangeTotal.Listening)),
+            listOf(total(RangeTotal.HowYouRated), top(ReadingClockTestTags.CARD)),
+            listOf(top(TimeSplitTestTags.CARD), standout(Standout.LongestBook)),
+            listOf(standout(Standout.ShortestBook), standout(Standout.FastestRead), standout(Standout.LongestSitting)),
+            listOf(standout(Standout.BiggestDay), standout(Standout.BusiestWeek)),
+            listOf(standout(Standout.TopAuthor), standout(Standout.TopSubject)),
+        )
+        rows.forEach { row -> row.forEach { assertEquals("$rows: each row should share a top", row[0], it, 1f) } }
+        rows.zipWithNext().forEach { (a, b) -> assertTrue("$rows: each row should be below the last", b[0] > a[0]) }
+    }
+
+    @Test
     fun showsNothingBelowTheFooter() {
         setContent(loaded())
 
@@ -667,7 +696,7 @@ class StatsScreenTest {
         var range by mutableStateOf(StatsRange.Month)
         rule.setContent {
             OmnibusTheme {
-                ProvideStatsSurface(recapCardSurface()) { RangeTotalsTiles(tiles = rangeTotals(compared, range)) }
+                ProvideStatsSurface(recapCardSurface()) { StatsGrid { RangeTotalsTiles(tiles = rangeTotals(compared, range)) } }
             }
         }
         val month = rule.boundsOf(RangeTotalsTestTags.TILE + "Finished").let { it.bottom - it.top }

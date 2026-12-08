@@ -18,10 +18,10 @@ import com.omnibus.omnibus.ui.theme.OmnibusTheme
 private fun SplitGrid(summary: StatsSummary?) {
     Shot {
         ProvideStatsSurface(recapCardSurface()) {
-            StatsGrid(
-                minWidth = CARD_MIN_WIDTH,
-                modifier = Modifier.background(OmnibusTheme.palette.bg1).padding(20.dp),
-            ) { item -> TimeSplitCard(summary, item) }
+            StatsGrid(Modifier.background(OmnibusTheme.palette.bg1).padding(20.dp)) {
+                val item = Modifier.statsGridItem(CARD_MIN_WIDTH)
+                TimeSplitCard(summary, item)
+            }
         }
     }
 }

@@ -2,6 +2,8 @@ package com.omnibus.omnibus.feature.stats.ui
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -23,10 +25,14 @@ private const val PHONE_WIDTH = 411
 private fun Tiles(summary: StatsSummary?) {
     Shot {
         ProvideStatsSurface(recapCardSurface()) {
-            StandoutTiles(
-                standouts = summary?.let(::standouts),
-                modifier = Modifier.background(OmnibusTheme.palette.bg1).padding(20.dp),
-            )
+            val standouts = summary?.let(::standouts)
+            Column(
+                Modifier.background(OmnibusTheme.palette.bg1).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(GRID_GAP),
+            ) {
+                StatsGrid { StandoutTiles(standouts) }
+                FastestReadNote(standouts)
+            }
         }
     }
 }

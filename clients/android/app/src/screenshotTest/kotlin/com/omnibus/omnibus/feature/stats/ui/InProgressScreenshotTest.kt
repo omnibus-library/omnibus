@@ -22,10 +22,10 @@ private fun shotPace(): String? = shotOverall().let { yearPace(it.asOfDay, it.bo
 private fun InProgressGrid(state: InProgressState, pace: String? = shotPace()) {
     Shot {
         ProvideStatsSurface(pageCardSurface()) {
-            StatsGrid(
-                minWidth = CARD_MIN_WIDTH,
-                modifier = Modifier.background(OmnibusTheme.palette.bg0).padding(20.dp),
-            ) { item -> InProgressCard(state = state, pace = pace, onOpenBook = {}, modifier = item) }
+            StatsGrid(Modifier.background(OmnibusTheme.palette.bg0).padding(20.dp)) {
+                val item = Modifier.statsGridItem(CARD_MIN_WIDTH)
+                InProgressCard(state = state, pace = pace, onOpenBook = {}, modifier = item)
+            }
         }
     }
 }

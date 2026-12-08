@@ -2,7 +2,6 @@ package com.omnibus.omnibus.feature.stats.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,32 +59,31 @@ private val HEADLINE_SIZE = 22.sp
 private const val HEADLINE_LINES = 2
 
 /**
- * The standout tiles at the end of the time range recap, in a tile grid, with the note on how Fastest read counts days
- * under them when Fastest read is shown. [standouts] is null while the range loads, which draws all eight tiles' labels
- * with placeholders in place of their headlines and details. A range with no standouts shows nothing.
+ * The standout tiles at the end of the time range recap, as tiles of the [StatsGrid] they are called in. [standouts] is
+ * null while the range loads, which draws all eight tiles' labels with placeholders in place of their headlines and
+ * details. A range with no standouts shows nothing. [FastestReadNote] goes under the grid.
  *
  * The tiles don't respond to taps.
  */
 @Composable
-internal fun StandoutTiles(standouts: Standouts?, modifier: Modifier = Modifier) {
-    if (standouts != null && standouts.tiles.isEmpty()) return
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(GRID_GAP)) {
-        StatsGrid(minWidth = TILE_MIN_WIDTH) { item ->
-            if (standouts == null) {
-                Standout.entries.forEachIndexed { index, standout -> LoadingTile(standout, lead = index == 0, item) }
-            } else {
-                standouts.tiles.forEach { StandoutTileView(it, item) }
-            }
-        }
-        if (standouts?.fastestReadNote == true) {
-            val palette = OmnibusTheme.palette
-            Text(
-                text = stringResource(R.string.stats_standouts_fastest_note),
-                style = uiTextStyle(11.5.sp, FontWeight.Normal, palette.ink3).copy(lineHeight = 17.sp),
-                modifier = Modifier.testTag(StandoutsTestTags.NOTE),
-            )
-        }
+internal fun StandoutTiles(standouts: Standouts?) {
+    val item = Modifier.statsGridItem(TILE_MIN_WIDTH)
+    if (standouts == null) {
+        Standout.entries.forEachIndexed { index, standout -> LoadingTile(standout, lead = index == 0, item) }
+    } else {
+        standouts.tiles.forEach { StandoutTileView(it, item) }
     }
+}
+
+/** The note on how Fastest read counts days, for under the grid holding the standouts, when Fastest read is shown. */
+@Composable
+internal fun FastestReadNote(standouts: Standouts?, modifier: Modifier = Modifier) {
+    if (standouts?.fastestReadNote != true) return
+    Text(
+        text = stringResource(R.string.stats_standouts_fastest_note),
+        style = uiTextStyle(11.5.sp, FontWeight.Normal, OmnibusTheme.palette.ink3).copy(lineHeight = 17.sp),
+        modifier = modifier.testTag(StandoutsTestTags.NOTE),
+    )
 }
 
 /** One standout tile, read by a screen reader as one item: its label, headline and detail. */

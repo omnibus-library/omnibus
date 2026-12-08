@@ -18,7 +18,7 @@ import com.omnibus.omnibus.screenshot.Shot
 private fun GeneralGrid(cards: @Composable (Modifier) -> Unit) {
     Shot {
         ProvideStatsSurface(pageCardSurface()) {
-            StatsGrid(minWidth = CARD_MIN_WIDTH, modifier = Modifier.padding(20.dp)) { item -> cards(item) }
+            StatsGrid(Modifier.padding(20.dp)) { cards(Modifier.statsGridItem(CARD_MIN_WIDTH)) }
         }
     }
 }
