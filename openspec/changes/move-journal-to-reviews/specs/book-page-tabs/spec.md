@@ -39,12 +39,12 @@ The household journal SHALL appear in the reviews tab and SHALL NOT appear in th
 - **WHEN** a reader opens the reviews tab of the same book
 - **THEN** its journal entries and the "New entry" action appear there
 
-### Requirement: The highlights tab holds highlights alone
-The highlights tab SHALL show only the reader's highlights, across the full width of the tab's panel, and when there are none SHALL show an empty state about highlights alone. Binds: web, iOS, Android.
+### Requirement: The highlights tab holds no journal
+The highlights tab SHALL hold no journal content, SHALL span the full width of the tab's panel, and when the reader has no highlights SHALL show an empty state about highlights, not about the journal. Binds: web, iOS, Android.
 
 #### Scenario: A book with journal entries but no highlights
 - **WHEN** a reader opens the highlights tab of a book that has journal entries but no highlights
-- **THEN** the tab says there are no highlights yet and offers no journal action
+- **THEN** the tab says there are no highlights yet and shows no journal entry or journal action
 
 #### Scenario: Highlights on a wide screen
 - **WHEN** a reader with highlights opens the tab in a 1440-pixel-wide browser

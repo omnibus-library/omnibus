@@ -7,7 +7,7 @@ The household journal shares the Highlights tab today, which leaves Highlights o
 ## What Changes
 
 - The journal moves from the Highlights tab to the Reviews tab, always after the reviews, on every client: the web (desktop and phone), iOS and Android. On the web the tab becomes "Reviews & Journal" (shortened to "Reviews" on a phone); iOS and Android keep "Reviews". The tab count stays at four everywhere.
-- The Highlights tab shows highlights only, across the full panel width, with its own empty state in place of the shared "No highlights or journal entries" note.
+- The Highlights tab holds no journal and spans the full panel width, with its own empty state in place of the shared "No highlights or journal entries" note.
 - On a wide web layout the reviews tab keeps two columns: your review and the household's reviews on the left, the journal on the right, whether you are reading the book or have finished it.
 - On a phone (web at 720px and under, iOS, Android) reviews become compact so the journal is a short scroll away: your review is one card (a rating prompt that names your progress while unrated, stars and a two-line preview once written), and the household's reviews sit in one sideways-scrolling row of equal-height cards.
 - Each section says who it reaches: the journal goes to the household only and is never shared by link, while a review keeps its share-by-link tool.
