@@ -38,7 +38,7 @@ const UUID = "ec8495e8-0ce8-4cb1-8c1d-b646b0a717e0" as BookUuid;
 const BOOK = aWireBook({ formats: ["M4B"] });
 
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterAll(() => server.close());
 
 const writes: ListenWrite[] = [];
@@ -388,6 +388,8 @@ describe("PlaybackProvider", () => {
     });
 
     afterEach(() => {
+      // Unmount on the faked clock: on the real one a still-playing player reports a stretch the next test's handlers record.
+      cleanup();
       vi.useRealTimers();
     });
 
