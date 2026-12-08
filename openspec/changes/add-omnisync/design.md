@@ -1,0 +1,308 @@
+# Design
+
+## Context
+
+See proposal.md for the motivation and specs/omnisync/spec.md for the behavior.
+
+- **Cross-format resume** is assembled by `resume_candidate` in `db/src/cross_format/resume.rs`.
+  - `anchor_context` picks a tier and builds an `AnchorMap` of `(text_frac, audio_frac)` pairs. Declared sync points (`user_anchors` on the link) are merged over the chapter anchors from `anchors.rs`, and `interpolate` maps between neighbouring pairs.
+  - `audio_candidate` and `epub_candidate` turn the result into a `CrossFormatCandidate`.
+  - Every surface goes through this one function: the web and iOS resume calls, Kobo's `apply_follow_link_span`, and kosync's `xpointer_for`.
+- **The text ruler** is the `epub_spine_stats` walk (`visible_chars`, `chars_before`).
+  - `fraction_for_cfi` maps a CFI onto it, and `derive_candidate_cfi` / `cfi_at_spine_offset` map back.
+  - A test (`derive_candidate_cfi_lands_on_the_same_ruler_as_the_walk`) already pins the walk to the CFIs epub.js produces.
+- **The audio timeline** is `audio_timeline` in `mapping.rs`: the book's audio files concatenated by `ordinal`, with `sequence` and `narrations` link modes. Audio chapter marks live in `file_chapters`.
+- **iOS and Android** read cross-format resume from the network only (on iOS, `UserDataService.crossFormatResume`). Version 1 changes neither app, so online they receive whatever the server maps, and offline nothing changes.
+- **Permissions** are boolean columns on `users` (`can_upload`, `can_edit`, `can_download`, `can_start_requests`, …), carried in `UserPermissions`. The user editor shows the request grants only while book requests are on, which is the model for the new grant.
+- **The Files & Details tab** (`pages/BookDetail/FilesDetails.tsx`) already holds the `SyncRow` and `SyncLine` for books with both formats. The generate controls go there.
+- **The worker** (`db/src/worker/`) runs `Task` variants under keyed mutexes and per-kind semaphores. It already shells out to ffmpeg for HLS.
+- **Target hardware** is a NAS-class box with no GPU. A Raspberry Pi 5 is the floor we design for, and a Pi 4 has to work, slowly.
+- **The Phase 0 prototype** (Python, `prototypes/omnisync/`) produced every number below. It is the reference the Rust port must match, not something that ships.
+
+## Goals / Non-Goals
+
+**Goals:**
+- One alignment engine in Rust, with no Python or PyTorch at runtime or in the image.
+- The map plugs into the existing tier chain, so the web, Kobo and KOReader gain it through the code path they already use.
+- Generation is always a person's explicit request. The host never spends CPU on a map nobody asked for.
+- Bounded resources: one book at a time, memory that doesn't grow with book length, and a child process the worker can kill.
+
+**Non-Goals:**
+- Automatic, background or library-wide generation.
+- iOS and Android support: no controls, no status, and no offline map file. A later change can add a map download for offline switching. The stored segments already hold what it needs, and CFIs can be derived from them.
+- Word-level timings in the API, and read-along. Sentence start and end times are stored, which is enough to add read-along later.
+- GPU acceleration, on-device generation, and alignment on demand at switch time.
+- Tuning knobs for users. Thresholds are constants, tuned before release.
+
+## Decisions
+
+### 1. Forced alignment, at full coverage, when the map is generated
+
+We already have the text, so the model only has to find *when* each sentence is spoken. Every frame of audio is matched, so error cannot accumulate across a chapter (see *Drift* in Benchmarks).
+
+*Alternatives:*
+- **Transcribe, then align the transcript to the text (Whisper).** Whisper small.en at int8 manages 10.8× realtime for transcription alone, against 123× for the whole forced-alignment pipeline. It would also need a second, fuzzy alignment step.
+- **Sparse anchors with interpolation.** Align a 20 s clip every *N* minutes and interpolate between clips, by character count or on a clock with silences removed. Speaking rate varies too much: at 8% of the audio, only 29% of sentence starts land within 1 s. See Benchmarks.
+- **Align a single clip around the reader at switch time.** This is as accurate as the full run (within 0.01 s) and costs about 1.3 s of CPU per switch on a desktop. Rejected for two reasons:
+  - it needs the server at the moment of the switch, which rules out a later offline map;
+  - it adds an estimated 10–25 s wait on a Pi.
+
+### 2. The model: NeMo Conformer-CTC small
+
+We use `stt_en_conformer_ctc_small` in its ONNX export.
+
+| Property | Value |
+|---|---|
+| Size (fp32) | 85 MB |
+| Vocabulary | 1024 SentencePiece pieces plus blank |
+| Output frame rate | 25 frames per second |
+| Licence | CC-BY-4.0 |
+
+It was the fastest and the most accurate candidate (see Benchmarks). The licence allows commercial use and asks for attribution, which goes in the admin card's model line and in the user docs.
+
+*Alternatives:*
+- **wav2vec2-base-960h** (MIT): 7× slower and slightly less accurate.
+- **Citrinet-512** (CC-BY-4.0): matched it on accuracy and was within 4% on 4-thread speed, but is 149 MB. It stays in the prototype as the fallback if the Conformer misbehaves on ARM.
+- **MMS_FA:** CC-BY-NC, so unusable, and 6.3× realtime.
+- **The int8 Conformer export** (46 MB): not adopted until it is measured on ARM. int8 was slower and lossy for wav2vec2 on x86.
+
+### 3. The pipeline
+
+Every parameter below is the one the prototype validated.
+
+1. **Narrated text.** The worker walks the EPUB with the `epub_spine_stats` walk, so every offset is on the existing ruler. It drops non-linear spine items, navigation documents, and footnote and endnote bodies.
+2. **Sentences.** The aligner splits text with rule-based sentence ends:
+   - it handles abbreviations (`Mr.`, `Dr.`, `St.`) and closing quotes;
+   - it soft-splits any sentence over 40 words at `;`, `:` and `,`.
+   An off-the-shelf splitter (pysbd) produced an 898-word "sentence" on curly-quoted dialogue and stalled coverage at 32%, which is why the cap exists. Each sentence gets a normalized copy used only for matching: lower-cased, numbers spelled out, `mr` → `mister`, punctuation dropped. Offsets always refer to the original text.
+3. **Windows by chapter.** Audio chapters (`file_chapters`, or per-file MP3 stems) are paired with ebook chapters by the matching in `anchors.rs`, and each pair is aligned separately, so one bad chapter can't spill into the next. Where pairing fails, the whole book aligns as one stream, which the sliding window below already handles.
+4. **Audio.** ffmpeg streams 16 kHz mono f32 into the aligner, so a 20 h book is never held in memory (it would take 4.6 GB).
+5. **Features.** Kaldi-style log-mel filterbank:
+   - 80 bins, 25 ms Povey window, 10 ms hop;
+   - pre-emphasis 0.97, no dither, `snip_edges = false`;
+   - per-feature mean and variance normalized over each 30 s chunk plus 2 s of context on each side.
+   This matches what the sherpa-onnx export was validated with.
+6. **Inference.** An ONNX Runtime session processes 30 s chunks with 2 s of context, using about 4 intra-op threads (see decision 4). Each chunk yields log-probabilities. Blank moves to column 0, and a "star" (wildcard) column is appended at a constant −3 per frame.
+   - **Memory:** emissions are 1026 columns wide, so a 60-minute chapter would need 369 MB. They live instead in a ring buffer of the chunks the current window spans: about 120 s, or 12 MB.
+7. **Tokens.** The text is cut into the model's own SentencePiece unigram pieces. We do this with a small Viterbi over the piece scores shipped in the model bundle, not the C++ sentencepiece library. The prototype's greedy longest-match was close enough, but the real segmentation is what the model was trained on.
+8. **Search.** A CTC Viterbi over `[blank, t0, blank, t1, …]`:
+   - A star token sits at the window start and between sentences, so audio with no text (credits, music) parks there.
+   - **Free end:** the path may stop in any state on the last frame. Without this, the 36 s LibriVox preamble plus overflowing text dragged chapter 1 about 330 s out of place.
+   - **Skip arcs** jump from one star to a later star at a cost of 50 per skipped sentence, up to 6 sentences, so text with no audio is skipped rather than smeared across real speech. In the prototype's perturbation probe this took injected text from 69.7% to 99.4% of sentences within 1 s, with the clean book unchanged (1,297 of 1,299 sentences aligned).
+   - **Windows** are 90 s long with a 15 s margin and 1.5× slack on the text budget.
+     - A sentence is committed once it ends before the margin.
+     - A sentence the path didn't reach starts the next window.
+     - A window that commits nothing slides forward by 75 s.
+     - Backpointers are `i16`, about 9 MB per window. Aligning a whole chapter at once would need about 10 GB.
+9. **Confidence and coverage.**
+   - A sentence's confidence is the mean posterior over its token frames. Below 0.5 it is dropped, never guessed.
+   - Coverage is matched narrated characters over all narrated characters. Below 70% the map is *partial*.
+10. **Output.** Segments of `(spine_index, char_start, char_end, audio_start, audio_end, confidence)` on the map's concatenated timeline.
+
+### 4. The aligner runs as a separate process
+
+The new workspace crate `omnisync/` builds a library and an `omnisync` binary.
+
+- **Division of work.** The worker does the text walk, because that code lives in `db`, and writes a manifest: spine texts on the walk's ruler, the audio files and offsets, and the chapter pairs. It spawns `omnisync align --manifest <path> --model <dir>` and reads JSON lines from stdout: progress events, then segments, then a summary.
+- **Isolation.** The child runs at `nice 10` with `min(4, max(1, cores / 2))` threads. Killing it cancels the job.
+- **`db` stays independent of ONNX Runtime.** The crate depends on `ort` with the `load-dynamic` feature, so `libonnxruntime` is opened at runtime and no other crate links against it.
+- **Timeout:** the larger of 30 minutes and half the book's audio duration, which assumes at least 2× realtime.
+
+*Alternative:* run in process on a blocking thread. Rejected because ONNX Runtime's memory arena would stay in the server for good, a crash would take the server down, and cancelling would be cooperative only.
+
+### 5. Storage
+
+A migration adds two tables:
+- `omnisync_maps`: book, `ebook_file_id` and ebook snapshot, the ordered `audio_file_ids` and audio snapshot, `model_id`, status, coverage, progress, error, `requested_by`, `requested_at` and timestamps. Statuses are `queued | running | ready | partial | failed`.
+- `omnisync_segments`: `WITHOUT ROWID`, keyed on `(map_id, spine_index, char_start)`, with an index on `(map_id, audio_start)`.
+
+A 300k-word book is about 15–25k rows. These are the same shapes the superseded `docs/specs/omnisync.md` sketched.
+
+- **Regenerate inserts a new row** beside the current one. The old row and its segments stay in use until the new one is ready or partial, then go in the same transaction. If the new run fails, the old map stays.
+- **Remove deletes** the book's rows and segments, including a queued or running one, whose child is killed. Nothing re-queues on its own, so no tombstone is needed.
+- **Admin state** lives in settings: `omnisync_enabled` (boolean, off by default) and the model's id, status and error.
+- **The permission** is a new `users.can_initiate_omnisync` column, default 0, backfilled to 1 for admins, following the `can_start_requests` migration. Checks let admins through, as `can_edit` does.
+- **The `omnisync_` prefix** avoids `alignment`, which already names an endpoint and `db/src/cross_format/alignment.rs`.
+
+### 6. Pairing, identity and staleness
+
+- **The default pair** is the book's served EPUB (`book_file_with_id(.., "EPUB")`) with all its audio files in `audio_timeline` order. Version 1 generates only this pair. A link in `narrations` mode, which uses just its primary file, falls back to the existing tiers until a later change adds per-link pairs.
+- **Staleness.** Both sides are fingerprinted with the same `(scan_key, wire etag)` validator links already use ([rule 09](../../../.claude/rules/09-content-validators.md)). A mismatch makes the map unusable at once, and the status reads *out of date*. Nothing re-queues the book; the sync row offers *Regenerate*.
+- **Which map applies** to a user and a book: one that is ready or partial and not stale, whose ebook file is the source row's `book_file_id`, and whose audio list matches the link's mode.
+
+### 7. A new top tier, snapping to sentences
+
+`anchor_context` checks for an applicable map first.
+
+- **Ebook → audio.** Binary-search the segment whose character range holds the source offset. A position between matched segments takes the next matched segment's `audio_start`.
+- **Audio → ebook.** Find the segment whose span, from its `audio_start` to the next segment's `audio_start`, holds the time. Its `char_start` becomes the fraction and, through `cfi_at_spine_offset` (with `derive=cfi`), the CFI.
+
+Both directions snap to a sentence start instead of interpolating inside a sentence, because the spec asks for the start of the sentence. A gap longer than one chapter falls through to the existing anchors for that stretch.
+
+Candidates report `confidence: user_anchored` and `sentence_matched: true` (decision 8). Kobo's span derivation and kosync's xpointer path follow unchanged.
+
+*Alternative:* feed every sentence into `AnchorMap` as a `(text_frac, audio_frac)` pair and reuse `interpolate`. Rejected because it interpolates inside a sentence and across unmatched gaps, and the spec forbids both.
+
+### 8. Wire compatibility
+
+- **No new `MappingConfidence` value.** iOS decodes it as a closed enum, so a fourth value would break every shipped build's resume response.
+- **`sentence_matched`.** An optional `sentence_matched: bool` goes on `CrossFormatCandidate` and on the alignment view. The web client uses it for its copy. The mobile apps ignore it.
+- **`can_initiate_omnisync`** is added to `UserPermissions` and `AdminUserRow`. iOS decodes these with `Codable`, which ignores unknown keys. Android must too (see Risks).
+
+### 9. The request queue
+
+The queue is the `queued` rows of `omnisync_maps`, ordered by `requested_at`. It is derived from the tables, so it survives restarts with no separate store.
+
+- **What enqueues:** only `POST /api/books/{uuid}/omnisync`, from a user with `can_initiate_omnisync`, while Omnisync is enabled and its model installed. A book that already has a queued or running map answers with the existing request rather than queueing twice. The request is refused when:
+  - the book lacks either format;
+  - the book isn't in English;
+  - Omnisync is off or its model isn't installed.
+- **What wakes the runner:** a new request, a map finishing, and boot. At boot a map left `running` returns to `queued` and runs again. That only finishes work someone asked for.
+- **Running it:** each book is one `Task::OmnisyncAlign` behind its own semaphore of 1, so at most one map is generated at a time. It does not use the scan semaphore.
+- **Turning Omnisync off** deletes the queued rows, kills the running child and deletes its row. Ready and partial maps stay in the tier.
+- **Failures** are not retried. A failed map shows its reason, and *Regenerate* is the only way to try again.
+
+### 10. Permission and controls
+
+- **Who may ask.** `can_initiate_omnisync`, or admin. The REST handlers check it for generate, regenerate and remove; reading status needs only access to the book.
+- **Why a new permission.** `can_edit` is granted for metadata work. Generating a map costs an hour or more of host CPU, so an admin grants that separately.
+- **Where it is shown.** The user editor lists the grant only while Omnisync is enabled, the way it lists the request grants only while book requests are on.
+
+### 11. The model bundle
+
+The bundle is a pinned release asset in this repo, `omnisync-model-v1`. It holds:
+- `model.onnx`;
+- `tokens.tsv` (pieces and scores, exported once from the model's `tokenizer.model`);
+- `manifest.json` (sha256 of each file, frame rate, feature settings);
+- the CC-BY-4.0 notice.
+
+Turning Omnisync on downloads it to `$OMNIBUS_DATA_DIR/omnisync/models/<id>/` and checks it against hashes pinned in code. The generate controls appear only once it is installed. An air-gapped admin can unpack the same bundle there by hand. After a model upgrade, maps made with the old model stay in use, and nothing regenerates them automatically. Their status names the older model, and *Regenerate* re-runs a map with the new one.
+
+### 12. Tooling, all Rust
+
+The `omnisync` binary has four subcommands:
+- `align`: the worker protocol.
+- `bench --manifest`: times decoding, features, inference and search, and prints realtime factors and peak RSS.
+- `eval --segments --reference`: scores segments against reference word timings. It matches words with the `similar` crate's diff and counts only runs of 3 or more matching words, as the prototype's `compare.py` did. It prints the sentence-start median, p90, the share within 1 s, and the drift slope.
+- `decode`: a greedy transcript of a clip, for checking feature and model parity.
+
+A dev-only `omnibus-db` example builds a manifest from any EPUB and audio files, so `just omnisync-bench <epub> <audio…>` works on any book, including on a Pi.
+
+Recipes:
+- `just omnisync-model` fetches the bundle into the dev data dir.
+- `just omnisync-eval` aligns the CI fixture and fails on regression.
+
+The fixture's reference timings are static data checked into the fixture asset (Whisper word times, produced once). No Python runs in CI or ships.
+
+### 13. Nix and Docker
+
+- **Nix:** `flake.nix` adds nixpkgs' `onnxruntime` to the default shell and sets `ORT_DYLIB_PATH`.
+- **Docker:** the image installs the pinned official ONNX Runtime shared library for amd64 and arm64, plus the `omnisync` binary next to `omnibus`, which finds it beside its own executable.
+- `cargo deny` is checked for `ort` and its dependencies.
+
+### 14. UI
+
+Per DESIGN.md: quiet chrome, no new colors, and labels in Space Mono uppercase. Exact layout comes from the comps.
+
+- **Files & Details.** The existing `SyncRow` (rendered for books with both formats) gains one status line under `SyncLine`. It reads one of:
+  - *Matched sentence by sentence*;
+  - *Waiting to match · 2 ahead*;
+  - *Matching sentences · 38%*;
+  - *Partly matched · 61%*;
+  - *Out of date*;
+  - *Couldn't match* with the reason;
+  - *Language not supported yet*;
+  - nothing, when a book has never been matched and the viewer can't ask for a map.
+  - **Controls.** A viewer allowed to ask (decision 10) gets *Generate sentence sync*, or *Regenerate* once a map exists, plus *Remove*. They are ghost small buttons, shown only while Omnisync is enabled and its model installed.
+  - **Confirmations.** *Remove* confirms through the shared `ConfirmDialog`. *Generate* doesn't, because it can be removed while queued.
+  - **Waits** use the shared loading kit ([rule 12](../../../.claude/rules/12-loading-states.md)). The status polls while a map is queued or running.
+- **Admin page.** An `OmnisyncCard`, shaped like `PublicReviewsCard`, shows:
+  - a `settings-switch` for on and off, with a note that turning it off keeps finished maps;
+  - the model's download progress, status and CC-BY attribution;
+  - the book being matched and the number waiting;
+  - recent failures.
+- **User editor.** A *Start sentence sync* grant joins the permission list while Omnisync is enabled.
+- **iOS and Android.** Nothing.
+
+## Benchmarks
+
+Test conditions:
+- **Pair:** *Dr Jekyll and Mr Hyde*, LibriVox (2.9 h, 10 files), with the Project Gutenberg EPUB.
+- **Reference:** Whisper small.en word timestamps.
+- **Machine:** Ryzen 7 7800X3D, CPU only, 4 threads unless noted.
+- **Scoring:** sentence-start error against the reference.
+
+Python numbers include interpreter overhead that the Rust search won't have.
+
+**Speed and accuracy, full book**
+
+| Model | Realtime factor (4 threads, chapter 1) | Full book (8 threads) | Median / p90 | Within 1 s | Off by > 2 s |
+|---|---|---|---|---|---|
+| wav2vec2-base | 16.8× | 444 s | 0.32 / 0.54 s | 98.2% | 8 |
+| **Conformer-CTC small** | **122.6×** | **102 s** | **0.26 / 0.46 s** | **99.1%** | **2** |
+| Citrinet-512 | 118.2× | 71 s | 0.30 / 0.50 s | 98.9% | 5 |
+| MMS_FA | 6.3× | — | — | — | — |
+| Whisper small.en int8 (transcription only) | 10.8× | — | — | — | — |
+
+- With the Conformer, inference is 92% of the time. The search took 0.6 s and decoding 0.4 s for a 16-minute chapter.
+- Coverage was 98.2–100% in every chapter.
+
+**Drift** (Conformer-CTC small): error by fifth of each chapter, median / p90.
+
+| 0–20% | 20–40% | 40–60% | 60–80% | 80–100% |
+|---|---|---|---|---|
+| 0.26 / 0.46 | 0.28 / 0.48 | 0.26 / 0.44 | 0.24 / 0.42 | 0.26 / 0.48 |
+
+- In the 46-minute chapter, the error's slope is 0.0 ms per minute, and the first and last 5 minutes have medians of 0.18 s and 0.20 s.
+- The steady ~0.26 s is an offset against Whisper's word timings, not drift.
+
+**Rejected interpolation strategies** (error against the full alignment)
+
+| Strategy | Audio run through the model | Median | p90 | Within 1 s | Within 10 s |
+|---|---|---|---|---|---|
+| Chapter-linear (today's tier) | 0% | 8.3 s | 19 s | 7% | 61% |
+| Clip every 5 min, on a clock with silences removed | 8% | 1.8 s | 5.8 s | 29% | 96% |
+| Clip every 2 min, on a clock with silences removed | 20% | 0.9 s | 2.9 s | 53% | 99% |
+| Clip every 1 min, clock time | 39% | 0.35 s | 1.7 s | 75% | 99.5% |
+| One clip at switch time (120 trials each way) | 1–2 clips per switch | 0.00–0.01 s | 0.01 s | 99.2–100% | — |
+
+**Raspberry Pi projection** (to be replaced by measurement, see tasks)
+
+These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a further 2–3× slower.
+
+| | Pi 5 | Pi 4 |
+|---|---|---|
+| Realtime factor | 12–20× | 4–7× |
+| One 20 h book | 60–100 min | 3–5 h |
+| One 11 h book (typical) | 35–55 min | 1.5–2.75 h |
+
+## Risks / Trade-offs
+
+- **[One clean, single-narrator book]** Music, accents, several narrators and abridgement are untested. → Before release, measure a commercial-style recording and a multi-narrator recording (task 0.2). Partial maps and fallback tiers bound the damage.
+- **[Pi numbers are projections]** Conformer attention may scale differently on ARM. → Benchmark on a real Pi 5 and Pi 4 (task 0.1). The release gate is at least 10× realtime on a Pi 5. Citrinet and the int8 export are the fallbacks.
+- **[Search parameters were tuned at 50 fps]** The star penalty and skip-arc cost were tuned for wav2vec2, and the Conformer run didn't use skip arcs. → Re-run the perturbation probe with the Conformer and re-tune (task 0.3).
+- **[Host load from requests]** A user with the permission could queue dozens of books, and each takes an hour or more on a Pi. Several things bound it:
+  - one book at a time, under `nice`;
+  - the permission is off by default;
+  - the admin switch drops the queue.
+  A per-user queue cap is an open question.
+- **[Android decoding]** If the Android app decodes `UserPermissions` strictly, the new flag breaks sign-in there. → Confirm the Android decoder ignores unknown keys before release (task 6.1).
+- **[Model hosting]** GitHub might be unreachable, or the install air-gapped. → Hash-pinned bundle and a documented manual install. Failure leaves today's sync in place.
+- **[ONNX Runtime fails to load]** → The feature reports itself unavailable on the admin card. Nothing else is affected.
+- **[Progress is stored per format, not per file]** A reader switching between two EPUBs of one book can feed the wrong file's CFI. → Map selection checks `book_file_id`. The underlying issue is out of scope.
+
+## Migration Plan
+
+1. The migrations create tables and add a permission column that only admins hold, and Omnisync is off by default. So upgrading changes nothing until an admin turns it on and someone presses *Generate*.
+2. Ship server, web and Kobo/KOReader support together. The iOS and Android apps don't change. Online, they receive map-backed positions through the existing endpoint.
+3. **Rollback:**
+   - Removing a book's map restores its previous behavior at once.
+   - Turning Omnisync off stops new work but keeps finished maps in use.
+   - Downgrading the server leaves the tables unused (migrations are forward-only), and the model under `$OMNIBUS_DATA_DIR/omnisync/` can be deleted.
+
+## Open Questions
+
+- Whether turning Omnisync off should also take finished maps out of use. It doesn't in version 1, so an admin can stop the CPU cost without losing what was paid for.
+- Whether to cap how many books one user can have queued.
+- Later releases: a library-wide or automatic generation option, and iOS and Android support with an offline map.
+- The default thread count on 4-core hosts. This is tuned from the Pi runs and doesn't change behavior.
