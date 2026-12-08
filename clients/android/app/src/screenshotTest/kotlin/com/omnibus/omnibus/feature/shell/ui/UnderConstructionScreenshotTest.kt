@@ -1,0 +1,15 @@
+package com.omnibus.omnibus.feature.shell.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import com.android.tools.screenshot.PreviewTest
+import com.omnibus.omnibus.screenshot.Shot
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun UnderConstructionYou() {
+    Shot {
+        UnderConstructionScreen(UnderConstructionPage.You)
+    }
+}
