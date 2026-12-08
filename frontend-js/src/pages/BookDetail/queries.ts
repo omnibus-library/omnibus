@@ -17,6 +17,7 @@ import {
   fetchJournalEntries,
   fetchProgress,
   fetchReadStatus,
+  fetchReviewShare,
   fetchReviews,
   fetchShelves,
   fetchShelvesContaining,
@@ -74,6 +75,13 @@ export const reviewsQuery = (uuid: BookUuid) =>
     queryFn: () => fetchReviews(uuid),
   });
 
+/** Whether the server hands out review links, and the link to your review once you made one. */
+export const reviewShareQuery = (uuid: BookUuid) =>
+  queryOptions({
+    queryKey: ["book", uuid, "reviews", "share"],
+    queryFn: () => fetchReviewShare(uuid),
+  });
+
 export const highlightsQuery = (uuid: BookUuid) =>
   queryOptions({
     queryKey: ["book", uuid, "highlights"],
@@ -106,19 +114,17 @@ export function useWish(book: BookDetail) {
   return fileless ? (wish.data ?? null) : null;
 }
 
-/** The shelf list, the shelves holding the book by hand and by rule, and whether it is wished: one read, so they agree. */
+/** The shelf list and the shelves holding the book by hand and by rule: one read, so they agree. */
 export const shelvesQuery = (uuid: BookUuid) =>
   queryOptions({
     queryKey: ["book", uuid, "shelves"],
-    queryFn: async ({ client }): Promise<ShelfFacts> => {
-      const [all, manualIds, smartIds, wishlist] = await Promise.all([
+    queryFn: async (): Promise<ShelfFacts> => {
+      const [all, manualIds, smartIds] = await Promise.all([
         fetchShelves(),
         fetchShelvesContaining(uuid),
         fetchSmartShelvesContaining(uuid),
-        // Through the cache, so a wishlist refetch already under way is shared.
-        client.fetchQuery(wishlistQuery(uuid)),
       ]);
-      return { all, manualIds, smartIds, wished: wishlist !== null };
+      return { all, manualIds, smartIds };
     },
   });
 
@@ -166,8 +172,8 @@ export const householdQuery = (uuid: BookUuid) =>
     queryFn: () => fetchBookHousehold(uuid),
   });
 
-// A wishlist or copy write changes the record (`hasPhysical`, visibility), the copies, the wish
-// and the shelf facts, but nothing else on the page.
+// A copy write changes the record (`hasPhysical`, visibility), the copies and the shelf facts; a
+// wishlist write the record and the wish. Both share this refresh, and nothing else on the page moves.
 export function refreshAround(client: QueryClient, uuid: BookUuid) {
   return Promise.all([
     client.invalidateQueries({

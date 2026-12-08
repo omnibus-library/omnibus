@@ -504,6 +504,7 @@ export function aWireShelf(
     owner_has_avatar: false,
     book_count: 2,
     cover_uuids: [],
+    favorite: true,
     ...overrides,
   };
 }
@@ -645,6 +646,7 @@ export function aWireShelfDetail(overrides: Partial<Shelf> = {}): Shelf {
     owner_username: "ada",
     owner_has_avatar: false,
     book_count: 2,
+    favorite: true,
     ...overrides,
   };
 }

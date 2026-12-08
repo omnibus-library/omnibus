@@ -423,7 +423,7 @@ export function wishlistFake({
     http.post("/api/scan/resolve-meta", async ({ request }) => {
       const { meta } = ResolveMetaRequest.parse(await request.json());
       metaLookups.push(meta);
-      return HttpResponse.json(outcomeFor(meta.isbn13, meta));
+      return HttpResponse.json(outcomeFor(meta.isbn13 ?? "", meta));
     }),
     http.post("/api/scan/wishlist", async ({ request }) => {
       const body = WishlistAddRequest.parse(await request.json());
@@ -439,7 +439,7 @@ export function wishlistFake({
           uuid,
           title: body.meta.title,
           authors: body.meta.authors,
-          isbn13: body.meta.isbn13,
+          isbn13: body.meta.isbn13 ?? undefined,
         });
       }
       if (!state.books.has(uuid)) {

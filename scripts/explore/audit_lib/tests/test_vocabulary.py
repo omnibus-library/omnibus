@@ -31,6 +31,13 @@ class VocabularyTests(unittest.TestCase):
         self.assertEqual(cls.kind, vocabulary.OUT_OF_SCOPE)
         self.assertEqual(cls.detail, vocabulary.SCOPE_METADATA)
 
+    def test_classify_leaves_a_reviews_text_and_link_to_the_agent_and_reads_a_visit_as_a_look(self) -> None:
+        for name in ("review.write", "review.share", "review.unshare", "reviews.share"):
+            cls = vocabulary.classify(name)
+            self.assertEqual(cls.kind, vocabulary.OUT_OF_SCOPE, name)
+            self.assertEqual(cls.detail, vocabulary.SCOPE_REVIEW, name)
+        self.assertEqual(vocabulary.classify("review.open").kind, vocabulary.OBSERVATION)
+
     def test_classify_never_guesses_a_write_from_an_unknown_verb(self) -> None:
         for name in ("shelf.reorder", "player.scrub", "journal.pin"):
             cls = vocabulary.classify(name)

@@ -7,19 +7,12 @@ export type Shelf = {
   kind: string;
   name: string;
   book_count: number;
+  /** Whether the asking reader has it on their Library row. */
+  favorite: boolean;
 };
 
 /** The id and name a shelf is picked by on screen. */
 export type ShelfRef = Pick<Shelf, "id" | "name">;
-
-/** `ownerId`'s own wishlist among `shelves`, which lists others' too. */
-export function wishlistOf(shelves: Shelf[], ownerId: number): ShelfRef {
-  const wishlist = shelves.find(
-    (shelf) => shelf.kind === "wishlist" && shelf.owner_user_id === ownerId,
-  );
-  if (!wishlist) throw new Error(`user ${ownerId} has no Wishlist shelf`);
-  return { id: wishlist.id, name: wishlist.name };
-}
 
 /** One rule of a smart shelf, as the create request sends it. */
 export type ShelfRule = { field: string; op: string; value: string };
@@ -38,6 +31,8 @@ export type NewShelf = {
   match_mode: "all" | "any" | null;
   rules: ShelfRule[];
   book_uuids: string[];
+  /** Puts it on the creator's Library row; the server defaults it on. */
+  favorite?: boolean;
 };
 
 /** A smart shelf that matches books by `author`; nothing is hand-picked. */

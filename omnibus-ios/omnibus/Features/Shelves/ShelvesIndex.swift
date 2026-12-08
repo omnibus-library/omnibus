@@ -2,16 +2,15 @@
 //  What the shelves index shows: filtered, grouped by owner, ordered, counted.
 //
 //  The web's `shelvesIndex.ts` makes the same cuts, and the two must agree —
-//  the viewer's shelves first, everyone else's by name, the Wishlist trailing
-//  each group — so a household sees one arrangement on every client. Pure
-//  functions over `ShelfSummary`, so the screen stays layout and the rules
-//  stay testable.
+//  the viewer's shelves first, everyone else's by name — so a household sees
+//  one arrangement on every client. Pure functions over `ShelfSummary`, so the
+//  screen stays layout and the rules stay testable.
 
 import Foundation
 
 /// The kind toggle's options, in toolbar order.
 enum ShelfKindFilter: String, CaseIterable, Identifiable, Sendable {
-    case any, smart, manual, wishlist
+    case any, smart, manual
 
     var id: Self { self }
 
@@ -20,7 +19,6 @@ enum ShelfKindFilter: String, CaseIterable, Identifiable, Sendable {
         case .any: "All"
         case .smart: "Smart"
         case .manual: "Hand-picked"
-        case .wishlist: "Wishlists"
         }
     }
 
@@ -29,7 +27,6 @@ enum ShelfKindFilter: String, CaseIterable, Identifiable, Sendable {
         case .any: true
         case .smart: kind == .smart
         case .manual: kind == .manual
-        case .wishlist: kind == .wishlist
         }
     }
 }
@@ -143,9 +140,7 @@ enum ShelvesIndex {
             }
     }
 
-    // The Wishlist trails under either order: it is the one shelf nobody curated.
     private static func inGroupOrder(_ a: ShelfSummary, _ b: ShelfSummary, sort: ShelvesSort) -> Bool {
-        if (a.kind == .wishlist) != (b.kind == .wishlist) { return b.kind == .wishlist }
         if sort == .bookCount, a.bookCount != b.bookCount { return a.bookCount > b.bookCount }
         let (an, bn) = (a.name.lowercased(), b.name.lowercased())
         return an != bn ? an < bn : a.id < b.id

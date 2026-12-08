@@ -128,6 +128,7 @@ async fn seed_kobo_shelf(pool: &SqlitePool, owner_id: i64) -> Result<(), ShelfEr
         match_mode: Some(MatchMode::Any),
         rules: ["EPUB", "CBZ", "PDF"].map(includes_format).to_vec(),
         book_uuids: vec![],
+        favorite: true,
     };
     let shelf = omnibus_db::shelves::create_shelf(pool, owner_id, &request).await?;
     let sync = UpdateShelfRequest {

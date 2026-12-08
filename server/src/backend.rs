@@ -65,6 +65,7 @@ mod scan;
 mod search;
 mod series;
 mod settings;
+mod share;
 mod shelves;
 mod stats;
 mod suggestions;
@@ -84,6 +85,7 @@ pub use process_meta::{
     app_version, build_id, init_app_version, init_build_id, init_repo_root, repo_root,
 };
 pub use react_ui::{react_dir, react_ui_router, REACT_DIR_ENV};
+pub use share::share_router;
 
 /// The boot env var that turns the book-requests feature on (`1`, `true` or `yes`).
 pub const BOOK_REQUESTS_ENV: &str = "OMNIBUS_BOOK_REQUESTS";

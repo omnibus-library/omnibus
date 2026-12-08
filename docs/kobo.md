@@ -21,11 +21,8 @@ Kobo](#testing-without-a-device) instead.
 ## Send a book over USB
 
 Your Kobo plugs into the computer running the browser (never the Omnibus
-server), and the book copies onto it over USB.
-
-On **Chrome or Edge**, Omnibus writes the file straight onto the plugged-in
-device in one click. On other browsers (Firefox, Safari), it downloads the KEPUB
-and you copy it over yourself. Both are described below.
+server). **Send to Kobo** downloads the book as a KEPUB, and you copy it onto
+the device yourself. It works the same in every browser.
 
 > [!TIP]
 > This transfer is completely safe for your device. Copying a file over USB
@@ -34,33 +31,17 @@ and you copy it over yourself. Both are described below.
 > never touches the device's internal database. (That is *not* true of
 > [wireless sync](#wireless-sync), which does write to it.)
 
-### Chrome / Edge — one-click write
-
-1. Connect your Kobo with a USB cable and tap **Connect** on the device. It
-   appears as a USB drive.
-2. Open the book's page in Omnibus and click **Send to Kobo**.
-3. The first time, your browser asks you to pick a folder — choose the **Kobo
-   drive** and allow saving. Omnibus remembers it, so later sends write silently
-   with no prompt.
-4. When it reports success, **eject the Kobo safely**, then unplug it. The book
-   appears in your library, titled from its own metadata (not the filename).
-
-On this one-click write path, Omnibus files each book under `<Author>/<Title>/`
-on the drive (the same tidy layout Calibre uses), so browsing the device over
-USB stays organized rather than a pile of files at the root. (The download-then-
-copy path below hands you a single file instead — drop it wherever you like.)
-
-### Other browsers — download, then copy
-
-1. Open the book's page in Omnibus and click **Send to Kobo**. A file named
-   `<id>.kepub.epub` downloads to your computer.
+1. Open the book's page in Omnibus and click **Send to Kobo** (on the
+   **Files & Details** tab). A file named `<id>.kepub.epub` downloads to your
+   computer.
 2. Connect your Kobo with a USB cable and tap **Connect** on the device. It
    appears as a USB drive.
 3. Copy the downloaded `.kepub.epub` file onto the Kobo drive. You can drop it at
    the top level or into any folder — the Kobo scans the whole drive.
-4. **Eject the Kobo safely**, then unplug it. The book appears in your library.
+4. **Eject the Kobo safely**, then unplug it. The book appears in your library,
+   titled from its own metadata (not the filename).
 
-Either way, open the book on the Kobo and you'll get the faster KEPUB page turns.
+Open the book on the Kobo and you'll get the faster KEPUB page turns.
 
 ### What this does and doesn't do
 

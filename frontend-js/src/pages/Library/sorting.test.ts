@@ -60,7 +60,6 @@ describe("headerSort", () => {
 describe("sortLockReason", () => {
   it.each([
     ["a hand-picked shelf", "manual", "shelf order"],
-    ["a wishlist", "wishlist", "shelf order"],
     ["a smart shelf", "smart", null],
     ["the whole library", null, null],
   ] as const)("reads %s as %s", (_name, kind, reason) => {

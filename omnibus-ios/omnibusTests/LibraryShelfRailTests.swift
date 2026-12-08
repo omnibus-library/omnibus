@@ -1,13 +1,11 @@
 //  LibraryShelfRailTests.swift
 //  Which shelves reach the landing rail.
 //
-//  `GET /api/shelves` answers with everything the caller may *see*, not
-//  everything they own — a public shelf from another account, and for an admin
-//  every account's private ones too. Rendering that verbatim filled the rail
-//  with other people's; restricting it to shelves you own emptied it for
-//  everyone who had never made one, hiding the only real shelf on a shared
-//  instance. The line that holds is *deliberate and shared*: an auto-issued
-//  wishlist is neither.
+//  The reader's favorites, and nothing else, once the server flags them. A
+//  server older than favorites sends no flag, and there the old line holds:
+//  `GET /api/shelves` answers with everything the caller may *see* — a public
+//  shelf from another account, and for an admin every account's private ones
+//  too — so the rail keeps *yours, or shared on purpose*.
 
 import Testing
 
@@ -15,12 +13,12 @@ import Testing
 
 private func preview(
     id: Int64 = 1, owner: Int64 = 7, kind: ShelfKind = .manual, name: String = "Reread",
-    books: Int64 = 3, visibility: ShelfVisibility = .public
+    books: Int64 = 3, visibility: ShelfVisibility = .public, favorite: Bool? = nil
 ) -> ShelfPreview {
     ShelfPreview(
         shelf: ShelfSummary(
             id: id, ownerUserId: owner, ownerUsername: "owner-\(owner)", kind: kind,
-            name: name, visibility: visibility, accent: nil, bookCount: books
+            name: name, visibility: visibility, accent: nil, bookCount: books, favorite: favorite
         ),
         covers: []
     )
@@ -28,6 +26,67 @@ private func preview(
 
 @Suite("Landing shelves rail")
 struct LibraryShelfRailTests {
+    @Test("keeps only the favorites once the server flags them")
+    func keepsOnlyFavorites() {
+        // Three of your own, one favorited: the rail is that one.
+        let rail = LibraryModel.railShelves(
+            [
+                preview(id: 1, owner: 7, favorite: false),
+                preview(id: 2, owner: 7, favorite: true),
+                preview(id: 3, owner: 7, favorite: false),
+            ],
+            userId: 7
+        )
+        #expect(rail.map(\.id) == [2])
+    }
+
+    @Test("keeps a favorite with nothing on it")
+    func keepsAnEmptyFavorite() {
+        let empty = preview(id: 1, owner: 7, books: 0, favorite: true)
+        #expect(LibraryModel.railShelves([empty], userId: 7).map(\.id) == [1])
+    }
+
+    @Test("a reader with no favorites gets an empty rail")
+    func noFavoritesLeavesTheRailEmpty() {
+        // Not the old rule's own-and-public set: the flag is there, it just
+        // says no on every shelf.
+        let rail = LibraryModel.railShelves(
+            [preview(id: 1, owner: 7, favorite: false), preview(id: 2, owner: 9, favorite: false)],
+            userId: 7
+        )
+        #expect(rail.isEmpty)
+    }
+
+    @Test("a favorite on someone else's shelf reaches the rail")
+    func keepsAFavoriteOnAnotherReadersShelf() {
+        // The server only lists what you may see, and checks it as it reads.
+        let rail = LibraryModel.railShelves(
+            [preview(id: 1, owner: 9, visibility: .private, favorite: true)], userId: 7
+        )
+        #expect(rail.map(\.id) == [1])
+    }
+
+    @Test("favorites keep the server's order")
+    func favoritesKeepTheServersOrder() {
+        let rail = LibraryModel.railShelves(
+            [preview(id: 3, favorite: true), preview(id: 1, favorite: false), preview(id: 2, favorite: true)],
+            userId: 7
+        )
+        #expect(rail.map(\.id) == [3, 2])
+    }
+
+    @Test("an older server's unflagged list keeps the old rule")
+    func olderServerFallsBackToTheOldRule() {
+        // Reading a missing flag as "no" would empty every reader's rail.
+        let rail = LibraryModel.railShelves(
+            [preview(id: 1, owner: 7), preview(id: 2, owner: 9, visibility: .private), preview(id: 3, owner: 9)],
+            userId: 7
+        )
+        #expect(rail.map(\.id) == [1, 3])
+    }
+
+    // The old rule, which an older server's list still gets.
+
     @Test("keeps the signed-in user's own shelves")
     func keepsOwnShelves() {
         let mine = preview(id: 1, owner: 7)
@@ -43,16 +102,6 @@ struct LibraryShelfRailTests {
         let theirs = preview(id: 2, owner: 9, name: "Someone else's")
         let rail = LibraryModel.railShelves([mine, theirs], userId: 7)
         #expect(rail.map(\.id) == [1, 2])
-    }
-
-    @Test("keeps another account's public shelf when you own none")
-    func keepsOtherUsersPublicShelfWithNoneOfYourOwn() {
-        // The exact shape of the report: your only shelf is the wishlist you
-        // were issued and never used, so the old rule left nothing at all.
-        let mine = preview(id: 1, owner: 7, kind: .wishlist, name: "Wishlist", books: 0)
-        let theirs = preview(id: 2, owner: 9, kind: .smart, name: "Someone else's")
-        let rail = LibraryModel.railShelves([mine, theirs], userId: 7)
-        #expect(rail.map(\.id) == [2])
     }
 
     @Test("drops another account's private shelf")
@@ -77,29 +126,7 @@ struct LibraryShelfRailTests {
         #expect(LibraryModel.railShelves([mine], userId: 7).map(\.id) == [1])
     }
 
-    @Test("drops another account's wishlist even when it is stocked")
-    func dropsOtherUsersWishlists() {
-        // Every account is issued one, so carrying other people's is how the
-        // rail filled with shelves nobody chose to make.
-        let theirs = preview(id: 2, owner: 9, kind: .wishlist, name: "owner-9's Wishlist", books: 12)
-        #expect(LibraryModel.railShelves([theirs], userId: 7).isEmpty)
-    }
-
-    @Test("drops a wishlist nothing has been added to")
-    func dropsAnEmptyWishlist() {
-        // Every account gets one whether or not it is used, so an unused one is
-        // a card that says nothing.
-        let empty = preview(id: 1, owner: 7, kind: .wishlist, name: "Wishlist", books: 0)
-        #expect(LibraryModel.railShelves([empty], userId: 7).isEmpty)
-    }
-
-    @Test("keeps a wishlist once it holds something")
-    func keepsAStockedWishlist() {
-        let stocked = preview(id: 1, owner: 7, kind: .wishlist, name: "Wishlist", books: 2)
-        #expect(LibraryModel.railShelves([stocked], userId: 7).map(\.id) == [1])
-    }
-
-    @Test("keeps an empty shelf that is not a wishlist")
+    @Test("keeps an empty shelf")
     func keepsAnEmptyManualShelf() {
         // You made it deliberately and are about to fill it; hiding it would
         // read as the create having failed.
@@ -127,7 +154,6 @@ struct LibraryShelfRailTests {
         let rail = LibraryModel.railShelves(
             [
                 preview(id: 1, owner: 7, visibility: .private),
-                preview(id: 2, owner: 9, kind: .wishlist, name: "owner-9's Wishlist", books: 4),
                 preview(id: 3, owner: 9),
             ],
             userId: nil

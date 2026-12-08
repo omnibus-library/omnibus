@@ -1,6 +1,6 @@
-//! Integration tests for the profile routes: display-name writes (and the
-//! wishlist label they rename), avatar upload/serve/delete, the conditional
-//! revalidation path, and the `?token=` media auth the `<img>` fetches need.
+//! Integration tests for the profile routes: display-name writes, avatar
+//! upload/serve/delete, the conditional revalidation path, and the `?token=`
+//! media auth the `<img>` fetches need.
 
 use axum::body::{to_bytes, Body};
 use axum::http::{header, Request, StatusCode};
@@ -72,30 +72,6 @@ async fn post_profile_sets_the_display_name_and_surfaces_it_on_me() {
         .unwrap();
     assert_eq!(stored.display_name.as_deref(), Some("Seamus"));
     assert_eq!(stored.username, "cool-guy-7");
-}
-
-#[tokio::test]
-async fn post_profile_renames_the_callers_wishlist_shelf() {
-    let (app, _state, pool) = fixture().await;
-    let user = create_user(&pool, "cool-guy-7").await;
-    let token = bearer_token(&pool, user.id).await;
-    // The test helper inserts the row directly, bypassing `create_user`'s
-    // inline provisioning; the boot backfill is what a real instance runs.
-    db::provision_wishlist_shelves(&pool).await.unwrap();
-
-    app.clone()
-        .oneshot(post_profile_request(&token, r#"{"display_name":"Seamus"}"#))
-        .await
-        .unwrap();
-
-    let name: String = sqlx::query_scalar(
-        "SELECT name FROM shelves WHERE owner_user_id = ? AND kind = 'wishlist'",
-    )
-    .bind(user.id)
-    .fetch_one(&pool)
-    .await
-    .unwrap();
-    assert_eq!(name, "Seamus's Wishlist");
 }
 
 #[tokio::test]

@@ -19,6 +19,8 @@ struct CreateShelfSheet: View {
     @State private var description = ""
     @State private var kind: ShelfKind = .manual
     @State private var visibility: ShelfVisibility = .private
+    /// On by default: a shelf you just made is one you mean to use.
+    @State private var favorite = true
     @State private var matchMode: MatchMode = .all
     @State private var rules: [ShelfRule] = [ShelfRule(field: .tag, op: .is, value: "")]
     @State private var isSaving = false
@@ -60,6 +62,22 @@ struct CreateShelfSheet: View {
                             selection: $visibility
                         )
                     }
+
+                    Plate {
+                        PlateRow(
+                            label: "Favorite",
+                            isFirst: true,
+                            detail: Text("Show it on your Library row")
+                                .font(.ui(12))
+                                .foregroundStyle(palette.ink3Color)
+                        ) {
+                            Toggle("Favorite", isOn: $favorite)
+                                .labelsHidden()
+                                .tint(palette.accentColor)
+                                .accessibilityIdentifier("shelf-favorite-toggle")
+                        }
+                    }
+                    .disabled(isSaving)
 
                     if kind == .smart { conditions }
 
@@ -182,15 +200,9 @@ struct CreateShelfSheet: View {
         error = nil
         defer { isSaving = false }
 
-        let validRules = rules.filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
-        let request = CreateShelfRequest(
-            kind: kind,
-            name: name,
-            description: description.nilIfBlank,
-            visibility: visibility,
-            matchMode: kind == .smart ? matchMode : nil,
-            rules: kind == .smart ? validRules : [],
-            bookUUIDs: kind == .manual ? bookUUIDs : []
+        let request = Self.request(
+            kind: kind, name: name, description: description, visibility: visibility,
+            matchMode: matchMode, rules: rules, bookUUIDs: bookUUIDs, favorite: favorite
         )
         do {
             _ = try await UserDataService.createShelf(request)
@@ -200,6 +212,25 @@ struct CreateShelfSheet: View {
         } catch {
             self.error = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
+    }
+
+    /// The create body for what the sheet holds: a smart shelf drops its blank
+    /// conditions and any starting books, a hand-picked one its rules.
+    nonisolated static func request(
+        kind: ShelfKind, name: String, description: String, visibility: ShelfVisibility,
+        matchMode: MatchMode, rules: [ShelfRule], bookUUIDs: [String], favorite: Bool
+    ) -> CreateShelfRequest {
+        let validRules = rules.filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
+        return CreateShelfRequest(
+            kind: kind,
+            name: name,
+            description: description.nilIfBlank,
+            visibility: visibility,
+            matchMode: kind == .smart ? matchMode : nil,
+            rules: kind == .smart ? validRules : [],
+            bookUUIDs: kind == .manual ? bookUUIDs : [],
+            favorite: favorite
+        )
     }
 }
 

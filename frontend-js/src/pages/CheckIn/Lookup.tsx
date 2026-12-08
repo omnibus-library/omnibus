@@ -36,7 +36,7 @@ function TitleSearch({ busy, onPick, onError }: SearchProps) {
   // Null until a search lands, so the empty line can't show before anyone has searched.
   const [results, setResults] = useState<ExternalBookMeta[] | null>(null);
   const search = useMutation({
-    mutationFn: searchProviders,
+    mutationFn: (query: string) => searchProviders(query, "check_in"),
     onMutate: () => onError(null),
     onSuccess: setResults,
     // The results stay on screen to retry from.

@@ -94,7 +94,7 @@ async fn get_author_includes_books_whose_override_names_this_author() {
         .map(|b| b.title.clone().unwrap_or_default())
         .collect();
     assert!(
-        !canonical_titles.contains(&"Saga: Book One".to_string()),
+        !canonical_titles.iter().any(|t| t == "Saga: Book One"),
         "override moved the book off the canonical author, got {canonical_titles:?}",
     );
 
@@ -202,7 +202,7 @@ async fn get_author_excludes_books_whose_override_clears_authors() {
         .map(|b| b.title.clone().unwrap_or_default())
         .collect();
     assert!(
-        !titles.contains(&"Standalone".to_string()),
+        !titles.iter().any(|t| t == "Standalone"),
         "override-cleared creators must drop the book from /author/:id, got {titles:?}",
     );
 }
@@ -253,7 +253,7 @@ async fn get_author_override_creator_match_is_case_insensitive() {
         .map(|b| b.title.clone().unwrap_or_default())
         .collect();
     assert!(
-        titles.contains(&"Standalone".to_string()),
+        titles.iter().any(|t| t == "Standalone"),
         "lowercase override should still match NOCASE author row, got {titles:?}",
     );
 }
@@ -444,7 +444,7 @@ async fn get_series_override_match_is_case_insensitive() {
         .map(|b| b.title.clone().unwrap_or_default())
         .collect();
     assert!(
-        titles.contains(&"Standalone".to_string()),
+        titles.iter().any(|t| t == "Standalone"),
         "lowercase override should still match NOCASE series row, got {titles:?}",
     );
 }

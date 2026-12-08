@@ -104,8 +104,7 @@ test.describe("check-in chooser", () => {
 
   test("add a book not in the library to the wishlist", async ({
     checkInPage,
-    libraryPage,
-    adminWishlist,
+    wishlistsPage,
     createdBookUuids,
     expectMutation,
   }) => {
@@ -131,10 +130,9 @@ test.describe("check-in chooser", () => {
       await expect(flow.successScreen).toContainText(book.title);
     });
 
-    await test.step("check the wishlist shelf lists it", async () => {
-      await libraryPage.goto();
-      await libraryPage.selectShelf(adminWishlist);
-      await expect(libraryPage.bookTile(book.title)).toBeVisible();
+    await test.step("check the wishlist lists it", async () => {
+      await wishlistsPage.goto();
+      await expect(wishlistsPage.row(book.title)).toBeVisible();
     });
   });
 
@@ -142,8 +140,7 @@ test.describe("check-in chooser", () => {
   test("drop a deleted book from the wishlist", async ({
     scanRequests,
     physicalRequests,
-    shelfPage,
-    adminWishlist,
+    wishlistsPage,
     createdBookUuids,
   }) => {
     const book = buildExternalBook();
@@ -158,8 +155,8 @@ test.describe("check-in chooser", () => {
       });
 
     await test.step("check the wishlist lists it", async () => {
-      await shelfPage.goto(adminWishlist.id);
-      await expect(shelfPage.bookTile(book.title)).toBeVisible();
+      await wishlistsPage.goto();
+      await expect(wishlistsPage.row(book.title)).toBeVisible();
     });
 
     await test.step("delete the book through the api", async () => {
@@ -167,36 +164,10 @@ test.describe("check-in chooser", () => {
       createdBookUuids.delete(uuid);
     });
 
-    // An emptied wishlist leaves the library row, so check its own page.
     await test.step("check the wishlist no longer lists it", async () => {
-      await shelfPage.goto(adminWishlist.id);
-      await expect(shelfPage.bookTile(book.title)).toHaveCount(0);
-    });
-  });
-
-  // Wishlists are public, but other readers' library rows leave them out, so
-  // another reader opens one from the shelves index.
-  test("show the wishlist to another reader", async ({
-    scanRequests,
-    adminWishlist,
-    readerShelfPage,
-    createdBookUuids,
-  }) => {
-    const book = buildExternalBook();
-
-    await test.step("wish for a book through the api", async () => {
-      const added = await scanRequests.postWishlistEntry(book);
-      await expect(added).toBeOK();
-      const { book_uuid }: BookRef = await added.json();
-      createdBookUuids.add(book_uuid);
-    });
-
-    await test.step("open the wishlist as a plain reader", async () => {
-      await readerShelfPage.goto(adminWishlist.id);
-    });
-
-    await test.step("check the book is on it", async () => {
-      await expect(readerShelfPage.bookTile(book.title)).toBeVisible();
+      await wishlistsPage.goto();
+      await expect(wishlistsPage.heading).toBeVisible();
+      await expect(wishlistsPage.row(book.title)).toHaveCount(0);
     });
   });
 

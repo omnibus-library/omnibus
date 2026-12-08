@@ -110,7 +110,7 @@ def fetch_submissions(token, app_id):
     GET_COLLECTION (403), only per-app/per-build listing does.
     """
     url = f"/v1/apps/{app_id}/betaFeedbackScreenshotSubmissions"
-    params = {"include": "build,tester", "sort": "-createdDate", "limit": 50}
+    params = {"include": "build", "sort": "-createdDate", "limit": 50}
     for _ in range(MAX_PAGES):
         page = asc_get(url, token, params)
         included = {(i["type"], i["id"]): i.get("attributes", {}) for i in page.get("included", [])}
@@ -219,15 +219,6 @@ def build_version(sub, included):
     return None
 
 
-def tester_name(sub, included):
-    rel = sub.get("relationships", {}).get("tester", {}).get("data")
-    if not rel:
-        return None
-    a = included.get((rel["type"], rel["id"]), {})
-    name = " ".join(x for x in (a.get("firstName"), a.get("lastName")) if x).strip()
-    return name or a.get("email")
-
-
 def render(sub, included, app, image_urls):
     a = sub.get("attributes", {})
     sub_id = sub["id"]
@@ -252,9 +243,6 @@ def render(sub, included, app, image_urls):
         env.append(f"- **Battery:** {a['batteryPercentage']}%")
     if a.get("createdDate"):
         env.append(f"- **Submitted:** {a['createdDate']}")
-    tester = tester_name(sub, included)
-    if tester:
-        env.append(f"- **Tester:** {tester}")
 
     shots = "\n\n".join(f"![screenshot {i + 1}]({u})" for i, u in enumerate(image_urls)) \
         or "_(screenshot could not be retrieved)_"

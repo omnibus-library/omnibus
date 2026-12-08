@@ -182,9 +182,7 @@ export const ruleText = ({ field, op, value }: ShelfRule) =>
   `${FIELD_LABEL.get(field)} ${OP_LABEL.get(op)} ${value}`;
 
 export const kindLabel = (kind: Shelf["kind"]) =>
-  ({ smart: "Smart shelf", manual: "Hand-picked shelf", wishlist: "Wishlist" })[
-    kind
-  ];
+  ({ smart: "Smart shelf", manual: "Hand-picked shelf" })[kind];
 
 export const visibilityLabel = (visibility: Shelf["visibility"]) =>
   visibility === "private" ? "Private" : "Public";
@@ -200,6 +198,8 @@ export function previewRequest(matchMode: MatchMode, drafts: RuleDraft[]) {
 type CreateForm = {
   name: string;
   visibility: Shelf["visibility"];
+  /** Whether the new shelf goes on the creator's Library row. */
+  favorite: boolean;
 } & (
   | { kind: "smart"; matchMode: MatchMode; drafts: RuleDraft[] }
   | { kind: "manual"; picked: readonly Book[] }
@@ -207,12 +207,13 @@ type CreateForm = {
 
 /** The body of `POST /api/shelves`: a smart shelf carries its complete rules and no books, a hand-picked one its books and no rules. */
 export function createRequest(form: CreateForm): CreateShelfRequest {
-  const { name, visibility } = form;
+  const { name, visibility, favorite } = form;
   if (form.kind === "smart") {
     return {
       kind: "smart",
       name,
       visibility,
+      favorite,
       match_mode: form.matchMode,
       rules: previewRequest(form.matchMode, form.drafts).rules,
       book_uuids: [],
@@ -222,6 +223,7 @@ export function createRequest(form: CreateForm): CreateShelfRequest {
     kind: "manual",
     name,
     visibility,
+    favorite,
     match_mode: null,
     rules: [],
     book_uuids: form.picked.map((b) => b.uuid),
@@ -231,8 +233,7 @@ export function createRequest(form: CreateForm): CreateShelfRequest {
 type UpdateForm = {
   name: string;
   visibility: Shelf["visibility"];
-  /** `null` when the shelf has no Kobo row (a Wishlist), so the field is left out. */
-  syncToKobo: boolean | null;
+  syncToKobo: boolean;
   /** The rule editor's state; `null` for a shelf that isn't smart. */
   smart: { matchMode: MatchMode; drafts: RuleDraft[] } | null;
 };
@@ -246,7 +247,7 @@ export function updateRequest(
   const request: UpdateShelfRequest = {
     name,
     visibility: form.visibility,
-    ...(form.syncToKobo !== null && { sync_to_kobo: form.syncToKobo }),
+    sync_to_kobo: form.syncToKobo,
   };
   if (form.smart) {
     const { rules } = previewRequest(form.smart.matchMode, form.smart.drafts);

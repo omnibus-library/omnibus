@@ -1,8 +1,7 @@
-//! Shelf filter clauses on the keyset page: hand-picked shelves and wishlists
-//! resolve by id for the viewer, other readers' private shelves and smart
-//! shelves match nothing, and an exclude keeps books on no listed shelf.
+//! Shelf filter clauses on the keyset page: hand-picked shelves resolve by id
+//! for the viewer, other readers' private shelves and smart shelves match
+//! nothing, and an exclude keeps books on no listed shelf.
 
-use omnibus_shared::physical::WishlistSource;
 use omnibus_shared::FilterField::Shelf;
 use omnibus_shared::FilterMode::{Exclude, Include};
 use omnibus_shared::{
@@ -15,9 +14,8 @@ use super::super::*;
 use super::stacked::{series_book, titles_of};
 use super::{insert_book, insert_lib, sorted_titles, uuid_of};
 use crate::books::Projection;
-use crate::physical::add_wishlist_entry;
 use crate::pool::init_db;
-use crate::test_support::{seed_user, wishlist_shelf_id};
+use crate::test_support::seed_user;
 
 /// A fresh database holding one visible book per title under `/lib`; returns
 /// the pool and the books' uuids in title order.
@@ -53,6 +51,7 @@ async fn manual_shelf(
         match_mode: None,
         rules: Vec::new(),
         book_uuids: book_uuids.iter().map(|u| (*u).clone()).collect(),
+        favorite: true,
     };
     crate::create_shelf(pool, owner, &req).await.unwrap().id
 }
@@ -71,6 +70,7 @@ async fn smart_shelf(pool: &SqlitePool, owner: i64) -> i64 {
             value: "epub".into(),
         }],
         book_uuids: Vec::new(),
+        favorite: true,
     };
     crate::create_shelf(pool, owner, &req).await.unwrap().id
 }
@@ -127,25 +127,6 @@ async fn list_books_page_exclude_shelf_keeps_books_on_no_listed_shelf() {
     let found = titles_for(&pool, reader(owner), vec![shelf_clause(Exclude, &[listed])]).await;
 
     assert_eq!(found, ["Charlie", "Delta"]);
-}
-
-#[tokio::test]
-async fn list_books_page_include_shelf_keeps_the_viewers_wishlist_books() {
-    let (pool, uuids) = library_of(&["Alpha", "Bravo", "Charlie"]).await;
-    let owner = seed_user(&pool, "owner").await;
-    let wishlist = wishlist_shelf_id(&pool, owner).await;
-    add_wishlist_entry(&pool, owner, &uuids[1], WishlistSource::Detail)
-        .await
-        .unwrap();
-
-    let found = titles_for(
-        &pool,
-        reader(owner),
-        vec![shelf_clause(Include, &[wishlist])],
-    )
-    .await;
-
-    assert_eq!(found, ["Bravo"]);
 }
 
 #[tokio::test]
@@ -216,11 +197,8 @@ async fn list_books_page_include_shelf_matches_a_private_shelf_for_an_admin() {
 
 #[tokio::test]
 async fn list_books_page_include_shelf_matches_nothing_for_a_smart_shelf() {
-    let (pool, uuids) = library_of(&["Alpha", "Bravo"]).await;
+    let (pool, _uuids) = library_of(&["Alpha", "Bravo"]).await;
     let owner = seed_user(&pool, "owner").await;
-    add_wishlist_entry(&pool, owner, &uuids[1], WishlistSource::Detail)
-        .await
-        .unwrap();
     let smart = smart_shelf(&pool, owner).await;
 
     let found = titles_for(&pool, reader(owner), vec![shelf_clause(Include, &[smart])]).await;

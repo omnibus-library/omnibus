@@ -73,4 +73,9 @@ with the hand-picked `filterShelf` only that reader owns.
   asserted afterwards, never polled for.
 - The shelf a spec edits comes from `ownShelf`, whose `created*ShelfIds` set
   deletes it after the test, so the specs that count members never see it.
+- The landing row is All Books plus the viewer's favorites only: an empty
+  favorite shows, and another reader's shelf only once the viewer stars it.
+  `ownShelf` makes a favorite unless passed `favorite: false`, and the star
+  toggles are found by test id (`shelf-favorite-<id>`, `shelf-favorite`),
+  since their name flips between Favorite and Favorited.
 - The phone bottom sheet is a viewport, not a build, and is covered.

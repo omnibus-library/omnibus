@@ -2,7 +2,6 @@
 //! member order while the filter drops the books that don't match, and a
 //! shelf clause can name a different shelf.
 
-use omnibus_shared::physical::WishlistSource;
 use omnibus_shared::{
     FilterClause, FilterField, FilterMode, MatchMode, RuleField, RuleOp, ShelfRule, SortDir,
     SortKey, ViewFilters, Visibility,
@@ -11,10 +10,9 @@ use sqlx::SqlitePool;
 
 use super::super::*;
 use super::{make_user, manual_req, smart_req};
-use crate::physical::add_wishlist_entry;
 use crate::pool::init_db;
 use crate::sync::replace_books;
-use crate::test_support::{indexed, uuid_by_title, wishlist_shelf_id, CoversTempDir};
+use crate::test_support::{indexed, uuid_by_title, CoversTempDir};
 
 /// Four visible books under `/lib`: Alpha and Charlie tagged `red`, Bravo
 /// tagged `blue`, Delta untagged.
@@ -137,44 +135,6 @@ async fn shelf_page_narrows_a_smart_shelf_by_the_filter_and_keeps_its_sort() {
     .await;
 
     assert_eq!(found, ["Delta", "Bravo"]);
-}
-
-#[tokio::test]
-async fn shelf_page_narrows_the_wishlist_by_the_filter() {
-    let (pool, _covers) = tagged_library().await;
-    let owner = make_user(&pool, "owner", false).await;
-    let wishlist = wishlist_shelf_id(&pool, owner).await;
-    let someday = crate::physical::create_fileless_book(
-        &pool,
-        crate::physical::FilelessBook {
-            title: "Someday".into(),
-            authors: vec!["Ada Lovelace".into()],
-            isbn: None,
-            pubdate: None,
-            description: None,
-            cover: None,
-        },
-    )
-    .await
-    .unwrap();
-    for uuid in [uuid_by_title(&pool, "Alpha").await, someday] {
-        add_wishlist_entry(&pool, owner, &uuid, WishlistSource::Detail)
-            .await
-            .unwrap();
-    }
-    let shelf = get_shelf(&pool, wishlist).await.unwrap().unwrap();
-
-    let found = titles_on(
-        &pool,
-        &shelf,
-        SortKey::Title,
-        SortDir::Asc,
-        &filter_of(FilterField::Author, FilterMode::Include, &["Ada Lovelace"]),
-        Viewer::default(),
-    )
-    .await;
-
-    assert_eq!(found, ["Someday"], "a fileless entry stays eligible");
 }
 
 #[tokio::test]

@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           # Keep in sync with the old workflow-level `paths:` list.
@@ -416,14 +416,14 @@ jobs:
       # events — pushes to `main` skip this and just leave the artifact.
       - name: Post / update PR comment
         if: always() && github.event_name == 'pull_request'
-        uses: marocchino/sticky-pull-request-comment@v2
+        uses: marocchino/sticky-pull-request-comment@v3.0.5
         with:
           header: cargo-audit-report
           path: audit-report.md
 
       - name: Upload audit JSON
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cargo-audit-json
           path: audit.json

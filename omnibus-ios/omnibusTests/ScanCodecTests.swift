@@ -90,6 +90,20 @@ struct ScanSearchCodecTests {
         #expect(object["query"] as? String == "name of the wind")
     }
 
+    @Test("a request-purpose search encodes purpose as request")
+    func encodesRequestPurpose() throws {
+        let object = try encodedObject(
+            ScanSearchRequest(query: "flowers of esthelm", purpose: .request)
+        )
+        #expect(object["purpose"] as? String == "request")
+    }
+
+    @Test("a search with no purpose leaves the key out")
+    func leavesPurposeOutByDefault() throws {
+        let object = try encodedObject(ScanSearchRequest(query: "name of the wind"))
+        #expect(object["purpose"] == nil)
+    }
+
     @Test("resolve-meta nests the candidate under meta with snake_case keys")
     func encodesResolveMeta() throws {
         var candidate = meta()
@@ -118,6 +132,26 @@ struct ScanSearchCodecTests {
         let result = try #require(response.results.first)
         #expect(result.series == "A Series")
         #expect(result.firstPublishYear == 2007)
+    }
+
+    @Test("search results decode a record with no ISBN")
+    func decodesRecordWithNoISBN() throws {
+        // A request search keeps a book whose provider lists no ISBN-13, so the
+        // server leaves `isbn13` out (`skip_serializing_if` on the Rust side).
+        let response = try JSONDecoder().decode(
+            ScanSearchResponse.self,
+            from: Data(
+                """
+                {"results":[{"title":"Flowers of Esthelm","authors":["pirateaba"],
+                 "year":null,"pages":null,"publisher":null,"description":null,
+                 "cover_url":null,"source":"open_library"}]}
+                """.utf8
+            )
+        )
+        let result = try #require(response.results.first)
+        #expect(result.isbn13 == nil)
+        #expect(result.title == "Flowers of Esthelm")
+        #expect(result.authors == ["pirateaba"])
     }
 
     @Test("a response without the enrichment fields still decodes")

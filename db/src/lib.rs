@@ -121,8 +121,8 @@ pub use merge::{merge_books, merge_candidates, undo_merge, MergeError, MergeOutc
 pub use metadata_lookup::{
     all_cover_hosts, catalog, cover_hosts, cover_image_config_for, fetch_provider_cover,
     hydrate_edition, provider_cover_image_config, search_all_providers, search_provider_by_isbn,
-    search_provider_by_title, MetadataLookupConfig, MetadataLookupError, ProviderKeys, SearchQuery,
-    ThrottleTracker, MAX_COVER_REDIRECTS,
+    search_provider_by_title, search_provider_by_title_for_request, MetadataLookupConfig,
+    MetadataLookupError, ProviderKeys, SearchQuery, ThrottleTracker, MAX_COVER_REDIRECTS,
 };
 pub use metadata_overrides::*;
 pub use missing_files::{
@@ -143,8 +143,8 @@ pub use scan::{
 pub use series_normalize::{backfill_embedded_series_index, SeriesNormalizeError};
 pub use settings::*;
 pub use shelves::{
-    add_books, can_edit, can_view, create_shelf, delete_shelf, get_shelf, list_visible_shelves,
-    preview_rule, provision_wishlist_shelf, provision_wishlist_shelves, remove_book, shelf_page,
+    add_books, can_edit, can_view, clear_favorite, create_shelf, delete_shelf, get_shelf,
+    is_favorite, list_visible_shelves, preview_rule, remove_book, set_favorite, shelf_page,
     update_shelf, ShelfError, Viewer,
 };
 pub use sort_keys::{backfill_series_sort, series_sort_value, SortKeysError};

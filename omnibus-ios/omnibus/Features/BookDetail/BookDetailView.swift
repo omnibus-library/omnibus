@@ -107,7 +107,7 @@ struct BookDetailView: View {
     @State private var toast: String?
     /// Bumped to flip the book mark on the primary action.
     @State private var leafTurns = 0
-    /// Bumped to set the bars on the Listen button moving.
+    /// Bumped to bounce the headphones on the Listen button.
     @State private var listenPulses = 0
 
     private var downloads = DownloadManager.shared
@@ -896,20 +896,17 @@ struct BookDetailView: View {
             }
         } label: {
             HStack(spacing: 9) {
-                if toPlayer {
-                    AudioBarsMark()
-                } else {
-                    Image(systemName: "book")
-                        .font(.system(size: 18, weight: .medium))
-                        .keyframeAnimator(initialValue: 1.0, trigger: leafTurns) { view, scale in
-                            view.scaleEffect(x: reduceMotion ? 1 : scale)
-                        } keyframes: { _ in
-                            KeyframeTrack {
-                                CubicKeyframe(-1, duration: 0.32)
-                                CubicKeyframe(1, duration: 0.32)
-                            }
+                Image(systemName: toPlayer ? "headphones" : "book")
+                    .font(.system(size: 18, weight: .medium))
+                    .keyframeAnimator(initialValue: 1.0, trigger: leafTurns) { view, scale in
+                        view.scaleEffect(x: reduceMotion ? 1 : scale)
+                    } keyframes: { _ in
+                        KeyframeTrack {
+                            CubicKeyframe(-1, duration: 0.32)
+                            CubicKeyframe(1, duration: 0.32)
                         }
-                }
+                    }
+                    .accessibilityHidden(true)
                 Text(DetailRead.actionLabel(
                     status: model.readStatus,
                     hasPosition: model.hasPosition,
@@ -935,12 +932,10 @@ struct BookDetailView: View {
                     listen(book)
                 }
             } label: {
-                if toPlayer {
-                    Image(systemName: "book")
-                        .font(.system(size: 18, weight: .medium))
-                } else {
-                    AudioBarsMark(levels: [0.3, 1, 0.55, 0.8], pulse: listenPulses)
-                }
+                Image(systemName: toPlayer ? "book" : "headphones")
+                    .font(.system(size: 18, weight: .medium))
+                    .symbolEffect(.bounce, value: listenPulses)
+                    .symbolEffectsRemoved(reduceMotion)
             }
             .buttonStyle(BarRoundStyle(washed: true))
             .disabled(needsConnection)
@@ -954,10 +949,10 @@ struct BookDetailView: View {
                 Haptics.tap()
                 immersiveRead(book)
             } label: {
-                ImmersiveReadMark()
+                ReadAlongMark()
             }
             .buttonStyle(BarRoundStyle())
-            .accessibilityLabel("Immersive read")
+            .accessibilityLabel("Read along")
             .accessibilityIdentifier("bar-immersive-read")
         }
     }

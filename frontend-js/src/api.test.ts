@@ -304,6 +304,7 @@ describe("toShelf", () => {
       visibility: "public",
       book_count: 12,
       cover_uuids: ["ec8495e8-0ce8-4cb1-8c1d-b646b0a717e0"],
+      favorite: false,
     });
 
     expect(toShelf(wire)).toEqual({
@@ -315,6 +316,7 @@ describe("toShelf", () => {
       owner: { id: 1, name: "ada", hasAvatar: false },
       bookCount: 12,
       covers: ["ec8495e8-0ce8-4cb1-8c1d-b646b0a717e0"],
+      favorite: false,
     });
   });
 
@@ -322,6 +324,12 @@ describe("toShelf", () => {
     const { cover_uuids: _omitted, ...wire } = aWireShelf();
 
     expect(toShelf(wire).covers).toEqual([]);
+  });
+
+  it("reads a shelf an older server sends without a favorite as not favorited", () => {
+    const { favorite: _omitted, ...wire } = aWireShelf();
+
+    expect(toShelf(wire).favorite).toBe(false);
   });
 });
 

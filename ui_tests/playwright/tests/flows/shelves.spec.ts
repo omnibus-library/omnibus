@@ -1,4 +1,6 @@
+import { ebooks } from "../contracts/ebooks";
 import { shelves } from "../contracts/shelves";
+import { clauses } from "../data/libraryFilters";
 import { authorRule, buildShelf, smartShelfBy } from "../data/shelves";
 import { AUDIOBOOK_BOOK_COUNT } from "../fixtures/audiobooks";
 import { AUTO_ATTACHED_PAIRS } from "../fixtures/dual_format";
@@ -15,7 +17,7 @@ import {
 } from "../utils/seed";
 
 // A shelf opens by its gallery tile, which filters the list in place; nothing deep-links it.
-// The row carries only shelves that hold a book, so every shelf here starts with one.
+// The row carries the reader's favorites, which every shelf `ownShelf` makes is.
 test.describe("shelves on the library page", () => {
   // The create modal's picker and the gallery need real books to work with.
   // Audiobooks too: each author the smart shelves match wrote an EPUB and an audiobook.
@@ -51,36 +53,11 @@ test.describe("shelves on the library page", () => {
     });
   });
 
-  test("keep an empty shelf off the shelves row", async ({
-    libraryPage,
-    ownShelf,
-    request,
-  }) => {
-    const alpha = await fetchBookUuidByTitle(request, "Alpha");
-    const stocked = await ownShelf("E2E Gallery Stocked", {
-      book_uuids: [alpha],
-    });
-    const empty = await ownShelf("E2E Gallery Bare");
-
-    await test.step("open the library", async () => {
-      await libraryPage.goto();
-    });
-
-    await test.step("check only the stocked shelf is on the row", async () => {
-      await expect(libraryPage.galleryShelfTile(stocked.id)).toBeVisible();
-      await expect(libraryPage.galleryShelfTile(empty.id)).toHaveCount(0);
-    });
-  });
-
   test.describe("creating", () => {
     test("float the create-shelf modal above the page, not in the book column", async ({
       libraryPage,
-      ownShelf,
-      request,
     }) => {
       const modal = libraryPage.createShelfModal;
-      const alpha = await fetchBookUuidByTitle(request, "Alpha");
-      await ownShelf("E2E Float", { book_uuids: [alpha] });
 
       await test.step("open the create-shelf modal", async () => {
         await libraryPage.goto();
@@ -100,9 +77,8 @@ test.describe("shelves on the library page", () => {
       });
     });
 
-    test("create a hand-picked shelf", async ({
+    test("create a hand-picked shelf on the row", async ({
       libraryPage,
-      ownShelf,
       createdShelfIds,
       expectMutation,
       request,
@@ -110,13 +86,13 @@ test.describe("shelves on the library page", () => {
       const { name } = buildShelf("E2E Picks");
       const modal = libraryPage.createShelfModal;
       const alpha = await fetchBookUuidByTitle(request, "Alpha");
-      await ownShelf("E2E Picks Row", { book_uuids: [alpha] });
 
-      // A book on it, since the row leaves an empty shelf out.
+      // Favorite is left as it opens, ticked.
       await test.step("fill in the New shelf modal", async () => {
         await libraryPage.goto();
         await libraryPage.shelfGallery.openNewShelf();
         await expect(modal.root).toBeVisible();
+        await expect(modal.favoriteCheck).toBeChecked();
         await modal.fillHandPickedShelf(name);
         await modal.pickBook("Alpha", alpha);
       });
@@ -127,6 +103,7 @@ test.describe("shelves on the library page", () => {
             kind: "manual",
             name,
             visibility: "private",
+            favorite: true,
             match_mode: null,
             rules: [],
             book_uuids: [alpha],
@@ -146,13 +123,9 @@ test.describe("shelves on the library page", () => {
 
     test("surface an error when shelf creation fails", async ({
       libraryPage,
-      ownShelf,
       expectMutation,
-      request,
     }) => {
       const modal = libraryPage.createShelfModal;
-      const alpha = await fetchBookUuidByTitle(request, "Alpha");
-      await ownShelf("E2E Doomed Row", { book_uuids: [alpha] });
 
       await test.step("fill in the New shelf modal", async () => {
         await libraryPage.goto();
@@ -167,6 +140,60 @@ test.describe("shelves on the library page", () => {
 
       await test.step("check the modal says it failed", async () => {
         await expect(modal.errorMessage).toBeVisible();
+      });
+    });
+
+    // Alfred Aho is only read here: the filter specs narrow by him too.
+    test("save the library's filter as a shelf kept off the row", async ({
+      libraryPage,
+      ownShelf,
+      createdShelfIds,
+      expectMutation,
+    }) => {
+      const { name } = buildShelf("E2E Saved Filter");
+      const modal = libraryPage.createShelfModal;
+      // On the row from the start, so its tile shows the list has answered.
+      const favorite = await ownShelf("E2E Saved Filter Control");
+
+      await test.step("filter the library by an author", async () => {
+        await libraryPage.goto();
+        await expectMutation(ebooks.page(), () =>
+          libraryPage.filterBar.addClause(clauses.includeAho),
+        );
+      });
+
+      await test.step("save the filter as a shelf, unticking Favorite", async () => {
+        await libraryPage.filterBar.saveAsShelf();
+        await expect(modal.root).toBeVisible();
+        await expect(modal.favoriteCheck).toBeChecked();
+        await modal.nameShelf(name);
+        await modal.leaveOffLibraryRow();
+        await expect(modal.favoriteCheck).not.toBeChecked();
+      });
+
+      const id = await test.step("create the shelf", async () => {
+        const { response } = await expectMutation(
+          shelves.create({
+            kind: "smart",
+            name,
+            visibility: "private",
+            favorite: false,
+            match_mode: "all",
+            rules: [authorRule("Alfred Aho")],
+            book_uuids: [],
+          }),
+          () => modal.create(),
+        );
+        const { id }: { id: number } = await response.json();
+        createdShelfIds.add(id);
+        return id;
+      });
+
+      await test.step("check the row leaves it off", async () => {
+        await expect(modal.root).toHaveCount(0);
+        await libraryPage.reload();
+        await expect(libraryPage.galleryShelfTile(favorite.id)).toBeVisible();
+        await expect(libraryPage.galleryShelfTile(id)).toHaveCount(0);
       });
     });
   });
@@ -320,7 +347,7 @@ test.describe("shelves on the library page", () => {
         await expect(editor.rulePreviewCount).toContainText("2 of");
       });
 
-      // The modal always states the device sync toggle's value for a non-system shelf.
+      // The modal always states the device sync toggle's value.
       await test.step("save it", async () => {
         await expectMutation(
           shelves.update(shelf.id, {

@@ -23,6 +23,7 @@ import { SearchResultsPage } from "../pages/SearchResultsPage";
 import { SeriesIndexPage } from "../pages/SeriesIndexPage";
 import { SeriesPage } from "../pages/SeriesPage";
 import { SettingsPage } from "../pages/SettingsPage";
+import { SharedReviewPage } from "../pages/SharedReviewPage";
 import { ShelfPage } from "../pages/ShelfPage";
 import { ShelvesIndexPage } from "../pages/ShelvesIndexPage";
 import { StatsPage } from "../pages/StatsPage";
@@ -77,6 +78,7 @@ type PageFixtures = {
   metadataEditPage: MetadataEditPage;
   addBooksPage: AddBooksPage;
   notFoundPage: NotFoundPage;
+  sharedReviewPage: SharedReviewPage;
   preHydration: PreHydrationComponent;
   shelvesIndexPage: ShelvesIndexPage;
   searchResultsPage: SearchResultsPage;
@@ -222,6 +224,15 @@ export const test = base.extend<PageFixtures>({
 
   notFoundPage: async ({ page }, use) => {
     await use(new NotFoundPage(page));
+  },
+
+  // A visitor with no account: a context of its own that holds no session.
+  sharedReviewPage: async ({ browser }, use) => {
+    const context = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
+    await use(new SharedReviewPage(await context.newPage()));
+    await context.close();
   },
 
   preHydration: async ({ page }, use) => {

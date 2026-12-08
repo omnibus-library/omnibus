@@ -150,6 +150,7 @@ async fn gc_keeps_book_on_a_manual_shelf_past_retention() {
             match_mode: None,
             rules: vec![],
             book_uuids: vec![uuid.clone()],
+            favorite: true,
         },
     )
     .await
@@ -176,7 +177,7 @@ async fn gc_keeps_fileless_wishlist_book_stamped_by_boot_backfill() {
     // The real path: scanning an ISBN for a book not in the library and
     // wishlisting it mints a fileless book with no override flag set.
     let meta = ExternalBookMeta {
-        isbn13: "9780306406157".into(),
+        isbn13: Some("9780306406157".into()),
         title: "Wanted in Print".into(),
         authors: vec!["A. Author".into()],
         year: None,

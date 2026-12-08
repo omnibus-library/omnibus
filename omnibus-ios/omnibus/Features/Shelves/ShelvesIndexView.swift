@@ -63,6 +63,9 @@ struct ShelvesView: View {
         .onChange(of: ReplicaInvalidations.shared.generation(of: CacheKey.shelfPreviews)) { _, _ in
             Task { await load() }
         }
+        .onChange(of: ReplicaInvalidations.shared.generation(of: ReplicaInvalidations.shelfFavorites)) { _, _ in
+            Task { await load() }
+        }
         .onChange(of: query.sort) { _, sort in sort.save() }
     }
 
@@ -208,6 +211,13 @@ struct ShelvesView: View {
                     Task { await load(force: true) }
                 }
                 .accessibilityIdentifier("shelf-card-\(preview.shelf.id)")
+                // Beside the link, not in it: a tap on the star never opens the
+                // shelf, and the card's identifier doesn't swallow the star's.
+                .overlay(alignment: .topTrailing) {
+                    if ShelfActions.offersFavorite(preview.shelf) {
+                        FavoriteStarBadge(shelf: preview.shelf).padding(2)
+                    }
+                }
             }
         }
         .screenPadding()

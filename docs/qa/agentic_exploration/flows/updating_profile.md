@@ -22,8 +22,8 @@ never change anyone's permissions, and never delete a user.
 2. Change your display name to a **different plausible person's name** — not
    your actor id, not a counter, not a date. A stale copy elsewhere is just as
    obvious when the chrome still says `Mara Ellison` after you saved
-   `Ada Whitfield`, and the name is displayed all over the app and copied into
-   your wishlist shelf's name, so it needs to read like a person's.
+   `Ada Whitfield`, and the name is displayed all over the app, so it needs to
+   read like a person's.
 3. Save, and confirm the new name appears in the app's own chrome — wherever
    your name is shown while you are signed in. The nav trigger shows initials
    or the picture; the full name is inside the opened user menu. On iOS there
@@ -58,9 +58,7 @@ source filename. `auth.logout` and `auth.login`, the latter with the outcome
 and the message shown. **None of these is checked by the audit**: the profile
 is account configuration, deliberately outside the audited per-user state,
 and auth is a look. Your journal entries are the record, and the runner reads
-them. The audit does read the new name, as `params.new_display_name`, to
-recognise the wishlist shelf the server renames with it — leave it out and the
-renamed wishlist is reported as a shelf nothing journalled.
+them.
 
 ## Pass
 
@@ -83,10 +81,6 @@ renamed wishlist is reported as a shelf nothing journalled.
 
 ## Sharp edges
 
-- The display name is denormalised into the wishlist shelf's name. Every run
-  so far has seen it follow the new name on the same save; a shelf that keeps
-  the old name is therefore worth a real observation, journalled `uncertain`
-  with exactly what you saw.
 - Your account settings are **not** queued when offline. The iOS agent must not
   attempt a profile change while offline; if a control is available offline and
   appears to succeed, that itself is the finding.
@@ -95,7 +89,8 @@ renamed wishlist is reported as a shelf nothing journalled.
 - The Kobo section on this page lists devices. Leave it alone: the runner's
   `kobo.sh up` registered a Kobo agent's device there, and removing one cuts
   that device off.
-- The account page also holds the reading goals and the detail-page
-  scroll-stop toggle. Those belong to [viewing_stats.md](viewing_stats.md)
-  and [browsing_book_details.md](browsing_book_details.md) respectively; they
-  are yours to change, but change them in those flows, not this one.
+- The account page also holds the reading goals, which belong to
+  [viewing_stats.md](viewing_stats.md) — yours to change, but in that flow,
+  not this one — and a Scroll stops switch that nothing reads any more;
+  [browsing_book_details.md](browsing_book_details.md) leaves it alone, and so
+  does this flow.

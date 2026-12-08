@@ -17,13 +17,12 @@ export class ShelvesIndexPage extends BasePage {
   readonly filterField: Locator;
   readonly emptyMessage: Locator;
   readonly clearFiltersButton: Locator;
-  readonly wishlistKindButton: Locator;
+  readonly smartKindButton: Locator;
   readonly handPickedKindButton: Locator;
   readonly sortBySizeButton: Locator;
   readonly everyoneChip: Locator;
   readonly shelfGroups: Locator;
   readonly shelfCards: Locator;
-  readonly firstShelfCard: Locator;
   readonly firstGroupHeading: Locator;
   readonly errorAlert: Locator;
 
@@ -41,13 +40,12 @@ export class ShelvesIndexPage extends BasePage {
     this.filterField = page.getByLabel("Filter shelves by name or owner");
     this.emptyMessage = page.getByTestId("shelves-empty");
     this.clearFiltersButton = page.getByTestId("shelves-clear-filters");
-    this.wishlistKindButton = page.getByTestId("shelves-kind-wishlist");
+    this.smartKindButton = page.getByTestId("shelves-kind-smart");
     this.handPickedKindButton = page.getByTestId("shelves-kind-manual");
     this.sortBySizeButton = page.getByTestId("shelves-sort-count");
     this.everyoneChip = page.getByTestId("shelves-owner-anyone");
     this.shelfGroups = page.getByTestId(/^shelves-group-\d+$/);
     this.shelfCards = page.getByTestId(/^shelf-card-\d+$/);
-    this.firstShelfCard = this.shelfCards.first();
     this.firstGroupHeading = this.shelfGroups.first().getByRole("heading");
     this.errorAlert = page.getByRole("alert");
   }
@@ -59,6 +57,18 @@ export class ShelvesIndexPage extends BasePage {
   /** A shelf's card, found by its id. */
   shelfCard(shelfId: number): Locator {
     return this.page.getByTestId(`shelf-card-${shelfId}`);
+  }
+
+  /** A card's favorite star, beside its link; named "Favorite" or "Favorited". */
+  favoriteStar(shelfId: number): Locator {
+    return this.page.getByTestId(`shelf-favorite-${shelfId}`);
+  }
+
+  /** The toast a refused star raises once it has put the old state back. */
+  favoriteFailure(shelfName: string): Locator {
+    return this.page
+      .getByRole("status")
+      .filter({ hasText: new RegExp(`Couldn’t (un)?favorite ${shelfName}`) });
   }
 
   /** The group of shelves one owner holds. */
@@ -89,6 +99,11 @@ export class ShelvesIndexPage extends BasePage {
     await this.shelfCard(shelfId).click();
   }
 
+  /** Presses a card's star, which favorites or unfavorites the shelf. */
+  async toggleFavorite(shelfId: number): Promise<void> {
+    await this.favoriteStar(shelfId).click();
+  }
+
   async openNewShelf(): Promise<void> {
     await this.newShelfButton.click();
   }
@@ -101,8 +116,8 @@ export class ShelvesIndexPage extends BasePage {
     await this.clearFiltersButton.click();
   }
 
-  async narrowToWishlists(): Promise<void> {
-    await this.wishlistKindButton.click();
+  async narrowToSmart(): Promise<void> {
+    await this.smartKindButton.click();
   }
 
   async narrowToHandPicked(): Promise<void> {

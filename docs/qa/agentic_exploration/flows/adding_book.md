@@ -21,14 +21,14 @@ Read this before the preconditions, because they do not apply to you. A reader
 whose upload permission has been turned off runs this flow to meet the
 **refusal**, and that is the whole flow:
 
-- The **pass** is that every route to an upload ends at "You don't have
-  permission to add books to this library." — no file input, no drop zone, no
-  Add-to-library button.
+- The **pass** is that nothing offers you an upload — no file input, no drop
+  zone, no Add-to-library button.
 - The **fail** is a screen that lets you upload anyway.
-- **A hidden entry point is not a failure to reach the refusal.** Neither
-  width offers you an upload: the nav's Add menu has no Upload book files item, and the
-  phone-width tab bar's sheet keeps only its check-in rows. Reach the refusal
-  by opening `/add-books` directly; say which routes exist.
+- **The hidden entry point is the refusal.** Upload is a sheet over the page
+  you are on, not a page of its own — there is no `/add-books` or `/add` to
+  open — and its one way in is the nav's **Add** menu, which for you lists
+  **Add a copy you own** and **Add to your wishlist** but no **Upload book
+  files**, at every width. Say what the menu offered.
 - Skip the corpus requirement and the file-chooser caveat below — you upload
   nothing, so neither applies, and stopping at them would report `uncertain`
   for a flow that reached a clean refusal.
@@ -57,7 +57,7 @@ handed no such list, ask before uploading rather than guessing: a file added
 twice attaches to the first copy as a second format and changes what you own.
 
 **The corpus is something you upload, not something you install.** Every book
-in this flow reaches the library by going through the app's Add-books screen.
+in this flow reaches the library by going through the app's Add-a-book sheet.
 Copying a file straight into the library directory is never a shortcut for
 this flow — it is the opposite of it, since the upload path is precisely what
 is under test, and a book that arrives that way has no owner. See *The corpus
@@ -65,8 +65,9 @@ goes in through the front door* in [start.md](../start.md).
 
 ## Steps
 
-1. Open the nav's **Add** menu and choose **Upload book files**. Do not type a
-   path — there is no `/add`, and guessing one lands you on a page that is not
+1. Open the nav's **Add** menu and choose **Upload book files**; an **Add a
+   book** sheet opens over the page you are on. Do not type a path — there is
+   no `/add` or `/add-books`, and guessing one lands you on a page that is not
    part of the app.
 2. Choose a file from the corpus, by dropping it on the drop zone or through
    the file chooser. There is no upload-type choice: the extension decides
@@ -74,8 +75,9 @@ goes in through the front door* in [start.md](../start.md).
    together as one pick. Journal the filename **before** you upload it, as
    `book.add` with `outcome: uncertain` and no target — the audit skips a
    non-`ok` entry, and the `ok` one at step 7 supersedes it.
-3. The app extracts the file's metadata and shows a **review form** under
-   "Review the details, then add to your library." Read it against what you know
+3. The app extracts the file's metadata and swaps the sheet's picker for a
+   **review form** — the metadata editor's tabs and fields, over a book that
+   does not exist yet. Read it against what you know
    the book to be. Real library files frequently carry garbled, swapped, or
    filename-derived metadata, and this form is where a person would fix it
    before committing. Correct it when it is wrong, and journal both what the app
@@ -94,8 +96,9 @@ goes in through the front door* in [start.md](../start.md).
    editing Author replaces only the first. Journal every name the form showed,
    then confirm them on the detail page.
 4. Click **Add to library**.
-5. The app lands on the new book's detail page itself once the add finishes.
-   Go back to the library and confirm the book is there too; indexing is
+5. Once the add finishes the sheet reads **Added to your library**, with
+   **View book** and **Add another book**; **View book** opens the new book's
+   detail page, whose address carries its uuid. Go back to the library and confirm the book is there too; indexing is
    asynchronous — give it a moment and re-check rather than reporting it
    missing straight away. The library may be in table view from an earlier
    flow.

@@ -47,6 +47,11 @@ export const CreateSmart: Story = {
     await expect(
       await canvas.findByTestId("rule-preview-count"),
     ).toHaveTextContent("2 of 10 match");
+    await expect(
+      canvas.getByRole("checkbox", {
+        name: "Favorite: show it on my Library row",
+      }),
+    ).toBeChecked();
 
     await userEvent.click(canvas.getByRole("button", { name: "Create" }));
 
@@ -56,6 +61,7 @@ export const CreateSmart: Story = {
         kind: "smart",
         name: "Cosy reads",
         visibility: "private",
+        favorite: true,
         match_mode: "all",
         rules: [{ field: "tag", op: "is", value: "Fantasy" }],
         book_uuids: [],
@@ -108,6 +114,7 @@ export const Prefilled: Story = {
         kind: "smart",
         name: "Brandon Sanderson · EPUB",
         visibility: "private",
+        favorite: true,
         match_mode: "all",
         rules: [
           { field: "author", op: "is", value: "Brandon Sanderson" },
@@ -131,6 +138,11 @@ export const CreateHandPicked: Story = {
       await canvas.findByTestId(`picker-tile-${uuidOf(1)}`),
     );
     await userEvent.click(canvas.getByTestId(`picker-tile-${uuidOf(3)}`));
+    await userEvent.click(
+      canvas.getByRole("checkbox", {
+        name: "Favorite: show it on my Library row",
+      }),
+    );
 
     await userEvent.click(canvas.getByRole("button", { name: "Create · 2" }));
 
@@ -140,6 +152,7 @@ export const CreateHandPicked: Story = {
         kind: "manual",
         name: "Mine",
         visibility: "public",
+        favorite: false,
         match_mode: null,
         rules: [],
         book_uuids: [uuidOf(1), uuidOf(3)],

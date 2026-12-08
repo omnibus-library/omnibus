@@ -120,6 +120,7 @@ async fn seed_private_manual_shelf(
             match_mode: None,
             rules: Vec::new(),
             book_uuids: vec![book_uuid],
+            favorite: true,
         },
     )
     .await
@@ -196,6 +197,7 @@ async fn a_book_on_a_public_shelf_shows_normally_for_every_viewer() {
             match_mode: None,
             rules: Vec::new(),
             book_uuids: vec![uuid],
+            favorite: true,
         },
     )
     .await

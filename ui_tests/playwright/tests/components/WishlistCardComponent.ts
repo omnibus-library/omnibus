@@ -12,8 +12,6 @@ export class WishlistCardComponent extends BaseComponent {
   private readonly removeButton: Locator;
   readonly errorMessage: Locator;
   readonly coverBadge: Locator;
-  /** The viewer's Wishlist shelf among the Overview tab's shelf chips. */
-  readonly shelfTile: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -24,9 +22,6 @@ export class WishlistCardComponent extends BaseComponent {
     this.removeButton = this.card.getByTestId("wishlist-remove");
     this.errorMessage = page.getByTestId("wishlist-error");
     this.coverBadge = page.getByTestId("format-badge-wishlist");
-    this.shelfTile = page
-      .getByTestId(/^bp-shelf-\d+$/)
-      .filter({ hasText: /Wishlist$/ });
   }
 
   async add(): Promise<void> {

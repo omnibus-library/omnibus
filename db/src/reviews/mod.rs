@@ -8,7 +8,8 @@
 //!
 //! Soft-references the durable `books.uuid` through the merged-uuid-aware
 //! canonical resolver, like every per-reader table; `ratings` is the stars-only
-//! view the older `/api/ratings` routes and the Kobo ingest still speak.
+//! view the older `/api/ratings` routes and the Kobo ingest still speak, and
+//! [`shares`] the public links a reader can hand out to their review.
 
 use std::collections::HashSet;
 
@@ -22,6 +23,7 @@ use sqlx::{Row, SqlitePool};
 use crate::journals::markdown;
 use crate::resolve_canonical_book_uuid;
 
+pub mod shares;
 #[cfg(test)]
 mod tests;
 
@@ -182,6 +184,10 @@ pub async fn update_review(
             .await?;
     } else {
         upsert(&mut tx, user_id, &canonical, &new).await?;
+        // A link shows stars and text, and a review left holding only notes has neither.
+        if new.half_stars.is_none() && new.body_md.is_none() {
+            shares::unshare_in(&mut tx, user_id, &canonical).await?;
+        }
     }
     tx.commit().await?;
 

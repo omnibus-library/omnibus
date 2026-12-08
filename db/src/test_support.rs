@@ -1088,7 +1088,7 @@ pub async fn count_rows(pool: &SqlitePool, sql: &str) -> i64 {
 /// A provider's record of `title` by Susanna Clarke, with no cover to fetch.
 pub fn external_meta(title: &str) -> omnibus_shared::ExternalBookMeta {
     omnibus_shared::ExternalBookMeta {
-        isbn13: "9781635575637".into(),
+        isbn13: Some("9781635575637".into()),
         title: title.into(),
         authors: vec!["Susanna Clarke".into()],
         year: Some("2020".into()),
@@ -1180,18 +1180,6 @@ pub async fn seed_user(pool: &SqlitePool, username: &str) -> i64 {
          VALUES (?, '!x', 0, 0, 0, 1) RETURNING id",
     )
     .bind(username)
-    .fetch_one(pool)
-    .await
-    .unwrap()
-}
-
-/// `owner`'s built-in wishlist shelf id, provisioning it first (raw user inserts skip `create_user`).
-pub async fn wishlist_shelf_id(pool: &SqlitePool, owner: i64) -> i64 {
-    crate::provision_wishlist_shelf(pool, owner).await.unwrap();
-    sqlx::query_scalar::<_, i64>(
-        "SELECT id FROM shelves WHERE owner_user_id = ? AND kind = 'wishlist'",
-    )
-    .bind(owner)
     .fetch_one(pool)
     .await
     .unwrap()

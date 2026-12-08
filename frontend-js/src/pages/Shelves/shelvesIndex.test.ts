@@ -25,6 +25,7 @@ function aShelf(id: number, overrides: Partial<Shelf> = {}): Shelf {
     accent: null,
     bookCount: 0,
     covers: [],
+    favorite: true,
     owner: { id: ADA, name: "ada", hasAvatar: false },
     ...overrides,
   };
@@ -77,29 +78,20 @@ describe("groupShelves", () => {
   const all = [
     aShelf(1, { name: "Zeta", bookCount: 9 }),
     aShelf(2, { name: "alpha", bookCount: 1 }),
-    aShelf(3, { name: "Wishlist", kind: "wishlist", bookCount: 50 }),
     aShelf(4, { name: "Bobs", owner: ownedBy(BOB, "bob"), kind: "smart" }),
   ];
 
-  it("groups the viewer first and keeps the wishlist last under A to Z", () => {
+  it("groups the viewer first and orders by name under A to Z", () => {
     const groups = groupShelves(all, ADA, QUERY);
 
     expect(groups.map((g) => g.owner.name)).toEqual(["ada", "bob"]);
-    expect(groups[0]?.shelves.map((s) => s.name)).toEqual([
-      "alpha",
-      "Zeta",
-      "Wishlist",
-    ]);
+    expect(groups[0]?.shelves.map((s) => s.name)).toEqual(["alpha", "Zeta"]);
   });
 
-  it("orders by count then name and keeps the wishlist last under Most books", () => {
+  it("orders by count then name under Most books", () => {
     const groups = groupShelves(all, ADA, { ...QUERY, sort: "book_count" });
 
-    expect(groups[0]?.shelves.map((s) => s.name)).toEqual([
-      "Zeta",
-      "alpha",
-      "Wishlist",
-    ]);
+    expect(groups[0]?.shelves.map((s) => s.name)).toEqual(["Zeta", "alpha"]);
   });
 
   it("narrows to one owner and drops the others", () => {

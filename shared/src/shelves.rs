@@ -36,18 +36,6 @@ pub const MAX_PREVIEW_RULES: usize = 50;
 pub enum ShelfKind {
     Smart,
     Manual,
-    // Membership derives from `wishlist_entries`, not `shelf_books`.
-    /// The built-in physical wishlist, one per user. Its books are the user's wishlist
-    /// entries. It is public, and it can't be renamed, deleted or reconfigured.
-    Wishlist,
-}
-
-impl ShelfKind {
-    /// A system shelf the user cannot rename, delete, or reconfigure. Its
-    /// membership is derived, and every mutation endpoint rejects it.
-    pub fn is_system(self) -> bool {
-        matches!(self, ShelfKind::Wishlist)
-    }
 }
 
 /// Who can see a shelf. `private` means its owner and admins. `public` means every user.
@@ -142,7 +130,6 @@ wire_enum!(
     ShelfKind,
     ShelfKind::Smart => "smart",
     ShelfKind::Manual => "manual",
-    ShelfKind::Wishlist => "wishlist",
 );
 wire_enum!(Visibility, Visibility::Private => "private", Visibility::Public => "public");
 wire_enum!(MatchMode, MatchMode::Any => "any", MatchMode::All => "all");
@@ -272,6 +259,10 @@ pub struct ShelfSummary {
     /// order.
     #[serde(default)]
     pub cover_uuids: Vec<String>,
+    /// Whether you have favorited this shelf. Favorites choose the shelves the Library
+    /// row lists, and are yours alone: no one else sees them.
+    #[serde(default)]
+    pub favorite: bool,
 }
 
 /// A shelf in full, with its description, conditions and match mode.
@@ -300,12 +291,15 @@ pub struct Shelf {
     /// library.
     #[serde(default)]
     pub sync_to_kobo: bool,
+    /// Whether you have favorited this shelf. Favorites choose the shelves the Library
+    /// row lists, and are yours alone: no one else sees them.
+    #[serde(default)]
+    pub favorite: bool,
 }
 
 /// A new shelf. A `smart` shelf needs `match_mode` and at least one rule, and takes no
 /// `book_uuids`. A `manual` shelf takes no `match_mode` or rules, and may start with
-/// `book_uuids`. A `wishlist` shelf can't be created. `name` is 1 to 120 characters and
-/// `description` at most 2048.
+/// `book_uuids`. `name` is 1 to 120 characters and `description` at most 2048.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct CreateShelfRequest {
@@ -321,6 +315,16 @@ pub struct CreateShelfRequest {
     pub rules: Vec<ShelfRule>,
     #[serde(default)]
     pub book_uuids: Vec<String>,
+    /// Whether to favorite the new shelf for you, putting it on your Library row. True
+    /// when left out.
+    #[serde(default = "favorite_default")]
+    #[cfg_attr(feature = "openapi", schema(default = true))]
+    pub favorite: bool,
+}
+
+/// A new shelf is a favorite unless the request says otherwise.
+fn favorite_default() -> bool {
+    true
 }
 
 impl CreateShelfRequest {
@@ -350,11 +354,6 @@ impl CreateShelfRequest {
                 if !self.rules.is_empty() || self.match_mode.is_some() {
                     return Err("manual shelves cannot have rules".into());
                 }
-            }
-            // The Wishlist shelf is system-provisioned, never created via the
-            // API — reject an attempt to forge one.
-            ShelfKind::Wishlist => {
-                return Err("the Wishlist shelf cannot be created manually".into());
             }
         }
         Ok(())

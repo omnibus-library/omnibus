@@ -45,12 +45,7 @@ import type { ReadStatus, ReadStatusRecord } from "../data/readStatus";
 import { buildRecentPoint, type RecentBook } from "../data/recentProgress";
 import type { BookReviews, Review, ReviewPatch } from "../data/reviews";
 import type { LibrarySettings, ServerLibrary } from "../data/settings";
-import {
-  buildShelf,
-  type NewShelf,
-  type ShelfRef,
-  wishlistOf,
-} from "../data/shelves";
+import { buildShelf, type NewShelf, type ShelfRef } from "../data/shelves";
 import { fetchBookUuidByTitle } from "../utils/ebooks";
 import { withLock } from "../utils/lock";
 import {
@@ -151,8 +146,6 @@ type DataFixtures = {
     anchor: string,
     status: ReadStatus,
   ) => Promise<void>;
-  adminWishlist: ShelfRef;
-  readerWishlist: ShelfRef;
   dualFormatUuid: string;
   createdShelfIds: Set<number>;
   createdReaderShelfIds: Set<number>;
@@ -204,6 +197,7 @@ type DataFixtures = {
   eventClock: EventClock;
   newestStoredClock: (bookUuid: string) => Promise<number>;
   scratchPublicUrl: string;
+  publicReviewLinks: undefined;
   createdNotificationIds: Set<number>;
   ntfyConnection: (
     overrides?: Partial<NotificationConnectionInput>,
@@ -250,6 +244,44 @@ export const test = base.extend<DataFixtures>({
         original.source === "settings" ? original.url : null,
       );
       await expect(restored, "restore the public URL").toBeOK();
+    });
+  },
+
+  // Review links need the switch on and the public URL to be this server's own
+  // address, or a link made here would not open here. Both are server-wide and go
+  // back after the test; the public-url lock keeps the URL tests from saving over it.
+  publicReviewLinks: async (
+    { notificationsRequests, reviewSharingRequests, baseURL },
+    use,
+  ) => {
+    await withLock("public-url", async () => {
+      const urlBefore = await notificationsRequests.getPublicUrl();
+      await expect(urlBefore, "read the public URL").toBeOK();
+      const originalUrl: PublicUrlStatus = await urlBefore.json();
+      const linksBefore = await reviewSharingRequests.getLinks();
+      await expect(linksBefore, "read the review links switch").toBeOK();
+      const { enabled: originallyOn }: { enabled: boolean } =
+        await linksBefore.json();
+
+      await expect(
+        await notificationsRequests.postPublicUrl(baseURL ?? null),
+        "point the public URL at this server",
+      ).toBeOK();
+      await expect(
+        await reviewSharingRequests.postLinks(true),
+        "turn review links on",
+      ).toBeOK();
+      await use(undefined);
+      await expect(
+        await reviewSharingRequests.postLinks(originallyOn),
+        "restore the review links switch",
+      ).toBeOK();
+      await expect(
+        await notificationsRequests.postPublicUrl(
+          originalUrl.source === "settings" ? originalUrl.url : null,
+        ),
+        "restore the public URL",
+      ).toBeOK();
     });
   },
 
@@ -548,20 +580,6 @@ export const test = base.extend<DataFixtures>({
         )
         .toBe(200);
     });
-  },
-
-  adminWishlist: async ({ adminSession, shelvesRequests }, use) => {
-    const listed = await shelvesRequests.getShelves();
-    await expect(listed).toBeOK();
-    await use(wishlistOf(await listed.json(), adminSession.user.id));
-  },
-
-  // The worker's reader writes only their own wishlist, so a count read there
-  // can't move under another worker's specs the way the admin's can.
-  readerWishlist: async ({ readerAccount, readerShelvesRequests }, use) => {
-    const listed = await readerShelvesRequests.getShelves();
-    await expect(listed).toBeOK();
-    await use(wishlistOf(await listed.json(), readerAccount.id));
   },
 
   // A combined book count can land before the second scan attaches the other

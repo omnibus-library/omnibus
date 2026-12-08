@@ -5,7 +5,7 @@
 
 use omnibus_shared::metadata_lookup::MetadataProvider;
 use serde_json::json;
-use wiremock::matchers::{method, path, path_regex, query_param};
+use wiremock::matchers::{method, path, path_regex};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::super::*;
@@ -14,7 +14,8 @@ use super::hardcover_provider::{
 };
 use super::{
     all_keyed_config_for, config_for, gb_search_hit, keyed_config_for, mount_gb_search,
-    mount_ol_search, with_check_digit, GB_PATH, ISBN13, OL_SEARCH_PATH, QUERY,
+    mount_gb_title, mount_ol_search, mount_ol_title, requests_to, with_check_digit, GB_PATH,
+    ISBN13, OL_SEARCH_PATH, QUERY,
 };
 
 const HUNGER_GAMES: &str = "The Hunger Games";
@@ -22,24 +23,6 @@ const HUNGER_GAMES: &str = "The Hunger Games";
 /// A distinct, valid ISBN-13 for row `i` of a fixture family (`group` 0-9).
 fn isbn(group: u32, i: u32) -> String {
     with_check_digit(&format!("97800{group}{i:06}"))
-}
-
-async fn mount_ol_title(server: &MockServer, docs: Vec<serde_json::Value>) {
-    Mock::given(method("GET"))
-        .and(path(OL_SEARCH_PATH))
-        .and(query_param("title", HUNGER_GAMES))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "docs": docs })))
-        .mount(server)
-        .await;
-}
-
-async fn mount_gb_title(server: &MockServer, items: Vec<serde_json::Value>) {
-    Mock::given(method("GET"))
-        .and(path(GB_PATH))
-        .and(query_param("q", HUNGER_GAMES))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "items": items })))
-        .mount(server)
-        .await;
 }
 
 /// An Open Library work, and the editions.json answer that gives it one ISBN.
@@ -80,18 +63,6 @@ fn gb_row(i: u32, title: &str, author: Option<&str>) -> serde_json::Value {
     json!({ "id": format!("gb{i}"), "volumeInfo": info })
 }
 
-async fn requests_to(server: &MockServer, needle: &str) -> usize {
-    server
-        .received_requests()
-        .await
-        .unwrap()
-        .iter()
-        .filter(|r| {
-            r.url.path().contains(needle) || String::from_utf8_lossy(&r.body).contains(needle)
-        })
-        .count()
-}
-
 #[tokio::test]
 async fn search_by_title_ranks_the_most_read_exact_match_first_across_providers() {
     let server = MockServer::start().await;
@@ -105,10 +76,10 @@ async fn search_by_title_ranks_the_most_read_exact_match_first_across_providers(
         477,
     )
     .await;
-    mount_ol_title(&server, vec![egan, trilogy, collins]).await;
+    mount_ol_title(&server, HUNGER_GAMES, vec![egan, trilogy, collins]).await;
     let mut gb_rows = vec![gb_row(0, HUNGER_GAMES, None)];
     gb_rows.extend((1..=6).map(|i| gb_row(i, HUNGER_GAMES, Some(&format!("Author {i}")))));
-    mount_gb_title(&server, gb_rows).await;
+    mount_gb_title(&server, HUNGER_GAMES, gb_rows).await;
     let mut lit_kit = hc_search_document();
     lit_kit["title"] = json!(HUNGER_GAMES);
     lit_kit["author_names"] = json!(["LitKit"]);
@@ -126,10 +97,10 @@ async fn search_by_title_ranks_the_most_read_exact_match_first_across_providers(
     assert!(results.len() > 8, "got {} rows", results.len());
     assert_eq!(results[0].authors, vec!["Suzanne Collins".to_string()]);
     assert_eq!(results[0].source, MetadataProvider::OpenLibrary);
-    assert_eq!(results[0].isbn13, isbn(1, 1));
+    assert_eq!(results[0].isbn13.as_deref(), Some(isbn(1, 1).as_str()));
     let authorless = results
         .iter()
-        .position(|m| m.isbn13 == isbn(2, 0))
+        .position(|m| m.isbn13.as_deref() == Some(isbn(2, 0).as_str()))
         .expect("the authorless Google row is still offered");
     let last_exact = results
         .iter()
@@ -153,9 +124,10 @@ async fn search_by_title_resolves_editions_only_for_the_rows_it_returns() {
     for work in 4..=10 {
         docs.push(ol_work(&server, work, "The Hunger Games Companion", "Fan", 5).await);
     }
-    mount_ol_title(&server, docs).await;
+    mount_ol_title(&server, HUNGER_GAMES, docs).await;
     mount_gb_title(
         &server,
+        HUNGER_GAMES,
         (0..10)
             .map(|i| gb_row(i, HUNGER_GAMES, Some("Gb Author")))
             .collect(),
@@ -198,7 +170,7 @@ async fn search_by_title_merges_every_configured_provider_when_a_key_is_configur
         .await
         .unwrap();
 
-    let mut isbns: Vec<_> = results.iter().map(|m| m.isbn13.as_str()).collect();
+    let mut isbns: Vec<_> = results.iter().filter_map(|m| m.isbn13.as_deref()).collect();
     isbns.sort_unstable();
     let mut expected = [open_library_isbn.as_str(), ISBN13];
     expected.sort_unstable();
@@ -246,9 +218,10 @@ async fn search_by_title_reports_a_provider_error_when_the_terminal_provider_is_
 #[tokio::test]
 async fn search_by_title_makes_no_edition_request_for_a_google_row_without_an_isbn() {
     let server = MockServer::start().await;
-    mount_ol_title(&server, Vec::new()).await;
+    mount_ol_title(&server, HUNGER_GAMES, Vec::new()).await;
     mount_gb_title(
         &server,
+        HUNGER_GAMES,
         vec![json!({ "id": "gbOther", "volumeInfo": {
             "title": HUNGER_GAMES,
             "authors": ["Suzanne Collins"],
@@ -282,7 +255,7 @@ async fn search_by_title_offers_google_rows_ranked_past_the_cap_when_the_capped_
         .respond_with(ResponseTemplate::new(500))
         .mount(&server)
         .await;
-    mount_ol_title(&server, docs).await;
+    mount_ol_title(&server, HUNGER_GAMES, docs).await;
     let hits: Vec<_> = (0..10)
         .map(|i| {
             let mut doc = hc_search_document();
@@ -299,6 +272,7 @@ async fn search_by_title_offers_google_rows_ranked_past_the_cap_when_the_capped_
         .await;
     mount_gb_title(
         &server,
+        HUNGER_GAMES,
         (0..10)
             .map(|i| gb_row(i, "The Hunger Games Companion", Some("Gb Author")))
             .collect(),
@@ -314,4 +288,116 @@ async fn search_by_title_offers_google_rows_ranked_past_the_cap_when_the_capped_
         .iter()
         .all(|m| m.source == MetadataProvider::GoogleBooks));
     assert_eq!(requests_to(&server, "editions.json").await, 10);
+}
+
+const ISBN13_A: &str = "9780306406157";
+
+#[test]
+fn dedupe_by_isbn_drops_a_repeated_isbn_and_keeps_every_row_without_one() {
+    let with_isbn = |title: &str, isbn: &str| ExternalBookMeta {
+        isbn13: Some(isbn.into()),
+        ..crate::test_support::external_meta(title)
+    };
+    let without_isbn = |title: &str| ExternalBookMeta {
+        isbn13: None,
+        ..crate::test_support::external_meta(title)
+    };
+
+    let kept = dedupe_by_isbn(vec![
+        with_isbn("First", ISBN13_A),
+        without_isbn("Bare One"),
+        with_isbn("Repeat", ISBN13_A),
+        without_isbn("Bare Two"),
+    ]);
+
+    let titles: Vec<_> = kept.iter().map(|m| m.title.as_str()).collect();
+    assert_eq!(titles, ["First", "Bare One", "Bare Two"]);
+}
+
+#[tokio::test]
+async fn search_by_title_drops_a_hardcover_row_whose_record_carries_no_isbn() {
+    let server = MockServer::start().await;
+    mount_ol_title(&server, HUNGER_GAMES, Vec::new()).await;
+    mount_gb_title(
+        &server,
+        HUNGER_GAMES,
+        vec![gb_row(0, HUNGER_GAMES, Some("Gb Author"))],
+    )
+    .await;
+    let mut doc = hc_search_document();
+    doc["title"] = json!(HUNGER_GAMES);
+    mount_hc_search(&server, json!([{ "document": doc }])).await;
+    let mut book = hc_book();
+    book["title"] = json!(HUNGER_GAMES);
+    book["editions"] = json!([]);
+    mount_hc_books(&server, ID_QUERY_MARKER, json!([book])).await;
+
+    let results = search_provider_by_title(&all_keyed_config_for(&server), HUNGER_GAMES)
+        .await
+        .unwrap();
+
+    assert_eq!(requests_to(&server, ID_QUERY_MARKER).await, 1);
+    assert!(!results.is_empty());
+    assert!(
+        results.iter().all(|m| m.isbn13.is_some()),
+        "got {results:?}"
+    );
+    assert!(results
+        .iter()
+        .all(|m| m.source != MetadataProvider::Hardcover));
+}
+
+#[tokio::test]
+async fn search_by_title_does_not_backfill_a_hardcover_row_without_an_isbn_from_past_the_cap() {
+    let server = MockServer::start().await;
+    // Ten exact Open Library works whose editions carry no ISBN resolve to nothing, so
+    // only the ten exact Google rows resolve: fewer than SEARCH_LIMIT, which opens the
+    // backfill. The ten prefix Hardcover rows rank below the cap and name no ISBN.
+    let works: Vec<_> = (1..=10)
+        .map(|work| {
+            json!({
+                "key": format!("/works/OL{work}W"),
+                "title": HUNGER_GAMES,
+                "author_name": ["Suzanne Collins"],
+            })
+        })
+        .collect();
+    mount_ol_title(&server, HUNGER_GAMES, works).await;
+    Mock::given(method("GET"))
+        .and(path_regex(r"^/works/OL\d+W/editions\.json$"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({ "entries": [
+                { "physical_format": "Paperback", "languages": [{ "key": "/languages/eng" }] },
+            ]})),
+        )
+        .mount(&server)
+        .await;
+    mount_gb_title(
+        &server,
+        HUNGER_GAMES,
+        (0..10)
+            .map(|i| gb_row(i, HUNGER_GAMES, Some("Gb Author")))
+            .collect(),
+    )
+    .await;
+    let hits: Vec<_> = (0..10)
+        .map(|i| {
+            let mut doc = hc_search_document();
+            doc["id"] = json!((900 + i).to_string());
+            doc["title"] = json!("The Hunger Games Companion");
+            json!({ "document": doc })
+        })
+        .collect();
+    mount_hc_search(&server, json!(hits)).await;
+
+    let results = search_provider_by_title(&all_keyed_config_for(&server), HUNGER_GAMES)
+        .await
+        .unwrap();
+
+    assert_eq!(requests_to(&server, ID_QUERY_MARKER).await, 0);
+    assert_eq!(results.len(), 10, "got {results:?}");
+    assert!(results.iter().all(|m| m.isbn13.is_some()));
+    assert!(results
+        .iter()
+        .all(|m| m.source == MetadataProvider::GoogleBooks));
 }

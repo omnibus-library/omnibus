@@ -703,6 +703,8 @@ const WINTER = '{"kind":"shelf","id":3}';
 const FIRST_COVER = uuidOf(1);
 
 // Winter reads is hand-picked and summarises five books though it holds two.
+// The row carries only favorites: Bo's secrets and Unstarred are not, the
+// empty shelf is.
 const SHELF_LIST = [
   aWireShelf({ id: 3, book_count: 5, cover_uuids: [FIRST_COVER] }),
   aWireShelf({
@@ -712,7 +714,6 @@ const SHELF_LIST = [
     visibility: "public",
     book_count: 12,
   }),
-  aWireShelf({ id: 6, kind: "wishlist", name: "Wishlist", book_count: 1 }),
   aWireShelf({
     id: 7,
     name: "Book club",
@@ -726,13 +727,10 @@ const SHELF_LIST = [
     name: "Bo's secrets",
     owner_user_id: 2,
     owner_username: "bo",
+    favorite: false,
   }),
-  aWireShelf({
-    id: 9,
-    kind: "wishlist",
-    name: "Empty wishlist",
-    book_count: 0,
-  }),
+  aWireShelf({ id: 9, name: "Empty shelf", book_count: 0 }),
+  aWireShelf({ id: 10, name: "Unstarred", favorite: false }),
 ];
 const SHELVES = shelvesHandler(SHELF_LIST);
 
@@ -758,16 +756,16 @@ export const Shelves: Story = {
       }),
     ).toBeInTheDocument();
     await expect(
-      canvas.getByRole("button", { name: "Wishlist Wishlist, 1 book" }),
-    ).toBeInTheDocument();
-    await expect(
       canvas.getByRole("button", {
         name: "Book club, 3 books · Public · by bo",
       }),
     ).toHaveTextContent("3 · bo");
-    // Another reader's private shelf and an empty wishlist stay off the row.
+    // A favorite shows even when empty; a shelf that isn't one stays off.
+    await expect(
+      canvas.getByRole("button", { name: /^Empty shelf, / }),
+    ).toBeInTheDocument();
     await expect(canvas.queryByText("Bo's secrets")).not.toBeInTheDocument();
-    await expect(canvas.queryByText("Empty wishlist")).not.toBeInTheDocument();
+    await expect(canvas.queryByText("Unstarred")).not.toBeInTheDocument();
 
     const region = canvas.getByRole("region", { name: "Shelves" });
     await expect(
@@ -908,50 +906,76 @@ export const ShelvesLoading: Story = {
   },
 };
 
+// Whether the shelves list answers; ShelvesFailing brings it back before its retry.
+let shelvesUp = false;
+
+/** A failed list says so in the row, unlike a reader with no favorites, and its retry fills the row. */
 export const ShelvesFailing: Story = {
   beforeEach({ msw }) {
+    shelvesUp = false;
     msw.use(
       libraryHandler(aWireLibrary(6), 10),
-      failing("get", "/api/shelves", 500),
-    );
-  },
-  play: async ({ canvas, canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelectorAll(".lmq-shent-pending")).toHaveLength(
-        0,
+      http.get("/api/shelves", () =>
+        shelvesUp
+          ? HttpResponse.json(SHELF_LIST)
+          : new HttpResponse("failed with 500", { status: 500 }),
       ),
     );
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const retry = await canvas.findByRole("button", {
+      name: "Favorites didn’t load. Try again",
+    });
     await expect(
-      await canvas.findByRole("button", { name: "All Books, 6 books" }),
+      canvasElement.querySelectorAll(".lmq-shent-pending"),
+    ).toHaveLength(0);
+    await expect(
+      canvas.getByRole("button", { name: "All Books, 6 books" }),
     ).toBeInTheDocument();
     await expect(
       canvas.queryByRole("button", { name: /^Winter reads/ }),
     ).not.toBeInTheDocument();
+
+    shelvesUp = true;
+    await userEvent.click(retry);
+
+    await expect(
+      await canvas.findByRole("button", { name: "Winter reads, 5 books" }),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.queryByTestId("gallery-shelves-retry"),
+    ).not.toBeInTheDocument();
   },
 };
 
-export const NoShelvesWithBooks: Story = {
+export const NoFavorites: Story = {
   beforeEach({ msw }) {
     msw.use(
       libraryHandler(aWireLibrary(6), 10),
       shelvesHandler([
-        aWireShelf({ id: 1, name: "Someday", book_count: 0 }),
+        aWireShelf({ id: 1, name: "Someday", favorite: false }),
         aWireShelf({
           id: 2,
-          kind: "wishlist",
-          name: "Wishlist",
-          book_count: 0,
+          kind: "smart",
+          name: "Nothing yet",
+          favorite: false,
         }),
       ]),
     );
   },
   play: async ({ canvas }) => {
-    await canvas.findAllByRole("link", { name: /^Open details for/ });
+    const region = await canvas.findByRole("region", { name: "Shelves" });
+    const row = region.querySelector<HTMLElement>("#lmq-shelf-row");
+    if (!row) throw new Error("the shelf row is missing");
+    // Wait out the loading plates, so the row is judged against a list that loaded.
     await waitFor(() =>
-      expect(
-        canvas.queryByRole("region", { name: "Shelves" }),
-      ).not.toBeInTheDocument(),
+      expect(row.querySelector(".lmq-shent-pending")).toBeNull(),
     );
+    await expect(
+      within(row)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["All Books, 6 books"]);
   },
 };
 
@@ -1824,14 +1848,13 @@ export const BulkAddToShelf: Story = {
   play: async ({ canvas, userEvent }) => {
     const form = await openShelfPicker({ canvas, userEvent });
 
-    // The admin may file on another reader's hand-picked shelf, never on a smart one or a wishlist.
+    // The admin may file on another reader's hand-picked shelf, never on a smart one.
     await expect(
       form.getByRole("button", { name: /^Book club/ }),
     ).toHaveTextContent("3 books · bo");
     await expect(
       form.queryByRole("button", { name: /Space Operas/ }),
     ).toBeNull();
-    await expect(form.queryByRole("button", { name: /Wishlist/ })).toBeNull();
     const reads = shelfReads;
     const listings = requests.length;
 
@@ -2059,6 +2082,7 @@ export const NewShelfFromGallery: Story = {
         kind: "manual",
         name: "Cosy reads",
         visibility: "private",
+        favorite: true,
         match_mode: null,
         rules: [],
         book_uuids: [],

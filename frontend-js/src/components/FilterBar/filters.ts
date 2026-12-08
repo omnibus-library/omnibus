@@ -110,11 +110,9 @@ export function togglePick(
 export const isPicked = (picked: string[], value: string) =>
   picked.some((p) => sameName(p, value));
 
-/** The owner a shelf is credited to, or `null` for the viewer's own and for a wishlist, whose name opens with its owner. */
+/** The owner a shelf is credited to, or `null` for the viewer's own. */
 export function attributedOwner(shelf: Shelf, viewerId: UserId): string | null {
-  return shelf.owner.id !== viewerId && shelf.kind !== "wishlist"
-    ? shelf.owner.name
-    : null;
+  return shelf.owner.id !== viewerId ? shelf.owner.name : null;
 }
 
 /** A shelf's name, then its owner's when it is another reader's, so two shelves with one name stay apart. */
@@ -183,13 +181,13 @@ export function namedOptions(
   return options;
 }
 
-/** Hand-picked and wishlist shelves, valued by shelf id. */
+/** Hand-picked shelves, valued by shelf id. */
 export function shelfOptions(
   shelves: Shelf[],
   viewerId: UserId,
 ): FilterOption[] {
   return shelves
-    .filter((s) => s.kind !== "smart")
+    .filter((s) => s.kind === "manual")
     .map((s) => ({
       value: String(s.id),
       label: shelfLabel(s, viewerId),

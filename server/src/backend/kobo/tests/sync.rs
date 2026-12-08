@@ -236,6 +236,7 @@ async fn library_sync_excludes_a_book_on_an_unflagged_shelf() {
             match_mode: None,
             rules: Vec::new(),
             book_uuids: vec![uuid],
+            favorite: true,
         },
     )
     .await

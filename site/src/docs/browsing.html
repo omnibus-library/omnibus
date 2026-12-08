@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Browsing the library · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Browsing the library · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Find your way around the Omnibus library page: continue reading, series in progress, grid and table views, sorting, filters, the shelves row, stacked series and hidden formats.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html" aria-current="page">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Your library</p>
+<!-- /docs:crumbs -->
+<h1>Browsing the library</h1>
+<p class="lede">The library page is where Omnibus opens: the books you're partway through at the top, your shelves under them, and then every book in the library as a wall of covers or a table. This page covers how to move around it, narrow it down and make it show the books you want.</p>
+
+<h2 id="the-page">What's on the page</h2>
+<p>Click <strong>Library</strong> in the top bar, or the Omnibus name, to get here. From top to bottom:</p>
+<ul>
+  <li>The books you were last in, fanned out like a hand of cards.</li>
+  <li><strong>Series in progress</strong>: the series you've started and not finished.</li>
+  <li><strong>Shelves</strong>: a row with <strong>All Books</strong> first, then your shelves, so you can switch the list below to one shelf.</li>
+  <li>The filter bar, the view and sort controls, and a book count while a filter is on.</li>
+  <li>The books themselves.</li>
+</ul>
+<p>The first two only appear once you've started reading. If the admin hasn't pointed Omnibus at a library folder yet, the page says so and asks them to set it in <strong>Administration › Sources</strong> (see <a href="admin-sources.html">Library sources</a>).</p>
+
+<h2 id="continue-reading">Pick up where you left off</h2>
+<p>The fan at the top holds up to five books you've read or listened to most recently, newest at the front. Each one sits in the format you used last, so an audiobook shows how far you've listened and an ebook its percentage.</p>
+<ul>
+  <li>Click the front cover to open the reader or player at your place.</li>
+  <li>Click any other cover to bring it to the front.</li>
+  <li>Click the title beside the fan to open the book's page instead.</li>
+</ul>
+<p>A book whose ebook and audiobook are linked says <strong>Continue · synced</strong>, because either format picks up from the other. <a href="ebook-and-audiobook.html">Ebook and audiobook together</a> explains linking. Once you scroll past the fan, a thin ribbon on the edge of the window keeps the front book within reach: point at it and press <strong>Resume</strong> (or <strong>Play</strong> for an audiobook).</p>
+
+<h3 id="series-in-progress">Series in progress</h3>
+<p>Beside the fan, Omnibus lists every series you're partway through: one with at least two books in the library, at least one you're reading or have finished, and at least one you haven't finished. The series you read most recently comes first.</p>
+<p>Each row shows the next book (<em>Up next · Book 4 · …</em>), one bar segment per book, how many you've finished, and a <strong>Resume</strong> or <strong>Start</strong> button that opens that next book. Click the series name to open its page.</p>
+<ol class="steps">
+  <li><p>To take a series off this list, press the <strong>✕</strong> on its row.</p></li>
+  <li><p>Omnibus asks <strong>Hide <em>series</em> from home?</strong> Press <strong>Hide</strong>.</p></li>
+</ol>
+<p>Hiding only affects your own home page, and the books stay in the library. The series comes back by itself when you start a book in it you hadn't started, or straight away if you press <strong>Show on home</strong> on the series page (see <a href="authors-series-tags.html">Authors, series and tags</a>).</p>
+
+<h2 id="views">Grid and table</h2>
+<p>The <strong>Grid</strong> and <strong>Table</strong> buttons beside the filter bar switch between two views of the same books in the same order.</p>
+<dl>
+  <div><dt>Grid</dt><dd>A cover for each book with its title and authors underneath. Click a cover to open the <a href="book-pages.html">book's page</a>.</dd></div>
+  <div><dt>Table</dt><dd>One row per book with columns for <strong>Title</strong>, <strong>Author</strong>, <strong>Series</strong>, <strong>Tags</strong>, <strong>Genres</strong>, <strong>Published</strong>, <strong>Formats</strong>, <strong>Last Updated</strong>, <strong>Added</strong> and <strong>Language</strong>. A <strong>PHYS</strong> badge in Formats means there's a physical copy. Click the small cover at the start of a row to open the book's page. As the window narrows, the table drops columns, starting with Added and Last Updated.</dd></div>
+</dl>
+<p>For an admin, the table is also an editor: clicking a title, author, series, tag, genre, date or language cell edits it in place, and checkboxes down the left select rows for <strong>Edit</strong> and <strong>Add to shelf</strong> in bulk. That's why clicking a title in the table opens a text box rather than the book. <a href="editing-metadata.html">Editing metadata</a> covers both.</p>
+
+<h2 id="sorting">Sorting</h2>
+<p>There are six orders:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Sort</th><th>What it orders by</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Title</strong></td><td>The book's title.</td></tr>
+    <tr><td><strong>Author</strong></td><td>The first author, surname first.</td></tr>
+    <tr><td><strong>Series</strong></td><td>The series name, then the book's number in it.</td></tr>
+    <tr><td><strong>Recently Interacted</strong></td><td>The last time anyone in the household did something with the book: rated it, changed its read status, wrote a journal entry, edited its details or cover, added it, or checked in a physical copy.</td></tr>
+    <tr><td><strong>Last Updated</strong></td><td>When the book's file or its details last changed.</td></tr>
+    <tr><td><strong>Newest Added</strong></td><td>When the book arrived in the library.</td></tr>
+  </tbody>
+</table></div>
+<p>How you choose one depends on the view:</p>
+<ul>
+  <li><strong>In the grid</strong>, pick from <strong>Sort by</strong>, and press the arrow beside it to reverse the direction.</li>
+  <li><strong>In the table</strong>, click a column heading, and click it again to reverse. Five columns sort: Title, Author, Series, Last Updated and <strong>Added</strong>, which is Newest Added under a shorter name. Recently Interacted has no column, so switch to the grid for it.</li>
+</ul>
+<p>Title, Author and Series start A to Z. The three date orders start with the newest.</p>
+<p>When the list is showing a hand-picked shelf, the books stay in the shelf's own order (the order they were added), sorting is switched off, and the toolbar says <strong>shelf order</strong>.</p>
+
+<h2 id="filtering">Filtering</h2>
+<p>The filter bar has one button per kind of filter: <strong>Shelf</strong>, <strong>Tag</strong>, <strong>Genre</strong>, <strong>Author</strong>, <strong>Series</strong> and <strong>Format</strong>.</p>
+<ol class="steps">
+  <li><p>Press one, for example <strong>Author</strong>. A menu opens with every author in the library and how many books each has.</p></li>
+  <li><p>Choose <strong>Includes any</strong> to keep books that match, or <strong>Excludes any</strong> to drop them.</p></li>
+  <li><p>Tick one or more names. Type in the search box to find a name in a long list.</p></li>
+  <li><p>Press <strong>Apply</strong>. The button now names what it keeps, such as <strong>Author</strong> Ursula K. Le Guin +1 or <strong>Format</strong> not PDF, and the book count appears beside the bar.</p></li>
+</ol>
+<p>Within one filter, a book matches if it has <em>any</em> of the ticked values. Different filters combine, so <strong>Genre</strong> Fantasy with <strong>Format</strong> EPUB keeps fantasy books that have an EPUB. Opening a filter that's already on shows your ticks so you can change them; applying with nothing ticked turns it off.</p>
+<ul>
+  <li>Press the <strong>✕</strong> beside a filter to turn just that one off, or <strong>Clear all</strong> to turn them all off.</li>
+  <li>When nothing matches, the page says <strong>No books match these filters.</strong> with a <strong>Clear filters</strong> button.</li>
+  <li><strong>Shelf</strong> lists the hand-picked shelves you can see; another reader's carries their name after a dot. Smart shelves aren't offered here.</li>
+  <li><strong>Format</strong> offers EPUB, PDF, CBZ, M4B, M4A and MP3.</li>
+  <li><strong>Tag</strong> and <strong>Genre</strong> list the 500 most-used values; the search box narrows within those.</li>
+  <li>One filter holds up to 64 values, and all of them together up to 200.</li>
+</ul>
+<p>On a narrow screen the filter buttons scroll sideways and each menu opens as a sheet from the bottom.</p>
+<p>The filter carries over to the shelf pages: open a shelf and the same filter narrows its books, and changing it there changes it here too.</p>
+
+<h3 id="save-as-shelf">Save filters as a smart shelf</h3>
+<p>When the list shows <strong>All Books</strong> and at least one filter is on, a <strong>Save as shelf</strong> button appears in the bar. It opens the <strong>New shelf</strong> form as a smart shelf with your filters already written as conditions and a name made from them. A line in the form says what carried over. A few filters can't become conditions and are left out: a <strong>Shelf</strong> filter, a <strong>Format</strong> filter set to exclude, and a filter with several values when another filter is also on. Check the preview, change anything you like, and press <strong>Create</strong>. <a href="shelves.html#rules">Smart shelf rules</a> explains the conditions.</p>
+
+<h2 id="shelf-row">Shelves on the library page</h2>
+<p>The <strong>Shelves</strong> row switches the list below between the whole library and one shelf, without leaving the page.</p>
+<ul>
+  <li><strong>All Books</strong> shows everything, with the library's book count.</li>
+  <li>After it come the shelves you've <a href="shelves.html#favorites">favorited</a>, each with its book count, and the owner's name on someone else's. A gear marks a smart shelf. A favorite shows even when it's empty; a shelf you haven't favorited stays on the Shelves page.</li>
+  <li>Click a shelf to show only its books. Unfavorite it and the row goes back to All Books. Your filter still applies. On a shelf you're allowed to change, a pencil beside the count opens <strong>Edit shelf</strong>, and a hand-picked one also gets an <strong>Add books</strong> button and an Add books tile at the end of the grid.</li>
+  <li>Use the arrows at either end when there are more shelves than fit.</li>
+  <li><strong>New shelf</strong> makes one, and <strong>All shelves</strong> opens the Shelves page.</li>
+</ul>
+<p>Omnibus remembers which entry you picked. If that shelf is later deleted, emptied or made private, the page goes back to All Books. <a href="shelves.html">Shelves and smart shelves</a> covers making and sharing shelves.</p>
+
+<h2 id="stack-series">Stacking series</h2>
+<p>A long series can take up a whole screen of the grid. <strong>Stack series</strong> folds each series into a single tile.</p>
+<ol class="steps">
+  <li><p>In the grid, with <strong>All Books</strong> selected, press <strong>Stack series</strong> beside the view buttons. (It's also in <strong>Settings › Preferences</strong> under Library.)</p></li>
+  <li><p>Every series with two or more books in the list becomes one tile with fanned covers, a book count and a progress segment per book. It sits where the series' first book would have been.</p></li>
+  <li><p>Click a stack to deal it out in place. A card at the start of the run names the series, says how many books of it are in your library, and has <strong>Series page →</strong> and <strong>Fold up</strong>. Each book is labelled with its volume number, and <em>read</em> once you've finished it.</p></li>
+  <li><p>Press <strong>Fold up</strong>, or <kbd>Esc</kbd>, to fold it back.</p></li>
+</ol>
+<p>Stacking is off until you turn it on. It's saved to your account, so it follows you to any browser, and it only affects you. The table and shelves never stack.</p>
+
+<h2 id="hidden-formats">Hiding formats</h2>
+<p>If you never want to see, say, the audiobooks in your list, hide their formats.</p>
+<ol class="steps">
+  <li><p>Open <strong>Settings › Preferences</strong>.</p></li>
+  <li><p>Under <strong>Hidden formats</strong>, tick the formats to hide. It saves as you tick.</p></li>
+</ol>
+<p>A book stays in the list as long as it has a format you haven't hidden, so an ebook that also has an audiobook still shows when you hide M4B. Hidden formats only narrow <strong>All Books</strong>, and only for you; other readers and shelves are unaffected. While any are hidden, the toolbar says which (<strong>Hidden: M4B, MP3</strong>) and links back to the setting, and the count beside the filter bar says how many books are hidden.</p>
+
+<h2 id="loading-more">Long libraries</h2>
+<p>The list loads 100 books at a time and fetches the next batch as you scroll near the bottom. If that stops, for example after a dropped connection, press <strong>Load more</strong>.</p>
+
+<h2 id="remembered">What Omnibus remembers</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Choice</th><th>Kept</th></tr></thead>
+  <tbody>
+    <tr><td>Grid or table, sort and direction, and filters</td><td>In this browser, for this library</td></tr>
+    <tr><td>Which entry in the Shelves row is selected</td><td>In this browser</td></tr>
+    <tr><td>Stack series and hidden formats</td><td>On your account, everywhere you sign in</td></tr>
+  </tbody>
+</table></div>
+<p>A private window, or clearing the site's data, starts the browser-kept choices again from the defaults: grid view, sorted by title.</p>
+
+<h2 id="mobile">On iPhone and Android</h2>
+<p>The iPhone and Android apps have a Library tab of their own, laid out for a phone. See <a href="ios.html">iPhone and iPad app</a> and <a href="android.html">Android app</a>. The web page also works in a phone's browser; see <a href="mobile-web.html">In a phone browser</a>.</p>
+
+<h2 id="if-something-looks-wrong">If something looks wrong</h2>
+<dl>
+  <div><dt>A book you know is there doesn't show</dt><dd>Check for a filter in the bar, a shelf selected in the Shelves row, or a hidden format in the toolbar.</dd></div>
+  <div><dt>Clicking a title in the table opens a text box</dt><dd>That's the admin's in-place editor. Click the cover at the start of the row to open the book.</dd></div>
+  <div><dt>The sort controls are greyed out</dt><dd>A hand-picked shelf is selected, and it keeps its own order. Select <strong>All Books</strong>.</dd></div>
+  <div><dt>The page says <em>No ebooks found.</em></dt><dd>The library folder is empty or hasn't been scanned yet. An admin can check <a href="admin-sources.html">Library sources</a>.</dd></div>
+</dl>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="apps-and-devices.html"><small>Previous</small><span>Apps and devices</span></a>
+  <a class="next" href="search.html"><small>Next</small><span>Search</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/browsing.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

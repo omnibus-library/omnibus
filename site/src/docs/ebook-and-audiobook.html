@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Ebook and audiobook together · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Ebook and audiobook together · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Link an ebook and its audiobook so your place carries across: sync points, matching chapters and percentages, following, reading along, and unlinking.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html" aria-current="page">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Reading and listening</p>
+<!-- /docs:crumbs -->
+<h1>Ebook and audiobook together</h1>
+<p class="lede">When you have a book as both an ebook and an audiobook, Omnibus keeps them as one book. Link the two and your place carries across: read forty pages on the train, put the audiobook on in the car, and it starts where the reading stopped.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone</li><li>Android</li></ul>
+
+<h2 id="one-book">One book, two formats</h2>
+<p>When a scan finds an ebook and an audiobook of the same work, it files them under one book, so the book's page has both a read button and a <strong>Listen</strong> button, and its <strong>Files &amp; Details</strong> tab lists both formats. If Omnibus kept them apart, someone with permission to edit the library can merge the two records; see <a href="merging-and-deleting.html">Merging and deleting</a>.</p>
+<p>Until you link them, the two formats keep separate places. Listening doesn't move your reading place, and reading doesn't move your listening place. The book's page and the library show whichever of the two you used last.</p>
+
+<h2 id="linking">Linking the formats</h2>
+<p>Linking is what turns on position sync between the ebook and the audiobook. It's off until you choose it, it's per book, and it's yours alone: linking a book doesn't change anything for anyone else in the household.</p>
+<h3 id="link-on-the-web">On the web</h3>
+<p>For an audiobook that is a single file, or a single folder of tracks, the first <a href="#sync-points">sync point</a> you set links the book.</p>
+<ol class="steps">
+  <li><p>Listen to the audiobook up to a moment you'll recognise in the text, such as the start of a chapter, and pause. Your listening place is saved.</p></li>
+  <li><p>Open the ebook and go to the same spot in the text.</p></li>
+  <li><p>Press <strong>Synced here</strong> in the reader's footer. It changes to <strong>Synced ✓</strong>, and the book is linked.</p></li>
+</ol>
+<p>It works the other way round too: save a place in the ebook, then press <strong>Synced here</strong> in the player at the matching moment.</p>
+<h3 id="link-on-iphone">On iPhone</h3>
+<p>A book with more than one audiobook file has to be linked in the iPhone app, because Omnibus needs to know how the files fit together. On the web, its <strong>Synced here</strong> says <strong>Link formats first</strong> until you do.</p>
+<ol class="steps">
+  <li><p>Open the book in the iPhone app, go to its <strong>Files</strong> tab and tap <strong>Link book and audiobook</strong>.</p></li>
+  <li><p>The <strong>Position sync</strong> sheet shows the ebook and the audiobook as two lines with their chapters marked, where you're reading, where that lands in the audio, and where you last listened. Check the mapped spot looks about right.</p></li>
+  <li><p>For several audio files, choose <strong>One book, in sequence</strong> if the files are parts of one reading, or <strong>Different narrations</strong> if each is a whole reading of the book, then pick the narration to follow.</p></li>
+  <li><p>Tap <strong>Looks right — sync positions</strong>.</p></li>
+</ol>
+<p>The sheet also says how well the chapters matched (for example <strong>✓ 22 of 24 chapters matched</strong>) or that the mapping will be an estimate. You need to be online to link.</p>
+
+<h2 id="how-it-maps">How your place carries across</h2>
+<p>A page in the ebook and a moment in the audiobook don't line up by themselves: narrators keep their own pace, and an audiobook often leaves out front matter or notes that the ebook has. Omnibus works out where a place in one format falls in the other in three ways, and uses the best one it has:</p>
+<ol>
+  <li><strong>Your own sync points.</strong> Places you've said match, with <strong>Synced here</strong>. They come first, and places between them are worked out from them.</li>
+  <li><strong>Matching chapters.</strong> The ebook's chapter titles matched against the audiobook's chapter markers, or against the names of its track files. This is used when at least two chapters match and at least half of the ebook's chapters find a partner, so a jump lands at the right chapter.</li>
+  <li><strong>Percentage.</strong> With neither, 40% of the way through the text maps to 40% of the way through the audio. It lands close, not exact.</li>
+</ol>
+
+<h2 id="switching">What happens when you switch</h2>
+<p>When you open one format of a linked book, Omnibus looks at the other. If you used the other one more recently, and its place maps somewhere else, it acts on that:</p>
+<ul>
+  <li><strong>With following on</strong> (the default once linked), the reader or player opens at the mapped place without asking.</li>
+  <li><strong>With following off</strong>, a card offers the move instead. In the reader it says <strong>Listened further in the audiobook</strong> and where your listening maps to, such as <strong>about 62% through</strong>; in the player, <strong>Read further in the ebook</strong> with a time. Press <strong>Go</strong> to move there, or <strong>✕</strong> to stay where you are.</li>
+</ul>
+<p>Whichever you used last wins, even if it's earlier in the book; the card then says <strong>Audiobook is earlier in the book</strong> or <strong>Re-reading earlier in the ebook</strong>. Once you've answered a card it stays away until the other format's place changes again. The answer is remembered in that browser.</p>
+
+<h2 id="following">Turning following on or off</h2>
+<p>On the web, open the book's <strong>Files &amp; Details</strong> tab. A linked book shows <strong>⇄ one spot, both formats</strong>, where the audio is, and when you linked it, followed by a switch reading <strong>following</strong> or <strong>not following</strong>. Click it to change. On iPhone, the same switch is <strong>Follow the other format</strong> in the <strong>Position sync</strong> sheet.</p>
+<p>Turning following off keeps the link and your sync points and just stops the jumps; you get the card instead. Unlinking is what throws them away.</p>
+
+<h2 id="sync-points">Sync points</h2>
+<p>A sync point is you telling Omnibus that this spot in one format is the same as your saved place in the other. Each one makes later jumps more accurate, which helps most with an audiobook that has no chapter markers.</p>
+<ol class="steps">
+  <li><p>Make sure your place in the other format is where you want it: pause the audiobook at the moment, or turn to the page in the ebook.</p></li>
+  <li><p>In the format you're in now, go to the matching spot.</p></li>
+  <li><p>Press <strong>Synced here</strong>: in the reader's footer, or in the row of buttons under the player's controls.</p></li>
+</ol>
+<dl>
+  <div><dt><strong>Synced ✓</strong></dt><dd>The sync point is saved.</dd></div>
+  <div><dt><strong>Link formats first</strong></dt><dd>The book has several audiobook files and isn't linked yet; link it on iPhone. In the reader this also shows when the audiobook has no saved place to pair with yet, or its files have changed since you linked.</dd></div>
+  <div><dt><strong>Sync failed</strong></dt><dd>The sync point wasn't saved. In the player this usually means the ebook has no saved place yet, or the audiobook files have changed since you linked; otherwise, the connection dropped.</dd></div>
+</dl>
+<p>The button is greyed out while you're offline, and in the reader until it has finished measuring the book (while the percentage still shows a <code>~</code>). Setting a sync point again at the same spot replaces the old one; one somewhere else is added alongside. Sync points are yours, like the link.</p>
+
+<h2 id="read-along">Reading along</h2>
+<p><strong>Immersive</strong> opens the ebook with the audiobook loaded in a bar along the bottom, so you can follow the text while you listen.</p>
+<ol class="steps">
+  <li><p>On the book's page, open <strong>More actions</strong> (the <strong>⋯</strong> button) and choose <strong>Immersive</strong>, or press <strong>Immersive</strong> on the <strong>Files &amp; Details</strong> tab.</p></li>
+  <li><p>The reader opens with the player bar beneath it. Press play in the bar.</p></li>
+</ol>
+<p>The bar has play and pause, <strong>-30</strong> and <strong>+30</strong>, previous and next chapter, volume, speed and the sleep timer. Its <strong>×</strong>, <strong>Stop and close player</strong>, stops the audio and leaves you reading. The text doesn't turn its own pages as the narration moves; you turn them. If you're already listening to a book, the bar stays under the reader whenever you open a book to read.</p>
+
+<h2 id="checking">Checking the link</h2>
+<p>The <strong>Files &amp; Details</strong> tab says where a book stands:</p>
+<dl>
+  <div><dt><strong>⇄ positions aren't synced — each format keeps its own spot</strong></dt><dd>Not linked.</dd></div>
+  <div><dt><strong>⇄ one spot, both formats</strong></dt><dd>Linked, with where the audio is, when you linked it, and the following switch.</dd></div>
+  <div><dt><strong>⇄ the audiobook files changed since you linked — sync is paused</strong></dt><dd>The audiobook's files were added, removed or replaced since you linked. Nothing jumps until you confirm the link again in the iPhone app's <strong>Position sync</strong> sheet. That starts your sync points afresh, since the old ones were measured on the old files.</dd></div>
+</dl>
+<p>In the fan of covers at the top of the library, a linked book is marked <strong>synced</strong> when it's at the front.</p>
+
+<h2 id="unlinking">Unlinking</h2>
+<p>To unlink a book, open it in the iPhone app, tap the link row on its <strong>Files</strong> tab and tap <strong>Unlink</strong>. The two formats go back to keeping separate places, and the link's sync points are discarded. The web has no unlink button; to stop the jumps there, turn following off.</p>
+
+<h2 id="other-devices">On other devices</h2>
+<ul>
+  <li><strong>iPhone and iPad.</strong> Linking, unlinking, following, sync points and the offers all work there, and the audiobook's mini player stays under the reader while you read. See <a href="ios.html">iPhone and iPad app</a>.</li>
+  <li><strong>Android.</strong> The reader and player offer the other format's place, and the player has <strong>Sync here</strong>. See <a href="android.html">Android app</a>.</li>
+  <li><strong>Kobo and KOReader.</strong> A place saved on an e-reader is your ebook place like any other, so a linked book's player can pick it up. See <a href="kobo.html">Kobo</a> and <a href="koreader.html">KOReader</a>.</li>
+</ul>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="audiobooks.html"><small>Previous</small><span>Listening to audiobooks</span></a>
+  <a class="next" href="stats-and-goals.html"><small>Next</small><span>Stats and goals</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/ebook-and-audiobook.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 //  ShelfContextMenu.swift
-//  Long-press quick actions for a shelf card: edit its name, visibility and
-//  rules, or delete it — after asking. One modifier shared by the shelves
+//  Long-press quick actions for a shelf card: favorite it onto the Library
+//  row, edit its name, visibility and rules, or delete it — after asking. One modifier shared by the shelves
 //  grid and the landing rail, so a held-down shelf means the same thing on
 //  both, and the delete can't run off a slipped finger on either.
 
@@ -11,21 +11,21 @@ import SwiftUI
 enum ShelfMenuGlyph {
     static let edit = "pencil"
     static let delete = "trash"
+    static let favorite = "star"
+    static let favorited = "star.fill"
 }
 
 /// What the viewer may do to a shelf, and the words the delete asks with.
 /// Pure, so the rules are testable without a screen.
 enum ShelfActions {
     /// Whether the viewer may rename, re-rule or delete a shelf. Mirrors
-    /// `db::shelves::can_edit` (owner or admin) plus the system-shelf lock the
-    /// write path applies: offering an item the server would refuse only turns
-    /// a long-press into a 403. `nil` withholds rather than guesses, as
-    /// attribution does — the viewer's own shelves stay uneditable for as
-    /// long as the identity takes to confirm, never someone else's editable.
-    nonisolated static func canEdit(
-        viewerId: Int64?, isAdmin: Bool, ownerUserId: Int64, kind: ShelfKind
-    ) -> Bool {
-        guard let viewerId, !kind.isSystem else { return false }
+    /// `db::shelves::can_edit` (owner or admin): offering an item the server
+    /// would refuse only turns a long-press into a 403. `nil` withholds rather
+    /// than guesses, as attribution does — the viewer's own shelves stay
+    /// uneditable for as long as the identity takes to confirm, never someone
+    /// else's editable.
+    nonisolated static func canEdit(viewerId: Int64?, isAdmin: Bool, ownerUserId: Int64) -> Bool {
+        guard let viewerId else { return false }
         return viewerId == ownerUserId || isAdmin
     }
 
@@ -48,8 +48,9 @@ enum ShelfActions {
 extension View {
     /// Attach the shared long-press menu to a shelf card. `onChanged` runs
     /// after an edit saves or a delete lands, so the surface can refresh the
-    /// cards behind the sheet. A shelf the viewer can't change gets no menu
-    /// at all rather than an empty one.
+    /// cards behind the sheet. A favorite toggle refreshes them through the
+    /// replica instead. A shelf the viewer can neither favorite nor change
+    /// gets no menu at all rather than an empty one.
     func shelfContextMenu(
         _ shelf: ShelfSummary,
         onChanged: @escaping () -> Void
@@ -65,19 +66,23 @@ private struct ShelfContextMenuModifier: ViewModifier {
     @Environment(AppState.self) private var app
     @State private var showEditor = false
     @State private var confirmDelete = false
+    @State private var favoriteFailed = false
+    @State private var favoriteFailure = ""
 
     private var canEdit: Bool {
         ShelfActions.canEdit(
             viewerId: app.user?.id,
             isAdmin: app.user?.isAdmin == true,
-            ownerUserId: shelf.ownerUserId,
-            kind: shelf.kind
+            ownerUserId: shelf.ownerUserId
         )
     }
 
     func body(content: Content) -> some View {
         content
             .contextMenu {
+                if ShelfActions.offersFavorite(shelf) {
+                    favoriteItem
+                }
                 if canEdit {
                     Button {
                         showEditor = true
@@ -111,5 +116,30 @@ private struct ShelfContextMenuModifier: ViewModifier {
             } message: {
                 Text(ShelfActions.deleteMessage(bookCount: shelf.bookCount))
             }
+            .alert(ShelfFavorite.failureTitle, isPresented: $favoriteFailed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(favoriteFailure)
+            }
+    }
+
+    /// Named for the state it is in, as the web's star is: "Favorited" on a
+    /// row card, which then leaves the row once the menu has closed.
+    private var favoriteItem: some View {
+        let isOn = shelf.favorite == true
+        return Button {
+            Task {
+                do {
+                    try await UserDataService.setFavorite(id: shelf.id, !isOn)
+                    Haptics.select()
+                } catch {
+                    favoriteFailure = ShelfFavorite.failureMessage(error)
+                    favoriteFailed = true
+                }
+            }
+        } label: {
+            Label(ShelfActions.favoriteLabel(isOn), systemImage: ShelfActions.favoriteGlyph(isOn))
+        }
+        .disabled(!ShelfActions.canToggleFavorite(isOnline: Connectivity.shared.isOnline, isBusy: false))
     }
 }

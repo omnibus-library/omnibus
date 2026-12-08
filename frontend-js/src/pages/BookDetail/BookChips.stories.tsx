@@ -11,15 +11,9 @@ import {
   failing,
   filterOptionHandlers,
   hanging,
-  physicalHandlers,
   shelvesHandlers,
 } from "../../testing/handlers";
-import {
-  aWireBook,
-  aWireShelf,
-  aWireWishlist,
-  WIRE_ADA,
-} from "../../testing/wire";
+import { aWireBook, aWireShelf, WIRE_ADA } from "../../testing/wire";
 import { BookChips } from "./BookChips";
 import { type BookDialog, BookDialogs } from "./BookDialogs";
 import { bookQuery } from "./queries";
@@ -106,12 +100,6 @@ const GRACES = aWireShelf({
   name: "Grace's picks",
   owner_user_id: 9,
   owner_username: "grace",
-});
-const WISHLIST = aWireShelf({
-  id: 11,
-  kind: "wishlist",
-  name: "Ada's Wishlist",
-  book_count: 1,
 });
 
 export const ReadersSeeChipsTheyCannotEdit: Story = {
@@ -206,9 +194,8 @@ export const ARefusedChipEditPutsTheChipBack: Story = {
 export const ShelvesListHeldAndAutomaticShelves: Story = {
   beforeEach({ msw }) {
     msw.use(
-      ...physicalHandlers({ wishlist: aWireWishlist() }),
       ...shelvesHandlers(
-        [SMART, WISHLIST, MINE, GRACES],
+        [SMART, MINE, GRACES],
         { manual: [7], smart: [3] },
         writes,
       ),
@@ -216,10 +203,10 @@ export const ShelvesListHeldAndAutomaticShelves: Story = {
   },
   play: async ({ canvas }) => {
     const shelves = within(await canvas.findByTestId("bp-shelves"));
-    // Hand-picked, then smart, then the wishlist; the shelf of someone else's isn't held.
+    // Hand-picked, then smart; the shelf of someone else's isn't held.
     await expect(
       shelves.getAllByRole("link").map((a) => a.getAttribute("href")),
-    ).toEqual(["/shelves/7", "/shelves/3", "/shelves/11"]);
+    ).toEqual(["/shelves/7", "/shelves/3"]);
     await expect(
       shelves.getByRole("link", { name: "Space operas" }),
     ).toBeInTheDocument();
@@ -230,16 +217,6 @@ export const ShelvesListHeldAndAutomaticShelves: Story = {
     await expect(
       canvas.getByRole("button", { name: "Add to shelf" }),
     ).toBeInTheDocument();
-  },
-};
-
-export const WishlistChipOnlyWhileTheBookIsWished: Story = {
-  beforeEach({ msw }) {
-    msw.use(...shelvesHandlers([MINE, WISHLIST], { manual: [7] }, writes));
-  },
-  play: async ({ canvas }) => {
-    await canvas.findByTestId("bp-shelves");
-    await expect(canvas.queryByTestId("bp-shelf-11")).not.toBeInTheDocument();
   },
 };
 
@@ -427,13 +404,7 @@ export const PickerFailureLeavesTheChipAsItWas: Story = {
 export const PickerListsOnlyShelvesTheReaderMayChange: Story = {
   parameters: { user: READER },
   beforeEach({ msw }) {
-    msw.use(
-      ...shelvesHandlers(
-        [MINE, GRACES, SMART, WISHLIST],
-        { smart: [3] },
-        writes,
-      ),
-    );
+    msw.use(...shelvesHandlers([MINE, GRACES, SMART], { smart: [3] }, writes));
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByTestId("bp-add-to-shelf"));

@@ -139,7 +139,7 @@ async fn hardcover_rung_answers_when_both_catalogs_miss() {
     assert_eq!(meta.authors, vec!["Joshua Bloch".to_string()]);
     // The scanned barcode stays authoritative — Hardcover resolves to a work,
     // whose representative edition is often a different printing.
-    assert_eq!(meta.isbn13, ISBN13);
+    assert_eq!(meta.isbn13.as_deref(), Some(ISBN13));
     // The reason this rung is worth having: a series statement, natively.
     assert_eq!(meta.series.as_deref(), Some("The Java Series"));
     assert_eq!(meta.description.as_deref(), Some("The definitive guide."));
@@ -484,7 +484,8 @@ async fn hardcover_check_in_rung_resolves_an_edition_for_a_work_level_hit() {
     assert_eq!(results.len(), 1, "the rung must still answer");
     assert_eq!(results[0].source, MetadataProvider::Hardcover);
     assert_eq!(
-        results[0].isbn13, ISBN13,
+        results[0].isbn13.as_deref(),
+        Some(ISBN13),
         "resolved from the book record, not borrowed from the work's isbns list"
     );
 }

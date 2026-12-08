@@ -20,6 +20,10 @@ final class ReplicaInvalidations {
         CacheKey.recentProgress, CacheKey.shelfPreviews, CacheKey.stats(.allTime),
     ]
 
+    /// Not a replica key: a shelf was favorited or unfavorited, which moves
+    /// the shelf lists and the Library row but no shelf's membership.
+    static let shelfFavorites = "shelf_favorites"
+
     private(set) var generations: [String: Int] = [:]
 
     func generation(of key: String) -> Int { generations[key, default: 0] }

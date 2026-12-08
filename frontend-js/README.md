@@ -54,8 +54,10 @@ open tab and whose panels turn like a page (a View Transition, with a CSS fallba
 and no motion under reduced motion). Overview holds the description, editable
 genre and tag chips, your reading and the household's time in the book (from
 `GET /api/books/{uuid}/household`), and related books. Reviews has your review
-(one-tap stars, public text and private notes, a spoiler flag) and a card for each
-household reader. Highlights & Journal has quote cards that flip to a shareable
+(one-tap stars, public text and private notes, a spoiler flag, and a Share dialog that
+makes, copies and stops a public link to it; a reader sees its link tool only while an
+admin has review links on and a public URL set, and an admin's dialog names whichever
+is missing) and a card for each household reader. Highlights & Journal has quote cards that flip to a shareable
 face beside the journal's entries, and Files & Details has each file's name,
 size and length with Send to Kindle and Kobo, Export, the sync line, physical
 copies and the wishlist, the details with an Add link on each one that is unset,
@@ -90,10 +92,14 @@ quotes and bookmarks, and the EPUB reader adds contents, search, the Aa panel an
 cross-format follow; with follow off, it and the player offer the jump instead.
 The audiobook mini dock on `/read` waits for the player.
 Administration shares `/settings`' frame, `SettingsShell`, which takes its
-navigation as data. Its nine sections are Sources, Maintenance, Metadata and
-Cleanup under Library; People, Integrations, Notifications, Health and Logs
-under Server. Notifications holds the public server URL that notifications link
-to, and the ntfy connections: each row has its switch (which sends only on or
+navigation as data. Its eleven sections are Sources, Maintenance, Metadata and
+Cleanup under Library; General, People, Sharing, Integrations, Notifications,
+Health and Logs under Server. General holds the public server URL, the address
+every link that leaves the app is built on; a section that depends on it shows
+the address in use or a warning that none is set, with the way back to General
+(`PublicUrlNote`). Sharing holds public reviews: the switch that lets readers
+share a review by link, off by default, and every shared review with a Stop
+sharing on its row. Notifications holds the ntfy connections: each row has its switch (which sends only on or
 off, and shows the connection as the server answers it), its last delivery with
 the server's own sentence for a failure, and a Test of the saved connection, and
 the add and edit dialog tests the form as it
@@ -244,7 +250,8 @@ shell provides it.
   the detect one calls back instead of recording. The cleanup undo handler wraps
   the generated one to record the log ids. Each other write handler records
   what it received, and those over a setting or a list (the settings, accounts,
-  sessions, the relay, the keys, the public URL, the notification connections)
+  sessions, the relay, the keys, the public URL, the review links switch and
+  shared reviews, the notification connections)
   serve the new state on the next read; a cleanup
   decision, an undo and a job are only recorded.
   `adminHandlers()` is the default set for the sections. Stories for the admin

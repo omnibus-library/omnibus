@@ -125,9 +125,27 @@ fn get_info_advertises_the_stoat_icon_as_a_png_data_uri() {
     );
 }
 
+fn shelf_row(id: i64, kind: &str, name: &str) -> serde_json::Value {
+    serde_json::json!({
+        "id": id, "owner_user_id": 1, "owner_username": "reader", "kind": kind,
+        "name": name, "visibility": "private", "accent": null, "book_count": 2,
+        "favorite": id % 2 == 0
+    })
+}
+
 /// Boot a stub instance serving shared-typed JSON and return a service
-/// pointed at it.
+/// pointed at it. Its shelf list is an older server's, which still carries the
+/// retired `wishlist` kind.
 async fn stub_service() -> OmnibusMcp {
+    stub_service_listing(serde_json::json!([
+        shelf_row(1, "wishlist", "reader's Wishlist"),
+        shelf_row(2, "manual", "Winter reads"),
+    ]))
+    .await
+}
+
+/// [`stub_service`] answering `GET /api/shelves` with `shelves`.
+async fn stub_service_listing(shelves: serde_json::Value) -> OmnibusMcp {
     async fn login() -> AxumJson<serde_json::Value> {
         AxumJson(serde_json::json!({
             "user": {
@@ -164,6 +182,13 @@ async fn stub_service() -> OmnibusMcp {
     }
     let app = Router::new()
         .route("/api/auth/login", post(login))
+        .route(
+            "/api/shelves",
+            get(move || {
+                let shelves = shelves.clone();
+                async move { AxumJson(shelves) }
+            }),
+        )
         .route("/api/ebooks", get(ebooks))
         .route("/api/ebooks/uuid-frank", get(book));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -220,4 +245,55 @@ async fn list_books_tool_carries_the_header_pagination_metadata() {
     assert_eq!(page.0.library.books.len(), 1);
     assert_eq!(page.0.next_cursor.as_deref(), Some("cursor-2"));
     assert_eq!(page.0.total, Some(1));
+}
+
+#[tokio::test]
+async fn list_shelves_tool_skips_a_shelf_of_a_kind_it_cannot_read() {
+    let service = stub_service().await;
+
+    let shelves = service.list_shelves().await.unwrap();
+
+    let names: Vec<&str> = shelves.0.shelves.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["Winter reads"]);
+}
+
+#[tokio::test]
+async fn list_shelves_tool_carries_each_shelfs_favorite_flag() {
+    let service = stub_service_listing(serde_json::json!([
+        shelf_row(2, "manual", "Winter reads"),
+        shelf_row(3, "smart", "Unstarred"),
+    ]))
+    .await;
+
+    let shelves = service.list_shelves().await.unwrap();
+
+    let flags: Vec<(&str, bool)> = shelves
+        .0
+        .shelves
+        .iter()
+        .map(|s| (s.name.as_str(), s.favorite))
+        .collect();
+    assert_eq!(flags, [("Winter reads", true), ("Unstarred", false)]);
+}
+
+#[tokio::test]
+async fn list_shelves_tool_fails_on_a_shelf_row_it_cannot_decode() {
+    let mut nameless = shelf_row(3, "manual", "unused");
+    nameless.as_object_mut().unwrap().remove("name");
+    let service = stub_service_listing(serde_json::json!([
+        shelf_row(2, "manual", "Winter reads"),
+        nameless,
+    ]))
+    .await;
+
+    let err = match service.list_shelves().await {
+        Err(e) => e,
+        Ok(_) => panic!("a malformed shelf row must not be dropped quietly"),
+    };
+
+    assert!(
+        err.message.contains("/api/shelves") && err.message.contains("name"),
+        "message: {}",
+        err.message
+    );
 }

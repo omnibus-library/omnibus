@@ -205,7 +205,7 @@ export function byline(authors: string[]): string {
 
 /** The dot-separated facts under a provider card's byline: first publication, then the edition to be filed (publisher, format, pages, ISBN). `null` when the provider carried none. */
 export function metaDetails(meta: ExternalBookMeta): string | null {
-  const isbn = meta.isbn13.trim();
+  const isbn = meta.isbn13?.trim();
   const parts = [
     meta.first_publish_year ? `First published ${meta.first_publish_year}` : "",
     meta.publisher?.trim() ?? "",

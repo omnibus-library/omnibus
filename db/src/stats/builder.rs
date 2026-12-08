@@ -335,7 +335,7 @@ fn reduce(rows: &[&Bucketed], aggregate: ChartAggregate) -> Option<f64> {
         ChartAggregate::Count | ChartAggregate::Sum => Some(total),
         ChartAggregate::Average => {
             let n: f64 = rows.iter().map(|r| r.n).sum();
-            (n > 0.0).then(|| total / n)
+            (n > 0.0).then_some(total / n)
         }
     }
 }

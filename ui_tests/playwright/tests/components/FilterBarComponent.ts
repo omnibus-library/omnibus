@@ -18,6 +18,8 @@ export class FilterBarComponent extends BaseComponent {
   /** The clear buttons, one on each active facet. */
   readonly facetClearButtons: Locator;
   readonly clearAllButton: Locator;
+  /** Offered on All Books once a filter is on; opens the New shelf modal. */
+  readonly saveAsShelfButton: Locator;
 
   private heldReads = 0;
 
@@ -30,6 +32,9 @@ export class FilterBarComponent extends BaseComponent {
       name: /^Clear the .+ filter$/,
     });
     this.clearAllButton = page.getByRole("button", { name: "Clear all" });
+    this.saveAsShelfButton = this.root.getByRole("button", {
+      name: "Save as shelf",
+    });
   }
 
   /** The facet for `field`, named for the field and, while active, what it keeps. */
@@ -62,6 +67,11 @@ export class FilterBarComponent extends BaseComponent {
 
   async clearAll(): Promise<void> {
     await this.clearAllButton.click();
+  }
+
+  /** Opens the New shelf modal filled in from the filter. */
+  async saveAsShelf(): Promise<void> {
+    await this.saveAsShelfButton.click();
   }
 
   /**

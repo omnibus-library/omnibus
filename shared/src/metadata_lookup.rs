@@ -104,16 +104,18 @@ pub struct SetGoogleBooksKey {
     pub key: Option<String>,
 }
 
-/// Book metadata from an external provider. Only `isbn13`, `title` and `source` are
-/// always set, and providers differ on the rest. `cover_url` points at the provider's
+/// Book metadata from an external provider. Only `title` and `source` are always set,
+/// and providers differ on the rest. `cover_url` points at the provider's
 /// image, which the server downloads only when it creates a book from this metadata, for a
 /// wishlist entry, a physical copy or a request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct ExternalBookMeta {
-    /// The ISBN-13 that matched, as 13 digits with no hyphens.
-    pub isbn13: String,
+    /// The ISBN-13 that matched, as 13 digits with no hyphens. Absent for a whole work or
+    /// a book that has none. A check-in search never returns a record without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub isbn13: Option<String>,
     pub title: String,
     pub authors: Vec<String>,
     /// The publication year or date, as free text in the provider's own form.
@@ -199,8 +201,8 @@ impl ExternalBookMeta {
     }
 }
 
-// A separate type from `ExternalBookMeta`, the frozen check-in wire payload;
-// convert with `TryFrom` where a check-in-shaped value is wanted.
+// A separate type from `ExternalBookMeta`, the lean record the check-in and request
+// flows pass around; convert with `From` where that shape is wanted.
 /// One edition that one provider returned for an edition search. Results from different
 /// providers are never merged, so the same ISBN from two providers comes back as two
 /// entries.
@@ -326,32 +328,15 @@ impl ProviderEdition {
     }
 }
 
-/// A [`ProviderEdition`] that names no ISBN-13 cannot become an
-/// [`ExternalBookMeta`]. Not a general failure: the picker is *expected* to
-/// surface such candidates and the check-in path to skip them, rather than put
-/// an empty ISBN on the wire.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct NoIsbn;
-
-impl std::fmt::Display for NoIsbn {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("provider candidate carries no ISBN-13")
-    }
-}
-
-impl std::error::Error for NoIsbn {}
-
-impl TryFrom<ProviderEdition> for ExternalBookMeta {
-    type Error = NoIsbn;
-
-    /// Narrow a search candidate to the check-in payload, dropping the fields that
-    /// type doesn't carry (`provider_ref`, `isbn10`, `series_index`, `relevance`,
-    /// `genres`) and leaving `format` for the provider that knows it to fill. Fails with [`NoIsbn`] when the candidate has none: check-in stores
-    /// the ISBN per physical copy and the iOS client decodes `isbn13` as a
-    /// non-optional `String`, so a blank would break it.
-    fn try_from(e: ProviderEdition) -> Result<Self, Self::Error> {
-        Ok(Self {
-            isbn13: e.isbn13.ok_or(NoIsbn)?,
+impl From<ProviderEdition> for ExternalBookMeta {
+    /// Narrow a search candidate to the lean record, dropping the fields that type
+    /// doesn't carry (`provider_ref`, `isbn10`, `series_index`, `relevance`, `genres`)
+    /// and leaving `format` for the provider that knows it to fill. A candidate with no
+    /// ISBN-13 keeps none: a check-in search filters those out before they reach a
+    /// client that needs one.
+    fn from(e: ProviderEdition) -> Self {
+        Self {
+            isbn13: e.isbn13,
             title: e.title,
             authors: e.authors,
             year: e.year,
@@ -363,7 +348,7 @@ impl TryFrom<ProviderEdition> for ExternalBookMeta {
             first_publish_year: e.first_publish_year,
             format: None,
             source: e.source,
-        })
+        }
     }
 }
 

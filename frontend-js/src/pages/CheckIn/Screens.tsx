@@ -341,7 +341,9 @@ export function CloseMatchScreen({
     <div className="check-in-screen" data-testid="check-in-close-match">
       <h1>{copy.heading}</h1>
       <p className="subtitle">{copy.subtitle}</p>
-      <p className="check-in-isbn-line">{foundViaLine(via, scanned.isbn13)}</p>
+      <p className="check-in-isbn-line">
+        {foundViaLine(via, scanned.isbn13 ?? "")}
+      </p>
       <ul
         className="check-in-match-list"
         data-testid="check-in-close-match-list"
@@ -522,8 +524,8 @@ export function SuccessScreen({
       )}
       {bookUuid === null && (
         <p className="check-in-why">
-          Wishlisted books have no files — they'll appear on your wishlist shelf
-          until someone adds a copy.
+          Wishlisted books have no files — they'll stay on your wishlist until
+          someone adds a copy.
         </p>
       )}
       <div className="settings-actions">

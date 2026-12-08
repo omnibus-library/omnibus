@@ -5,7 +5,7 @@
 //! users get the same reveal affordance as mouse users, and a long spoiler
 //! still wraps as prose.
 
-use pulldown_cmark::{html, Event, Options, Parser};
+use pulldown_cmark::{html, Event, Options, Parser, TagEnd};
 
 /// Path prefix every embedded journal image must be served from. The
 /// sanitizer drops any `<img>` whose `src` points elsewhere, so entries can't
@@ -204,9 +204,20 @@ fn has_attr_value(tag: &str, name: &str, value: &str) -> bool {
 /// Rewrite `||text||` spoiler markers in the markdown **source** into an inline
 /// `role="button"` span around an `aria-hidden` text span, which pulldown-cmark
 /// passes through. Not a `<button>`: that is an atomic box, so a wide spoiler
-/// drops whole to the next line. The client handles Enter/Space. Pairs match
-/// greedily left-to-right; an unterminated trailing `||` is left literal.
+/// drops whole to the next line. The client handles Enter/Space.
 fn wrap_spoilers(md: &str) -> String {
+    map_spoilers(md, |inner| {
+        format!(
+            "<span class=\"spoiler\" role=\"button\" tabindex=\"0\" \
+             aria-expanded=\"false\" aria-label=\"{SPOILER_LABEL}\">\
+             <span class=\"spoiler-text\" aria-hidden=\"true\">{inner}</span></span>"
+        )
+    })
+}
+
+/// Replace each `||text||` region of `md` with what `replace` makes of its text.
+/// Pairs match greedily left-to-right; an unterminated trailing `||` is left literal.
+fn map_spoilers(md: &str, replace: impl Fn(&str) -> String) -> String {
     let mut out = String::with_capacity(md.len());
     let mut rest = md;
     while let Some(open) = rest.find("||") {
@@ -214,13 +225,7 @@ fn wrap_spoilers(md: &str) -> String {
         match after.find("||") {
             Some(close) => {
                 out.push_str(&rest[..open]);
-                out.push_str(&format!(
-                    "<span class=\"spoiler\" role=\"button\" tabindex=\"0\" \
-                     aria-expanded=\"false\" aria-label=\"{SPOILER_LABEL}\">\
-                     <span class=\"spoiler-text\" aria-hidden=\"true\">"
-                ));
-                out.push_str(&after[..close]);
-                out.push_str("</span></span>");
+                out.push_str(&replace(&after[..close]));
                 rest = &after[close + 2..];
             }
             None => break, // no closing marker — emit the remainder verbatim
@@ -228,6 +233,43 @@ fn wrap_spoilers(md: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+fn is_inline(end: TagEnd) -> bool {
+    matches!(
+        end,
+        TagEnd::Emphasis
+            | TagEnd::Strong
+            | TagEnd::Strikethrough
+            | TagEnd::Superscript
+            | TagEnd::Subscript
+            | TagEnd::Link
+            | TagEnd::Image
+    )
+}
+
+/// What a spoiler reads as in [`plain_text`].
+pub const SPOILER_PLACEHOLDER: &str = "[spoiler]";
+
+/// The markdown's words on one line, for a link preview: formatting dropped,
+/// blocks and line breaks joined by a space, and every `||spoiler||` replaced by
+/// [`SPOILER_PLACEHOLDER`], so a preview never gives one away.
+pub fn plain_text(md: &str) -> String {
+    let veiled = map_spoilers(md, |_| SPOILER_PLACEHOLDER.to_string());
+    let mut opts = Options::empty();
+    opts.insert(Options::ENABLE_STRIKETHROUGH);
+    opts.insert(Options::ENABLE_TASKLISTS);
+    let mut text = String::new();
+    for event in Parser::new_ext(&veiled, opts) {
+        match event {
+            Event::Text(t) | Event::Code(t) => text.push_str(&t),
+            Event::SoftBreak | Event::HardBreak => text.push(' '),
+            // A space where a block ends; the end of `*a*` sits inside a word.
+            Event::End(end) if !is_inline(end) => text.push(' '),
+            _ => {}
+        }
+    }
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]

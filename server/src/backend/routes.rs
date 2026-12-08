@@ -15,7 +15,8 @@ use super::{
     bookmarks, cleanup, cover_palette, covers, cross_format, deletion, ebooks, genres, highlights,
     journals, kindle, kobo_devices, logs, merge, metadata, notifications, overrides, physical,
     profile, progress, ratings, read_status, requests, requests_admin, reviews, scan, search,
-    series, settings, shelves, stats, suggestions, summary, tags, tasks, uploads, users, AppState,
+    series, settings, share, shelves, stats, suggestions, summary, tags, tasks, uploads, users,
+    AppState,
 };
 
 /// Health check, settings, ebooks, and audiobook playback routes.
@@ -210,6 +211,14 @@ fn engagement_routes() -> OpenApiRouter<AppState> {
             reviews::patch_review,
             reviews::delete_review
         ))
+        .routes(routes!(
+            share::get_review_share,
+            share::post_review_share,
+            share::delete_review_share
+        ))
+        .routes(routes!(share::get_review_links, share::post_review_links))
+        .routes(routes!(share::get_shared_reviews))
+        .routes(routes!(share::delete_shared_review))
         .routes(routes!(read_status::put_read_status))
         .routes(routes!(read_status::get_read_status))
 }
@@ -264,6 +273,7 @@ fn shelf_routes() -> OpenApiRouter<AppState> {
             shelves::delete_shelf
         ))
         .routes(routes!(shelves::get_shelf_page))
+        .routes(routes!(shelves::favorite_shelf, shelves::unfavorite_shelf))
         .routes(routes!(shelves::add_shelf_books))
         .routes(routes!(shelves::remove_shelf_book))
 }

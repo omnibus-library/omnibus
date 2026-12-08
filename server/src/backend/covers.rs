@@ -37,13 +37,19 @@ pub(super) async fn get_cover(
     Path(uuid): Path<String>,
     headers: HeaderMap,
 ) -> Response {
+    cover_response(&state, &uuid, &headers).await
+}
+
+/// A book's full-size cover, `404` when it has none: the body of [`get_cover`], for the
+/// routes that authorise the read some other way.
+pub(super) async fn cover_response(state: &AppState, uuid: &str, headers: &HeaderMap) -> Response {
     tracing::debug!(uuid, "cover: request received");
     // Resolve uuid → id so the existing id-keyed `db::get_cover` (which
     // reads cover bytes from `<covers_dir>/<uuid>.<ext>` by way of the
     // books row) stays unchanged. The route surface is uuid-keyed so
     // bookmarked URLs survive reindexes; the storage layer keeps using
     // the autoincrement id internally for join performance.
-    let id = match db::resolve_book_id_by_uuid(&state.pool, &uuid).await {
+    let id = match db::resolve_book_id_by_uuid(&state.pool, uuid).await {
         Ok(Some(id)) => id,
         Ok(None) => {
             tracing::warn!(uuid, "cover: book not found (404)");
@@ -52,7 +58,7 @@ pub(super) async fn get_cover(
         Err(e) => return internal("resolve_book_id_by_uuid", e),
     };
     match db::get_cover(&state.pool, id).await {
-        Ok(Some((mime, bytes))) => image_response(&headers, &mime, bytes),
+        Ok(Some((mime, bytes))) => image_response(headers, &mime, bytes),
         Ok(None) => {
             tracing::warn!(uuid, book_id = id, "cover: no cover image on record (404)");
             axum::http::StatusCode::NOT_FOUND.into_response()

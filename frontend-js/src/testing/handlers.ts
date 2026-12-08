@@ -463,13 +463,15 @@ export type ShelfWrite =
   | { op: "add"; uuids: string[] }
   | { op: "remove"; uuid: string }
   | { op: "patch"; body: UpdateShelfRequest }
+  | { op: "favorite"; on: boolean }
   | { op: "delete" };
 
 /**
  * One shelf and its members, kept between reads and writes: `GET` the shelf and its
  * page (narrowed by `filter`, each request's params landing in `requests`), `POST`
- * books from `pool` onto it, `DELETE` one off, `PATCH` fields over it, `DELETE` the
- * shelf (after which it is a 404). Each write lands in `writes`.
+ * books from `pool` onto it, `DELETE` one off, `PATCH` fields over it, `PUT` or
+ * `DELETE` its favorite, `DELETE` the shelf (after which it is a 404). Each write
+ * lands in `writes`.
  */
 export function shelfDetailHandlers(
   shelf: Shelf,
@@ -529,11 +531,46 @@ export function shelfDetailHandlers(
       };
       return HttpResponse.json({ ...current, book_count: held.length });
     }),
+    ...[true, false].map((on) =>
+      http[on ? "put" : "delete"]("/api/shelves/:id/favorite", () => {
+        writes.push({ op: "favorite", on });
+        if (!current) return gone();
+        current = { ...current, favorite: on };
+        return new HttpResponse(null, { status: 204 });
+      }),
+    ),
     http.delete("/api/shelves/:id", () => {
       writes.push({ op: "delete" });
       current = null;
       return new HttpResponse(null, { status: 204 });
     }),
+  ];
+}
+
+/**
+ * `GET /api/shelves` with each shelf's favorite kept between reads, and `PUT` /
+ * `DELETE /api/shelves/{id}/favorite` flipping it. Each write appends
+ * `favorite:<id>` or `unfavorite:<id>` to `writes`; `refuse` answers them 500.
+ */
+export function shelfFavoriteHandlers(
+  shelves: ShelfSummary[],
+  writes: string[] = [],
+  { refuse = false }: { refuse?: boolean } = {},
+) {
+  let current = shelves;
+  return [
+    http.get("/api/shelves", () => HttpResponse.json(current)),
+    ...[true, false].map((on) =>
+      http[on ? "put" : "delete"]("/api/shelves/:id/favorite", ({ params }) => {
+        const id = Number(params.id);
+        writes.push(`${on ? "favorite" : "unfavorite"}:${id}`);
+        if (refuse) return new HttpResponse("failed with 500", { status: 500 });
+        current = current.map((s) =>
+          s.id === id ? { ...s, favorite: on } : s,
+        );
+        return new HttpResponse(null, { status: 204 });
+      }),
+    ),
   ];
 }
 
@@ -720,6 +757,46 @@ export function reviewHandlers(
     http.delete("/api/reviews/:uuid", () => {
       writes.push("delete");
       mine = null;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ];
+}
+
+/**
+ * Your review's link as `GET /api/reviews/:uuid/share` reads it: `POST` makes one where
+ * links are on, `DELETE` ends it. `blockedBy` is what stops the server handing links out.
+ */
+export function reviewShareHandlers(
+  initial: {
+    blockedBy?: "disabled" | "no_public_url" | null;
+    url?: string | null;
+  } = {},
+) {
+  const blocked_by = initial.blockedBy ?? null;
+  const available = blocked_by === null;
+  let url = initial.url ?? null;
+  let minted = 0;
+  const refusals = {
+    disabled: "review links are turned off on this server",
+    no_public_url: "this server has no public URL for review links to use",
+  };
+  return [
+    http.get("/api/reviews/:uuid/share", () =>
+      HttpResponse.json({
+        available,
+        blocked_by,
+        url: available ? url : null,
+      }),
+    ),
+    http.post("/api/reviews/:uuid/share", () => {
+      if (blocked_by !== null)
+        return new HttpResponse(refusals[blocked_by], { status: 409 });
+      minted += 1;
+      url ??= `https://books.example.com/share/reviews/token-${minted}`;
+      return HttpResponse.json({ available, blocked_by, url });
+    }),
+    http.delete("/api/reviews/:uuid/share", () => {
+      url = null;
       return new HttpResponse(null, { status: 204 });
     }),
   ];

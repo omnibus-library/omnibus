@@ -748,10 +748,19 @@ enum UserDataService {
 
     // MARK: - Shelves
 
+    // The shelf reads guard writes: a favorite toggle patches them in place,
+    // and a read already out when it lands would put the old flag back.
     static func shelves() -> AsyncThrowingStream<CacheRead<[ShelfSummary]>, Error> {
-        Cache.live(CacheKey.shelves) {
-            try await APIClient.shared.get("/api/shelves")
+        Cache.live(CacheKey.shelves, guardsWrites: true) {
+            try await fetchShelves()
         }
+    }
+
+    /// `GET /api/shelves`, minus any shelf this app can't read: an older server still
+    /// lists wishlists, and one unreadable kind mustn't blank every shelf surface.
+    private static func fetchShelves() async throws -> [ShelfSummary] {
+        let list: ShelfSummaryList = try await APIClient.shared.get("/api/shelves")
+        return list.shelves
     }
 
     /// Shelves paired with the first few covers on each.
@@ -761,8 +770,8 @@ enum UserDataService {
     /// unit, which keeps this to a single round of requests on a cold open and
     /// none at all on a warm one.
     static func shelfPreviews() -> AsyncThrowingStream<CacheRead<[ShelfPreview]>, Error> {
-        Cache.live(CacheKey.shelfPreviews) {
-            let shelves: [ShelfSummary] = try await APIClient.shared.get("/api/shelves")
+        Cache.live(CacheKey.shelfPreviews, guardsWrites: true) {
+            let shelves = try await fetchShelves()
 
             return await withTaskGroup(of: (Int, ShelfPreview).self) { group in
                 for (index, shelf) in shelves.enumerated() {
@@ -787,7 +796,7 @@ enum UserDataService {
     }
 
     static func shelf(id: Int64) -> AsyncThrowingStream<CacheRead<Shelf>, Error> {
-        Cache.live(CacheKey.shelf(id)) {
+        Cache.live(CacheKey.shelf(id), guardsWrites: true) {
             try await APIClient.shared.get("/api/shelves/\(id)")
         }
     }
@@ -868,6 +877,50 @@ enum UserDataService {
         return shelf
     }
 
+    /// Favorite a shelf, or stop, for the signed-in reader. Direct and never
+    /// queued: rule 08 keeps configuration out of the outbox, so the toggle is
+    /// disabled offline rather than replayed later. The cached lists take the
+    /// new flag at once and the mounted ones re-read — the rail and lists
+    /// only, since no shelf's membership moved.
+    static func setFavorite(id: Int64, _ favorite: Bool) async throws {
+        let path = "/api/shelves/\(id)/favorite"
+        let _: Empty = favorite
+            ? try await APIClient.shared.put(path, body: Empty())
+            : try await APIClient.shared.delete(path)
+        await markFavoriteLocally(id: id, favorite)
+        await MainActor.run {
+            ReplicaInvalidations.shared.note(keys: [ReplicaInvalidations.shelfFavorites])
+        }
+    }
+
+    /// Put the flag on every cached copy of the shelf, each in one store step.
+    /// A write the guarded shelf reads see, so an answer fetched before it is
+    /// refused rather than stored over it.
+    static func markFavoriteLocally(
+        id: Int64, _ favorite: Bool, in store: OfflineStore = .shared
+    ) async {
+        await updateCached(CacheKey.shelves, in: store) { (shelves: inout [ShelfSummary]) in
+            ShelfFavorite.mark(&shelves, id: id, favorite)
+        }
+        await updateCached(CacheKey.shelfPreviews, in: store) { (previews: inout [ShelfPreview]) in
+            ShelfFavorite.mark(&previews, id: id, favorite)
+        }
+        await updateCached(CacheKey.shelf(id), in: store) { (shelf: inout Shelf) in
+            shelf.favorite = favorite
+        }
+    }
+
+    /// `Cache.mutate` over any store, read and written in one actor step.
+    private static func updateCached<T: Codable & Sendable>(
+        _ key: String, in store: OfflineStore, _ change: @escaping @Sendable (inout T) -> Void
+    ) async {
+        await store.cacheUpdate(key) { data in
+            guard let data, var value = try? JSONDecoder().decode(T.self, from: data) else { return nil }
+            change(&value)
+            return try? JSONEncoder().encode(value)
+        }
+    }
+
     /// Delete a shelf. Unlike a create this has a real server id to name, so it
     /// queues like any other write and applies on reconnect.
     static func deleteShelf(id: Int64) async {
@@ -887,11 +940,12 @@ enum UserDataService {
         if landed { await invalidateShelves() }
     }
 
-    private static func removeShelfLocally(_ id: Int64) async {
-        await Cache.mutate(CacheKey.shelves) { (shelves: inout [ShelfSummary]) in
+    /// Splice the shelf out of the cached lists, each in one store step.
+    static func removeShelfLocally(_ id: Int64, in store: OfflineStore = .shared) async {
+        await updateCached(CacheKey.shelves, in: store) { (shelves: inout [ShelfSummary]) in
             shelves.removeAll { $0.id == id }
         }
-        await Cache.mutate(CacheKey.shelfPreviews) { (previews: inout [ShelfPreview]) in
+        await updateCached(CacheKey.shelfPreviews, in: store) { (previews: inout [ShelfPreview]) in
             previews.removeAll { $0.shelf.id == id }
         }
     }
@@ -963,12 +1017,13 @@ enum UserDataService {
 
     /// Keep the "N books" on the shelf lists in step with a membership change,
     /// so a shelf edited offline doesn't read as the count it had beforehand.
-    private static func adjustShelfCount(_ shelfId: Int64, by delta: Int) async {
-        await Cache.mutate(CacheKey.shelves) { (shelves: inout [ShelfSummary]) in
+    /// Each list in one store step, so a favorite landing alongside survives.
+    static func adjustShelfCount(_ shelfId: Int64, by delta: Int, in store: OfflineStore = .shared) async {
+        await updateCached(CacheKey.shelves, in: store) { (shelves: inout [ShelfSummary]) in
             guard let index = shelves.firstIndex(where: { $0.id == shelfId }) else { return }
             shelves[index].bookCount = max(0, shelves[index].bookCount + Int64(delta))
         }
-        await Cache.mutate(CacheKey.shelfPreviews) { (previews: inout [ShelfPreview]) in
+        await updateCached(CacheKey.shelfPreviews, in: store) { (previews: inout [ShelfPreview]) in
             guard let index = previews.firstIndex(where: { $0.shelf.id == shelfId }) else { return }
             previews[index].shelf.bookCount = max(0, previews[index].shelf.bookCount + Int64(delta))
         }
@@ -1021,7 +1076,7 @@ enum UserDataService {
     /// Pre-endpoint fallback: read every manual shelf's page and look. Smart
     /// shelves are skipped — their membership is derived and can't be toggled.
     private static func shelvesContainingByScan(uuid: String) async -> [Int64] {
-        guard let all: [ShelfSummary] = try? await APIClient.shared.get("/api/shelves") else {
+        guard let all = try? await fetchShelves() else {
             return []
         }
         let manual = all.filter { $0.kind == .manual }
@@ -1101,15 +1156,10 @@ enum UserDataService {
         // makes the next read throw offline, and the answer is now known.
         await Cache.write(CacheKey.wishlistEntry(uuid), WishlistEntry?.none)
         if removal.bookDeleted {
-            // The cached detail would otherwise keep answering for a book the
-            // server no longer has.
+            // The purged book would otherwise linger on its cached detail and on cached library and shelf pages.
             await OfflineStore.shared.cacheDelete(CacheKey.book(uuid))
+            await UploadService.invalidateLibrary()
         }
-        // The wishlist is a real shelf whose membership derives from these
-        // entries, so its page still lists the book and the shelf lists still
-        // count it. Drop the page before invalidating the lists — the shelf id
-        // this route doesn't carry is read off the cached list.
-        await dropCachedWishlistPages()
         await shelvesChanged()
         return removal.bookDeleted
     }
@@ -1126,7 +1176,6 @@ enum UserDataService {
         let ref: BookRef = try await APIClient.shared.post("/api/scan/wishlist", body: request)
         // The reply carries no entry, so forget the cached one rather than write a guess.
         await OfflineStore.shared.cacheDelete(CacheKey.wishlistEntry(ref.bookUUID))
-        await dropCachedWishlistPages()
         await shelvesChanged()
         return ref.bookUUID
     }
@@ -1137,21 +1186,7 @@ enum UserDataService {
     static func addWishlistEntry(uuid: String) async throws {
         let entry: WishlistEntry = try await APIClient.shared.post("/api/physical/\(uuid)/wishlist", body: Empty())
         await Cache.write(CacheKey.wishlistEntry(uuid), Optional(entry))
-        await dropCachedWishlistPages()
         await shelvesChanged()
-    }
-
-    /// Forget any cached wishlist shelf page, so the shelf doesn't keep showing
-    /// a book that is no longer on it, and every page a shelf clause keyed — a
-    /// wishlist can be a clause's shelf. Deliberately over-broad on an admin's
-    /// device, whose cached list carries other accounts' wishlist shelves too:
-    /// a needless drop there costs one refetch, and this only ever runs online.
-    private static func dropCachedWishlistPages() async {
-        await dropShelfClausePages()
-        guard let shelves: [ShelfSummary] = await Cache.cachedOnly(CacheKey.shelves) else { return }
-        for shelf in shelves where shelf.kind == .wishlist {
-            await dropShelfPages(shelf.id)
-        }
     }
 
     // MARK: - Household wishlists

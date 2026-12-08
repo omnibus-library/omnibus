@@ -232,41 +232,37 @@ final class LibraryModel {
         isOnline && !isLoading && !isLoadingMore && !hasPaginated
     }
 
-    /// What the landing rail shows: your own shelves, plus the ones other
+    /// What the landing rail shows: the shelves the reader favorited, in the
+    /// server's order, empty ones included.
+    ///
+    /// The server flags each shelf for whoever asked and checks visibility as
+    /// it reads, so the flag alone decides. A server older than favorites
+    /// sends no flag on any shelf, and reading that as "none" would empty
+    /// every reader's rail, so `legacyRailShelves` keeps the old rule there.
+    nonisolated static func railShelves(
+        _ previews: [ShelfPreview], userId: Int64?
+    ) -> [ShelfPreview] {
+        guard previews.contains(where: { $0.shelf.favorite != nil }) else {
+            return legacyRailShelves(previews, userId: userId)
+        }
+        return previews.filter { $0.shelf.favorite == true }
+    }
+
+    /// The rail before favorites: your own shelves, plus the ones other
     /// readers deliberately made public.
     ///
     /// `GET /api/shelves` answers with every shelf you are *allowed* to see,
-    /// which is a wider set than belongs here, so three things are dropped:
-    ///
-    /// - **Someone else's private shelf.** An admin's read carries every
-    ///   account's, private ones included. The rail is a browse surface, not a
-    ///   moderation one.
-    /// - **Someone else's wishlist.** Every account is provisioned one whether
-    ///   or not it is ever used, so carrying other people's fills the rail with
-    ///   shelves nobody chose to make — which is what `isSystem` marks. Yours
-    ///   stays, because you are the one who would be filling it.
-    /// - **An unused wishlist**, including your own: a card that says nothing.
-    ///
-    /// Narrowing this to shelves you *own* is the tempting simplification and
-    /// the wrong one: on a shared instance it hides the only real shelf on the
-    /// box from every reader who hasn't made one.
-    ///
-    /// A nil id means the identity hasn't confirmed yet (`setServer` reaches
-    /// `.ready` before it does), and for that moment nothing counts as yours:
-    /// the rail shows the public shelves alone and your own fill in behind
-    /// them. Counting everything as yours instead would flash another
-    /// account's private shelf to an admin for exactly as long as the
-    /// confirmation takes, and the widened rule means the rail is no longer
-    /// blank while it waits — which is what that used to buy.
-    nonisolated static func railShelves(
+    /// which for an admin includes every account's private ones, so someone
+    /// else's private shelf is dropped. A nil id means the identity hasn't
+    /// confirmed yet, and for that moment nothing counts as yours: the public
+    /// shelves show alone rather than flashing another account's private one.
+    nonisolated static func legacyRailShelves(
         _ previews: [ShelfPreview], userId: Int64?
     ) -> [ShelfPreview] {
         previews.filter { preview in
             let shelf = preview.shelf
             let isOwn = userId.map { shelf.ownerUserId == $0 } ?? false
-            let isSharedByAnother = shelf.visibility == .public && !shelf.kind.isSystem
-            let isUnusedWishlist = shelf.kind == .wishlist && shelf.bookCount == 0
-            return (isOwn || isSharedByAnother) && !isUnusedWishlist
+            return isOwn || shelf.visibility == .public
         }
     }
 
@@ -429,6 +425,9 @@ struct LibraryView: View {
         }
         .onChange(of: invalidations.generation(of: CacheKey.shelfPreviews)) { _, _ in
             Task { await model.shelvesMoved() }
+        }
+        .onChange(of: invalidations.generation(of: ReplicaInvalidations.shelfFavorites)) { _, _ in
+            Task { await model.favoritesMoved() }
         }
     }
 

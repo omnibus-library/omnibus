@@ -33,6 +33,11 @@ struct ShelfDetailView: View {
     @State private var isGone = false
     @State private var showAddBooks = false
     @State private var showEdit = false
+    /// The star tap the reader just made, shown until the detail read agrees.
+    @State private var favoritePending: Bool?
+    @State private var favoriteBusy = false
+    @State private var favoriteFailed = false
+    @State private var favoriteFailure = ""
     @State private var scrollY: CGFloat = 0
     @Environment(AppState.self) private var app
 
@@ -50,7 +55,7 @@ struct ShelfDetailView: View {
     }
 
     /// Only a manual shelf can be filled by hand — a smart shelf's membership
-    /// is whatever its rules match, and the wishlist's is what you check in.
+    /// is whatever its rules match.
     private var canAddBooks: Bool { identity?.kind == .manual }
 
     /// Whether the pencil is offered: the same rule the long-press menu uses,
@@ -60,8 +65,7 @@ struct ShelfDetailView: View {
         return ShelfActions.canEdit(
             viewerId: app.user?.id,
             isAdmin: app.user?.isAdmin == true,
-            ownerUserId: identity.ownerUserId,
-            kind: identity.kind
+            ownerUserId: identity.ownerUserId
         )
     }
 
@@ -134,6 +138,9 @@ struct ShelfDetailView: View {
             FadingBarTitle(title: identity?.name ?? "", scrollY: scrollY, appearsAfter: 76)
         }
         .toolbar {
+            if let identity, ShelfActions.offersFavorite(identity) {
+                ToolbarItem(placement: .topBarTrailing) { favoriteButton(identity) }
+            }
             if canEdit {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -173,6 +180,46 @@ struct ShelfDetailView: View {
         }
         .refreshTask { await load(force: true) }
         .task(id: filters.clauses) { await load() }
+        .alert(ShelfFavorite.failureTitle, isPresented: $favoriteFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(favoriteFailure)
+        }
+    }
+
+    /// Favorite or unfavorite this shelf: the same toggle as the tile's star,
+    /// open to every reader who can see the shelf, owner or not.
+    private func favoriteButton(_ identity: ShelfSummary) -> some View {
+        let isOn = ShelfActions.shownFavorite(pending: favoritePending, stored: identity.favorite)
+        return Button {
+            Task { await toggleFavorite(to: !isOn) }
+        } label: {
+            Image(systemName: ShelfActions.favoriteGlyph(isOn))
+                .foregroundStyle(isOn ? palette.accentColor : palette.ink0Color)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .disabled(!ShelfActions.canToggleFavorite(
+            isOnline: Connectivity.shared.isOnline, isBusy: favoriteBusy
+        ))
+        .accessibilityLabel(ShelfActions.favoriteLabel(isOn))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier("shelf-favorite")
+    }
+
+    private func toggleFavorite(to next: Bool) async {
+        Haptics.select()
+        withAnimation(Motion.snap) { favoritePending = next }
+        favoriteBusy = true
+        defer { favoriteBusy = false }
+        do {
+            try await UserDataService.setFavorite(id: id, next)
+            shelf?.favorite = next
+            indexed?.shelf.favorite = next
+        } catch {
+            favoriteFailure = ShelfFavorite.failureMessage(error)
+            favoriteFailed = true
+        }
+        withAnimation(Motion.snap) { favoritePending = nil }
     }
 
     /// A shelf you can fill asks to be filled; one driven by rules explains
@@ -276,15 +323,12 @@ struct ShelfDetailView: View {
         }
     }
 
-    /// Every kind names itself. It used to print "Manual" for anything that
-    /// wasn't smart, so the wishlist — which nobody fills by hand — described
-    /// itself as the one kind you do.
+    /// Every kind names itself.
     static func metaLine(_ shelf: ShelfSummary) -> String {
         var parts = ["\(shelf.bookCount) book\(shelf.bookCount == 1 ? "" : "s")"]
         switch shelf.kind {
         case .smart: parts.append("Smart")
         case .manual: parts.append("Manual")
-        case .wishlist: parts.append("Wishlist")
         }
         if shelf.visibility == .public { parts.append("Public") }
         return parts.joined(separator: " · ")
@@ -308,7 +352,8 @@ struct ShelfDetailView: View {
             name: shelf.name,
             visibility: shelf.visibility,
             accent: shelf.accent,
-            bookCount: shelf.bookCount
+            bookCount: shelf.bookCount,
+            favorite: shelf.favorite
         )
     }
 
@@ -363,12 +408,12 @@ struct ShelfDetailView: View {
 
 /// What a shelf with nothing on it should say.
 ///
-/// A table rather than a branch in the view: the three kinds are filled by
-/// three different mechanisms — by hand, by a rule, by checking a book in —
-/// so only one of them has an action to offer, and telling the other two that
-/// "no books match this shelf's conditions" describes machinery they don't
-/// have. `nil` is the honest fourth case: offline before the detail read has
-/// landed, the kind isn't known, and the page must not guess at one.
+/// A table rather than a branch in the view: the two kinds are filled by two
+/// different mechanisms — by hand, by a rule — so only one of them has an
+/// action to offer, and telling a hand-filled shelf that "no books match this
+/// shelf's conditions" describes machinery it doesn't have. `nil` is the
+/// honest third case: offline before the detail read has landed, the kind
+/// isn't known, and the page must not guess at one.
 enum ShelfEmptyCopy {
     struct Copy: Equatable {
         let kicker: String
@@ -392,13 +437,6 @@ enum ShelfEmptyCopy {
                 kicker: "No matches",
                 title: "Nothing matches yet",
                 message: "This shelf fills itself from its rules. Nothing in the library meets them right now.",
-                actionTitle: nil
-            )
-        case .wishlist:
-            Copy(
-                kicker: "Wishlist",
-                title: "Nothing on the wishlist",
-                message: "Check in a book you don't own yet and it waits here until a copy arrives.",
                 actionTitle: nil
             )
         case nil:

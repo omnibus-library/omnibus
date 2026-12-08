@@ -40,10 +40,10 @@ the baseline corpus.
      which), reached from a title match or an exact-edition ISBN. An
      **"Is this the book?"** interstitial comes first only when the ISBN you
      entered is on no book in the library; a matching edition goes straight
-     through. This path offers an **Edition note** at file time. A reader
-     whose upload permission is off cannot reach it without breaking the
-     corpus rule, so the paper-only path below is their only route to a copy
-     they can note and remove.
+     through. This path offers an **Edition note** at file time, on iOS as
+     on the web. A reader whose upload permission is off cannot reach it
+     without breaking the corpus rule, so the paper-only path below is their
+     only route to a copy they can note and remove.
    - **"I own it — add to my collection"** with no digital match — creates a
      paper-only book and its first copy. Take this path for a real book that
      is not in the library. This path offers **no note field**; the note is
@@ -61,18 +61,19 @@ the baseline corpus.
      the entry went.
 4. Confirm. Watch for the confirmation naming the right book.
 5. Open the book's detail page and confirm the physical copy is shown — on
-   the web a **Physical copy** card under THE FILES reading "Physical copy /
+   the web a **Physical copy** card on the **Files & Details** tab reading "Physical copy /
    Added N minutes ago by you / ISBN …" — another reader's copy names
    them instead of "you". The phrase "In your physical
    collection" is the *confirmation dialog's* heading and is not visible text
    on this page — it exists only as a `title` on the format badge and an
    `aria-label` on the physical pill, so do not hunt for it. On iOS, a
-   Physical copy row and an "On your shelf — physical copy" bar. Then confirm the library shows it: the web **table**
+   Physical copy row and an "On your shelf · physical copy" bar. Then confirm the library shows it: the web **table**
    view's Formats cell carries PHYS; grid tiles carry no badge on either
    surface.
 6. If the copy card offers a note — where it lives, its condition — write
    one a person would write, journal it as `checkin.note`, and confirm it
-   sticks after a reload. iOS offers no note.
+   sticks after a reload. iOS takes a note only at check-in (step 3's
+   Edition note); its copy row offers none afterwards.
 7. Re-run the same lookup. The web navigates straight to the book with no
    message; iOS shows an "Already on your shelf" card. Both are recognition.
 8. Occasionally, on a book **you own**, remove the copy and confirm the card
@@ -80,8 +81,10 @@ the baseline corpus.
    copy: a **non-last** copy asks "Remove this copy?" with Cancel / **I sold
    it**; the **last** copy of a paper-only book asks "Remove your last copy"
    with Cancel / Move to wishlist / **Remove from library**, and removing it
-   removes the book. Both are correct. iOS has no remove control, so the book
-   stays; say so.
+   removes the book. Both are correct. On iOS the copy row has no remove
+   control; only an admin's **Delete files…** / **Delete record…** sheet, in
+   the book's ⋯ menu, lists the copy as an item to un-record. The same rule
+   holds there: a copy you filed, on a book you own, or leave it and say so.
    **Remove only a copy you filed yourself.** The server refuses a note or
    removal on anyone else's copy with a 403 (an admin excepted), and the card
    offers neither control there. If you are offered the control on a copy you

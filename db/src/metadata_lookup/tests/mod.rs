@@ -10,6 +10,7 @@ mod googlebooks_provider;
 mod hardcover_provider;
 mod hydrate;
 mod openlibrary_provider;
+mod request_search;
 mod title_merge;
 
 use std::time::Duration;
@@ -155,7 +156,7 @@ async fn search_by_isbn_resolves_via_open_library() {
     assert_eq!(meta.title, "Effective Java");
     assert_eq!(meta.authors, vec!["Joshua Bloch".to_string()]);
     assert_eq!(meta.pages, Some(416));
-    assert_eq!(meta.isbn13, ISBN13);
+    assert_eq!(meta.isbn13.as_deref(), Some(ISBN13));
     assert!(meta.cover_url.is_some());
 }
 
@@ -437,6 +438,39 @@ async fn mount_gb_search(server: &MockServer, body: serde_json::Value) {
         .await;
 }
 
+/// Mount Open Library's search to answer `docs` for a search of `title`.
+async fn mount_ol_title(server: &MockServer, title: &str, docs: Vec<serde_json::Value>) {
+    Mock::given(method("GET"))
+        .and(path(OL_SEARCH_PATH))
+        .and(query_param("title", title))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "docs": docs })))
+        .mount(server)
+        .await;
+}
+
+/// Mount Google Books' search to answer `items` for a search of `title`.
+async fn mount_gb_title(server: &MockServer, title: &str, items: Vec<serde_json::Value>) {
+    Mock::given(method("GET"))
+        .and(path(GB_PATH))
+        .and(query_param("q", title))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "items": items })))
+        .mount(server)
+        .await;
+}
+
+/// How many requests the server saw whose path or body contains `needle`.
+async fn requests_to(server: &MockServer, needle: &str) -> usize {
+    server
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .filter(|r| {
+            r.url.path().contains(needle) || String::from_utf8_lossy(&r.body).contains(needle)
+        })
+        .count()
+}
+
 #[tokio::test]
 async fn search_by_title_maps_open_library_docs_and_skips_isbnless_ones() {
     let server = MockServer::start().await;
@@ -451,7 +485,7 @@ async fn search_by_title_maps_open_library_docs_and_skips_isbnless_ones() {
     assert_eq!(meta.title, "Effective Java");
     assert_eq!(meta.authors, vec!["Joshua Bloch".to_string()]);
     // The first normalizable entry wins; the ISBN-10 folds to the same 13.
-    assert_eq!(meta.isbn13, ISBN13);
+    assert_eq!(meta.isbn13.as_deref(), Some(ISBN13));
     assert_eq!(meta.first_publish_year, Some(2001));
     assert_eq!(meta.pages, Some(416));
     assert_eq!(
@@ -506,7 +540,7 @@ async fn search_by_title_resolves_an_open_library_work_to_its_english_paperback(
 
     assert_eq!(results.len(), 1);
     let meta = &results[0];
-    assert_eq!(meta.isbn13, ISBN13);
+    assert_eq!(meta.isbn13.as_deref(), Some(ISBN13));
     assert_eq!(meta.publisher.as_deref(), Some("Addison-Wesley"));
     assert_eq!(meta.pages, Some(416));
     assert_eq!(meta.format.as_deref(), Some("Paperback"));
@@ -629,7 +663,7 @@ async fn search_by_title_falls_through_to_google_books_when_open_library_is_empt
         .unwrap();
     assert_eq!(results.len(), 1, "repeat editions must be deduped by isbn");
     assert_eq!(results[0].source, MetadataProvider::GoogleBooks);
-    assert_eq!(results[0].isbn13, ISBN13);
+    assert_eq!(results[0].isbn13.as_deref(), Some(ISBN13));
     assert_eq!(results[0].year.as_deref(), Some("2018"));
 }
 

@@ -1,6 +1,7 @@
 //! Starting a request on a book the library does not have yet: the book and the request land together or not at all.
 
 use omnibus_shared::scan::ScanOutcome;
+use omnibus_shared::ExternalBookMeta;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -47,6 +48,48 @@ mod start_for_new_book {
             count_rows(&pool, "SELECT COUNT(*) FROM physical_copies").await,
             0
         );
+    }
+
+    #[tokio::test]
+    async fn records_a_request_on_a_book_with_no_isbn_when_the_record_has_none() {
+        let pool = pool().await;
+        let ada = seed_user(&pool, "ada").await;
+        let meta = ExternalBookMeta {
+            isbn13: None,
+            ..external_meta("Flowers of Esthelm")
+        };
+
+        let row = start_for_new_book(&pool, ada, &meta, RequestKind::Ebook, MAX_LIVE)
+            .await
+            .unwrap();
+
+        assert_eq!(row.state, RequestState::Looking);
+        let book = crate::books::get_book_by_uuid(&pool, &row.book_uuid)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(book.title.as_deref(), Some("Flowers of Esthelm"));
+        assert_eq!(book.isbn13, None);
+    }
+
+    #[tokio::test]
+    async fn stores_no_isbn_when_the_record_carries_an_asin() {
+        let pool = pool().await;
+        let ada = seed_user(&pool, "ada").await;
+        let meta = ExternalBookMeta {
+            isbn13: Some("B0DN7M3P6X".into()),
+            ..external_meta("Flowers of Esthelm")
+        };
+
+        let row = start_for_new_book(&pool, ada, &meta, RequestKind::Ebook, MAX_LIVE)
+            .await
+            .unwrap();
+
+        let book = crate::books::get_book_by_uuid(&pool, &row.book_uuid)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(book.isbn13, None);
     }
 
     #[tokio::test]

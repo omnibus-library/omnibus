@@ -32,7 +32,7 @@ jobs:
       koreader: ${{ steps.filter.outputs.koreader }}
     steps:
       # Gated to PRs: a scheduled run has no PR base to diff against.
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         if: github.event_name == 'pull_request'
         with:
@@ -147,7 +147,7 @@ jobs:
       # The kept scratch dir: result JSON, screenshot, KOReader log, server.log.
       - name: Upload failure artifacts
         if: failure() || cancelled()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: koreader-lane
           path: /tmp/omnibus-koreader.*/

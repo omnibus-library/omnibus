@@ -30,9 +30,9 @@ skipped and why.
 
 1. Open the book's detail page and journal its full state: uuid, title,
    author, formats, and whether anything of yours is on it.
-2. Find **Delete files…** on the detail page. It is admin-only on the web and
-   absent on iOS; if you are running as a non-admin reader it will not be
-   there, which is correct — journal `refused` and end.
+2. Find **Delete files…** on the detail page. It is admin-only, on the web
+   and in iOS's book ⋯ menu alike; if you are running as a non-admin reader
+   it will not be there, which is correct — journal `refused` and end.
 3. Read what the dialogs offer — there are two. The first is a file picker
    (a checkbox per file on disk, Select all, and a button that stays disabled
    until something is ticked); the second is a confirmation that discloses

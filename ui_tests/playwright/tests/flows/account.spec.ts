@@ -811,8 +811,8 @@ test.describe("password", () => {
   });
 });
 
-// The display name is visible everywhere (it relabels the wishlist shelf and
-// every byline), so the success test restores it and the failure test stubs.
+// The display name is visible everywhere (every byline), so the success test
+// restores it and the failure test stubs.
 test.describe("profile", () => {
   test("save the display name", async ({
     settingsPage,
