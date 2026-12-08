@@ -200,7 +200,7 @@ Prerequisites:
   - read to a sentence on the web and open the player;
   - listen and sync a mock Kobo (`kobo-validate`) and KOReader (`koreader-validate`).
   Record any sharp edges in the flow docs.
-- [ ] 10.2 Remove `docs/specs/omnisync.md`, which this change supersedes. Once 3.3 has passed, remove `prototypes/omnisync/`, since the Rust benchmarks are now the record.
+- [ ] 10.2 Once 3.3 has passed, remove `prototypes/omnisync/`, since the Rust benchmarks are now the record.
 
 ## Workflow follow-up
 

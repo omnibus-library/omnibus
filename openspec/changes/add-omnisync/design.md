@@ -116,7 +116,7 @@ A migration adds two tables:
 - `omnisync_maps`: book, `ebook_file_id` and ebook snapshot, the ordered `audio_file_ids` and audio snapshot, `model_id`, status, coverage, progress, error, `requested_by`, `requested_at` and timestamps. Statuses are `queued | running | ready | partial | failed`.
 - `omnisync_segments`: `WITHOUT ROWID`, keyed on `(map_id, spine_index, char_start)`, with an index on `(map_id, audio_start)`.
 
-A 300k-word book is about 15–25k rows. These are the same shapes the superseded `docs/specs/omnisync.md` sketched.
+A 300k-word book is about 15–25k rows.
 
 - **Regenerate inserts a new row** beside the current one. The old row and its segments stay in use until the new one is ready or partial, then go in the same transaction. If the new run fails, the old map stays.
 - **Remove deletes** the book's rows and segments, including a queued or running one, whose child is killed. Nothing re-queues on its own, so no tombstone is needed.

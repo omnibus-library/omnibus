@@ -83,4 +83,3 @@ That is still an hour or more of CPU per book on low-end hosts, so generation in
 - **omnibus-ios and Android:** not supported in version 1, and no code change. The new optional field and permission flag are ignored by existing decoders.
 - **Test fixtures:** a public-domain LibriVox and Project Gutenberg pair with reference timings, published as a `fixtures-vN` release asset. The model files are mirrored as a pinned release asset.
 - **Figma comps** for the sync-row states and the admin card are a prerequisite to the web UI tasks.
-- `docs/specs/omnisync.md` is superseded by this change and removed with it.
