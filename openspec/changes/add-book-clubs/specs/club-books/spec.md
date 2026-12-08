@@ -76,13 +76,6 @@ Each member's entry SHALL show, for the club's current book only: their percent 
 - **WHEN** a member has turned off household stats sharing
 - **THEN** club members still see their progress on the club's current book and nothing else of their reading
 
-### Requirement: A member can hide their progress in a club
-Each membership SHALL have a switch that hides the member's progress and last-read time from the rest of that club. Hidden progress SHALL show as hidden, not as "not tracked". Binds: REST API, web, iOS.
-
-#### Scenario: Hiding progress
-- **WHEN** a member turns on hide-my-progress in one club
-- **THEN** other members of that club see their progress as hidden, while their other clubs are unaffected
-
 ### Requirement: The assistant reads club books and can suggest one
 The MCP tools SHALL read a club's current book, history, up-next list and members' progress as the signed-in user sees them, and SHALL be able to add a suggestion to the up-next list on the user's behalf. Binds: MCP.
 

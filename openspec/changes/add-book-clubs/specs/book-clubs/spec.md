@@ -45,7 +45,7 @@ A private club and everything in it SHALL be readable only by its members, users
 
 #### Scenario: An invitee previews a private club
 - **WHEN** a user with a pending invitation requests the club
-- **THEN** they see its name, description, owner and members, but not its chat or notes
+- **THEN** they see its name, description, owner and members, but not its notes
 
 ### Requirement: Members invite users, who accept or decline
 Any member SHALL be able to invite another user on the server. An invitation SHALL NOT make anyone a member until they accept it; they MAY decline it, which removes it. Binds: REST API, web, iOS.
@@ -85,29 +85,29 @@ Each club SHALL have exactly one owner. Only the owner or a server admin SHALL e
 - **THEN** the member is removed
 
 ### Requirement: Leaving a club keeps what the member wrote
-A member SHALL be able to leave a club; a removed or departed member SHALL lose access to the club, while their messages, votes and notes shared with the club remain, shown under their name. The owner SHALL NOT leave until they hand ownership on or delete the club. Binds: REST API, web, iOS.
+A member SHALL be able to leave a club; a removed or departed member SHALL lose access to the club, while their suggestions and the notes they shared with the club remain, shown under their name. The owner SHALL NOT leave until they hand ownership on or delete the club. Binds: REST API, web, iOS.
 
 #### Scenario: A member leaves
 - **WHEN** a member leaves a club
-- **THEN** they can no longer read it, and their earlier messages still show under their name to remaining members
+- **THEN** they can no longer read it, and the notes they shared with it still show under their name to remaining members
 
 #### Scenario: The owner tries to leave
 - **WHEN** the owner leaves without handing ownership on
 - **THEN** the request is rejected with a message saying to hand ownership on or delete the club
 
 ### Requirement: Deleting a club removes it entirely
-Deleting a club SHALL remove the club, its memberships, invitations, books, up-next list, messages and polls. Highlights shared with that club SHALL return to only their author; they are not deleted. Clients SHALL ask for confirmation first. Binds: REST API, web, iOS.
+Deleting a club SHALL remove the club, its memberships, invitations, books and up-next list. Highlights shared with that club SHALL return to only their author; they are not deleted. Clients SHALL ask for confirmation first. Binds: REST API, web, iOS.
 
 #### Scenario: Club deleted with shared notes
 - **WHEN** the owner deletes a club where a member shared highlights with it
-- **THEN** the club and its chat are gone and those highlights remain, visible only to their author
+- **THEN** the club is gone and those highlights remain, visible only to their author
 
 ### Requirement: An admin switch turns clubs on or off
 A server setting SHALL turn clubs on or off, on by default, changeable only by admins. While off, every club route SHALL answer that the feature is unavailable, clients SHALL hide the Clubs navigation item and tab, club-shared notes SHALL be hidden, and no club data SHALL be deleted. Binds: REST API, web, iOS, MCP.
 
 #### Scenario: Turning clubs off and on again
 - **WHEN** an admin turns clubs off and later back on
-- **THEN** while off, clubs are hidden everywhere, and once on, every club, message and note is as it was
+- **THEN** while off, clubs are hidden everywhere, and once on, every club and note is as it was
 
 #### Scenario: A non-admin changes the switch
 - **WHEN** a user who is not an admin tries to change the setting
@@ -126,3 +126,14 @@ The MCP tools SHALL list the signed-in user's clubs and pending invitations and 
 #### Scenario: Assistant lists clubs
 - **WHEN** the assistant lists clubs for a user
 - **THEN** it returns the clubs that user belongs to and none of the private clubs they cannot see
+
+### Requirement: The assistant can act as a member for the user
+The MCP tools SHALL let the assistant, on the signed-in user's behalf, join an open club, leave a club, and accept or decline the user's invitations, under the same rules as the apps. They SHALL NOT create, edit or delete clubs, invite users, remove members, hand over ownership, or change the admin switch. Binds: MCP.
+
+#### Scenario: Assistant accepts an invitation
+- **WHEN** the assistant accepts a pending invitation for the user
+- **THEN** the user becomes a member, exactly as if they had accepted in the app
+
+#### Scenario: Assistant tries an owner action
+- **WHEN** the assistant is asked to remove a member from a club the user owns
+- **THEN** no tool can do it, and the user is pointed to the app

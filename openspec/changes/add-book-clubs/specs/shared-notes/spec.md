@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Lets a reader share an EPUB highlight, with or without a comment, with a club or with everyone on the server, while making sure no other reader sees it before they have read that far.
+Lets a reader share an EPUB highlight, with or without a comment, with a club or with everyone on the server — whether it was made in Omnibus or synced in from a device — while making sure no other reader sees it before they have read that far.
 
 ## ADDED Requirements
 
 ### Requirement: Every highlight has an audience
-Every highlight SHALL have exactly one audience: only its author, one club the author belongs to, or everyone on the server. Existing highlights, and highlights made on a Kobo or KOReader, SHALL have the audience only-author. Binds: REST API, web, iOS.
+Every highlight SHALL have exactly one audience: only its author, one club the author belongs to, or everyone on the server. Existing highlights, and highlights synced in from a Kobo or KOReader, SHALL start as only-author. Binds: REST API, web, iOS.
 
 #### Scenario: Existing highlights after the upgrade
 - **WHEN** the server upgrades with highlights already stored
@@ -15,7 +15,7 @@ Every highlight SHALL have exactly one audience: only its author, one club the a
 
 #### Scenario: Highlight made on a Kobo
 - **WHEN** a highlight syncs in from a Kobo or KOReader
-- **THEN** its audience is only-author
+- **THEN** its audience starts as only-author
 
 ### Requirement: The reader's selection menu sets the audience
 When a reader highlights a passage in the EPUB reader, the selection menu SHALL let them choose the audience. The default SHALL be the club whose current book this is when the reader belongs to exactly one such club, and only-author otherwise. When several of the reader's clubs have this book current, the menu SHALL list each and default to only-author. Binds: web, iOS.
@@ -27,6 +27,17 @@ When a reader highlights a passage in the EPUB reader, the selection menu SHALL 
 #### Scenario: Highlighting outside any club read
 - **WHEN** a reader highlights a passage in a book none of their clubs is reading
 - **THEN** the audience defaults to only-author
+
+### Requirement: The book page sets the audience of existing highlights
+The book page's highlights list SHALL let the author change the audience of any of their own highlights in that book, whenever and wherever it was made, including highlights synced in from a Kobo or KOReader. Binds: REST API, web, iOS.
+
+#### Scenario: Sharing a Kobo highlight
+- **WHEN** a member opens the club's book page and shares a highlight they made on their Kobo with the club
+- **THEN** it becomes a club note with its own stored position, and their Kobo still holds it unchanged
+
+#### Scenario: Sharing a KOReader highlight
+- **WHEN** a reader shares a highlight synced in from KOReader with everyone
+- **THEN** it becomes a shared note under the same unlock rule as one made in the reader
 
 ### Requirement: A club audience must be a club reading the book
 A highlight SHALL be shareable with a club only if the author is a member and the book is that club's current book or in its history. Binds: REST API.
@@ -50,14 +61,14 @@ The author SHALL be able to change a highlight's audience at any time, and the c
 - **THEN** no other member can see it from that moment
 
 ### Requirement: Several highlights can be shared at once
-The highlights list SHALL let the author select several highlights and set one audience for all of them in one action. There SHALL be no action that shares every highlight in a book without selecting them. Binds: REST API, web, iOS.
+The highlights list, in the reader and on the book page, SHALL let the author select several highlights and set one audience for all of them in one action. There SHALL be no action that shares every highlight in a book without selecting them. Binds: REST API, web, iOS.
 
 #### Scenario: Sharing three highlights
 - **WHEN** the author selects three highlights in the list and shares them with their club
 - **THEN** all three have the club as their audience
 
 ### Requirement: A shared note stores its place in the book
-When a highlight is given a club or everyone audience, the server SHALL store its position in the book as a fraction of the whole book at the end of the highlighted passage, rounded up. When the position inside its chapter cannot be found, the stored position SHALL be the end of its chapter. Binds: REST API.
+When a highlight is given a club or everyone audience, the server SHALL store its position in the book as a fraction of the whole book at the end of the highlighted passage, rounded up. When the position inside its chapter cannot be found, the stored position SHALL be the end of its chapter, and when its chapter cannot be found either, the end of the book. Binds: REST API.
 
 #### Scenario: Precise position
 - **WHEN** a highlight 60% of the way through a chapter spanning 40%–50% of the book is shared
@@ -101,7 +112,7 @@ The book page's highlights tab SHALL show, in a shared-notes section, every unlo
 - **THEN** the book page shows both
 
 ### Requirement: The club page shows that club's notes
-The club page SHALL show, apart from the chat, the unlocked notes from other members shared with that club on its current book, alongside the locked count. Binds: REST API, web, iOS.
+The club page SHALL show the unlocked notes from other members shared with that club on its current book, alongside the locked count. Binds: REST API, web, iOS.
 
 #### Scenario: A note shared with everyone
 - **WHEN** a member has a note on the club's book shared with everyone, not with the club
@@ -160,3 +171,25 @@ The MCP tools SHALL return the shared notes the signed-in user has unlocked, and
 #### Scenario: Assistant asked about notes ahead
 - **WHEN** the assistant lists notes for a book the user is 20% through
 - **THEN** it returns only notes at or before 20% and a count of the rest
+
+### Requirement: The assistant can share notes for the user
+The MCP tools SHALL let the assistant, on the signed-in user's behalf, set the audience of the user's own highlights and write a new note — a comment on a passage it quotes from an EPUB book — under the same audience rules as the apps. A tool that makes a note visible to anyone but its author SHALL refuse to run without explicit confirmation. Binds: MCP, REST API.
+
+#### Scenario: Assistant shares a note with the club
+- **WHEN** the user approves a note the assistant drafted on a passage, and the assistant writes it with the club as audience
+- **THEN** it is stored as the user's highlight shared with the club, and unlocks for members like any other note
+
+#### Scenario: Sharing without confirmation
+- **WHEN** the assistant calls a sharing tool without confirmation
+- **THEN** nothing is written and the tool asks for the user's approval
+
+### Requirement: A note the assistant writes is labelled
+The server SHALL anchor an assistant-written note to the quoted passage, and SHALL reject a quote it does not find exactly once in the named chapter. Every client SHALL show such a note, to its author and to everyone it is shared with, as written by the assistant. Binds: REST API, web, iOS, MCP.
+
+#### Scenario: Reading an assistant-written note
+- **WHEN** a member unlocks a note the assistant wrote for another member
+- **THEN** it shows that member as its author and is marked as written by their assistant
+
+#### Scenario: A quote that is not in the chapter
+- **WHEN** the assistant writes a note on a quote that does not appear in the named chapter, or appears more than once
+- **THEN** it is rejected and nothing is saved
