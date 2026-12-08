@@ -42,32 +42,34 @@ Prerequisites:
   - `search_parks_unexplained_audio_in_star`
   - `search_skips_sentences_with_no_audio`
   - `search_backpointers_handle_skips_beyond_i8`
+  - `search_reports_first_frame_of_each_words_first_token`
 - [ ] 2.7 Windowing, confidence and coverage (`window.rs`): 90 s windows with a 15 s margin and 1.5× slack, commit and slide rules, a 0.5 confidence floor, and coverage over narrated characters. Tests:
   - `window_commits_only_sentences_ending_before_margin`
   - `window_slides_past_audio_with_no_text`
   - `coverage_counts_dropped_sentences_as_unmatched`
+  - `expanded_number_takes_start_of_its_first_spoken_word`, where `1886` maps back to one original word
 - [ ] 2.8 `omnisync align` worker protocol (`cli/align.rs`):
   - reads the manifest JSON;
   - streams ffmpeg audio per chapter pair;
-  - prints `progress`, `segment` and `summary` JSON lines, and exits non-zero with an error line on failure.
+  - prints `progress`, `segment` (with its word offsets and starts) and `summary` JSON lines, and exits non-zero with an error line on failure.
   Tests:
   - `align_manifest_rejects_unknown_version`
   - `align_reports_model_hash_mismatch`
-  - an end-to-end `align_fixture_meets_accuracy_floor`, gated on the bundle, asserting a sentence-start median at or under 0.5 s and at least 97% within 1 s against the fixture reference.
+  - an end-to-end `align_fixture_meets_accuracy_floor`, gated on the bundle, asserting a sentence-start median at or under 0.5 s and at least 97% within 1 s, and a word-start median at or under 0.2 s and at least 97% within 0.5 s, against the fixture reference.
 
 ## 3. Tooling
 
-- [ ] 3.1 `omnisync eval` and `omnisync decode`. `eval` matches words through `similar`'s diff and counts only runs of 3 or more, then reports median, p90, share within 1 s and drift slope. Unit tests in `cli/eval/tests.rs`:
+- [ ] 3.1 `omnisync eval` and `omnisync decode`. `eval` matches words through `similar`'s diff and counts only runs of 3 or more, then reports median, p90, share within 1 s and drift slope, for sentence starts and for word starts. Unit tests in `cli/eval/tests.rs`:
   - `eval_ignores_matches_shorter_than_three_words`
   - `eval_reports_zero_slope_for_constant_offset`
 - [ ] 3.2 `omnisync bench --manifest`: times decoding, features, inference and search, and reports realtime factors and peak RSS. Add an `omnibus-db` example, `omnisync_manifest`, that builds a manifest from any EPUB and audio files using the real walk. Add `just omnisync-model`, `just omnisync-bench <epub> <audio…>` and `just omnisync-eval`, and document them in CLAUDE.md's quick commands. Verify that `just omnisync-bench` runs on the full fixture.
-- [ ] 3.3 Parity: run `just omnisync-bench` and `omnisync eval` on the full Jekyll & Hyde fixture. Pass: Rust accuracy within 0.05 s of the prototype's sentence median and within 0.5 points of its within-1 s share, and a realtime factor at least as high. Record the Rust numbers in Benchmarks. Then repeat 0.1 on the Pi 5 with the Rust binary.
+- [ ] 3.3 Parity: run `just omnisync-bench` and `omnisync eval` on the full Jekyll & Hyde fixture. Pass: Rust accuracy within 0.05 s of the prototype's sentence and word medians and within 0.5 points of its within-1 s shares, and a realtime factor at least as high. Record the Rust numbers in Benchmarks. Then repeat 0.1 on the Pi 5 with the Rust binary.
 - [ ] 3.4 Add `just omnisync-eval` to CI as a gating job on the short fixture: a cached model bundle, about 10 min of audio, failing on any regression past the floors in 2.8.
 
 ## 4. Data layer (db)
 
 - [ ] 4.1 Migrations per rule 06:
-  - `NNNN_omnisync.sql`: `omnisync_maps` (statuses `queued | running | ready | partial | failed`, with `requested_at`), `omnisync_segments` (`WITHOUT ROWID`, index on `(map_id, audio_start)`), and the settings columns `omnisync_enabled` and the model state;
+  - `NNNN_omnisync.sql`: `omnisync_maps` (statuses `queued | running | ready | partial | failed`, with `requested_at`), `omnisync_segments` (`WITHOUT ROWID`, index on `(map_id, audio_start)`, a packed `words` BLOB per decision 5), and the settings columns `omnisync_enabled` and the model state;
   - `NNNN_users_can_initiate_omnisync.sql`: the column, default 0, backfilled to 1 for admins, following `0112_users_can_request.sql`.
   Run `UPDATE_MIGRATION_LOCK=1 cargo test -p omnibus-db migration_lock`. Tests:
   - `migration_creates_omnisync_tables_with_cascades`, which deletes a book and checks its maps and segments are gone;
@@ -77,6 +79,8 @@ Prerequisites:
   - `failed_regenerate_keeps_previous_map`
   - `enqueue_returns_existing_request_when_already_queued`
   - `remove_deletes_queued_and_ready_rows_with_segments`
+  - `segment_words_round_trip_through_packed_blob`, including a word with no time
+  - `unpack_words_rejects_unknown_version`
 - [ ] 4.3 Default pairing, staleness and applicability (`omnisync/select.rs`): the served EPUB plus audio in timeline order; snapshots compared through the existing validator; a narrations link gets no map. Tests:
   - `applicable_map_requires_matching_ebook_file_id`
   - `map_is_stale_when_any_audio_etag_changes`

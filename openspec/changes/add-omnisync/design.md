@@ -30,7 +30,7 @@ See proposal.md for the motivation and specs/omnisync/spec.md for the behavior.
 **Non-Goals:**
 - Automatic, background or library-wide generation.
 - iOS and Android support: no controls, no status, and no offline map file. A later change can add a map download for offline switching. The stored segments already hold what it needs, and CFIs can be derived from them.
-- Word-level timings in the API, and read-along. Sentence start and end times are stored, which is enough to add read-along later.
+- Word-level positions in the API, and read-along. Resume snaps to sentence starts on purpose. Every word's start time is stored from v1, though (decision 5), so read-along or word-precise seeking can come later without regenerating maps.
 - GPU acceleration, on-device generation, and alignment on demand at switch time.
 - Tuning knobs for users. Thresholds are constants, tuned before release.
 
@@ -97,7 +97,11 @@ Every parameter below is the one the prototype validated.
 9. **Confidence and coverage.**
    - A sentence's confidence is the mean posterior over its token frames. Below 0.5 it is dropped, never guessed.
    - Coverage is matched narrated characters over all narrated characters. Below 70% the map is *partial*.
-10. **Output.** Segments of `(spine_index, char_start, char_end, audio_start, audio_end, confidence)` on the map's concatenated timeline.
+10. **Output.** Segments of `(spine_index, char_start, char_end, audio_start, audio_end, confidence, words)` on the map's concatenated timeline.
+    - `words` lists each word of the original text in the sentence: its character offset in the sentence, and its start time.
+    - **A word's start** is the first frame of its first token on the Viterbi path. The traceback already visits every token, so this costs nothing measurable.
+    - **Normalized words.** A word the normalizer expanded (`1886` → *eighteen eighty six*) takes the start of its first expanded word, mapped back through the same offset map as the sentence.
+    - **No word end times.** CTC marks a word near its start, so ends are unreliable. A word ends where the next word starts, and the last word ends at the sentence's `audio_end`.
 
 ### 4. The aligner runs as a separate process
 
@@ -114,9 +118,15 @@ The new workspace crate `omnisync/` builds a library and an `omnisync` binary.
 
 A migration adds two tables:
 - `omnisync_maps`: book, `ebook_file_id` and ebook snapshot, the ordered `audio_file_ids` and audio snapshot, `model_id`, status, coverage, progress, error, `requested_by`, `requested_at` and timestamps. Statuses are `queued | running | ready | partial | failed`.
-- `omnisync_segments`: `WITHOUT ROWID`, keyed on `(map_id, spine_index, char_start)`, with an index on `(map_id, audio_start)`.
+- `omnisync_segments`: `WITHOUT ROWID`, keyed on `(map_id, spine_index, char_start)`, with an index on `(map_id, audio_start)`. A `words` BLOB column holds the sentence's word timings, packed:
+  - a version byte;
+  - then, per word, a `u16` character offset from `char_start` and a `u16` start in 10 ms steps from `audio_start`, little-endian;
+  - `0xFFFF` marks a word with no time.
+  The 40-word sentence cap and the 10 ms step keep both fields well inside `u16`.
 
-A 300k-word book is about 15–25k rows.
+A 300k-word book is about 15–25k segment rows and about 1.2 MB of packed word timings.
+
+*Alternative:* an `omnisync_words` table with one row per word. Rejected because it is about 20× the rows (around 300k per book, 10–15 MB with its key), and nothing needs to query a single word without its sentence. A lookup finds the sentence by index, then scans at most 40 words.
 
 - **Regenerate inserts a new row** beside the current one. The old row and its segments stay in use until the new one is ready or partial, then go in the same transaction. If the new run fails, the old map stays.
 - **Remove deletes** the book's rows and segments, including a queued or running one, whose child is killed. Nothing re-queues on its own, so no tombstone is needed.
@@ -230,7 +240,7 @@ Test conditions:
 - **Pair:** *Dr Jekyll and Mr Hyde*, LibriVox (2.9 h, 10 files), with the Project Gutenberg EPUB.
 - **Reference:** Whisper small.en word timestamps.
 - **Machine:** Ryzen 7 7800X3D, CPU only, 4 threads unless noted.
-- **Scoring:** sentence-start error against the reference.
+- **Scoring:** start-time error against the reference, for sentence starts and for every word. A word only counts inside a run of 3 or more matching words.
 
 Python numbers include interpreter overhead that the Rust search won't have.
 
@@ -246,6 +256,18 @@ Python numbers include interpreter overhead that the Rust search won't have.
 
 - With the Conformer, inference is 92% of the time. The search took 0.6 s and decoding 0.4 s for a 16-minute chapter.
 - Coverage was 98.2–100% in every chapter.
+
+**Word starts, full book** (the same runs; word timings come from the same pass at no extra cost)
+
+| Model | Words scored | Median / p90 | Within 0.5 s | Within 1 s |
+|---|---|---|---|---|
+| wav2vec2-base | 25,128 | 0.10 / 0.26 s | 98.0% | 99.8% |
+| **Conformer-CTC small** | **25,081** | **0.10 / 0.24 s** | **98.9%** | **99.9%** |
+| Citrinet-512 | 25,105 | 0.14 / 0.30 s | 98.6% | 99.9% |
+
+- **Word starts land closer than sentence starts.** A sentence begins after a pause, where the model and Whisper disagree most about when speech begins, and the star token absorbs some of the breath.
+- **The reference limits what this can show.** A 0.10 s median is near what Whisper's own timestamps resolve, so these figures put an upper bound on the error and don't show anything finer.
+- **Word ends were not measured** (see decision 3, step 10).
 
 **Drift** (Conformer-CTC small): error by fifth of each chapter, median / p90.
 

@@ -39,7 +39,7 @@ That is still an hour or more of CPU per book on low-end hosts, so generation in
 - **Out of scope:**
   - automatic or library-wide generation;
   - iOS and Android support, including offline switching;
-  - read-along highlighting (the map already stores sentence end times for it);
+  - read-along highlighting and word-precise seeking. The map stores every word's start time from version 1, so these can come later without regenerating maps;
   - languages other than English;
   - EPUB3 media-overlay export.
 
