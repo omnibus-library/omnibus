@@ -13436,7 +13436,7 @@
         "properties": {
           "book": {
             "$ref": "#/components/schemas/EbookMetadata",
-            "description": "The book, without its description. A book with no files, which the library\nknows from a physical copy or a wishlist, has empty `book_files`."
+            "description": "The book, without its description or `book_files`. A book with no files, which\nthe library knows from a physical copy or a wishlist, has empty `formats`."
           },
           "finished_at": {
             "type": [
@@ -13647,7 +13647,7 @@
         "properties": {
           "book": {
             "$ref": "#/components/schemas/EbookMetadata",
-            "description": "The book, without its description."
+            "description": "The book, without its description or `book_files`."
           },
           "suggested_by": {
             "oneOf": [

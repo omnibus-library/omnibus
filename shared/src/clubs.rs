@@ -113,8 +113,8 @@ pub struct ClubSummary {
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct ClubBook {
-    /// The book, without its description. A book with no files, which the library
-    /// knows from a physical copy or a wishlist, has empty `book_files`.
+    /// The book, without its description or `book_files`. A book with no files, which
+    /// the library knows from a physical copy or a wishlist, has empty `formats`.
     pub book: EbookMetadata,
     /// When the club started it, in Unix seconds.
     pub started_at: i64,
@@ -127,7 +127,7 @@ pub struct ClubBook {
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct ClubSuggestion {
-    /// The book, without its description.
+    /// The book, without its description or `book_files`.
     pub book: EbookMetadata,
     /// Who suggested it. Null once that reader's account is gone.
     pub suggested_by: Option<ClubPerson>,

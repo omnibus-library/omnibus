@@ -66,13 +66,14 @@ async fn start_book_takes_a_wishlist_only_book_with_no_files() {
         .await
         .unwrap();
     let club = get_club(&pool, owner, club.summary.id).await.unwrap();
-    assert!(club
-        .summary
-        .current_book
-        .unwrap()
-        .book
-        .book_files
-        .is_empty());
+    // Clients read "no file in the library" from empty formats.
+    assert!(club.summary.current_book.unwrap().book.formats.is_empty());
+    finish_book(&pool, owner, club.summary.id).await.unwrap();
+    start_book(&pool, owner, club.summary.id, "uuid-1")
+        .await
+        .unwrap();
+    let club = get_club(&pool, owner, club.summary.id).await.unwrap();
+    assert!(!club.summary.current_book.unwrap().book.formats.is_empty());
 }
 
 #[tokio::test]
