@@ -22,20 +22,11 @@ final class BookReviewsJournalTests: XCTestCase {
         return app
     }
 
-    /// Swipes the page up until `element` can be tapped, at most four times.
-    private func scrollIntoView(_ element: XCUIElement, in app: XCUIApplication) {
+    /// Runs `gesture` until `element` can be tapped, at most four times.
+    private func swipe(until element: XCUIElement, by gesture: () -> Void) {
         var swipes = 0
         while !element.isHittable, swipes < 4 {
-            app.swipeUp()
-            swipes += 1
-        }
-    }
-
-    /// Swipes `row` sideways until `element` can be tapped, at most four times.
-    private func scrollRowUntilHittable(_ element: XCUIElement, row: XCUIElement) {
-        var swipes = 0
-        while !element.isHittable, swipes < 4 {
-            row.swipeLeft()
+            gesture()
             swipes += 1
         }
     }
@@ -51,7 +42,7 @@ final class BookReviewsJournalTests: XCTestCase {
             reviewsTab.waitForExistence(timeout: Self.renderTimeout),
             "the fixture book's page should open"
         )
-        scrollIntoView(reviewsTab, in: app)
+        swipe(until: reviewsTab) { app.swipeUp() }
         reviewsTab.tap()
     }
 
@@ -64,10 +55,19 @@ final class BookReviewsJournalTests: XCTestCase {
             newEntry.waitForExistence(timeout: Self.renderTimeout),
             "the journal should end the Reviews tab"
         )
-        scrollIntoView(newEntry, in: app)
+        let row = element("household-row", in: app)
+        XCTAssertTrue(
+            row.waitForExistence(timeout: Self.renderTimeout),
+            "the household's reviews should sit in a row"
+        )
+        XCTAssertTrue(
+            newEntry.frame.minY > row.frame.maxY,
+            "the journal should come after the household's reviews"
+        )
+        swipe(until: newEntry) { app.swipeUp() }
 
         let highlightsTab = app.buttons["book-tab-highlights"].firstMatch
-        scrollIntoView(highlightsTab, in: app)
+        swipe(until: highlightsTab) { app.swipeUp() }
         highlightsTab.tap()
 
         XCTAssertTrue(
@@ -92,13 +92,21 @@ final class BookReviewsJournalTests: XCTestCase {
             "the household's reviews should sit in a row"
         )
         XCTAssertTrue(
-            element("review-spoiler-cover", in: row).exists,
+            element("review-spoiler-cover", in: row).waitForExistence(timeout: Self.renderTimeout),
             "the row should veil a spoiler review the viewer has not finished the book for"
         )
 
         let seeAll = element("household-see-all", in: app)
-        scrollIntoView(row, in: app)
-        scrollRowUntilHittable(seeAll, row: row)
+        XCTAssertTrue(seeAll.waitForExistence(timeout: Self.renderTimeout))
+        // The tile spans the row's full height, which is its tallest card's.
+        XCTAssertTrue(
+            abs(seeAll.frame.height - row.frame.height) < 2,
+            "See all should be as tall as the row"
+        )
+        XCTAssertTrue(seeAll.frame.height >= 44, "See all should be a full-size tap target")
+
+        swipe(until: row) { app.swipeUp() }
+        swipe(until: seeAll) { row.swipeLeft() }
         seeAll.tap()
 
         let list = element("household-list", in: app)
@@ -110,10 +118,13 @@ final class BookReviewsJournalTests: XCTestCase {
         for reader in ["Ada", "Bea", "Cy"] {
             let byline = list.descendants(matching: .any)
                 .matching(NSPredicate(format: "label BEGINSWITH %@", reader)).firstMatch
-            XCTAssertTrue(byline.exists, "\(reader)'s review should be listed")
+            XCTAssertTrue(
+                byline.waitForExistence(timeout: Self.renderTimeout),
+                "\(reader)'s review should be listed"
+            )
         }
         XCTAssertTrue(
-            element("review-spoiler-cover", in: list).exists,
+            element("review-spoiler-cover", in: list).waitForExistence(timeout: Self.renderTimeout),
             "the list should veil the spoiler review too"
         )
 
