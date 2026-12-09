@@ -76,12 +76,13 @@ nothing while loading or for an author's only book — no loading note, no empty
 state — so its two tests for those states are fixmes. Immersive reading is in
 the hero's `More actions` menu, not a button of its own.
 
-**A saved passage's locator is a chapter title, not "Chapter N".** Once the
-book's structure loads, `highlight-meta` reads `Chapter 12: Inej · <date>`;
-until then it falls back to `Section N` off the raw CFI spine step (#2356,
-#2463). Both are valid for the same position and which one a spec sees depends
-on fetch timing, so match the shape (`/^.+ · .+$/`) rather than either
-branch.
+**A saved passage's locator is a chapter title, not "Chapter N".** Cards wait
+for the book's structure, so `highlight-meta` reads `Chapter 12: Inej · <date>`,
+never the `Section N` fallback unless the chapter list fails: match `/^.+ · .+$/`.
+
+**From 30 highlights, closed chapters have no cards in the DOM.** Below 30 every
+chapter starts open; from 30 only the reader's does, so a card selector matches
+nothing until its row (`<chapter>, N highlights`) opens or All is on.
 
 **A landing *table* row is not a `button`.** The row (`ebook-row-<slug>`,
 `pages/Library/BookTable.tsx`) wraps editable cells, so it has no role of its
