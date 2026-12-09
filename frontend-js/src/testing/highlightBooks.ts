@@ -13,7 +13,7 @@ import type {
   EbookMetadata,
   Highlight,
 } from "../api/generated/schemas";
-import { HIGHLIGHT_COLORS } from "../pages/Reader/annotations";
+import { HIGHLIGHT_COLORS } from "../components/ColorChips/ColorChips";
 import { highlightsHandlers } from "./handlers";
 import {
   aWireAlignment,

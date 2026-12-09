@@ -1,8 +1,6 @@
-import { useState } from "react";
 import type { Highlight } from "../../api";
 import { classes } from "../../classes";
 import { ChevronDownGlyph } from "../../components/Glyphs/Glyphs";
-import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
 import {
   type BookMap,
   chapterLabel,
@@ -10,6 +8,7 @@ import {
   numberedColumns,
   type ReaderMark,
 } from "./bookMap";
+import { MenuButton } from "./MenuButton";
 
 /** Past this many columns the map drops its columns' minimum width, since they could no longer all fit. */
 const DENSE_FROM_COLUMNS = 40;
@@ -187,33 +186,22 @@ export function JumpToChapter({
   map: BookMap;
   onJump: (column: number) => void;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <div className="shd-more hl-jump">
-      <button
-        type="button"
-        className="hl-pill"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        Jump to chapter
-        <ChevronDownGlyph />
-      </button>
-      {open && (
-        <MoreMenu
-          label="Jump to chapter"
-          onClose={() => setOpen(false)}
-          items={map.columns
-            .filter((c) => c.highlights.length > 0)
-            .map((c) => ({
-              label: c.title,
-              note: String(c.highlights.length),
-              testId: `jump-chapter-${c.index}`,
-              onSelect: () => onJump(c.index),
-            }))}
-        />
-      )}
-    </div>
+    <MenuButton
+      className="hl-pill"
+      wrapClass="hl-jump"
+      menuLabel="Jump to chapter"
+      items={map.columns
+        .filter((c) => c.highlights.length > 0)
+        .map((c) => ({
+          label: c.title,
+          note: String(c.highlights.length),
+          testId: `jump-chapter-${c.index}`,
+          onSelect: () => onJump(c.index),
+        }))}
+    >
+      Jump to chapter
+      <ChevronDownGlyph />
+    </MenuButton>
   );
 }

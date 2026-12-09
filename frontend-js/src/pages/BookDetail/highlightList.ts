@@ -1,5 +1,5 @@
 import type { Highlight, HighlightColor } from "../../api";
-import { HIGHLIGHT_COLORS } from "../Reader/annotations";
+import { HIGHLIGHT_COLORS } from "../../components/ColorChips/ColorChips";
 import { cfiDocSteps, notAfter } from "./readout";
 
 export type Scope = "both" | "passages" | "notes";

@@ -20,7 +20,6 @@ import {
 } from "../../components/Glyphs/Glyphs";
 import { Loading } from "../../components/Loading/Loading";
 import "../../components/Browse/Browse.css";
-import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
 import { QuoteCard } from "../../components/QuoteCard/QuoteCard";
 import { formatLongDate } from "../../format";
 import { prefersReducedMotion } from "../../motion";
@@ -43,6 +42,7 @@ import { ChapterRows, type RowKey } from "./ChapterRows";
 import { EmptyNote } from "./EmptyNote";
 import { highlightLocator, readerDeepLink } from "./highlightAnchors";
 import { type HighlightSort, sortHighlights } from "./highlightList";
+import { MenuButton } from "./MenuButton";
 import {
   alignmentQuery,
   chaptersQuery,
@@ -557,33 +557,22 @@ function SortMenu({
   sort: HighlightSort;
   onSort: (sort: HighlightSort) => void;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <div className="shd-more hl-sort">
-      <button
-        type="button"
-        className="hl-pill"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {SORT_LABELS[sort]}
-        <ChevronDownGlyph />
-      </button>
-      {open && (
-        <MoreMenu
-          radio
-          label="Sort highlights"
-          onClose={() => setOpen(false)}
-          items={SORTS.map((key) => ({
-            label: SORT_LABELS[key],
-            testId: `sort-${key}`,
-            checked: key === sort,
-            onSelect: () => onSort(key),
-          }))}
-        />
-      )}
-    </div>
+    <MenuButton
+      className="hl-pill"
+      wrapClass="hl-sort"
+      menuLabel="Sort highlights"
+      radio
+      items={SORTS.map((key) => ({
+        label: SORT_LABELS[key],
+        testId: `sort-${key}`,
+        checked: key === sort,
+        onSelect: () => onSort(key),
+      }))}
+    >
+      {SORT_LABELS[sort]}
+      <ChevronDownGlyph />
+    </MenuButton>
   );
 }
 

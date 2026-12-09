@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { BookUuid } from "../../api";
+import "../ColorChips/ColorChips.css";
 import { CopyGlyph, DownloadGlyph } from "../Glyphs/Glyphs";
 import "./QuoteCard.css";
 import { QuoteBackground } from "./QuoteBackground";
