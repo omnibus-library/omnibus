@@ -52,6 +52,15 @@ fun List<BookChapter>.chapterAt(fraction: Float): BookChapter? {
 }
 
 /**
+ * The newest of [records], by its ordering clock (`clientUpdatedAt`, else `updatedAt`); a tie goes to Reading. Null when
+ * there are none.
+ */
+internal fun newestRecord(records: List<ProgressRecord>): ProgressRecord? = records.maxWithOrNull(
+    compareBy<ProgressRecord> { it.clientUpdatedAt ?: it.updatedAt }
+        .thenBy { if (it.format == ProgressFormat.Reading) 1 else 0 },
+)
+
+/**
  * The reading progress for a book from its [records], or null when there are none. The newest record speaks for the
  * book, by its ordering clock (`clientUpdatedAt`, else `updatedAt`); a tie goes to Reading. Audio fields come from the
  * Listening record whenever there is one, even when Reading is newer.
@@ -60,10 +69,7 @@ fun List<BookChapter>.chapterAt(fraction: Float): BookChapter? {
  *   total when the record has none.
  */
 fun bookReadingProgress(records: List<ProgressRecord>, chapters: BookChaptersResult.Success?): BookReadingProgress? {
-    val winner = records.maxWithOrNull(
-        compareBy<ProgressRecord> { it.clientUpdatedAt ?: it.updatedAt }
-            .thenBy { if (it.format == ProgressFormat.Reading) 1 else 0 },
-    ) ?: return null
+    val winner = newestRecord(records) ?: return null
     val listening = records.firstOrNull { it.format == ProgressFormat.Listening }
     val audioTotal = listening?.totalDurationSeconds?.takeIf { it > 0 }
         ?: chapters?.audioTotalSeconds?.takeIf { it > 0 }?.toDouble()
