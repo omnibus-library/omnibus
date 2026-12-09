@@ -8,7 +8,7 @@ import {
   within,
 } from "storybook/test";
 import { toBookDetail } from "../../api";
-import { found, nth } from "../../testing/dom";
+import { found, nth, passageOf } from "../../testing/dom";
 import { bookDetailHandlers } from "../../testing/handlers";
 import {
   EPUB_AND_PDF,
@@ -422,5 +422,175 @@ export const JumpsAnimateUnlessReducedMotionIsAsked: Story = {
     } finally {
       scroll.mockRestore();
     }
+  },
+};
+
+const PIRANESI_BOOK_ORDER = PIRANESI_15.highlights.map((h) => h.text);
+
+/** The ids of Piranesi's highlights from the one made last to the one made first. */
+const PIRANESI_NEWEST_FIRST = [
+  8, 5, 12, 2, 10, 14, 4, 7, 15, 11, 1, 13, 6, 9, 3,
+];
+
+const piranesiText = (id: number) =>
+  nth(
+    PIRANESI_15.highlights.filter((h) => h.id === id),
+    0,
+  ).text;
+
+/** The part each Piranesi highlight is in: ids 1 to 6 in the first, 7 to 10 in the second, 11 to 15 in the third. */
+const partOf = (id: number) =>
+  id <= 6 ? "Part One" : id <= 10 ? "Part Two" : "Part Three";
+
+const viewSwitch = (canvas: Canvas) =>
+  within(canvas.getByRole("group", { name: "Highlights view" }));
+
+async function expectAllSortsByNewest({
+  canvas,
+  userEvent,
+}: {
+  canvas: Canvas;
+  userEvent: UserEventObject;
+}) {
+  const map = await canvas.findByTestId("book-map");
+  const view = viewSwitch(canvas);
+  await expect(
+    view.getByRole("button", { name: "By chapter" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  // The sort belongs to the All view.
+  await expect(canvas.queryByRole("button", { name: "Book order" })).toBeNull();
+
+  await userEvent.click(view.getByRole("button", { name: "All" }));
+
+  await expect(view.getByRole("button", { name: "All" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(canvas.queryAllByTestId("chapter-row")).toHaveLength(0);
+  const cards = canvas.getAllByTestId("highlight-card");
+  await expect(cards.map(passageOf)).toEqual(PIRANESI_BOOK_ORDER);
+  await expect(follows(map, nth(cards, 0))).toBe(true);
+
+  const sort = canvas.getByRole("button", { name: "Book order" });
+  await expect(sort).toHaveAttribute("aria-haspopup", "menu");
+  await userEvent.click(sort);
+  const menu = within(canvas.getByRole("menu", { name: "Sort highlights" }));
+  await expect(menu.getAllByRole("menuitemradio")).toHaveLength(5);
+  await expect(
+    menu.getByRole("menuitemradio", { name: "Book order" }),
+  ).toHaveAttribute("aria-checked", "true");
+  for (const label of [
+    "Newest first",
+    "Oldest first",
+    "Colour",
+    "With notes first",
+  ]) {
+    await expect(
+      menu.getByRole("menuitemradio", { name: label }),
+    ).toHaveAttribute("aria-checked", "false");
+  }
+  await userEvent.click(
+    menu.getByRole("menuitemradio", { name: "Newest first" }),
+  );
+
+  const newest = canvas.getAllByTestId("highlight-card");
+  await expect(newest.map(passageOf)).toEqual(
+    PIRANESI_NEWEST_FIRST.map(piranesiText),
+  );
+  await expect(
+    canvas.getByRole("button", { name: "Newest first" }),
+  ).toBeInTheDocument();
+  // The button names the sort; no heading says it again.
+  await expect(
+    canvas.getAllByRole("heading").map((h) => h.textContent),
+  ).toEqual(["Highlights 15"]);
+  // Each card names the part it is in.
+  for (const [i, card] of newest.entries()) {
+    await expect(within(card).getByTestId("highlight-meta")).toHaveTextContent(
+      new RegExp(`^${partOf(nth(PIRANESI_NEWEST_FIRST, i))} · `),
+    );
+  }
+}
+
+export const AllSortsByNewest: Story = {
+  ...atWidth(1440),
+  play: expectAllSortsByNewest,
+};
+
+export const AllSortsByNewestOnAPhone: Story = {
+  ...atWidth(390),
+  play: expectAllSortsByNewest,
+};
+
+export const AColumnInAllReturnsToBookOrder: Story = {
+  ...atWidth(1440),
+  play: async ({ canvas, userEvent }) => {
+    const map = within(await canvas.findByTestId("book-map"));
+    await userEvent.click(
+      viewSwitch(canvas).getByRole("button", { name: "All" }),
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Book order" }));
+    await userEvent.click(
+      within(canvas.getByRole("menu")).getByRole("menuitemradio", {
+        name: "Newest first",
+      }),
+    );
+    const scroll = spyOn(Element.prototype, "scrollIntoView");
+
+    try {
+      await userEvent.click(
+        map.getByRole("button", { name: "Part Two, 4 highlights" }),
+      );
+
+      // Part Two's first highlight in book order is the seventh passage.
+      const first = nth(
+        canvas
+          .getAllByTestId("highlight-card")
+          .filter((card) => card.dataset.highlightId === "7"),
+        0,
+      );
+      await expect(
+        canvas.getByRole("button", { name: "Book order" }),
+      ).toBeInTheDocument();
+      await expect(
+        canvas.getAllByTestId("highlight-card").map(passageOf),
+      ).toEqual(PIRANESI_BOOK_ORDER);
+      await expect(passageOf(first)).toBe(piranesiText(7));
+      await expect(scroll.mock.contexts.at(-1)).toBe(first);
+      const { top } = first.getBoundingClientRect();
+      await expect(top).toBeGreaterThanOrEqual(0);
+      await expect(top).toBeLessThan(window.innerHeight);
+    } finally {
+      scroll.mockRestore();
+    }
+  },
+};
+
+export const SwitchingBackKeepsTheReadersChoices: Story = {
+  ...atWidth(1440),
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findAllByTestId("chapter-row");
+    await userEvent.click(toggleOf(rowNamed(canvas, "Part Two, 4 highlights")));
+    await expect(canvas.getAllByTestId("highlight-card")).toHaveLength(11);
+
+    await userEvent.click(
+      viewSwitch(canvas).getByRole("button", { name: "All" }),
+    );
+    await expect(
+      canvas.getByRole("button", { name: "Book order" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      viewSwitch(canvas).getByRole("button", { name: "By chapter" }),
+    );
+
+    // The rows are back as the reader left them, and the sort is gone.
+    await expect(
+      canvas.queryByRole("button", { name: "Book order" }),
+    ).toBeNull();
+    const rows = canvas.getAllByTestId("chapter-row");
+    await expect(
+      rows.map((row) => toggleOf(row).getAttribute("aria-expanded")),
+    ).toEqual(["true", "false", "true"]);
+    await expect(canvas.getAllByTestId("highlight-card")).toHaveLength(11);
   },
 };

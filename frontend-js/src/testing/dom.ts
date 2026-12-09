@@ -9,6 +9,13 @@ export function found<T extends Element>(
   return el;
 }
 
+/** The passage a highlight card shows on its front. */
+export const passageOf = (card: HTMLElement) =>
+  found(
+    card.querySelector('[data-testid="highlight-front"] blockquote'),
+    "the card's passage",
+  ).textContent;
+
 /** The item at `index`, or a throw naming the miss, for a list a story knows is long enough. */
 export function nth<T>(items: readonly T[], index: number): T {
   const item = items[index];

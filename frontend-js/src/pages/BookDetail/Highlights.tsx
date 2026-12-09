@@ -13,11 +13,13 @@ import {
   ConfirmModal,
 } from "../../components/ConfirmModal/ConfirmModal";
 import {
+  ChevronDownGlyph,
   DownloadGlyph,
   RotateGlyph,
   TrashGlyph,
 } from "../../components/Glyphs/Glyphs";
 import { Loading } from "../../components/Loading/Loading";
+import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
 import { QuoteCard } from "../../components/QuoteCard/QuoteCard";
 import { formatLongDate } from "../../format";
 import { prefersReducedMotion } from "../../motion";
@@ -35,7 +37,7 @@ import {
 import { ChapterRows, type RowKey } from "./ChapterRows";
 import { EmptyNote } from "./EmptyNote";
 import { highlightLocator, readerDeepLink } from "./highlightAnchors";
-import { sortHighlights } from "./highlightList";
+import { type HighlightSort, sortHighlights } from "./highlightList";
 import {
   alignmentQuery,
   chaptersQuery,
@@ -112,6 +114,7 @@ function HighlightCard({
       className={flipped ? "bp-quote is-flipped" : "bp-quote"}
       data-testid="highlight-card"
       data-color={color}
+      data-highlight-id={highlight.id}
     >
       <div className="bp-quote-inner">
         <div
@@ -472,6 +475,92 @@ function startOpen(ruleOpen: ReadonlySet<number>, total: number) {
   return new Set(keys);
 }
 
+type View = "chapters" | "all";
+
+const VIEWS = [
+  ["chapters", "By chapter"],
+  ["all", "All"],
+] as const satisfies readonly (readonly [View, string])[];
+
+const SORT_LABELS: Record<HighlightSort, string> = {
+  book: "Book order",
+  newest: "Newest first",
+  oldest: "Oldest first",
+  color: "Colour",
+  notes: "With notes first",
+};
+
+const SORTS = [
+  "book",
+  "newest",
+  "oldest",
+  "color",
+  "notes",
+] as const satisfies readonly HighlightSort[];
+
+function ViewSwitch({
+  view,
+  onView,
+}: {
+  view: View;
+  onView: (view: View) => void;
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset brings a default border and min-width the switch would have to reset
+    <div className="hl-switch" role="group" aria-label="Highlights view">
+      {VIEWS.map(([key, label]) => (
+        <button
+          key={key}
+          type="button"
+          className={key === view ? "hl-switch-btn on" : "hl-switch-btn"}
+          aria-pressed={key === view}
+          onClick={() => onView(key)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The sort button, named for the sort in force, and its menu of the five. */
+function SortMenu({
+  sort,
+  onSort,
+}: {
+  sort: HighlightSort;
+  onSort: (sort: HighlightSort) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="shd-more hl-sort">
+      <button
+        type="button"
+        className="hl-pill"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {SORT_LABELS[sort]}
+        <ChevronDownGlyph />
+      </button>
+      {open && (
+        <MoreMenu
+          radio
+          label="Sort highlights"
+          onClose={() => setOpen(false)}
+          items={SORTS.map((key) => ({
+            label: SORT_LABELS[key],
+            testId: `sort-${key}`,
+            checked: key === sort,
+            onSelect: () => onSort(key),
+          }))}
+        />
+      )}
+    </div>
+  );
+}
+
 /** The map above the chapter rows, which the reader opens and closes and the map jumps between. */
 function Browse({
   list,
@@ -496,6 +585,8 @@ function Browse({
   );
   const [open, setOpen] = useState(() => startOpen(ruleOpen, list.length));
   const [foldOpen, setFoldOpen] = useState(false);
+  const [view, setView] = useState<View>("chapters");
+  const [sort, setSort] = useState<HighlightSort>("book");
   const rows = chapterRows(map, ruleOpen);
   const body = useRef<HTMLDivElement>(null);
   const toggle = (key: RowKey) =>
@@ -505,11 +596,21 @@ function Browse({
       return next;
     });
   const jump = (column: number) => {
+    // The first highlight in book order is the first card once the sort is book order.
+    const firstId = map.columns[column]?.highlights[0]?.id;
     flushSync(() => {
+      if (view === "all") {
+        setSort("book");
+        return;
+      }
       setOpen((was) => new Set(was).add(column));
       if (!rows.lead.some((c) => c.index === column)) setFoldOpen(true);
     });
-    body.current?.querySelector(`[data-chapter="${column}"]`)?.scrollIntoView({
+    const target =
+      view === "all"
+        ? `[data-highlight-id="${firstId}"]`
+        : `[data-chapter="${column}"]`;
+    body.current?.querySelector(target)?.scrollIntoView({
       block: "start",
       behavior: prefersReducedMotion() ? "auto" : "smooth",
     });
@@ -517,24 +618,33 @@ function Browse({
   return (
     <>
       <Head count={list.length}>
-        {phone && (
-          <div className="hl-toolbar">
-            <JumpToChapter map={map} onJump={jump} />
-          </div>
-        )}
+        <div className="hl-toolbar">
+          <ViewSwitch view={view} onView={setView} />
+          {view === "all" && <SortMenu sort={sort} onSort={setSort} />}
+          {phone && <JumpToChapter map={map} onJump={jump} />}
+        </div>
       </Head>
       <BookMap map={map} mark={mark} phone={phone} onJump={jump} />
       <div ref={body} className="hl-body">
-        <ChapterRows
-          map={map}
-          rows={rows}
-          readingColumn={mark?.column ?? null}
-          open={open}
-          onToggle={toggle}
-          foldOpen={foldOpen}
-          onFold={() => setFoldOpen(!foldOpen)}
-          card={card}
-        />
+        {view === "all" ? (
+          <ul
+            className="bp-quote-list cr-cards cr-all"
+            data-testid="highlights-list"
+          >
+            {sortHighlights(list, sort).map(card)}
+          </ul>
+        ) : (
+          <ChapterRows
+            map={map}
+            rows={rows}
+            readingColumn={mark?.column ?? null}
+            open={open}
+            onToggle={toggle}
+            foldOpen={foldOpen}
+            onFold={() => setFoldOpen(!foldOpen)}
+            card={card}
+          />
+        )}
       </div>
     </>
   );

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { RequestHandler } from "msw";
 import { expect, within } from "storybook/test";
 import { type HighlightColor, toBookDetail } from "../../api";
-import { found, nth } from "../../testing/dom";
+import { nth, passageOf } from "../../testing/dom";
 import { bookDetailHandlers, failing, hanging } from "../../testing/handlers";
 import {
   aWireHighlightIn,
@@ -88,13 +88,6 @@ const PIRANESI_COLORS = [
   "blue",
   "green",
 ] as const;
-
-/** The passage a card shows on its front. */
-const passageOf = (card: HTMLElement) =>
-  found(
-    card.querySelector('[data-testid="highlight-front"] blockquote'),
-    "the card's passage",
-  ).textContent;
 
 const aMap = (canvas: ReturnType<typeof within>) =>
   canvas.findByTestId("book-map");
@@ -315,6 +308,9 @@ export const ASingleDocumentBookHasNoMap: Story = {
     const cards = await canvas.findAllByTestId("highlight-card");
 
     await expect(canvas.queryByTestId("book-map")).toBeNull();
+    await expect(
+      canvas.queryByRole("group", { name: "Highlights view" }),
+    ).toBeNull();
     await expect(cards.map(passageOf)).toEqual([
       "Made second, sits higher up.",
       "Made first, sits lower down.",
@@ -345,6 +341,9 @@ export const StructureFailed: Story = {
     const cards = canvas.getAllByTestId("highlight-card");
 
     await expect(canvas.queryByTestId("book-map")).toBeNull();
+    await expect(
+      canvas.queryByRole("group", { name: "Highlights view" }),
+    ).toBeNull();
     // Every passage is listed, in book order.
     await expect(cards).toHaveLength(15);
     await expect(cards.map(passageOf)).toEqual(

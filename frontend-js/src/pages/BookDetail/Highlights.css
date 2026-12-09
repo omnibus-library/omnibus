@@ -170,6 +170,41 @@ button.bm-plate:focus-visible {
   max-height: min(60vh, 420px);
   overflow-y: auto;
 }
+.bp-highlights .bp-section-head {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+/* The By chapter / All switch, as the theme picker's segments. */
+.hl-switch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--bg-1);
+}
+.hl-switch-btn {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-2);
+  font: 500 15px / 1 var(--sans);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .hl-switch-btn:hover {
+    color: var(--ink-0);
+  }
+}
+.hl-switch-btn.on {
+  background: var(--bg-3);
+  color: var(--ink-0);
+}
+.hl-switch-btn:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: 1px;
+}
 
 /* The chapter rows: one bordered list of headers, each opening to its cards. */
 .cr {
@@ -291,6 +326,11 @@ button.bm-plate:focus-visible {
     );
   align-items: start;
   padding: 4px 20px 20px 52px;
+}
+/* The All list has no row around it, and three cards fit across where a chapter's two do. */
+.cr-all {
+  --card-min: 320px;
+  padding: 0;
 }
 
 /* A passage: the card that turns over to the quote card behind it. */
@@ -499,6 +539,13 @@ button.bm-plate:focus-visible {
   .hl-body {
     order: 2;
   }
+  .hl-switch-btn {
+    min-height: 44px;
+  }
+  .hl-sort .shd-menu {
+    left: 0;
+    right: auto;
+  }
   .cr-toggle {
     gap: 8px;
     padding: 0 12px;
@@ -515,6 +562,9 @@ button.bm-plate:focus-visible {
   }
   .cr-cards {
     padding: 4px 12px 16px;
+  }
+  .cr-all {
+    padding: 0;
   }
 }
 
