@@ -82,13 +82,13 @@ All routes go under `/api/clubs` (club CRUD, members, invitations, books, sugges
 - `/api/books/{uuid}/shared-notes`.
 - `/api/books/{uuid}/notes/quoted`, the quote-anchored note.
 
-The highlight create body gains an optional audience. The admin switch lives at `/api/settings/clubs`. Wire types go in `shared/` with `#[utoipa::path]` on each route, then `just openapi-gen` (rule 13). Limits: name 80 characters, description 1000, note body 10,000.
+The highlight create body gains an optional audience. The admin switch lives at `/api/settings/clubs`. Wire types go in `shared/` with `#[utoipa::path]` on each route, then `just openapi-gen` (rule 13). Limits: name 80 characters, description 1000, note body 4,096.
 
 ### MCP
 
 New tools in `mcp/src/tools/` call the REST routes as the signed-in user:
 - Reads: `list_clubs`, `get_club` (members and progress, books, up next), `book_shared_notes`, `club_shared_notes`.
-- Member writes: `join_club`, `leave_club`, `answer_club_invitation`, `suggest_club_book`.
+- Member writes: `join_club`, `leave_club`, `answer_club_invitation`, `suggest_club_book`, `remove_club_suggestion` (own suggestions only).
 - Note writes: `share_highlights` (audience on the user's own highlights) and `write_shared_note` (quote-anchored). Both refuse without `confirm: true` whenever the audience is not private, like the other MCP writes with lasting effects.
 - Owner and admin powers (create, edit, delete, invite, remove, hand over, start or finish a book, the switch) have no tool.
 

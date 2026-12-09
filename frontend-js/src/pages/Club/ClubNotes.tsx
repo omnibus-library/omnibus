@@ -36,6 +36,7 @@ import { Loading } from "../../components/Loading/Loading";
 import { plural } from "../../format";
 import { PHONE_QUERY, useMediaQuery } from "../../useMediaQuery";
 import { highlightsQuery } from "../BookDetail/queries";
+import { isMember } from "../Clubs/clubsView";
 import { type NoteActions, NoteCard, useNoteDialogs } from "./ClubNoteCard";
 import { NotesBoard } from "./ClubNotesBoard";
 import {
@@ -54,17 +55,22 @@ export const NO_NOTES = "Highlights shared with the club show here.";
 export const NOT_TRACKED =
   "Your place in this book isn’t tracked, so shared notes stay closed.";
 
+/** Said to a server admin who isn't a member: the club's notes are its members' alone. */
+export const MEMBERS_ONLY = "Only members see the club’s notes.";
+
 /** Where the book's Highlights tab is, for Share highlights. */
 const highlightsTab = { tab: "highlights" } as const;
 
 /**
  * The club's notes on its current book: other members' unlocked ones and your own shared with
- * the club, which the club's route leaves out. Between books there are none to ask for.
+ * the club, which the club's route leaves out. Between books there are none to ask for, and a
+ * server admin outside the club may not read them.
  */
 export function useClubNotes(club: Club, me: UserId) {
+  const member = isMember(club.role);
   const book = club.current?.book ?? null;
-  const shared = useQuery(clubNotesQuery(book ? club.id : null));
-  const reads = book !== null && hasFile(book);
+  const shared = useQuery(clubNotesQuery(book && member ? club.id : null));
+  const reads = member && book !== null && hasFile(book);
   const own = useQuery({
     ...highlightsQuery(book?.uuid ?? ("" as BookUuid)),
     enabled: reads,
@@ -79,6 +85,7 @@ export function useClubNotes(club: Club, me: UserId) {
     void shared.refetch();
     if (reads) void own.refetch();
   };
+  if (!member) return { status: "members-only" as const, retry };
   if (book === null)
     return { status: "success" as const, notes: [], lockedCount: 0, retry };
   if (shared.isError || own.isError) return { status: "error" as const, retry };
@@ -148,7 +155,9 @@ function PlainList({
           <div className="club-notes-nomatch">
             <p className="club-notes-empty">No notes match.</p>
             <Button size="sm" onClick={onClearFilters}>
-              Clear search
+              {filters.query.trim() !== ""
+                ? "Clear search"
+                : "Show every colour"}
             </Button>
           </div>
         ) : (
@@ -176,7 +185,6 @@ export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
   const notes = useClubNotes(club, me);
   const structure = useBookStructure(book);
   const phone = useMediaQuery(PHONE_QUERY);
-  const { actions, dialogs } = useNoteDialogs(book);
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [scope, setScope] = useState<SearchScope>("both");
@@ -187,6 +195,7 @@ export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
   const notTracked = mine?.state === "not_tracked";
   const percent = notTracked ? null : (mine?.percent ?? null);
   const all = notes.status === "success" ? notes.notes : [];
+  const { actions, dialogs } = useNoteDialogs(book, all);
   const searching = query.trim() !== "";
   const filters = { color, query, scope };
   const matches = searching ? filterNotes(all, filters).length : 0;
@@ -251,7 +260,7 @@ export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
             <SearchGlyph size={16} />
           </button>
         )}
-        {book && hasFile(book) && (
+        {book && hasFile(book) && isMember(club.role) && (
           <ButtonLink
             to={`/books/${book.uuid}`}
             state={highlightsTab}
@@ -263,7 +272,9 @@ export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
         )}
       </div>
       {phone && all.length > 0 && searchField}
-      {notes.status === "pending" ? (
+      {notes.status === "members-only" ? (
+        <p className="club-notes-empty">{MEMBERS_ONLY}</p>
+      ) : notes.status === "pending" ? (
         <Loading label="Gathering the notes" />
       ) : notes.status === "error" ? (
         <div role="alert" className="club-notes-empty">

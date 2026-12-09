@@ -1,7 +1,7 @@
 //  ClubsIndexModelTests.swift
-//  The Clubs tab's model against a fake API: what a load shows, that an
+//  The Clubs screen's model against a fake API: what a load shows, that an
 //  unreachable server is the offline state at once rather than a stale list,
-//  that clubs being off hides the tab, and how an invitation is answered.
+//  that clubs being off hides Clubs, and how an invitation is answered.
 
 import Foundation
 import Testing
@@ -61,7 +61,7 @@ struct ClubsIndexModelTests {
         #expect(model.phase == .offline)
     }
 
-    @Test func loadHidesTheTabWhenClubsAreOff() async {
+    @Test func loadHidesClubsWhenClubsAreOff() async {
         let availability = clubsAvailability()
         let model = ClubsIndexModel(
             api: fakeClubsAPI(myClubs: { throw APIError.http(status: 403, message: "clubs_disabled") }),
@@ -70,6 +70,15 @@ struct ClubsIndexModelTests {
         await model.load()
         #expect(!availability.isAvailable)
         #expect(model.phase == .failed("Clubs are turned off on this server."))
+    }
+
+    @Test func loadOnAServerWithoutClubsDoesNotSayAClubIsGone() async {
+        let model = ClubsIndexModel(
+            api: fakeClubsAPI(myClubs: { throw APIError.http(status: 404, message: "") }),
+            availability: clubsAvailability()
+        )
+        await model.load()
+        #expect(model.phase == .failed("This server doesn't have clubs."))
     }
 
     @Test func loadShowsAnyOtherFailureAsItsMessage() async {

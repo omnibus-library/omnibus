@@ -28,6 +28,10 @@ const UUID_KEYED_TABLES: &[&str] = &[
     "audiobook_playback_preferences",
     "journal_entries",
     "shelf_books",
+    // A club's orphaned current-book row would still hold the one-current-book
+    // index, and an orphaned suggestion would block every reorder.
+    "club_books",
+    "club_suggestions",
     "book_suggestions",
     "book_suggestion_state",
     "physical_copies",

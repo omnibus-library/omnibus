@@ -1,7 +1,7 @@
 //  ClubsFlowTests.swift
 //  What the club screens say: the cards' lines, the invitation's kicker, dates,
 //  the finish sheet's count, a lane's chapter — and the form's request bodies
-//  and the answers that hide the tab.
+//  and the answers that hide Clubs.
 
 import Foundation
 import Testing
@@ -184,11 +184,17 @@ struct ClubsAvailabilityTests {
         #expect(!ClubsAvailability(defaults: defaults).isAvailable)
     }
 
-    @Test func probeHidesTheTabWhenTheServerHasClubsOff() async {
+    @Test func probeHidesClubsWhenTheServerHasClubsOff() async {
         let availability = clubsAvailability()
         await availability.probe(api: fakeClubsAPI(invitations: {
             throw APIError.http(status: 403, message: "clubs_disabled")
         }))
+        #expect(!availability.isAvailable)
+    }
+
+    @Test func probeHidesClubsOnAServerFromBeforeClubs() async {
+        let availability = clubsAvailability()
+        await availability.probe(api: fakeClubsAPI(invitations: { throw APIError.http(status: 404, message: "") }))
         #expect(!availability.isAvailable)
     }
 

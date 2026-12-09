@@ -121,10 +121,41 @@ describe("compareBookOrder and sortNotes", () => {
     expect(sorted.map((n) => n.id)).toEqual([4, 3, 2, 1]);
   });
 
-  it("falls back to creation time within a document it can't compare", () => {
-    const own = note({ id: 1, anchor: "epubcfi(/6/8!/4/6)", createdAt: 50 });
+  it("puts a clubmate's placed note before your own in one document, whenever each was made", () => {
+    const own = note({ id: 1, anchor: "epubcfi(/6/8!/4/6)", createdAt: 10 });
     const theirs = note({ id: 2, positionBp: 100, createdAt: 40 });
     expect(compareBookOrder(own, theirs)).toBeGreaterThan(0);
+    expect(compareBookOrder(theirs, own)).toBeLessThan(0);
+  });
+
+  it("gives one order for a mixed document however the notes arrive", () => {
+    const early = note({
+      id: 1,
+      anchor: "epubcfi(/6/8!/4/6,/1:0,/1:9)",
+      createdAt: 3,
+    });
+    const theirs = note({ id: 2, positionBp: 500, createdAt: 2 });
+    const late = note({
+      id: 3,
+      anchor: "epubcfi(/6/8!/4/30,/1:0,/1:9)",
+      createdAt: 1,
+    });
+    const permutations = [
+      [early, theirs, late],
+      [early, late, theirs],
+      [theirs, early, late],
+      [theirs, late, early],
+      [late, early, theirs],
+      [late, theirs, early],
+    ];
+    const orders = new Set(
+      permutations.map((p) =>
+        sortNotes(p, "book")
+          .map((n) => n.id)
+          .join(),
+      ),
+    );
+    expect([...orders]).toEqual(["2,1,3"]);
   });
 
   it("sorts newest, oldest, by colour and with notes first", () => {

@@ -1,5 +1,5 @@
 //  ClubsIndexModel.swift
-//  The Clubs tab's state: your invitations, your clubs and the open ones, read
+//  The Clubs screen's state: your invitations, your clubs and the open ones, read
 //  together, and the answers a reader gives from the page.
 //
 //  Online-only. A read that fails offline shows the offline state at once —
@@ -58,7 +58,9 @@ final class ClubsIndexModel {
             availability.noteFailure(failure)
             switch failure {
             case .offline: phase = .offline
-            case .disabled, .notFound, .other: phase = .failed(failure.message)
+            // These are list routes: a 404 is a server from before clubs, not a club gone.
+            case .notFound: phase = .failed("This server doesn't have clubs.")
+            case .disabled, .other: phase = .failed(failure.message)
             }
         }
     }

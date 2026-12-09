@@ -52,7 +52,7 @@ struct ClubDetailModelTests {
         #expect(model.phase == .notFound)
     }
 
-    @Test func loadHidesTheTabWhenClubsAreOff() async {
+    @Test func loadHidesClubsWhenClubsAreOff() async {
         let availability = clubsAvailability()
         let model = ClubDetailModel(
             id: 1, api: fakeClubsAPI(club: { _ in throw APIError.http(status: 403, message: "clubs_disabled") }),
@@ -60,6 +60,50 @@ struct ClubDetailModelTests {
         )
         await model.load()
         #expect(!availability.isAvailable)
+    }
+
+    @Test func aFailedChaptersReadIsAskedAgainOnTheNextLoad() async {
+        let calls = CallCounter()
+        var api = fakeClubsAPI(club: { _ in club() })
+        api.chapters = { _ in
+            if await calls.next() == 1 { throw APIError.offline }
+            return [0, 50].map { AlignmentEbookChapter(title: "c", percent: $0) }
+        }
+        let model = ClubDetailModel(id: 1, api: api, availability: clubsAvailability())
+        await model.load()
+        #expect(model.chapterStarts.isEmpty)
+        await model.load()
+        #expect(model.chapterStarts == [0, 50])
+    }
+
+    @Test func aBookWhoseChaptersFailedIsAskedAgainWhenTheClubReturnsToIt() async {
+        let reads = CallCounter()
+        let log = CallLog()
+        var api = fakeClubsAPI(club: { _ in
+            let n = await reads.next()
+            return club(clubSummary(book: clubBook(n == 2 ? "u-b" : "u-a")))
+        })
+        api.chapters = { uuid in
+            await log.record(uuid)
+            if uuid == "u-b" { throw APIError.offline }
+            return [0, 50].map { AlignmentEbookChapter(title: "c", percent: $0) }
+        }
+        let model = ClubDetailModel(id: 1, api: api, availability: clubsAvailability())
+        await model.load()
+        await model.load()
+        await model.load()
+        #expect(await log.calls == ["u-a", "u-b", "u-a"])
+        #expect(model.chapterStarts == [0, 50])
+    }
+
+    @Test func aMissingClubLeavesClubsShown() async {
+        let availability = clubsAvailability()
+        let model = ClubDetailModel(
+            id: 1, api: fakeClubsAPI(club: { _ in throw APIError.http(status: 404, message: "club not found") }),
+            availability: availability
+        )
+        await model.load()
+        #expect(availability.isAvailable)
     }
 
     @Test func anInviteeLearnsWhoInvitedThem() async {
@@ -209,6 +253,18 @@ struct ClubDetailModelTests {
         #expect(model.writeError == "they're already invited")
     }
 
+    @Test func aFailedInvitesErrorOutlastsTheNextSearch() async {
+        let model = await loaded(club()) { api in
+            var api = api
+            api.invite = { _, _ in throw APIError.http(status: 400, message: "they're already invited") }
+            api.invitable = { _, _ in [person(5, "Eve")] }
+            return api
+        }
+        await model.invite(7)
+        _ = await model.invitable("ev")
+        #expect(model.writeError == "they're already invited")
+    }
+
     @Test func editingSendsOnlyWhatChangedAndShowsTheAnswer() async throws {
         let log = CallLog()
         let model = await loaded(club()) { api in
@@ -247,8 +303,7 @@ struct ClubDetailModelTests {
             api.startBook = { await log.record("start \($0) \($1)") }
             return api
         }
-        let opensPicker = await model.finish(then: .start("u-b"))
-        #expect(!opensPicker)
+        #expect(await model.finish(then: .start("u-b")) == .finished(opensPicker: false, startError: nil))
         #expect(await log.calls == ["finish 1", "start 1 u-b"])
     }
 
@@ -258,8 +313,8 @@ struct ClubDetailModelTests {
             api.finishBook = { _ in }
             return api
         }
-        #expect(await model.finish(then: .pick))
-        #expect(!(await model.finish(then: .later)))
+        #expect(await model.finish(then: .pick) == .finished(opensPicker: true, startError: nil))
+        #expect(await model.finish(then: .later) == .finished(opensPicker: false, startError: nil))
     }
 
     @Test func aFailedFinishStartsNothing() async {
@@ -270,9 +325,56 @@ struct ClubDetailModelTests {
             api.startBook = { await log.record("start \($0) \($1)") }
             return api
         }
-        #expect(!(await model.finish(then: .start("u-b"))))
+        #expect(await model.finish(then: .start("u-b")) == .notFinished)
         #expect(await log.calls.isEmpty)
         #expect(model.writeError == "boom")
+    }
+
+    @Test func finishingWhenTheNextBookWontStartSaysSoOnceTheBookIsFinished() async {
+        let reads = CallCounter()
+        let model = await loaded(club()) { api in
+            var api = api
+            api.club = { _ in await reads.next() == 1 ? club() : club(clubSummary(book: nil)) }
+            api.finishBook = { _ in }
+            api.startBook = { _, _ in throw APIError.http(status: 400, message: "that book isn't here") }
+            return api
+        }
+        let outcome = await model.finish(then: .start("u-b"))
+        #expect(model.currentBook == nil)
+        #expect(outcome == .finished(opensPicker: false, startError: "that book isn't here"))
+        // Not in the Finish sheet, which would offer to finish the finished book again.
+        #expect(model.writeError == nil)
+    }
+
+    @Test func aWriteThatGoesThroughClearsTheLastOnesFailure() async {
+        let calls = CallCounter()
+        let model = await loaded(club()) { api in
+            var api = api
+            api.startBook = { _, _ in
+                if await calls.next() == 1 { throw APIError.http(status: 400, message: "that book isn't here") }
+            }
+            return api
+        }
+        await model.start("u-a")
+        #expect(model.writeError == "that book isn't here")
+        await model.start("u-b")
+        #expect(model.writeError == nil)
+    }
+
+    @Test func aSearchThatAnswersClearsTheLastOnesFailure() async {
+        let calls = CallCounter()
+        let model = await loaded(club()) { api in
+            var api = api
+            api.invitable = { _, _ in
+                if await calls.next() == 1 { throw FakeFailure() }
+                return [person(5, "Eve")]
+            }
+            return api
+        }
+        _ = await model.invitable("e")
+        #expect(model.writeError == "boom")
+        #expect(await model.invitable("ev").map(\.name) == ["Eve"])
+        #expect(model.writeError == nil)
     }
 
     @Test func suggestingAndRemovingCallTheirRoutes() async {

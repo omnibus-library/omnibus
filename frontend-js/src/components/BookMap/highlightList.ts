@@ -74,13 +74,29 @@ export function filterNotes<N extends MapNote>(
 
 const LAST = Number.POSITIVE_INFINITY;
 
-// Within one document: by CFI when both have one, by basis points when both have those.
+type Place =
+  | { by: "position"; bp: number }
+  | { by: "cfi"; steps: number[] }
+  | { by: "none" };
+
+const PLACE_RANK = { position: 0, cfi: 1, none: 2 } as const;
+
+// One kind of place per note, so mixing kinds can't make the order loop.
+function placeOf(n: MapNote): Place {
+  const steps = n.anchor ? cfiDocSteps(n.anchor) : null;
+  if (steps) return { by: "cfi", steps };
+  return n.positionBp === null
+    ? { by: "none" }
+    : { by: "position", bp: n.positionBp };
+}
+
+// Within one document: by CFI or by basis points between notes of a kind; placed by position, then by CFI, then neither.
 function withinDocument(a: MapNote, b: MapNote): number {
-  const [sa, sb] = [a.anchor, b.anchor].map((c) => (c ? cfiDocSteps(c) : null));
-  if (sa && sb) return compareDocSteps(sa, sb);
-  if (a.positionBp !== null && b.positionBp !== null)
-    return a.positionBp - b.positionBp;
-  return 0;
+  const [pa, pb] = [placeOf(a), placeOf(b)];
+  if (pa.by === "cfi" && pb.by === "cfi")
+    return compareDocSteps(pa.steps, pb.steps);
+  if (pa.by === "position" && pb.by === "position") return pa.bp - pb.bp;
+  return PLACE_RANK[pa.by] - PLACE_RANK[pb.by];
 }
 
 /** Book order: by spine document, then place within it, then when made; unplaced notes last. */

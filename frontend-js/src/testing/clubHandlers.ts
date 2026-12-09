@@ -512,7 +512,12 @@ export function clubHandlers(world: ClubWorld, writes: ClubWrite[] = []) {
       "/api/clubs/:id",
       guard(({ params }) => {
         const club = find(params.id);
-        if (!club) return text("club not found", 404);
+        // A private club is hidden from anyone with no part in it.
+        if (
+          !club ||
+          (club.visibility === "private" && v.roleOf(club) === "none")
+        )
+          return text("club not found", 404);
         return HttpResponse.json(v.full(club));
       }),
     ),

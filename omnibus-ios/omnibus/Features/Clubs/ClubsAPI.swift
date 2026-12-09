@@ -136,7 +136,7 @@ struct ClubsAPI: Sendable {
 enum ClubFailure: Equatable {
     /// The server can't be reached; the screen shows its offline state.
     case offline
-    /// An admin turned clubs off; the tab goes away.
+    /// An admin turned clubs off; Clubs go away.
     case disabled
     /// The club is gone, or private to someone else.
     case notFound
@@ -174,9 +174,10 @@ enum ClubFailure: Equatable {
 
 /// Whether this server has clubs on, as the last club answer said.
 ///
-/// Remembered across launches so the tab doesn't appear and then vanish on a
-/// server with clubs off. Only the admin switch's own answer turns it off, and
-/// any successful club read turns it back on; an offline launch keeps the last
+/// Remembered across launches so Clubs don't appear and then vanish on a
+/// server with clubs off. Only the admin switch's own answer, or a probe of a
+/// server from before clubs, turns it off, and any successful club read turns it
+/// back on; an offline launch keeps the last
 /// answer, which is what keeps the offline state reachable.
 @Observable @MainActor
 final class ClubsAvailability {
@@ -191,7 +192,7 @@ final class ClubsAvailability {
         isAvailable = defaults.object(forKey: Self.defaultsKey) as? Bool ?? true
     }
 
-    /// Record a failed club call: only `clubs_disabled` turns the tab off.
+    /// Record a failed club call: only `clubs_disabled` turns Clubs off.
     func noteFailure(_ failure: ClubFailure) {
         if failure == .disabled { set(false) }
     }
@@ -208,7 +209,9 @@ final class ClubsAvailability {
             _ = try await api.invitations()
             noteSuccess()
         } catch {
-            noteFailure(ClubFailure(error))
+            let failure = ClubFailure(error)
+            // A server from before clubs has no such route; elsewhere a 404 is one club gone.
+            if failure == .notFound { set(false) } else { noteFailure(failure) }
         }
     }
 

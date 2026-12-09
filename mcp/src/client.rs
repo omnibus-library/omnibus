@@ -78,6 +78,9 @@ pub const WRITE_ALLOWLIST: &[&str] = &[
     "POST /api/clubs/{id}/leave",
     "POST /api/club-invitations/{id}",
     "POST /api/clubs/{id}/suggestions",
+    // The member's own suggestion only: the server refuses anyone else's. The
+    // owner's reorder (`PUT .../suggestions/order`) stays off this list.
+    "DELETE /api/clubs/{id}/suggestions/{uuid}",
     // Content state: who sees the user's own highlights, and a new note of
     // theirs. Both reach other readers, so the tools refuse any audience but
     // private without an explicit `confirm: true`.

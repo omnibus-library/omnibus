@@ -106,8 +106,8 @@ function LatestNoteCard({
   const notes = useClubNotes(club, me);
   const book = club.current?.book ?? null;
   const chapters = useChapters(book);
-  const { actions, dialogs } = useNoteDialogs(book);
   const all = notes.status === "success" ? notes.notes : [];
+  const { actions, dialogs } = useNoteDialogs(book, all);
   const latest = latestNote(all);
   if (!book || !latest) return null;
   return (

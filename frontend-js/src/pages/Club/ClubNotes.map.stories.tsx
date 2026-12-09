@@ -3,6 +3,7 @@ import { delay, HttpResponse, http } from "msw";
 import { expect, userEvent as user, waitFor, within } from "storybook/test";
 import { DOT_LIMIT } from "../../components/BookMap/bookMap";
 import { MATCH_HIGHLIGHT } from "../../components/BookMap/marks";
+import { storyClient } from "../../testing/AppHarness";
 import { anOwnNote, aSharedNote, PEOPLE } from "../../testing/clubHandlers";
 import { failing } from "../../testing/handlers";
 import type { Club } from "./Club";
@@ -86,6 +87,64 @@ export const FewNotesDrawDotsAndOpenEveryChapter: Story = {
     await expect(panel.getByTestId("club-notes-summary")).toHaveTextContent(
       "2 chapters with notes",
     );
+  },
+};
+
+export const ANewChapterOfNotesComesInOpen: Story = {
+  beforeEach: withNotes,
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    await mapOf(panel);
+    await waitFor(() => expect(authors(panel)).toHaveLength(3));
+    await userEvent.click(
+      row(panel, "Chapter 1")?.querySelector("button") as HTMLElement,
+    );
+    // A clubmate's note unlocks in Chapter 4, which had none.
+    const { notes, locked } = THREE_NOTES();
+    seedNotes([...notes, ...notesIn(1, 6, 900)], locked - 1);
+    await storyClient().invalidateQueries({
+      queryKey: ["clubs", "club", 1, "notes"],
+    });
+    await waitFor(() => expect(row(panel, "Chapter 4")).toBeDefined());
+    await expect(
+      row(panel, "Chapter 4")?.querySelector("button"),
+    ).toHaveAttribute("aria-expanded", "true");
+    await expect(panel.queryByTestId("club-notes-fold")).toBeNull();
+    // What the reader had closed stays closed.
+    await expect(
+      row(panel, "Chapter 1")?.querySelector("button"),
+    ).toHaveAttribute("aria-expanded", "false");
+  },
+};
+
+/** Twenty-nine notes across Chapters 1 to 4, one short of folding. */
+const TWENTY_NINE = () => [
+  ...notesIn(8, 0, 1100),
+  ...notesIn(7, 2, 1200),
+  ...notesIn(7, 4, 1300),
+  ...notesIn(7, 6, 1400),
+];
+
+export const ANewChapterOpensWhenItTipsPastThirty: Story = {
+  beforeEach: () => seedNotes(TWENTY_NINE()),
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    await mapOf(panel);
+    await waitFor(() => expect(authors(panel)).toHaveLength(29));
+    await expect(panel.queryByTestId("club-notes-fold")).toBeNull();
+    // A clubmate's note unlocks in Chapter 5, making thirty.
+    seedNotes([...TWENTY_NINE(), ...notesIn(1, 8, 1500)]);
+    await storyClient().invalidateQueries({
+      queryKey: ["clubs", "club", 1, "notes"],
+    });
+    await waitFor(() =>
+      expect(column(panel, "Chapter 5, 1 note")).toBeVisible(),
+    );
+    await expect(panel.queryByTestId("club-notes-fold")).toBeNull();
+    await expect(authors(panel)).toHaveLength(30);
+    await expect(
+      row(panel, "Chapter 5")?.querySelector("button"),
+    ).toHaveAttribute("aria-expanded", "true");
   },
 };
 
@@ -334,6 +393,28 @@ export const AllSortedByNewestThenAColumnReturnsToBookOrder: Story = {
   },
 };
 
+export const AnEmptyColumnKeepsTheSort: Story = {
+  beforeEach: withNotes,
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    await mapOf(panel);
+    const view = within(panel.getByRole("group", { name: "View" }));
+    await userEvent.click(view.getByRole("button", { name: "All" }));
+    await userEvent.click(
+      panel.getByRole("button", { name: "Sort: Book order" }),
+    );
+    await userEvent.click(
+      canvas.getByRole("menuitemradio", { name: "Newest first" }),
+    );
+    await expect(authors(panel)).toEqual(["Theo", "Ines", "Maya"]);
+    await userEvent.click(column(panel, "Chapter 4, 0 notes"));
+    await expect(
+      panel.getByRole("button", { name: "Sort: Newest first" }),
+    ).toBeVisible();
+    await expect(authors(panel)).toEqual(["Theo", "Ines", "Maya"]);
+  },
+};
+
 export const AClubmatesNoteHasOnlyQuoteAndCopy: Story = {
   beforeEach: withNotes,
   play: async ({ canvas, userEvent }) => {
@@ -529,6 +610,55 @@ export const ATouchScreenOpensTheActionsInASheet: Story = {
   },
 };
 
+/** Opens your note's sheet on a touch screen and returns it. */
+const yourSheet = async (canvas: Canvas, panel: Canvas) => {
+  await user.click(
+    await panel.findByRole("button", { name: "More for your note" }),
+  );
+  return within(await canvas.findByRole("dialog", { name: "Your note" }));
+};
+
+export const TheSheetFollowsARecolour: Story = {
+  ...phone,
+  beforeEach() {
+    story.world.highlights = [anOwnNote()];
+    return touchScreen();
+  },
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    const sheet = await yourSheet(canvas, panel);
+    await userEvent.click(
+      sheet.getByRole("button", { name: "Recolour violet" }),
+    );
+    await waitFor(() =>
+      expect(
+        sheet.getByRole("button", { name: "Recolour violet" }),
+      ).toHaveAttribute("aria-pressed", "true"),
+    );
+    await expect(
+      sheet.getByRole("button", { name: "Recolour rose" }),
+    ).toHaveAttribute("aria-pressed", "false");
+  },
+};
+
+export const TheSheetClosesWhenYourNoteLeavesTheClub: Story = {
+  ...phone,
+  beforeEach() {
+    withNotes();
+    story.world.highlights = [anOwnNote()];
+    return touchScreen();
+  },
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    const sheet = await yourSheet(canvas, panel);
+    await userEvent.click(sheet.getByRole("radio", { name: "Only me" }));
+    await waitFor(() => expect(authors(panel)).toHaveLength(3));
+    await waitFor(() =>
+      expect(canvas.queryByRole("dialog", { name: "Your note" })).toBeNull(),
+    );
+  },
+};
+
 const lockedOnce = async (panel: Canvas) => {
   await expect(panel.getAllByText(/ahead of you/)).toHaveLength(1);
   const map = await mapOf(panel);
@@ -616,5 +746,19 @@ export const OneDocumentHasNoMap: Story = {
     await waitFor(() => expect(authors(panel)).toHaveLength(3));
     await expect(panel.queryByTestId("book-map")).toBeNull();
     await expect(panel.queryByRole("group", { name: "View" })).toBeNull();
+  },
+};
+
+export const OneDocumentOffersEveryColourBack: Story = {
+  beforeEach: OneDocumentHasNoMap.beforeEach,
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    await waitFor(() => expect(authors(panel)).toHaveLength(3));
+    await userEvent.click(panel.getByRole("button", { name: "Filter violet" }));
+    await expect(panel.getByText("No notes match.")).toBeVisible();
+    await userEvent.click(
+      panel.getByRole("button", { name: "Show every colour" }),
+    );
+    await expect(authors(panel)).toHaveLength(3);
   },
 };

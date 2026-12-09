@@ -92,6 +92,21 @@ pub async fn create_highlight_at(
     input: &CreateHighlight,
     client_created_at: Option<i64>,
 ) -> Result<Highlight, HighlightError> {
+    Ok(
+        create_or_replay_highlight_at(pool, user_id, input, client_created_at)
+            .await?
+            .0,
+    )
+}
+
+/// [`create_highlight_at`], also saying whether this call made the row:
+/// `false` when it replayed a `client_id` already stored.
+pub async fn create_or_replay_highlight_at(
+    pool: &SqlitePool,
+    user_id: i64,
+    input: &CreateHighlight,
+    client_created_at: Option<i64>,
+) -> Result<(Highlight, bool), HighlightError> {
     let book_uuid = resolve_canonical_book_uuid(pool, &input.book_uuid)
         .await?
         .ok_or(HighlightError::BookNotFound)?;
@@ -121,12 +136,12 @@ pub async fn create_highlight_at(
     .await?;
 
     match (id, client_id) {
-        (Some(id), _) => get_highlight_by_id(pool, user_id, id).await,
+        (Some(id), _) => Ok((get_highlight_by_id(pool, user_id, id).await?, true)),
         // The insert was a no-op: this client_id is already ours, or was deleted.
         (None, Some(client_id)) => match get_highlight_by_client_id(pool, user_id, client_id).await
         {
             Err(HighlightError::NotFound) => Err(HighlightError::Gone),
-            found => found,
+            found => Ok((found?, false)),
         },
         (None, None) => Err(HighlightError::NotFound),
     }
