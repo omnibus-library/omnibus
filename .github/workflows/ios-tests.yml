@@ -77,13 +77,11 @@ jobs:
 
       # Xcode's compilation cache is content-addressed, so unlike DerivedData it
       # survives checkout resetting every mtime; any older cache still helps.
-      # shortcut: the cache only grows, prune it if it nears the repo's 10GB.
+      # Only main saves one, so PR pushes don't crowd the repo's 10GB of caches.
       - name: Restore compilation cache
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
-          path: |
-            ${{ runner.temp }}/DerivedData/CompilationCache.noindex
-            ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+          path: ${{ runner.temp }}/DerivedData/CompilationCache.noindex
           key: ios-compilation-cache-xcode-27.2-${{ github.sha }}
           restore-keys: ios-compilation-cache-xcode-27.2-
 
@@ -95,8 +93,16 @@ jobs:
           set -euo pipefail
           scripts/ios-test.sh build -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             COMPILATION_CACHE_ENABLE_CACHING=YES 2>&1 | xcbeautify
-          du -sh "$RUNNER_TEMP/DerivedData/CompilationCache.noindex" \
-            ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex 2>&1 || true
+
+      # shortcut: each save keeps every older entry, so the cache only grows;
+      # bump the key's prefix to start fresh if it nears a few GB.
+      - name: Save compilation cache
+        if: ${{ github.event_name == 'push' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/DerivedData/CompilationCache.noindex
+          key: ios-compilation-cache-xcode-27.2-${{ github.sha }}
 
       - name: Run unit tests
         id: unit
