@@ -65,7 +65,7 @@ class HouseholdReviewsTest {
     ) = rule.setContent {
         OmnibusTheme(darkTheme = true) {
             Box(Modifier.fillMaxWidth()) {
-                HouseholdReviews(model.value, Color.Red, now, onReveal, onRetry, onSeeAll)
+                HouseholdReviews(model.value, Color.Red, now, onReveal, onRetry, onSeeAll = onSeeAll)
             }
         }
     }

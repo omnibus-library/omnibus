@@ -105,8 +105,8 @@ internal fun HouseholdReviews(
     nowMillis: Long,
     onReveal: (Long) -> Unit,
     onRetry: () -> Unit,
-    onSeeAll: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onSeeAll: (() -> Unit)? = null,
 ) {
     if (model == ReviewsTabModel.Hidden) return
     val palette = OmnibusTheme.palette
