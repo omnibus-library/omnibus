@@ -1,0 +1,151 @@
+# clients/android native Kotlin app — unit, screenshot and instrumentation
+# tests.
+#
+# The Gradle project isn't a Cargo crate, so rust.yml never touches it; this
+# workflow is its test gate. Every Gradle step runs from clients/android, where
+# the wrapper and settings.gradle.kts live.
+name: Android
+
+on:
+  # No workflow-level `paths:` filter — same reasoning as rust.yml: a required
+  # check keyed on a path-filtered workflow never resolves on a PR that doesn't
+  # touch the paths. Path gating lives in the `changes` job; the gate treats
+  # skipped as pass.
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: clients/android
+
+jobs:
+  changes:
+    name: detect changes
+    runs-on: ubuntu-latest
+    # dorny/paths-filter lists the PR's changed files via the GitHub API on
+    # pull_request events; under the workflow's restrictive `contents: read`
+    # it needs `pull-requests: read` too. Matches rust.yml.
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      android: ${{ steps.filter.outputs.android }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            android:
+              - "clients/android/**"
+              - ".github/workflows/android-tests.yml"
+
+  unit:
+    name: unit + screenshot tests
+    needs: changes
+    if: ${{ needs.changes.outputs.android == 'true' || github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Run unit tests
+        run: ./gradlew test --stacktrace
+
+      - name: Run screenshot tests
+        run: ./gradlew testDebugScreenshotTestDefaultTestSuite --stacktrace
+
+      - name: Upload unit test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-unit-test-reports
+          path: clients/android/app/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  instrumentation:
+    name: instrumentation tests
+    needs: changes
+    if: ${{ needs.changes.outputs.android == 'true' || github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Refresh cmdline-tools
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --install "cmdline-tools;latest"
+          if [ -d "$SDK/cmdline-tools/latest-2" ]; then
+            rm -rf "$SDK/cmdline-tools/latest"
+            mv "$SDK/cmdline-tools/latest-2" "$SDK/cmdline-tools/latest"
+          fi
+
+      # The runner's `script` ignores `defaults.run`, so it changes directory
+      # itself.
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: "37.0"
+          target: google_apis_ps16k
+          arch: x86_64
+          emulator-boot-timeout: 1200
+          disable-animations: true
+          working-directory: clients/android
+          script: ./gradlew connectedAndroidTest --stacktrace
+
+      - name: Upload instrumentation test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-instrumentation-test-reports
+          path: |
+            clients/android/app/build/reports/androidTests/
+            clients/android/app/build/outputs/androidTest-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  android-tests-required:
+    name: 🔒 Android Tests Required
+    needs: [changes, unit, instrumentation]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: seamus-sloan/gh-actions/ci-gate@ci-gate-v1
+        with:
+          needs: ${{ toJSON(needs) }}
