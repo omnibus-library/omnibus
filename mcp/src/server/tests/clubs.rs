@@ -1,13 +1,13 @@
 //! The club family against a recording stub: tool listing (and the owner and
 //! admin powers deliberately missing), the reads, each member write, the REST
-//! rules surfacing as model-readable errors, and the confirm gate on both
-//! sharing tools.
+//! rules surfacing as model-readable errors, the confirm gate on both sharing
+//! tools, and the audience book_highlights shows them.
 
 use std::sync::{Arc, Mutex};
 
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{get, post, put};
+use axum::routing::{delete, get, post, put};
 use axum::{Json as AxumJson, Router};
 use rmcp::handler::server::wrapper::Parameters;
 
@@ -20,9 +20,10 @@ use super::super::*;
 use super::{offline_server, ExpectErrData};
 use crate::config::Config;
 use crate::tools::clubs::{
-    AnswerInvitationParams, ClubRef, NotesBookRef, ShareHighlightsParams, SuggestBookParams,
-    WriteSharedNoteParams,
+    AnswerInvitationParams, ClubRef, NotesBookRef, RemoveSuggestionParams, ShareHighlightsParams,
+    SuggestBookParams, WriteSharedNoteParams,
 };
+use crate::tools::read::BookRef;
 
 /// Every club tool, by MCP tool name.
 const EXPECTED_CLUB_TOOLS: &[&str] = &[
@@ -34,6 +35,7 @@ const EXPECTED_CLUB_TOOLS: &[&str] = &[
     "leave_club",
     "answer_club_invitation",
     "suggest_club_book",
+    "remove_club_suggestion",
     "share_highlights",
     "write_shared_note",
 ];
@@ -42,6 +44,10 @@ const EXPECTED_CLUB_TOOLS: &[&str] = &[
 const PRIVATE_CLUB: i64 = 9;
 /// The club the stub's caller owns, so leaving it is refused.
 const OWNED_CLUB: i64 = 2;
+/// A book on up next that another member suggested, so withdrawing it is refused.
+const THEIR_SUGGESTION: &str = "their-book";
+/// The club the stub's highlight is shared with.
+const SHARED_WITH_CLUB: i64 = 4;
 
 #[derive(Default)]
 struct ClubStub {
@@ -141,6 +147,9 @@ async fn club_stub_service() -> (OmnibusMcp, Arc<ClubStub>) {
         if path == format!("/api/clubs/{PRIVATE_CLUB}/join") {
             return (StatusCode::NOT_FOUND, "club not found");
         }
+        if path.ends_with(&format!("/suggestions/{THEIR_SUGGESTION}")) {
+            return (StatusCode::FORBIDDEN, "you can't do that in this club");
+        }
         if path == format!("/api/clubs/{OWNED_CLUB}/leave") {
             return (
                 StatusCode::BAD_REQUEST,
@@ -165,6 +174,15 @@ async fn club_stub_service() -> (OmnibusMcp, Arc<ClubStub>) {
         (StatusCode::CREATED, AxumJson(highlight())).into_response()
     }
 
+    async fn club_highlights() -> AxumJson<Vec<Highlight>> {
+        AxumJson(vec![Highlight {
+            audience: NoteAudience::Club,
+            audience_club_id: Some(SHARED_WITH_CLUB),
+            by_assistant: false,
+            ..highlight()
+        }])
+    }
+
     let stub = Arc::new(ClubStub::default());
     let app = Router::new()
         .route("/api/auth/login", post(login))
@@ -177,6 +195,8 @@ async fn club_stub_service() -> (OmnibusMcp, Arc<ClubStub>) {
         .route("/api/clubs/{id}/join", post(record))
         .route("/api/clubs/{id}/leave", post(record))
         .route("/api/clubs/{id}/suggestions", post(record))
+        .route("/api/clubs/{id}/suggestions/{uuid}", delete(record))
+        .route("/api/highlights/book/{uuid}", get(club_highlights))
         .route("/api/books/{uuid}/shared-notes", get(locked_notes))
         .route("/api/books/{uuid}/notes/quoted", post(quoted))
         .route("/api/highlights/audience", put(record))
@@ -232,6 +252,7 @@ fn no_tool_exercises_an_owner_or_admin_power() {
     }
     assert!(!crate::client::WRITE_ALLOWLIST.iter().any(|e| {
         e.contains("/owner")
+            || e.contains("/suggestions/order")
             || e.contains("/members/")
             || e.contains("/invitations")
             || e.starts_with("POST /api/clubs/{id}/books")
@@ -341,6 +362,51 @@ async fn member_writes_surface_the_rules_the_server_refuses() {
         .await
         .expect_err_data();
     assert!(leave.message.contains("hand ownership"));
+}
+
+#[tokio::test]
+async fn remove_club_suggestion_deletes_the_users_own_suggestion() {
+    let (service, stub) = club_stub_service().await;
+    let ack = service
+        .remove_club_suggestion(Parameters(RemoveSuggestionParams {
+            club_id: 1,
+            book_uuid: "book-1".into(),
+        }))
+        .await
+        .unwrap();
+    assert!(ack.0.done);
+    let writes = stub.writes.lock().unwrap();
+    assert_eq!(writes[0].0, "/api/clubs/1/suggestions/book-1");
+}
+
+#[tokio::test]
+async fn remove_club_suggestion_surfaces_the_refusal_for_someone_elses_suggestion() {
+    let (service, _) = club_stub_service().await;
+    let err = service
+        .remove_club_suggestion(Parameters(RemoveSuggestionParams {
+            club_id: 1,
+            book_uuid: THEIR_SUGGESTION.into(),
+        }))
+        .await
+        .expect_err_data();
+    assert!(err.message.contains("403"), "{}", err.message);
+}
+
+#[tokio::test]
+async fn book_highlights_shows_which_club_a_highlight_is_shared_with() {
+    let (service, _) = club_stub_service().await;
+    let highlights = service
+        .book_highlights(Parameters(BookRef {
+            uuid: "book-1".into(),
+        }))
+        .await
+        .unwrap()
+        .0
+        .highlights;
+    let shared = serde_json::to_value(&highlights[0]).unwrap();
+    assert_eq!(shared["audience"], "club");
+    assert_eq!(shared["audience_club_id"], SHARED_WITH_CLUB);
+    assert_eq!(shared["by_assistant"], false);
 }
 
 #[tokio::test]

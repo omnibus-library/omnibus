@@ -5,10 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ClubPerson, HighlightColor};
-
-/// Max length of a note's text, in characters.
-pub const SHARED_NOTE_MAX_LEN: usize = 10_000;
+use crate::{ClubPerson, HighlightColor, UpdateHighlightNote};
 
 /// Max length of the quote an assistant-written note anchors on, in characters.
 pub const QUOTE_MAX_LEN: usize = 2_000;
@@ -169,7 +166,7 @@ pub struct QuotedNoteRequest {
     /// The passage, exactly as the book has it, up to 2,000 characters. Runs of
     /// whitespace match any run. It must occur exactly once in that spine document.
     pub quote: String,
-    /// The note, as Markdown, up to 10,000 characters.
+    /// The note, as Markdown, up to 4,096 characters.
     pub note: String,
     /// Amber when left out.
     #[serde(default)]
@@ -196,8 +193,10 @@ impl QuotedNoteRequest {
         if self.note.trim().is_empty() {
             return Err("note is required".into());
         }
-        if self.note.chars().count() > SHARED_NOTE_MAX_LEN {
-            return Err(format!("note exceeds {SHARED_NOTE_MAX_LEN} characters"));
+        // Capped as every highlight note is, so the note stays editable.
+        let max = UpdateHighlightNote::NOTE_MAX_LEN;
+        if self.note.chars().count() > max {
+            return Err(format!("note exceeds {max} characters"));
         }
         SetAudience {
             audience: self.audience,

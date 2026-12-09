@@ -198,8 +198,8 @@ struct RadioMark: View {
 struct FinishBookSheet: View {
     let model: ClubDetailModel
     let book: Book
-    /// Called once the finish has gone through, with whether to open the picker.
-    let onFinished: (Bool) -> Void
+    /// Called once the finish has gone through, with what came of it.
+    let onFinished: (FinishOutcome) -> Void
 
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
@@ -254,10 +254,10 @@ struct FinishBookSheet: View {
 
             Button("Finish") {
                 Task {
-                    let opensPicker = await model.finish(then: next)
-                    guard model.writeError == nil else { return }
+                    let outcome = await model.finish(then: next)
+                    guard outcome != .notFinished else { return }
                     dismiss()
-                    onFinished(opensPicker)
+                    onFinished(outcome)
                 }
             }
             .buttonStyle(FilledButtonStyle())

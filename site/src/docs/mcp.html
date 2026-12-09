@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Connect an AI assistant to Omnibus over MCP: what its 61 tools can do, how it stays behind your place in a book, the hosted endpoint and the omnibus-mcp program, and what it is allowed to change.">
+<meta name="description" content="Connect an AI assistant to Omnibus over MCP: what its 62 tools can do, how it stays behind your place in a book, the hosted endpoint and the omnibus-mcp program, and what it is allowed to change.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -129,6 +129,7 @@
   <li><strong>Fix metadata.</strong> Look a book up with the metadata providers, show you a before-and-after of the changes, apply them once you agree, and revert them later.</li>
   <li><strong>Merge duplicates,</strong> and undo a merge.</li>
   <li><strong>Track physical books.</strong> Look up ISBNs, check in a copy you own, edit copy notes, and manage your wishlist.</li>
+  <li><strong>Join book clubs.</strong> See your clubs and the notes you've unlocked; join, leave or answer an invitation, suggest a book or withdraw your suggestion, and share your highlights or a note you asked it to write, once you approve.</li>
 </ul>
 <p>It never changes your settings or your place in a book, and it can't touch the server's configuration or your API tokens. It changes your highlights only to set who can see them or to add a note it wrote, and sharing one with anyone else won't run until the assistant confirms you've agreed.</p>
 
@@ -193,7 +194,7 @@ cargo build --release -p omnibus-mcp</code></pre>
 <p>That file now holds your password, so keep it private. The program signs in when it starts and signs in again by itself if its session lapses after a week unused. It shows in your <strong>Sessions</strong> list under <strong>Settings › Sign-in &amp; security</strong>.</p>
 
 <h2 id="tools">The tools</h2>
-<p>61 tools in all. Your assistant sees their names and descriptions; you don't need to call them yourself.</p>
+<p>62 tools in all. Your assistant sees their names and descriptions; you don't need to call them yourself.</p>
 <div class="table-wrap"><table>
   <thead><tr><th>Group</th><th>What they do</th><th>Tools</th></tr></thead>
   <tbody>
@@ -205,7 +206,7 @@ cargo build --release -p omnibus-mcp</code></pre>
     <tr><td>Physical books</td><td>Look up ISBNs and titles, check in a copy, list copies, edit or remove a copy, add to and remove from your wishlist.</td><td>9</td></tr>
     <tr><td>Metadata repair</td><td>Read a book's current details, preview changes, apply them, revert to the file's own details, search the metadata providers, fetch a provider's full record.</td><td>6</td></tr>
     <tr><td>Merging</td><td>Merge one book into another, and undo a merge.</td><td>2</td></tr>
-    <tr><td>Book clubs</td><td>Your clubs and invitations, a club's members, books and progress, and the shared notes you've unlocked; join, leave, answer an invitation, suggest a book, share your highlights, and write a note on a quoted passage.</td><td>10</td></tr>
+    <tr><td>Book clubs</td><td>Your clubs and invitations, a club's members, books and progress, and the shared notes you've unlocked; join, leave, answer an invitation, suggest a book or withdraw your suggestion, share your highlights, and write a note on a quoted passage.</td><td>11</td></tr>
   </tbody>
 </table></div>
 

@@ -182,6 +182,7 @@ function Readers({ club }: { club: ClubData }) {
 /** Accept and Decline for an invitee, Join for anyone at an open club. */
 function PreviewActions({ club }: { club: ClubData }) {
   const client = useQueryClient();
+  const navigate = useNavigate();
   const invitations = useQuery({
     ...clubInvitationsQuery,
     enabled: club.role === "invitee",
@@ -192,7 +193,11 @@ function PreviewActions({ club }: { club: ClubData }) {
   const answer = useMutation({
     mutationFn: (accept: boolean | "join") =>
       accept === "join" ? joinClub(club.id) : answerInvitation(club.id, accept),
-    onSuccess: () => invalidateClubs(client),
+    onSuccess: (_, accept) => {
+      // Declined, a private club is hidden from you; leave before it reads as not found.
+      if (accept === false) navigate("/clubs");
+      return invalidateClubs(client);
+    },
   });
   const busy = (which: boolean | "join") =>
     answer.isPending && answer.variables === which;

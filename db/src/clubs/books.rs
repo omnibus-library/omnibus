@@ -1,8 +1,8 @@
 //! A club's books: starting and finishing the current book, the history, and
 //! the up-next list members suggest into and the owner orders. A club book
-//! must already have a library record — a file, a physical copy or a
-//! wishlist entry — and is stored by its canonical uuid, which a merge
-//! retargets.
+//! must have a library record — a file, a physical copy or a wishlist entry —
+//! or already be in that club's history or up next, and is stored by its
+//! canonical uuid, which a merge retargets.
 
 use std::collections::HashMap;
 
@@ -27,7 +27,7 @@ pub async fn start_book(
     book_uuid: &str,
 ) -> Result<(), ClubError> {
     resolve(pool, viewer, club_id).await?.require_manage()?;
-    let uuid = library_book_uuid(pool, book_uuid).await?;
+    let uuid = library_book_uuid(pool, club_id, book_uuid).await?;
     let mut tx = pool.begin().await?;
     let started =
         sqlx::query("INSERT INTO club_books (club_id, book_uuid, started_by) VALUES (?, ?, ?)")
@@ -82,7 +82,7 @@ pub async fn suggest_book(
     resolve(pool, viewer, club_id)
         .await?
         .require_member_or_admin()?;
-    let uuid = library_book_uuid(pool, book_uuid).await?;
+    let uuid = library_book_uuid(pool, club_id, book_uuid).await?;
     let current: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM club_books
                        WHERE club_id = ? AND book_uuid = ? AND finished_at IS NULL)",
@@ -305,16 +305,23 @@ async fn books_by_id(
         .collect())
 }
 
-/// The canonical uuid of a book the library holds a file, a physical copy or a
-/// wishlist entry for; `NotFound` otherwise.
-async fn library_book_uuid(pool: &SqlitePool, book_uuid: &str) -> Result<String, ClubError> {
+/// The canonical uuid of a book with a file, physical copy or wishlist entry, or
+/// already in club `club_id`'s history or up next; `NotFound` otherwise.
+async fn library_book_uuid(
+    pool: &SqlitePool,
+    club_id: i64,
+    book_uuid: &str,
+) -> Result<String, ClubError> {
     let uuid = canonical_uuid(pool, book_uuid).await?;
     let held: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM book_files f JOIN books b ON b.id = f.book_id WHERE b.uuid = ?1)
              OR EXISTS(SELECT 1 FROM physical_copies WHERE book_uuid = ?1)
-             OR EXISTS(SELECT 1 FROM wishlist_entries WHERE book_uuid = ?1)",
+             OR EXISTS(SELECT 1 FROM wishlist_entries WHERE book_uuid = ?1)
+             OR EXISTS(SELECT 1 FROM club_books WHERE club_id = ?2 AND book_uuid = ?1)
+             OR EXISTS(SELECT 1 FROM club_suggestions WHERE club_id = ?2 AND book_uuid = ?1)",
     )
     .bind(&uuid)
+    .bind(club_id)
     .fetch_one(pool)
     .await?;
     if held {

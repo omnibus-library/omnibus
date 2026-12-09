@@ -22,11 +22,15 @@ A club SHALL have at most one current book. Only the owner or a server admin SHA
 - **THEN** the request is forbidden
 
 ### Requirement: A club book needs a library record
-A club's current or suggested book SHALL be a book with a record in the library — a digital file, a physical copy, or a wishlist entry. A book with no record SHALL be refused. Binds: REST API.
+A club's current or suggested book SHALL be a book with a record in the library — a digital file, a physical copy, or a wishlist entry — or one already in that club's history or up next. A book with no record SHALL be refused. Binds: REST API.
 
 #### Scenario: Picking a wishlist-only book
 - **WHEN** the owner starts a book that exists only as a wishlist entry
 - **THEN** it becomes the current book, and clients show that the library has no file for it
+
+#### Scenario: Starting a suggested book whose wishlist entry is gone
+- **WHEN** the owner starts a book on up next that no longer has a file, copy or wishlist entry
+- **THEN** it becomes the current book
 
 #### Scenario: Picking an unknown book
 - **WHEN** a request names a book id the library does not hold

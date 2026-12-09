@@ -2,13 +2,13 @@
 //! full, and the readers a member could invite. Summaries share one SELECT so
 //! every list names the owner and counts members the same way.
 
+use omnibus_shared::text_fold::fold_for_match;
 use omnibus_shared::{
     Club, ClubMember, ClubPendingInvitation, ClubPerson, ClubRole, ClubSummary, ClubVisibility,
     CLUB_INVITE_QUERY_MAX_LEN,
 };
 use sqlx::{sqlite::SqliteRow, Row, SqlitePool};
 
-use crate::helpers::like_escape;
 use crate::Viewer;
 
 use super::access::{ensure_enabled, resolve, role_for};
@@ -18,7 +18,7 @@ use super::ClubError;
 
 /// Cap on the open clubs listed, and on the readers an invite search returns.
 const OPEN_CLUBS_LIMIT: i64 = 200;
-const INVITABLE_LIMIT: i64 = 20;
+const INVITABLE_LIMIT: usize = 20;
 
 /// The summary columns, read over [`SUMMARY_FROM`]; `?1` is the viewer.
 pub const SUMMARY_COLUMNS: &str = "c.id, c.name, c.description, c.visibility,
@@ -118,33 +118,41 @@ pub async fn invitable_users(
         .chars()
         .take(CLUB_INVITE_QUERY_MAX_LEN)
         .collect();
-    let pattern = format!("%{}%", like_escape(&needle.to_lowercase()));
+    let needle = fold_for_match(&needle);
+    // Matched in Rust: SQLite's LOWER and LIKE fold ASCII only, so "Élise" would miss.
     let rows = sqlx::query(
-        "SELECT u.id, COALESCE(u.display_name, u.username) AS name,
+        "SELECT u.id, u.username, u.display_name,
                 EXISTS(SELECT 1 FROM user_avatars a WHERE a.user_id = u.id) AS has_avatar
          FROM users u
          WHERE NOT EXISTS(SELECT 1 FROM club_members m WHERE m.club_id = ?1 AND m.user_id = u.id)
            AND NOT EXISTS(SELECT 1 FROM club_invitations i
-                          WHERE i.club_id = ?1 AND i.invitee_user_id = u.id)
-           AND (LOWER(u.username) LIKE ?2 ESCAPE '\\'
-                OR LOWER(COALESCE(u.display_name, '')) LIKE ?2 ESCAPE '\\')
-         ORDER BY name COLLATE NOCASE, u.id
-         LIMIT ?3",
+                          WHERE i.club_id = ?1 AND i.invitee_user_id = u.id)",
     )
     .bind(club_id)
-    .bind(pattern)
-    .bind(INVITABLE_LIMIT)
     .fetch_all(pool)
     .await?;
-    rows.iter()
-        .map(|r| {
-            Ok(ClubPerson {
+    let mut found = Vec::new();
+    for r in &rows {
+        let username: String = r.try_get("username")?;
+        let display_name: Option<String> = r.try_get("display_name")?;
+        let matches = fold_for_match(&username).contains(&needle)
+            || display_name
+                .as_deref()
+                .is_some_and(|d| fold_for_match(d).contains(&needle));
+        if matches {
+            let name = display_name.unwrap_or(username);
+            let person = ClubPerson {
                 user_id: r.try_get("id")?,
-                name: r.try_get("name")?,
                 has_avatar: r.try_get::<i64, _>("has_avatar")? != 0,
-            })
-        })
-        .collect()
+                name,
+            };
+            found.push((fold_for_match(&person.name), person));
+        }
+    }
+    // Sorted on the fold, not NOCASE, so "Élise" sits among the E's before the cap.
+    found.sort_by(|(a, pa), (b, pb)| a.cmp(b).then(pa.user_id.cmp(&pb.user_id)));
+    found.truncate(INVITABLE_LIMIT);
+    Ok(found.into_iter().map(|(_, p)| p).collect())
 }
 
 /// One club's summary as `viewer` sees it, with no access check.
