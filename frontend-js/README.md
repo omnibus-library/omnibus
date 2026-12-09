@@ -38,7 +38,7 @@ pages (`/authors/:id`, `/series/:id`, `/shelves/:id`), the three readers
 (`/read`, `/comic`, `/pdf`), the audiobook player (`/listen/:uuid`, `?file_id`
 picks one of a book's files), personal settings (`/settings`), Administration
 (`/admin`, `/admin/cleanup/:kind`), stats (`/stats`), the chart builder
-(`/stats/chart`), the household's wishlists (`/wishlists`), every reader's book
+(`/stats/chart`), book clubs (`/clubs`, `/clubs/:id`), the household's wishlists (`/wishlists`), every reader's book
 requests (`/requests`) and Not Found are the screens, and the top bar carries
 the user menu, the ⌘K search palette and the Add menu: Upload book files (the
 Add books sheet, not a route), Add a copy you own (`/check-in`) and Add to your
@@ -102,7 +102,7 @@ Cleanup under Library; General, People, Sharing, Integrations, Notifications,
 Health and Logs under Server. General holds the public server URL, the address
 every link that leaves the app is built on; a section that depends on it shows
 the address in use or a warning that none is set, with the way back to General
-(`PublicUrlNote`). Sharing holds public reviews: the switch that lets readers
+(`PublicUrlNote`). Sharing holds the book clubs switch (on by default; off hides clubs everywhere and deletes nothing) and public reviews: the switch that lets readers
 share a review by link, off by default, and every shared review with a Stop
 sharing on its row. Notifications holds the ntfy connections: each row has its switch (which sends only on or
 off, and shows the connection as the server answers it), its last delivery with
@@ -136,6 +136,20 @@ connected. Add to wishlist searches the library and the providers by title, auth
 ISBN and always adds to your own list; a provider's record that matches a library book is
 added to that book rather than minted as a second one. The page's stories run against the
 stateful fake in `src/testing/wishlistHandlers.ts`.
+Clubs (`/clubs`) lists your invitations (Accept or Decline, with the line saying joining
+shares your progress on the club's book), your clubs (a card tinted by the current book, a
+strip with a dot per reader with a known place, and where you stand) and the open clubs you
+could join in one click, with New club. The top bar's Clubs link follows Stats and is drawn
+until the server answers `403 clubs_disabled`; with clubs off both pages are Not Found, and
+a failed connection shows the offline state, since clubs are never cached. A club
+(`/clubs/:id`) reuses the book page's stage and tabs (`PageTabs` in `BookTabs.tsx`), tinted
+by the current book's accent: Overview (About, Up next, members as lanes cut by the book's
+chapters, pending invitations with Cancel, Invite a reader), Notes (its body waits for the
+shared-notes routes) and Books (up next, which the owner orders by drag or the arrow keys,
+and past books by year with All). The ⋯ menu holds the owner's powers (Finish, Edit, Hand
+over, Delete) or a member's Leave; an invitee or a passer-by at an open club sees a preview
+with Accept and Decline or Join. The stories run against the stateful fake in
+`src/testing/clubHandlers.ts`.
 Requests (`/requests`) lists every reader's requests one item per book, grouped by where the
 book stands (Needs you, On its way, Looking, Stuck, Ready, Cancelled), beside a pane with the
 selected book's request. Each group header folds, and the fold is remembered on the device;
@@ -274,7 +288,7 @@ shell provides it.
   `shelves`, `highlightAnchors`, `journalMarkdown`, `rating`,
   `reviews` (a patch applied to your review and the household's list, what a save sends, the composer's seed, spoiler veiling and the household average) and delete copy, the palette's `selection`, the results page's `results`, Register's
   `refusal`, the library's `filters`, `saveAsShelf`, `libraryView`, `seriesStacks`,
-  `seriesInProgress`, `shelfLens`, `sorting`, `bulkMetadata` and `inlineEdit`, the editor's `metadata` (form
+  `seriesInProgress`, `shelfLens`, the clubs' `clubsView` and `clubView`, `sorting`, `bulkMetadata` and `inlineEdit`, the editor's `metadata` (form
   schema, the rules a field is refused by and the override diff), `dirty`,
   `editionFields` and `fetch`, the View Transition helper `viewTransition`, `uploads`,
   check-in's `checkInFlow` and `scan`, `findCopy`, the wishlists' `wishlistView` (scope, headings,

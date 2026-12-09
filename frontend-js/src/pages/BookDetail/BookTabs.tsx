@@ -19,22 +19,36 @@ export const TABS = [
 
 export type TabId = (typeof TABS)[number]["id"];
 
+/** One tab of a page's strip; `short` is the visible text under 720 px. */
+export type PageTab<Id extends string> = {
+  id: Id;
+  label: string;
+  short?: string;
+};
+
 export const indexOf = (id: TabId) => TABS.findIndex((tab) => tab.id === id);
 
-/** The open tab and how to change it. The swap is a page turn, and `--dir` tells the turn which way to go. */
-export function useBookTabs() {
-  const [tab, setTab] = useState<TabId>("overview");
+/** The book page's tabs, opening on Overview. */
+export const useBookTabs = () => usePageTabs<TabId>(TABS, "overview");
+
+/** The open tab of `tabs` and how to change it. The swap is a page turn, and `--dir` tells the turn which way to go. */
+export function usePageTabs<Id extends string>(
+  tabs: readonly PageTab<Id>[],
+  first: Id,
+) {
+  const [tab, setTab] = useState<Id>(first);
   // Only without View Transitions: the page that just opened plays its own entrance.
-  const [entering, setEntering] = useState<TabId | null>(null);
+  const [entering, setEntering] = useState<Id | null>(null);
   // The tab last asked for, which leads `tab` through a page turn: two asks inside one turn compare with each other.
-  const target = useRef<TabId>("overview");
+  const target = useRef<Id>(first);
   /** Resolves once the new panel is in the DOM, so a caller can focus within it; `settled` waits for the turn to be drawn too, so a scroll doesn't run under it. */
   const selectTab = useCallback(
-    (next: TabId, settled = false): Promise<void> => {
+    (next: Id, settled = false): Promise<void> => {
       if (next === target.current) return Promise.resolve();
+      const at = (id: Id) => tabs.findIndex((t) => t.id === id);
       document.documentElement.style.setProperty(
         "--dir",
-        indexOf(next) > indexOf(target.current) ? "1" : "-1",
+        at(next) > at(target.current) ? "1" : "-1",
       );
       target.current = next;
       const css = turnMode() === "css";
@@ -44,28 +58,48 @@ export function useBookTabs() {
       });
       return settled ? turn.finished : turn.updated;
     },
-    [],
+    [tabs],
   );
   /** Whether `id` is still the tab last asked for, so a caller that waited on a turn can tell the reader moved on. */
-  const stillOn = useCallback((id: TabId) => target.current === id, []);
+  const stillOn = useCallback((id: Id) => target.current === id, []);
   return { tab, entering, selectTab, stillOn };
 }
 
 /** The id of a tab, for a caller that moves focus onto it. */
-export const tabId = (id: TabId) => `bp-tab-${id}`;
+export const tabId = (id: string, prefix = "bp") => `${prefix}-tab-${id}`;
 /** The id of a tab's panel, for a caller that reaches into one once it is shown. */
-export const panelId = (id: TabId) => `bp-panel-${id}`;
+export const panelId = (id: string, prefix = "bp") => `${prefix}-panel-${id}`;
 
-type BookTabsProps = {
-  tab: TabId;
-  entering: TabId | null;
-  onSelect: (tab: TabId) => void;
-  /** All four stay mounted: a hidden one keeps its drafts and its queue. */
-  panels: Record<TabId, ReactNode>;
+type PageTabsProps<Id extends string> = {
+  tabs: readonly PageTab<Id>[];
+  /** The tab list's accessible name. */
+  label: string;
+  /** Starts every tab and panel id, so two strips never share one. */
+  prefix: string;
+  tab: Id;
+  entering: Id | null;
+  onSelect: (tab: Id) => void;
+  /** Every panel stays mounted: a hidden one keeps its drafts and its queue. */
+  panels: Record<Id, ReactNode>;
 };
 
+type BookTabsProps = Omit<PageTabsProps<TabId>, "tabs" | "label" | "prefix">;
+
+/** The book page's four tabs. */
+export const BookTabs = (props: BookTabsProps) => (
+  <PageTabs tabs={TABS} label="Book sections" prefix="bp" {...props} />
+);
+
 /** The tab strip with its ribbon bookmark, over the panels it switches between. */
-export function BookTabs({ tab, entering, onSelect, panels }: BookTabsProps) {
+export function PageTabs<Id extends string>({
+  tabs,
+  label,
+  prefix,
+  tab,
+  entering,
+  onSelect,
+  panels,
+}: PageTabsProps<Id>) {
   const list = useRef<HTMLDivElement>(null);
   const ribbon = useRef<HTMLSpanElement>(null);
   const placed = useRef(false);
@@ -108,24 +142,27 @@ export function BookTabs({ tab, entering, onSelect, panels }: BookTabsProps) {
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // From the focused tab, which moves at once, not the open one, which lags the page turn.
-    const at = TABS.findIndex(
+    const at = tabs.findIndex(
       (item) =>
-        event.target instanceof Element && event.target.id === tabId(item.id),
+        event.target instanceof Element &&
+        event.target.id === tabId(item.id, prefix),
     );
     if (at < 0) return;
     const targets: Record<string, number> = {
       ArrowRight: at + 1,
       ArrowLeft: at - 1,
       Home: 0,
-      End: TABS.length - 1,
+      End: tabs.length - 1,
     };
     const to = targets[event.key];
     if (to === undefined) return;
     event.preventDefault();
-    const next = TABS[(to + TABS.length) % TABS.length];
+    const next = tabs[(to + tabs.length) % tabs.length];
     if (!next) return;
     onSelect(next.id);
-    list.current?.querySelector<HTMLElement>(`#${tabId(next.id)}`)?.focus();
+    list.current
+      ?.querySelector<HTMLElement>(`#${tabId(next.id, prefix)}`)
+      ?.focus();
   };
 
   return (
@@ -135,24 +172,24 @@ export function BookTabs({ tab, entering, onSelect, panels }: BookTabsProps) {
           ref={list}
           className="bp-tablist"
           role="tablist"
-          aria-label="Book sections"
+          aria-label={label}
           onKeyDown={onKeyDown}
         >
-          {TABS.map((item) => (
+          {tabs.map((item) => (
             <button
               key={item.id}
               type="button"
               role="tab"
-              id={tabId(item.id)}
+              id={tabId(item.id, prefix)}
               className="bp-tab"
-              aria-controls={panelId(item.id)}
+              aria-controls={panelId(item.id, prefix)}
               // Under 720 px the visible text is the short one; the name stays whole.
               aria-label={item.label}
               aria-selected={tab === item.id}
               tabIndex={tab === item.id ? 0 : -1}
               onClick={() => onSelect(item.id)}
             >
-              {"short" in item ? (
+              {item.short ? (
                 <>
                   {item.short}
                   <span className="bp-tab-long">
@@ -192,17 +229,17 @@ export function BookTabs({ tab, entering, onSelect, panels }: BookTabsProps) {
       </div>
       <div className="bp-page">
         <div className="bp-panels">
-          {TABS.map((item) => (
+          {tabs.map((item) => (
             <section
               key={item.id}
-              id={panelId(item.id)}
+              id={panelId(item.id, prefix)}
               className={
                 entering === item.id
                   ? "bp-tabpanel bp-page-enter"
                   : "bp-tabpanel"
               }
               role="tabpanel"
-              aria-labelledby={tabId(item.id)}
+              aria-labelledby={tabId(item.id, prefix)}
               hidden={tab !== item.id}
             >
               {panels[item.id]}

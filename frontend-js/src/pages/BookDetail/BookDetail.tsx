@@ -49,7 +49,7 @@ function useOffscreen(target: RefObject<HTMLElement | null>) {
 }
 
 /** The cover, blurred and tinted behind the hero; a book with none gets its accent instead. */
-function Backdrop({ book }: { book: Detail }) {
+export function Backdrop({ book }: { book: Detail }) {
   return (
     <div className="bp-backdrop" aria-hidden="true">
       <div className="bp-cam">

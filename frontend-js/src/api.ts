@@ -10,6 +10,7 @@ export * from "./api/audio";
 export * from "./api/auth";
 export * from "./api/books";
 export * from "./api/cleanup";
+export * from "./api/clubs";
 export * from "./api/core";
 export * from "./api/discovery";
 export * from "./api/goals";

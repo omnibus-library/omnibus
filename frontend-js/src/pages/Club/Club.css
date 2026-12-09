@@ -1,0 +1,447 @@
+/* The club page: the book page's stage and tabs (BookPage.css), with the club's own body. */
+/* ---------- Avatars ---------- */
+.club-av {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--bg-2);
+  border: 2px solid var(--bg-0);
+  color: var(--ink-1);
+  font: 500 11px / 1 var(--mono);
+  letter-spacing: 0.04em;
+}
+.club-av-sm {
+  width: 24px;
+  height: 24px;
+  font-size: 9px;
+}
+.club-av-photo {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+/* ---------- The dialogs' search box ---------- */
+.club-searchbox {
+  position: relative;
+}
+.club-searchbox svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  translate: 0 -50%;
+  color: var(--ink-3);
+}
+.club-searchbox .club-input {
+  padding-left: 36px;
+}
+.club-stage .bp-stage-body {
+  position: relative;
+}
+.club-stage .bp-hero {
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 64px;
+  align-items: center;
+}
+.club-stage .bp-book {
+  width: 240px;
+}
+.club-cover-link {
+  display: block;
+  border-radius: 4px;
+}
+.club-cover-link:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: 6px;
+}
+.club-more {
+  position: absolute;
+  top: 40px;
+  right: var(--bp-gutter);
+}
+.club-more .bp-button-icon {
+  width: 44px;
+  min-height: 44px;
+}
+.club-readers {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  color: var(--ink-1);
+  font-size: 15px;
+}
+.club-faces {
+  display: flex;
+}
+.club-faces .club-av + .club-av {
+  margin-left: -6px;
+}
+.club-place .bp-chapter-bar {
+  margin-top: 40px;
+}
+.atrium .club-inviter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 22px 0 0;
+  color: var(--ink-1);
+}
+
+/* Between books: the first covers on up next fanned out where the book would stand. */
+.club-fan,
+.club-stage-plate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 240px;
+  min-height: 300px;
+}
+.club-stage-plate .club-thumb {
+  width: 200px;
+}
+.club-fan-book {
+  grid-area: 1 / 1;
+  width: 150px;
+  rotate: -9deg;
+  translate: -56px 10px;
+  filter: brightness(0.82);
+}
+.club-fan-book:last-child {
+  rotate: 9deg;
+  translate: 56px 10px;
+}
+.club-fan-book.is-front {
+  z-index: 1;
+  width: 180px;
+  rotate: 0deg;
+  translate: 0 0;
+  filter: none;
+}
+
+/* ---------- The body: two columns ---------- */
+.club-columns {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+}
+.club-books {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.club-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.club-card {
+  padding: 24px;
+}
+.club-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.atrium .club-card-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 27px;
+  --lh: 1.1;
+  line-height: var(--lh);
+}
+.atrium .club-members-title {
+  font-size: 34px;
+}
+.club-card-head .btn svg {
+  margin-right: 6px;
+}
+.atrium .club-about {
+  margin: 8px 0 16px;
+  color: var(--ink-1);
+}
+.club-facts {
+  margin: 0;
+}
+.club-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line-2);
+}
+.club-facts dt {
+  color: var(--ink-1);
+}
+.club-facts dd {
+  margin: 0;
+  color: var(--ink-0);
+  font-weight: 500;
+}
+.club-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-1);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.club-all:hover {
+  color: var(--ink-0);
+}
+.club-all:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.club-back {
+  margin-bottom: 8px;
+}
+.club-book-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.club-search-title a {
+  color: inherit;
+  text-decoration: none;
+}
+.club-search-title a:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Members as lanes ---------- */
+.club-lanes,
+.club-people,
+.club-nexts,
+.club-past-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.club-lane,
+.club-person {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 16px 0;
+  border-top: 1px solid var(--line-2);
+}
+.club-person {
+  align-items: center;
+  padding: 12px 0;
+}
+.club-lane:last-child,
+.club-person:last-child {
+  border-bottom: 1px solid var(--line-2);
+}
+.club-lane-body {
+  flex: 1;
+  min-width: 0;
+}
+.club-lane-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+.club-lane-name {
+  flex: 1;
+  font-weight: 600;
+}
+.club-lane-role {
+  margin-left: 10px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+.club-lane-status {
+  color: var(--ink-0);
+  font-variant-numeric: tabular-nums;
+}
+.club-lane-bar {
+  height: 4px;
+  margin-top: 8px;
+}
+.atrium .club-lane-detail {
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.club-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.club-icon-btn:hover {
+  background: var(--bg-2);
+  color: var(--ink-0);
+}
+.club-icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.atrium .club-subhead {
+  margin: 36px 0 10px;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 23px;
+}
+.atrium .club-consent {
+  margin: 0 0 18px;
+  color: var(--ink-1);
+}
+
+/* ---------- Up next ---------- */
+.club-next {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-2);
+}
+.club-next[draggable="true"] {
+  cursor: grab;
+}
+.club-next[data-dragging] {
+  opacity: 0.4;
+}
+.club-next[data-over] {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.club-next .club-thumb {
+  width: 34px;
+}
+.club-handle {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-3);
+  font-size: 18px;
+  cursor: grab;
+}
+.club-handle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.club-next-n {
+  width: 20px;
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: right;
+}
+.club-next-by {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* ---------- Past books ---------- */
+.atrium .club-year .club-subhead {
+  margin-top: 4px;
+  font-size: 18px;
+}
+.club-past-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 120px));
+  gap: 22px 18px;
+  margin-bottom: 28px;
+}
+.club-past-book {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+.club-past-book .club-thumb {
+  width: 100%;
+  margin-bottom: 6px;
+}
+.club-past-book:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* ---------- Dialog bits ---------- */
+.club-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.club-radios legend {
+  margin-bottom: 8px;
+}
+.club-radio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-2);
+  cursor: pointer;
+}
+.club-radio-note {
+  display: block;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.club-radio input {
+  accent-color: var(--accent);
+}
+
+@media (max-width: 900px) {
+  .club-columns,
+  .club-books {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+}
+@media (max-width: 720px) {
+  .club-stage .bp-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    justify-items: center;
+  }
+  .club-stage .bp-info {
+    width: 100%;
+  }
+  .club-stage .bp-book {
+    width: 180px;
+  }
+  .club-more {
+    top: 16px;
+    right: 16px;
+  }
+  .club-next-by {
+    display: none;
+  }
+}
