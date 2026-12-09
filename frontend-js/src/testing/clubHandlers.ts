@@ -6,8 +6,10 @@ import type {
   ClubReadingState,
   ClubSummary,
   EbookMetadata,
+  Highlight,
+  SharedNote,
 } from "../api/generated/schemas";
-import { aWireBook } from "./wire";
+import { aWireBook, aWireHighlight } from "./wire";
 
 // A stateful MSW fake of the club routes, in the shape the server sends them. A
 // story builds a `ClubWorld`, and every write a story makes changes it, so the next
@@ -42,6 +44,8 @@ export type FakeClub = {
   past: { uuid: string; startedAt: number; finishedAt: number }[];
   upNext: { uuid: string; by: number }[];
   progress: Record<number, FakeProgress>;
+  /** What `GET /api/clubs/{id}/notes` answers: other members' unlocked notes, and the count still ahead. */
+  notes?: { notes: SharedNote[]; locked: number };
 };
 
 export type ClubWorld = {
@@ -55,6 +59,8 @@ export type ClubWorld = {
   disabled: boolean;
   /** Every club route fails as a dropped connection would. */
   offline: boolean;
+  /** Your own highlights, as `GET /api/highlights/book/{uuid}` lists them. */
+  highlights: Highlight[];
 };
 
 export type ClubWrite = { method: string; path: string; body?: unknown };
@@ -206,8 +212,50 @@ export function clubWorld(overrides: Partial<ClubWorld> = {}): ClubWorld {
     clubs: [sundayReaders(), hardScience(), siloWatch()],
     disabled: false,
     offline: false,
+    highlights: [],
     ...overrides,
   };
+}
+
+/** Another member's note as the club notes route sends it: Maya's, unlocked, in Piranesi's first chapter. */
+export function aSharedNote(overrides: Partial<SharedNote> = {}): SharedNote {
+  return {
+    id: 501,
+    book_uuid: CLUB_BOOKS.piranesi.uuid,
+    author: { user_id: PEOPLE.maya, name: "Maya", has_avatar: false },
+    by_assistant: false,
+    audience: "club",
+    club: { id: 1, name: "Sunday Readers" },
+    color: "amber",
+    text: "The Beauty of the House is immeasurable; its Kindness infinite.",
+    note: "This is the whole book in one sentence and we’re on page five.",
+    note_html:
+      "<p>This is the whole book in one sentence and we’re on page five.</p>",
+    spine_index: 0,
+    chapter_title: "Chapter 1",
+    book_position_bp: 400,
+    created_at: day(11, 14),
+    ...overrides,
+  };
+}
+
+/** One of your own highlights in Piranesi, shared with Sunday Readers unless `overrides` says otherwise. */
+export function anOwnNote(overrides: Partial<Highlight> = {}): Highlight {
+  return aWireHighlight({
+    id: 801,
+    book_uuid: CLUB_BOOKS.piranesi.uuid,
+    color: "rose",
+    text: "Perhaps even people you like and admire see the World in ways you would rather they didn’t.",
+    note: null,
+    epub_cfi_range: "epubcfi(/6/14!/4/2,/1:0,/1:40)",
+    created_at: day(11, 24),
+    audience: "club",
+    audience_club_id: 1,
+    by_assistant: false,
+    spine_index: 6,
+    chapter_title: "Chapter 4",
+    ...overrides,
+  });
 }
 
 function wireBook(fake: FakeBook, id: number): EbookMetadata {
@@ -532,6 +580,42 @@ export function clubHandlers(world: ClubWorld, writes: ClubWrite[] = []) {
       club.upNext = club.upNext.filter((u) => u.uuid !== p.uuid);
       return undefined;
     }),
+    http.get(
+      "/api/clubs/:id/notes",
+      guard(({ params }) => {
+        const club = find(params.id);
+        if (!club) return text("club not found", 404);
+        if (!inClub(club)) return text("members only", 403);
+        const { notes, locked } = club.notes ?? { notes: [], locked: 0 };
+        return HttpResponse.json({ notes, locked_count: locked });
+      }),
+    ),
+    http.get("/api/highlights/book/:uuid", ({ params }) =>
+      HttpResponse.json(
+        world.highlights.filter((h) => h.book_uuid === params.uuid),
+      ),
+    ),
+    http.put("/api/highlights/:id/audience", async ({ params, request }) => {
+      const body = (await request.json()) as {
+        audience: "private" | "club" | "everyone";
+        club_id?: number;
+      };
+      writes.push({
+        method: "PUT",
+        path: `/api/highlights/${params.id}/audience`,
+        body,
+      });
+      world.highlights = world.highlights.map((h) =>
+        h.id === Number(params.id)
+          ? {
+              ...h,
+              audience: body.audience,
+              audience_club_id: body.club_id ?? null,
+            }
+          : h,
+      );
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.get("/api/search", ({ request }) => {
       const q = new URL(request.url).searchParams.get("q")?.toLowerCase() ?? "";
       const books = Object.values(world.books)
@@ -566,6 +650,7 @@ export const hangingClubs = () =>
     "/api/clubs/browse",
     "/api/club-invitations",
     "/api/clubs/:id",
+    "/api/clubs/:id/notes",
   ].map((path) =>
     http.get(path, async () => {
       await delay("infinite");

@@ -28,8 +28,13 @@ export type PageTab<Id extends string> = {
 
 export const indexOf = (id: TabId) => TABS.findIndex((tab) => tab.id === id);
 
-/** The book page's tabs, opening on Overview. */
-export const useBookTabs = () => usePageTabs<TabId>(TABS, "overview");
+/** Whether `id` names one of the book page's tabs. */
+export const isTabId = (id: unknown): id is TabId =>
+  TABS.some((tab) => tab.id === id);
+
+/** The book page's tabs, opening on `first`: Overview unless a link asked for another. */
+export const useBookTabs = (first: TabId = "overview") =>
+  usePageTabs<TabId>(TABS, first);
 
 /** The open tab of `tabs` and how to change it. The swap is a page turn, and `--dir` tells the turn which way to go. */
 export function usePageTabs<Id extends string>(

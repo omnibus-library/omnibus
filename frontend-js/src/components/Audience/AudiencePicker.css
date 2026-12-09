@@ -1,0 +1,116 @@
+/* Who can see it: radio rows in the reader's selection popover and the club page's note menu,
+   pills under the highlights list's Share with. The checks take the accent, not the browser's blue. */
+
+.aud-list {
+  margin: 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  min-width: 0;
+}
+.aud-legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 0 2px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.aud-legend + * {
+  clear: both;
+}
+.aud-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  color: var(--ink-0);
+  font-size: 14px;
+}
+.aud-row.on {
+  background: var(--bg-2);
+}
+@media (hover: hover) {
+  .aud-row:hover {
+    background: var(--bg-2);
+  }
+}
+.aud-row input {
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.aud-row input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.aud-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.aud-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aud-hint {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.aud-icon {
+  display: inline-flex;
+  color: var(--ink-3);
+}
+
+.aud-chips {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.aud-chips-legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.aud-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.aud-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 5px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--bg-2);
+  color: var(--ink-1);
+  font-size: 13px;
+  cursor: pointer;
+}
+.aud-chip.on {
+  border-color: var(--accent);
+  color: var(--ink-0);
+}
+.aud-chip input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.aud-chip:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

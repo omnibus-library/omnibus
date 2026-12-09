@@ -25,16 +25,10 @@ import { CONSENT } from "../Clubs/Clubs";
 import { openToLabel } from "../Clubs/clubsView";
 import type { ClubDialogKind } from "./ClubDialogs";
 import { useCancelInvitation } from "./ClubDialogs";
+import { NoteCard, useClubNotes } from "./ClubNotes";
 import { canCancel, dayLabel, type Lane, lanes, monthYear } from "./clubView";
-
-/** The current book's chapter table, which cuts each bar; null until it loads, and for a book with no file to read. */
-export function useChapters(book: BookDetail | null) {
-  const alignment = useQuery({
-    ...alignmentQuery(book?.uuid ?? ("" as BookUuid)),
-    enabled: book !== null && hasFile(book),
-  });
-  return alignment.data?.chapters ?? null;
-}
+import { latestNote } from "./notesView";
+import { useChapters } from "./useChapters";
 
 /** About: the description, then when the club started, how many books it has read and who can find it. */
 export function About({ club }: { club: Club }) {
@@ -102,6 +96,38 @@ function UpNextCard({
           </span>
         )}
       </div>
+    </section>
+  );
+}
+
+/** The newest note you can read, and the way to them all on Notes; nothing until there is one. */
+function LatestNoteCard({
+  club,
+  me,
+  onShowNotes,
+}: {
+  club: Club;
+  me: UserId;
+  onShowNotes: () => void;
+}) {
+  const notes = useClubNotes(club, me);
+  const book = club.current?.book ?? null;
+  const chapters = useChapters(book);
+  const all = notes.status === "success" ? notes.notes : [];
+  const latest = latestNote(all);
+  if (!book || !latest) return null;
+  return (
+    <section className="card club-card" aria-labelledby="club-latest-note">
+      <div className="club-card-head">
+        <h2 id="club-latest-note" className="club-card-title">
+          Latest note
+        </h2>
+        <button type="button" className="club-all" onClick={onShowNotes}>
+          All {all.length}
+          <ChevronRightGlyph size={14} />
+        </button>
+      </div>
+      <NoteCard note={latest} chapters={chapters} uuid={book.uuid} />
     </section>
   );
 }
@@ -295,23 +321,25 @@ function Members({
   );
 }
 
-/** Overview: About and Up next beside the members' lanes. */
+/** Overview: About, the latest note and Up next beside the members' lanes. */
 export function Overview({
   club,
   me,
   onDialog,
   onShowBooks,
+  onShowNotes,
 }: {
   club: Club;
   me: UserId;
   onDialog: (dialog: ClubDialogKind) => void;
   onShowBooks: () => void;
+  onShowNotes: () => void;
 }) {
   return (
     <div className="club-columns">
       <div className="club-aside">
         <About club={club} />
-        {/* TODO(shared-notes): the Latest note card goes here once the club notes route lands. */}
+        <LatestNoteCard club={club} me={me} onShowNotes={onShowNotes} />
         <UpNextCard club={club} onShowBooks={onShowBooks} />
       </div>
       <Members club={club} me={me} onDialog={onDialog} />

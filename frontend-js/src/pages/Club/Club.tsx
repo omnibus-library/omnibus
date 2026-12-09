@@ -29,8 +29,10 @@ import { ClubsFailure, ClubThumb } from "../Clubs/ClubParts";
 import { canManage, isMember } from "../Clubs/clubsView";
 import { Books } from "./ClubBooks";
 import { type ClubDialogKind, ClubDialogs } from "./ClubDialogs";
-import { Overview, Preview, useChapters } from "./ClubOverview";
+import { ClubNotes } from "./ClubNotes";
+import { Overview, Preview } from "./ClubOverview";
 import { chapterAt, lanes } from "./clubView";
+import { useChapters } from "./useChapters";
 import "../BookDetail/BookDetail.css";
 import "../BookDetail/BookPage.css";
 import "../Clubs/Clubs.css";
@@ -42,11 +44,6 @@ const TABS: readonly PageTab<ClubTab>[] = [
   { id: "books", label: "Books" },
 ];
 type ClubTab = "overview" | "notes" | "books";
-
-/** TODO(shared-notes): the Notes tab's body — notes shared with the club, by part, with the locked count — once the club notes route lands. */
-function ClubNotesTodo() {
-  return null;
-}
 
 /** The stage's backdrop between books: the lamp's glow with no cover behind it. */
 function PlainBackdrop() {
@@ -94,6 +91,8 @@ function CoverFan({ club }: { club: ClubData }) {
 function YourPlace({ club, me }: { club: ClubData; me: UserId }) {
   const chapters = useChapters(club.current?.book ?? null);
   const mine = club.progress.find((p) => p.userId === me);
+  if (mine?.state === "not_tracked")
+    return <p className="bp-facts">Your place isn’t tracked</p>;
   if (mine?.state !== "reading" || mine.percent === null) return null;
   const [lane] = lanes(
     { members: club.members.filter((m) => m.id === me), progress: [mine] },
@@ -464,9 +463,10 @@ function ClubPage({ club }: { club: ClubData }) {
                 me={me}
                 onDialog={setDialog}
                 onShowBooks={() => void selectTab("books")}
+                onShowNotes={() => void selectTab("notes")}
               />
             ),
-            notes: <ClubNotesTodo />,
+            notes: <ClubNotes club={club} me={me} />,
             books: <Books club={club} me={me} onDialog={setDialog} />,
           }}
         />

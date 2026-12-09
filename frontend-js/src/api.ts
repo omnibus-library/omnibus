@@ -27,6 +27,7 @@ export * from "./api/requests";
 export * from "./api/reviews";
 export * from "./api/scan";
 export * from "./api/settings";
+export * from "./api/sharedNotes";
 export * from "./api/shelves";
 export * from "./api/stats";
 export * from "./api/uploads";
