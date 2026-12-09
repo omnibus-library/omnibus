@@ -109,11 +109,11 @@ struct ClubAbout: View {
                     .padding(.top, 4)
             }
             VStack(spacing: 0) {
-                RecordRow(label: "Started", isFirst: true) { value(ClubsFlow.monthYear(club.summary.createdAt)) }
+                row("Started", ClubsFlow.monthYear(club.summary.createdAt))
                 if club.summary.booksRead > 0 {
-                    RecordRow(label: "Books read") { value("\(club.summary.booksRead)") }
+                    row("Books read", "\(club.summary.booksRead)")
                 }
-                RecordRow(label: "Open to") { value(ClubsFlow.openTo(club.summary.visibility)) }
+                row("Open to", ClubsFlow.openTo(club.summary.visibility))
             }
             .padding(.top, 10)
         }
@@ -127,10 +127,22 @@ struct ClubAbout: View {
         )
     }
 
-    private func value(_ text: String) -> some View {
-        Text(text)
-            .font(.ui(15, weight: .semibold))
-            .foregroundStyle(palette.ink0Color)
+    /// A hairline, then the label and its value: the record's rule, in the comps' sentence case.
+    private func row(_ label: String, _ value: String) -> some View {
+        VStack(spacing: 0) {
+            Hairline()
+            HStack(spacing: Spacing.md) {
+                Text(label)
+                    .font(.ui(15))
+                    .foregroundStyle(palette.ink2Color)
+                Spacer(minLength: Spacing.sm)
+                Text(value)
+                    .font(.ui(15, weight: .semibold))
+                    .foregroundStyle(palette.ink0Color)
+            }
+            .padding(.vertical, 12)
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 

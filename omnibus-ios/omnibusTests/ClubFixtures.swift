@@ -53,10 +53,8 @@ actor CallLog {
 
 func clubBook(_ uuid: String, title: String = "Book", formats: [String] = ["EPUB"], files: Bool = true) -> Book {
     var book = Book(id: 1, filename: "\(uuid).epub", title: title, uniqueIdentifier: uuid)
-    book.formats = formats
-    if files {
-        book.bookFiles = [BookFileInfo(id: 1, format: "EPUB", filename: "\(uuid).epub", ordinal: 0)]
-    }
+    // A club book is the list projection: formats, never `book_files`.
+    book.formats = files ? formats : []
     return book
 }
 

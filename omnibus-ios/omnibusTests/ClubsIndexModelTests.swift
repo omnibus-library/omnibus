@@ -40,11 +40,11 @@ struct ClubsIndexModelTests {
             api: fakeClubsAPI(myClubs: { throw APIError.offline }),
             availability: clubsAvailability()
         )
-        let started = Date()
         await model.load()
+        // The client's back-off throws without dialling; the page takes it as offline,
+        // not as a failure to retry after a timeout. ClubsOfflineUITests times it end to end.
         #expect(model.phase == .offline)
-        // No waiting on a timeout: the client's back-off answers without dialling.
-        #expect(Date().timeIntervalSince(started) < 1)
+        #expect(model.clubs.isEmpty)
     }
 
     @Test func aFailedReloadDropsTheListsItShowedBefore() async {

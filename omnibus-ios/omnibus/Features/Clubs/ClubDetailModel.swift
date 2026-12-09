@@ -150,8 +150,11 @@ final class ClubDetailModel {
 
     var currentBook: ClubBook? { club?.summary.currentBook }
 
-    /// Whether the club's book has no file here to open.
-    var currentBookHasNoFile: Bool { currentBook.map { $0.book.bookFiles.isEmpty } ?? false }
+    /// Whether the club's book has no file here to open. Read from `formats`: the
+    /// club routes send a book's list projection, whose `book_files` is always empty.
+    var currentBookHasNoFile: Bool {
+        currentBook.map { !$0.book.hasEbook && !$0.book.hasAudiobook } ?? false
+    }
 
     /// Each member's lane, in the club's own member order.
     func lanes(viewerId: Int64?) -> [ClubLane] {

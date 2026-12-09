@@ -143,10 +143,17 @@ struct ClubFormSheet: View {
             Haptics.select()
             form.visibility = visibility
         } label: {
-            PlateRow(label: ClubsFlow.openTo(visibility), isFirst: isFirst) {
-                Image(systemName: form.visibility == visibility ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20))
-                    .foregroundStyle(form.visibility == visibility ? palette.accentColor : palette.ink3Color)
+            VStack(spacing: 0) {
+                if !isFirst { Hairline() }
+                HStack(spacing: Spacing.md) {
+                    Text(ClubsFlow.openTo(visibility))
+                        .font(.ui(15.5, weight: .semibold))
+                        .foregroundStyle(palette.ink0Color)
+                    Spacer(minLength: Spacing.sm)
+                    RadioMark(isOn: form.visibility == visibility)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 13)
             }
             .contentShape(Rectangle())
         }
