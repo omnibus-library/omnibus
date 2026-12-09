@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Sets how a book's reviews and its household journal lay out together in the reviews tab: the order they come in, the wide and phone layouts, and how each says who it reaches, so both stay easy to reach.
+Sets how a book's reviews and its household journal lay out together in the reviews tab: the order they come in, the wide and phone layouts, and the full list of household reviews a phone opens, so both stay easy to reach.
 
 ## ADDED Requirements
 
@@ -35,38 +35,23 @@ The journal and its "New entry" action SHALL show while the reviews are loading 
 - **WHEN** the reviews request fails and the journal request succeeds
 - **THEN** the tab shows the reviews' error, and below it the journal entries and "New entry"
 
-### Requirement: Each section says who it reaches
-The journal section SHALL state that its entries go to the household only and are never shared by link. The share-by-link action SHALL appear only on the reader's own review, never on the journal or its entries. Binds: web, iOS, Android.
+### Requirement: On a phone, an unrated review is stars and a write action
+On a phone (the web at 720px and under, iOS, Android), a reader who has not rated the book or written anything SHALL see one compact card: empty stars that save a rating when picked, with the half-star picking the hero has today, the note "Not rated yet", and a "Write a review" action that opens the full composer. The card SHALL NOT mention the reader's progress. Binds: web, iOS, Android.
 
-#### Scenario: Reading the journal heading
-- **WHEN** a reader opens the reviews tab
-- **THEN** the journal section says its entries reach the household only and are never shared by link
-
-#### Scenario: No share action on the journal
-- **WHEN** a reader looks over the journal and its entries
-- **THEN** none of them offers a share-by-link action
-
-### Requirement: On a phone, an unrated review is a rating prompt
-On a phone (the web at 720px and under, iOS, Android), a reader who has not rated the book or written anything SHALL see one compact card: empty stars that save a rating when tapped, a "Write a review" action that opens the full composer, and the prompt "You're N% in. Rate it now, or we'll ask when you finish." When the reader's progress is unknown or zero, the prompt SHALL drop the first sentence. Binds: web, iOS, Android.
-
-#### Scenario: Rating from the prompt
-- **WHEN** an unrated reader taps the fourth star on the compact card
+#### Scenario: Rating from the card
+- **WHEN** an unrated reader picks the fourth star on the compact card
 - **THEN** their rating is saved as four stars without the composer opening
 
-#### Scenario: Prompt names the progress
-- **WHEN** an unrated reader is 62% through the book
-- **THEN** the card reads "You're 62% in. Rate it now, or we'll ask when you finish."
+#### Scenario: Partway through
+- **WHEN** an unrated reader partway through the book opens the tab on a phone
+- **THEN** the card shows empty stars, "Not rated yet" and "Write a review", and no progress figure
 
-#### Scenario: No progress yet
-- **WHEN** an unrated reader has no reading progress
-- **THEN** the card reads "Rate it now, or we'll ask when you finish."
-
-### Requirement: On a phone, a written review is a two-line preview
-On a phone, once the reader has review text or private notes, their compact card SHALL show their stars and the first two lines of their review text, or a note that only private notes exist, with a "Read your review" action that expands the card in place to the full review with its private notes and its share, edit and delete actions. A reader with stars but no text or notes SHALL see their stars and "Write a review". Binds: web, iOS, Android.
+### Requirement: On a phone, a written review is a five-line preview
+On a phone, once the reader has review text or private notes, their compact card SHALL show their stars and the first five lines of their review text, or a note that only private notes exist, with a "Read your review" action that expands the card in place to the full review with its private notes and its share, edit and delete actions. A reader with stars but no text or notes SHALL see their stars and "Write a review". Binds: web, iOS, Android.
 
 #### Scenario: A written review
 - **WHEN** a reader with a written review opens the tab on a phone
-- **THEN** the card shows their stars and two lines, and "Read your review" expands it in place with share, edit and delete
+- **THEN** the card shows their stars and five lines, and "Read your review" expands it in place with share, edit and delete
 
 #### Scenario: Private notes only
 - **WHEN** a reader has saved private notes but no review text
@@ -84,7 +69,7 @@ On a phone, the book page's "leave a review" actions (from the hero and the fini
 - **THEN** the reviews tab opens with focus on "Read your review"
 
 ### Requirement: On a phone, household reviews sit in one sideways row
-On a phone the household's reviews SHALL sit in one horizontally scrolling row of equal-height cards, each showing the reader, the date, the stars and at most three lines of text, with "Read more" on any card whose text is cut, expanding that card in place. The row's heading SHALL give the number of household reviews and, when any of them rated the book, their average rating. Binds: web, iOS, Android.
+On a phone the household's reviews SHALL sit in one horizontally scrolling row of equal-height cards, each showing the reader, the date, the stars and at most three lines of text, with "Read more" on any card whose text is cut, expanding that card in place. A "See all" action SHALL end the row. The row's heading SHALL give the number of household reviews and, when any of them rated the book, their average rating. Binds: web, iOS, Android.
 
 #### Scenario: Two household reviews
 - **WHEN** two household readers have reviewed the book and the reader opens the tab on a phone
@@ -98,6 +83,24 @@ On a phone the household's reviews SHALL sit in one horizontally scrolling row o
 - **WHEN** a keyboard user tabs into a row that is wider than the screen and has no links or buttons in it
 - **THEN** the row itself takes focus and scrolls with the arrow keys
 
+### Requirement: "See all" lists every household review
+On a phone, "See all" SHALL open a full list of every household review: full-width cards stacked one per line, each with "Read more" expanding in place, under a heading with the count and, when any rated, the average, and a back control that returns to the reviews tab. Binds: web, iOS, Android.
+
+#### Scenario: Opening the full list
+- **WHEN** a reader on a phone taps "See all" under three household reviews
+- **THEN** all three show stacked at full width under a heading with the count and the average
+
+#### Scenario: Going back
+- **WHEN** the reader uses the back control on the full list
+- **THEN** the reviews tab shows again with the row and the journal
+
+### Requirement: Your review's actions share the stars row
+On the web the reader's own review card SHALL put its share, edit and delete actions on the same row as its stars, aligned to the right, with no row above the stars. Binds: web.
+
+#### Scenario: A rated review on a wide screen
+- **WHEN** a reader with a written review opens the tab in a 1440-pixel-wide browser
+- **THEN** the share, edit and delete actions sit at the right end of the stars row, and nothing sits above the stars
+
 ### Requirement: Household spoilers stay veiled in every layout
 A household review marked as containing spoilers SHALL stay veiled, behind the same reveal as today, in every layout of the tab, until the reader has marked the book read or chooses to reveal it. Binds: web, iOS, Android.
 
@@ -105,8 +108,12 @@ A household review marked as containing spoilers SHALL stay veiled, behind the s
 - **WHEN** a reader partway through a book sees a household review marked as a spoiler in the phone row
 - **THEN** its card shows the veil and a reveal action instead of the review text
 
+#### Scenario: Spoiler review in the full list
+- **WHEN** the same reader opens "See all"
+- **THEN** that review's card is still veiled behind the reveal action
+
 ### Requirement: The journal behaves as it does today
-In its new place the journal SHALL keep each client's current behaviour, including the new-entry composer and the reading position it stamps on an entry, and SHALL show its own empty state when there are no entries. Binds: web, iOS, Android.
+In its new place the journal SHALL keep each client's current behaviour, including the new-entry composer and the reading position it stamps on an entry, SHALL list every entry, never folding older ones away, and SHALL show its own empty state when there are no entries. Binds: web, iOS, Android.
 
 #### Scenario: Writing an entry from the reviews tab
 - **WHEN** a reader 62% through a book saves a new entry from the reviews tab
@@ -115,3 +122,7 @@ In its new place the journal SHALL keep each client's current behaviour, includi
 #### Scenario: No entries yet
 - **WHEN** a book has reviews but no journal entries
 - **THEN** the reviews show as usual and the journal shows its own "No entries yet" state below them
+
+#### Scenario: Every entry shows
+- **WHEN** a book has six journal entries
+- **THEN** all six show in the journal, with no "earlier entries" line folding any away
