@@ -219,6 +219,8 @@ async fn user_data_book_uuid_probes_use_the_book_uuid_first_index() {
         ("wishlist_entries", "idx_wishlist_book"),
         ("book_requests", "idx_book_requests_book"),
         ("shelf_books", "idx_shelf_books_book_uuid"),
+        ("club_books", "idx_club_books_book"),
+        ("club_suggestions", "idx_club_suggestions_book"),
     ];
     for (table, index) in cases {
         let sql = format!("EXPLAIN QUERY PLAN SELECT 1 FROM {table} WHERE book_uuid = ?");

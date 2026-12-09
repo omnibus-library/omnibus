@@ -93,6 +93,48 @@ async fn invitable_users_lists_readers_outside_the_club_matching_the_query() {
 }
 
 #[tokio::test]
+async fn invitable_users_finds_reader_by_accented_name_when_typed_with_or_without_accents() {
+    let pool = pool().await;
+    let owner = reader(&pool, "owner").await;
+    let elise = reader(&pool, "reader2").await;
+    sqlx::query("UPDATE users SET display_name = 'Élise' WHERE id = ?")
+        .bind(elise.user_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let club = make_club(&pool, owner, ClubVisibility::Private).await;
+    for q in ["Élise", "élise", "elise"] {
+        let found = invitable_users(&pool, owner, club.summary.id, Some(q))
+            .await
+            .unwrap();
+        let names: Vec<_> = found.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["Élise"], "query {q:?}");
+    }
+}
+
+#[tokio::test]
+async fn invitable_users_sorts_accented_names_among_plain_names_when_query_is_empty() {
+    let pool = pool().await;
+    let owner = reader(&pool, "owner").await;
+    for i in 1..=21 {
+        reader(&pool, &format!("zed{i:02}")).await;
+    }
+    let elise = reader(&pool, "reader-e").await;
+    sqlx::query("UPDATE users SET display_name = 'Élise' WHERE id = ?")
+        .bind(elise.user_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let club = make_club(&pool, owner, ClubVisibility::Private).await;
+    let found = invitable_users(&pool, owner, club.summary.id, None)
+        .await
+        .unwrap();
+    assert_eq!(found.len(), 20);
+    assert_eq!(found[0].name, "Élise");
+    assert_eq!(found[1].name, "zed01");
+}
+
+#[tokio::test]
 async fn invitable_users_treats_like_wildcards_as_text() {
     let pool = pool().await;
     let owner = reader(&pool, "owner").await;
