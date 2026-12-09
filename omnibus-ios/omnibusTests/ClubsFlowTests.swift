@@ -192,14 +192,9 @@ struct ClubsAvailabilityTests {
         #expect(!availability.isAvailable)
     }
 
-    @Test func probeKeepsTheTabOfflineSoItsOfflineStateStaysReachable() async {
+    @Test func probeKeepsClubsShownOfflineSoTheirOfflineStateStaysReachable() async {
         let availability = clubsAvailability()
         await availability.probe(api: fakeClubsAPI(invitations: { throw APIError.offline }))
         #expect(availability.isAvailable)
-    }
-
-    @Test func clubsTabIsLeftOutOfTheBarWhileClubsAreOff() {
-        #expect(AppTab.visible(clubsAvailable: true) == [.library, .search, .clubs, .stats, .you])
-        #expect(AppTab.visible(clubsAvailable: false) == [.library, .search, .stats, .you])
     }
 }

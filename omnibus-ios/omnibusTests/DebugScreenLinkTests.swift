@@ -33,18 +33,18 @@ struct DebugScreenLinkTests {
         #expect(route("omnibus://debug/screen/you/series/shelves")?.path == [.seriesIndex, .shelves])
     }
 
-    @Test func clubOpensAClubPageOnTheClubsTab() {
-        #expect(route("omnibus://debug/screen/clubs/club/3") == ScreenRoute(tab: .clubs, path: [.club(id: 3)]))
+    @Test func clubOpensAClubPageFromClubsUnderYou() {
+        #expect(route("omnibus://debug/screen/you/clubs/club/3") == ScreenRoute(tab: .you, path: [.clubs, .club(id: 3)]))
     }
 
     @Test func clubMayNameTheTabItsPageOpensOn() {
         #expect(
-            route("omnibus://debug/screen/clubs/club/3/notes")
-                == ScreenRoute(tab: .clubs, path: [.club(id: 3)], clubTab: .notes)
+            route("omnibus://debug/screen/you/clubs/club/3/notes")
+                == ScreenRoute(tab: .you, path: [.clubs, .club(id: 3)], clubTab: .notes)
         )
         #expect(
-            route("omnibus://debug/screen/clubs/club/3/books/book/u-1")
-                == ScreenRoute(tab: .clubs, path: [.club(id: 3), .book(uuid: "u-1")], clubTab: .books)
+            route("omnibus://debug/screen/you/clubs/club/3/books/book/u-1")
+                == ScreenRoute(tab: .you, path: [.clubs, .club(id: 3), .book(uuid: "u-1")], clubTab: .books)
         )
     }
 

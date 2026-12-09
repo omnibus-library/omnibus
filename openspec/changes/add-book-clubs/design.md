@@ -102,7 +102,7 @@ Because they ride the REST surface, gating is inherited, not re-implemented. The
   - The book page's multi-select sharing and shared-notes section ship with `highlights-book-map`, which supersedes this plan's web task 5.4; until then the club page's Share highlights opens the book's Highlights tab.
   - Loading states come from `components/Loading/` (rule 12).
 - **The club Notes tab follows the Book Map** on both clients (`highlights-book-map`'s map, chapter rows, open rule, By chapter / All, colour filters and search), so a member reads the club's notes the way they read their own highlights. The web pieces are built as shared components outside `pages/BookDetail/`, for the book page to adopt later. Three Book Map pieces stay off the tab: the audience tag (every note here is shared with this club), select mode (sharing starts from Share highlights) and "Open in book" on others' notes (a shared note carries no anchor).
-- **iOS:** an `AppTab.clubs` fourth tab, club screens using `APIClient` directly with no `Cache.live`, since clubs are deliberately online-only.
+- **iOS:** Clubs is a row under You › Library while clubs are in beta, pushing the Clubs screen onto You's stack (it was an `AppTab.clubs` tab until the user moved it, 2026-12-09); club screens using `APIClient` directly with no `Cache.live`, since clubs are deliberately online-only.
   - The existing offline backoff gives the instant offline state.
   - `AnnotationMenu` gets an audience choice, and `BookHighlightsTab` gets multi-select with an audience choice plus shared notes.
   - `OpKind.highlight` carries audience and club id. Who-sees is part of the highlight's own content, the way colour is, so rule 08 admits it.

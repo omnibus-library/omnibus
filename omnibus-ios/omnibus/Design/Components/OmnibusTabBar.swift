@@ -10,13 +10,12 @@
 import SwiftUI
 
 enum AppTab: Int, CaseIterable, Hashable {
-    case library, search, clubs, stats, you
+    case library, search, stats, you
 
     var label: String {
         switch self {
         case .library: "Library"
         case .search: "Search"
-        case .clubs: "Clubs"
         case .stats: "Stats"
         case .you: "You"
         }
@@ -27,7 +26,6 @@ enum AppTab: Int, CaseIterable, Hashable {
         switch self {
         case .library: "books.vertical"
         case .search: "magnifyingglass"
-        case .clubs: "quote.bubble"
         case .stats: "chart.bar"
         case .you: "person.crop.circle"
         }
@@ -41,17 +39,10 @@ enum AppTab: Int, CaseIterable, Hashable {
     var selectedWeight: Font.Weight {
         self == .search ? .bold : .regular
     }
-
-    /// The tabs on the bar: every one, less Clubs while the server has them off.
-    static func visible(clubsAvailable: Bool) -> [AppTab] {
-        allCases.filter { $0 != .clubs || clubsAvailable }
-    }
 }
 
 struct OmnibusTabBar: View {
     @Binding var selection: AppTab
-    /// The tabs to draw, in order.
-    var tabs: [AppTab] = AppTab.allCases
     /// Called when the already-selected tab is tapped again.
     var onReselect: (AppTab) -> Void = { _ in }
 
@@ -59,7 +50,7 @@ struct OmnibusTabBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(tabs, id: \.self) { tab in
+            ForEach(AppTab.allCases, id: \.self) { tab in
                 item(tab)
             }
         }

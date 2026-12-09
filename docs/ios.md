@@ -488,12 +488,14 @@ worktree's own; the recipe is the
 [ios-validate skill](../.claude/skills/ios-validate/SKILL.md). The release guard
 covers this hook too.
 
-**Clubs are online-only.** The Clubs tab and club pages (`Features/Clubs/`)
+**Clubs are online-only.** Clubs (a row under You › Library while clubs are in
+beta, not a tab) and club pages (`Features/Clubs/`)
 read and write through `ClubsAPI`, straight to `APIClient` with no `Cache.live`
 and nothing in the outbox, so offline they show the empty state the moment the
 client's back-off throws `APIError.offline`. `ClubsAvailability` remembers the
 server's last answer: a 403 with the body `clubs_disabled` (the admin switch)
-hides the tab, any club read that answers brings it back, and an offline launch
+hides the row and closes any club screen left open, any club read that answers
+brings it back, and an offline launch
 keeps the last answer so the offline state stays reachable.
 
 **Shared notes ride the highlight, not the outbox.** Who sees a highlight is
