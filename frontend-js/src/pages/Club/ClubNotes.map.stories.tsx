@@ -117,6 +117,37 @@ export const ANewChapterOfNotesComesInOpen: Story = {
   },
 };
 
+/** Twenty-nine notes across Chapters 1 to 4, one short of folding. */
+const TWENTY_NINE = () => [
+  ...notesIn(8, 0, 1100),
+  ...notesIn(7, 2, 1200),
+  ...notesIn(7, 4, 1300),
+  ...notesIn(7, 6, 1400),
+];
+
+export const ANewChapterOpensWhenItTipsPastThirty: Story = {
+  beforeEach: () => seedNotes(TWENTY_NINE()),
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    await mapOf(panel);
+    await waitFor(() => expect(authors(panel)).toHaveLength(29));
+    await expect(panel.queryByTestId("club-notes-fold")).toBeNull();
+    // A clubmate's note unlocks in Chapter 5, making thirty.
+    seedNotes([...TWENTY_NINE(), ...notesIn(1, 8, 1500)]);
+    await storyClient().invalidateQueries({
+      queryKey: ["clubs", "club", 1, "notes"],
+    });
+    await waitFor(() =>
+      expect(column(panel, "Chapter 5, 1 note")).toBeVisible(),
+    );
+    await expect(panel.queryByTestId("club-notes-fold")).toBeNull();
+    await expect(authors(panel)).toHaveLength(30);
+    await expect(
+      row(panel, "Chapter 5")?.querySelector("button"),
+    ).toHaveAttribute("aria-expanded", "true");
+  },
+};
+
 export const ManyNotesDrawBarsAndLeadWithYourChapter: Story = {
   beforeEach: FORTY,
   play: async ({ canvas, userEvent }) => {

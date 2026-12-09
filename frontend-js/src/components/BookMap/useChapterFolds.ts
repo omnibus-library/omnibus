@@ -1,9 +1,5 @@
 import { useState } from "react";
-import {
-  type ColumnGroup,
-  initialOpenChapters,
-  OPEN_ALL_UNDER,
-} from "./bookMap";
+import { type ColumnGroup, initialOpenChapters } from "./bookMap";
 
 type Folds = {
   lead: Set<number>;
@@ -16,15 +12,12 @@ type Folds = {
 const keysOf = (groups: readonly ColumnGroup<unknown>[]) =>
   new Set(groups.map((g) => g.key));
 
-// Chapters that gain their first notes while every chapter is open join the lead open; the reader's toggles stay.
-function welcome(
-  folds: Folds,
-  groups: readonly ColumnGroup<unknown>[],
-  fresh: readonly number[],
-): Folds {
+// Chapters that gain their first notes while every chapter leads join the lead open; the reader's toggles stay.
+// Judged before they arrive, so the note that tips the total past the rule isn't folded away alone.
+function welcome(folds: Folds, fresh: readonly number[]): Folds {
   const seen = new Set([...folds.seen, ...fresh]);
-  const total = groups.reduce((sum, g) => sum + g.notes.length, 0);
-  if (total >= OPEN_ALL_UNDER) return { ...folds, seen };
+  const everyLeads = [...folds.seen].every((k) => folds.lead.has(k));
+  if (!everyLeads) return { ...folds, seen };
   return {
     ...folds,
     seen,
@@ -35,7 +28,7 @@ function welcome(
 
 /**
  * Which chapter rows are open. The open-chapter rule picks them when the notes first arrive and
- * again when a search is cleared, never on a keystroke; under `OPEN_ALL_UNDER` notes a chapter
+ * again when a search is cleared, never on a keystroke; while every chapter is open, a chapter
  * whose first notes come later opens too. While searching every matching chapter is open unless
  * the reader closes it, and those choices hold until the search clears.
  */
@@ -60,7 +53,7 @@ export function useChapterFolds(
   if (groups !== null && folds === null) setFolds(rule());
   else if (groups !== null && folds !== null) {
     const fresh = groups.map((g) => g.key).filter((k) => !folds.seen.has(k));
-    if (fresh.length > 0) setFolds(welcome(folds, groups, fresh));
+    if (fresh.length > 0) setFolds(welcome(folds, fresh));
   }
   if (searching !== wasSearching) {
     setWasSearching(searching);
