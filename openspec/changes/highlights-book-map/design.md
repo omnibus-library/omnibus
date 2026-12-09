@@ -48,11 +48,16 @@ A pure count rule: if no column holds more than `DOT_LIMIT` highlights, draw dot
 ### The open-chapter rule
 `initialOpenChapters(groups, position)` returns every chapter when there are fewer than 30 own highlights. Otherwise it returns the nearest chapter with highlights at or before the position, else the first. It runs when the tab opens and when a search is cleared, not on each keystroke, so the reader's open and close choices hold while typing. While searching, every chapter with a match is open. Clubmates' notes don't count toward the 30.
 
+At 720px and under, `phoneChapterRows(groups, open)` puts the single open chapter first and folds every other chapter with highlights into one "N other chapters" row, in book order, that expands in place. Design review found that listing a few early chapters above the reading one looked arbitrary. Wider layouts keep book order.
+
 ### Position marker
 The marker uses the current position (`progressQuery` through `newestPercent`; the client drops `furthest`), sits in the column `chapterNow` returns, and reads "You · N%".
 
 ### Search and marking
-The haystack is the passage `text` and the note's rendered text: `noteHtml` parsed with `DOMParser`, taking text nodes outside `span.spoiler` and never `href` attributes. Matches are marked with the CSS Custom Highlight API over the card's text nodes, so `RenderedMarkdown` is untouched and no HTML is rewritten.
+While searching, one line summarises the result ("14 matches in 7 chapters"), and the dimmed map carries no caption. The haystack is the passage `text` and the note's rendered text: `noteHtml` parsed with `DOMParser`, taking text nodes outside `span.spoiler` and never `href` attributes. Matches are marked with the CSS Custom Highlight API over the card's text nodes, so `RenderedMarkdown` is untouched and no HTML is rewritten.
+
+### No explanatory copy
+Design review cut every caption that explained the UI: the map's dots-and-widths caption, the colour legend (the filter chips name the colours), the "under 30, every part starts open" note, an "All N, in book order" heading (the sort menu shows the sort), a "N more below" hint, and a share-sheet line about devices. Those rules live in this design, not on screen.
 
 ### Card actions
 "Open in book" is always visible. On a fine pointer, Quote card, `CopyButton` and a `MoreMenu` show on hover and `:focus-within`. On `pointer: coarse` an explicit ⋯ button opens a `Sheet`. The card itself is never a button, so spoilers and links inside notes keep working. Recolour reuses `ColorChips` and the reader's recolour mutation, and appears with delete only on own highlights. Delete keeps today's confirm, waits for the server, keeps the row on failure and ignores Escape while in flight. Quote card and Copy are disabled without text. The flip and the `QuoteCard` modal don't change.
@@ -65,7 +70,9 @@ The map and the rows wait on alignment and progress with `components/Loading`. T
 
 ### Clubs
 - **Quiet state:** no club, nothing shared, and no shared note, unlocked or locked.
-- **Locked notes:** the locked count is rendered from the shared-notes response alone. The client's parser keeps only the count from the locked part, so no locked note's details can reach the page.
+- **Locked notes:** the locked count is rendered from the shared-notes response alone. The client's parser keeps only the count from the locked part, so no locked note's details can reach the page. It appears once, as a lock-icon line after the last chapter ("13 club notes ahead"), never on the map and with no unlock explanation.
+- **Avatars:** a chapter with unlocked notes from several clubmates shows up to three overlapping avatars, then "+N", named for the count ("Notes from 5 club members").
+- **One audience per highlight:** a highlight goes to only me, one club, or everyone, as `add-book-clubs` defines it.
 - **Who can see it:** this menu entry belongs to the club group and shows only outside the quiet state. Tags update through the audience mutation's `setQueryData`.
 - **Relation to `add-book-clubs`:** this change supersedes `add-book-clubs`' web task 5.4 (book-page multi-select and shared-notes section). That plan is reconciled on its own branch, not edited from here.
 - **Sequencing:** the club group comes after `add-book-clubs`' server groups merge. Until then the tab is in the quiet state.
@@ -77,6 +84,10 @@ The map and the rows wait on alignment and progress with `components/Loading`. T
 - [Sharing a highlight the reader can't see] → Ticks are intersected with the visible list on every filter change, and a story pins it.
 - [The Custom Highlight API isn't in every browser] → Matching still filters correctly. Only the marks are missing where it isn't supported.
 - [Single-document books lose the map] → Stated as a reduction, with a wire field named as the follow-up.
+
+## Open Questions
+
+- Design review asked about sharing one highlight with several clubs. That needs `add-book-clubs` (#3194) to allow more than one club audience first; until then the audience control stays single-choice.
 
 ## Migration Plan
 

@@ -97,6 +97,21 @@ With fewer than 30 own highlights, every chapter SHALL start open. With 30 or mo
 - **WHEN** the reader clears a search in a book with 512 highlights
 - **THEN** the open chapters return to the rule's choice
 
+### Requirement: On a phone the open chapter comes first
+At 720px and under, when the open-chapter rule leaves one chapter open, that chapter SHALL be listed first, open, and every other chapter with highlights SHALL fold into one "N other chapters" row that expands in place to list them in book order. No other chapter SHALL be listed above it. Wider layouts SHALL list every chapter in book order. Binds: web.
+
+#### Scenario: A phone in chapter 28 of a long book
+- **WHEN** a reader in chapter 28 opens a book with 512 highlights on a 390-pixel-wide page
+- **THEN** chapter 28 is listed first and open, followed by one "27 other chapters" row and nothing else
+
+#### Scenario: Expanding the other chapters
+- **WHEN** the reader taps the "27 other chapters" row
+- **THEN** those chapters are listed in book order, closed
+
+#### Scenario: Desktop keeps book order
+- **WHEN** the same reader opens the book in a 1440-pixel-wide browser
+- **THEN** every chapter with highlights is listed in book order and only chapter 28 is open
+
 ### Requirement: The map jumps to a chapter
 Choosing a column SHALL bring that chapter into view and open it in the By chapter view. In the All view it SHALL switch the sort to book order and scroll to that chapter's first highlight. Each column SHALL be a button named for its chapter and count, reachable by keyboard. On a phone the map SHALL be decorative, and a labelled "Jump to chapter" control SHALL do the jumping. Binds: web.
 
@@ -120,7 +135,7 @@ Jump scrolling and opening or closing a chapter SHALL not animate when the reade
 - **THEN** the chapter opens and scrolls into place without animation
 
 ### Requirement: The All view lists highlights without grouping
-A By chapter / All switch SHALL swap the chapter rows for one list of the reader's own highlights, sortable by book order, newest, oldest, colour, or notes first, with each card naming its chapter. Book order SHALL follow position within a document, not creation time. The map SHALL stay above the list. Binds: web.
+A By chapter / All switch SHALL swap the chapter rows for one list of the reader's own highlights, sortable by book order, newest, oldest, colour, or notes first, with each card naming its chapter. The sort menu SHALL name the current sort, with no heading restating it. Book order SHALL follow position within a document, not creation time. The map SHALL stay above the list. Binds: web.
 
 #### Scenario: Newest first
 - **WHEN** the reader picks All and sorts by newest
@@ -131,7 +146,7 @@ A By chapter / All switch SHALL swap the chapter rows for one list of the reader
 - **THEN** book order lists the earlier passage first
 
 ### Requirement: One tap filters by colour
-The tab SHALL offer All and the five highlight colours as one-tap filters. With a colour chosen, the map, rows and lists SHALL show only highlights of that colour, other readers' notes included. Binds: web.
+The tab SHALL offer All and the five highlight colours as one-tap filters, each named for its colour to assistive technology. These filters SHALL be the only place colours are named: the map SHALL have no colour legend. With a colour chosen, the map, rows and lists SHALL show only highlights of that colour, other readers' notes included. Binds: web.
 
 #### Scenario: Only rose
 - **WHEN** the reader chooses rose
@@ -153,11 +168,11 @@ Search SHALL match, ignoring case, the passage text, the note's displayed text, 
 - **THEN** the highlight is not listed and the spoiler stays hidden
 
 ### Requirement: Searching narrows the map and the rows
-While a search is active, the map SHALL show each matching chapter's match count, dim the columns without matches, and open every chapter with a match. Chapters without a match SHALL be hidden. A search with no matches SHALL say so and offer to clear it. Binds: web.
+While a search is active, the map SHALL show each matching chapter's match count and dim the columns without matches, with no caption. One line SHALL summarise the result, such as "14 matches in 7 chapters". Every chapter with a match SHALL be open and the others hidden. A search with no matches SHALL say so and offer to clear it. Binds: web.
 
 #### Scenario: Fourteen matches in seven chapters
 - **WHEN** a search matches 14 highlights in 7 chapters
-- **THEN** those 7 columns show their counts, the rest are dimmed, and only those 7 chapters are listed, open
+- **THEN** those 7 columns show their counts, the rest are dimmed, the summary reads "14 matches in 7 chapters", and only those 7 chapters are listed, open
 
 #### Scenario: No matches
 - **WHEN** a search matches nothing
@@ -197,7 +212,7 @@ A reader who belongs to no club, has shared no highlight in the book, and can se
 
 #### Scenario: Reading alone
 - **WHEN** a reader with no club opens a book with no shared notes
-- **THEN** their highlights show with no audience tag, and the map shows no avatar and no locked count
+- **THEN** their highlights show with no audience tag, the map shows no avatar, and there is no locked count
 
 ### Requirement: Your highlights show who can see them
 Outside the quiet state, each own highlight SHALL show its audience (only me, a club's name, or everyone), and its menu SHALL offer to change it. The tag SHALL update as soon as a change is saved. Binds: web.
@@ -213,12 +228,19 @@ Another reader's unlocked note SHALL appear in its chapter in the By chapter vie
 - **WHEN** the reader opens chapter 28 and has unlocked Jordan's note in it
 - **THEN** Jordan's note shows in chapter 28 with Jordan's name, Jordan's avatar marks chapter 28, and chapter 28's count is unchanged
 
+### Requirement: Several clubmates on one chapter stack
+When unlocked notes from more than one other reader fall in a chapter, the map SHALL show their avatars overlapping, at most three, then "+N" for the rest. The chapter's mark SHALL be named for the count, such as "Notes from 5 club members". Binds: web.
+
+#### Scenario: Five clubmates in chapter 4
+- **WHEN** the reader has unlocked notes from five clubmates in chapter 4
+- **THEN** chapter 4 shows three overlapping avatars and "+2", announced as "Notes from 5 club members"
+
 ### Requirement: Notes still ahead show as one count
-The tab SHALL show the locked-note count that the shared-notes read returns, once, as defined by the `shared-notes` capability's lock rule, and nothing else about those notes. Binds: web.
+The tab SHALL show the locked-note count that the shared-notes read returns, as defined by the `shared-notes` capability's lock rule, exactly once: as one line with a lock icon after the last chapter, such as "13 club notes ahead". The map, on any width, SHALL show no locked count, and the tab SHALL show nothing else about those notes, not even how they unlock. Binds: web.
 
 #### Scenario: Notes ahead of the reader
 - **WHEN** the shared-notes read reports 13 locked notes
-- **THEN** the tab says "13 shared notes ahead of you"
+- **THEN** the chapter list ends with "13 club notes ahead" and the map shows no count
 
 ### Requirement: Shared notes show even with no highlights of your own
 A reader with no highlights in the book SHALL still see other readers' unlocked notes and the locked count, beside the "No highlights yet" line. Binds: web.
