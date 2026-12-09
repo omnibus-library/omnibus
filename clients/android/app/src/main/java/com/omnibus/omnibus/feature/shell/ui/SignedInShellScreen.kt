@@ -31,6 +31,8 @@ import com.omnibus.omnibus.feature.audiobook.mini.shellHidesMiniPlayer
 import com.omnibus.omnibus.feature.bookdetail.BookDetailDestination
 import com.omnibus.omnibus.feature.bookdetail.PlaceholderTitles
 import com.omnibus.omnibus.feature.bookdetail.dispatch
+import com.omnibus.omnibus.feature.bookdetail.reviews.all.HouseholdReviewsRoute
+import com.omnibus.omnibus.feature.bookdetail.reviews.all.HouseholdReviewsScreen
 import com.omnibus.omnibus.feature.bookdetail.stub.BookDetailPlaceholderRoute
 import com.omnibus.omnibus.feature.bookdetail.stub.BookDetailPlaceholderScreen
 import com.omnibus.omnibus.feature.bookdetail.transition.ProvideBookCoverTransition
@@ -282,6 +284,14 @@ private fun SignedInShellContent(
                                     uuid = key.uuid,
                                     onBack = { navigator.back(navigator.ownerOf(key)) },
                                     onOpenBook = { navigator.openOrPop(BookDetailRoute(key.uuid), navigator.ownerOf(key)) },
+                                )
+                            }
+                        }
+                        entry<HouseholdReviewsRoute> { key ->
+                            ShellUnderStatusBarEntry {
+                                HouseholdReviewsScreen(
+                                    uuid = key.uuid,
+                                    onBack = { navigator.back(navigator.ownerOf(key)) },
                                 )
                             }
                         }
