@@ -24,6 +24,7 @@ import {
   readStatusHandlers,
   reviewHandlers,
 } from "../../testing/handlers";
+import { atWidth } from "../../testing/viewport";
 import {
   aWireAlignment,
   aWireAudiobook,
@@ -154,12 +155,13 @@ export const ClickingATabShowsItsPanel: Story = {
   },
 };
 
-export const HighlightsTabPutsPassagesBesideTheJournal: Story = {
+export const HighlightsTabHoldsNoJournal: Story = {
+  ...atWidth(1440),
   beforeEach({ msw }) {
-    msw.use(...bookDetailHandlers(BOOK));
     msw.use(
-      ...highlightsHandlers([aWireHighlight({ id: 1 })]),
+      ...highlightsHandlers([]),
       ...journalHandlers([aWireJournalEntry({ id: 1 })], WIRE_ADA.id),
+      ...bookDetailHandlers(BOOK),
     );
   },
   play: async ({ canvas, userEvent }) => {
@@ -167,21 +169,26 @@ export const HighlightsTabPutsPassagesBesideTheJournal: Story = {
       await canvas.findByRole("tab", { name: "Highlights" }),
     );
 
-    const panel = await canvas.findByRole("tabpanel", {
-      name: "Highlights",
-    });
+    const panel = await canvas.findByRole("tabpanel", { name: "Highlights" });
     await expect(
-      await within(panel).findByRole("heading", { name: "Highlights 1" }),
-    ).toBeVisible();
+      await within(panel).findByTestId("highlights-empty"),
+    ).toHaveTextContent("No highlights yet");
+    await expect(within(panel).queryByTestId("journal-section")).toBeNull();
     await expect(
-      await within(panel).findByRole("heading", { name: "Journal 1" }),
-    ).toBeVisible();
+      within(panel).queryByRole("button", { name: "New entry" }),
+    ).toBeNull();
+    // With no journal beside it, the passages span the whole panel.
+    const { paddingLeft, paddingRight } = getComputedStyle(panel);
+    const content =
+      panel.clientWidth -
+      Number.parseFloat(paddingLeft) -
+      Number.parseFloat(paddingRight);
     await expect(
-      await within(panel).findByTestId("highlight-card"),
-    ).toBeVisible();
-    await expect(
-      await within(panel).findByTestId("journal-entry"),
-    ).toBeVisible();
+      Math.abs(
+        within(panel).getByTestId("highlights-section").getBoundingClientRect()
+          .width - content,
+      ),
+    ).toBeLessThanOrEqual(1);
   },
 };
 
@@ -970,15 +977,22 @@ export const NotStartedAudiobook: Story = {
       reviews.getByRole("group", { name: "Your rating" }),
     ).toBeInTheDocument();
 
-    const journal = await openTab(canvas, userEvent, "Highlights");
+    // Nothing written yet: the journal says so on this tab, and still offers the first entry.
+    await expect(await reviews.findByTestId("journal-empty")).toBeVisible();
     await expect(
-      await journal.findByRole("heading", {
-        name: "No highlights or journal entries",
-      }),
-    ).toBeInTheDocument();
+      reviews.getByRole("button", { name: "New entry" }),
+    ).toBeVisible();
+
+    const highlights = await openTab(canvas, userEvent, "Highlights");
     await expect(
-      journal.getByRole("button", { name: "New journal entry" }),
-    ).toBeInTheDocument();
+      await highlights.findByRole("heading", { name: "No highlights yet" }),
+    ).toBeVisible();
+    await expect(
+      canvas.queryByText("No highlights or journal entries"),
+    ).toBeNull();
+    await expect(
+      canvas.queryByRole("button", { name: "New journal entry" }),
+    ).toBeNull();
 
     // The details the file does not carry read as unset, each with a way to add it.
     const files = await openTab(canvas, userEvent, "Files & Details");
@@ -1144,6 +1158,7 @@ export const ReviewsTabSelected: Story = {
     await expect(
       await panel.findByRole("heading", { name: "Your review" }),
     ).toBeVisible();
+    await expect(await panel.findByTestId("journal-section")).toBeVisible();
     await expect(canvasHero(canvas)).toHaveAttribute("data-tab", "reviews");
     await expect(stageTab(canvas)).toBe("1");
   },
@@ -1163,9 +1178,7 @@ export const HighlightsTabSelected: Story = {
     await expect(
       await panel.findByRole("heading", { name: "Highlights 1" }),
     ).toBeVisible();
-    await expect(
-      await panel.findByRole("heading", { name: "Journal 1" }),
-    ).toBeVisible();
+    await expect(panel.queryByTestId("journal-section")).toBeNull();
     await expect(canvasHero(canvas)).toHaveAttribute("data-tab", "highlights");
     await expect(stageTab(canvas)).toBe("2");
   },

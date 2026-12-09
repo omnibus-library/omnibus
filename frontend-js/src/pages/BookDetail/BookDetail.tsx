@@ -16,7 +16,7 @@ import { type BookDialog, BookDialogs } from "./BookDialogs";
 import { BookTabs, indexOf, panelId, tabId, useBookTabs } from "./BookTabs";
 import { FilesDetails } from "./FilesDetails";
 import { Hero } from "./Hero";
-import { HighlightsJournal } from "./HighlightsJournal";
+import { Highlights } from "./Highlights";
 import { Overview } from "./Overview";
 import { bookQuery } from "./queries";
 import { SERIES_ID } from "./Related";
@@ -132,7 +132,7 @@ function Page({ book }: { book: Detail }) {
           panels={{
             overview: <Overview book={book} onOpenDialog={setDialog} />,
             reviews: <ReviewsTab book={book} rating={rating} />,
-            highlights: <HighlightsJournal book={book} />,
+            highlights: <Highlights book={book} />,
             files: <FilesDetails book={book} onOpenDialog={setDialog} />,
           }}
         />

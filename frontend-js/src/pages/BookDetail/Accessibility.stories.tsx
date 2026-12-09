@@ -478,7 +478,9 @@ export const TouchTargetsAtPhoneWidth: Story = {
       ).toBeGreaterThanOrEqual(44);
     }
 
-    const journal = await openTab(canvas, userEvent, "Highlights");
+    const reviews = await openTab(canvas, userEvent, "Reviews & Journal");
+    // The household's cards can offer Read more too, so the journal's is looked up inside the journal.
+    const journal = within(await reviews.findByTestId("journal-section"));
     const more = await journal.findByRole("button", { name: "Read more" });
     await expect(sizeOf(more).height).toBeGreaterThanOrEqual(44);
     const actions = canvasElement.querySelectorAll(".bp-entry-actions .btn");

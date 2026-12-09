@@ -6,10 +6,6 @@
   padding: 0;
   list-style: none;
 }
-/* New entry is a 44px target, so the heading keeps room for it. */
-.bp-journal .bp-section-head {
-  min-height: 44px;
-}
 .bp-journal .bp-empty {
   margin-top: 0;
 }

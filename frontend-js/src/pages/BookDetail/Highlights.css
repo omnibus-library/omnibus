@@ -6,10 +6,6 @@
   padding: 0;
   list-style: none;
 }
-/* The journal's New entry is a 44px target, so this heading matches its row. */
-.bp-highlights .bp-section-head {
-  min-height: 44px;
-}
 .bp-highlights .bp-empty {
   margin-top: 0;
 }

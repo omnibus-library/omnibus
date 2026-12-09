@@ -13,7 +13,7 @@ const TITLE_ID = "bp-journal-title";
 
 type JournalProps = {
   book: BookDetail;
-  /** Opens the composer, which the tab keeps so a change of layout can't close it. */
+  /** Opens the composer, which the Reviews tab keeps so the reviews loading can't close it. */
   onCompose: () => void;
 };
 

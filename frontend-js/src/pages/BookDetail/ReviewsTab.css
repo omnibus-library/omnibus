@@ -1,14 +1,23 @@
-/* Your review beside the household's: two columns, or one under the stoat's note when nobody else has rated. */
-.bp-reviews {
+/* The reviews beside the journal: two columns, one after the other on a phone. */
+.bp-reviews-journal {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 48px;
   align-items: start;
 }
-.bp-reviews.is-solo {
+.bp-reviews-journal > * {
+  min-width: 0;
+}
+/* New entry is a 44px target, so every heading in both columns keeps room for it and the two sit level. */
+.bp-reviews-journal .bp-section-head {
+  min-height: 44px;
+}
+
+/* Your review, then the household's, stacked. */
+.bp-reviews {
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 40px;
-  max-width: 860px;
 }
 .bp-reviews > * {
   min-width: 0;
@@ -75,7 +84,7 @@
 }
 
 @media (max-width: 720px) {
-  .bp-reviews {
+  .bp-reviews-journal {
     grid-template-columns: minmax(0, 1fr);
     gap: 40px;
   }
