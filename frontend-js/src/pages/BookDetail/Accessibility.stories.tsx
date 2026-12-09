@@ -10,6 +10,7 @@ import {
   getGetSuggestionsMockHandler200,
 } from "../../api/generated/omnibus.msw";
 import { nowSecs } from "../../format";
+import { found, nth } from "../../testing/dom";
 import {
   bookDetailHandlers,
   highlightsHandlers,
@@ -528,6 +529,15 @@ async function expectHighlightsTargetsOnAPhone(
   await userEvent.click(tab.getByRole("button", { name: "Search highlights" }));
   const field = tab.getByRole("searchbox", { name: "Search highlights" });
   await userEvent.type(field, "the");
+  // The field fills its row as the scope switch under it does.
+  const row = (el: Element, group: string) =>
+    found(el.closest(group), group).getBoundingClientRect().width;
+  await expect(
+    Math.abs(
+      row(field, ".hl-search") -
+        row(nth(buttonsIn(tab, "Search in"), 0), ".hl-scope"),
+    ),
+  ).toBeLessThan(1);
   const typed = [
     field,
     tab.getByRole("button", { name: "Clear search" }),
@@ -599,27 +609,49 @@ export const HighlightsControlsShowARing: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     const tab = await openHighlights(canvas, userEvent);
-    const [first] = await tab.findAllByTestId("highlight-card");
-    const card = within(first as HTMLElement);
-    const tools = (first as HTMLElement).querySelector(".bp-quote-tools");
+    const first = nth(await tab.findAllByTestId("highlight-card"), 0);
+    const card = within(first);
+    const tools = found(
+      first.querySelector<HTMLElement>(".bp-quote-tools"),
+      "the card's tools",
+    );
     const map = within(tab.getByTestId("book-map"));
 
     // The tools are hidden until the card is reached, and taking focus brings them out with a ring.
-    await expect(getComputedStyle(tools as Element).opacity).toBe("0");
+    await expect(getComputedStyle(tools).opacity).toBe("0");
     const rung = [
-      map.getAllByRole("button")[0],
-      buttonsIn(tab, "Highlights view")[0],
-      buttonsIn(tab, "Colour")[1],
+      nth(map.getAllByRole("button"), 0),
+      nth(buttonsIn(tab, "Highlights view"), 0),
+      nth(buttonsIn(tab, "Colour"), 1),
       tab.getByRole("searchbox", { name: "Search highlights" }),
       card.getByRole("button", { name: "Quote card" }),
       card.getByRole("button", { name: "Highlight actions" }),
     ];
     for (const control of rung) {
-      await expectRing(control as HTMLElement);
+      await expectRing(control);
     }
-    await waitFor(() =>
-      expect(getComputedStyle(tools as Element).opacity).toBe("1"),
+    await waitFor(() => expect(getComputedStyle(tools).opacity).toBe("1"));
+  },
+};
+
+export const HighlightsControlsShowARingOnAPhone: Story = {
+  ...phone,
+  beforeEach({ msw }) {
+    msw.use(...piranesiHighlights());
+  },
+  play: async ({ canvas, userEvent }) => {
+    const tab = await openHighlights(canvas, userEvent);
+
+    await expectRing(tab.getByRole("button", { name: "Jump to chapter" }));
+    const open = tab.getByRole("button", { name: "Search highlights" });
+    await expectRing(open);
+    await userEvent.click(open);
+    await userEvent.type(
+      tab.getByRole("searchbox", { name: "Search highlights" }),
+      "the",
     );
+    await expectRing(tab.getByRole("button", { name: "Clear search" }));
+    await expectRing(nth(buttonsIn(tab, "Search in"), 1));
   },
 };
 

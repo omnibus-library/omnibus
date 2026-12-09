@@ -1,6 +1,7 @@
 import type { Highlight } from "../../api";
 import { classes } from "../../classes";
 import { ChevronDownGlyph } from "../../components/Glyphs/Glyphs";
+import { MenuButton } from "../../components/MoreMenu/MenuButton";
 import {
   type BookMap,
   chapterLabel,
@@ -8,7 +9,6 @@ import {
   numberedColumns,
   type ReaderMark,
 } from "./bookMap";
-import { MenuButton } from "./MenuButton";
 
 /** Past this many columns the map drops its columns' minimum width, since they could no longer all fit. */
 const DENSE_FROM_COLUMNS = 40;

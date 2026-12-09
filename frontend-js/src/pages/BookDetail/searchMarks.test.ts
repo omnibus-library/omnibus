@@ -126,6 +126,32 @@ describe("matchRanges", () => {
     ).toBe(false);
   });
 
+  it("never marks the placeholder of a passage saved without text", () => {
+    const card = document.createElement("div");
+    card.innerHTML =
+      '<div class="bp-quote-front"><blockquote class="bp-quote-missing">(highlighted passage)</blockquote></div>';
+
+    expect(matchRanges(card, "passage", "both")).toEqual([]);
+  });
+
+  it("takes no range inside the spoiler of a note the server has not rendered", () => {
+    const card = aCard(
+      "Rain falls",
+      '<div class="bp-note-raw">fire ||fire||</div>',
+    );
+
+    const ranges = matchRanges(card, "fire", "both");
+
+    expect(ranges).toHaveLength(1);
+    expect(ranges[0]?.startOffset).toBe(0);
+  });
+
+  it("marks a double bar in a note the server has rendered", () => {
+    const card = aCard("Rain falls", "<p>a || fire || b</p>");
+
+    expect(texts(matchRanges(card, "fire", "both"))).toEqual(["fire"]);
+  });
+
   it("finds nothing for a blank query", () => {
     const card = aCard("The fire spreads");
 
@@ -157,7 +183,7 @@ describe("useSearchMarks", () => {
 
   it("marks the matches while a query is set", () => {
     const { marked } = fakeRegistry();
-    const root = { current: aCard("The fire spreads") };
+    const root = aCard("The fire spreads");
 
     renderHook(() => useSearchMarks(root, "fire", "both"));
 
@@ -166,7 +192,7 @@ describe("useSearchMarks", () => {
 
   it("clears the marks when the query is emptied", () => {
     const { registry } = fakeRegistry();
-    const root = { current: aCard("The fire spreads") };
+    const root = aCard("The fire spreads");
     const { rerender } = renderHook(
       ({ query }) => useSearchMarks(root, query, "both"),
       { initialProps: { query: "fire" } },
@@ -179,7 +205,7 @@ describe("useSearchMarks", () => {
 
   it("clears the marks when the tab unmounts", () => {
     const { registry } = fakeRegistry();
-    const root = { current: aCard("The fire spreads") };
+    const root = aCard("The fire spreads");
     const { unmount } = renderHook(() => useSearchMarks(root, "fire", "both"));
 
     unmount();
@@ -189,17 +215,44 @@ describe("useSearchMarks", () => {
 
   it("marks a card that arrives after the query", async () => {
     const { marked } = fakeRegistry();
-    const root = { current: aCard("Rain falls") };
+    const root = aCard("Rain falls");
     renderHook(() => useSearchMarks(root, "fire", "both"));
 
-    root.current.querySelector("blockquote")?.append(" and fire follows");
+    root.querySelector("blockquote")?.append(" and fire follows");
 
     await vi.waitFor(() => expect(marked()).toEqual(["fire"]));
   });
 
+  it("marks the new root once the old one is swapped out", () => {
+    const { marked } = fakeRegistry();
+    const { rerender } = renderHook(
+      ({ root }) => useSearchMarks(root, "fire", "both"),
+      { initialProps: { root: aCard("Rain falls") } },
+    );
+
+    rerender({ root: aCard("The fire spreads") });
+
+    expect(marked()).toEqual(["fire"]);
+  });
+
+  it("stops watching a root it has been moved off", async () => {
+    const { marked } = fakeRegistry();
+    const old = aCard("Rain falls");
+    const { rerender } = renderHook(
+      ({ root }) => useSearchMarks(root, "fire", "both"),
+      { initialProps: { root: old } },
+    );
+    rerender({ root: aCard("Rain falls") });
+
+    old.querySelector("blockquote")?.append(" and fire follows");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(marked()).toEqual([]);
+  });
+
   it("does nothing where the browser has no highlight registry", () => {
     vi.stubGlobal("CSS", {});
-    const root = { current: aCard("The fire spreads") };
+    const root = aCard("The fire spreads");
 
     expect(() =>
       renderHook(() => useSearchMarks(root, "fire", "both")),

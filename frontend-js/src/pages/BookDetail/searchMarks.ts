@@ -3,11 +3,12 @@
  * text the cards already render, so no markup is rewritten. Where the API is missing, filtering still works and
  * nothing is marked. Called by `Highlights.tsx`; styled by `::highlight(hl-search)` in `Highlights.css`.
  */
-import { type RefObject, useEffect } from "react";
-import type { Scope } from "./highlightList";
+import { useEffect } from "react";
+import { RAW_SPOILER, type Scope } from "./highlightList";
 
 const MARKS = "hl-search";
-const PASSAGE = ".bp-quote-front blockquote";
+/** A card's passage, but not the placeholder standing in for a passage saved without text. */
+const PASSAGE = ".bp-quote-front blockquote:not(.bp-quote-missing)";
 const NOTE = ".bp-quote-note";
 
 const escapeRegExp = (text: string) =>
@@ -20,6 +21,14 @@ function* visibleText(el: Element): Generator<Text> {
     if (node instanceof Text && !node.parentElement?.closest("span.spoiler"))
       yield node;
   }
+}
+
+/** The stretches of `text` between `||` marks, which a note the server has not rendered still shows, and no reader has revealed. */
+function rawSpoilers(text: string): [number, number][] {
+  return [...text.matchAll(RAW_SPOILER)].map((m) => [
+    m.index,
+    m.index + m[0].length,
+  ]);
 }
 
 /**
@@ -42,10 +51,16 @@ export function matchRanges(
   const ranges: Range[] = [];
   for (const el of root.querySelectorAll(where)) {
     for (const node of visibleText(el)) {
+      const hidden = node.parentElement?.closest(".bp-note-raw")
+        ? rawSpoilers(node.data)
+        : [];
       for (const found of node.data.matchAll(pattern)) {
+        const end = found.index + found[0].length;
+        if (hidden.some(([from, to]) => found.index < to && end > from))
+          continue;
         const range = document.createRange();
         range.setStart(node, found.index);
-        range.setEnd(node, found.index + found[0].length);
+        range.setEnd(node, end);
         ranges.push(range);
       }
     }
@@ -55,19 +70,18 @@ export function matchRanges(
 
 /** Keeps `query`'s matches under `root` marked, re-marking as the cards under it change, and clears them on cleanup. */
 export function useSearchMarks(
-  root: RefObject<HTMLElement | null>,
+  root: HTMLElement | null,
   query: string,
   scope: Scope,
 ) {
   useEffect(() => {
-    const el = root.current;
     const registry = globalThis.CSS?.highlights;
-    if (!el || !registry || query.trim() === "") return;
+    if (!root || !registry || query.trim() === "") return;
     const mark = () =>
-      registry.set(MARKS, new Highlight(...matchRanges(el, query, scope)));
+      registry.set(MARKS, new Highlight(...matchRanges(root, query, scope)));
     mark();
     const changes = new MutationObserver(mark);
-    changes.observe(el, {
+    changes.observe(root, {
       childList: true,
       subtree: true,
       characterData: true,

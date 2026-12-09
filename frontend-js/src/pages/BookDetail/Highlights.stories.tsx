@@ -3,6 +3,7 @@ import { HttpResponse, http } from "msw";
 import {
   expect,
   fn,
+  spyOn,
   type UserEventObject,
   waitFor,
   within,
@@ -13,7 +14,8 @@ import {
   getGetEbookChaptersMockHandler200,
 } from "../../api/generated/omnibus.msw";
 import { ToastProvider } from "../../components/Toast/Toast";
-import { found } from "../../testing/dom";
+import { fakeClipboard } from "../../testing/clipboard";
+import { found, nth } from "../../testing/dom";
 import {
   bookDetailHandlers,
   failing,
@@ -22,6 +24,7 @@ import {
   physicalHandlers,
 } from "../../testing/handlers";
 import { PIRANESI_15, withBook } from "../../testing/highlightBooks";
+import { reduceMotion } from "../../testing/motion";
 import { realPointer } from "../../testing/pointer";
 import { withATouchScreen } from "../../testing/touch";
 import { atWidth } from "../../testing/viewport";
@@ -259,6 +262,7 @@ export const WithoutText: Story = {
 };
 
 export const CopiesThePassage: Story = {
+  ...atWidth(1440),
   beforeEach({ msw }) {
     msw.use(...highlightsHandlers([PASSAGES[0] as (typeof PASSAGES)[number]]));
     // The real clipboard needs a focused document, which a test page isn't.
@@ -308,6 +312,7 @@ const firstCard = async (canvas: ReturnType<typeof within>) => {
 };
 
 export const QuoteCardFlipsToTheShareFace: Story = {
+  ...atWidth(1440),
   args: { book: PIRANESI },
   beforeEach({ msw }) {
     msw.use(...highlightsHandlers(PASSAGES));
@@ -414,20 +419,17 @@ async function chooseDelete(
   canvas: ReturnType<typeof within>,
   userEvent: UserEventObject,
 ) {
-  const [card] = await canvas.findAllByTestId("highlight-card");
+  const card = within(nth(await canvas.findAllByTestId("highlight-card"), 0));
   await userEvent.click(
-    within(card as HTMLElement).getByRole("button", {
-      name: "Highlight actions",
-    }),
+    card.getByRole("button", { name: "Highlight actions" }),
   );
-  await userEvent.click(
-    within(card as HTMLElement).getByRole("menuitem", { name: "Delete" }),
-  );
+  await userEvent.click(card.getByRole("menuitem", { name: "Delete" }));
 }
 
 const deleted: number[] = [];
 
 export const DeleteWaitsForTheServer: Story = {
+  ...atWidth(1440),
   beforeEach({ msw }) {
     deleted.length = 0;
     msw.use(...highlightsHandlers(PASSAGES, deleted));
@@ -454,6 +456,7 @@ export const DeleteWaitsForTheServer: Story = {
 };
 
 export const DeleteFailureKeepsTheRow: Story = {
+  ...atWidth(1440),
   beforeEach({ msw }) {
     msw.use(
       http.delete(
@@ -486,6 +489,7 @@ export const DeleteFailureKeepsTheRow: Story = {
 };
 
 export const DeleteInFlightIgnoresEscape: Story = {
+  ...atWidth(1440),
   beforeEach({ msw }) {
     msw.use(
       hanging("/api/highlights/:id", "delete"),
@@ -721,11 +725,9 @@ export const TheMenuOpensOverTheCardsBelow: Story = {
   ...atWidth(390),
   ...withBook(PIRANESI_15),
   play: async ({ canvas, userEvent }) => {
-    const [first] = await canvas.findAllByTestId("highlight-card");
+    const first = nth(await canvas.findAllByTestId("highlight-card"), 0);
     await userEvent.click(
-      within(first as HTMLElement).getByRole("button", {
-        name: "Highlight actions",
-      }),
+      within(first).getByRole("button", { name: "Highlight actions" }),
     );
     const menu = await canvas.findByRole("menu", { name: "Highlight actions" });
     const item = within(menu).getByRole("menuitem", { name: "Delete" });
@@ -869,5 +871,142 @@ export const TheSheetsQuoteCardAndCopyNeedText: Story = {
       sheet.getByRole("button", { name: "Quote card" }),
     ).toBeDisabled();
     await expect(sheet.getByRole("button", { name: "Copy" })).toBeDisabled();
+  },
+};
+
+export const OnlyOneRecolourIsAskedAtATime: Story = {
+  ...atWidth(1440),
+  beforeEach({ msw }) {
+    msw.use(
+      hanging("/api/highlights/:id/color", "patch"),
+      ...highlightsHandlers(PASSAGES),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const { scope } = await firstCard(canvas);
+    const more = scope.getByRole("button", { name: "Highlight actions" });
+    await userEvent.click(more);
+    await userEvent.click(
+      await scope.findByRole("menuitemradio", { name: "Rose" }),
+    );
+
+    // The first pick is still out, so a second would race it; the rest of the menu is as it was.
+    await userEvent.click(more);
+    await expect(
+      await scope.findByRole("menuitemradio", { name: "Violet" }),
+    ).toBeDisabled();
+    await expect(scope.getByRole("menuitem", { name: "Delete" })).toBeEnabled();
+  },
+};
+
+export const RecolouringOutOfTheColourFilterKeepsFocusOnTheList: Story = {
+  ...atWidth(1440),
+  ...withBook(PIRANESI_15),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Filter rose" }),
+    );
+    await waitFor(() =>
+      expect(canvas.getAllByTestId("highlight-card")).toHaveLength(3),
+    );
+    const first = within(nth(canvas.getAllByTestId("highlight-card"), 0));
+
+    await userEvent.click(
+      first.getByRole("button", { name: "Highlight actions" }),
+    );
+    await userEvent.click(
+      await first.findByRole("menuitemradio", { name: "Amber" }),
+    );
+
+    // The card leaves the rose list with focus inside it; focus goes to another card, not to the page.
+    await waitFor(() =>
+      expect(canvas.getAllByTestId("highlight-card")).toHaveLength(2),
+    );
+    await expect(
+      document.activeElement?.closest('[data-testid="highlight-card"]'),
+    ).not.toBeNull();
+  },
+};
+
+const copied: string[] = [];
+
+export const CopyingFromTheSheetSaysCopied: Story = {
+  ...atWidth(390),
+  beforeEach({ msw }) {
+    copied.length = 0;
+    msw.use(...highlightsHandlers(PASSAGES));
+    const restoreClipboard = fakeClipboard(copied);
+    const restoreTouch = withATouchScreen();
+    return () => {
+      restoreTouch();
+      restoreClipboard();
+    };
+  },
+  play: async ({ canvas, userEvent }) => {
+    const sheet = await openTheSheet(canvas, userEvent);
+
+    await userEvent.click(sheet.getByRole("button", { name: "Copy" }));
+
+    await expect(
+      await sheet.findByTestId("highlight-sheet-copy-feedback"),
+    ).toHaveTextContent("Copied");
+    await expect(copied).toEqual([
+      "A station at the edge of the map hears something answer.",
+    ]);
+  },
+};
+
+export const QuoteCardFromTheSheetTurnsTheCardUnderReducedMotion: Story = {
+  ...atWidth(390),
+  beforeEach: async ({ msw }) => {
+    msw.use(...highlightsHandlers(PASSAGES));
+    const restoreTouch = withATouchScreen();
+    const restoreMotion = await reduceMotion();
+    return async () => {
+      restoreTouch();
+      await restoreMotion();
+    };
+  },
+  play: async ({ canvas, userEvent }) => {
+    const errors = spyOn(console, "error");
+    try {
+      const { card, scope } = await firstCard(canvas);
+      const sheet = await openTheSheet(canvas, userEvent);
+
+      await userEvent.click(sheet.getByRole("button", { name: "Quote card" }));
+
+      // The sheet has no exit to wait out, so the turn runs as soon as it is gone, with the focus it hands over.
+      await waitFor(() => expect(card).toHaveClass("is-flipped"));
+      await waitFor(() =>
+        expect(scope.getByRole("button", { name: "Flip back" })).toHaveFocus(),
+      );
+      await expect(errors.mock.calls.flat().join(" ")).not.toMatch(/flushSync/);
+    } finally {
+      errors.mockRestore();
+    }
+  },
+};
+
+export const TheSheetKeepsItsFirstChoiceWhileItLeaves: Story = {
+  ...onATouchScreen(PASSAGES),
+  play: async ({ canvas, userEvent }) => {
+    const { card } = await firstCard(canvas);
+    const sheet = await openTheSheet(canvas, userEvent);
+    const remove = sheet.getByRole("button", { name: "Delete" });
+
+    await userEvent.click(sheet.getByRole("button", { name: "Quote card" }));
+
+    // While it leaves nothing on it takes a tap, and a key on a button it still holds doesn't replace the first choice.
+    await expect(
+      getComputedStyle(
+        canvas.getByRole("dialog", { name: "Highlight actions" }),
+      ).pointerEvents,
+    ).toBe("none");
+    remove.focus();
+    await userEvent.keyboard("{Enter}");
+
+    await waitFor(() => expect(card).toHaveClass("is-flipped"));
+    await expect(canvas.queryByRole("dialog")).not.toBeInTheDocument();
+    await expect(deleted).toEqual([]);
   },
 };

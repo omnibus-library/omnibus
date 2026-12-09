@@ -16,11 +16,13 @@ export function ColorChips({
   active,
   onPick,
   name = (color) => `Filter ${color}`,
+  disabled,
 }: {
   active: HighlightColor | null;
   onPick: (color: HighlightColor) => void;
   /** The chip's accessible name; "Filter amber" by default. */
   name?: (color: HighlightColor) => string;
+  disabled?: boolean;
 }) {
   return HIGHLIGHT_COLORS.map((color) => (
     <button
@@ -29,6 +31,7 @@ export function ColorChips({
       className={classes("rd-chip", active === color && "on")}
       aria-label={name(color)}
       aria-pressed={active === color}
+      disabled={disabled}
       onClick={() => onPick(color)}
     >
       <span className="rd-chip-dot" data-color={color} />

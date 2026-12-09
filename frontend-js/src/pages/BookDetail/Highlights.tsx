@@ -1,12 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   type BookDetail,
@@ -25,6 +18,7 @@ import {
 import { ChevronDownGlyph } from "../../components/Glyphs/Glyphs";
 import { Loading } from "../../components/Loading/Loading";
 import "../../components/Browse/Browse.css";
+import { MenuButton } from "../../components/MoreMenu/MenuButton";
 import { QuoteCard } from "../../components/QuoteCard/QuoteCard";
 import { useToast } from "../../components/Toast/Toast";
 import { prefersReducedMotion } from "../../motion";
@@ -55,7 +49,6 @@ import {
   NO_FILTER,
   sortHighlights,
 } from "./highlightList";
-import { MenuButton } from "./MenuButton";
 import {
   alignmentQuery,
   chaptersQuery,
@@ -173,7 +166,11 @@ function Passages({ book }: { book: BookDetail }) {
   } | null>(null);
   // What the sheet's choice does once it has left, so its return of focus has finished first.
   const afterSheet = useRef<(() => void) | undefined>(undefined);
+  const leaving = useRef(false);
+  // The first choice stands: a second one while the sheet fades has been answered already.
   const leaveSheet = (then?: () => void) => {
+    if (leaving.current) return;
+    leaving.current = true;
     afterSheet.current = then;
     setSheet((was) => was && { ...was, closing: true });
   };
@@ -216,6 +213,7 @@ function Passages({ book }: { book: BookDetail }) {
       highlight={highlight}
       chapters={chapters}
       coarse={coarse}
+      recoloring={recolor.isPending}
       onSaveImage={setQuoting}
       onDelete={askToDelete}
       onRecolor={changeColor}
@@ -229,6 +227,8 @@ function Passages({ book }: { book: BookDetail }) {
       className="bp-highlights"
       data-testid="highlights-section"
       aria-labelledby={TITLE_ID}
+      // Where focus lands when the card it was on leaves with nothing beside it.
+      tabIndex={-1}
     >
       {list === undefined ? (
         <>
@@ -262,14 +262,21 @@ function Passages({ book }: { book: BookDetail }) {
           </EmptyNote>
         </>
       ) : (
-        <Listing list={list} structure={structure} card={card} />
+        <Listing
+          list={list}
+          structure={structure}
+          card={card}
+          coarse={coarse}
+        />
       )}
       {sheet && (
         <ActionsSheet
           highlight={sheet.highlight}
+          recoloring={recolor.isPending}
           closing={sheet.closing}
           onDismiss={() => leaveSheet()}
           onClosed={() => {
+            leaving.current = false;
             setSheet(null);
             afterSheet.current?.();
           }}
@@ -351,7 +358,11 @@ function Summary({
   return (
     <p
       role="status"
-      className={classes("hl-summary", screenReaderOnly && "sr-only")}
+      // Never display: none, which would take the live region out of the tree before its first result.
+      className={classes(
+        "hl-summary",
+        (screenReaderOnly || line === "") && "sr-only",
+      )}
       data-testid="highlights-summary"
     >
       {line}
@@ -381,19 +392,19 @@ function NoMatch({ onClear }: { onClear: () => void }) {
 function PlainList({
   list,
   filter,
-  onFilter,
+  onClear,
   toolbar,
   note,
   card,
-  body,
+  bodyRef,
 }: {
   list: readonly Highlight[];
   filter: HighlightFilter;
-  onFilter: (filter: HighlightFilter) => void;
+  onClear: () => void;
   toolbar: ReactNode;
   note?: ReactNode;
   card: (h: Highlight) => ReactNode;
-  body: RefObject<HTMLDivElement | null>;
+  bodyRef: (el: HTMLDivElement | null) => void;
 }) {
   const found = useMemo(() => filterHighlights(list, filter), [list, filter]);
   const searching = filter.query.trim() !== "";
@@ -407,9 +418,9 @@ function PlainList({
         line={searching ? matchSummary(found.length, null) : ""}
         screenReaderOnly={found.length === 0}
       />
-      <div ref={body} className="hl-body">
+      <div ref={bodyRef} className="hl-body">
         {found.length === 0 ? (
-          <NoMatch onClear={() => onFilter(NO_FILTER)} />
+          <NoMatch onClear={onClear} />
         ) : (
           <CardList list={sortHighlights(found, "book")} card={card} />
         )}
@@ -423,17 +434,31 @@ function Listing({
   list,
   structure,
   card,
+  coarse,
 }: {
   list: readonly Highlight[];
   structure: Structure;
   card: (h: Highlight) => ReactNode;
+  coarse: boolean;
 }) {
   const [filter, setFilter] = useState<HighlightFilter>(NO_FILTER);
   const phone = useMediaQuery(PHONE_QUERY);
-  const body = useRef<HTMLDivElement>(null);
+  // State, not a ref, so the marks follow the body when another list swaps in under it.
+  const [body, setBody] = useState<HTMLDivElement | null>(null);
+  const field = useRef<HTMLInputElement>(null);
   useSearchMarks(body, filter.query, filter.scope);
+  // The message and its button leave with the filters, so focus goes to the field, else the section.
+  const clearFilters = () => {
+    setFilter(NO_FILTER);
+    (field.current ?? body?.closest("section"))?.focus();
+  };
   const toolbar = (
-    <HighlightsToolbar filter={filter} onFilter={setFilter} phone={phone} />
+    <HighlightsToolbar
+      filter={filter}
+      onFilter={setFilter}
+      phone={phone}
+      fieldRef={field}
+    />
   );
   switch (structure.kind) {
     case "waiting":
@@ -452,7 +477,7 @@ function Listing({
         <PlainList
           list={list}
           filter={filter}
-          onFilter={setFilter}
+          onClear={clearFilters}
           toolbar={toolbar}
           note={
             <p className="hl-note" data-testid="highlights-structure-error">
@@ -460,7 +485,7 @@ function Listing({
             </p>
           }
           card={card}
-          body={body}
+          bodyRef={setBody}
         />
       );
     case "none":
@@ -468,10 +493,10 @@ function Listing({
         <PlainList
           list={list}
           filter={filter}
-          onFilter={setFilter}
+          onClear={clearFilters}
           toolbar={toolbar}
           card={card}
-          body={body}
+          bodyRef={setBody}
         />
       );
     case "ready":
@@ -482,9 +507,12 @@ function Listing({
           progress={structure.progress}
           card={card}
           filter={filter}
-          onFilter={setFilter}
+          onClear={clearFilters}
           toolbar={toolbar}
           body={body}
+          bodyRef={setBody}
+          phone={phone}
+          coarse={coarse}
         />
       );
     default: {
@@ -604,21 +632,26 @@ function Browse({
   progress,
   card,
   filter,
-  onFilter,
+  onClear,
   toolbar,
   body,
+  bodyRef,
+  phone,
+  coarse,
 }: {
   list: readonly Highlight[];
   structure: BookStructure;
   progress: Progress | null;
   card: (h: Highlight) => ReactNode;
   filter: HighlightFilter;
-  onFilter: (filter: HighlightFilter) => void;
+  onClear: () => void;
   toolbar: ReactNode;
-  body: RefObject<HTMLDivElement | null>;
+  /** The element the cards are in, which a jump looks inside. */
+  body: HTMLDivElement | null;
+  bodyRef: (el: HTMLDivElement | null) => void;
+  phone: boolean;
+  coarse: boolean;
 }) {
-  const phone = useMediaQuery(PHONE_QUERY);
-  const coarse = useMediaQuery(COARSE_POINTER_QUERY);
   // The map's columns are too small a target for a finger, at any width.
   const touch = phone || coarse;
   const searching = filter.query.trim() !== "";
@@ -629,17 +662,6 @@ function Browse({
     () => buildBookMap(list, structure),
     [list, structure],
   );
-  // What the map draws: every highlight of the chosen colour, matched or not.
-  const colourMap = useMemo(
-    () =>
-      color === null
-        ? fullMap
-        : buildBookMap(
-            list.filter((h) => h.color === color),
-            structure,
-          ),
-    [fullMap, list, structure, color],
-  );
   // What the rows, the All list, the jump menu and the counts show.
   const found = useMemo(
     () => (filtering ? filterHighlights(list, filter) : list),
@@ -649,6 +671,15 @@ function Browse({
     () => (filtering ? buildBookMap(found, structure) : fullMap),
     [filtering, found, structure, fullMap],
   );
+  // What the map draws: every highlight of the chosen colour, matched or not.
+  const colourMap = useMemo(() => {
+    if (!searching) return foundMap;
+    if (color === null) return fullMap;
+    return buildBookMap(
+      filterHighlights(list, { ...NO_FILTER, color }),
+      structure,
+    );
+  }, [searching, foundMap, fullMap, list, structure, color]);
   const matches = useMemo(
     () =>
       searching
@@ -721,7 +752,7 @@ function Browse({
       setOpen((was) => new Set(was).add(column));
       if (!rows.lead.some((c) => c.index === column)) setFoldOpen(true);
     });
-    const landing = body.current?.querySelector<HTMLElement>(
+    const landing = body?.querySelector<HTMLElement>(
       inAll ? `[data-highlight-id="${firstId}"]` : `[data-chapter="${column}"]`,
     );
     if (!landing) return;
@@ -753,9 +784,9 @@ function Browse({
         line={matches ? matchSummary(found.length, matches.size) : ""}
         screenReaderOnly={found.length === 0}
       />
-      <div ref={body} className="hl-body">
+      <div ref={bodyRef} className="hl-body">
         {filtering && found.length === 0 ? (
-          <NoMatch onClear={() => onFilter(NO_FILTER)} />
+          <NoMatch onClear={onClear} />
         ) : view === "all" ? (
           <ul
             className="bp-quote-list cr-cards cr-all"

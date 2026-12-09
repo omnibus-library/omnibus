@@ -1,9 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { classes } from "../../classes";
-import {
-  MoreMenu,
-  type MoreMenuItem,
-} from "../../components/MoreMenu/MoreMenu";
+import { MoreMenu, type MoreMenuItem } from "./MoreMenu";
 
 /** A trigger button and the `MoreMenu` it opens, which holds its own open state. */
 export function MenuButton({

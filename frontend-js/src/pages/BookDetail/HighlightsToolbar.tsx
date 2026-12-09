@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type RefObject, useState } from "react";
 import { flushSync } from "react-dom";
 import { ColorChips } from "../../components/ColorChips/ColorChips";
 import { SearchGlyph, XGlyph } from "../../components/Glyphs/Glyphs";
@@ -18,12 +18,14 @@ export function HighlightsToolbar({
   filter,
   onFilter,
   phone,
+  fieldRef: field,
 }: {
   filter: HighlightFilter;
   onFilter: (filter: HighlightFilter) => void;
   phone: boolean;
+  /** The search field, for whoever must hand it focus. */
+  fieldRef: RefObject<HTMLInputElement | null>;
 }) {
-  const field = useRef<HTMLInputElement>(null);
   const [asked, setAsked] = useState(false);
   const showField = !phone || asked || filter.query !== "";
   return (

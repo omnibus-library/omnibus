@@ -12,6 +12,7 @@ import {
   RED_RISING_512,
   withBook,
 } from "../../testing/highlightBooks";
+import { realPointer } from "../../testing/pointer";
 import { atWidth } from "../../testing/viewport";
 import { PHONE_QUERY } from "../../useMediaQuery";
 import { Highlights } from "./Highlights";
@@ -398,6 +399,10 @@ const playNoMatch: Play = async ({ canvas, userEvent }) => {
 
   // Both the query and the colour are gone, and every highlight is listed again.
   await expect(canvas.queryByTestId("highlights-no-match")).toBeNull();
+  // The button left with the message, so focus went to the search field rather than the page.
+  await expect(
+    canvas.getByRole("searchbox", { name: "Search highlights" }),
+  ).toHaveFocus();
   await expect(
     canvas.getByRole("searchbox", { name: "Search highlights" }),
   ).toHaveValue("");
@@ -473,4 +478,33 @@ export const ClearingASearchRestoresTheOpenRuleOnAPhone: Story = {
   ...atWidth(390),
   ...withBook(FIRE_IN_SEVEN_CHAPTERS),
   play: playOpenRule,
+};
+
+export const TheSummaryIsInTheTreeBeforeTheFirstSearch: Story = {
+  ...atWidth(1440),
+  play: async ({ canvas }) => {
+    const summary = await canvas.findByTestId("highlights-summary");
+
+    // A live region has to be there before its words are, or the first result is never announced.
+    await expect(summary).toHaveAttribute("role", "status");
+    await expect(summary).toBeEmptyDOMElement();
+    await expect(getComputedStyle(summary).display).not.toBe("none");
+  },
+};
+
+export const AColourChipAnswersAPointerOverIt: Story = {
+  ...atWidth(1440),
+  play: async ({ canvas }) => {
+    const chip = within(
+      await canvas.findByRole("group", { name: "Colour" }),
+    ).getByRole("button", { name: "Filter rose" });
+    const atRest = getComputedStyle(chip).backgroundColor;
+
+    const pointer = await realPointer();
+    await pointer.hover(chip);
+
+    await waitFor(() =>
+      expect(getComputedStyle(chip).backgroundColor).not.toBe(atRest),
+    );
+  },
 };

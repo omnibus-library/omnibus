@@ -1,7 +1,11 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { BookDetail, Highlight, HighlightColor } from "../../api";
-import { Button, ButtonLink } from "../../components/Button/Button";
+import {
+  Button,
+  ButtonLink,
+  buttonClass,
+} from "../../components/Button/Button";
 import {
   ColorChips,
   HIGHLIGHT_COLORS,
@@ -12,10 +16,10 @@ import {
   MoreGlyph,
   RotateGlyph,
 } from "../../components/Glyphs/Glyphs";
+import { MenuButton } from "../../components/MoreMenu/MenuButton";
 import { Sheet } from "../../components/Sheet/Sheet";
-import { formatLongDate } from "../../format";
+import { capitalize, formatLongDate } from "../../format";
 import { highlightLocator, readerDeepLink } from "./highlightAnchors";
-import { MenuButton } from "./MenuButton";
 import { RenderedMarkdown } from "./RenderedMarkdown";
 import type { Chapter } from "./readout";
 
@@ -25,15 +29,14 @@ type CardProps = {
   chapters: readonly Chapter[];
   /** A touch screen has no hover to bring the tools out, so one ⋯ button opens them in a sheet. */
   coarse: boolean;
+  /** A recolour is out, so the colours wait: a second pick would race the first. */
+  recoloring: boolean;
   onSaveImage: (h: Highlight) => void;
   onDelete: (h: Highlight) => void;
   onRecolor: (h: Highlight, color: HighlightColor) => void;
   /** Opens the sheet of actions; `quoteCard` is what its Quote card runs once the sheet has gone. */
   onActions: (h: Highlight, quoteCard: () => void) => void;
 };
-
-const titled = (color: string) =>
-  color.charAt(0).toUpperCase() + color.slice(1);
 
 /**
  * A passage on a card that turns over to its shareable face, where "Save image…" opens the quote card editor.
@@ -44,6 +47,7 @@ export function HighlightCard({
   highlight,
   chapters,
   coarse,
+  recoloring,
   onSaveImage,
   onDelete,
   onRecolor,
@@ -54,8 +58,24 @@ export function HighlightCard({
   const date = formatLongDate(highlight.createdAt);
   const author = book.authors[0];
   const [flipped, setFlipped] = useState(false);
+  const item = useRef<HTMLLIElement>(null);
   const front = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null);
+  // A card that leaves holding focus, recoloured out of a colour filter say, hands it to the next card, else the section, rather than the page.
+  useLayoutEffect(() => {
+    const card = item.current;
+    return () => {
+      if (!card?.contains(document.activeElement)) return;
+      const section = card.closest("section");
+      const cards = [
+        ...(section?.querySelectorAll<HTMLElement>(
+          '[data-testid="highlight-card"]',
+        ) ?? []),
+      ];
+      const at = cards.indexOf(card);
+      (cards[at + 1] ?? cards[at - 1] ?? section)?.focus();
+    };
+  }, []);
   // The hidden face is inert and cannot take focus until it is the live one, so focus
   // follows the card only after React has rendered the turn.
   const turn = (toBack: boolean) => {
@@ -68,6 +88,7 @@ export function HighlightCard({
   const noText = text === null;
   return (
     <li
+      ref={item}
       className={flipped ? "bp-quote is-flipped" : "bp-quote"}
       data-testid="highlight-card"
       data-color={color}
@@ -82,10 +103,17 @@ export function HighlightCard({
           data-testid="highlight-front"
           inert={flipped}
         >
-          <blockquote>{text ?? "(highlighted passage)"}</blockquote>
+          <blockquote className={noText ? "bp-quote-missing" : undefined}>
+            {text ?? "(highlighted passage)"}
+          </blockquote>
           {note && (
             <div className="bp-quote-note" data-testid="highlight-note">
-              <RenderedMarkdown html={noteHtml} md={note} />
+              {/* Unrendered markdown shows its spoilers as typed, which a search must not mark. */}
+              <RenderedMarkdown
+                html={noteHtml}
+                md={note}
+                className={noteHtml === null ? "bp-note-raw" : undefined}
+              />
             </div>
           )}
           <p className="bp-quote-meta" data-testid="highlight-meta">
@@ -133,16 +161,21 @@ export function HighlightCard({
                   disabled={noText}
                 />
                 <MenuButton
-                  className="btn ghost sm bp-quote-more"
+                  className={buttonClass({
+                    variant: "ghost",
+                    size: "sm",
+                    className: "bp-quote-more",
+                  })}
                   ariaLabel="Highlight actions"
                   menuLabel="Highlight actions"
                   radio
                   checkBesideIcon
                   items={[
                     ...HIGHLIGHT_COLORS.map((swatch) => ({
-                      label: titled(swatch),
+                      label: capitalize(swatch),
                       testId: `highlight-recolor-${swatch}`,
                       checked: swatch === color,
+                      disabled: recoloring,
                       icon: (
                         <span className="rd-chip-dot" data-color={swatch} />
                       ),
@@ -196,6 +229,7 @@ export function HighlightCard({
  */
 export function ActionsSheet({
   highlight,
+  recoloring,
   closing,
   onDismiss,
   onClosed,
@@ -205,6 +239,7 @@ export function ActionsSheet({
   onRecolor,
 }: {
   highlight: Highlight;
+  recoloring: boolean;
   closing: boolean;
   onDismiss: () => void;
   onClosed: () => void;
@@ -242,6 +277,7 @@ export function ActionsSheet({
         <div className="hl-sheet-colours" role="group" aria-label="Recolour">
           <ColorChips
             active={highlight.color}
+            disabled={recoloring}
             name={(swatch) => `Recolour ${swatch}`}
             onPick={(swatch) => {
               onRecolor(highlight, swatch);
