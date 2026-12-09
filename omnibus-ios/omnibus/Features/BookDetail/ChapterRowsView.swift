@@ -7,12 +7,9 @@ import SwiftUI
 
 struct ChapterRowsView<Card: View>: View {
     let map: BookMap
-    let rows: (lead: [MapColumn], folded: [MapColumn])
     /// The column the reader is in, if known.
     let readingColumn: Int?
     let browse: HighlightsBrowse
-    /// Whether to count the chapters with no highlights; a search leaves them out of the list altogether.
-    var countsEmptyChapters = true
     /// How far above a row a jump has to aim, for the row to land below the pinned tabs rather than under them.
     var jumpClearance: CGFloat = 0
     var onToggle: (RowKey) -> Void
@@ -20,6 +17,10 @@ struct ChapterRowsView<Card: View>: View {
     let card: (Highlight) -> Card
 
     @Environment(\.palette) private var palette
+
+    private var rows: (lead: [MapColumn], folded: [MapColumn]) {
+        browse.rows(in: map)
+    }
 
     private var emptyChapters: Int {
         map.columns.filter { $0.highlights.isEmpty }.count
@@ -38,7 +39,7 @@ struct ChapterRowsView<Card: View>: View {
                     row(.chapter(column.index), title: column.title, highlights: column.highlights)
                 }
             }
-            if countsEmptyChapters, emptyChapters > 0 {
+            if browse.countsEmptyChapters, emptyChapters > 0 {
                 Text("\(emptyChapters) more chapter\(emptyChapters == 1 ? "" : "s"), no highlights yet")
                     .font(.ui(15))
                     .foregroundStyle(palette.ink2Color)
@@ -65,7 +66,9 @@ struct ChapterRowsView<Card: View>: View {
                 header(key, title: title, highlights: highlights, open: open)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(BookMapRules.chapterLabel(title, highlights: highlights.count))
+            .accessibilityLabel(
+                BookMapRules.chapterLabel(title, highlights: highlights.count, reading: key == readingKey)
+            )
             .accessibilityValue(open ? "Expanded" : "Collapsed")
             .accessibilityAddTraits(.isHeader)
 
@@ -78,12 +81,7 @@ struct ChapterRowsView<Card: View>: View {
                 }
             }
         }
-        .background(alignment: .top) {
-            Color.clear
-                .frame(height: jumpClearance)
-                .alignmentGuide(.top) { $0[.bottom] }
-                .id(JumpTarget.row(key))
-        }
+        .jumpAnchor(JumpTarget.row(key), clearance: jumpClearance)
     }
 
     private func header(_ key: RowKey, title: String, highlights: [Highlight], open: Bool) -> some View {

@@ -1,33 +1,44 @@
 //  BookMapView.swift
 //  The map card on the Highlights tab: the whole book as columns, each as wide as its share and
 //  marked with its highlights, the reader's place on it, and the "Jump to chapter" menu that does
-//  the jumping — the columns themselves are too small a target for a finger.
+//  the jumping on a phone — the columns themselves are too small a target for a finger. Where the
+//  page is wide, each column is a button of its own.
 
 import SwiftUI
 
 struct BookMapView: View {
     let map: BookMap
     let mark: ReaderMark?
-    /// The line a search leaves in the card, in place of the way to jump.
+    /// The line a search leaves in the card.
     var summary: String?
-    /// Whether the columns holding nothing are dimmed, as while a search leaves most of them empty.
-    var dimsEmptyColumns = false
+    /// Whether a search is narrowing the map: the columns holding no match are dimmed, and the rest
+    /// carry how many they hold.
+    var searching = false
+    /// Whether choosing a chapter jumps to it. Off while the search field is up, which lists rows only.
+    var jumps = true
     var onJump: (Int) -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private static let plateHeight: CGFloat = 64
-    /// Room above the plates for the marker's label, and below them for the column numbers.
+    /// Room above the plates for the marker's label.
     private static let labelRoom: CGFloat = 26
-    private static let numberRoom: CGFloat = 18
+
+    /// Room below the plates for the column numbers, or for the match counts, which may take two lines.
+    private var numberRoom: CGFloat { searching ? 30 : 18 }
+
+    /// Where the page is wide a column is a button, named for its chapter; on a phone it is decoration
+    /// and the "Jump to chapter" menu does the jumping.
+    private var columnsAreButtons: Bool { jumps && sizeClass == .regular }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             GeometryReader { proxy in
                 columns(width: proxy.size.width)
             }
-            .frame(height: Self.labelRoom + Self.plateHeight + Self.numberRoom)
-            .accessibilityHidden(true)
+            .frame(height: Self.labelRoom + Self.plateHeight + numberRoom)
+            .accessibilityHidden(!columnsAreButtons)
 
             if summary != nil || showsJump {
                 HStack {
@@ -51,7 +62,7 @@ struct BookMapView: View {
     }
 
     private var showsJump: Bool {
-        !dimsEmptyColumns && !map.filled.isEmpty
+        jumps && !map.filled.isEmpty
     }
 
     // MARK: - Columns
@@ -60,15 +71,34 @@ struct BookMapView: View {
         let frames = ColumnFrames(weights: map.columns.map { $0.weight }, width: width)
         let busiest = max(1, map.columns.map { $0.highlights.count }.max() ?? 1)
         let numbered = BookMapRules.numberedColumns(weights: map.columns.map { $0.weight })
+        // A column too narrow for its dots is drawn as a bar, whatever the counts say.
+        let dotted = map.marks == .dots && BookMapRules.dotsFit(
+            counts: map.columns.map { $0.highlights.count },
+            capacities: frames.widths.map {
+                BookMapRules.dotCapacity(width: Double($0), height: Double(Self.plateHeight))
+            }
+        )
+        let counts = CountLabels(map: map, frames: frames, width: width)
+        let below = Self.labelRoom + Self.plateHeight + 4
         return ZStack(alignment: .topLeading) {
             ForEach(map.columns) { column in
-                plate(column, width: frames.widths[column.index], busiest: busiest)
+                control(column, width: frames.widths[column.index], busiest: busiest, dotted: dotted)
                     .offset(x: frames.starts[column.index], y: Self.labelRoom)
-                if numbered.contains(column.index) {
+                if numbered.contains(column.index) && !searching {
                     Text("\(column.index + 1)")
                         .font(.monoUI(10))
                         .foregroundStyle(palette.ink3Color)
-                        .offset(x: frames.starts[column.index], y: Self.labelRoom + Self.plateHeight + 4)
+                        .accessibilityHidden(true)
+                        .offset(x: frames.starts[column.index], y: below)
+                }
+            }
+            if searching {
+                ForEach(counts.labels) { label in
+                    Text(label.text)
+                        .font(.monoUI(10, weight: .bold))
+                        .foregroundStyle(palette.ink0Color)
+                        .accessibilityHidden(true)
+                        .offset(x: label.x, y: below + CGFloat(label.line) * 12)
                 }
             }
             if let mark {
@@ -78,14 +108,34 @@ struct BookMapView: View {
         .frame(width: width, alignment: .topLeading)
     }
 
-    private func plate(_ column: MapColumn, width: CGFloat, busiest: Int) -> some View {
+    /// A column, which jumps to its chapter when it holds highlights and the columns are buttons.
+    @ViewBuilder
+    private func control(_ column: MapColumn, width: CGFloat, busiest: Int, dotted: Bool) -> some View {
+        if columnsAreButtons, !column.highlights.isEmpty {
+            Button {
+                Haptics.select()
+                onJump(column.index)
+            } label: {
+                plate(column, width: width, busiest: busiest, dotted: dotted)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(
+                BookMapRules.chapterLabel(column.title, highlights: column.highlights.count)
+            )
+        } else {
+            plate(column, width: width, busiest: busiest, dotted: dotted)
+        }
+    }
+
+    private func plate(_ column: MapColumn, width: CGFloat, busiest: Int, dotted: Bool) -> some View {
         let ahead = mark.map { column.index > $0.column } ?? false
-        let dimmed = ahead || (dimsEmptyColumns && column.highlights.isEmpty)
+        let dimmed = ahead || (searching && column.highlights.isEmpty)
         return ZStack(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 3, style: .continuous).fill(palette.bg2Color)
-            switch map.marks {
-            case .dots: dots(column, width: width)
-            case .bars: bar(column, busiest: busiest)
+            if dotted {
+                dots(column, width: width)
+            } else {
+                bar(column, busiest: busiest)
             }
         }
         .frame(width: width, height: Self.plateHeight)
@@ -95,9 +145,9 @@ struct BookMapView: View {
 
     /// One dot per highlight, wrapped to the column's width and sitting on its floor.
     private func dots(_ column: MapColumn, width: CGFloat) -> some View {
-        let size: CGFloat = 6
-        let gap: CGFloat = 3
-        let perRow = max(1, Int((width - 4 + gap) / (size + gap)))
+        let size = CGFloat(BookMapRules.dotSize)
+        let gap = CGFloat(BookMapRules.dotGap)
+        let perRow = BookMapRules.dotsPerRow(width: Double(width))
         let colors = column.highlights.map { $0.color }
         let rows = stride(from: 0, to: colors.count, by: perRow).map {
             Array(colors[$0..<min($0 + perRow, colors.count)])
@@ -111,7 +161,7 @@ struct BookMapView: View {
                 }
             }
         }
-        .padding(.bottom, 4)
+        .padding(.bottom, CGFloat(BookMapRules.dotInset))
     }
 
     /// One bar `share` of the plate high, split by colour.
@@ -166,17 +216,58 @@ struct BookMapView: View {
                 }
             }
         } label: {
-            HStack(spacing: 4) {
-                Text("Jump to chapter")
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 11, weight: .semibold))
-            }
-            .font(.ui(14, weight: .medium))
-            .foregroundStyle(palette.bookText)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            MenuPillLabel(title: "Jump to chapter")
         }
         .accessibilityLabel("Jump to chapter")
+    }
+}
+
+/// The label of a pull-down on the Highlights tab: what it is, or what it is set to, and the chevron.
+struct MenuPillLabel: View {
+    let title: String
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(title)
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.system(size: 11, weight: .semibold))
+        }
+        .font(.ui(15, weight: .medium))
+        .foregroundStyle(palette.bookText)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Where each matching column's match count sits under it: centred, and on a second line where the
+/// first is taken by the count before it.
+private struct CountLabels {
+    struct Tally: Identifiable {
+        let index: Int
+        let text: String
+        let x: CGFloat
+        let line: Int
+
+        var id: Int { index }
+    }
+
+    let labels: [Tally]
+
+    init(map: BookMap, frames: ColumnFrames, width: CGFloat) {
+        var taken: [CGFloat] = [-.infinity, -.infinity]
+        var labels: [Tally] = []
+        for column in map.columns where !column.highlights.isEmpty {
+            let text = "\(column.highlights.count)"
+            let labelWidth = CGFloat(text.count) * 6 + 2
+            let centre = frames.starts[column.index] + frames.widths[column.index] / 2
+            let left = min(max(centre - labelWidth / 2, 0), max(width - labelWidth, 0))
+            let line = left >= taken[0] ? 0 : 1
+            taken[line] = left + labelWidth + 1
+            labels.append(Tally(index: column.index, text: text, x: left, line: line))
+        }
+        self.labels = labels
     }
 }
 

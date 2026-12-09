@@ -98,19 +98,7 @@ struct AnnotationMenu: View {
                     Haptics.select()
                     onColor(color)
                 } label: {
-                    Circle()
-                        .fill(color.tint)
-                        .frame(width: 26, height: 26)
-                        .overlay(
-                            Circle().strokeBorder(.white.opacity(0.28), lineWidth: 1)
-                        )
-                        .overlay {
-                            if current == color {
-                                Circle()
-                                    .strokeBorder(ink, lineWidth: 2)
-                                    .padding(-4)
-                            }
-                        }
+                    HighlightSwatch(color: color, ring: current == color ? ink : nil)
                         .frame(maxWidth: .infinity)
                         .frame(height: 44)
                         .contentShape(Rectangle())

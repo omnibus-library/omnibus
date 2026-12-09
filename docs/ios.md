@@ -262,9 +262,12 @@ The Highlights tab opens with the book map the web's does. Its rules are pure Sw
 `bookMap.ts` and `highlightList.ts` with their test cases, so the two clients put a passage in
 the same chapter. The columns come from the alignment's table of contents, else from
 `GET /api/ebooks/{uuid}/chapters` (a PDF's outline, or sections and page ranges when there is
-none), and nothing is drawn until both reads have answered. The marker takes the stage's own
-percent, so the two never disagree. The open rule is taken once when the map first draws, so
-opening a chapter never reorders the rows under the reader's hand.
+none) — read when the tab first opens, not with the page — and nothing is drawn until both
+reads and the reader's position have answered (`BookMapRules.tabStructure`). The marker takes
+the stage's own percent, so the two never disagree. The open rule is taken once when the map
+first draws, so opening a chapter never reorders the rows under the reader's hand. What each
+sort and search reads off a highlight (its document, its place in it, its note's text) is
+indexed once when the highlights arrive (`HighlightIndex`), not on every redraw.
 
 ## Reader
 

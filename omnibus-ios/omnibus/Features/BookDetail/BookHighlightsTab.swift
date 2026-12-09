@@ -21,25 +21,12 @@ struct BookHighlightsTab: View {
     @State private var searchOpen = false
     @FocusState private var searchFocused: Bool
 
-    /// What the tab can say about the book's structure yet.
-    private enum Structure {
-        case waiting
-        case failed
-        /// A book with no text, or only one document: no map, a plain list.
-        case unmapped
-        case ready(BookStructure)
-    }
-
-    private var structure: Structure {
-        guard book.hasEbook else { return .unmapped }
-        if model.chaptersAnswer == .waiting || model.chapterListAnswer == .waiting { return .waiting }
-        if model.chaptersAnswer == .failed || model.chapterListAnswer == .failed { return .failed }
-        guard let list = model.chapterList,
-              let built = BookMapRules.structure(
-                  toc: model.chapters, list: list, hasEpub: book.hasEpub
-              )
-        else { return .unmapped }
-        return .ready(built)
+    private var structure: HighlightsStructure {
+        BookMapRules.tabStructure(
+            hasText: book.hasEbook, hasEpub: book.hasEpub, chapters: model.chapters,
+            chaptersAnswer: model.chaptersAnswer, list: model.chapterList,
+            listAnswer: model.chapterListAnswer, progress: model.progressAnswer
+        )
     }
 
     var body: some View {
@@ -47,6 +34,11 @@ struct BookHighlightsTab: View {
             VStack(alignment: .leading, spacing: 0) {
                 content(proxy)
             }
+        }
+        // The table of contents is read when the tab first opens, and only for a book with text.
+        .task {
+            guard book.hasEbook else { return }
+            await model.loadChapterList(uuid: book.uuid)
         }
     }
 
@@ -64,7 +56,8 @@ struct BookHighlightsTab: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
         } else {
-            switch structure {
+            let state = structure
+            switch state {
             case .waiting:
                 heading
                 HStack(spacing: 10) {
@@ -80,10 +73,10 @@ struct BookHighlightsTab: View {
                     .font(.ui(15))
                     .foregroundStyle(palette.ink1Color)
                     .padding(.top, 8)
-                bookOrderList
+                bookOrderList(state)
             case .unmapped:
                 heading
-                bookOrderList
+                bookOrderList(state)
             case .ready(let built):
                 ready(built, proxy)
             }
@@ -92,11 +85,14 @@ struct BookHighlightsTab: View {
 
     // MARK: - Without a map
 
-    private var bookOrderList: some View {
+    private func bookOrderList(_ state: HighlightsStructure) -> some View {
+        let chapters = state.footerChapters(alignment: model.chapters)
         // Lazy: a heavily-annotated book's list has no upper bound.
-        LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(HighlightList.sorted(model.highlights, by: .book)) { highlight in
-                keptLine(highlight)
+        return LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(
+                HighlightList.sorted(model.highlights, by: .book, index: model.highlightIndex)
+            ) { highlight in
+                keptLine(highlight, chapters: chapters)
             }
         }
     }
@@ -105,15 +101,18 @@ struct BookHighlightsTab: View {
 
     @ViewBuilder
     private func ready(_ built: BookStructure, _ proxy: ScrollViewProxy) -> some View {
-        let everything = BookMapRules.build(model.highlights, structure: built)
+        let index = model.highlightIndex
         let mark = readerMark(built)
-        let current = browse ?? HighlightsBrowse(map: everything, readingColumn: mark?.column)
+        let current = browse ?? HighlightsBrowse(
+            map: BookMapRules.build(model.highlights, structure: built, index: index),
+            readingColumn: mark?.column
+        )
         // The filters narrow the list before the map is built, so the map, rows and counts all follow them.
-        let listed = HighlightList.filtered(model.highlights, by: current.filter)
-        let map = current.filter == HighlightFilter()
-            ? everything : BookMapRules.build(listed, structure: built)
+        let listed = HighlightList.filtered(model.highlights, by: current.filter, index: index)
+        let map = BookMapRules.build(listed, structure: built, index: index)
         // A search is read as rows, whichever view the reader left off in.
         let asRows = searchOpen || current.view == .chapters
+        let chapters = HighlightsStructure.ready(built).footerChapters(alignment: model.chapters)
 
         header(current)
 
@@ -130,7 +129,7 @@ struct BookHighlightsTab: View {
         BookMapView(
             map: map, mark: mark,
             summary: current.isSearching && !listed.isEmpty ? HighlightList.searchSummary(map) : nil,
-            dimsEmptyColumns: current.isSearching
+            searching: current.isSearching, jumps: !searchOpen
         ) { column in
             jump(to: column, in: map, current: current, proxy: proxy)
         }
@@ -161,28 +160,27 @@ struct BookHighlightsTab: View {
 
         if current.isSearching && listed.isEmpty {
             noMatches(current)
+        } else if let color = current.filter.color, listed.isEmpty {
+            noneOfColor(color, current)
         } else if asRows {
             ChapterRowsView(
-                map: map, rows: current.rows(in: map), readingColumn: mark?.column, browse: current,
-                countsEmptyChapters: !current.isSearching, jumpClearance: jumpClearance,
+                map: map, readingColumn: mark?.column, browse: current, jumpClearance: jumpClearance,
                 onToggle: { key in update(current) { $0.toggle(key) } },
                 onFold: { update(current) { $0.toggleFold() } },
                 card: { highlight in
-                    keptLine(highlight, marking: current.isSearching ? current.filter.query : nil)
+                    keptLine(
+                        highlight, chapters: chapters,
+                        marking: current.isSearching ? current.filter.query : nil
+                    )
                 }
             )
             .padding(.top, 8)
         } else {
             // Lazy: a heavily-annotated book's list has no upper bound.
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(HighlightList.sorted(listed, by: current.sort)) { highlight in
-                    keptLine(highlight)
-                        .background(alignment: .top) {
-                            Color.clear
-                                .frame(height: jumpClearance)
-                                .alignmentGuide(.top) { $0[.bottom] }
-                                .id(JumpTarget.highlight(highlight.id))
-                        }
+                ForEach(HighlightList.sorted(listed, by: current.sort, index: index)) { highlight in
+                    keptLine(highlight, chapters: chapters)
+                        .jumpAnchor(JumpTarget.highlight(highlight.id), clearance: jumpClearance)
                 }
             }
             .padding(.top, 8)
@@ -194,8 +192,10 @@ struct BookHighlightsTab: View {
         BookMapRules.readerMark(
             built,
             percent: model.fraction.map { $0 * 100 },
-            readingCFI: model.fractionIsAudio
-                ? nil : (model.epubProgress?.epubCFI ?? model.epubProgress?.derivedEpubCFI)
+            readingCFI: BookMapRules.readingCFI(
+                listening: model.fractionIsAudio, cfi: model.epubProgress?.epubCFI,
+                derived: model.epubProgress?.derivedEpubCFI
+            )
         )
     }
 
@@ -229,12 +229,13 @@ struct BookHighlightsTab: View {
         }
     }
 
-    private func keptLine(_ highlight: Highlight, marking: String? = nil) -> some View {
+    /// A card, naming its chapter from `chapters`: the map's own when there is one.
+    private func keptLine(
+        _ highlight: Highlight, chapters: [AlignmentEbookChapter], marking: String? = nil
+    ) -> some View {
         KeptLineRow(
             highlight: highlight,
-            chapter: ChapterLocator.label(
-                chapters: model.chapters, cfi: highlight.epubCFIRange
-            ),
+            chapter: ChapterLocator.label(chapters: chapters, cfi: highlight.epubCFIRange),
             opensInBook: DetailRead.opensInBook(
                 hasEpub: book.hasEpub, anchor: highlight.epubCFIRange
             ),
@@ -303,7 +304,7 @@ struct BookHighlightsTab: View {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 17))
                         .foregroundStyle(palette.ink2Color)
-                        .frame(width: 32, height: 44)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -329,6 +330,23 @@ struct BookHighlightsTab: View {
                 }
             }
         )
+    }
+
+    /// A colour with no highlights in the book, in either view, and the way back to all of them.
+    private func noneOfColor(_ color: HighlightColor, _ current: HighlightsBrowse) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("No \(color.label.lowercased()) highlights.")
+                .font(.ui(16))
+                .foregroundStyle(palette.ink1Color)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Show all colors") {
+                update(current) { $0.filter.color = nil }
+            }
+            .font(.ui(16, weight: .semibold))
+            .foregroundStyle(palette.bookText)
+            .frame(minHeight: 44)
+        }
+        .padding(.top, 16)
     }
 
     private func noMatches(_ current: HighlightsBrowse) -> some View {
@@ -383,14 +401,7 @@ private struct ColorChips: View {
                     Haptics.select()
                     onSelect(color)
                 } label: {
-                    Circle()
-                        .fill(color.tint)
-                        .frame(width: 26, height: 26)
-                        .overlay(
-                            Circle()
-                                .strokeBorder(palette.ink0Color, lineWidth: selection == color ? 2 : 0)
-                                .padding(-4)
-                        )
+                    HighlightSwatch(color: color, ring: selection == color ? palette.ink0Color : nil)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -429,13 +440,14 @@ private struct PillSwitch<Option: Hashable>: View {
                         .background(
                             Capsule().fill(selection == option ? palette.bg3Color : Color.clear)
                         )
-                        .contentShape(Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selection == option ? .isSelected : [])
             }
         }
-        .padding(4)
+        .padding(.horizontal, 4)
         .background(Capsule().fill(palette.bg2Color))
     }
 }
@@ -445,32 +457,19 @@ private struct SortMenu: View {
     let selection: HighlightSort
     var onSelect: (HighlightSort) -> Void
 
-    @Environment(\.palette) private var palette
-
     var body: some View {
         Menu {
-            ForEach(HighlightSort.allCases, id: \.self) { sort in
-                Button {
+            Picker("Sort", selection: Binding(
+                get: { selection },
+                set: { sort in
                     Haptics.select()
                     onSelect(sort)
-                } label: {
-                    if sort == selection {
-                        Label(sort.label, systemImage: "checkmark")
-                    } else {
-                        Text(sort.label)
-                    }
                 }
+            )) {
+                ForEach(HighlightSort.allCases, id: \.self) { Text($0.label).tag($0) }
             }
         } label: {
-            HStack(spacing: 4) {
-                Text(selection.label)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 11, weight: .semibold))
-            }
-            .font(.ui(15, weight: .medium))
-            .foregroundStyle(palette.bookText)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            MenuPillLabel(title: selection.label)
         }
     }
 }
