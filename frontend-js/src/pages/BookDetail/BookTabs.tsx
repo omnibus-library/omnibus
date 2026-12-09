@@ -12,8 +12,8 @@ import { turnMode, turnPage } from "../../viewTransition";
 
 export const TABS = [
   { id: "overview", label: "Overview" },
-  { id: "reviews", label: "Reviews" },
-  { id: "highlights", label: "Highlights & Journal", short: "Highlights" },
+  { id: "reviews", label: "Reviews & Journal", short: "Reviews" },
+  { id: "highlights", label: "Highlights" },
   { id: "files", label: "Files & Details", short: "Files" },
 ] as const;
 

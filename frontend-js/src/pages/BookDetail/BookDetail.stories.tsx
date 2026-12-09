@@ -96,8 +96,8 @@ export const Loaded: Story = {
 
 const TAB_NAMES = [
   "Overview",
-  "Reviews",
-  "Highlights & Journal",
+  "Reviews & Journal",
+  "Highlights",
   "Files & Details",
 ];
 
@@ -128,7 +128,9 @@ export const ClickingATabShowsItsPanel: Story = {
     msw.use(...bookDetailHandlers(BOOK));
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
-    const reviews = await canvas.findByRole("tab", { name: "Reviews" });
+    const reviews = await canvas.findByRole("tab", {
+      name: "Reviews & Journal",
+    });
 
     await userEvent.click(reviews);
 
@@ -140,7 +142,7 @@ export const ClickingATabShowsItsPanel: Story = {
       "false",
     );
     await expect(
-      canvas.getByRole("tabpanel", { name: "Reviews" }),
+      canvas.getByRole("tabpanel", { name: "Reviews & Journal" }),
     ).toBeVisible();
     await expect(
       canvasElement.querySelector("#bp-panel-overview"),
@@ -162,11 +164,11 @@ export const HighlightsTabPutsPassagesBesideTheJournal: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(
-      await canvas.findByRole("tab", { name: "Highlights & Journal" }),
+      await canvas.findByRole("tab", { name: "Highlights" }),
     );
 
     const panel = await canvas.findByRole("tabpanel", {
-      name: "Highlights & Journal",
+      name: "Highlights",
     });
     await expect(
       await within(panel).findByRole("heading", { name: "Highlights 1" }),
@@ -195,22 +197,22 @@ export const ArrowKeysMoveBetweenTabs: Story = {
       waitFor(() => expect(tab(name)).toHaveAttribute("aria-selected", "true"));
 
     await userEvent.keyboard("{ArrowRight}");
-    await waitFor(() => expect(tab("Reviews")).toHaveFocus());
-    await selected("Reviews");
+    await waitFor(() => expect(tab("Reviews & Journal")).toHaveFocus());
+    await selected("Reviews & Journal");
 
     await userEvent.keyboard("{End}");
     await waitFor(() => expect(tab("Files & Details")).toHaveFocus());
     await selected("Files & Details");
 
     await userEvent.keyboard("{ArrowLeft}");
-    await waitFor(() => expect(tab("Highlights & Journal")).toHaveFocus());
-    await selected("Highlights & Journal");
+    await waitFor(() => expect(tab("Highlights")).toHaveFocus());
+    await selected("Highlights");
 
     await userEvent.keyboard("{Home}");
     await waitFor(() => expect(tab("Overview")).toHaveFocus());
     await selected("Overview");
     // Roving focus: only the open tab is in the tab order.
-    await expect(tab("Reviews")).toHaveAttribute("tabindex", "-1");
+    await expect(tab("Reviews & Journal")).toHaveAttribute("tabindex", "-1");
   },
 };
 
@@ -296,16 +298,17 @@ export const HouseholdRatingOpensTheReviewsTab: Story = {
     );
 
     await waitFor(() =>
-      expect(canvas.getByRole("tab", { name: "Reviews" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      ),
+      expect(
+        canvas.getByRole("tab", { name: "Reviews & Journal" }),
+      ).toHaveAttribute("aria-selected", "true"),
     );
     // Focus follows the turn, which has to be drawn first.
     await waitFor(() =>
-      expect(canvas.getByRole("tab", { name: "Reviews" })).toHaveFocus(),
+      expect(
+        canvas.getByRole("tab", { name: "Reviews & Journal" }),
+      ).toHaveFocus(),
     );
-    const panel = canvas.getByRole("tabpanel", { name: "Reviews" });
+    const panel = canvas.getByRole("tabpanel", { name: "Reviews & Journal" });
     await waitFor(() => {
       const box = panel.getBoundingClientRect();
       expect(box.top).toBeGreaterThanOrEqual(0);
@@ -370,7 +373,7 @@ export const ManyReviewsLinkTurnsWithoutMorphingThePanel: Story = {
       expect(pseudos).not.toContain("::view-transition-group(bp-tab-page)");
       expect(window.scrollY).toBe(scrolledFrom);
     });
-    const tab = canvas.getByRole("tab", { name: "Reviews" });
+    const tab = canvas.getByRole("tab", { name: "Reviews & Journal" });
     await waitFor(() => expect(tab).toHaveAttribute("aria-selected", "true"));
     // Focus follows the turn, which has to be drawn first.
     await waitFor(() => expect(tab).toHaveFocus());
@@ -411,7 +414,7 @@ export const AnotherTabPickedDuringTheTurnKeepsFocus: Story = {
     // Neither the first turn's focus nor its scroll follows them to the Reviews tab.
     await expect(files).toHaveFocus();
     await expect(
-      canvas.getByRole("tab", { name: "Reviews" }),
+      canvas.getByRole("tab", { name: "Reviews & Journal" }),
     ).not.toHaveFocus();
   },
 };
@@ -432,7 +435,9 @@ export const AHeroTapShowsOnTheReviewsTabToo: Story = {
     await waitFor(() => expect(star).toBeEnabled());
     await userEvent.click(star);
     await waitFor(() => expect(patches).toEqual([{ stars: 4 }]));
-    await userEvent.click(canvas.getByRole("tab", { name: "Reviews" }));
+    await userEvent.click(
+      canvas.getByRole("tab", { name: "Reviews & Journal" }),
+    );
 
     const card = await canvas.findByTestId("my-review");
     await expect(
@@ -460,12 +465,11 @@ export const LeaveAReviewLandsOnTheRatingInTheReviewsTab: Story = {
     );
 
     await waitFor(() =>
-      expect(canvas.getByRole("tab", { name: "Reviews" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      ),
+      expect(
+        canvas.getByRole("tab", { name: "Reviews & Journal" }),
+      ).toHaveAttribute("aria-selected", "true"),
     );
-    const reviews = canvas.getByRole("tabpanel", { name: "Reviews" });
+    const reviews = canvas.getByRole("tabpanel", { name: "Reviews & Journal" });
     await waitFor(() =>
       expect(
         within(reviews).getByRole("group", { name: "Your rating" }),
@@ -955,7 +959,7 @@ export const NotStartedAudiobook: Story = {
     ).not.toBeInTheDocument();
     await settled(canvas);
 
-    const reviews = await openTab(canvas, userEvent, "Reviews");
+    const reviews = await openTab(canvas, userEvent, "Reviews & Journal");
     await expect(
       await reviews.findByRole("heading", {
         name: "No ratings or reviews yet",
@@ -966,7 +970,7 @@ export const NotStartedAudiobook: Story = {
       reviews.getByRole("group", { name: "Your rating" }),
     ).toBeInTheDocument();
 
-    const journal = await openTab(canvas, userEvent, "Highlights & Journal");
+    const journal = await openTab(canvas, userEvent, "Highlights");
     await expect(
       await journal.findByRole("heading", {
         name: "No highlights or journal entries",
@@ -1094,7 +1098,7 @@ export const EmptyHousehold: Story = {
       canvas.queryByRole("heading", { name: "Household" }),
     ).not.toBeInTheDocument();
 
-    const reviews = await openTab(canvas, userEvent, "Reviews");
+    const reviews = await openTab(canvas, userEvent, "Reviews & Journal");
     await expect(
       await reviews.findByRole("heading", {
         name: "No ratings or reviews yet",
@@ -1135,7 +1139,7 @@ export const ReviewsTabSelected: Story = {
     msw.use(...bookDetailHandlers(BOOK));
   },
   play: async ({ canvas, userEvent }) => {
-    const panel = await openTab(canvas, userEvent, "Reviews");
+    const panel = await openTab(canvas, userEvent, "Reviews & Journal");
 
     await expect(
       await panel.findByRole("heading", { name: "Your review" }),
@@ -1154,7 +1158,7 @@ export const HighlightsTabSelected: Story = {
     );
   },
   play: async ({ canvas, userEvent }) => {
-    const panel = await openTab(canvas, userEvent, "Highlights & Journal");
+    const panel = await openTab(canvas, userEvent, "Highlights");
 
     await expect(
       await panel.findByRole("heading", { name: "Highlights 1" }),
@@ -1214,7 +1218,7 @@ export const BackdropPansWithTheTab: Story = {
       0.15 * stage().width,
     );
 
-    await openTab(canvas, userEvent, "Reviews");
+    await openTab(canvas, userEvent, "Reviews & Journal");
     const reviews = camLeft();
     await openTab(canvas, userEvent, "Files & Details");
     const files = camLeft();
