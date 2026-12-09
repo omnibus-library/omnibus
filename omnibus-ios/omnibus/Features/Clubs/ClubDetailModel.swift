@@ -30,6 +30,14 @@ enum FinishNext: Equatable, Hashable {
     case later
 }
 
+/// What finishing the current book came to.
+enum FinishOutcome: Equatable {
+    /// The finish failed, and `writeError` says why.
+    case notFinished
+    /// The book is finished; `startError` says why the next one didn't start.
+    case finished(opensPicker: Bool, startError: String?)
+}
+
 /// One member's lane on Overview.
 struct ClubLane: Identifiable, Equatable {
     let member: ClubMember
@@ -137,8 +145,12 @@ final class ClubDetailModel {
             return
         }
         guard chaptersFor != book.uuid else { return }
-        chapters = (try? await api.chapters(book.uuid)) ?? []
-        chaptersFor = book.uuid
+        do {
+            chapters = try await api.chapters(book.uuid)
+            chaptersFor = book.uuid
+        } catch {
+            chapters = []
+        }
     }
 
     // MARK: - Who you are here
@@ -256,6 +268,7 @@ final class ClubDetailModel {
 
     /// Readers who could be invited; a failure is an empty list beside the message.
     func invitable(_ query: String) async -> [ClubPerson] {
+        writeError = nil
         do {
             return try await api.invitable(id, query)
         } catch {
@@ -274,14 +287,17 @@ final class ClubDetailModel {
         await write { try await $0.startBook(self.id, uuid) }
     }
 
-    /// Finish the current book, then do what was picked. Answers whether to open the picker.
-    func finish(then next: FinishNext) async -> Bool {
+    /// Finish the current book, then do what was picked.
+    func finish(then next: FinishNext) async -> FinishOutcome {
+        guard case let .start(uuid) = next else {
+            guard await write({ try await $0.finishBook(self.id) }) else { return .notFinished }
+            return .finished(opensPicker: next == .pick, startError: nil)
+        }
         // Starting re-reads the club itself, so finishing needn't first.
-        var starting: String?
-        if case let .start(uuid) = next { starting = uuid }
-        guard await write({ try await $0.finishBook(self.id) }, reload: starting == nil) else { return false }
-        if let starting { await start(starting) }
-        return next == .pick
+        guard await write({ try await $0.finishBook(self.id) }, reload: false) else { return .notFinished }
+        // Not through `writeError`: the Finish sheet would show it while offering to finish again.
+        let startError = await attempt { try await $0.startBook(self.id, uuid) }
+        return .finished(opensPicker: false, startError: startError)
     }
 
     func suggest(_ uuid: String) async {
@@ -304,23 +320,32 @@ final class ClubDetailModel {
 
     // MARK: - Writes
 
-    /// Runs one write and re-reads the club. Answers whether the write succeeded.
+    /// Runs one write and re-reads the club, saying any failure in `writeError`. Answers whether it succeeded.
     @discardableResult
     private func write(
         _ call: @escaping (ClubsAPI) async throws -> Void, reload: Bool = true
     ) async -> Bool {
+        // A sheet closes once its write leaves no error, so the last one's mustn't linger.
+        writeError = nil
+        writeError = await attempt(call, reload: reload)
+        return writeError == nil
+    }
+
+    /// Runs one write and re-reads the club. Answers the failure's message, nil when it went through.
+    private func attempt(
+        _ call: @escaping (ClubsAPI) async throws -> Void, reload: Bool = true
+    ) async -> String? {
         isBusy = true
         defer { isBusy = false }
+        var failed: String?
         do {
             try await call(api)
         } catch {
             let failure = ClubFailure(error)
             availability.noteFailure(failure)
-            writeError = failure.message
-            if reload { await load() }
-            return false
+            failed = failure.message
         }
         if reload { await load() }
-        return true
+        return failed
     }
 }

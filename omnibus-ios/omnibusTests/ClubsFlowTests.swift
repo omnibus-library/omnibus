@@ -192,6 +192,12 @@ struct ClubsAvailabilityTests {
         #expect(!availability.isAvailable)
     }
 
+    @Test func probeHidesTheTabOnAServerFromBeforeClubs() async {
+        let availability = clubsAvailability()
+        await availability.probe(api: fakeClubsAPI(invitations: { throw APIError.http(status: 404, message: "") }))
+        #expect(!availability.isAvailable)
+    }
+
     @Test func probeKeepsTheTabOfflineSoItsOfflineStateStaysReachable() async {
         let availability = clubsAvailability()
         await availability.probe(api: fakeClubsAPI(invitations: { throw APIError.offline }))
