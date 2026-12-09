@@ -1,8 +1,9 @@
 //  ClubNotesTab.swift
 //  The club page's Notes: the notes members shared with the club on its book,
-//  in book order, with how many are still ahead of you, and Share highlights —
-//  the picker over your own highlights in the book. The Book Map is web only,
-//  so the phone keeps this picker. Notes have no replies.
+//  filed under their chapters on the Book Map's cards, with how many are still
+//  ahead of you at the foot, and Share highlights — the picker over your own
+//  highlights in the book. The map itself is web only, so the phone keeps this
+//  picker. Notes have no replies.
 
 import SwiftUI
 
@@ -10,14 +11,19 @@ struct ClubNotesTab: View {
     let notes: ClubNotesModel
     let club: Club
     let viewer: UserSummary?
+    /// The book's chapters, which the notes are filed under.
+    let chapters: [AlignmentEbookChapter]
     /// Your clubs, for "Who can see it"; this club is always among the choices.
     let myClubs: [ClubSummary]
     var onShare: () -> Void
     var onOpenInBook: (Highlight) -> Void
 
     @Environment(\.palette) private var palette
+    /// The chapters folded shut, by group id; every chapter starts open.
+    @State private var folded: Set<String> = []
 
     private var book: Book? { club.summary.currentBook?.book }
+    private var groups: [ClubNoteGroup] { ClubNotesModel.grouped(notes.items, chapters: chapters) }
 
     /// Your place in the club's book is known: the server sent a reading or finished state.
     private var tracked: Bool {
@@ -73,10 +79,9 @@ struct ClubNotesTab: View {
         case .notTracked:
             message("Your place in this book isn\u{2019}t tracked, so shared notes stay closed.")
                 .accessibilityIdentifier("club-notes-not-tracked")
-            list
+            if !groups.isEmpty { list(lockedLine: nil) }
         case .notes:
-            LockedNotesLine(count: notes.shared.lockedCount)
-            list
+            list(lockedLine: NoteAudienceChoice.lockedLine(notes.shared.lockedCount))
         }
     }
 
@@ -88,27 +93,43 @@ struct ClubNotesTab: View {
             .padding(.top, 2)
     }
 
-    private var list: some View {
-        LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(notes.items) { item in
-                switch item {
-                case let .theirs(note): theirs(note)
-                case let .mine(highlight): mine(highlight)
-                }
+    private func list(lockedLine: String?) -> some View {
+        ClubNotesList(groups: groups, lockedLine: lockedLine, folded: $folded, authors: authors) { item, group in
+            switch item {
+            case let .theirs(note): theirs(note, in: group)
+            case let .mine(highlight): mine(highlight, in: group)
             }
         }
-        .padding(.top, 6)
+        .padding(.top, 8)
     }
 
-    private func theirs(_ note: SharedNote) -> some View {
-        SharedNoteRow(
+    private var you: ClubNoteAuthor {
+        ClubNoteAuthor(
+            id: viewer?.id ?? 0, name: viewer.map { $0.displayName ?? $0.username } ?? "You",
+            hasAvatar: viewer?.hasAvatar ?? false
+        )
+    }
+
+    /// Whose notes a chapter holds, each person once, in the order their notes come.
+    private func authors(_ group: ClubNoteGroup) -> [ClubNoteAuthor] {
+        var seen: [ClubNoteAuthor] = []
+        for item in group.items {
+            let author: ClubNoteAuthor = switch item {
+            case let .theirs(note):
+                ClubNoteAuthor(id: note.author.userId, name: note.author.name, hasAvatar: note.author.hasAvatar)
+            case .mine: you
+            }
+            if !seen.contains(where: { $0.id == author.id }) { seen.append(author) }
+        }
+        return seen
+    }
+
+    private func theirs(_ note: SharedNote, in group: ClubNoteGroup) -> some View {
+        ClubNoteCard(
             text: note.text, note: note.note, color: note.color,
-            authorId: note.author.userId, authorName: note.author.name,
-            authorHasAvatar: note.author.hasAvatar,
-            byline: SharedNoteLine.byline(
-                name: ClubsFlow.firstName(note.author.name), byAssistant: note.byAssistant,
-                middle: note.chapterTitle, createdAt: note.createdAt
-            ),
+            author: ClubNoteAuthor(id: note.author.userId, name: note.author.name, hasAvatar: note.author.hasAvatar),
+            byline: ClubsFlow.firstName(note.author.name), byAssistant: note.byAssistant,
+            footer: ClubNoteLine.footer(chapter: group.number, createdAt: note.createdAt),
             identifier: "club-note-\(note.id)"
         ) {
             if let text = note.text?.nilIfBlank {
@@ -119,15 +140,11 @@ struct ClubNotesTab: View {
         }
     }
 
-    private func mine(_ highlight: Highlight) -> some View {
-        SharedNoteRow(
+    private func mine(_ highlight: Highlight, in group: ClubNoteGroup) -> some View {
+        ClubNoteCard(
             text: highlight.text, note: highlight.note, color: highlight.color,
-            authorId: viewer?.id ?? 0, authorName: viewer.map { $0.displayName ?? $0.username } ?? "You",
-            authorHasAvatar: viewer?.hasAvatar ?? false,
-            byline: SharedNoteLine.byline(
-                name: "You", byAssistant: highlight.byAssistant,
-                middle: highlight.chapterTitle, createdAt: highlight.createdAt
-            ),
+            author: you, byline: "You", byAssistant: highlight.byAssistant,
+            footer: ClubNoteLine.footer(chapter: group.number, createdAt: highlight.createdAt),
             identifier: "club-note-mine-\(highlight.id)"
         ) {
             if highlight.epubCFIRange != nil {

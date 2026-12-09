@@ -37,8 +37,9 @@ struct ClubsAPI: Sendable {
     var suggest: @Sendable (Int64, String) async throws -> Void
     var removeSuggestion: @Sendable (Int64, String) async throws -> Void
     var reorder: @Sendable (Int64, [String]) async throws -> Void
-    /// Where each chapter of a book starts, in percent — the lanes' divisions. Book data, not club data.
-    var chapterStarts: @Sendable (String) async throws -> [Double]
+    /// A book's chapters, in order: where each starts, for the lanes' divisions, and the
+    /// spine document it opens in, for filing notes under it. Book data, not club data.
+    var chapters: @Sendable (String) async throws -> [AlignmentEbookChapter]
     /// Other members' notes on the club's current book.
     var clubNotes: @Sendable (Int64) async throws -> SharedNotes
     /// Every note others shared on a book that you may see.
@@ -108,9 +109,9 @@ struct ClubsAPI: Sendable {
                 "/api/clubs/\(club)/suggestions/order", body: ReorderSuggestionsRequest(bookUUIDs: uuids)
             )
         },
-        chapterStarts: { uuid in
+        chapters: { uuid in
             let alignment: AlignmentView = try await APIClient.shared.get("/api/books/\(uuid)/alignment")
-            return alignment.ebook?.chapters.map(\.percent) ?? []
+            return alignment.ebook?.chapters ?? []
         },
         clubNotes: { try await APIClient.shared.get("/api/clubs/\($0)/notes") },
         bookNotes: { try await APIClient.shared.get("/api/books/\(ClubsAPI.pathSegment($0))/shared-notes") },

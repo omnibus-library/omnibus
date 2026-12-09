@@ -23,6 +23,34 @@ enum ClubNoteItem: Identifiable, Equatable {
     }
 }
 
+extension ClubNoteItem {
+    /// The spine document the note sits in; nil when the server couldn't place it.
+    var spineIndex: Int64? {
+        switch self {
+        case let .theirs(note): note.spineIndex
+        case let .mine(highlight): highlight.spineIndex
+        }
+    }
+
+    /// The chapter the server named for the note.
+    var chapterTitle: String? {
+        switch self {
+        case let .theirs(note): note.chapterTitle
+        case let .mine(highlight): highlight.chapterTitle
+        }
+    }
+}
+
+/// The notes of one chapter, as the tab folds them under its row.
+struct ClubNoteGroup: Identifiable, Equatable {
+    /// `c3` for the book's third chapter, `t-<title>` or `none` without the book's chapters.
+    let id: String
+    /// The chapter's place in the book, from 1. Nil when the book's chapters aren't known.
+    let number: Int?
+    let title: String?
+    let items: [ClubNoteItem]
+}
+
 /// What the tab shows under its heading.
 enum ClubNotesState: Equatable {
     case loading
@@ -128,6 +156,44 @@ final class ClubNotesModel {
             theirs.map { (($0.spineIndex ?? .max, 0, $0.bookPositionBp, $0.id), .theirs($0)) }
             + mine.map { ((($0.spineIndex ?? .max), 1, $0.createdAt, $0.id), .mine($0)) }
         return keyed.sorted { $0.0 < $1.0 }.map(\.1)
+    }
+
+    /// Notes filed under their chapters, chapters in book order. Without the
+    /// book's chapters, notes fall back to the title the server gave them.
+    static func grouped(_ items: [ClubNoteItem], chapters: [AlignmentEbookChapter]) -> [ClubNoteGroup] {
+        var groups: [(id: String, number: Int?, title: String?, items: [ClubNoteItem])] = []
+        for item in items {
+            let key = chapterKey(item, chapters: chapters)
+            // Not only the last group: within one spine document your notes follow everyone else's.
+            if let index = groups.firstIndex(where: { $0.id == key.id }) {
+                groups[index].items.append(item)
+            } else {
+                groups.append((key.id, key.number, key.title, [item]))
+            }
+        }
+        return groups.enumerated()
+            .sorted { ($0.element.number ?? .max, $0.offset) < ($1.element.number ?? .max, $1.offset) }
+            .map { ClubNoteGroup(id: $0.element.id, number: $0.element.number, title: $0.element.title, items: $0.element.items) }
+    }
+
+    private static func chapterKey(
+        _ item: ClubNoteItem, chapters: [AlignmentEbookChapter]
+    ) -> (id: String, number: Int?, title: String?) {
+        let title = item.chapterTitle?.nilIfBlank
+        if let index = chapterIndex(spine: item.spineIndex, title: title, chapters: chapters) {
+            return ("c\(index + 1)", index + 1, chapters[index].title.nilIfBlank)
+        }
+        if let title { return ("t-\(title)", nil, title) }
+        return ("none", nil, nil)
+    }
+
+    /// The chapter a note sits in. Several chapters can share one spine document,
+    /// and there the title the server gave the note picks among them.
+    private static func chapterIndex(spine: Int64?, title: String?, chapters: [AlignmentEbookChapter]) -> Int? {
+        guard let spine else { return nil }
+        let sharing = chapters.indices.filter { chapters[$0].spineIndex == spine }
+        if let title, let named = sharing.first(where: { chapters[$0].title == title }) { return named }
+        return sharing.first ?? chapters.lastIndex { ($0.spineIndex ?? .max) < spine }
     }
 
     private static func bookOrder(_ highlight: Highlight) -> (Int64, Int64, Int64) {

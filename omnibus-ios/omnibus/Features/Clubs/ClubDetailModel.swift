@@ -80,8 +80,10 @@ final class ClubDetailModel {
 
     private(set) var phase: ClubPagePhase = .loading
     private(set) var club: Club?
-    /// Where each chapter of the current book starts; empty until read, or without an EPUB.
-    private(set) var chapterStarts: [Double] = []
+    /// The current book's chapters; empty until read, or without an EPUB.
+    private(set) var chapters: [AlignmentEbookChapter] = []
+    /// Where each chapter starts, in percent.
+    var chapterStarts: [Double] { chapters.map(\.percent) }
     /// Who invited you, for an invitee's preview: the club read carries no invitations for them.
     private(set) var inviter: ClubPerson?
     /// Whether a write is running, so the page doesn't start a second.
@@ -130,12 +132,12 @@ final class ClubDetailModel {
     /// Chapters are a nicety for the lanes: without them a lane is one undivided bar.
     private func loadChapters(for book: Book?) async {
         guard let book, book.hasEpub else {
-            chapterStarts = []
+            chapters = []
             chaptersFor = nil
             return
         }
         guard chaptersFor != book.uuid else { return }
-        chapterStarts = (try? await api.chapterStarts(book.uuid)) ?? []
+        chapters = (try? await api.chapters(book.uuid)) ?? []
         chaptersFor = book.uuid
     }
 

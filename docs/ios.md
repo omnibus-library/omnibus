@@ -508,6 +508,9 @@ passage menu, and the book page's select-several — goes straight to
 `PUT /api/highlights/{id}/audience` or the bulk route and is off while offline.
 Other readers' notes are read online-only (`ClubNotesModel` for the club,
 `BookDetailModel.sharedNotes` for the book) and are never drawn in the reader.
+The club's Notes tab files them under the book's chapters
+(`ClubNotesModel.grouped`); where several chapters share one spine document,
+the chapter title the server gave the note picks among them.
 
 **Offline writes** follow [rule 08](../.claude/rules/08-offline-writes.md): the
 `OpKind` outbox in `Offline/SyncEngine.swift` carries per-user content state

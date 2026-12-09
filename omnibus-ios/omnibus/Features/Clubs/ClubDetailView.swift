@@ -258,7 +258,8 @@ struct ClubDetailView: View {
                 )
             case .notes:
                 ClubNotesTab(
-                    notes: notes, club: club, viewer: app.user, myClubs: myClubs.clubs,
+                    notes: notes, club: club, viewer: app.user, chapters: model.chapters,
+                    myClubs: myClubs.clubs,
                     onShare: { showShare = true },
                     onOpenInBook: { openInBook($0) }
                 )

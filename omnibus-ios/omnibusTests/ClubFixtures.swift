@@ -27,7 +27,7 @@ func fakeClubsAPI(
     suggest: @escaping @Sendable (Int64, String) async throws -> Void = { _, _ in throw FakeFailure() },
     removeSuggestion: @escaping @Sendable (Int64, String) async throws -> Void = { _, _ in throw FakeFailure() },
     reorder: @escaping @Sendable (Int64, [String]) async throws -> Void = { _, _ in throw FakeFailure() },
-    chapterStarts: @escaping @Sendable (String) async throws -> [Double] = { _ in [] },
+    chapters: @escaping @Sendable (String) async throws -> [AlignmentEbookChapter] = { _ in [] },
     clubNotes: @escaping @Sendable (Int64) async throws -> SharedNotes = { _ in .none },
     bookNotes: @escaping @Sendable (String) async throws -> SharedNotes = { _ in .none },
     myHighlights: @escaping @Sendable (String) async throws -> [Highlight] = { _ in [] },
@@ -39,7 +39,7 @@ func fakeClubsAPI(
         club: club, update: update, delete: delete, join: join, leave: leave, removeMember: removeMember,
         handOver: handOver, invitable: invitable, invite: invite, cancelInvitation: cancelInvitation,
         startBook: startBook, finishBook: finishBook, suggest: suggest, removeSuggestion: removeSuggestion,
-        reorder: reorder, chapterStarts: chapterStarts, clubNotes: clubNotes, bookNotes: bookNotes,
+        reorder: reorder, chapters: chapters, clubNotes: clubNotes, bookNotes: bookNotes,
         myHighlights: myHighlights, setAudience: setAudience, setAudiences: setAudiences
     )
 }

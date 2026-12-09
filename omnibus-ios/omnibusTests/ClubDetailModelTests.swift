@@ -25,7 +25,9 @@ struct ClubDetailModelTests {
 
     @Test func loadShowsTheClubAndReadsItsBooksChapters() async {
         var api = fakeClubsAPI(club: { _ in club() })
-        api.chapterStarts = { uuid in uuid == "u-p" ? [0, 20, 60] : [] }
+        api.chapters = { uuid in
+            uuid == "u-p" ? [0, 20, 60].map { AlignmentEbookChapter(title: "c", percent: $0) } : []
+        }
         let model = ClubDetailModel(id: 1, api: api, availability: clubsAvailability())
         await model.load()
         #expect(model.phase == .loaded)

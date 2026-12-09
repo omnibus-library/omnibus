@@ -148,4 +148,68 @@ struct ClubNotesModelTests {
         await model.setAudience(mine, to: .onlyMe)
         #expect(await log.writes == ["5→private"])
     }
+
+    // MARK: - Chapters
+
+    private func chapter(_ title: String, spine: Int64?) -> AlignmentEbookChapter {
+        AlignmentEbookChapter(title: title, percent: 0, spineIndex: spine)
+    }
+
+    @Test func groupedFilesEachNoteUnderTheChapterItsSpineDocumentBelongsTo() {
+        let items: [ClubNoteItem] = [
+            .theirs(note(1, spine: 2, bp: 100)), .mine(highlight(2, spine: 3)), .theirs(note(3, spine: 5, bp: 900))
+        ]
+        let groups = ClubNotesModel.grouped(
+            items, chapters: [chapter("Down the Hole", spine: 2), chapter("  ", spine: 5)]
+        )
+        #expect(groups.map(\.id) == ["c1", "c2"])
+        #expect(groups.map(\.number) == [1, 2])
+        #expect(groups.map(\.title) == ["Down the Hole", nil])
+        #expect(groups.map { $0.items.map(\.id) } == [["n-1", "h-2"], ["n-3"]])
+    }
+
+    @Test func groupedPicksAmongChaptersSharingADocumentByTheNotesTitleAndKeepsBookOrder() {
+        var third = note(1, spine: 2, bp: 100)
+        third.chapterTitle = "III"
+        var fourth = note(2, spine: 2, bp: 300)
+        fourth.chapterTitle = "IV"
+        var mine = highlight(3, spine: 2)
+        mine.chapterTitle = "III"
+        let groups = ClubNotesModel.grouped(
+            [.theirs(third), .theirs(fourth), .mine(mine), .theirs(note(4, spine: 1, bp: 50))],
+            chapters: [chapter("I", spine: 1), chapter("III", spine: 2), chapter("IV", spine: 2)]
+        )
+        #expect(groups.map(\.id) == ["c1", "c2", "c3"])
+        #expect(groups.map { $0.items.map(\.id) } == [["n-4"], ["n-1", "h-3"], ["n-2"]])
+    }
+
+    @Test func groupedFallsBackToTheServersTitleThenToNoChapter() {
+        var titled = note(1, spine: nil, bp: 100)
+        titled.chapterTitle = "Prologue"
+        let groups = ClubNotesModel.grouped(
+            [.theirs(titled), .theirs(note(2, spine: 0, bp: 200))], chapters: [chapter("One", spine: 1)]
+        )
+        #expect(groups.map(\.id) == ["t-Prologue", "none"])
+        #expect(groups.map(\.number) == [nil, nil])
+        #expect(groups.map(\.title) == ["Prologue", nil])
+    }
+
+    @Test func aChapterRowNamesItsTitleItsNumberOrNeither() {
+        let both = ClubNoteGroup(id: "c2", number: 2, title: "The Pool", items: [])
+        let numbered = ClubNoteGroup(id: "c3", number: 3, title: nil, items: [])
+        let neither = ClubNoteGroup(id: "none", number: nil, title: nil, items: [])
+        #expect(ClubChapterRow.title(both) == "The Pool")
+        #expect(ClubChapterRow.eyebrow(both) == "Ch. 2")
+        #expect(ClubChapterRow.title(numbered) == "Chapter 3")
+        #expect(ClubChapterRow.eyebrow(numbered) == nil)
+        #expect(ClubChapterRow.title(neither) == "No chapter")
+        #expect(ClubChapterRow.eyebrow(neither) == nil)
+    }
+
+    @Test func aCardsFooterLeadsWithItsChapterWhenItHasOne() {
+        let made: Int64 = 1_796_817_600
+        let day = DetailFormat.shortDay(unix: made)
+        #expect(ClubNoteLine.footer(chapter: 2, createdAt: made) == "Ch. 2 \u{b7} \(day)")
+        #expect(ClubNoteLine.footer(chapter: nil, createdAt: made) == day)
+    }
 }
