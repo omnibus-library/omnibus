@@ -197,3 +197,39 @@ async fn create_highlight_at_returns_book_not_found_for_unknown_uuid() {
         .unwrap_err();
     assert!(matches!(err, HighlightError::BookNotFound));
 }
+
+#[tokio::test]
+async fn create_or_replay_highlight_at_says_inserted_only_for_the_first_create() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid) = seed(&pool, "/lib", "Book A").await;
+    let input = stamped_input(&uuid, "outbox");
+
+    let (first, made) = create_or_replay_highlight_at(&pool, user, &input, None)
+        .await
+        .unwrap();
+    let (again, replayed_made) = create_or_replay_highlight_at(&pool, user, &input, None)
+        .await
+        .unwrap();
+
+    assert!(made);
+    assert!(!replayed_made);
+    assert_eq!(first.id, again.id);
+}
+
+#[tokio::test]
+async fn create_or_replay_highlight_at_returns_gone_for_a_deleted_client_id() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid) = seed(&pool, "/lib", "Book A").await;
+    let input = stamped_input(&uuid, "deleted");
+    let (h, _) = create_or_replay_highlight_at(&pool, user, &input, None)
+        .await
+        .unwrap();
+    delete_highlight(&pool, user, h.id).await.unwrap();
+
+    let err = create_or_replay_highlight_at(&pool, user, &input, None)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, HighlightError::Gone));
+}

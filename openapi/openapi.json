@@ -18256,7 +18256,7 @@
           },
           "note": {
             "type": "string",
-            "description": "The note, as Markdown, up to 10,000 characters."
+            "description": "The note, as Markdown, up to 4,096 characters."
           },
           "quote": {
             "type": "string",
