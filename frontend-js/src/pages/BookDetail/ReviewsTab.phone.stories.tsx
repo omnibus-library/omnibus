@@ -365,5 +365,102 @@ export const AtDesktopTheHouseholdStacks: Story = {
     const heading = canvas.getByRole("heading", { name: "Household 3" });
     await expect(within(heading).getByText("3")).toBeVisible();
     await expect(canvas.getByTestId("household-meta")).not.toBeVisible();
+    await expect(canvas.getByTestId("reviews-see-all")).not.toBeVisible();
+  },
+};
+
+/** Opens "See all" and returns the full list's section. */
+async function openSeeAll(
+  canvas: ReturnType<typeof within>,
+  userEvent: { click: (element: Element) => Promise<void> },
+) {
+  await userEvent.click(await canvas.findByTestId("reviews-see-all"));
+  return canvas.findByTestId("reviews-all");
+}
+
+export const SeeAllListsEveryHouseholdReviewStacked: Story = {
+  beforeEach: withReviews(aWireReview(), HOUSEHOLD),
+  play: async ({ canvas, userEvent }) => {
+    const all = await openSeeAll(canvas, userEvent);
+
+    const cards = within(all).getAllByTestId("review-card");
+    await expect(cards).toHaveLength(3);
+    const listWidth = within(all).getByTestId("other-reviews").clientWidth;
+    for (const [i, card] of cards.entries()) {
+      const box = card.getBoundingClientRect();
+      await expect(box.left).toBe(cards[0]?.getBoundingClientRect().left);
+      await expect(box.width).toBeGreaterThanOrEqual(listWidth - 1);
+      if (i > 0)
+        await expect(box.top).toBeGreaterThanOrEqual(
+          cards[i - 1]?.getBoundingClientRect().bottom ?? 0,
+        );
+    }
+    await expect(within(all).getByTestId("household-meta")).toHaveTextContent(
+      "★ 4 · 3 reviews",
+    );
+    await expect(canvas.getByTestId("journal-section")).not.toBeVisible();
+    await expect(canvas.getByTestId("my-review")).not.toBeVisible();
+    await expect(
+      within(all).getByRole("button", { name: "Back to Reviews & Journal" }),
+    ).toHaveFocus();
+  },
+};
+
+export const ASpoilerCardStaysVeiledInSeeAll: Story = {
+  beforeEach: withReviews(aWireReview(), HOUSEHOLD),
+  play: async ({ canvas, userEvent }) => {
+    const all = await openSeeAll(canvas, userEvent);
+
+    const card = within(all).getByRole("article", { name: "linus's review" });
+    await expect(within(card).getByTestId("review-spoiler-veil")).toBeVisible();
+    await expect(
+      within(card).queryByTestId("review-text"),
+    ).not.toBeInTheDocument();
+  },
+};
+
+export const BackRestoresTheRowAndTheJournal: Story = {
+  beforeEach: withReviews(aWireReview(), HOUSEHOLD),
+  play: async ({ canvas, userEvent }) => {
+    const all = await openSeeAll(canvas, userEvent);
+
+    await userEvent.click(
+      within(all).getByRole("button", { name: "Back to Reviews & Journal" }),
+    );
+
+    await expect(canvas.queryByTestId("reviews-all")).not.toBeInTheDocument();
+    await expect(canvas.getByTestId("other-reviews")).toHaveAccessibleName(
+      "Household reviews",
+    );
+    await expect(canvas.getByTestId("journal-section")).toBeVisible();
+    await expect(canvas.getByTestId("my-review")).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByTestId("reviews-see-all")).toHaveFocus(),
+    );
+  },
+};
+
+export const ADraftReviewOutlastsATripToSeeAll: Story = {
+  beforeEach: withReviews(null, HOUSEHOLD),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Write a review" }),
+    );
+    const field = within(
+      await canvas.findByTestId("review-composer"),
+    ).getByRole("textbox", { name: "Review text" });
+    await userEvent.type(field, "Half a thought");
+
+    const all = await openSeeAll(canvas, userEvent);
+    await userEvent.click(
+      within(all).getByRole("button", { name: "Back to Reviews & Journal" }),
+    );
+
+    await expect(
+      within(await canvas.findByTestId("review-composer")).getByRole(
+        "textbox",
+        { name: "Review text" },
+      ),
+    ).toHaveTextContent("Half a thought");
   },
 };

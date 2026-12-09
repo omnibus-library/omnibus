@@ -104,6 +104,13 @@
   color: var(--ink-1);
   font-variant-numeric: tabular-nums;
 }
+/* "See all" is for a phone, where the row cannot show them all. */
+.bp-reviews .bp-see-all {
+  display: none;
+}
+.bp-back {
+  margin-bottom: 12px;
+}
 .bp-review-list.is-row:focus-visible {
   outline: 2px solid var(--ink-0);
   outline-offset: 3px;
@@ -135,6 +142,9 @@
   }
   .bp-household-meta {
     display: block;
+  }
+  .bp-reviews .bp-see-all {
+    display: inline-flex;
   }
   /* The household in one row of fixed-width cards, the next one peeking in. */
   .bp-review-list.is-row {

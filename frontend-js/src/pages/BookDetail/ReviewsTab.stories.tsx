@@ -181,6 +181,9 @@ export const EmptyStateWhenNobodyRatedOrReviewed: Story = {
       canvas.queryByRole("heading", { name: /^Household/ }),
     ).not.toBeInTheDocument();
     await expect(canvas.queryByTestId("review-card")).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByTestId("reviews-see-all"),
+    ).not.toBeInTheDocument();
   },
 };
 
