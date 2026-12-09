@@ -126,6 +126,10 @@ final class AppState {
         if ProcessInfo.processInfo.arguments.contains(Self.uiTestShellArgument) {
             await Cache.write(CacheKey.me, Self.uiTestShellUser)
         }
+        // A fixture book to assert a book page against, which needs the store open too.
+        if ProcessInfo.processInfo.arguments.contains(UITestBook.argument) {
+            await UITestBook.seed()
+        }
         // After `Connectivity` exists and before anything is asked of the
         // server: a relaunch in simulated airplane mode has to come up
         // *showing* offline, not discover it on the first failed request.

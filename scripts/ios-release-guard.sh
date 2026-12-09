@@ -39,6 +39,7 @@ markers=(
   "--uitest-online"
   "--uitest-reset"
   "--uitest-shell"
+  "--uitest-book"
   "omnibus.debug.screen"
   "omnibus.debug.orientation"
 )
