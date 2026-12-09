@@ -1,11 +1,14 @@
 //! A club's books: starting and finishing, the library-record rule, history,
-//! up next with each permission branch, and a purged book letting go of both.
+//! up next with each permission branch, a purged book letting go of both, and
+//! a wishlist removal keeping a book a club holds.
 
 use omnibus_shared::physical::WishlistSource;
 use omnibus_shared::ClubVisibility;
 
+use crate::clubs::books::{books_read, current_book, past_books, up_next};
 use crate::physical::{
-    add_wishlist_entry, create_fileless_book, remove_wishlist_entry, FilelessBook,
+    add_wishlist_entry, create_fileless_book, delete_fileless_book, remove_wishlist_entry,
+    FilelessBook,
 };
 use crate::test_support::CoversTempDir;
 
@@ -322,7 +325,7 @@ async fn reorder_suggestions_is_forbidden_to_a_member() {
 }
 
 /// A wishlist-only book `user` wants, minted the way a wishlist add mints one,
-/// so removing the entry purges the book.
+/// so removing the entry purges the book unless a club holds it.
 async fn wished_book(pool: &SqlitePool, user: Viewer, title: &str) -> String {
     let uuid = create_fileless_book(
         pool,
@@ -355,10 +358,7 @@ async fn start_book_takes_another_book_after_the_current_one_is_purged() {
         .id;
     let wanted = wished_book(&pool, owner, "Wanted").await;
     start_book(&pool, owner, id, &wanted).await.unwrap();
-    let removal = remove_wishlist_entry(&pool, owner.user_id, &wanted)
-        .await
-        .unwrap();
-    assert!(removal.book_deleted);
+    delete_fileless_book(&pool, &wanted).await.unwrap();
 
     start_book(&pool, owner, id, "uuid-1").await.unwrap();
     let club = get_club(&pool, owner, id).await.unwrap();
@@ -380,10 +380,7 @@ async fn reorder_suggestions_takes_the_remaining_list_after_a_suggested_book_is_
     for uuid in ["uuid-1", wanted.as_str(), "uuid-3"] {
         suggest_book(&pool, owner, id, uuid).await.unwrap();
     }
-    let removal = remove_wishlist_entry(&pool, owner.user_id, &wanted)
-        .await
-        .unwrap();
-    assert!(removal.book_deleted);
+    delete_fileless_book(&pool, &wanted).await.unwrap();
 
     let order = ["uuid-3".to_string(), "uuid-1".into()];
     reorder_suggestions(&pool, owner, id, &order).await.unwrap();
@@ -394,4 +391,40 @@ async fn reorder_suggestions_takes_the_remaining_list_after_a_suggested_book_is_
         .map(|s| s.book.unique_identifier.clone().unwrap())
         .collect();
     assert_eq!(listed, order);
+}
+
+#[tokio::test]
+async fn remove_wishlist_entry_keeps_a_wishlist_only_book_a_club_holds() {
+    let _covers = CoversTempDir::new("club_wishlist_kept");
+    let pool = pool().await;
+    let owner = reader(&pool, "owner").await;
+    let id = make_club(&pool, owner, ClubVisibility::Private)
+        .await
+        .summary
+        .id;
+    let past = wished_book(&pool, owner, "Past").await;
+    let current = wished_book(&pool, owner, "Current").await;
+    let next = wished_book(&pool, owner, "Next").await;
+    start_book(&pool, owner, id, &past).await.unwrap();
+    finish_book(&pool, owner, id).await.unwrap();
+    start_book(&pool, owner, id, &current).await.unwrap();
+    suggest_book(&pool, owner, id, &next).await.unwrap();
+
+    for uuid in [&past, &current, &next] {
+        let removal = remove_wishlist_entry(&pool, owner.user_id, uuid)
+            .await
+            .unwrap();
+        assert!(!removal.book_deleted, "a club still holds {uuid}");
+    }
+
+    let uuid_of = |b: &omnibus_shared::EbookMetadata| b.unique_identifier.clone();
+    let held = current_book(&pool, id).await.unwrap().unwrap();
+    assert_eq!(uuid_of(&held.book), Some(current));
+    let finished = past_books(&pool, id).await.unwrap();
+    assert_eq!(finished.len(), 1);
+    assert_eq!(uuid_of(&finished[0].book), Some(past));
+    assert_eq!(books_read(&pool, id).await.unwrap(), 1);
+    let queued = up_next(&pool, id).await.unwrap();
+    assert_eq!(queued.len(), 1);
+    assert_eq!(uuid_of(&queued[0].book), Some(next));
 }
