@@ -104,6 +104,50 @@ describe("filterHighlights", () => {
     expect(ids(found)).toEqual([1, 2]);
   });
 
+  it("matches a phrase across two paragraphs of a note", () => {
+    const list = [aNoted(1, "<p>fire</p><p>place</p>")];
+
+    const found = filterHighlights(list, {
+      ...everything,
+      query: "fire place",
+    });
+
+    expect(ids(found)).toEqual([1]);
+  });
+
+  it("does not join two paragraphs of a note into one word", () => {
+    const list = [aNoted(1, "<p>fire</p><p>place</p>")];
+
+    const found = filterHighlights(list, { ...everything, query: "fireplace" });
+
+    expect(found).toEqual([]);
+  });
+
+  it("matches the markdown of a note the server has not rendered", () => {
+    const list = [
+      aHighlight({ id: 1, note: "fire imagery", noteHtml: null }),
+      aHighlight({ id: 2, note: "rain", noteHtml: null }),
+    ];
+
+    const found = filterHighlights(list, {
+      ...everything,
+      scope: "notes",
+      query: "fire",
+    });
+
+    expect(ids(found)).toEqual([1]);
+  });
+
+  it("ignores a spoiler in a note the server has not rendered", () => {
+    const list = [
+      aHighlight({ id: 1, note: "a ||secret|| b", noteHtml: null }),
+    ];
+
+    const found = filterHighlights(list, { ...everything, query: "secret" });
+
+    expect(found).toEqual([]);
+  });
+
   it("ignores a link address in a note", () => {
     const list = [aNoted(1, '<p><a href="https://fire.example">link</a></p>')];
 
@@ -158,6 +202,29 @@ describe("sortHighlights", () => {
     });
 
     expect(ids(sortHighlights([later, earlier], "book"))).toEqual([2, 1]);
+  });
+
+  it("sorts an unreadable position after the readable ones in its document", () => {
+    const a = aHighlight({
+      id: 1,
+      spineIndex: 2,
+      anchor: cfi("/4/10"),
+      createdAt: 1,
+    });
+    const pdf = aHighlight({
+      id: 2,
+      spineIndex: 2,
+      anchor: "pdf:2",
+      createdAt: 2,
+    });
+    const c = aHighlight({
+      id: 3,
+      spineIndex: 2,
+      anchor: cfi("/4/2"),
+      createdAt: 3,
+    });
+
+    expect(ids(sortHighlights([a, pdf, c], "book"))).toEqual([3, 1, 2]);
   });
 
   it("puts highlights without a spine index last in book order", () => {

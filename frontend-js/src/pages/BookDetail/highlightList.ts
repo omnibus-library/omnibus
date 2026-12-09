@@ -14,12 +14,30 @@ export type HighlightFilter = {
   hasNote: boolean;
 };
 
-/** What a reader sees of a note: its text nodes outside any spoiler, never an attribute such as an `href`. */
-function noteText(noteHtml: string | null): string {
-  if (noteHtml === null) return "";
-  const { body } = new DOMParser().parseFromString(noteHtml, "text/html");
+const BLOCKS = "br, p, li, blockquote, pre, h1, h2, h3, h4, h5, h6";
+
+/** A note's text as rendered: outside any spoiler, never an attribute such as an `href`. */
+function renderedText(html: string): string {
+  const { body } = new DOMParser().parseFromString(html, "text/html");
   for (const spoiler of body.querySelectorAll("span.spoiler")) spoiler.remove();
+  // Without a break between blocks, `<p>fire</p><p>place</p>` would read "fireplace".
+  for (const block of body.querySelectorAll(BLOCKS)) block.after(" ");
   return body.textContent ?? "";
+}
+
+const noteTexts = new WeakMap<Highlight, string>();
+
+/** What a reader sees of a highlight's note. The card shows the raw `note` until the server's rendering lands. */
+function noteText(h: Highlight): string {
+  let text = noteTexts.get(h);
+  if (text === undefined) {
+    text =
+      h.noteHtml === null
+        ? (h.note ?? "").replace(/\|\|.*?\|\|/gs, "")
+        : renderedText(h.noteHtml);
+    noteTexts.set(h, text);
+  }
+  return text;
 }
 
 function matches(h: Highlight, query: string, scope: Scope): boolean {
@@ -27,7 +45,7 @@ function matches(h: Highlight, query: string, scope: Scope): boolean {
     scope !== "notes" && (h.text ?? "").toLowerCase().includes(query);
   return (
     inPassage ||
-    (scope !== "passages" && noteText(h.noteHtml).toLowerCase().includes(query))
+    (scope !== "passages" && noteText(h).toLowerCase().includes(query))
   );
 }
 
@@ -54,8 +72,8 @@ function byPlace(a: Highlight, b: Highlight): number {
   }
   const at = a.anchor === null ? null : cfiDocSteps(a.anchor);
   const bt = b.anchor === null ? null : cfiDocSteps(b.anchor);
-  // An unreadable position can't be ordered, so it ties and creation order decides.
-  if (at === null || bt === null) return 0;
+  // An unreadable position sorts after the readable ones, so the order stays total.
+  if (at === null || bt === null) return at === bt ? 0 : at === null ? 1 : -1;
   const aFirst = notAfter(at, bt);
   return aFirst === notAfter(bt, at) ? 0 : aFirst ? -1 : 1;
 }
