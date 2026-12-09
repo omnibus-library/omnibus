@@ -150,6 +150,13 @@ button.bm-plate:focus-visible {
   left: auto;
   transform: none;
 }
+/* The match counts take the row above the columns, so the marker and its label ride higher. */
+.bm.is-searching {
+  padding-top: 52px;
+}
+.bm.is-searching .bm-you {
+  top: -24px;
+}
 .bp-quote-list {
   display: grid;
   gap: 12px;
@@ -214,7 +221,7 @@ button.bm-plate:focus-visible {
 
 /* The search field, its clear button, and the colour toggle that shares the scope's pill. */
 .hl-search {
-  width: 260px;
+  width: 300px;
 }
 .hl-search input {
   padding-right: 44px;
@@ -697,9 +704,12 @@ button.bm-plate:focus-visible {
   .hl-scope {
     display: flex;
   }
-  .hl-colours > *,
-  .hl-scope > * {
+  .hl-colours > * {
     flex: 1;
+  }
+  .hl-scope > * {
+    flex: 1 1 auto;
+    white-space: nowrap;
   }
   .hl-colours .rd-chip {
     width: auto;

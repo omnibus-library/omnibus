@@ -54,6 +54,7 @@ export function BookMapView({
       className={classes(
         "bm",
         map.columns.length > DENSE_FROM_COLUMNS && "is-dense",
+        matches && "is-searching",
       )}
       role="group"
       aria-label="Book map"
