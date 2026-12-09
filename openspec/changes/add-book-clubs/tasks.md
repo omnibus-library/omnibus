@@ -61,7 +61,7 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 ## 8. Integration
 
 - [ ] 8.1 Run the two-user scenario end to end on web and iOS against one dev server (create, invite, accept, start a book, share a Kobo highlight from the book page, unlock it by reading, write a note through MCP); verify by `ui-validate` and `ios-validate` screenshots
-- [ ] 8.2 Run the rule 99 checklist (`just check`, docs sync, skill freshness, line-count cap); verify every command passes
+- [x] 8.2 Run the rule 99 checklist (`just check`, docs sync, skill freshness, line-count cap); verify every command passes
 
 ## Workflow follow-up
 
