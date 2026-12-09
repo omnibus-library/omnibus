@@ -25,6 +25,13 @@ import { useMyRating } from "./useMyRating";
 import "./BookDetail.css";
 import "./BookPage.css";
 
+/** Where "Leave a review" can land on the Reviews tab, best first. */
+const REVIEW_FOCUS = [
+  '[data-testid="review-read-full"]',
+  '[data-testid="review-stars"] [tabindex="0"]',
+  "textarea",
+];
+
 /** Whether the element is out of the viewport, so a drifting backdrop can stop. */
 function useOffscreen(target: RefObject<HTMLElement | null>) {
   const [offscreen, setOffscreen] = useState(false);
@@ -62,16 +69,16 @@ function Page({ book }: { book: Detail }) {
   // One queue for every write to your review, whichever control makes it.
   const rating = useMyRating(book.uuid);
   const [dialog, setDialog] = useState<BookDialog | null>(null);
-  // Takes the reader to their rating on the Reviews tab, or its composer when the stars can't take focus.
+  // Takes the reader to "Read your review" where the Reviews tab shows one, else their rating, else its composer when the stars can't take focus.
   // Each of these waits for the turn to be drawn, and does nothing if the reader has picked another tab meanwhile.
   const leaveReview = async () => {
     await selectTab("reviews", true);
     if (!stillOn("reviews")) return;
     const panel = document.getElementById(panelId("reviews"));
-    const target =
-      panel?.querySelector<HTMLElement>(
-        '[data-testid="review-stars"] [tabindex="0"]',
-      ) ?? panel?.querySelector<HTMLElement>("textarea");
+    // A control the width hides has no boxes, so the next one takes focus.
+    const target = REVIEW_FOCUS.map((selector) =>
+      panel?.querySelector<HTMLElement>(selector),
+    ).find((element) => element?.getClientRects().length);
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({
       behavior: prefersReducedMotion() ? "auto" : "smooth",
@@ -131,7 +138,13 @@ function Page({ book }: { book: Detail }) {
           onSelect={selectTab}
           panels={{
             overview: <Overview book={book} onOpenDialog={setDialog} />,
-            reviews: <ReviewsTab book={book} rating={rating} />,
+            reviews: (
+              <ReviewsTab
+                book={book}
+                rating={rating}
+                active={tab === "reviews"}
+              />
+            ),
             highlights: <Highlights book={book} />,
             files: <FilesDetails book={book} onOpenDialog={setDialog} />,
           }}
