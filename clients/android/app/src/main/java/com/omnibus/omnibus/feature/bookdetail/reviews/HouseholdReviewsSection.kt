@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -436,7 +437,7 @@ private fun ClampedReviewText(text: String, userId: Long) {
     val style = uiTextStyle(16.sp, FontWeight.Normal, OmnibusTheme.palette.ink1).copy(lineHeight = 23.sp)
     var expanded by rememberSaveable { mutableStateOf(false) }
     val measurer = rememberTextMeasurer()
-    val widthPx = with(LocalDensity.current) { (CARD_WIDTH - CARD_PADDING * 2).roundToPx() }
+    val widthPx = cardTextWidthPx(LocalDensity.current)
     val cut = remember(text, widthPx, style) {
         measurer.measure(text, style, maxLines = CARD_LINES, constraints = Constraints(maxWidth = widthPx)).hasVisualOverflow
     }
@@ -451,6 +452,10 @@ private fun ClampedReviewText(text: String, userId: Long) {
         if (cut && !expanded) ReadMoreButton(userId) { expanded = true }
     }
 }
+
+/** The width in pixels a row card's text has. Layout rounds the card's width and each padding on its own. */
+internal fun cardTextWidthPx(density: Density): Int =
+    with(density) { CARD_WIDTH.roundToPx() - 2 * CARD_PADDING.roundToPx() }
 
 /** The 44 dp "Read more" under a clamped text. */
 @Composable
