@@ -129,6 +129,69 @@ fn declare_audio(uuid: &str, file_id: Option<i64>, seconds: f64) -> DeclareSyncP
     }
 }
 
+/// A `declare_sync_point` payload naming a reader-side position at `fraction`.
+fn declare_epub(uuid: &str, fraction: f64) -> DeclareSyncPoint {
+    DeclareSyncPoint {
+        book_uuid: uuid.to_string(),
+        format: ProgressFormat::Epub,
+        ebook_fraction: Some(fraction),
+        epub_cfi: None,
+        audio_book_file_id: None,
+        audio_seconds: None,
+    }
+}
+
+/// Add one M4B file of `duration` seconds (a single part) to the book at
+/// `ordinal`; returns its `book_files.id`.
+async fn add_audio_file(
+    pool: &SqlitePool,
+    book_id: i64,
+    scan_key: &str,
+    ordinal: i64,
+    duration: f64,
+) -> i64 {
+    let file_id: i64 = sqlx::query_scalar(
+        "INSERT INTO book_files (book_id, format, filename, size_bytes, mtime_epoch, scan_key, ordinal)
+         VALUES (?, 'M4B', ?, 999, 9999, ?, ?) RETURNING id",
+    )
+    .bind(book_id)
+    .bind(scan_key)
+    .bind(scan_key)
+    .bind(ordinal)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO book_file_parts
+            (book_file_id, ordinal, filename, size_bytes, mtime_epoch, duration_seconds)
+         VALUES (?, 0, ?, 999, 9999, ?)",
+    )
+    .bind(file_id)
+    .bind(scan_key)
+    .bind(duration)
+    .execute(pool)
+    .await
+    .unwrap();
+    file_id
+}
+
+/// Replace one audio file the way a rescan does: the row goes and a new one,
+/// same scan key and ordinal, takes its place under a new id and mtime.
+async fn replace_audio_file(pool: &SqlitePool, book_id: i64, old_id: i64) -> i64 {
+    let (scan_key, ordinal): (String, i64) =
+        sqlx::query_as("SELECT scan_key, ordinal FROM book_files WHERE id = ?")
+            .bind(old_id)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    sqlx::query("DELETE FROM book_files WHERE id = ?")
+        .bind(old_id)
+        .execute(pool)
+        .await
+        .unwrap();
+    add_audio_file(pool, book_id, &scan_key, ordinal, 1_000.0).await
+}
+
 /// Replace the book's EPUB spine/TOC structure with `titles`, each chapter
 /// `per_chapter` visible chars long — shared by the alignment-view and
 /// chapter-anchoring tests.

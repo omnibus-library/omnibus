@@ -3745,7 +3745,7 @@
           "Progress"
         ],
         "summary": "Declare a sync point",
-        "description": "Says \"this spot in the format I'm using matches where I am in the other one\". The body\ngives your position in the declaring format; your saved position in the other format\nsupplies the match. The pair calibrates how the formats map from then on. A book with\none audio file and no link gets linked, with follow on; an existing link keeps its\nfollow setting. The path's uuid is used, not the body's `book_uuid`.",
+        "description": "Says \"this spot in the format I'm using matches where I am in the other one\". The body\ngives your position in the declaring format; your saved position in the other format\nsupplies the match. The pair calibrates how the formats map from then on. A book with\none audio file and no link gets linked, with follow on; an existing link keeps its\nfollow setting. A book with one audio file whose link is out of date, because the file\nchanged, gets linked again: its earlier sync points are dropped, since they were\nmeasured on the old file. The path's uuid is used, not the body's `book_uuid`.",
         "operationId": "post_sync_point",
         "parameters": [
           {
@@ -3776,7 +3776,7 @@
             "description": "No book has that uuid."
           },
           "409": {
-            "description": "The book has several audio files and no link yet, the audio files changed since the link was confirmed, or the pair can't be made: the other format has no saved position, or a position names no audio file of the link."
+            "description": "The book has several audio files and no link yet, or several audio files that changed since the link was confirmed, or the pair can't be made: the other format has no saved position, or a position names no audio file of the link."
           },
           "422": {
             "description": "An `epub` declaration lacks `ebook_fraction` or has one outside 0 to 1, or an `audio` declaration lacks `audio_seconds` or has a negative one."
@@ -10302,7 +10302,7 @@
           },
           "stale": {
             "type": "boolean",
-            "description": "Whether the audio files changed since you confirmed the link. Sync is paused until\nyou confirm it again."
+            "description": "Whether the audio files changed since you confirmed the link. Sync is paused until\nyou confirm it again, or, for a book with one audio file, declare a sync point."
           },
           "user_anchors": {
             "type": "integer",
