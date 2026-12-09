@@ -51,9 +51,11 @@
 }
 .bp-quote-front > blockquote {
   --lh: 1.38;
+  max-width: 62ch;
   font: italic 500 24px / var(--lh) var(--serif);
 }
 .bp-quote-note {
+  max-width: 62ch;
   margin-top: 8px;
   color: var(--ink-1);
   font-size: 15px;

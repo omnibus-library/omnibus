@@ -10,6 +10,7 @@ import {
   highlightsHandlers,
   physicalHandlers,
 } from "../../testing/handlers";
+import { atWidth } from "../../testing/viewport";
 import {
   aWireAlignment,
   aWireBook,
@@ -533,5 +534,49 @@ export const WishlistOnlyBookKeepsNoLines: Story = {
     await expect(
       canvas.queryByTestId("highlights-section"),
     ).not.toBeInTheDocument();
+  },
+};
+
+const LONG_QUOTE =
+  "There are maps that tell you where you are, she thought, and maps that tell you who you were when you got there, and the crew spent the whole night arguing over which of the two the station had been sending.";
+const LONG_NOTE =
+  "Remember this one when the second act turns: the signal answers a little earlier each night, and nobody on the crew agrees on why, so every theory in the margins is worth keeping.";
+
+/** The width `el`'s own font gives 62ch, read from a probe inside it. */
+function measureOf(el: HTMLElement) {
+  const probe = document.createElement("div");
+  probe.style.width = "62ch";
+  el.append(probe);
+  const { width } = probe.getBoundingClientRect();
+  probe.remove();
+  return width;
+}
+
+export const QuoteAndNoteHoldAReadingMeasureOnAWidePanel: Story = {
+  ...atWidth(1440),
+  beforeEach({ msw }) {
+    msw.use(
+      ...highlightsHandlers([
+        aWireHighlight({ id: 1, text: LONG_QUOTE, note: LONG_NOTE }),
+      ]),
+    );
+  },
+  play: async ({ canvas }) => {
+    const card = await canvas.findByTestId("highlight-card");
+    // The text is on the back face too, so the front's is the one measured.
+    const quote = within(within(card).getByTestId("highlight-front")).getByText(
+      LONG_QUOTE,
+    );
+    const note = within(card).getByTestId("highlight-note");
+
+    for (const text of [quote, note]) {
+      await expect(text.getBoundingClientRect().width).toBeLessThanOrEqual(
+        measureOf(text) + 1,
+      );
+    }
+    // Only the text is held to a measure; the card still spans the panel.
+    await expect(card.getBoundingClientRect().width).toBeGreaterThan(
+      quote.getBoundingClientRect().width * 1.2,
+    );
   },
 };
