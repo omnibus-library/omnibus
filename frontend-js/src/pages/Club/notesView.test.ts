@@ -102,6 +102,24 @@ describe("chapterOf and placeLabel", () => {
     expect(placeLabel(note({ spineIndex: 2 }), CHAPTERS)).toBe("Ch. 1");
   });
 
+  it("picks the chapter the note names when several share its spine document", () => {
+    const shared: Chapter[] = [
+      { title: "Chapter 1", percent: 0, spineIndex: 2, anchorPath: null },
+      { title: "Chapter 2", percent: 10, spineIndex: 2, anchorPath: "#c2" },
+      { title: "Chapter 3", percent: 30, spineIndex: 4, anchorPath: null },
+    ];
+    expect(
+      chapterOf(note({ spineIndex: 2, chapterTitle: "Chapter 1" }), shared),
+    ).toEqual({ key: "ch-0", ordinal: 1, title: "Chapter 1" });
+    expect(
+      placeLabel(note({ spineIndex: 2, chapterTitle: "Chapter 2" }), shared),
+    ).toBe("Ch. 2");
+    // A title the table doesn't hold keeps the last chapter at or before the note.
+    expect(
+      placeLabel(note({ spineIndex: 3, chapterTitle: "Interlude" }), shared),
+    ).toBe("Ch. 2");
+  });
+
   it("falls back to the note's own chapter title without a table", () => {
     expect(placeLabel(note({ spineIndex: 2 }), null)).toBe("Piranesi");
     expect(chapterOf(note({ spineIndex: null }), CHAPTERS).ordinal).toBeNull();

@@ -15,9 +15,9 @@ use serde::Serialize;
 use omnibus_shared::cross_format::CrossFormatCandidate;
 use omnibus_shared::{
     AttributedReview, BookProgress, Bookmark, Contributor, EbookMetadata, Highlight,
-    HighlightColor, JournalEntry, JournalStatus, PhysicalCopy, ProgressFormat, ProgressRecord,
-    ReadStatus, ReadStatusRecord, ResolvedPosition, ResumePoint, Review, SessionFormat,
-    SessionLogEntry, SessionLogPage,
+    HighlightColor, JournalEntry, JournalStatus, NoteAudience, PhysicalCopy, ProgressFormat,
+    ProgressRecord, ReadStatus, ReadStatusRecord, ResolvedPosition, ResumePoint, Review,
+    SessionFormat, SessionLogEntry, SessionLogPage,
 };
 
 /// Unix seconds as an ISO 8601 UTC stamp (`2026-09-04T03:25:36Z`), total over `i64`.
@@ -206,6 +206,12 @@ pub struct HighlightView {
     pub client_id: Option<String>,
     pub created_at: String,
     pub created_at_epoch: i64,
+    /// Who can see it besides the user: `private`, `club` or `everyone`.
+    pub audience: NoteAudience,
+    /// The club it is shared with, when `audience` is `club`.
+    pub audience_club_id: Option<i64>,
+    /// Whether the user's assistant wrote it.
+    pub by_assistant: bool,
 }
 
 impl From<Highlight> for HighlightView {
@@ -220,6 +226,9 @@ impl From<Highlight> for HighlightView {
             client_id: h.client_id,
             created_at: iso(h.created_at),
             created_at_epoch: h.created_at,
+            audience: h.audience,
+            audience_club_id: h.audience_club_id,
+            by_assistant: h.by_assistant,
         }
     }
 }

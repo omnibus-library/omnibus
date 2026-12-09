@@ -91,9 +91,16 @@ export function chapterOf(
   note: Pick<ClubNote, "spineIndex" | "chapterTitle">,
   chapters: readonly Chapter[] | null,
 ): { key: string; ordinal: number | null; title: string | null } {
-  const { spineIndex } = note;
+  const { spineIndex, chapterTitle } = note;
   if (chapters && spineIndex !== null) {
-    const i = lastIndexWhere(chapters, (c) => c.spineIndex <= spineIndex);
+    // One spine document can hold several chapters; the note's own title tells them apart.
+    const named = chapters.findIndex(
+      (c) => c.spineIndex === spineIndex && c.title === chapterTitle,
+    );
+    const i =
+      named >= 0
+        ? named
+        : lastIndexWhere(chapters, (c) => c.spineIndex <= spineIndex);
     const chapter = chapters[i];
     if (chapter)
       return { key: `ch-${i}`, ordinal: i + 1, title: chapter.title };

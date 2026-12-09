@@ -124,14 +124,15 @@ impl ServerHandler for OmnibusMcp {
                  tools read the user's book clubs (list_clubs, get_club) and the shared \
                  notes they have unlocked (book_shared_notes, club_shared_notes; a \
                  locked note is only counted, never described), and act as a member: \
-                 join_club, leave_club, answer_club_invitation and suggest_club_book. \
+                 join_club, leave_club, answer_club_invitation, suggest_club_book and \
+                 remove_club_suggestion (the user's own suggestions only). \
                  Joining or accepting shares the user's progress on the club's book, so \
                  say so first. share_highlights and write_shared_note make the user's \
                  words visible to others, so any audience but private needs confirm: true \
                  after the user approved exactly what is shared and with whom; a note \
                  write_shared_note makes is labelled as written by the assistant. Running \
                  a club (creating, inviting, removing members, starting books) is the \
-                 owner's, in the app. Settings and reading state are never modified."
+                 owner's, in the app. Settings and reading positions are never modified."
                     .to_string(),
             )
     }
