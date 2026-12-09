@@ -934,6 +934,118 @@ test.describe("book detail page", () => {
       });
     });
 
+    test("find a saved passage by its note", async ({
+      bookDetailPage,
+      request,
+      highlightOn,
+      highlightsRequests,
+    }) => {
+      const { highlightsToolbar, savedPassageCards } = bookDetailPage;
+      const uuid = await fetchBookUuidByTitle(request, PASSAGES_BOOK.title);
+
+      const noted =
+        await test.step("save two passages, one with a note", async () => {
+          const first = await highlightOn(uuid);
+          await highlightOn(uuid, { epub_cfi_range: "epubcfi(/6/6!/4/2)" });
+          const patched = await highlightsRequests.patchHighlightNote(
+            first.id,
+            "lanternfish remembered",
+          );
+          expect(patched.status(), "seed highlight note").toBe(204);
+          return first;
+        });
+
+      await test.step("open the book", async () => {
+        await bookDetailPage.goto(uuid);
+        await bookDetailPage.openTab("Highlights");
+        await expect(savedPassageCards).toHaveCount(2);
+      });
+
+      await test.step("search for a word in the note", async () => {
+        await highlightsToolbar.search("lanternfish");
+      });
+
+      // This fixture is one document with no chapters to place a match in, so the
+      // summary counts matches alone.
+      await test.step("check only the noted passage is listed", async () => {
+        await expect(savedPassageCards).toHaveCount(1);
+        await expect(
+          bookDetailPage.savedPassageCard(noted.text).root,
+        ).toHaveCount(1);
+        await expect(highlightsToolbar.summary).toHaveText("1 match");
+      });
+
+      await test.step("clear the search", async () => {
+        await highlightsToolbar.clearSearchButton.click();
+        await expect(savedPassageCards).toHaveCount(2);
+        await expect(highlightsToolbar.summary).toHaveText("");
+      });
+    });
+
+    test("show only one colour's saved passages", async ({
+      bookDetailPage,
+      request,
+      highlightOn,
+    }) => {
+      const { highlightsToolbar, savedPassageCards } = bookDetailPage;
+      const uuid = await fetchBookUuidByTitle(request, PASSAGES_BOOK.title);
+
+      const rose =
+        await test.step("save an amber and a rose passage", async () => {
+          await highlightOn(uuid);
+          return highlightOn(uuid, {
+            color: "rose",
+            epub_cfi_range: "epubcfi(/6/6!/4/2)",
+          });
+        });
+
+      await test.step("open the book", async () => {
+        await bookDetailPage.goto(uuid);
+        await bookDetailPage.openTab("Highlights");
+        await expect(savedPassageCards).toHaveCount(2);
+      });
+
+      await test.step("choose rose", async () => {
+        await highlightsToolbar.chooseColour("rose");
+        await expect(savedPassageCards).toHaveCount(1);
+        await expect(
+          bookDetailPage.savedPassageCard(rose.text).root,
+        ).toHaveCount(1);
+      });
+
+      await test.step("choose all colours again", async () => {
+        await highlightsToolbar.chooseColour("All");
+        await expect(savedPassageCards).toHaveCount(2);
+      });
+    });
+
+    test("recolour a saved passage", async ({
+      bookDetailPage,
+      request,
+      highlightOn,
+      expectMutation,
+    }) => {
+      const uuid = await fetchBookUuidByTitle(request, PASSAGES_BOOK.title);
+      const passage = await highlightOn(uuid);
+      const card = bookDetailPage.savedPassageCard(passage.text);
+
+      await test.step("open the book", async () => {
+        await bookDetailPage.goto(uuid);
+        await bookDetailPage.openTab("Highlights");
+        await expect(card.root).toHaveAttribute("data-color", "amber");
+      });
+
+      await test.step("recolour the passage to rose", async () => {
+        await expectMutation(highlights.updateColor(), () =>
+          card.recolor("rose"),
+        );
+      });
+
+      await test.step("check the card is rose", async () => {
+        await expect(card.root).toHaveAttribute("data-color", "rose");
+      });
+    });
+
     // Opening an unread EPUB writes `reading`. That write is the reader's, so
     // this test leaves it unasserted.
     test("open the reader at a saved passage", async ({

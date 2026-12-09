@@ -29,8 +29,8 @@ second, non-admin reader on a cookie-less context (`shelf_detail.spec.ts`).
 `components/LibraryPicker/` (the Add books modal and the hand-picked
 create-shelf body) is server-backed: an empty search box browses keyset pages
 of 100 behind a `picker-load-more` button, which also loads as it nears view,
-while a typed query goes to FTS5 instead and
-returns one server-capped set with **no** cursor. So a book past the first page
+while a typed query goes to FTS5 instead and returns one server-capped set with
+**no** cursor. So a book past the first page
 is simply not in the DOM: `picker-tile-<uuid>` for an arbitrary book times out
 unless the spec searches for it first, which is what a reader does anyway.
 `picker-status` reports the server's own count — "2310 books" while browsing,
@@ -40,8 +40,7 @@ of reach. It carries the picked count only in the review view:
 `picker-review-picked` ("Picked (2)") toggles a view of just the picks, and
 the host modal's submit button (`add-books-submit`, "Add 2 books") counts them
 too. Picks are uuids, so they survive a query change even though the cards
-don't. `picker-error` is the
-failed-fetch state and is distinct from `picker-empty`.
+don't. `picker-error` is the failed-fetch state, distinct from `picker-empty`.
 
 **Original is an absence, not a face.** The typeface chips are
 `reader-typeface-<token>` (`original`, `editorial`, `classic`, `modern`,
@@ -82,7 +81,9 @@ never the `Section N` fallback unless the chapter list fails: match `/^.+ · .+$
 
 **From 30 highlights, closed chapters have no cards in the DOM.** Below 30 every
 chapter starts open; from 30 only the reader's does, so a card selector matches
-nothing until its row (`<chapter>, N highlights`) opens or All is on.
+nothing until its row (`<chapter>, N highlights`) opens or All is on; a search
+closes the chapters with no match the same way. A card shows only "Open in book"
+at rest: hover it first; Delete and the colours are in its `Highlight actions` menu.
 
 **A landing *table* row is not a `button`.** The row (`ebook-row-<slug>`,
 `pages/Library/BookTable.tsx`) wraps editable cells, so it has no role of its
