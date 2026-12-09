@@ -21,6 +21,7 @@ import {
   aWireOtherReview,
   aWireReadStatus,
   aWireReview,
+  LONG_REVIEW_BODY,
   WIRE_ADA,
 } from "../../testing/wire";
 import { ReviewsTab } from "./ReviewsTab";
@@ -28,14 +29,6 @@ import { useMyRating } from "./useMyRating";
 // The page brings the tab's styles.
 import "./BookDetail.css";
 import "./BookPage.css";
-
-const PARAGRAPHS = Array.from(
-  { length: 6 },
-  (_, i) =>
-    `Paragraph ${i + 1}: the station creaks, the crew argues, and the answer from the dark keeps arriving a little earlier each night.`,
-);
-const LONG_MD = PARAGRAPHS.join("\n\n");
-const LONG_HTML = PARAGRAPHS.map((p) => `<p>${p}</p>`).join("");
 
 const SPOILER_HTML =
   '<p>The captain <span class="spoiler" role="button" tabindex="0" aria-expanded="false" aria-label="Reveal spoiler"><span class="spoiler-text" aria-hidden="true">was the signal</span></span> all along.</p>';
@@ -60,8 +53,7 @@ const TOVE = aWireOtherReview({
   user_id: 9,
   username: "tove",
   stars: null,
-  body_md: LONG_MD,
-  body_html: LONG_HTML,
+  ...LONG_REVIEW_BODY,
 });
 const HOUSEHOLD = [GRACE, LINUS, TOVE];
 
@@ -77,8 +69,7 @@ const NOTES = {
 /** Your review as written: a long body and private notes. */
 const WRITTEN: Review = aWireReview({
   stars: 4,
-  body_md: LONG_MD,
-  body_html: LONG_HTML,
+  ...LONG_REVIEW_BODY,
   ...NOTES,
 });
 

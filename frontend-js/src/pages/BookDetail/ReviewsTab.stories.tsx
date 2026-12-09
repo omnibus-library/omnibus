@@ -29,6 +29,7 @@ import {
   aWireOtherReview,
   aWireReadStatus,
   aWireReview,
+  LONG_REVIEW_BODY,
 } from "../../testing/wire";
 import { shelvesQuery } from "./queries";
 import { ReviewsTab } from "./ReviewsTab";
@@ -39,14 +40,6 @@ import "./BookPage.css";
 
 const SPOILER_HTML =
   '<p>The captain <span class="spoiler" role="button" tabindex="0" aria-expanded="false" aria-label="Reveal spoiler"><span class="spoiler-text" aria-hidden="true">was the signal</span></span> all along.</p>';
-
-const PARAGRAPHS = Array.from(
-  { length: 6 },
-  (_, i) =>
-    `Paragraph ${i + 1}: the station creaks, the crew argues, and the answer from the dark keeps arriving a little earlier each night.`,
-);
-const LONG_MD = PARAGRAPHS.join("\n\n");
-const LONG_HTML = PARAGRAPHS.map((p) => `<p>${p}</p>`).join("");
 
 const GRACE = aWireOtherReview({
   user_id: 7,
@@ -72,8 +65,7 @@ const TOVE = aWireOtherReview({
   user_id: 9,
   username: "tove",
   stars: null,
-  body_md: LONG_MD,
-  body_html: LONG_HTML,
+  ...LONG_REVIEW_BODY,
   created_at: 1_760_200_000,
 });
 

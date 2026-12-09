@@ -40,6 +40,7 @@ import {
   aWireReadStatus,
   aWireReview,
   aWireSeries,
+  LONG_REVIEW_BODY,
   WIRE_ADA,
 } from "../../testing/wire";
 import { BookDetail } from "./BookDetail";
@@ -485,13 +486,6 @@ export const LeaveAReviewLandsOnTheRatingInTheReviewsTab: Story = {
   },
 };
 
-// Long enough to run past a phone's five-line preview of your review.
-const LONG_REVIEW = Array.from(
-  { length: 6 },
-  (_, i) =>
-    `Paragraph ${i + 1}: the station creaks, the crew argues, and the answer from the dark keeps arriving a little earlier each night.`,
-);
-
 export const LeaveAReviewOnAPhoneLandsOnReadYourReview: Story = {
   ...atWidth(390),
   beforeEach({ msw }) {
@@ -504,8 +498,7 @@ export const LeaveAReviewOnAPhoneLandsOnReadYourReview: Story = {
         mine: aWireReview({
           stars: null,
           rated_at: null,
-          body_md: LONG_REVIEW.join("\n\n"),
-          body_html: LONG_REVIEW.map((p) => `<p>${p}</p>`).join(""),
+          ...LONG_REVIEW_BODY,
         }),
       }),
       ...bookDetailHandlers(BOOK),
