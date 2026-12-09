@@ -43,6 +43,13 @@ final class BookDetailModel {
     /// The ebook's chapters, with where each starts in the book — the bar's
     /// divisions, and how a kept line finds its chapter.
     var chapters: [AlignmentEbookChapter] = []
+    /// Whether `chapters` being empty means anything yet.
+    var chaptersAnswer = ReadAnswer.waiting
+    /// The chapters route's table of contents, which places highlights in a book
+    /// the alignment has no chapters for; `nil` until the first read answers.
+    var chapterList: ChapterList?
+    /// Whether `chapterList` being `nil` means anything yet.
+    var chapterListAnswer = ReadAnswer.waiting
     /// This reader's sittings of this book, newest first.
     var sessions: [SessionLogEntry] = []
     /// Whether `sessions` being empty means anything yet.
@@ -181,9 +188,20 @@ final class BookDetailModel {
                 }
             }
             group.addTask { @MainActor in
+                if self.chaptersAnswer == .failed { self.chaptersAnswer = .waiting }
                 for await marks in LibraryService.chapters(uuid: uuid).values() {
                     self.chapters = marks
+                    self.chaptersAnswer = .known
                 }
+                if self.chaptersAnswer != .known, !Task.isCancelled { self.chaptersAnswer = .failed }
+            }
+            group.addTask { @MainActor in
+                if self.chapterListAnswer == .failed { self.chapterListAnswer = .waiting }
+                for await list in LibraryService.chapterList(uuid: uuid).values() {
+                    self.chapterList = list
+                    self.chapterListAnswer = .known
+                }
+                if self.chapterListAnswer != .known, !Task.isCancelled { self.chapterListAnswer = .failed }
             }
         }
     }

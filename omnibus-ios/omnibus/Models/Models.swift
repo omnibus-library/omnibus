@@ -1026,6 +1026,16 @@ struct Highlight: Codable, Hashable, Sendable, Identifiable {
     /// anything this app created; `nil` for rows the web client wrote.
     var clientID: String?
     var createdAt: Int64
+    /// The 0-based spine document the server placed the highlight in. `nil`
+    /// when it has no readable CFI, against an older server, and for a row
+    /// the replica stored before the field existed.
+    var spineIndex: Int64? = nil
+    /// The title of the chapter the server filed it under, when it knows the
+    /// book's chapters.
+    var chapterTitle: String? = nil
+    /// The start of its spine document as a percent of the book, 0...100 — not
+    /// of the highlight itself.
+    var percentThroughBook: Double? = nil
 
     /// What to put in a request path addressing this highlight. The minted
     /// handle wins when there is one: an annotation created offline has no
@@ -1038,6 +1048,36 @@ struct Highlight: Codable, Hashable, Sendable, Identifiable {
         case epubCFIRange = "epub_cfi_range"
         case clientID = "client_id"
         case createdAt = "created_at"
+        case spineIndex = "spine_index"
+        case chapterTitle = "chapter_title"
+        case percentThroughBook = "percent_through_book"
+    }
+}
+
+/// A book's table of contents from `GET /api/ebooks/{uuid}/chapters`: the
+/// EPUB's, or a PDF's outline, with how many spine documents (pages, for a
+/// PDF) the text has.
+struct ChapterList: Codable, Hashable, Sendable {
+    /// `false` for a book with no text to read, such as a comic.
+    var hasText: Bool
+    var spineCount: Int64
+    var chapters: [ChapterListEntry]
+
+    enum CodingKeys: String, CodingKey {
+        case hasText = "has_text"
+        case spineCount = "spine_count"
+        case chapters
+    }
+}
+
+struct ChapterListEntry: Codable, Hashable, Sendable {
+    var ordinal: Int64
+    var title: String
+    var spineIndex: Int64
+
+    enum CodingKeys: String, CodingKey {
+        case ordinal, title
+        case spineIndex = "spine_index"
     }
 }
 

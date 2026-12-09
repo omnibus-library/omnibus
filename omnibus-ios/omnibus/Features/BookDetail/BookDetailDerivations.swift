@@ -517,7 +517,7 @@ enum ChapterLocator {
     }
 
     /// A CFI's in-document steps, after the `!`, to the start of a range.
-    private static func documentSteps(cfi: String) -> [Int]? {
+    static func documentSteps(cfi: String) -> [Int]? {
         guard let inner = inner(cfi) else { return nil }
         let bare = strippingAssertions(inner)
         guard let bang = bare.firstIndex(of: "!") else { return nil }
