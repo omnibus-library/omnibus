@@ -166,9 +166,12 @@ class HouseholdReviewsTest {
     fun aRowCardOfFourLinesOffersReadMoreWhichOpensItInPlace() {
         show(mutableStateOf(listed(entry(1, "Maren", markdown = lines(4), body = ReviewBody.Text))), onSeeAll = {})
         rule.onNodeWithTag(ReviewsTestTags.readMore(1)).assertExists()
+        val before = rule.onNodeWithTag(ReviewsTestTags.body(1)).fetchSemanticsNode().size.height
 
         rule.onNodeWithTag(ReviewsTestTags.readMore(1)).performClick()
+        rule.waitForIdle()
 
+        assertTrue(rule.onNodeWithTag(ReviewsTestTags.body(1)).fetchSemanticsNode().size.height > before)
         rule.onAllNodesWithTag(ReviewsTestTags.readMore(1)).assertCountEquals(0)
     }
 
@@ -205,5 +208,24 @@ class HouseholdReviewsTest {
         val short = rule.onNodeWithTag(ReviewsTestTags.entry(1)).fetchSemanticsNode().size.height
         val tall = rule.onNodeWithTag(ReviewsTestTags.entry(2)).fetchSemanticsNode().size.height
         assertEquals(short, tall)
+    }
+
+    @Test
+    fun seeAllSitsAfterTheLastCardOfTheRow() {
+        show(
+            mutableStateOf(
+                listed(
+                    entry(1, "Ada", body = ReviewBody.RatedOnly),
+                    entry(2, "Maren", body = ReviewBody.RatedOnly),
+                    entry(3, "Theo", body = ReviewBody.RatedOnly),
+                ),
+            ),
+            onSeeAll = {},
+        )
+
+        // The row scrolls and these cards overflow it, so the position and size are used: bounds in the root are clipped.
+        val lastCard = rule.onNodeWithTag(ReviewsTestTags.entry(3)).fetchSemanticsNode()
+        val seeAll = rule.onNodeWithTag(ReviewsTestTags.SEE_ALL).fetchSemanticsNode()
+        assertTrue(seeAll.positionInRoot.x >= lastCard.positionInRoot.x + lastCard.size.width)
     }
 }
