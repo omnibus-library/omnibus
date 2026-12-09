@@ -16,6 +16,9 @@ export type HighlightFilter = {
 
 const BLOCKS = "br, p, li, blockquote, pre, h1, h2, h3, h4, h5, h6";
 
+/** Whitespace runs as one space, the way the page draws them, so a query can span a line break. */
+const collapse = (text: string) => text.replace(/\s+/g, " ");
+
 /** A note's text as rendered: outside any spoiler, never an attribute such as an `href`. */
 function renderedText(html: string): string {
   const { body } = new DOMParser().parseFromString(html, "text/html");
@@ -31,10 +34,11 @@ const noteTexts = new WeakMap<Highlight, string>();
 function noteText(h: Highlight): string {
   let text = noteTexts.get(h);
   if (text === undefined) {
-    text =
+    text = collapse(
       h.noteHtml === null
         ? (h.note ?? "").replace(/\|\|.*?\|\|/gs, "")
-        : renderedText(h.noteHtml);
+        : renderedText(h.noteHtml),
+    );
     noteTexts.set(h, text);
   }
   return text;
@@ -42,7 +46,10 @@ function noteText(h: Highlight): string {
 
 function matches(h: Highlight, query: string, scope: Scope): boolean {
   const inPassage =
-    scope !== "notes" && (h.text ?? "").toLowerCase().includes(query);
+    scope !== "notes" &&
+    collapse(h.text ?? "")
+      .toLowerCase()
+      .includes(query);
   return (
     inPassage ||
     (scope !== "passages" && noteText(h).toLowerCase().includes(query))
@@ -54,7 +61,7 @@ export function filterHighlights(
   list: readonly Highlight[],
   filter: HighlightFilter,
 ): Highlight[] {
-  const query = filter.query.trim().toLowerCase();
+  const query = collapse(filter.query.trim()).toLowerCase();
   return list.filter(
     (h) =>
       (filter.color === null || h.color === filter.color) &&

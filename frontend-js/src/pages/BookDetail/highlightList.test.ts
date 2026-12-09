@@ -115,6 +115,28 @@ describe("filterHighlights", () => {
     expect(ids(found)).toEqual([1]);
   });
 
+  it("matches a phrase across the newline the server renders between paragraphs", () => {
+    const list = [aNoted(1, "<p>fire</p>\n<p>place</p>\n")];
+
+    const found = filterHighlights(list, {
+      ...everything,
+      query: "fire place",
+    });
+
+    expect(ids(found)).toEqual([1]);
+  });
+
+  it("matches a phrase across a line break in the passage", () => {
+    const list = [aHighlight({ id: 1, text: "The fire\n  spreads" })];
+
+    const found = filterHighlights(list, {
+      ...everything,
+      query: " fire   spreads ",
+    });
+
+    expect(ids(found)).toEqual([1]);
+  });
+
   it("does not join two paragraphs of a note into one word", () => {
     const list = [aNoted(1, "<p>fire</p><p>place</p>")];
 
