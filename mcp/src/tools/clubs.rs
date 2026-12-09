@@ -1,10 +1,11 @@
 //! The book club tool family: read the signed-in user's clubs, a club's
 //! members, books and progress, and the shared notes they have unlocked; and
 //! act as a member on their behalf — join, leave, answer an invitation,
-//! suggest a book, share their highlights, and write a note on a quoted
-//! passage. Owner and admin powers have no tool on purpose. Every tool wraps
-//! one REST route, so club visibility and spoiler gating are the server's,
-//! not re-implemented here; the two sharing tools refuse without `confirm`.
+//! suggest a book or withdraw their suggestion, share their highlights, and
+//! write a note on a quoted passage. Owner and admin powers have no tool on
+//! purpose. Every tool wraps one REST route, so club visibility and spoiler
+//! gating are the server's, not re-implemented here; the two sharing tools
+//! refuse without `confirm`.
 
 use reqwest::Method;
 use rmcp::handler::server::wrapper::Parameters;
@@ -57,6 +58,14 @@ pub struct SuggestBookParams {
     pub club_id: i64,
     /// The book's uuid. The library must hold it as a file, a physical copy or a
     /// wishlist entry.
+    pub book_uuid: String,
+}
+
+/// One of the user's suggestions to take back off a club's up-next list.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct RemoveSuggestionParams {
+    pub club_id: i64,
+    /// The suggested book's uuid, from get_club's up-next list.
     pub book_uuid: String,
 }
 
@@ -266,7 +275,23 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "Set who can see some of the user's own highlights: private (only them), a club they're in that is reading or has read the book, or everyone on the server. EPUB highlights only; highlights a Kobo or KOReader made can be shared too, and the devices see no change. Others see a shared note only once they have read past it. Requires confirm: true for any audience but private, set only after the user approved exactly which highlights go to whom."
+        description = "Take a book the user suggested back off a club's up-next list. Use it only for the user's own suggestions: removing someone else's is the owner's, in the app, and the server refuses it for a member."
+    )]
+    pub async fn remove_club_suggestion(
+        &self,
+        Parameters(p): Parameters<RemoveSuggestionParams>,
+    ) -> Result<Json<ClubAck>, ErrorData> {
+        let uuid = crate::tools::path_segment(&p.book_uuid, "book_uuid")?;
+        let path = format!("/api/clubs/{}/suggestions/{uuid}", p.club_id);
+        self.client
+            .write_no_content::<()>(Method::DELETE, &path, None)
+            .await
+            .map_err(club_error)?;
+        Ok(Json(ClubAck { done: true }))
+    }
+
+    #[tool(
+        description = "Set who can see some of the user's own highlights, by the ids book_highlights returns; its audience and audience_club_id show who each one is shared with now. Audiences: private (only them), a club they're in that is reading or has read the book, or everyone on the server. EPUB highlights only; highlights a Kobo or KOReader made can be shared too, and the devices see no change. Others see a shared note only once they have read past it. Requires confirm: true for any audience but private, set only after the user approved exactly which highlights go to whom."
     )]
     pub async fn share_highlights(
         &self,
