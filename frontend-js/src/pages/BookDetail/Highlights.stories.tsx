@@ -136,7 +136,7 @@ export const Passages: Story = {
     );
     await expect(
       within(second as HTMLElement).getByTestId("highlight-meta"),
-    ).toHaveTextContent(/^Chapter One · /);
+    ).toHaveTextContent(/^Page 4 · /);
   },
 };
 
