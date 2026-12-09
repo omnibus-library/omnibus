@@ -94,12 +94,12 @@ On a phone, "See all" SHALL open a full list of every household review: full-wid
 - **WHEN** the reader uses the back control on the full list
 - **THEN** the reviews tab shows again with the row and the journal
 
-### Requirement: Your review's actions share the stars row
-On the web the reader's own review card SHALL put its share, edit and delete actions on the same row as its stars, aligned to the right, with no row above the stars. Binds: web.
+### Requirement: Your review's actions sit beside its heading
+On the web the reader's own review SHALL put its share, edit and delete actions on the "Your review" heading's row, aligned to the right, and the card SHALL start with its stars. Binds: web.
 
 #### Scenario: A rated review on a wide screen
 - **WHEN** a reader with a written review opens the tab in a 1440-pixel-wide browser
-- **THEN** the share, edit and delete actions sit at the right end of the stars row, and nothing sits above the stars
+- **THEN** the share, edit and delete actions sit at the right end of the "Your review" heading, and nothing sits above the stars inside the card
 
 ### Requirement: Household spoilers stay veiled in every layout
 A household review marked as containing spoilers SHALL stay veiled, behind the same reveal as today, in every layout of the tab, until the reader has marked the book read or chooses to reveal it. Binds: web, iOS, Android.

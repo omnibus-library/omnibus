@@ -10,7 +10,7 @@ The household journal shares the Highlights tab today, which leaves Highlights o
 - The Highlights tab holds no journal and spans the full panel width, with its own empty state in place of the shared "No highlights or journal entries" note.
 - On a wide web layout the reviews tab keeps two columns: your review and the household's reviews on the left, the journal on the right, whether you are reading the book or have finished it.
 - On a phone (web at 720px and under, iOS, Android) reviews become compact so the journal is a short scroll away: your review is one card (stars, "Not rated yet" and "Write a review" while unrated; stars and a five-line preview once written), and the household's reviews sit in one sideways-scrolling row of equal-height cards that ends with "See all", which opens the full list.
-- On the web, your review's share, edit and delete actions move onto its stars row, so the card has no empty band above the stars.
+- On the web, your review's share, edit and delete actions move up beside the "Your review" heading, so the card has no empty band above the stars.
 - The journal no longer waits on the reviews: if the reviews are loading or fail, the journal and "New entry" still show.
 - No REST API, data or sync change: the same reviews and journal data render in a new place.
 

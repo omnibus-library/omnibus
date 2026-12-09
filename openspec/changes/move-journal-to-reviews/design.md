@@ -42,8 +42,8 @@ Each client's existing "has writing" test (text or private notes) chooses betwee
 ### "See all" is a view, not a route
 On the web, "See all" swaps the reviews panel's content for the full household list inside `ReviewsTab` (a `showAll` state), with a back button that restores the row and returns focus to "See all"; there is no URL for it, like the tabs themselves. The list renders the same `HouseholdCard`s without the phone row's clamp, so "Read more" and the spoiler veil come along. iOS pushes a `Destination` case onto the book's `NavigationStack` with a `NavigationLink`, as `BookOverviewTab` does; Android adds a `NavKey` route, as the feature routes do. *Alternative:* a modal sheet, rejected because a list of long reviews reads better as a page with the system back gesture.
 
-### Your review's actions join the stars row
-`ReviewCard` drops its `bd-review-mine-head` row and renders `bd-review-tools` inside `bd-review-starsline`, pushed right, so no band of empty space sits above the stars at any width.
+### Your review's actions join its heading
+`ReviewCard` drops its `bd-review-mine-head` row, and `bd-review-tools` render on the "Your review" heading row, pushed right. The stars row has no room for them beside the 44px stars and the rating note, and the heading row leaves no empty band in the card.
 
 ### Native layouts
 iOS uses the stacked, compact layout in the phone layout and in the two-pane trailing pane alike, since that pane is phone-width. The household row is a horizontal `ScrollView` of `OtherReviewRow`s with a fixed card width, and its heading keeps the existing average. Android does the same with a `LazyRow` of household cards and the existing `householdAverage`.
