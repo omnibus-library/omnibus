@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,6 +58,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnibus.omnibus.R
@@ -69,14 +73,19 @@ import com.omnibus.omnibus.ui.theme.rememberReducedMotion
 import com.omnibus.omnibus.ui.theme.uiTextStyle
 import java.util.Locale
 
+/** How many lines of a written review the compact card shows. */
+private const val PREVIEW_LINES = 5
+
 /** Whether the rating block is breathing, which is true only while the review is loading and motion is allowed. */
 internal val MyReviewBreathesKey = SemanticsPropertyKey<Boolean>("MyReviewBreathes")
 private var SemanticsPropertyReceiver.myReviewBreathes by MyReviewBreathesKey
 
 /**
- * The reader's own review, on the Reviews tab: a heading, the stars they gave, a note, and their text and private notes.
- * The pencil and the prompt to write a review appear only when [onCompose] is set, and the trash can deletes the review
- * after a confirmation. While the review is unknown the stars are dimmed, disabled and breathe, and nothing can be sent.
+ * The reader's own review, on the Reviews tab: a heading, the stars they gave, a note, and a compact body. A written
+ * review shows its first five lines, or a line saying only private notes exist, until "Read your review" opens the
+ * text, private notes and prompt in place. The pencil and the prompt to write a review appear only when [onCompose]
+ * is set, and the trash can deletes the review after a confirmation. While the review is unknown the stars are dimmed,
+ * disabled and breathe, and nothing can be sent.
  *
  * @param onRate Called with the new rating, or null to clear it, from a tap, a drag or an accessibility action.
  * @param onDelete Called once the reader confirms the delete.
@@ -110,6 +119,10 @@ internal fun MyReviewCard(
     }
     val inlineSpoiler = stringResource(R.string.book_detail_reviews_inline_spoiler)
     var confirming by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val compact = model.compact
+    val text = review?.let { reviewPlainText(it.text, finished = true, inlineSpoiler = inlineSpoiler) }
+    val notes = review?.let { reviewPlainText(it.privateNotes, finished = true, inlineSpoiler = inlineSpoiler) }
 
     Column(
         modifier
@@ -174,41 +187,12 @@ internal fun MyReviewCard(
             )
         }
 
-        if (review != null) {
-            reviewPlainText(review.text, finished = true, inlineSpoiler = inlineSpoiler)?.let { text ->
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = text,
-                    style = uiTextStyle(16.sp, FontWeight.Normal, palette.ink0).copy(lineHeight = 23.sp),
-                    modifier = Modifier.testTag(MyReviewTestTags.TEXT),
-                )
-            }
-            review.privateNotes?.let { notes -> reviewPlainText(notes, finished = true, inlineSpoiler = inlineSpoiler) }
-                ?.let { notes ->
-                    Spacer(Modifier.height(14.dp))
-                    PrivateNotesBox(notes)
-                }
-        }
-
-        if (onCompose != null && model.showsPrompt) {
-            Spacer(Modifier.height(14.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 64.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(palette.bg0)
-                    .border(1.dp, palette.ink0.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button, onClick = onCompose)
-                    .padding(14.dp)
-                    .testTag(MyReviewTestTags.PROMPT),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                    text = stringResource(R.string.book_detail_rate_prompt),
-                    style = uiTextStyle(15.sp, FontWeight.Normal, palette.ink2),
-                )
-            }
+        when {
+            expanded || compact == MyReviewCompact.Unwritten ->
+                FullReviewBody(text, notes, prompt = onCompose?.takeIf { model.showsPrompt })
+            compact == MyReviewCompact.Preview ->
+                PreviewReviewBody(text, hasNotes = notes != null, onReadFull = { expanded = true })
+            else -> NotesOnlyReviewBody(onReadFull = { expanded = true })
         }
 
         if (confirming && model.hasReview) {
@@ -242,6 +226,107 @@ internal fun MyReviewCard(
                 textContentColor = palette.ink1,
             )
         }
+    }
+}
+
+/** The whole review: its text, then the private notes box, then the prompt to write when there is one. */
+@Composable
+private fun FullReviewBody(text: String?, notes: String?, prompt: (() -> Unit)?) {
+    val palette = OmnibusTheme.palette
+    text?.let { body ->
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = body,
+            style = uiTextStyle(16.sp, FontWeight.Normal, palette.ink0).copy(lineHeight = 23.sp),
+            modifier = Modifier.testTag(MyReviewTestTags.TEXT),
+        )
+    }
+    notes?.let { box ->
+        Spacer(Modifier.height(14.dp))
+        PrivateNotesBox(box)
+    }
+    if (prompt != null) {
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(palette.bg0)
+                .border(1.dp, palette.ink0.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                .clickable(role = Role.Button, onClick = prompt)
+                .padding(14.dp)
+                .testTag(MyReviewTestTags.PROMPT),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = stringResource(R.string.book_detail_rate_prompt),
+                style = uiTextStyle(15.sp, FontWeight.Normal, palette.ink2),
+            )
+        }
+    }
+}
+
+/**
+ * The first [PREVIEW_LINES] lines of the text. "Read your review" shows when the text is cut or there are private
+ * notes. The cut is measured at the real width, so the button is there on the first frame.
+ */
+@Composable
+private fun PreviewReviewBody(text: String?, hasNotes: Boolean, onReadFull: () -> Unit) {
+    val style = uiTextStyle(16.sp, FontWeight.Normal, OmnibusTheme.palette.ink0).copy(lineHeight = 23.sp)
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cut = remember(text, constraints.maxWidth, style) {
+            text != null &&
+                measurer.measure(
+                    text,
+                    style,
+                    maxLines = PREVIEW_LINES,
+                    constraints = Constraints(maxWidth = constraints.maxWidth),
+                ).hasVisualOverflow
+        }
+        Column {
+            text?.let { body ->
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = body,
+                    style = style,
+                    maxLines = PREVIEW_LINES,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag(MyReviewTestTags.TEXT),
+                )
+            }
+            if (cut || hasNotes) ReadFullButton(onReadFull)
+        }
+    }
+}
+
+/** A line saying only private notes exist, with "Read your review" to show them. */
+@Composable
+private fun NotesOnlyReviewBody(onReadFull: () -> Unit) {
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = stringResource(R.string.book_detail_rate_notes_only),
+        style = uiTextStyle(15.sp, FontWeight.Normal, OmnibusTheme.palette.ink1),
+        modifier = Modifier.testTag(MyReviewTestTags.NOTES_ONLY),
+    )
+    ReadFullButton(onReadFull)
+}
+
+/** "Read your review", a 44 dp target that opens the card to its full body. */
+@Composable
+private fun ReadFullButton(onClick: () -> Unit) {
+    Box(
+        Modifier
+            .heightIn(min = 44.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag(MyReviewTestTags.READ_FULL),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = stringResource(R.string.book_detail_rate_read_full),
+            style = uiTextStyle(15.sp, FontWeight.SemiBold, OmnibusTheme.palette.ink0),
+        )
     }
 }
 

@@ -5,17 +5,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.reviews.Review
 import com.omnibus.omnibus.feature.bookdetail.detailText
@@ -48,8 +53,11 @@ class MyReviewCardTest {
         }
     }
 
-    private fun review(rating: Float? = null, text: String? = null) =
-        Review(0L, "", false, rating, text, null, isSpoiler = false, updatedAtMillis = null)
+    private fun review(rating: Float? = null, text: String? = null, notes: String? = null) =
+        Review(0L, "", false, rating, text, notes, isSpoiler = false, updatedAtMillis = null)
+
+    /** [lines] lines at any width, since each is a short paragraph of its own. */
+    private fun lines(lines: Int) = List(lines) { "Line $it of a long review." }.joinToString("\n")
 
     // TC-64 (R9, R13)
     @Test
@@ -142,5 +150,62 @@ class MyReviewCardTest {
         }
 
         assertEquals(listOf(5f), rates)
+    }
+
+    @Test
+    fun readYourReviewOpensThePrivateNotesInPlace() {
+        show(MyReviewModel.Known(review(rating = 4f, text = "Body", notes = "Mine")))
+        rule.onNodeWithTag(MyReviewTestTags.NOTES_BOX).assertDoesNotExist()
+
+        rule.onNodeWithTag(MyReviewTestTags.READ_FULL).performClick()
+
+        rule.onNodeWithTag(MyReviewTestTags.NOTES_BOX).assertExists()
+    }
+
+    @Test
+    fun readYourReviewIsAButtonWithATouchTarget() {
+        show(MyReviewModel.Known(review(rating = 4f, text = "Body", notes = "Mine")))
+
+        rule.onNodeWithTag(MyReviewTestTags.READ_FULL)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertHeightIsAtLeast(44.dp)
+    }
+
+    @Test
+    fun aTextOfSixLinesOffersReadYourReviewOnceAndOpensIt() {
+        show(MyReviewModel.Known(review(rating = 4f, text = lines(6))))
+        rule.onNodeWithTag(MyReviewTestTags.READ_FULL).assertExists()
+
+        rule.onNodeWithTag(MyReviewTestTags.READ_FULL).performClick()
+
+        rule.onAllNodesWithTag(MyReviewTestTags.READ_FULL).assertCountEquals(0)
+    }
+
+    @Test
+    fun aTextOfFiveLinesWithNoNotesOffersNoReadYourReview() {
+        show(MyReviewModel.Known(review(rating = 4f, text = lines(5))))
+
+        rule.onAllNodesWithTag(MyReviewTestTags.READ_FULL).assertCountEquals(0)
+    }
+
+    @Test
+    fun onlyPrivateNotesShowTheNoteInPlaceOfThePromptUntilOpened() {
+        show(MyReviewModel.Known(review(notes = "Mine")), onCompose = {})
+        rule.onNodeWithTag(MyReviewTestTags.NOTES_ONLY).assertExists()
+        rule.onNodeWithTag(MyReviewTestTags.PROMPT).assertDoesNotExist()
+        rule.onNodeWithTag(MyReviewTestTags.NOTES_BOX).assertDoesNotExist()
+
+        rule.onNodeWithTag(MyReviewTestTags.READ_FULL).performClick()
+
+        rule.onNodeWithTag(MyReviewTestTags.NOTES_BOX).assertExists()
+        rule.onNodeWithTag(MyReviewTestTags.PROMPT).assertExists()
+    }
+
+    @Test
+    fun aRatedReviewWithNothingWrittenShowsThePromptAndNoReadYourReview() {
+        show(MyReviewModel.Known(review(rating = 4f)), onCompose = {})
+
+        rule.onNodeWithTag(MyReviewTestTags.PROMPT).assertExists()
+        rule.onAllNodesWithTag(MyReviewTestTags.READ_FULL).assertCountEquals(0)
     }
 }
