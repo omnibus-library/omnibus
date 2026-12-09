@@ -130,7 +130,7 @@
   <li><strong>Merge duplicates,</strong> and undo a merge.</li>
   <li><strong>Track physical books.</strong> Look up ISBNs, check in a copy you own, edit copy notes, and manage your wishlist.</li>
 </ul>
-<p>It never changes your settings or your place in a book, and it can't touch the server's configuration or your API tokens. It changes your highlights only to share them or to add a note it wrote, and asks you first before anyone else can see one.</p>
+<p>It never changes your settings or your place in a book, and it can't touch the server's configuration or your API tokens. It changes your highlights only to set who can see them or to add a note it wrote, and sharing one with anyone else won't run until the assistant confirms you've agreed.</p>
 
 <h2 id="spoilers">Staying behind your place</h2>
 <p>Omnibus knows how far you've read or listened in each book, and the tools that read book text use it:</p>
@@ -220,7 +220,7 @@ cargo build --release -p omnibus-mcp</code></pre>
 <ul>
   <li><strong>Can be undone:</strong> a merge, with the undo it hands back; metadata changes, by reverting the book to its file's own details. Reverting clears every edit on that book, including ones you made yourself in Omnibus.</li>
   <li><strong>Can't be undone:</strong> deleting a shelf, and removing a physical copy. Checking in a copy also ties its ISBN to that book for future lookups.</li>
-  <li><strong>Seen by everyone:</strong> metadata changes, merges and physical copies are library-wide. Your shelves, wishlist and reading stay yours.</li>
+  <li><strong>Seen by everyone:</strong> metadata changes, merges and physical copies are library-wide. Your shelves, wishlist and reading stay yours, except highlights shared with everyone, which every reader on the server can see.</li>
 </ul>
 <aside class="callout note"><p>What the assistant reads, such as book text, your highlights or your stats, becomes part of your conversation with it, and goes wherever that conversation goes.</p></aside>
 
