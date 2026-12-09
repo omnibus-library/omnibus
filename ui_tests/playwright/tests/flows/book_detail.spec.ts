@@ -114,13 +114,14 @@ test.describe("book detail page", () => {
       await expect(bookDetailPage.suggestions.heading).toBeVisible();
     });
 
-    // Whether the passages list or the tab's empty note fills the Highlights &
-    // Journal tab depends on `journal.spec.ts`, so only the tab is checked.
+    // Whether the passages list or the tab's empty note fills the Highlights
+    // tab depends on the other specs, so only its section is checked.
     await test.step("check each tab's panel shows", async () => {
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
       await expect(bookDetailPage.reviews.starsGroup).toBeVisible();
-      await bookDetailPage.openTab("Highlights & Journal");
       await expect(bookDetailPage.journal.tab).toBeVisible();
+      await bookDetailPage.openTab("Highlights");
+      await expect(bookDetailPage.savedPassagesSection).toBeVisible();
       await bookDetailPage.openTab("Files & Details");
       await expect(bookDetailPage.formatSwitcher).toBeVisible();
     });
@@ -844,7 +845,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the book", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
       });
 
       // The locator names the chapter's TOC title once the book's structure is
@@ -872,7 +873,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the book", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
       });
 
       await test.step("delete the passage", async () => {
@@ -900,7 +901,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the book while deletes fail", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
         await expect(card.root).toHaveCount(1);
         await bookDetailPage.forceServerError(highlights.delete());
       });
@@ -948,7 +949,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the book", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
       });
 
       // The link carries the percent-encoded position, so the reader opens at
@@ -977,7 +978,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the book", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
       });
 
       await test.step("open the quote card editor", async () => {
@@ -1005,7 +1006,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the quote card editor", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
         await bookDetailPage.savedPassageCard(passage.text).openQuoteCard();
         await expect(quoteCardModal.root).toBeVisible();
       });
@@ -1090,7 +1091,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the quote card editor", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
         await card.openQuoteCard();
         await expect(quoteCardModal.root).toBeVisible();
       });
@@ -1122,7 +1123,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the book", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
       });
 
       // The tab lists them all rather than holding rows back, so all eight are

@@ -14,9 +14,9 @@ const isEntrySave = (response: Response) => {
   );
 };
 
-/** The Highlights & Journal tab's journal: the feed of entries and the composer modal. */
+/** The Reviews & Journal tab's journal: the feed of entries and the composer modal. */
 export class JournalSectionComponent extends BaseComponent {
-  /** The tab's two columns, or the one note it shows while both are empty. */
+  /** The journal on the open Reviews & Journal tab, so it is visible only while that tab is. */
   readonly tab: Locator;
   readonly section: Locator;
   readonly newEntryButton: Locator;
@@ -43,10 +43,10 @@ export class JournalSectionComponent extends BaseComponent {
   constructor(page: Page) {
     super(page);
     this.tab = page
-      .getByTestId("highlights-journal")
-      .or(page.getByTestId("highlights-journal-empty"));
+      .getByRole("tabpanel", { name: "Reviews & Journal", exact: true })
+      .getByTestId("journal-section");
     this.section = page.getByTestId("journal-section");
-    // The feed's own button, or the tab's empty note's while nothing is in it.
+    // The feed's own button, which shows whether or not it holds entries.
     this.newEntryButton = page.getByTestId("journal-open-composer");
 
     this.composer = page.getByTestId("journal-composer");
