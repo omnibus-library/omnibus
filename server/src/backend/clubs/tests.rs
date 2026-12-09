@@ -337,3 +337,152 @@ async fn list_my_clubs_answers_401_without_a_session() {
     let res = app.oneshot(get_anon("/api/clubs")).await.unwrap();
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn club_book_routes_start_suggest_reorder_and_finish() {
+    let (app, _, pool) = fixture().await;
+    let (_, owner) = reader(&pool, "owner").await;
+    let (_, a) = seed_book_with_uuid(&pool, "/lib", "Piranesi").await;
+    let (_, b) = seed_book_with_uuid(&pool, "/lib-b", "Babel").await;
+    let (_, c) = seed_book_with_uuid(&pool, "/lib-c", "Wool").await;
+    let id = create(&app, &owner, "private").await.summary.id;
+
+    for uuid in [&b, &c] {
+        let body = json!({"book_uuid": uuid});
+        let res = send(
+            &app,
+            "POST",
+            &format!("/api/clubs/{id}/suggestions"),
+            &owner,
+            Some(body),
+        )
+        .await;
+        assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    }
+    let body = json!({"book_uuids": [&c, &b]});
+    let res = send(
+        &app,
+        "PUT",
+        &format!("/api/clubs/{id}/suggestions/order"),
+        &owner,
+        Some(body),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let res = send(
+        &app,
+        "POST",
+        &format!("/api/clubs/{id}/books"),
+        &owner,
+        Some(json!({"book_uuid": a})),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+
+    let res = send(&app, "GET", &format!("/api/clubs/{id}"), &owner, None).await;
+    let club: Club = body_json(res).await;
+    let current = club.summary.current_book.as_ref().unwrap();
+    assert_eq!(current.book.unique_identifier.as_deref(), Some(a.as_str()));
+    let order: Vec<_> = club
+        .up_next
+        .iter()
+        .map(|s| s.book.unique_identifier.clone().unwrap())
+        .collect();
+    assert_eq!(order, [c.clone(), b.clone()]);
+    assert_eq!(club.summary.progress.len(), 1);
+
+    let uri = format!("/api/clubs/{id}/suggestions/{c}");
+    let res = send(&app, "DELETE", &uri, &owner, None).await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let res = send(
+        &app,
+        "POST",
+        &format!("/api/clubs/{id}/books/finish"),
+        &owner,
+        None,
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let res = send(
+        &app,
+        "POST",
+        &format!("/api/clubs/{id}/books/finish"),
+        &owner,
+        None,
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn start_book_answers_403_to_a_member_and_404_for_an_unknown_book() {
+    let (app, _, pool) = fixture().await;
+    let (_, owner) = reader(&pool, "owner").await;
+    let (_, member) = reader(&pool, "member").await;
+    let (_, uuid) = seed_book_with_uuid(&pool, "/lib", "Piranesi").await;
+    let id = create(&app, &owner, "open").await.summary.id;
+    send(
+        &app,
+        "POST",
+        &format!("/api/clubs/{id}/join"),
+        &member,
+        None,
+    )
+    .await;
+
+    let uri = format!("/api/clubs/{id}/books");
+    let res = send(
+        &app,
+        "POST",
+        &uri,
+        &member,
+        Some(json!({"book_uuid": uuid})),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::FORBIDDEN);
+    let res = send(
+        &app,
+        "POST",
+        &uri,
+        &owner,
+        Some(json!({"book_uuid": "no-such-book"})),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    let res = send(
+        &app,
+        "POST",
+        &uri,
+        &owner,
+        Some(json!({"book_uuid": "x".repeat(65)})),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn reorder_suggestions_answers_400_for_an_incomplete_order() {
+    let (app, _, pool) = fixture().await;
+    let (_, owner) = reader(&pool, "owner").await;
+    let (_, uuid) = seed_book_with_uuid(&pool, "/lib", "Piranesi").await;
+    let id = create(&app, &owner, "private").await.summary.id;
+    let body = json!({"book_uuid": uuid});
+    send(
+        &app,
+        "POST",
+        &format!("/api/clubs/{id}/suggestions"),
+        &owner,
+        Some(body),
+    )
+    .await;
+    let body = json!({"book_uuids": []});
+    let res = send(
+        &app,
+        "PUT",
+        &format!("/api/clubs/{id}/suggestions/order"),
+        &owner,
+        Some(body),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+}

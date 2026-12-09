@@ -6,11 +6,16 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::EbookMetadata;
+
 /// Max length of a club name, in characters.
 pub const CLUB_NAME_MAX_LEN: usize = 80;
 
 /// Max length of a club description, in characters.
 pub const CLUB_DESCRIPTION_MAX_LEN: usize = 1000;
+
+/// Max number of uuids `PUT /api/clubs/{id}/suggestions/order` takes.
+pub const MAX_CLUB_SUGGESTIONS: usize = 500;
 
 /// Max length of the `q` a reader search for an invitation takes, in characters.
 pub const CLUB_INVITE_QUERY_MAX_LEN: usize = 100;
@@ -93,6 +98,68 @@ pub struct ClubSummary {
     pub your_role: ClubRole,
     /// When the club was made, in Unix seconds.
     pub created_at: i64,
+    /// The book the club is reading. Null between books. Its cover stands for the
+    /// club; a club has no picture of its own.
+    pub current_book: Option<ClubBook>,
+    /// How many books the club has finished.
+    pub books_read: i64,
+    /// Where each member is in the current book. Empty unless you are a member and
+    /// the club has a current book.
+    pub progress: Vec<ClubMemberProgress>,
+}
+
+/// A book a club is reading or has read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct ClubBook {
+    /// The book, without its description. A book with no files, which the library
+    /// knows from a physical copy or a wishlist, has empty `book_files`.
+    pub book: EbookMetadata,
+    /// When the club started it, in Unix seconds.
+    pub started_at: i64,
+    /// When the club finished it, in Unix seconds. Null for the current book.
+    pub finished_at: Option<i64>,
+}
+
+/// A book on a club's up-next list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct ClubSuggestion {
+    /// The book, without its description.
+    pub book: EbookMetadata,
+    /// Who suggested it. Null once that reader's account is gone.
+    pub suggested_by: Option<ClubPerson>,
+}
+
+/// Where a member is in the club's current book.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ClubReadingState {
+    /// They have a position in the book; `percent` says how far.
+    Reading,
+    /// They marked the book read.
+    Finished,
+    /// No position is known: they may be reading a paper copy, or haven't started.
+    NotTracked,
+}
+
+/// One member's place in the club's current book.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct ClubMemberProgress {
+    pub user_id: i64,
+    pub state: ClubReadingState,
+    /// How far they are, as a whole-book percent from 0 to 100, from whichever format
+    /// they are furthest in, rounded down. Null when no position is known.
+    pub percent: Option<i64>,
+    /// When they last moved their place in this book, in Unix seconds. Null when no
+    /// position is known.
+    pub last_read_at: Option<i64>,
 }
 
 /// One member of a club.
@@ -132,6 +199,10 @@ pub struct Club {
     pub members: Vec<ClubMember>,
     /// Empty unless you are a member or an admin.
     pub invitations: Vec<ClubPendingInvitation>,
+    /// The books the club has finished, the latest first.
+    pub past_books: Vec<ClubBook>,
+    /// The up-next list, in the owner's order.
+    pub up_next: Vec<ClubSuggestion>,
 }
 
 /// An invitation waiting for your answer.
@@ -196,6 +267,39 @@ impl UpdateClubRequest {
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct ClubUserRequest {
     pub user_id: i64,
+}
+
+/// Names one book: the one to start, or to suggest for up next.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct ClubBookRequest {
+    /// The book's uuid.
+    pub book_uuid: String,
+}
+
+/// The body of `PUT /api/clubs/{id}/suggestions/order`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct ReorderSuggestionsRequest {
+    /// Every book on the up-next list, by uuid, in the new order.
+    pub book_uuids: Vec<String>,
+}
+
+impl ReorderSuggestionsRequest {
+    /// Check the list's length and each uuid's.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.book_uuids.len() > MAX_CLUB_SUGGESTIONS {
+            return Err(format!("at most {MAX_CLUB_SUGGESTIONS} books"));
+        }
+        if self
+            .book_uuids
+            .iter()
+            .any(|u| u.len() > crate::BOOK_UUID_MAX_LEN)
+        {
+            return Err("a book uuid is too long".into());
+        }
+        Ok(())
+    }
 }
 
 /// Your answer to an invitation.

@@ -3,7 +3,7 @@
 //! every list names the owner and counts members the same way.
 
 use omnibus_shared::{
-    Club, ClubMember, ClubPendingInvitation, ClubPerson, ClubSummary, ClubVisibility,
+    Club, ClubMember, ClubPendingInvitation, ClubPerson, ClubRole, ClubSummary, ClubVisibility,
     CLUB_INVITE_QUERY_MAX_LEN,
 };
 use sqlx::{sqlite::SqliteRow, Row, SqlitePool};
@@ -12,6 +12,8 @@ use crate::helpers::like_escape;
 use crate::Viewer;
 
 use super::access::{ensure_enabled, resolve, role_for};
+use super::books::{books_read, current_book, past_books, up_next};
+use super::progress::member_progress;
 use super::ClubError;
 
 /// Cap on the open clubs listed, and on the readers an invite search returns.
@@ -46,7 +48,11 @@ pub async fn list_my_clubs(
         .bind(viewer.user_id)
         .fetch_all(pool)
         .await?;
-    rows.iter().map(|r| summary_from_row(r, viewer)).collect()
+    let summaries = rows
+        .iter()
+        .map(|r| summary_from_row(r, viewer))
+        .collect::<Result<Vec<_>, _>>()?;
+    all_with_books(pool, summaries).await
 }
 
 /// Open clubs `viewer` isn't in, the busiest first. Private clubs never appear.
@@ -67,7 +73,11 @@ pub async fn list_open_clubs(
         .bind(OPEN_CLUBS_LIMIT)
         .fetch_all(pool)
         .await?;
-    rows.iter().map(|r| summary_from_row(r, viewer)).collect()
+    let summaries = rows
+        .iter()
+        .map(|r| summary_from_row(r, viewer))
+        .collect::<Result<Vec<_>, _>>()?;
+    all_with_books(pool, summaries).await
 }
 
 /// One club in full, as `viewer` may see it. Pending invitations are listed
@@ -75,7 +85,7 @@ pub async fn list_open_clubs(
 /// club sees the members alone.
 pub async fn get_club(pool: &SqlitePool, viewer: Viewer, club_id: i64) -> Result<Club, ClubError> {
     let access = resolve(pool, viewer, club_id).await?;
-    let summary = summary(pool, viewer, club_id).await?;
+    let summary = with_books(pool, summary(pool, viewer, club_id).await?).await?;
     let members = members(pool, club_id).await?;
     let invitations = if access.is_member() || access.is_admin {
         pending_invitations(pool, club_id).await?
@@ -86,6 +96,8 @@ pub async fn get_club(pool: &SqlitePool, viewer: Viewer, club_id: i64) -> Result
         summary,
         members,
         invitations,
+        past_books: past_books(pool, club_id).await?,
+        up_next: up_next(pool, club_id).await?,
     })
 }
 
@@ -169,7 +181,42 @@ pub fn summary_from_row(r: &SqliteRow, viewer: Viewer) -> Result<ClubSummary, Cl
         member_count: r.try_get("member_count")?,
         your_role: role_for(viewer, owner_user_id, is_member, is_invited),
         created_at: r.try_get("created_at")?,
+        current_book: None,
+        books_read: 0,
+        progress: Vec::new(),
     })
+}
+
+/// Fill a summary's current book and history count, and the members' progress
+/// when the viewer is a member.
+pub async fn with_books(
+    pool: &SqlitePool,
+    mut summary: ClubSummary,
+) -> Result<ClubSummary, ClubError> {
+    summary.current_book = current_book(pool, summary.id).await?;
+    summary.books_read = books_read(pool, summary.id).await?;
+    let uuid = summary
+        .current_book
+        .as_ref()
+        .and_then(|b| b.book.unique_identifier.clone());
+    if let Some(uuid) = uuid {
+        if matches!(summary.your_role, ClubRole::Owner | ClubRole::Member) {
+            summary.progress = member_progress(pool, summary.id, &uuid).await?;
+        }
+    }
+    Ok(summary)
+}
+
+/// [`with_books`] over a list.
+pub async fn all_with_books(
+    pool: &SqlitePool,
+    summaries: Vec<ClubSummary>,
+) -> Result<Vec<ClubSummary>, ClubError> {
+    let mut out = Vec::with_capacity(summaries.len());
+    for summary in summaries {
+        out.push(with_books(pool, summary).await?);
+    }
+    Ok(out)
 }
 
 async fn members(pool: &SqlitePool, club_id: i64) -> Result<Vec<ClubMember>, ClubError> {

@@ -8,7 +8,9 @@
 use crate::settings::SettingsError;
 
 mod access;
+mod books;
 mod invitations;
+mod progress;
 mod read;
 mod write;
 
@@ -16,7 +18,9 @@ mod write;
 mod tests;
 
 pub use access::{ensure_enabled, resolve, ClubAccess};
+pub use books::{finish_book, remove_suggestion, reorder_suggestions, start_book, suggest_book};
 pub use invitations::{answer_invitation, cancel_invitation, invite, my_invitations};
+pub use progress::member_progress;
 pub use read::{get_club, invitable_users, list_my_clubs, list_open_clubs};
 pub use write::{
     create_club, delete_club, join_club, leave_club, remove_member, transfer_ownership, update_club,

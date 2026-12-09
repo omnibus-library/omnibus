@@ -8,7 +8,7 @@ use sqlx::{Row, SqlitePool};
 use crate::Viewer;
 
 use super::access::{ensure_enabled, resolve};
-use super::read::{summary_from_row, SUMMARY_COLUMNS, SUMMARY_FROM};
+use super::read::{summary_from_row, with_books, SUMMARY_COLUMNS, SUMMARY_FROM};
 use super::write::{add_member, is_member};
 use super::ClubError;
 
@@ -93,7 +93,8 @@ pub async fn my_invitations(
         .bind(viewer.user_id)
         .fetch_all(pool)
         .await?;
-    rows.iter()
+    let invitations = rows
+        .iter()
         .map(|r| {
             let inviter_id: Option<i64> = r.try_get("inviter_id")?;
             let invited_by = match inviter_id {
@@ -110,7 +111,13 @@ pub async fn my_invitations(
                 invited_at: r.try_get("invited_at")?,
             })
         })
-        .collect()
+        .collect::<Result<Vec<_>, ClubError>>()?;
+    let mut out = Vec::with_capacity(invitations.len());
+    for mut invitation in invitations {
+        invitation.club = with_books(pool, invitation.club).await?;
+        out.push(invitation);
+    }
+    Ok(out)
 }
 
 /// Accept (join) or decline (drop) `viewer`'s invitation to a club.
