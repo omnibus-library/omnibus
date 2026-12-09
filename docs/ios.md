@@ -488,6 +488,14 @@ worktree's own; the recipe is the
 [ios-validate skill](../.claude/skills/ios-validate/SKILL.md). The release guard
 covers this hook too.
 
+**Clubs are online-only.** The Clubs tab and club pages (`Features/Clubs/`)
+read and write through `ClubsAPI`, straight to `APIClient` with no `Cache.live`
+and nothing in the outbox, so offline they show the empty state the moment the
+client's back-off throws `APIError.offline`. `ClubsAvailability` remembers the
+server's last answer: a 403 with the body `clubs_disabled` (the admin switch)
+hides the tab, any club read that answers brings it back, and an offline launch
+keeps the last answer so the offline state stays reachable.
+
 **Offline writes** follow [rule 08](../.claude/rules/08-offline-writes.md): the
 `OpKind` outbox in `Offline/SyncEngine.swift` carries per-user content state
 only, never configuration and never commands. `OutboxScope` in `Offline/Cache.swift`

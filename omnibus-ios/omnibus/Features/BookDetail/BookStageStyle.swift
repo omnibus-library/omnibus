@@ -82,15 +82,25 @@ private struct HangingRibbon: View {
     }
 }
 
-/// The page's four tabs, and the ribbon that swings across them.
-struct BookTabStrip: View {
-    let selected: BookTab
+/// A page's tabs as the strip draws them: in case order, by label. The book page
+/// and the club page each have their own set.
+protocol StripTab: CaseIterable, Identifiable, Hashable, RawRepresentable where RawValue == Int {
+    var label: String { get }
+}
+
+extension BookTab: StripTab {}
+
+/// The page's tabs, and the ribbon that swings across them.
+struct BookTabStrip<Tab: StripTab>: View {
+    let selected: Tab
     /// Whether the strip rides under the top bar, where the ribbon would cover the page.
     var pinned = false
     /// Whether it lays its own slab under the tabs. Without one the page beneath
     /// takes a `barEdgeFade`, where a slab would end in a hard edge.
     var backed = true
-    var onPick: (BookTab) -> Void
+    /// Each tab's accessibility identifier is this, a dash, and its label.
+    var idPrefix = "book-tab"
+    var onPick: (Tab) -> Void
 
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -98,12 +108,12 @@ struct BookTabStrip: View {
     @State private var direction: Double = 1
     @State private var swings = 0
 
-    private static let inset: CGFloat = 16
-    private static let ribbonWidth: CGFloat = 20
+    private static var inset: CGFloat { 16 }
+    private static var ribbonWidth: CGFloat { 20 }
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(BookTab.allCases) { tab in
+            ForEach(Array(Tab.allCases)) { tab in
                 Button {
                     guard tab != selected else { return }
                     Haptics.select()
@@ -124,7 +134,7 @@ struct BookTabStrip: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(tab == selected ? .isSelected : [])
-                .accessibilityIdentifier("book-tab-\(tab.label.lowercased())")
+                .accessibilityIdentifier("\(idPrefix)-\(tab.label.lowercased())")
             }
         }
         .padding(.horizontal, Self.inset)
@@ -160,7 +170,7 @@ struct BookTabStrip: View {
 
     private var ribbon: some View {
         GeometryReader { geometry in
-            let cell = (geometry.size.width - Self.inset * 2) / CGFloat(BookTab.allCases.count)
+            let cell = (geometry.size.width - Self.inset * 2) / CGFloat(Tab.allCases.count)
             let x = Self.inset + cell * (CGFloat(selected.rawValue) + 0.5) - Self.ribbonWidth / 2
 
             HangingRibbon()

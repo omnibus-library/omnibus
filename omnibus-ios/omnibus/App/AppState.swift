@@ -263,6 +263,8 @@ final class AppState {
         ServerURLStore.clear()
         serverURL = nil
         publicURL = nil
+        // Whether clubs are on belonged to the server being left.
+        ClubsAvailability.shared.reset()
         await APIClient.shared.configure(baseURL: nil)
         phase = .needsServer
         // The Home Screen is outside the app's sandbox, so a snapshot left

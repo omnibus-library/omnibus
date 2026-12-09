@@ -1,0 +1,197 @@
+//  ClubsAPI.swift
+//  Every call the club screens make, as closures so the models can be tested
+//  against a fake, and the one place that reads the admin switch's answer.
+//
+//  Clubs are online-only by design: these go straight to `APIClient`, with no
+//  `Cache.live` and nothing queued. That client already fails fast with
+//  `APIError.offline` while its back-off says the server is gone, which is what
+//  lets a club screen show its offline state at once instead of after a timeout.
+
+import Foundation
+import Observation
+
+struct ClubsAPI: Sendable {
+    var myClubs: @Sendable () async throws -> [ClubSummary]
+    var browse: @Sendable () async throws -> [ClubSummary]
+    var invitations: @Sendable () async throws -> [ClubInvitation]
+    /// Accepts (true) or declines (false) the invitation to the club with this id.
+    var answer: @Sendable (Int64, Bool) async throws -> Void
+    var create: @Sendable (CreateClubRequest) async throws -> Club
+    var club: @Sendable (Int64) async throws -> Club
+    var update: @Sendable (Int64, UpdateClubRequest) async throws -> Club
+    var delete: @Sendable (Int64) async throws -> Void
+    var join: @Sendable (Int64) async throws -> Void
+    var leave: @Sendable (Int64) async throws -> Void
+    /// The club, then the member to remove.
+    var removeMember: @Sendable (Int64, Int64) async throws -> Void
+    /// The club, then the member who takes it over.
+    var handOver: @Sendable (Int64, Int64) async throws -> Void
+    /// Readers who could be invited, matching the query.
+    var invitable: @Sendable (Int64, String) async throws -> [ClubPerson]
+    var invite: @Sendable (Int64, Int64) async throws -> Void
+    var cancelInvitation: @Sendable (Int64, Int64) async throws -> Void
+    /// The club, then the book's uuid.
+    var startBook: @Sendable (Int64, String) async throws -> Void
+    var finishBook: @Sendable (Int64) async throws -> Void
+    var suggest: @Sendable (Int64, String) async throws -> Void
+    var removeSuggestion: @Sendable (Int64, String) async throws -> Void
+    var reorder: @Sendable (Int64, [String]) async throws -> Void
+    /// Where each chapter of a book starts, in percent — the lanes' divisions. Book data, not club data.
+    var chapterStarts: @Sendable (String) async throws -> [Double]
+
+    static let live = ClubsAPI(
+        myClubs: { try await APIClient.shared.get("/api/clubs") },
+        browse: { try await APIClient.shared.get("/api/clubs/browse") },
+        invitations: { try await APIClient.shared.get("/api/club-invitations") },
+        answer: { id, accept in
+            let _: Empty = try await APIClient.shared.post(
+                "/api/club-invitations/\(id)", body: ClubInvitationAnswer(accept: accept)
+            )
+        },
+        create: { try await APIClient.shared.post("/api/clubs", body: $0) },
+        club: { try await APIClient.shared.get("/api/clubs/\($0)") },
+        update: { try await APIClient.shared.patch("/api/clubs/\($0)", body: $1) },
+        delete: { let _: Empty = try await APIClient.shared.delete("/api/clubs/\($0)") },
+        join: { let _: Empty = try await APIClient.shared.post("/api/clubs/\($0)/join", body: Empty()) },
+        leave: { let _: Empty = try await APIClient.shared.post("/api/clubs/\($0)/leave", body: Empty()) },
+        removeMember: { club, user in
+            let _: Empty = try await APIClient.shared.delete("/api/clubs/\(club)/members/\(user)")
+        },
+        handOver: { club, user in
+            let _: Empty = try await APIClient.shared.put(
+                "/api/clubs/\(club)/owner", body: ClubUserRequest(userId: user)
+            )
+        },
+        invitable: { club, query in
+            try await APIClient.shared.get(
+                "/api/clubs/\(club)/invitable", query: ["q": query.trimmingCharacters(in: .whitespaces).nilIfBlank]
+            )
+        },
+        invite: { club, user in
+            let _: Empty = try await APIClient.shared.post(
+                "/api/clubs/\(club)/invitations", body: ClubUserRequest(userId: user)
+            )
+        },
+        cancelInvitation: { club, user in
+            let _: Empty = try await APIClient.shared.delete("/api/clubs/\(club)/invitations/\(user)")
+        },
+        startBook: { club, uuid in
+            let _: Empty = try await APIClient.shared.post(
+                "/api/clubs/\(club)/books", body: ClubBookRequest(bookUUID: uuid)
+            )
+        },
+        finishBook: { club in
+            let _: Empty = try await APIClient.shared.post("/api/clubs/\(club)/books/finish", body: Empty())
+        },
+        suggest: { club, uuid in
+            let _: Empty = try await APIClient.shared.post(
+                "/api/clubs/\(club)/suggestions", body: ClubBookRequest(bookUUID: uuid)
+            )
+        },
+        removeSuggestion: { club, uuid in
+            let path = "/api/clubs/\(club)/suggestions/\(ClubsAPI.pathSegment(uuid))"
+            let _: Empty = try await APIClient.shared.delete(path)
+        },
+        reorder: { club, uuids in
+            let _: Empty = try await APIClient.shared.put(
+                "/api/clubs/\(club)/suggestions/order", body: ReorderSuggestionsRequest(bookUUIDs: uuids)
+            )
+        },
+        chapterStarts: { uuid in
+            let alignment: AlignmentView = try await APIClient.shared.get("/api/books/\(uuid)/alignment")
+            return alignment.ebook?.chapters.map(\.percent) ?? []
+        }
+    )
+
+    /// A uuid made safe for a path segment; book uuids are normally URL-safe already.
+    static func pathSegment(_ value: String) -> String {
+        value.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["/"])) ?? value
+    }
+}
+
+/// How a club call failed, in the terms a club screen draws.
+enum ClubFailure: Equatable {
+    /// The server can't be reached; the screen shows its offline state.
+    case offline
+    /// An admin turned clubs off; the tab goes away.
+    case disabled
+    /// The club is gone, or private to someone else.
+    case notFound
+    /// Anything else, with the server's own words when it gave some.
+    case other(String)
+
+    init(_ error: Error) {
+        switch error {
+        case APIError.offline, APIError.transport:
+            self = .offline
+        case let APIError.http(status, message) where ClubFailure.isDisabled(status: status, body: message):
+            self = .disabled
+        case APIError.http(404, _):
+            self = .notFound
+        default:
+            self = .other((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+        }
+    }
+
+    /// Whether an answer is the admin switch's "clubs are off".
+    static func isDisabled(status: Int, body: String) -> Bool {
+        status == 403 && body.trimmingCharacters(in: .whitespacesAndNewlines) == clubsDisabledBody
+    }
+
+    /// What a write's failure says in a toast or alert.
+    var message: String {
+        switch self {
+        case .offline: "You're offline."
+        case .disabled: "Clubs are turned off on this server."
+        case .notFound: "This club is gone."
+        case let .other(text): text
+        }
+    }
+}
+
+/// Whether this server has clubs on, as the last club answer said.
+///
+/// Remembered across launches so the tab doesn't appear and then vanish on a
+/// server with clubs off. Only the admin switch's own answer turns it off, and
+/// any successful club read turns it back on; an offline launch keeps the last
+/// answer, which is what keeps the offline state reachable.
+@Observable @MainActor
+final class ClubsAvailability {
+    static let shared = ClubsAvailability()
+    static let defaultsKey = "omnibus.clubs.available"
+
+    private(set) var isAvailable: Bool
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        isAvailable = defaults.object(forKey: Self.defaultsKey) as? Bool ?? true
+    }
+
+    /// Record a failed club call: only `clubs_disabled` turns the tab off.
+    func noteFailure(_ failure: ClubFailure) {
+        if failure == .disabled { set(false) }
+    }
+
+    /// Record a club call that answered: clubs are on.
+    func noteSuccess() { set(true) }
+
+    /// A different server: assume on until it says otherwise.
+    func reset() { set(true) }
+
+    /// Ask the server with the cheapest club read there is.
+    func probe(api: ClubsAPI = .live) async {
+        do {
+            _ = try await api.invitations()
+            noteSuccess()
+        } catch {
+            noteFailure(ClubFailure(error))
+        }
+    }
+
+    private func set(_ value: Bool) {
+        guard value != isAvailable else { return }
+        isAvailable = value
+        defaults.set(value, forKey: Self.defaultsKey)
+    }
+}
