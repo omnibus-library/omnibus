@@ -596,11 +596,17 @@ struct KeptLineRow: View {
 
     private var actions: some View {
         Menu {
-            if Self.quotable(highlight) != nil {
+            if let text = Self.quotable(highlight) {
                 Button {
                     onQuote()
                 } label: {
                     Label("Make a quote card", systemImage: "quote.bubble")
+                }
+                Button {
+                    Haptics.select()
+                    UIPasteboard.general.string = text
+                } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
                 }
             }
             if opensInBook {
