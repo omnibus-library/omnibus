@@ -485,6 +485,48 @@ export const LeaveAReviewLandsOnTheRatingInTheReviewsTab: Story = {
   },
 };
 
+// Long enough to run past a phone's five-line preview of your review.
+const LONG_REVIEW = Array.from(
+  { length: 6 },
+  (_, i) =>
+    `Paragraph ${i + 1}: the station creaks, the crew argues, and the answer from the dark keeps arriving a little earlier each night.`,
+);
+
+export const LeaveAReviewOnAPhoneLandsOnReadYourReview: Story = {
+  ...atWidth(390),
+  beforeEach({ msw }) {
+    msw.use(
+      ...readStatusHandlers(
+        aWireReadStatus({ status: "finished", finished_at: 1_760_000_000 }),
+      ),
+      // Written but unrated, so the finish card still asks for a review.
+      ...reviewHandlers({
+        mine: aWireReview({
+          stars: null,
+          rated_at: null,
+          body_md: LONG_REVIEW.join("\n\n"),
+          body_html: LONG_REVIEW.map((p) => `<p>${p}</p>`).join(""),
+        }),
+      }),
+      ...bookDetailHandlers(BOOK),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /Leave a review/ }),
+    );
+
+    const reviews = await canvas.findByRole("tabpanel", {
+      name: "Reviews & Journal",
+    });
+    await waitFor(() =>
+      expect(
+        within(reviews).getByRole("button", { name: "Read your review" }),
+      ).toHaveFocus(),
+    );
+  },
+};
+
 const FOUND =
   "A station at the edge of the map hears something answer, and the crew must decide whether to reply.";
 
