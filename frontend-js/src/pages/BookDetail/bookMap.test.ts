@@ -71,6 +71,27 @@ const noOutline = (spineCount: number): ChapterList => ({
 
 const ids = (list: Highlight[]) => list.map((h) => h.id);
 
+/** An outline as the server may list it: the Index first, though it is the last page range. */
+const unorderedOutline: ChapterList = {
+  hasText: true,
+  spineCount: 300,
+  chapters: [
+    { title: "Index", spineIndex: 290 },
+    { title: "Chapter I", spineIndex: 10 },
+    { title: "Chapter II", spineIndex: 100 },
+  ],
+};
+
+function mapOfUnorderedOutline(highlights: Highlight[]): BookMap {
+  const structure = bookStructure({
+    toc: null,
+    list: unorderedOutline,
+    hasEbook: false,
+  });
+  if (!structure) throw new Error("the outline should give a structure");
+  return buildBookMap(highlights, structure);
+}
+
 /** A 40-chapter map holding `counts[i]` highlights in chapter `i`, plus `unplaced` outside the columns. */
 function aMap(counts: Record<number, number>, unplaced = 0): BookMap {
   const some = (n: number, base: number) =>
@@ -99,6 +120,62 @@ describe("bookStructure", () => {
     });
 
     expect(structure).toEqual({ format: "epub", chapters });
+  });
+
+  it("uses the chapters route's table of contents for an EPUB the alignment has none for", () => {
+    const list: ChapterList = {
+      hasText: true,
+      spineCount: 10,
+      chapters: [
+        { title: "One", spineIndex: 0 },
+        { title: "Two", spineIndex: 5 },
+      ],
+    };
+
+    const structure = bookStructure({ toc: null, list, hasEbook: true });
+
+    expect(structure?.format).toBe("epub");
+    expect(structure?.chapters.map((c) => c.title)).toEqual(["One", "Two"]);
+  });
+
+  it("falls back to sections for an EPUB table of contents with one entry", () => {
+    const structure = bookStructure({
+      toc: toc(["Book", 0, 0]),
+      list: noOutline(8),
+      hasEbook: true,
+    });
+
+    expect(structure?.format).toBe("epub");
+    expect(structure?.chapters).toHaveLength(8);
+    expect(structure?.chapters[0]?.title).toBe("Section 1");
+  });
+
+  it("falls back to page ranges for a PDF outline with one entry", () => {
+    const list: ChapterList = {
+      hasText: true,
+      spineCount: 300,
+      chapters: [{ title: "Book", spineIndex: 0 }],
+    };
+
+    const structure = bookStructure({ toc: null, list, hasEbook: false });
+
+    expect(structure?.format).toBe("pdf");
+    expect(structure?.chapters).toHaveLength(12);
+    expect(structure?.chapters[0]?.title).toBe("Pages 1–25");
+  });
+
+  it("orders a PDF outline by page", () => {
+    const structure = bookStructure({
+      toc: null,
+      list: unorderedOutline,
+      hasEbook: false,
+    });
+
+    expect(structure?.chapters.map((c) => c.title)).toEqual([
+      "Chapter I",
+      "Chapter II",
+      "Index",
+    ]);
   });
 
   it("falls back to one equal section per spine document", () => {
@@ -257,9 +334,24 @@ describe("buildBookMap", () => {
       ["Chapter II", 9, 50],
     );
 
-    const map = buildBookMap([onPage(1, 7)], structure);
+    const map = buildBookMap([onPage(1, 7), onPage(2, 9)], structure);
 
     expect(ids(map.columns[1]?.highlights ?? [])).toEqual([1]);
+    expect(ids(map.columns[2]?.highlights ?? [])).toEqual([2]);
+  });
+
+  it("places a highlight in the last entry of an outline the server listed out of page order", () => {
+    const map = mapOfUnorderedOutline([onPage(1, 295)]);
+
+    expect(map.columns.find((c) => c.highlights.length > 0)?.title).toBe(
+      "Index",
+    );
+  });
+
+  it("gives every column of an outline listed out of page order a share of the map", () => {
+    const map = mapOfUnorderedOutline([]);
+
+    expect(map.columns.every((c) => c.weight > 0)).toBe(true);
   });
 
   it("places a PDF highlight before the first outline entry in the first column", () => {

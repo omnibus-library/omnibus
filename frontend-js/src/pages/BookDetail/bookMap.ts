@@ -27,11 +27,18 @@ export type BookStructure = {
   chapters: readonly Chapter[];
 };
 
-const entry = (
-  title: string,
-  spineIndex: number,
-  spineCount: number,
-): Chapter => ({
+/** A map needs at least this many columns; fewer is a single-document book. */
+const MIN_COLUMNS = 2;
+
+const entry = ({
+  title,
+  spineIndex,
+  spineCount,
+}: {
+  title: string;
+  spineIndex: number;
+  spineCount: number;
+}): Chapter => ({
   title,
   percent: (spineIndex / spineCount) * 100,
   spineIndex,
@@ -39,7 +46,9 @@ const entry = (
 });
 
 const sections = (count: number) =>
-  Array.from({ length: count }, (_, i) => entry(`Section ${i + 1}`, i, count));
+  Array.from({ length: count }, (_, i) =>
+    entry({ title: `Section ${i + 1}`, spineIndex: i, spineCount: count }),
+  );
 
 function pageRanges(pageCount: number): Chapter[] {
   return Array.from(
@@ -47,14 +56,19 @@ function pageRanges(pageCount: number): Chapter[] {
     (_, i) => {
       const first = i * PAGES_PER_RANGE;
       const last = Math.min(first + PAGES_PER_RANGE, pageCount);
-      return entry(`Pages ${first + 1}–${last}`, first, pageCount);
+      return entry({
+        title: `Pages ${first + 1}–${last}`,
+        spineIndex: first,
+        spineCount: pageCount,
+      });
     },
   );
 }
 
 /**
- * The columns for a book: its EPUB table of contents, else one section per spine document, else a PDF's
- * outline, else 25-page ranges. `null` for a book with no text or a single document, which gets no map.
+ * The columns for a book: the alignment's table of contents, else the chapters route's table of contents
+ * or outline, else one section per spine document (EPUB) or 25-page ranges (PDF). Each needs two entries
+ * to count. `null` for a book with no text or a single document, which gets no map.
  */
 export function bookStructure({
   toc,
@@ -66,19 +80,24 @@ export function bookStructure({
   list: ChapterList;
   hasEbook: boolean;
 }): BookStructure | null {
-  if (toc && toc.length > 0) return { format: "epub", chapters: toc };
+  if (toc && toc.length >= MIN_COLUMNS)
+    return { format: "epub", chapters: toc };
   if (!list.hasText) return null;
-  // The server prefers the EPUB, so a book with one has the EPUB's list.
-  if (!hasEbook && list.chapters.length > 0) {
-    const chapters = list.chapters.map((c) =>
-      entry(c.title, c.spineIndex, list.spineCount),
+  // The server prefers the EPUB, so a book with one has the EPUB's list; an outline may arrive out of page order.
+  const listed = [...list.chapters]
+    .sort((a, b) => a.spineIndex - b.spineIndex)
+    .map((c) =>
+      entry({
+        title: c.title,
+        spineIndex: c.spineIndex,
+        spineCount: list.spineCount,
+      }),
     );
-    return { format: "pdf", chapters };
-  }
-  const chapters = hasEbook
+  const fallback = hasEbook
     ? sections(list.spineCount)
     : pageRanges(list.spineCount);
-  if (chapters.length < 2) return null;
+  const chapters = listed.length >= MIN_COLUMNS ? listed : fallback;
+  if (chapters.length < MIN_COLUMNS) return null;
   return { format: hasEbook ? "epub" : "pdf", chapters };
 }
 
