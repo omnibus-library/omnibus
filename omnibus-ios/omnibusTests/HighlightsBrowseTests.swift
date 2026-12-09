@@ -119,3 +119,42 @@ struct HighlightsJumpTests {
         #expect(!browse.foldOpen)
     }
 }
+
+@Suite("Highlights All view")
+struct HighlightsAllViewTests {
+    @Test("a jump in the All view switches to book order and lands on the chapter's first highlight")
+    func aJumpInAllSwitchesToBookOrderAndLandsOnTheChaptersFirstHighlight() {
+        let map = aMap([5: 3, 9: 3])
+        var browse = HighlightsBrowse(map: map, readingColumn: 9)
+        browse.view = .all
+        browse.sort = .newest
+
+        let target = browse.jump(to: 5, in: map)
+
+        #expect(target == .highlight(5000))
+        #expect(browse.sort == .book)
+    }
+
+    @Test("a jump in the All view leaves the rows as they were")
+    func aJumpInAllLeavesTheRowsAsTheyWere() {
+        let map = aMap([5: 15, 9: 15])
+        var browse = HighlightsBrowse(map: map, readingColumn: 9)
+        browse.view = .all
+
+        _ = browse.jump(to: 5, in: map)
+
+        #expect(!browse.isOpen(.chapter(5)))
+        #expect(!browse.foldOpen)
+    }
+
+    @Test("lists every chapter with a match when the leading chapter has none of the chosen colour")
+    func listsEveryFilledChapterWhenTheLeadChapterHasNoneOfTheChosenColour() {
+        let browse = HighlightsBrowse(map: aMap([26: 15, 28: 15]), readingColumn: 27)
+        let rose = aMap([28: 4, 30: 2])
+
+        let rows = browse.rows(in: rose)
+
+        #expect(rows.lead.map { $0.index } == [28, 30])
+        #expect(rows.folded.isEmpty)
+    }
+}

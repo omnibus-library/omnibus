@@ -1,6 +1,7 @@
 //  HighlightList.swift
-//  How the Highlights tab orders its list: the five sorts, with book order following where a passage
-//  sits inside its document rather than when it was made. Ported from the web client's `highlightList.ts`.
+//  How the Highlights tab narrows and orders its list: the colour filter, and the five sorts, with
+//  book order following where a passage sits inside its document rather than when it was made.
+//  Ported from the web client's `highlightList.ts`.
 
 import Foundation
 
@@ -18,7 +19,17 @@ enum HighlightSort: CaseIterable {
     }
 }
 
+struct HighlightFilter: Equatable {
+    /// `nil` keeps every colour.
+    var color: HighlightColor? = nil
+}
+
 enum HighlightList {
+    /// The highlights that pass the filter, in the order given.
+    static func filtered(_ list: [Highlight], by filter: HighlightFilter) -> [Highlight] {
+        list.filter { filter.color == nil || $0.color == filter.color }
+    }
+
     /// A sorted copy of the list.
     static func sorted(_ list: [Highlight], by sort: HighlightSort) -> [Highlight] {
         list.sorted { compare($0, $1, by: sort) < 0 }

@@ -87,3 +87,26 @@ struct HighlightSortTests {
         #expect(ids(list) == [1, 2])
     }
 }
+
+@Suite("Highlight colour filter")
+struct HighlightColorFilterTests {
+    private let list = [
+        aHighlight(id: 1, color: .amber),
+        aHighlight(id: 2, color: .rose),
+        aHighlight(id: 3, color: .rose),
+    ]
+
+    @Test("keeps only the chosen colour")
+    func keepsOnlyTheChosenColour() {
+        let found = HighlightList.filtered(list, by: HighlightFilter(color: .rose))
+
+        #expect(ids(found) == [2, 3])
+    }
+
+    @Test("keeps every highlight when no colour is chosen")
+    func keepsEveryHighlightWhenNoColourIsChosen() {
+        let found = HighlightList.filtered(list, by: HighlightFilter())
+
+        #expect(ids(found) == [1, 2, 3])
+    }
+}

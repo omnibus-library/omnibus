@@ -95,24 +95,63 @@ struct BookHighlightsTab: View {
 
     @ViewBuilder
     private func ready(_ built: BookStructure, _ proxy: ScrollViewProxy) -> some View {
-        let map = BookMapRules.build(model.highlights, structure: built)
+        let everything = BookMapRules.build(model.highlights, structure: built)
         let mark = readerMark(built)
-        let current = browse ?? HighlightsBrowse(map: map, readingColumn: mark?.column)
+        let current = browse ?? HighlightsBrowse(map: everything, readingColumn: mark?.column)
+        // The colour narrows the list before the map is built, so the map, rows and counts all follow it.
+        let listed = HighlightList.filtered(model.highlights, by: current.filter)
+        let map = current.filter == HighlightFilter()
+            ? everything : BookMapRules.build(listed, structure: built)
 
         BookMapView(map: map, mark: mark) { column in
             jump(to: column, in: map, current: current, proxy: proxy)
         }
         .padding(.top, 12)
-
-        ChapterRowsView(
-            map: map, rows: current.rows(in: map), readingColumn: mark?.column, browse: current,
-            jumpClearance: jumpClearance,
-            onToggle: { key in update(current) { $0.toggle(key) } },
-            onFold: { update(current) { $0.toggleFold() } },
-            card: { highlight in keptLine(highlight) }
-        )
-        .padding(.top, 8)
         .onAppear { if browse == nil { browse = current } }
+
+        ColorChips(selection: current.filter.color) { color in
+            update(current) { $0.filter.color = color }
+        }
+        .padding(.top, 8)
+
+        HStack(spacing: 12) {
+            ViewSwitch(selection: current.view) { view in
+                update(current) { $0.view = view }
+            }
+            Spacer(minLength: 0)
+            if current.view == .all {
+                SortMenu(selection: current.sort) { sort in
+                    update(current) { $0.sort = sort }
+                }
+            }
+        }
+        .padding(.top, 8)
+
+        switch current.view {
+        case .chapters:
+            ChapterRowsView(
+                map: map, rows: current.rows(in: map), readingColumn: mark?.column, browse: current,
+                jumpClearance: jumpClearance,
+                onToggle: { key in update(current) { $0.toggle(key) } },
+                onFold: { update(current) { $0.toggleFold() } },
+                card: { highlight in keptLine(highlight) }
+            )
+            .padding(.top, 8)
+        case .all:
+            // Lazy: a heavily-annotated book's list has no upper bound.
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(HighlightList.sorted(listed, by: current.sort)) { highlight in
+                    keptLine(highlight)
+                        .background(alignment: .top) {
+                            Color.clear
+                                .frame(height: jumpClearance)
+                                .alignmentGuide(.top) { $0[.bottom] }
+                                .id(JumpTarget.highlight(highlight.id))
+                        }
+                }
+            }
+            .padding(.top, 8)
+        }
     }
 
     /// The marker is drawn from the percent the stage states, so the two agree.
@@ -142,6 +181,12 @@ struct BookHighlightsTab: View {
         // The row is only there to scroll to once the open state has been drawn.
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(60))
+            if case .highlight(let id) = target {
+                // A lazy list knows its rows by their own ids until they are drawn: land on the row,
+                // then settle it below the pinned tabs.
+                proxy.scrollTo(id, anchor: .top)
+                try? await Task.sleep(for: .milliseconds(60))
+            }
             withAnimation(reduceMotion ? nil : Motion.settle) {
                 proxy.scrollTo(target, anchor: .top)
             }
@@ -161,6 +206,128 @@ struct BookHighlightsTab: View {
             onOpenInBook: { onOpenInBook(highlight) },
             onChange: { Task { await model.load(uuid: book.uuid) } }
         )
+    }
+}
+
+/// All and the five colours, one tap each. The colours are named only here: the map has no legend.
+private struct ColorChips: View {
+    /// `nil` is All.
+    let selection: HighlightColor?
+    var onSelect: (HighlightColor?) -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button {
+                Haptics.select()
+                onSelect(nil)
+            } label: {
+                Text("All")
+                    .font(.ui(15, weight: .semibold))
+                    .foregroundStyle(palette.ink0Color)
+                    .padding(.horizontal, 18)
+                    .frame(height: 36)
+                    .background(
+                        Capsule().fill(selection == nil ? palette.bg3Color : Color.clear)
+                    )
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("All colors")
+            .accessibilityAddTraits(selection == nil ? .isSelected : [])
+
+            ForEach(HighlightColor.allCases, id: \.self) { color in
+                Spacer(minLength: 0)
+                Button {
+                    Haptics.select()
+                    onSelect(color)
+                } label: {
+                    Circle()
+                        .fill(color.tint)
+                        .frame(width: 26, height: 26)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(palette.ink0Color, lineWidth: selection == color ? 2 : 0)
+                                .padding(-4)
+                        )
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(color.label)
+                .accessibilityAddTraits(selection == color ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// By chapter or All, as a pill with the chosen side raised.
+private struct ViewSwitch: View {
+    let selection: HighlightsView
+    var onSelect: (HighlightsView) -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(HighlightsView.allCases, id: \.self) { option in
+                Button {
+                    Haptics.select()
+                    onSelect(option)
+                } label: {
+                    Text(option.label)
+                        .font(.ui(15, weight: selection == option ? .semibold : .medium))
+                        .foregroundStyle(selection == option ? palette.ink0Color : palette.ink2Color)
+                        .padding(.horizontal, 18)
+                        .frame(height: 36)
+                        .background(
+                            Capsule().fill(selection == option ? palette.bg3Color : Color.clear)
+                        )
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == option ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(Capsule().fill(palette.bg2Color))
+    }
+}
+
+/// The sort, named for the one in force with no heading restating it, over a menu of the five.
+private struct SortMenu: View {
+    let selection: HighlightSort
+    var onSelect: (HighlightSort) -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Menu {
+            ForEach(HighlightSort.allCases, id: \.self) { sort in
+                Button {
+                    Haptics.select()
+                    onSelect(sort)
+                } label: {
+                    if sort == selection {
+                        Label(sort.label, systemImage: "checkmark")
+                    } else {
+                        Text(sort.label)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(selection.label)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .font(.ui(15, weight: .medium))
+            .foregroundStyle(palette.bookText)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
     }
 }
 
