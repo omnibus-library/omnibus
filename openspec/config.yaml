@@ -5,7 +5,7 @@ schema: spec-driven
 context: |
   Omnibus is a self-hosted ebook/audiobook library: a Rust server (axum + SQLite), the React web client (frontend-js/), a native iOS app (omnibus-ios/) and Kobo/KOReader device sync, all over one /api/* REST contract.
   Designs and tasks follow CLAUDE.md and its numbered rules in .claude/rules/.
-  A requirement names the clients it binds (web, iOS, Kobo, KOReader, REST API); the Android app lives in another repo.
+  A requirement names the clients it binds (web, iOS, Android, Kobo, KOReader, REST API); the Android app lives in clients/android/, which keeps its own openspec/ for Android-only changes.
 
 rules:
   design:
