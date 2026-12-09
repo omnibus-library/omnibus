@@ -33,6 +33,7 @@ import {
   aWireReview,
   aWireSuggestion,
   aWireWishlist,
+  LONG_REVIEW_BODY,
   WIRE_ADA,
 } from "../../testing/wire";
 import { BookDetail } from "./BookDetail";
@@ -232,6 +233,18 @@ function colorIn(scope: Element, expression: string) {
 }
 
 const sizeOf = (element: Element) => element.getBoundingClientRect();
+
+/** Moves focus onto `control`, as a keyboard would, and expects a solid ring of at least 2px. */
+async function expectRing(control: HTMLElement) {
+  control.focus();
+  await expect(control).toHaveFocus();
+  const style = getComputedStyle(control);
+  await expect(style.outlineStyle).toBe("solid");
+  await expect(Number.parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
+}
+
+const reach = (control: Element) =>
+  Math.min(sizeOf(control).width, sizeOf(control).height);
 
 export const TextIsNeverUnder13px: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
@@ -500,6 +513,80 @@ export const TouchTargetsAtPhoneWidth: Story = {
     for (const link of synclinks) {
       await expect(sizeOf(link).height).toBeGreaterThanOrEqual(44);
     }
+  },
+};
+
+export const CompactReviewControlsRingAndReach44AtPhoneWidth: Story = {
+  ...phone,
+  beforeEach({ msw }) {
+    msw.use(
+      ...reviewHandlers({
+        mine: aWireReview({
+          stars: 4,
+          ...LONG_REVIEW_BODY,
+          notes_md: "Lend to Sam.",
+          notes_html: "<p>Lend to Sam.</p>",
+        }),
+        others: [
+          aWireOtherReview({
+            user_id: 7,
+            username: "grace",
+            stars: 4.5,
+            ...LONG_REVIEW_BODY,
+          }),
+          aWireOtherReview({ user_id: 8, username: "linus", stars: 3 }),
+          aWireOtherReview({
+            user_id: 9,
+            username: "tove",
+            stars: 2,
+            spoiler: true,
+            body_md: "The captain ||was the signal|| all along.",
+            body_html: "<p>The captain was the signal all along.</p>",
+          }),
+        ],
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const reviews = await openTab(canvas, userEvent, "Reviews & Journal");
+    const row = await reviews.findByRole("list", { name: "Household reviews" });
+    const readYours = await reviews.findByRole("button", {
+      name: "Read your review",
+    });
+    const readMore = await within(row).findByRole("button", {
+      name: "Read more",
+    });
+    const seeAll = reviews.getByRole("button", { name: "See all" });
+
+    for (const button of [readYours, readMore, seeAll]) {
+      await expectRing(button);
+      await expect(reach(button)).toBeGreaterThanOrEqual(44);
+    }
+    await expectRing(row);
+
+    await userEvent.click(seeAll);
+    const back = await reviews.findByRole("button", {
+      name: "Back to Reviews & Journal",
+    });
+    await expectRing(back);
+    await expect(reach(back)).toBeGreaterThanOrEqual(44);
+  },
+};
+
+export const WriteAReviewRingsAndReaches44AtPhoneWidth: Story = {
+  ...phone,
+  beforeEach({ msw }) {
+    msw.use(...reviewHandlers({}));
+  },
+  play: async ({ canvas, userEvent }) => {
+    const reviews = await openTab(canvas, userEvent, "Reviews & Journal");
+
+    const write = await reviews.findByRole("button", {
+      name: "Write a review",
+    });
+
+    await expectRing(write);
+    await expect(reach(write)).toBeGreaterThanOrEqual(44);
   },
 };
 

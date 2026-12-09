@@ -41,6 +41,19 @@
   color: var(--ink-0);
 }
 
+/* The toggle and the notes-only line stand in for a clamp that only a phone applies. */
+.bp-reviews .bd-review-more,
+.bp-reviews .bd-review-notes-only {
+  display: none;
+}
+.bp-reviews .bd-review-more {
+  align-self: flex-start;
+}
+.bp-reviews .bd-review-notes-only {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
 /* A household reader's card. */
 .bp-review-list {
   display: grid;
@@ -77,11 +90,87 @@
 .bp-spoiler-tag {
   color: var(--ink-2);
 }
+/* A long review is cut to six lines until "Read more"; Journal.css's two-line cut would otherwise win. */
+.bp-review-card .bd-review-text.is-clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+/* A phone swaps the heading's count for the average and the review count beside it. */
+.bp-reviews-meta {
+  display: none;
+  margin-right: auto;
+  color: var(--ink-1);
+  font-variant-numeric: tabular-nums;
+}
+/* "See all" is for a phone, where the row cannot show them all. */
+.bp-reviews .bp-see-all {
+  display: none;
+}
+.bp-back {
+  margin-bottom: 12px;
+}
+.bp-review-list.is-row:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
 
 @media (max-width: 720px) {
   .bp-reviews-journal {
     grid-template-columns: minmax(0, 1fr);
     gap: 40px;
+  }
+  .bp-reviews .bd-review-more {
+    display: inline-flex;
+  }
+  .bp-reviews .bd-review-notes-only {
+    display: block;
+  }
+  .bp-reviews .bd-review-mine.is-compact .bd-review-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+  }
+  .bp-reviews .bd-review-mine.is-compact .bd-review-notes {
+    display: none;
+  }
+  .bp-household-count {
+    display: none;
+  }
+  .bp-reviews-meta {
+    display: block;
+  }
+  .bp-reviews .bp-see-all {
+    display: inline-flex;
+  }
+  /* The household in one row of fixed-width cards, the next one peeking in. */
+  .bp-review-list.is-row {
+    grid-auto-flow: column;
+    grid-auto-columns: min(280px, 85%);
+    gap: 10px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .bp-review-list.is-row > li {
+    scroll-snap-align: start;
+  }
+  .bp-review-list.is-row .bp-review-card {
+    height: 100%;
+  }
+  .bp-review-card .bd-review-text.is-clamped {
+    -webkit-line-clamp: 3;
+  }
+}
+/* A pointer that can drag a scrollbar is shown one, so the row's extent is not a secret. */
+@media (max-width: 720px) and (hover: hover) and (pointer: fine) {
+  .bp-review-list.is-row {
+    scrollbar-color: color-mix(in oklch, var(--ink-0) 30%, transparent)
+      transparent;
+    scrollbar-width: thin;
   }
 }
 
