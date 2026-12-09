@@ -24,8 +24,10 @@ final class BookReviewsJournalTests: XCTestCase {
 
     /// Runs `gesture` until `element` can be tapped, at most four times.
     private func swipe(until element: XCUIElement, by gesture: () -> Void) {
+        let app = XCUIApplication()
         var swipes = 0
-        while !element.isHittable, swipes < 4 {
+        // `isHittable` throws for an element whose frame lies off-screen, so check the frame first.
+        while !(app.windows.firstMatch.frame.contains(element.frame) && element.isHittable), swipes < 4 {
             gesture()
             swipes += 1
         }
