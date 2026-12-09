@@ -2,7 +2,13 @@ import { type ReactNode, useState } from "react";
 import type { HighlightColor } from "../../api";
 import { classes } from "../../classes";
 import { ColorChips, HIGHLIGHT_COLORS } from "../ColorChips/ColorChips";
-import { ChevronDownGlyph, SearchGlyph, XGlyph } from "../Glyphs/Glyphs";
+import {
+  ChaptersGlyph,
+  ChevronDownGlyph,
+  ListGlyph,
+  SearchGlyph,
+  XGlyph,
+} from "../Glyphs/Glyphs";
 import { MoreMenu } from "../MoreMenu/MoreMenu";
 import { SCOPES, type SearchScope, SORTS, type SortKey } from "./highlightList";
 
@@ -135,8 +141,24 @@ export function ViewSwitch({
       label="View"
       value={view}
       options={[
-        { key: "chapters", label: "By chapter" },
-        { key: "all", label: "All" },
+        {
+          key: "chapters",
+          label: (
+            <>
+              <ChaptersGlyph size={14} />
+              By chapter
+            </>
+          ),
+        },
+        {
+          key: "all",
+          label: (
+            <>
+              <ListGlyph size={14} />
+              All
+            </>
+          ),
+        },
       ]}
       onChange={onChange}
       testId="book-map-view"

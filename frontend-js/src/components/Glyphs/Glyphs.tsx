@@ -405,6 +405,36 @@ export function ArrowDownGlyph({ size = 13 }: GlyphProps) {
   );
 }
 
+/** Lines grouped under a heading line, for a list kept by chapter. */
+export function ChaptersGlyph({ size = 14 }: GlyphProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      {...stroked}
+      aria-hidden="true"
+    >
+      <path d="M4 6h16M8 12h12M8 18h12" />
+    </svg>
+  );
+}
+
+/** A bulleted list, for every item in one list. */
+export function ListGlyph({ size = 14 }: GlyphProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      {...stroked}
+      aria-hidden="true"
+    >
+      <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+    </svg>
+  );
+}
+
 /** A small down chevron, for a control that opens a menu. */
 export function ChevronDownGlyph({ size = 12 }: GlyphProps) {
   return (
