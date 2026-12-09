@@ -44,7 +44,7 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 - [x] 5.3 Add the audience control to `SelectionPopover` (club default during a club read, club picker when several, EPUB only) and multi-select sharing in `HighlightsDrawer`/`AnnotationsSheet`; verify Storybook stories
 - 5.4 Moved to `highlights-book-map` (its group 6), which supersedes it: the web book page's select-and-share, shared notes, locked count and "via assistant" mark ship with the Book Map. Until then the club page's Share highlights opens the book's Highlights tab.
 - [x] 5.5 Add the admin clubs switch to Settings; verify a story asserting the toggle
-- [ ] 5.6 Add Playwright flows under `ui_tests/playwright/tests/flows/` (create/invite/accept, start book, share a note from the reader and see it unlock; the book-page flow ships with `highlights-book-map`) per rules 04/04d, plus a flow doc under `docs/qa/agentic_exploration/flows/`; verify `just e2e-ci` for the new specs and `just lint-ts`; validate with the `ui-validate` skill
+- [x] 5.6 Add Playwright flows under `ui_tests/playwright/tests/flows/` (create/invite/accept, start book, share a note from the reader and see it unlock; the book-page flow ships with `highlights-book-map`) per rules 04/04d, plus a flow doc under `docs/qa/agentic_exploration/flows/`; verify `just e2e-ci` for the new specs and `just lint-ts`; validate with the `ui-validate` skill
 
 ## 6. iOS client
 
