@@ -207,7 +207,7 @@ export const TheJournalShowsWhenTheReviewsFail: Story = {
   },
 };
 
-export const TheHouseholdsQuietReadersAreNamed: Story = {
+export const HouseholdReadersWithoutEntriesGetNoNoteInTheJournal: Story = {
   beforeEach({ msw }) {
     msw.use(
       ...reviewHandlers({ mine: aWireReview(), others: HOUSEHOLD }),
@@ -215,10 +215,15 @@ export const TheHouseholdsQuietReadersAreNamed: Story = {
     );
   },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByTestId("journal-quiet")).toHaveTextContent(
-      "grace and linus rated or reviewed this book",
-    );
+    // Their cards sit beside the journal and already say they took part.
     await expect(await canvas.findAllByTestId("review-card")).toHaveLength(2);
+    const journal = within(await canvas.findByTestId("journal-section"));
+    await expect(await journal.findByTestId("journal-entry")).toBeVisible();
+
+    await expect(canvas.queryByTestId("journal-quiet")).toBeNull();
+    await expect(
+      journal.queryByRole("heading", { name: "Household" }),
+    ).toBeNull();
   },
 };
 

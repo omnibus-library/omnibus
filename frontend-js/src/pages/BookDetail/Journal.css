@@ -9,9 +9,6 @@
 .bp-journal .bp-empty {
   margin-top: 0;
 }
-.bp-journal-list + .bp-empty {
-  margin-top: 16px;
-}
 
 .bp-journal-entry .bp-entry-main {
   min-width: 0;
