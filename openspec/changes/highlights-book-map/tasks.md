@@ -2,8 +2,8 @@
 
 ## 1. Data the tab needs
 
-- [ ] 1.1 Map `spine_index`, `chapter_title` and `percent_through_book` in `toHighlight` (`frontend-js/src/api/reading.ts`); prove it with a parser case in `reading.test.ts` for a placed and an unplaced highlight
-- [ ] 1.2 Add a client call for the existing `GET /api/ebooks/{uuid}/chapters` (TOC or PDF outline, and `spine_count`) and a query beside `alignmentQuery`; prove it with a parser test in `reading.test.ts` for an EPUB without a TOC and for a PDF
+- [x] 1.1 Map `spine_index`, `chapter_title` and `percent_through_book` in `toHighlight` (`frontend-js/src/api/reading.ts`); prove it with a parser case in `reading.test.ts` for a placed and an unplaced highlight
+- [x] 1.2 Add a client call for the existing `GET /api/ebooks/{uuid}/chapters` (TOC or PDF outline, and `spine_count`) and a query beside `alignmentQuery`; prove it with a parser test in `reading.test.ts` for an EPUB without a TOC and for a PDF
 
 ## 2. Pure modules
 
