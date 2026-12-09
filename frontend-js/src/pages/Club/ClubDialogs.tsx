@@ -42,15 +42,12 @@ export type ClubDialogKind =
   | { kind: "suggest" }
   | { kind: "remove"; member: ClubMember };
 
-/** Refetches the club and your list of clubs after a write to it. */
+/** Refetches the club, everything read under it (its notes among them), and your list of clubs after a write to it. */
 function useRefresh(id: number) {
   const client = useQueryClient();
   return () =>
     Promise.all([
-      client.invalidateQueries({
-        queryKey: clubQuery(id).queryKey,
-        exact: true,
-      }),
+      client.invalidateQueries({ queryKey: clubQuery(id).queryKey }),
       client.invalidateQueries({ queryKey: ["clubs", "mine"] }),
     ]);
 }
@@ -297,15 +294,25 @@ function FinishDialog({
   const [choice, setChoice] = useState<Next>(next ? "start" : "later");
   const name = useId();
   const refresh = useRefresh(club.id);
+  // The page drops the finished book; the title keeps it while the dialog is open.
+  const [title] = useState(club.current?.book.title ?? "the book");
+  // Once the finish has gone through, a retry only starts the next book.
+  const finished = useRef(false);
   const finish = useMutation({
     mutationFn: async () => {
-      await finishClubBook(club.id);
+      if (!finished.current) {
+        await finishClubBook(club.id);
+        finished.current = true;
+      }
       if (choice === "start" && next) await startClubBook(club.id, next.uuid);
     },
     onSuccess: async () => {
       await refresh();
       if (choice === "pick") onPick();
       else onClose();
+    },
+    onError: () => {
+      if (finished.current) void refresh();
     },
   });
   const options: [Next, string, string | null][] = [
@@ -325,7 +332,7 @@ function FinishDialog({
   return (
     <ClubDialog
       testId="finish-book"
-      title={`Finish ${club.current?.book.title ?? "the book"}?`}
+      title={`Finish ${title}?`}
       busy={finish.isPending}
       onClose={onClose}
       error={finish.error?.message}

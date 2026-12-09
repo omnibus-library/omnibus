@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { HttpResponse, http } from "msw";
 import { expect, waitFor, within } from "storybook/test";
 import {
   CLUB_BOOKS,
@@ -194,6 +195,46 @@ export const FinishingSaysWhoIsReadingAndStartsTheNext: Story = {
   },
 };
 
+export const AFailedStartAfterFinishingRetriesOnlyTheStart: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      http.post(
+        "/api/clubs/:id/books",
+        () => new HttpResponse("failed with 500", { status: 500 }),
+        { once: true },
+      ),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await opened(canvas);
+    const menu = await openMenu(canvas, userEvent);
+    await userEvent.click(
+      menu.getByRole("menuitem", { name: "Finish Piranesi…" }),
+    );
+    const dialog = within(
+      canvas.getByRole("dialog", { name: "Finish Piranesi?" }),
+    );
+    await userEvent.click(dialog.getByRole("button", { name: "Finish" }));
+    await expect(await dialog.findByRole("alert")).toBeVisible();
+    // The book did finish: the page says so behind the dialog.
+    await expect(await canvas.findByText("Between books")).toBeInTheDocument();
+
+    await userEvent.click(dialog.getByRole("button", { name: "Finish" }));
+
+    await waitFor(() =>
+      expect(canvas.getByText(/^Reading/)).toHaveTextContent("Reading Babel"),
+    );
+    await expect(writes).toEqual([
+      { method: "POST", path: "/api/clubs/1/books/finish" },
+      {
+        method: "POST",
+        path: "/api/clubs/1/books",
+        body: { book_uuid: CLUB_BOOKS.babel.uuid },
+      },
+    ]);
+  },
+};
+
 export const FinishingWithNoOneReadingSaysNothingOfIt: Story = {
   beforeEach() {
     story.world.clubs = [
@@ -375,6 +416,24 @@ export const AnInviteeSeesThePreviewAndAccepts: Story = {
         method: "POST",
         path: "/api/club-invitations/2",
         body: { accept: true },
+      },
+    ]);
+  },
+};
+
+export const DecliningAPrivateClubLeavesForClubs: Story = {
+  parameters: { path: "/clubs/2" },
+  play: async ({ canvas, userEvent }) => {
+    await opened(canvas, "Hard Science");
+    await userEvent.click(canvas.getByRole("button", { name: "Decline" }));
+
+    await expect(await canvas.findByText("The clubs index")).toBeVisible();
+    await expect(canvas.queryByText("Club not found.")).toBeNull();
+    await expect(writes).toEqual([
+      {
+        method: "POST",
+        path: "/api/club-invitations/2",
+        body: { accept: false },
       },
     ]);
   },
