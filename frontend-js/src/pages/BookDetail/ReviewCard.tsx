@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 import type { BookUuid, MyReview } from "../../api";
+import { classes } from "../../classes";
 import {
   ConfirmBody,
   ConfirmModal,
@@ -18,6 +19,7 @@ import { ReviewComposer } from "./ReviewComposer";
 import { starsMeta } from "./rating";
 import { ShareReviewDialog } from "./ShareReviewDialog";
 import { StarPicker } from "./StarPicker";
+import { useClampOverflow } from "./useClampOverflow";
 import type { MyRating } from "./useMyRating";
 
 type Writes = MyRating["save"];
@@ -25,7 +27,14 @@ type Writes = MyRating["save"];
 const TITLE_ID = "bp-my-review-title";
 
 /** Your rendered text, then your private notes, marked as private; the spoiler flag is set in the composer, so read mode carries no marker of it. */
-function MyReviewWriting({ mine }: { mine: MyReview }) {
+function MyReviewWriting({
+  mine,
+  textRef,
+}: {
+  mine: MyReview;
+  /** Your text's element, which a phone clamps and measures. */
+  textRef: Ref<HTMLDivElement>;
+}) {
   return (
     <>
       {mine.bodyMd !== null && (
@@ -34,6 +43,7 @@ function MyReviewWriting({ mine }: { mine: MyReview }) {
           md={mine.bodyMd}
           className="bd-review-text"
           testId="my-review-text"
+          ref={textRef}
         />
       )}
       {mine.notesMd !== null && (
@@ -193,6 +203,17 @@ export function ReviewCard({
   const offersShare = shareable && (isAdmin || share.data?.available === true);
   const hasWriting = mine?.bodyMd != null || mine?.notesMd != null;
   const writeLabel = hasWriting ? "Edit review" : "Write review";
+  // On a phone your text is clamped to five lines and the notes wait behind "Read your review".
+  const [expanded, setExpanded] = useState(false);
+  const text = useRef<HTMLDivElement>(null);
+  const overflowing = useClampOverflow(
+    text,
+    !expanded && !composing,
+    mine?.bodyHtml ?? mine?.bodyMd,
+  );
+  const compact = hasWriting && !expanded && !composing;
+  const hasNotes = mine?.notesMd != null;
+  const canToggle = hasWriting && (overflowing || expanded || hasNotes);
   return (
     <section data-testid="my-review" aria-labelledby={TITLE_ID}>
       <div className="bp-section-head">
@@ -239,13 +260,26 @@ export function ReviewCard({
           )}
         </div>
       </div>
-      <div className="bp-panel bd-review-mine">
+      <div
+        className={classes("bp-panel bd-review-mine", compact && "is-compact")}
+      >
         <div className="bd-review-starsline">
           <StarPicker
             stars={mine?.stars ?? null}
             onPick={pick}
             note={starsMeta(nowSecs(), starsFailed, mine)}
           />
+          {!hasWriting && !composing && (
+            <button
+              type="button"
+              className="bp-link-row"
+              data-testid="review-write-prompt"
+              onClick={() => setComposing(true)}
+            >
+              <PencilGlyph />
+              Write a review
+            </button>
+          )}
         </div>
         {composing ? (
           // Inline, so a click elsewhere on the page never throws away the draft.
@@ -259,7 +293,23 @@ export function ReviewCard({
           </div>
         ) : (
           <div className="bd-review-mine-body">
-            {mine && <MyReviewWriting mine={mine} />}
+            {mine && <MyReviewWriting mine={mine} textRef={text} />}
+            {mine?.bodyMd == null && hasNotes && !expanded && (
+              <p className="mono bd-review-notes-only">
+                Only private notes so far
+              </p>
+            )}
+            {canToggle && (
+              <button
+                type="button"
+                className="bp-link-row bd-review-more"
+                data-testid="review-read-full"
+                aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? "Show less" : "Read your review"}
+              </button>
+            )}
           </div>
         )}
       </div>

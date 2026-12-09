@@ -41,6 +41,19 @@
   color: var(--ink-0);
 }
 
+/* The toggle and the notes-only line stand in for a clamp that only a phone applies. */
+.bp-reviews .bd-review-more,
+.bp-reviews .bd-review-notes-only {
+  display: none;
+}
+.bp-reviews .bd-review-more {
+  align-self: flex-start;
+}
+.bp-reviews .bd-review-notes-only {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
 /* A household reader's card. */
 .bp-review-list {
   display: grid;
@@ -82,6 +95,21 @@
   .bp-reviews-journal {
     grid-template-columns: minmax(0, 1fr);
     gap: 40px;
+  }
+  .bp-reviews .bd-review-more {
+    display: inline-flex;
+  }
+  .bp-reviews .bd-review-notes-only {
+    display: block;
+  }
+  .bp-reviews .bd-review-mine.is-compact .bd-review-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+  }
+  .bp-reviews .bd-review-mine.is-compact .bd-review-notes {
+    display: none;
   }
 }
 
