@@ -3,8 +3,8 @@
 # one lcov record per app source, in sorted path order, with repo-relative paths,
 # dropping test code and anything outside the source prefix.
 #
-# No Xcode: a stub `xcrun` answers `xccov view --archive` from a fixed file list
-# and a fixed per-file line dump.
+# No Xcode: a stub `xcrun` answers `xccov view --archive --json` from a fixed
+# archive dump.
 #
 # Usage: scripts/tests/xccov-to-lcov.test.sh
 set -euo pipefail
@@ -15,22 +15,19 @@ trap 'rm -rf "$tmp"' EXIT
 
 src=/Users/runner/work/omnibus/omnibus/omnibus-ios
 mkdir -p "$tmp/bin"
-cat >"$tmp/files" <<LIST
-$src/omnibus/Library/Z View.swift
-$src/omnibusTests/LibraryTests.swift
-$src/omnibus/App/AppState.swift
-/Applications/Xcode.app/SDK/Foundation.swift
-$src/omnibus/App/AppState.swift
-LIST
+lines='[{"line":1,"isExecutable":false,"executionCount":0},
+  {"line":2,"isExecutable":true,"executionCount":3},
+  {"line":10,"isExecutable":true,"executionCount":0}]'
+cat >"$tmp/archive.json" <<JSON
+{"$src/omnibus/Library/Z View.swift": $lines,
+ "$src/omnibusTests/LibraryTests.swift": $lines,
+ "$src/omnibus/App/AppState.swift": $lines,
+ "/Applications/Xcode.app/SDK/Foundation.swift": $lines}
+JSON
 cat >"$tmp/bin/xcrun" <<STUB
 #!/usr/bin/env bash
-case "\$1 \$2 \$3 \$4" in
-  "xccov view --archive --file-list") cat "$tmp/files" ;;
-  "xccov view --archive --file")
-    [ "\$6" = result.xcresult ] || { echo "wrong bundle \$6" >&2; exit 1; }
-    printf '  1: *\n  2: 3 [\n  (0, 4, 1)\n]\n 10: 0\n' ;;
-  *) echo "unexpected xcrun \$*" >&2; exit 1 ;;
-esac
+[ "\$*" = "xccov view --archive --json result.xcresult" ] || { echo "unexpected xcrun \$*" >&2; exit 1; }
+cat "$tmp/archive.json"
 STUB
 chmod +x "$tmp/bin/xcrun"
 
