@@ -7,6 +7,7 @@ import { bookDetailHandlers, failing, hanging } from "../../testing/handlers";
 import {
   aWireHighlightIn,
   aWirePdfHighlight,
+  EPUB_AND_PDF,
   type HighlightBook,
   highlightBookHandlers,
   PIRANESI_15,
@@ -30,7 +31,9 @@ const meta = {
   decorators: [
     (Story) => (
       <div className="bp-root">
-        <Story />
+        <div className="bp-page">
+          <Story />
+        </div>
       </div>
     ),
   ],
@@ -266,34 +269,6 @@ export const APdfWithoutAnOutlineDrawsPageRanges: Story = {
     );
     await expect(withDots).toEqual([1, 0, 1, 0, 0, 0, 0, 1]);
   },
-};
-
-const EPUB_AND_PDF: HighlightBook = {
-  book: aWireBook({
-    title: "Both Formats",
-    formats: ["EPUB", "PDF"],
-    book_files: [
-      aWireFile(),
-      aWireFile({ id: 12, format: "PDF", filename: "both.pdf" }),
-    ],
-  }),
-  alignment: aWireAlignment({
-    ebook: {
-      total_chars: 90_000,
-      chapters: [
-        { title: "One", percent: 0, spine_index: 0 },
-        { title: "Two", percent: 40, spine_index: 4 },
-        { title: "Three", percent: 70, spine_index: 7 },
-      ],
-    },
-  }),
-  chapters: aWireChapterList({ spine_count: 10, chapters: [] }),
-  highlights: [
-    aWireHighlightIn(1, 2, { id: 1 }),
-    aWireHighlightIn(5, 2, { id: 2, color: "blue" }),
-    aWirePdfHighlight(12, { id: 3, color: "rose" }),
-  ],
-  progress: aWireProgress(),
 };
 
 export const AnEpubAndPdfBookFollowsTheEpub: Story = {

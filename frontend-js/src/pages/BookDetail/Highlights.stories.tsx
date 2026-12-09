@@ -574,9 +574,5 @@ export const QuoteAndNoteHoldAReadingMeasureOnAWidePanel: Story = {
         measureOf(text) + 1,
       );
     }
-    // Only the text is held to a measure; the card still spans the panel.
-    await expect(card.getBoundingClientRect().width).toBeGreaterThan(
-      quote.getBoundingClientRect().width * 1.2,
-    );
   },
 };

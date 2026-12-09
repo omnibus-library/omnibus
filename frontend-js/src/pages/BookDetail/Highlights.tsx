@@ -20,13 +20,19 @@ import {
 import { Loading } from "../../components/Loading/Loading";
 import { QuoteCard } from "../../components/QuoteCard/QuoteCard";
 import { formatLongDate } from "../../format";
-import { BookMap } from "./BookMap";
+import { prefersReducedMotion } from "../../motion";
+import { PHONE_QUERY, useMediaQuery } from "../../useMediaQuery";
+import { BookMap, JumpToChapter } from "./BookMap";
 import {
   type BookStructure,
   bookStructure,
   buildBookMap,
+  chapterRows,
+  initialOpenChapters,
+  OPEN_ALL_BELOW,
   readerMark,
 } from "./bookMap";
+import { ChapterRows, type RowKey } from "./ChapterRows";
 import { EmptyNote } from "./EmptyNote";
 import { highlightLocator, readerDeepLink } from "./highlightAnchors";
 import { sortHighlights } from "./highlightList";
@@ -207,7 +213,7 @@ export function Highlights({ book }: { book: BookDetail }) {
 
 const TITLE_ID = "bp-highlights-title";
 
-function Head({ count }: { count: number }) {
+function Head({ count, children }: { count: number; children?: ReactNode }) {
   return (
     <div className="bp-section-head">
       <h2 id={TITLE_ID}>
@@ -218,6 +224,7 @@ function Head({ count }: { count: number }) {
           </span>
         )}
       </h2>
+      {children}
     </div>
   );
 }
@@ -444,7 +451,7 @@ function Listing({
       );
     case "ready":
       return (
-        <Mapped
+        <Browse
           list={list}
           structure={structure.structure}
           progress={structure.progress}
@@ -458,7 +465,15 @@ function Listing({
   }
 }
 
-function Mapped({
+/** The rows that start open: the open rule's chapters, and the groups too while every chapter is. */
+function startOpen(ruleOpen: ReadonlySet<number>, total: number) {
+  const keys: RowKey[] = [...ruleOpen];
+  if (total < OPEN_ALL_BELOW) keys.push("pdfPages", "unplaced");
+  return new Set(keys);
+}
+
+/** The map above the chapter rows, which the reader opens and closes and the map jumps between. */
+function Browse({
   list,
   structure,
   progress,
@@ -469,16 +484,58 @@ function Mapped({
   progress: Progress | null;
   card: (h: Highlight) => ReactNode;
 }) {
+  const phone = useMediaQuery(PHONE_QUERY);
   const map = useMemo(() => buildBookMap(list, structure), [list, structure]);
   const mark = useMemo(
     () => progress && readerMark(structure, progress),
     [progress, structure],
   );
+  // Taken once, so opening a chapter never reorders the rows under the reader's hand.
+  const [ruleOpen] = useState(() =>
+    initialOpenChapters(map, mark?.column ?? null),
+  );
+  const [open, setOpen] = useState(() => startOpen(ruleOpen, list.length));
+  const [foldOpen, setFoldOpen] = useState(false);
+  const rows = chapterRows(map, ruleOpen);
+  const body = useRef<HTMLDivElement>(null);
+  const toggle = (key: RowKey) =>
+    setOpen((was) => {
+      const next = new Set(was);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  const jump = (column: number) => {
+    flushSync(() => {
+      setOpen((was) => new Set(was).add(column));
+      if (!rows.lead.some((c) => c.index === column)) setFoldOpen(true);
+    });
+    body.current?.querySelector(`[data-chapter="${column}"]`)?.scrollIntoView({
+      block: "start",
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+  };
   return (
     <>
-      <Head count={list.length} />
-      <BookMap map={map} mark={mark} />
-      <CardList list={sortHighlights(list, "book")} card={card} />
+      <Head count={list.length}>
+        {phone && (
+          <div className="hl-toolbar">
+            <JumpToChapter map={map} onJump={jump} />
+          </div>
+        )}
+      </Head>
+      <BookMap map={map} mark={mark} phone={phone} onJump={jump} />
+      <div ref={body} className="hl-body">
+        <ChapterRows
+          map={map}
+          rows={rows}
+          readingColumn={mark?.column ?? null}
+          open={open}
+          onToggle={toggle}
+          foldOpen={foldOpen}
+          onFold={() => setFoldOpen(!foldOpen)}
+          card={card}
+        />
+      </div>
     </>
   );
 }
