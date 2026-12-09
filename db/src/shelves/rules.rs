@@ -6,6 +6,7 @@
 
 use omnibus_shared::{MatchMode, ReadStatus, RuleField, RuleOp, ShelfRule};
 
+use crate::helpers::like_escape;
 // The membership fragments expand the precedence and presence macros at this
 // site, so those must be in scope here too.
 use crate::metadata_overrides::sql::{
@@ -257,19 +258,6 @@ fn text_condition(rule: &ShelfRule) -> Result<(String, Vec<Bind>), ShelfError> {
     let not = if negate { "NOT " } else { "" };
     // Uncorrelated, so a membership union is built once per query, not per book.
     Ok((format!("b.id {not}IN ({members}{cmp})"), vec![bind]))
-}
-
-/// Escape `LIKE` metacharacters (`\`, `%`, `_`) so user text matches literally.
-/// Pairs with the `ESCAPE '\'` clause in [`text_condition`].
-fn like_escape(v: &str) -> String {
-    let mut out = String::with_capacity(v.len());
-    for c in v.chars() {
-        if matches!(c, '\\' | '%' | '_') {
-            out.push('\\');
-        }
-        out.push(c);
-    }
-    out
 }
 
 fn parse_id(v: &str) -> Result<i64, ShelfError> {

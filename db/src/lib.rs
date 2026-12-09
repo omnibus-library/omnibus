@@ -16,6 +16,7 @@ pub mod bookmarks;
 pub mod books;
 pub mod browse;
 pub mod cleanup;
+pub mod clubs;
 pub mod comic;
 pub mod content_fts;
 pub mod convert;

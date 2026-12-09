@@ -4,13 +4,13 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 
 ## 1. Club core: schema, access, membership (server)
 
-- [ ] 1.1 Add migrations for `clubs`, `club_members`, `club_invitations` per rule 06 (next free number, soft-refs, indexes) and the `clubs_enabled` settings key defaulting on; run `UPDATE_MIGRATION_LOCK=1 cargo test -p omnibus-db migration_lock` and verify `migration_lock` passes
-- [ ] 1.2 Add `db::clubs` with the access resolver (`Owner|Member|Invitee|Admin|None`) and `ClubError` (`NotFound`, `Forbidden`, `Invalid`, `Disabled`, transparent sqlx); verify `db/src/clubs/tests` covers each role and each variant, including private-club-as-`NotFound` for outsiders
+- [x] 1.1 Add migrations for `clubs`, `club_members`, `club_invitations` per rule 06 (next free number, soft-refs, indexes) and the `clubs_enabled` settings key defaulting on; run `UPDATE_MIGRATION_LOCK=1 cargo test -p omnibus-db migration_lock` and verify `migration_lock` passes
+- [x] 1.2 Add `db::clubs` with the access resolver (`Owner|Member|Invitee|Admin|None`) and `ClubError` (`NotFound`, `Forbidden`, `Invalid`, `Disabled`, transparent sqlx); verify `db/src/clubs/tests` covers each role and each variant, including private-club-as-`NotFound` for outsiders
 - [ ] 1.3 Implement create, edit (name/description/visibility), browse open clubs, my clubs, join open club, leave (owner refused), remove member, hand over ownership, delete club (cascade + reset club-audience highlights to private); verify one happy test and one per error variant per function in `db/src/clubs/tests`
-- [ ] 1.4 Implement invitations: invite (member-only, no duplicates), list mine, accept, decline, invitee preview without notes; verify db tests for each path
-- [ ] 1.5 Add `clubs_enabled` getter/setter in `db/src/settings/` and `/api/settings/clubs` (admin only); verify a roundtrip test and a 403 for non-admins
-- [ ] 1.6 Add `shared/` wire types and `/api/clubs*` + `/api/club-invitations` handlers with `#[utoipa::path]`, every route returning `clubs_disabled` while off; verify `server/src/backend/clubs/tests` covers 200, 403, 404 (incl. private probe), the disabled answer, and a 5xx on a closed pool
-- [ ] 1.7 Run `just openapi-gen`, commit `openapi/openapi.json`, and re-check the `add-backend-route` skill per rule 98; verify the stale-contract test passes and `just lint` is clean
+- [x] 1.4 Implement invitations: invite (member-only, no duplicates), list mine, accept, decline, invitee preview without notes; verify db tests for each path
+- [x] 1.5 Add `clubs_enabled` getter/setter in `db/src/settings/` and `/api/settings/clubs` (admin only); verify a roundtrip test and a 403 for non-admins
+- [x] 1.6 Add `shared/` wire types and `/api/clubs*` + `/api/club-invitations` handlers with `#[utoipa::path]`, every route returning `clubs_disabled` while off; verify `server/src/backend/clubs/tests` covers 200, 403, 404 (incl. private probe), the disabled answer, and a 5xx on a closed pool
+- [x] 1.7 Run `just openapi-gen`, commit `openapi/openapi.json`, and re-check the `add-backend-route` skill per rule 98; verify the stale-contract test passes and `just lint` is clean
 
 ## 2. Club books and progress (server)
 
