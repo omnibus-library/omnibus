@@ -1,0 +1,211 @@
+package com.omnibus.omnibus.feature.bookdetail.highlights
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.omnibus.omnibus.R
+import com.omnibus.omnibus.data.highlights.HighlightColor
+import com.omnibus.omnibus.ui.theme.OmnibusTheme
+import com.omnibus.omnibus.ui.theme.Spacing
+import com.omnibus.omnibus.ui.theme.labelRes
+import com.omnibus.omnibus.ui.theme.tint
+import com.omnibus.omnibus.ui.theme.uiTextStyle
+
+/** The words on the control for [this] sort. */
+internal val HighlightSort.labelRes: Int
+    get() = when (this) {
+        HighlightSort.Book -> R.string.book_detail_highlights_sort_book
+        HighlightSort.Newest -> R.string.book_detail_highlights_sort_newest
+        HighlightSort.Oldest -> R.string.book_detail_highlights_sort_oldest
+        HighlightSort.Color -> R.string.book_detail_highlights_sort_color
+        HighlightSort.Notes -> R.string.book_detail_highlights_sort_notes
+    }
+
+/**
+ * One-tap colour filters: All, then the five colours, one chosen at a time. The only place colours are named, so each
+ * chip is named for its colour to assistive technology.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ColorFilters(selected: HighlightColor?, onSelect: (HighlightColor?) -> Unit, modifier: Modifier = Modifier) {
+    val palette = OmnibusTheme.palette
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        FilterChip(
+            selected = selected == null,
+            onClick = { onSelect(null) },
+            label = { Text(stringResource(R.string.book_detail_highlights_filter_all), style = uiTextStyle(14, FontWeight.Medium, palette.ink0)) },
+            leadingIcon = if (selected == null) ({ CheckIcon() }) else null,
+            colors = chipColors(),
+            border = chipBorder(selected == null),
+            modifier = Modifier.testTag(HighlightsTestTags.COLOR_ALL),
+        )
+        HighlightColor.entries.forEach { color ->
+            val name = stringResource(color.labelRes)
+            FilterChip(
+                selected = selected == color,
+                onClick = { onSelect(color) },
+                label = { Box(Modifier.size(14.dp).background(color.tint(), CircleShape)) },
+                leadingIcon = if (selected == color) ({ CheckIcon() }) else null,
+                colors = chipColors(),
+                border = chipBorder(selected == color),
+                modifier = Modifier.semantics { contentDescription = name }.testTag(HighlightsTestTags.colorChip(color)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CheckIcon() {
+    Icon(
+        painter = painterResource(R.drawable.ic_check),
+        contentDescription = null,
+        tint = OmnibusTheme.palette.ink0,
+        modifier = Modifier.size(16.dp),
+    )
+}
+
+@Composable
+private fun chipColors() = OmnibusTheme.palette.let { palette ->
+    FilterChipDefaults.filterChipColors(
+        containerColor = palette.bg0,
+        selectedContainerColor = palette.bg2,
+        labelColor = palette.ink0,
+        selectedLabelColor = palette.ink0,
+    )
+}
+
+@Composable
+private fun chipBorder(selected: Boolean) = FilterChipDefaults.filterChipBorder(
+    enabled = true,
+    selected = selected,
+    borderColor = OmnibusTheme.palette.ink3,
+    selectedBorderColor = OmnibusTheme.palette.ink3,
+)
+
+/** The By chapter / All switch, and beside the All list the sort menu. */
+@Composable
+internal fun ViewControls(
+    view: HighlightsView,
+    sort: HighlightSort,
+    onView: (HighlightsView) -> Unit,
+    onSort: (HighlightSort) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        ViewSwitch(view, onView)
+        if (view == HighlightsView.All) {
+            Spacer(Modifier.width(Spacing.md))
+            SortMenu(sort, onSort)
+        }
+    }
+}
+
+@Composable
+private fun ViewSwitch(view: HighlightsView, onView: (HighlightsView) -> Unit) {
+    val palette = OmnibusTheme.palette
+    SingleChoiceSegmentedButtonRow(Modifier.testTag(HighlightsTestTags.VIEW_SWITCH)) {
+        listOf(
+            Triple(HighlightsView.Chapters, R.string.book_detail_highlights_view_chapters, HighlightsTestTags.VIEW_CHAPTERS),
+            Triple(HighlightsView.All, R.string.book_detail_highlights_view_all, HighlightsTestTags.VIEW_ALL),
+        ).forEachIndexed { index, (segment, label, tag) ->
+            SegmentedButton(
+                selected = view == segment,
+                onClick = { onView(segment) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = palette.bg2,
+                    activeContentColor = palette.ink0,
+                    activeBorderColor = palette.ink3,
+                    inactiveContainerColor = palette.bg0,
+                    inactiveContentColor = palette.ink2,
+                    inactiveBorderColor = palette.ink3,
+                ),
+                modifier = Modifier.testTag(tag),
+            ) {
+                Text(stringResource(label), style = uiTextStyle(14, FontWeight.Medium, palette.ink0))
+            }
+        }
+    }
+}
+
+/** The sort control, labelled with the current sort, and the menu of the five orders with a check on the current one. */
+@Composable
+private fun SortMenu(sort: HighlightSort, onSort: (HighlightSort) -> Unit) {
+    val palette = OmnibusTheme.palette
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier
+                .heightIn(min = 40.dp)
+                .background(palette.bg0, RoundedCornerShape(50))
+                .clickable(role = Role.Button) { expanded = true }
+                .padding(horizontal = Spacing.md)
+                .testTag(HighlightsTestTags.SORT),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(sort.labelRes), style = uiTextStyle(14, FontWeight.Medium, palette.ink0))
+            Spacer(Modifier.width(Spacing.xs))
+            Text("▾", style = uiTextStyle(12, FontWeight.Medium, palette.ink2))
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = palette.bg2,
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+        ) {
+            HighlightSort.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(option.labelRes), style = uiTextStyle(15, FontWeight.Normal, palette.ink0)) },
+                    leadingIcon = {
+                        if (option == sort) CheckIcon() else Spacer(Modifier.size(16.dp))
+                    },
+                    onClick = {
+                        expanded = false
+                        onSort(option)
+                    },
+                    modifier = Modifier.testTag(HighlightsTestTags.sortItem(option)).semantics { selected = option == sort },
+                )
+            }
+        }
+    }
+}

@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -30,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.omnibus.omnibus.R
+import com.omnibus.omnibus.data.highlights.HighlightColor
 import com.omnibus.omnibus.ui.components.StateActionButton
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.displayTextStyle
@@ -43,6 +49,9 @@ internal class HighlightsHandlers(
     val onToggleFold: () -> Unit = {},
     val onJump: (Int) -> Unit = {},
     val onJumpHandled: () -> Unit = {},
+    val onView: (HighlightsView) -> Unit = {},
+    val onSort: (HighlightSort) -> Unit = {},
+    val onColor: (HighlightColor?) -> Unit = {},
 )
 
 /**
@@ -98,7 +107,7 @@ internal fun HighlightsContent(
                 )
             }
             is HighlightsUIContent.Loaded -> {
-                if (rows.isEmpty()) {
+                if (content.total == 0) {
                     Text(
                         stringResource(R.string.book_detail_highlights_empty),
                         style = uiTextStyle(size = 16, weight = FontWeight.Normal, color = palette.ink1)
@@ -114,11 +123,19 @@ internal fun HighlightsContent(
                         )
                     }
                     val map = content.map
-                    if (map == null) {
-                        HighlightsList(rows, state.nowMillis, rowActions)
-                    } else {
-                        BookMapCard(map, handlers.onJump, Modifier.padding(top = 12.dp, bottom = 8.dp))
-                        ChapterRows(map, state.nowMillis, content.jump, handlers, rowActions)
+                    if (map != null) BookMapCard(map, handlers.onJump, Modifier.padding(top = 12.dp, bottom = 12.dp))
+                    ColorFilters(content.color, handlers.onColor, Modifier.padding(top = if (map == null) 12.dp else 0.dp))
+                    if (map != null) ViewControls(content.view, content.sort, handlers.onView, handlers.onSort, Modifier.padding(vertical = 12.dp))
+                    when {
+                        map == null -> HighlightsList(rows, state.nowMillis, rowActions)
+                        content.view == HighlightsView.Chapters -> ChapterRows(map, state.nowMillis, content.jump, handlers, rowActions)
+                        else -> HighlightsList(
+                            rows,
+                            state.nowMillis,
+                            rowActions,
+                            jump = content.jump as? JumpTarget.Card,
+                            onJumpHandled = handlers.onJumpHandled,
+                        )
                     }
                 }
             }
@@ -129,21 +146,40 @@ internal fun HighlightsContent(
 /**
  * The rows, composed a page at a time. When the end of the composed rows comes within one window height of the bottom
  * of the window, the next page is composed. Scrolling the page moves the sentinel, so composition follows the reader.
+ * A [jump] composes up to its card, then scrolls it into view.
  */
 @Composable
 internal fun HighlightsList(
     rows: List<HighlightRowModel>,
     nowMillis: Long,
     rowActions: @Composable RowScope.(HighlightRowModel) -> Unit,
+    jump: JumpTarget.Card? = null,
+    onJumpHandled: () -> Unit = {},
 ) {
     var shown by rememberSaveable { mutableIntStateOf(HIGHLIGHTS_PAGE) }
     val density = LocalDensity.current
     val windowHeightPx = LocalWindowInfo.current.containerSize.height.takeIf { it > 0 }
         ?: with(density) { LocalConfiguration.current.screenHeightDp.dp.roundToPx() }
+    val requester = remember { BringIntoViewRequester() }
 
+    LaunchedEffect(jump) {
+        val index = rows.indexOfFirst { it.id == jump?.id }
+        if (jump == null || index < 0) return@LaunchedEffect
+        shown = maxOf(shown, index + 1)
+        // The card is composed by the next frame and laid out by the one after.
+        withFrameNanos {}
+        withFrameNanos {}
+        requester.bringIntoView()
+        onJumpHandled()
+    }
     rows.take(shown).forEach { row ->
         key(row.id) {
-            HighlightRow(row, nowMillis, actions = { rowActions(row) })
+            HighlightRow(
+                row,
+                nowMillis,
+                modifier = if (row.id == jump?.id) Modifier.bringIntoViewRequester(requester) else Modifier,
+                actions = { rowActions(row) },
+            )
         }
     }
     if (shown < rows.size) {

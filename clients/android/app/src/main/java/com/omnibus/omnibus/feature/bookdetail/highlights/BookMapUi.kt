@@ -18,14 +18,24 @@ sealed interface RowKey {
 sealed interface JumpTarget {
     /** The header of the row with this key. */
     data class Row(val key: RowKey) : JumpTarget
+
+    /** The card of the highlight with this id, in the All list. */
+    data class Card(val id: Long) : JumpTarget
 }
 
 /**
  * One column of the map.
  *
  * @property colors The colour of each highlight in the column, in book order.
+ * @property firstId The id of the first of them, or null when the column has none.
  */
-data class MapColumnUi(val index: Int, val title: String, val weight: Double, val colors: List<HighlightColor>)
+data class MapColumnUi(
+    val index: Int,
+    val title: String,
+    val weight: Double,
+    val colors: List<HighlightColor>,
+    val firstId: Long? = null,
+)
 
 /**
  * One row of the By chapter list: a chapter or a group, with its cards when [open].

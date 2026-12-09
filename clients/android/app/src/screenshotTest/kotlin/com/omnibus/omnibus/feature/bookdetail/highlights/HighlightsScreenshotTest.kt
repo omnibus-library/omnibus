@@ -150,7 +150,7 @@ fun HighlightsChapterRows() {
         emptyChapters = 1,
         groups = listOf(chapterRow(9, "", 2, open = false).copy(key = RowKey.PdfPages)),
     )
-    HighlightsShot(HighlightsUIContent.Loaded(rows = emptyList(), map = map))
+    HighlightsShot(HighlightsUIContent.Loaded(rows = (map.lead + map.folded + map.groups).flatMap { it.rows }, map = map))
 }
 
 /** The chapters couldn't load: the message, then the rows in book order with no map. */

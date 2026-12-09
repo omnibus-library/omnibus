@@ -1,6 +1,7 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
 import com.omnibus.omnibus.data.highlights.Highlight
+import com.omnibus.omnibus.data.highlights.HighlightColor
 import com.omnibus.omnibus.data.highlights.HighlightsState
 import com.omnibus.omnibus.data.library.ProgressRecord
 import com.omnibus.omnibus.feature.bookdetail.progress.BookChapter
@@ -41,12 +42,16 @@ internal data class HighlightsInputs(
  *   until the rule has run.
  * @property open The rows that are open.
  * @property jump What the list was last asked to bring into view, until it has.
+ * @property color Keeps only the highlights of this colour; null keeps every colour.
  */
 internal data class HighlightsChoices(
     val ruleOpen: Set<Int>? = null,
     val open: Set<RowKey> = emptySet(),
     val foldOpen: Boolean = false,
     val jump: JumpTarget? = null,
+    val view: HighlightsView = HighlightsView.Chapters,
+    val sort: HighlightSort = HighlightSort.Book,
+    val color: HighlightColor? = null,
 )
 
 /** The open rule's answer: the [chapters] it chose, and the [open] rows they make. */
@@ -75,20 +80,30 @@ internal fun highlightsContent(inputs: HighlightsInputs, choices: HighlightsChoi
     }
     val ready = when (val structure = inputs.structure) {
         StructureLoad.Pending -> return HighlightsUIContent.Loading
-        StructureLoad.Failed -> return plainList(highlights, emptyList(), structureFailed = true)
+        StructureLoad.Failed -> return plainList(highlights, emptyList(), structureFailed = true, choices)
         is StructureLoad.Ready -> structure
     }
-    val structure = ready.structure ?: return plainList(highlights, ready.chapters, structureFailed = false)
+    val structure = ready.structure ?: return plainList(highlights, ready.chapters, structureFailed = false, choices)
     val answer = inputs.progress as? ProgressAnswer.Answered ?: return HighlightsUIContent.Loading
     val ruleOpen = choices.ruleOpen ?: return HighlightsUIContent.Loading
     return mapList(highlights, ready.chapters, structure, answer.records, ruleOpen, choices)
 }
 
-private fun plainList(highlights: List<Highlight>, chapters: List<BookChapter>, structureFailed: Boolean) =
-    HighlightsUIContent.Loaded(
-        rows = sortHighlights(highlights, HighlightSort.Book).map { it.toRowModel(chapters) },
-        structureFailed = structureFailed,
-    )
+private fun plainList(
+    highlights: List<Highlight>,
+    chapters: List<BookChapter>,
+    structureFailed: Boolean,
+    choices: HighlightsChoices,
+) = HighlightsUIContent.Loaded(
+    rows = sortHighlights(shown(highlights, choices), HighlightSort.Book).map { it.toRowModel(chapters) },
+    structureFailed = structureFailed,
+    color = choices.color,
+    total = highlights.size,
+)
+
+/** The highlights that pass what the reader chose to filter by. */
+private fun shown(highlights: List<Highlight>, choices: HighlightsChoices): List<Highlight> =
+    filterHighlights(highlights, HighlightFilter(choices.color, SearchScope.Both, ""))
 
 private fun mapList(
     highlights: List<Highlight>,
@@ -98,9 +113,10 @@ private fun mapList(
     ruleOpen: Set<Int>,
     choices: HighlightsChoices,
 ): HighlightsUIContent.Loaded {
-    val map = buildBookMap(highlights, structure)
+    val visible = shown(highlights, choices)
+    val map = buildBookMap(visible, structure)
     val mark = records?.let { readerMark(structure, it) }
-    val models = highlights.associate { it.id to it.toRowModel(chapters) }
+    val models = visible.associate { it.id to it.toRowModel(chapters) }
 
     fun row(key: RowKey, title: String, list: List<Highlight>) = ChapterRowUi(
         key = key,
@@ -115,7 +131,9 @@ private fun mapList(
 
     val split = chapterRows(map, ruleOpen)
     val bookMap = BookMapUi(
-        columns = map.columns.map { MapColumnUi(it.index, it.title, it.weight, it.highlights.map(Highlight::color)) },
+        columns = map.columns.map {
+            MapColumnUi(it.index, it.title, it.weight, it.highlights.map(Highlight::color), it.highlights.firstOrNull()?.id)
+        },
         marks = map.marks,
         mark = mark,
         numbered = numberedColumns(map.columns.map { it.weight }),
@@ -130,9 +148,13 @@ private fun mapList(
         ),
     )
     return HighlightsUIContent.Loaded(
-        rows = sortHighlights(highlights, HighlightSort.Book).map { models.getValue(it.id) },
+        rows = sortHighlights(visible, choices.sort).map { models.getValue(it.id) },
         map = bookMap,
         jump = choices.jump,
+        view = choices.view,
+        sort = choices.sort,
+        color = choices.color,
+        total = highlights.size,
     )
 }
 

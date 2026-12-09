@@ -1,5 +1,8 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
+import com.omnibus.omnibus.data.highlights.HighlightColor
+import com.omnibus.omnibus.data.highlights.token
+
 /** Test tags of the Highlights list. Rows merge their descendants, so child tags need unmerged lookups. */
 internal object HighlightsTestTags {
     const val SECTION = "book-detail-highlights"
@@ -18,8 +21,15 @@ internal object HighlightsTestTags {
     const val TRAILING = "book-detail-highlights-no-highlights-yet"
     const val MIX = "book-detail-highlights-mix"
     const val STRUCTURE_FAILED = "book-detail-highlights-structure-failed"
+    const val COLOR_ALL = "book-detail-highlights-color-all"
+    const val VIEW_SWITCH = "book-detail-highlights-view-switch"
+    const val VIEW_CHAPTERS = "book-detail-highlights-view-chapters"
+    const val VIEW_ALL = "book-detail-highlights-view-all"
+    const val SORT = "book-detail-highlights-sort"
 
     fun row(id: Long) = "$ROW_PREFIX$id"
+    fun colorChip(color: HighlightColor) = "book-detail-highlights-color-${color.token}"
+    fun sortItem(sort: HighlightSort) = "book-detail-highlights-sort-${sort.name.lowercase()}"
     fun jumpItem(column: Int) = "book-detail-highlights-jump-item-$column"
     fun rowHeader(key: RowKey) = "book-detail-highlights-header-" + when (key) {
         is RowKey.Chapter -> key.index.toString()

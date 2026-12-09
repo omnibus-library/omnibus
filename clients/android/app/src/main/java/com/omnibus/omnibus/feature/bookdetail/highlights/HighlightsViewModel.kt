@@ -6,6 +6,7 @@ import com.omnibus.omnibus.data.bookprogress.BookChapterListResult
 import com.omnibus.omnibus.data.bookprogress.BookChaptersResult
 import com.omnibus.omnibus.data.bookprogress.BookProgressRepository
 import com.omnibus.omnibus.data.bookprogress.BookProgressResult
+import com.omnibus.omnibus.data.highlights.HighlightColor
 import com.omnibus.omnibus.data.highlights.HighlightsRepository
 import com.omnibus.omnibus.data.highlights.HighlightsState
 import com.omnibus.omnibus.di.TimeSource
@@ -32,6 +33,9 @@ data class HighlightsUIState(
     val nowMillis: Long = 0L,
 )
 
+/** Whether the tab groups the highlights by chapter or lists them all under the map. */
+enum class HighlightsView { Chapters, All }
+
 /** The list's content: loading, failed, or the loaded rows. */
 sealed interface HighlightsUIContent {
     /** Nothing loaded yet, or the highlights, the book's structure or the reader's position are still being read. */
@@ -43,16 +47,21 @@ sealed interface HighlightsUIContent {
     /**
      * The loaded list. It is empty when the book has no highlights.
      *
-     * @property rows Every highlight, in book order.
+     * @property rows The highlights that pass the [color] filter, in the [sort] order.
      * @property map The map and the By chapter list, or null for a single-document book and when the structure failed.
      * @property structureFailed The book's chapters couldn't be read, so [rows] stand alone and the list says so.
      * @property jump What the list should bring into view; [HighlightsViewModel.jumpHandled] clears it.
+     * @property total The book's highlights before any filter.
      */
     data class Loaded(
         val rows: List<HighlightRowModel>,
         val map: BookMapUi? = null,
         val structureFailed: Boolean = false,
         val jump: JumpTarget? = null,
+        val view: HighlightsView = HighlightsView.Chapters,
+        val sort: HighlightSort = HighlightSort.Book,
+        val color: HighlightColor? = null,
+        val total: Int = rows.size,
     ) : HighlightsUIContent
 }
 
@@ -127,10 +136,30 @@ class HighlightsViewModel @AssistedInject constructor(
     /** Expands the row that holds the folded chapters, or folds them again. */
     fun toggleFold() = choices.update { it.copy(foldOpen = !it.foldOpen) }
 
-    /** Opens the chapter in map column [column], expanding the fold that holds it, and asks the list to scroll to it. */
+    /** Lists the highlights by chapter or all together. */
+    fun setView(view: HighlightsView) = choices.update { it.copy(view = view, jump = null) }
+
+    /** Orders the All list. */
+    fun setSort(sort: HighlightSort) = choices.update { it.copy(sort = sort) }
+
+    /** Shows only the highlights of [color], or every colour for null. */
+    fun setColor(color: HighlightColor?) = choices.update { it.copy(color = color) }
+
+    /**
+     * By chapter: opens the chapter in map column [column], expanding the fold that holds it, and asks the list to scroll to
+     * it. All: sets the sort to book order and asks the list to scroll to the column's first highlight, doing nothing when
+     * it has none.
+     */
     fun jumpToChapter(column: Int) {
+        val loaded = uiState.value.content as? HighlightsUIContent.Loaded ?: return
+        val map = loaded.map ?: return
+        if (loaded.view == HighlightsView.All) {
+            val first = map.columns.getOrNull(column)?.firstId ?: return
+            choices.update { it.copy(sort = HighlightSort.Book, jump = JumpTarget.Card(first)) }
+            return
+        }
         val key = RowKey.Chapter(column)
-        val folded = (uiState.value.content as? HighlightsUIContent.Loaded)?.map?.folded.orEmpty().any { it.key == key }
+        val folded = map.folded.any { it.key == key }
         choices.update { it.copy(open = it.open + key, foldOpen = it.foldOpen || folded, jump = JumpTarget.Row(key)) }
     }
 

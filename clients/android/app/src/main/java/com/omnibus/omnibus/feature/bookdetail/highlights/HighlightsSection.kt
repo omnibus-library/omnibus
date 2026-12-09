@@ -34,15 +34,7 @@ internal object HighlightsSection : BookDetailSection {
         val state by viewModel.uiState.collectAsState()
         val androidContext = LocalContext.current
         var quotedPassage by rememberSaveable { mutableStateOf<String?>(null) }
-        val handlers = remember(viewModel) {
-            HighlightsHandlers(
-                onRetry = viewModel::retry,
-                onToggleChapter = viewModel::toggleChapter,
-                onToggleFold = viewModel::toggleFold,
-                onJump = viewModel::jumpToChapter,
-                onJumpHandled = viewModel::jumpHandled,
-            )
-        }
+        val handlers = remember(viewModel) { viewModel.handlers() }
         HighlightsContent(
             state,
             handlers,
@@ -60,3 +52,15 @@ internal object HighlightsSection : BookDetailSection {
         }
     }
 }
+
+/** What the tab's controls ask of [this]. */
+internal fun HighlightsViewModel.handlers() = HighlightsHandlers(
+    onRetry = ::retry,
+    onToggleChapter = ::toggleChapter,
+    onToggleFold = ::toggleFold,
+    onJump = ::jumpToChapter,
+    onJumpHandled = ::jumpHandled,
+    onView = ::setView,
+    onSort = ::setSort,
+    onColor = ::setColor,
+)

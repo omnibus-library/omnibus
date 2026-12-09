@@ -64,4 +64,15 @@
         <item quantity="one">%d more chapter, no highlights yet</item>
         <item quantity="other">%d more chapters, no highlights yet</item>
     </plurals>
+    <!-- Colour filter that shows highlights of every colour. -->
+    <string name="book_detail_highlights_filter_all">All</string>
+    <!-- The two ways to list highlights: grouped by chapter, or all together. -->
+    <string name="book_detail_highlights_view_chapters">By chapter</string>
+    <string name="book_detail_highlights_view_all">All</string>
+    <!-- The orders of the All list. -->
+    <string name="book_detail_highlights_sort_book">Book order</string>
+    <string name="book_detail_highlights_sort_newest">Newest first</string>
+    <string name="book_detail_highlights_sort_oldest">Oldest first</string>
+    <string name="book_detail_highlights_sort_color">Colour</string>
+    <string name="book_detail_highlights_sort_notes">With notes first</string>
 </resources>

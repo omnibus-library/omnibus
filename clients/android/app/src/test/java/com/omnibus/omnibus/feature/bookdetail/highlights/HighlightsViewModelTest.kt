@@ -8,6 +8,7 @@ import com.omnibus.omnibus.data.bookprogress.BookProgressResult
 import com.omnibus.omnibus.data.bookprogress.ReadingSessionsResult
 import com.omnibus.omnibus.data.bookprogress.TestBookProgressRepository
 import com.omnibus.omnibus.data.highlights.Highlight
+import com.omnibus.omnibus.data.highlights.HighlightColor
 import com.omnibus.omnibus.data.highlights.HighlightsRepository
 import com.omnibus.omnibus.data.highlights.HighlightsState
 import com.omnibus.omnibus.data.highlights.TestHighlightsRepository
@@ -680,6 +681,256 @@ class HighlightsViewModelTest : DescribeSpec({
                     jumpHandled()
 
                     loaded().jump shouldBe null
+                }
+            }
+        }
+    }
+
+    describe("choosing a colour") {
+        /** Rose in chapter 1, amber and rose in chapter 2, amber in chapter 3. */
+        fun coloured(uuid: String) = TestHighlightsRepository().apply {
+            seed(
+                uuid,
+                HighlightsState.Loaded(
+                    listOf(
+                        onSpine(1, 0).copy(color = HighlightColor.Rose),
+                        onSpine(2, 1).copy(color = HighlightColor.Amber),
+                        onSpine(3, 1).copy(color = HighlightColor.Rose),
+                        onSpine(4, 2).copy(color = HighlightColor.Amber),
+                    ),
+                ),
+            )
+        }
+
+        it("counts every highlight before one is chosen") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, coloured(uuid), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+
+                loaded().total shouldBe 4
+            }
+        }
+
+        it("narrows the rows to that colour") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, coloured(uuid), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+                setColor(HighlightColor.Rose)
+
+                rows().map { it.id } shouldBe listOf(1L, 3L)
+            }
+        }
+
+        it("narrows the map's columns to that colour") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, coloured(uuid), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+                setColor(HighlightColor.Rose)
+
+                map().columns.map { it.colors } shouldBe listOf(
+                    listOf(HighlightColor.Rose),
+                    listOf(HighlightColor.Rose),
+                    emptyList(),
+                )
+            }
+        }
+
+        it("narrows each chapter row's count and cards to that colour") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, coloured(uuid), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+                setColor(HighlightColor.Rose)
+
+                map().lead.map { it.count to it.rows.map { row -> row.id } } shouldBe listOf(
+                    1 to listOf(1L),
+                    1 to listOf(3L),
+                )
+            }
+        }
+
+        it("counts the chapters the colour leaves empty") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, coloured(uuid), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+                setColor(HighlightColor.Rose)
+
+                map().emptyChapters shouldBe 1
+            }
+        }
+
+        it("keeps the open rule's chapters, so the rows do not reorder") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, coloured(uuid), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+                setColor(HighlightColor.Rose)
+
+                map().open(0) shouldBe true
+                map().open(1) shouldBe true
+            }
+        }
+
+        context("when All is chosen again") {
+            it("lists every highlight") {
+                val uuid = randomString()
+
+                collecting(sut(uuid, coloured(uuid), ready(uuid, chaptersOf(3)))) {
+                    reload(1)
+                    setColor(HighlightColor.Rose)
+                    setColor(null)
+
+                    rows().size shouldBe 4
+                }
+            }
+        }
+
+        context("when the book is one document") {
+            it("narrows the plain list to that colour") {
+                val uuid = randomString()
+                val repository = coloured(uuid)
+                val progress = ready(uuid, chaptersOf(1)).apply {
+                    chapterListResults.addLast(BookChapterListResult.Success(hasText = true, spineCount = 1, chapters = emptyList()))
+                }
+
+                collecting(sut(uuid, repository, progress)) {
+                    reload(1)
+                    setColor(HighlightColor.Amber)
+
+                    rows().map { it.id } shouldBe listOf(2L, 4L)
+                }
+            }
+        }
+    }
+
+    describe("choosing the view and the sort") {
+        fun dated(uuid: String) = TestHighlightsRepository().apply {
+            seed(
+                uuid,
+                HighlightsState.Loaded(
+                    listOf(
+                        onSpine(1, 0).copy(createdAtMillis = 300),
+                        onSpine(2, 1).copy(createdAtMillis = 100),
+                        onSpine(3, 2).copy(createdAtMillis = 200),
+                        // Later in chapter 1 than highlight 1, though older.
+                        onSpine(4, 0).copy(location = "epubcfi(/6/2!/4/10,/1:0,/1:5)", createdAtMillis = 100),
+                    ),
+                ),
+            )
+        }
+
+        it("starts on By chapter, in book order") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, dated(uuid), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+
+                loaded().view shouldBe HighlightsView.Chapters
+                loaded().sort shouldBe HighlightSort.Book
+            }
+        }
+
+        it("lists the rows by the sort chosen") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, dated(uuid), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+                setView(HighlightsView.All)
+                setSort(HighlightSort.Newest)
+
+                loaded().view shouldBe HighlightsView.All
+                rows().map { it.id } shouldBe listOf(1L, 3L, 4L, 2L)
+            }
+        }
+
+        it("keeps the map in book order whatever the sort") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, dated(uuid), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+                setSort(HighlightSort.Oldest)
+
+                map().columns.map { it.firstId } shouldBe listOf(1L, 2L, 3L)
+            }
+        }
+    }
+
+    describe("jumping to a chapter in the All view") {
+        fun twoEach(uuid: String) = TestHighlightsRepository().apply {
+            seed(uuid, HighlightsState.Loaded(inSpine(0, 2) + inSpine(1, 2) + inSpine(2, 2)))
+        }
+
+        it("sets the sort to book order") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, twoEach(uuid), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+                setView(HighlightsView.All)
+                setSort(HighlightSort.Newest)
+                jumpToChapter(1)
+
+                loaded().sort shouldBe HighlightSort.Book
+            }
+        }
+
+        it("asks the list to bring the chapter's first highlight into view") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, twoEach(uuid), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+                setView(HighlightsView.All)
+                jumpToChapter(2)
+
+                loaded().jump shouldBe JumpTarget.Card(2_000L)
+            }
+        }
+
+        it("leaves the chapters' open state as it was") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, twoEach(uuid), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+                toggleChapter(RowKey.Chapter(2))
+                setView(HighlightsView.All)
+                jumpToChapter(2)
+
+                map().open(2) shouldBe false
+            }
+        }
+
+        context("when the view changes before the list has scrolled") {
+            it("forgets the jump") {
+                val uuid = randomString()
+
+                collecting(sut(uuid, twoEach(uuid), ready(uuid, chaptersOf(3)))) {
+                    reload(1)
+                    setView(HighlightsView.All)
+                    jumpToChapter(2)
+                    setView(HighlightsView.Chapters)
+
+                    loaded().jump shouldBe null
+                }
+            }
+        }
+
+        context("when the chapter has no visible highlights") {
+            it("does nothing") {
+                val uuid = randomString()
+                val repository = TestHighlightsRepository()
+                    .apply { seed(uuid, HighlightsState.Loaded(inSpine(0, 2))) }
+
+                collecting(sut(uuid, repository, ready(uuid, chaptersOf(3)))) {
+                    reload(1)
+                    setView(HighlightsView.All)
+                    setSort(HighlightSort.Newest)
+                    jumpToChapter(2)
+
+                    loaded().jump shouldBe null
+                    loaded().sort shouldBe HighlightSort.Newest
                 }
             }
         }
