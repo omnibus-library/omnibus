@@ -2,6 +2,7 @@ package com.omnibus.omnibus.feature.bookdetail.reviews.mine
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -207,5 +208,32 @@ class MyReviewCardTest {
 
         rule.onNodeWithTag(MyReviewTestTags.PROMPT).assertExists()
         rule.onAllNodesWithTag(MyReviewTestTags.READ_FULL).assertCountEquals(0)
+    }
+
+    @Test
+    fun aReviewRewrittenAfterADeleteOpensCompactAgain() {
+        val model = mutableStateOf<MyReviewModel>(MyReviewModel.Known(review(rating = 4f, text = lines(6))))
+        rule.setContent {
+            OmnibusTheme(darkTheme = true) {
+                Box(Modifier.fillMaxWidth()) {
+                    MyReviewCard(model.value, Color.Red, onRate = {}, onDelete = {}, onCompose = null, reducedMotion = true)
+                }
+            }
+        }
+        rule.onNodeWithTag(MyReviewTestTags.READ_FULL).performClick()
+        rule.onAllNodesWithTag(MyReviewTestTags.READ_FULL).assertCountEquals(0)
+
+        rule.runOnIdle { model.value = MyReviewModel.Known(null) }
+        rule.runOnIdle { model.value = MyReviewModel.Known(review(rating = 4f, text = lines(6))) }
+
+        rule.onNodeWithTag(MyReviewTestTags.READ_FULL).assertExists()
+    }
+
+    @Test
+    fun privateNotesThatAreOnlyAnImageShowNoReadYourReview() {
+        show(MyReviewModel.Known(review(notes = "![](x.png)")), onCompose = {})
+
+        rule.onAllNodesWithTag(MyReviewTestTags.READ_FULL).assertCountEquals(0)
+        rule.onAllNodesWithTag(MyReviewTestTags.NOTES_ONLY).assertCountEquals(0)
     }
 }

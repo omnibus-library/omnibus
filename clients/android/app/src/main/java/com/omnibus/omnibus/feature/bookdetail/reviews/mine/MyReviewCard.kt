@@ -119,7 +119,7 @@ internal fun MyReviewCard(
     }
     val inlineSpoiler = stringResource(R.string.book_detail_reviews_inline_spoiler)
     var confirming by rememberSaveable { mutableStateOf(false) }
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable(model.hasReview) { mutableStateOf(false) }
     val compact = model.compact
     val text = review?.let { reviewPlainText(it.text, finished = true, inlineSpoiler = inlineSpoiler) }
     val notes = review?.let { reviewPlainText(it.privateNotes, finished = true, inlineSpoiler = inlineSpoiler) }
@@ -187,12 +187,13 @@ internal fun MyReviewCard(
             )
         }
 
+        // The compact bodies need something to draw: a review of only images has no plain text, so it shows in full.
         when {
-            expanded || compact == MyReviewCompact.Unwritten ->
-                FullReviewBody(text, notes, prompt = onCompose?.takeIf { model.showsPrompt })
-            compact == MyReviewCompact.Preview ->
+            !expanded && compact == MyReviewCompact.Preview && text != null ->
                 PreviewReviewBody(text, hasNotes = notes != null, onReadFull = { expanded = true })
-            else -> NotesOnlyReviewBody(onReadFull = { expanded = true })
+            !expanded && compact == MyReviewCompact.NotesOnly && notes != null ->
+                NotesOnlyReviewBody(onReadFull = { expanded = true })
+            else -> FullReviewBody(text, notes, prompt = onCompose?.takeIf { model.showsPrompt })
         }
 
         if (confirming && model.hasReview) {
@@ -272,30 +273,27 @@ private fun FullReviewBody(text: String?, notes: String?, prompt: (() -> Unit)?)
  * notes. The cut is measured at the real width, so the button is there on the first frame.
  */
 @Composable
-private fun PreviewReviewBody(text: String?, hasNotes: Boolean, onReadFull: () -> Unit) {
+private fun PreviewReviewBody(text: String, hasNotes: Boolean, onReadFull: () -> Unit) {
     val style = uiTextStyle(16.sp, FontWeight.Normal, OmnibusTheme.palette.ink0).copy(lineHeight = 23.sp)
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cut = remember(text, constraints.maxWidth, style) {
-            text != null &&
-                measurer.measure(
-                    text,
-                    style,
-                    maxLines = PREVIEW_LINES,
-                    constraints = Constraints(maxWidth = constraints.maxWidth),
-                ).hasVisualOverflow
+            measurer.measure(
+                text,
+                style,
+                maxLines = PREVIEW_LINES,
+                constraints = Constraints(maxWidth = constraints.maxWidth),
+            ).hasVisualOverflow
         }
         Column {
-            text?.let { body ->
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = body,
-                    style = style,
-                    maxLines = PREVIEW_LINES,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag(MyReviewTestTags.TEXT),
-                )
-            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = text,
+                style = style,
+                maxLines = PREVIEW_LINES,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag(MyReviewTestTags.TEXT),
+            )
             if (cut || hasNotes) ReadFullButton(onReadFull)
         }
     }
