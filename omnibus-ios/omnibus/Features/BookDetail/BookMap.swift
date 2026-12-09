@@ -54,6 +54,20 @@ struct ReaderMark: Equatable {
     var percent: Int
 }
 
+/// The size, spacing and wrapping of a column's dots.
+struct DotLayout: Equatable {
+    var size: Double
+    var gap: Double
+    /// How many dots stand side by side, at least one.
+    var perRow: Int
+
+    /// How tall `count` dots stand, wrapped to `perRow` a row.
+    func height(for count: Int) -> Double {
+        let rows = (max(count, 0) + perRow - 1) / perRow
+        return Double(rows) * size + Double(max(rows - 1, 0)) * gap
+    }
+}
+
 /// What the tab can say about the book's structure yet.
 enum HighlightsStructure: Equatable {
     case waiting
@@ -281,25 +295,25 @@ enum BookMapRules {
             .filter { $0.count > 0 }
     }
 
-    static let dotSize = 6.0
-    static let dotGap = 3.0
-    /// Room kept clear round a column's dots, on its floor and at its sides.
-    static let dotInset = 4.0
+    /// The biggest a dot is drawn, and the smallest it shrinks to in a column too narrow for full-size ones.
+    static let dotMaxSize = 6.0
+    static let dotMinSize = 2.0
+    /// Room kept clear round a column's dots, in the width and the height.
+    static let dotInset = 2.0
 
-    /// How many dots stand side by side in a column `width` wide: at least one, which a sliver of a
-    /// column still draws.
-    static func dotsPerRow(width: Double) -> Int {
-        max(1, Int((width - dotInset + dotGap) / (dotSize + dotGap)))
-    }
-
-    /// How many dots a column `width` wide and `height` high holds.
-    static func dotCapacity(width: Double, height: Double) -> Int {
-        dotsPerRow(width: width) * max(1, Int((height - dotInset + dotGap) / (dotSize + dotGap)))
-    }
-
-    /// Whether every column's dots fit its room: a column too narrow for its dots is drawn as bars.
-    static func dotsFit(counts: [Int], capacities: [Int]) -> Bool {
-        zip(counts, capacities).allSatisfy { $0 <= $1 }
+    /// How the dots of a column `width` wide and `height` high are sized and wrapped: the largest dots
+    /// that fit `count` of them on the plate, so up to `dotLimit` always do. Whether the map draws dots
+    /// at all is the count rule alone, the same at every width.
+    static func dotLayout(count: Int, width: Double, height: Double) -> DotLayout {
+        var size = dotMaxSize
+        while true {
+            let gap = size / 2
+            let layout = DotLayout(
+                size: size, gap: gap, perRow: max(1, Int((width - dotInset + gap) / (size + gap)))
+            )
+            if size <= dotMinSize || layout.height(for: count) <= height - dotInset { return layout }
+            size -= 0.5
+        }
     }
 
     /// The columns that carry their 1-based number under them; the first and last always do.

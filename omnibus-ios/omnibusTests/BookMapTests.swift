@@ -589,30 +589,52 @@ struct ReadingCFITests {
     }
 }
 
-@Suite("Dots that fit")
-struct DotCapacityTests {
-    @Test("holds more dots in a wide column than a narrow one, at least one across", arguments: [
-        (100.0, 77), (30.0, 21), (5.0, 7), (0.0, 7),
+@Suite("Dot sizing")
+struct DotLayoutTests {
+    private let plate = 64.0
+
+    @Test("fits the most dots the map draws into a 6pt column on the plate")
+    func fitsTheMostDotsTheMapDrawsIntoASixPointColumn() {
+        let layout = BookMapRules.dotLayout(count: BookMapRules.dotLimit, width: 6, height: plate)
+
+        #expect(layout.height(for: BookMapRules.dotLimit) <= plate)
+    }
+
+    @Test("fits the most dots the map draws on the plate at every column width", arguments: [
+        1.5, 3.0, 5.0, 6.0, 12.0, 30.0, 100.0,
     ])
-    func holdsMoreDotsInAWideColumnThanANarrowOne(_ width: Double, _ capacity: Int) {
-        #expect(BookMapRules.dotCapacity(width: width, height: 64) == capacity)
+    func fitsTheMostDotsTheMapDrawsOnThePlateAtEveryColumnWidth(_ width: Double) {
+        let layout = BookMapRules.dotLayout(count: BookMapRules.dotLimit, width: width, height: plate)
+
+        #expect(layout.height(for: BookMapRules.dotLimit) <= plate)
     }
 
-    @Test("draws dots while every column's dots fit, up to the capacity")
-    func drawsDotsWhileEveryColumnsDotsFitUpToTheCapacity() {
-        #expect(BookMapRules.dotsFit(counts: [3, 12], capacities: [20, 12]))
+    @Test("keeps a full-size dot where there is room for it")
+    func keepsAFullSizeDotWhereThereIsRoomForIt() {
+        let layout = BookMapRules.dotLayout(count: 12, width: 100, height: plate)
+
+        #expect(layout.size == 6)
+        #expect(layout.perRow == 11)
     }
 
-    @Test("draws bars when one column's dots are one over what it holds")
-    func drawsBarsWhenOneColumnsDotsAreOneOverWhatItHolds() {
-        #expect(!BookMapRules.dotsFit(counts: [3, 13], capacities: [20, 12]))
+    @Test("shrinks the dots in a narrow column, but never below the smallest")
+    func shrinksTheDotsInANarrowColumnButNeverBelowTheSmallest() {
+        let narrow = BookMapRules.dotLayout(count: 12, width: 6, height: plate)
+        let sliver = BookMapRules.dotLayout(count: 12, width: 1.5, height: plate)
+
+        #expect(narrow.size < 6)
+        #expect(narrow.size >= 2)
+        #expect(sliver.size >= 2)
     }
 
-    @Test("draws bars for the twelve dots a column at the narrowest width can't hold")
-    func drawsBarsForTwelveDotsANarrowColumnCantHold() {
-        let capacity = BookMapRules.dotCapacity(width: 5, height: 64)
+    @Test("stands at least one dot in a row, however narrow the column")
+    func standsAtLeastOneDotInARowHoweverNarrowTheColumn() {
+        #expect(BookMapRules.dotLayout(count: 3, width: 0, height: plate).perRow == 1)
+    }
 
-        #expect(!BookMapRules.dotsFit(counts: [BookMapRules.dotLimit], capacities: [capacity]))
+    @Test("draws a lone dot at full size")
+    func drawsALoneDotAtFullSize() {
+        #expect(BookMapRules.dotLayout(count: 1, width: 6, height: plate).size == 6)
     }
 }
 

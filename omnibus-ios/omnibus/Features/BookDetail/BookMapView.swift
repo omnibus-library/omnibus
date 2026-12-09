@@ -71,18 +71,11 @@ struct BookMapView: View {
         let frames = ColumnFrames(weights: map.columns.map { $0.weight }, width: width)
         let busiest = max(1, map.columns.map { $0.highlights.count }.max() ?? 1)
         let numbered = BookMapRules.numberedColumns(weights: map.columns.map { $0.weight })
-        // A column too narrow for its dots is drawn as a bar, whatever the counts say.
-        let dotted = map.marks == .dots && BookMapRules.dotsFit(
-            counts: map.columns.map { $0.highlights.count },
-            capacities: frames.widths.map {
-                BookMapRules.dotCapacity(width: Double($0), height: Double(Self.plateHeight))
-            }
-        )
         let counts = CountLabels(map: map, frames: frames, width: width)
         let below = Self.labelRoom + Self.plateHeight + 4
         return ZStack(alignment: .topLeading) {
             ForEach(map.columns) { column in
-                control(column, width: frames.widths[column.index], busiest: busiest, dotted: dotted)
+                control(column, width: frames.widths[column.index], busiest: busiest)
                     .offset(x: frames.starts[column.index], y: Self.labelRoom)
                 if numbered.contains(column.index) && !searching {
                     Text("\(column.index + 1)")
@@ -110,32 +103,31 @@ struct BookMapView: View {
 
     /// A column, which jumps to its chapter when it holds highlights and the columns are buttons.
     @ViewBuilder
-    private func control(_ column: MapColumn, width: CGFloat, busiest: Int, dotted: Bool) -> some View {
+    private func control(_ column: MapColumn, width: CGFloat, busiest: Int) -> some View {
         if columnsAreButtons, !column.highlights.isEmpty {
             Button {
                 Haptics.select()
                 onJump(column.index)
             } label: {
-                plate(column, width: width, busiest: busiest, dotted: dotted)
+                plate(column, width: width, busiest: busiest)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(
                 BookMapRules.chapterLabel(column.title, highlights: column.highlights.count)
             )
         } else {
-            plate(column, width: width, busiest: busiest, dotted: dotted)
+            plate(column, width: width, busiest: busiest)
         }
     }
 
-    private func plate(_ column: MapColumn, width: CGFloat, busiest: Int, dotted: Bool) -> some View {
+    private func plate(_ column: MapColumn, width: CGFloat, busiest: Int) -> some View {
         let ahead = mark.map { column.index > $0.column } ?? false
         let dimmed = ahead || (searching && column.highlights.isEmpty)
         return ZStack(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 3, style: .continuous).fill(palette.bg2Color)
-            if dotted {
-                dots(column, width: width)
-            } else {
-                bar(column, busiest: busiest)
+            switch map.marks {
+            case .dots: dots(column, width: width)
+            case .bars: bar(column, busiest: busiest)
             }
         }
         .frame(width: width, height: Self.plateHeight)
@@ -143,14 +135,16 @@ struct BookMapView: View {
         .opacity(dimmed ? 0.45 : 1)
     }
 
-    /// One dot per highlight, wrapped to the column's width and sitting on its floor.
+    /// One dot per highlight, sized and wrapped to fit the column and sitting on its floor.
     private func dots(_ column: MapColumn, width: CGFloat) -> some View {
-        let size = CGFloat(BookMapRules.dotSize)
-        let gap = CGFloat(BookMapRules.dotGap)
-        let perRow = BookMapRules.dotsPerRow(width: Double(width))
         let colors = column.highlights.map { $0.color }
-        let rows = stride(from: 0, to: colors.count, by: perRow).map {
-            Array(colors[$0..<min($0 + perRow, colors.count)])
+        let layout = BookMapRules.dotLayout(
+            count: colors.count, width: Double(width), height: Double(Self.plateHeight)
+        )
+        let size = CGFloat(layout.size)
+        let gap = CGFloat(layout.gap)
+        let rows = stride(from: 0, to: colors.count, by: layout.perRow).map {
+            Array(colors[$0..<min($0 + layout.perRow, colors.count)])
         }
         return VStack(spacing: gap) {
             ForEach(Array(rows.reversed().enumerated()), id: \.offset) { _, row in
@@ -161,7 +155,7 @@ struct BookMapView: View {
                 }
             }
         }
-        .padding(.bottom, CGFloat(BookMapRules.dotInset))
+        .padding(.bottom, CGFloat(BookMapRules.dotInset / 2))
     }
 
     /// One bar `share` of the plate high, split by colour.
