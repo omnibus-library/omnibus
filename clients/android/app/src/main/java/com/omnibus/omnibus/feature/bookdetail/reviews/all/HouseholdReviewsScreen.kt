@@ -16,13 +16,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.feature.bookdetail.reviews.HouseholdReviews
 import com.omnibus.omnibus.feature.bookdetail.reviews.HouseholdReviewsUIState
 import com.omnibus.omnibus.feature.bookdetail.reviews.HouseholdReviewsViewModel
 import com.omnibus.omnibus.feature.bookdetail.reviews.ReviewsTabModel
 import com.omnibus.omnibus.feature.bookdetail.reviews.StageRatingModel
+import com.omnibus.omnibus.feature.bookdetail.reviews.householdReviewsViewModel
 import com.omnibus.omnibus.ui.components.LoadingStateView
 import com.omnibus.omnibus.ui.components.OmnibusBackButton
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
@@ -30,11 +30,12 @@ import com.omnibus.omnibus.ui.theme.Spacing
 
 /** The full list of the household's reviews of the book with [uuid], opened from the Reviews tab's See all. */
 @Composable
-fun HouseholdReviewsScreen(uuid: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val viewModel = hiltViewModel<HouseholdReviewsViewModel, HouseholdReviewsViewModel.Factory>(
-        key = "household-reviews-$uuid",
-        creationCallback = { it.create(uuid) },
-    )
+internal fun HouseholdReviewsScreen(
+    uuid: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: HouseholdReviewsViewModel = householdReviewsViewModel(uuid),
+) {
     // The list may be the first screen restored after a process death, so it asks for the reviews itself.
     LaunchedEffect(viewModel) { viewModel.reload(0) }
     val state by viewModel.uiState.collectAsState()

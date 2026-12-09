@@ -77,7 +77,7 @@ internal object HouseholdReviewsSection : BookDetailSection {
     @Composable
     override fun Content(context: BookDetailSectionContext, modifier: Modifier) {
         if (!showsReviews(context.book)) return
-        val viewModel = householdReviewsViewModel(context.book)
+        val viewModel = householdReviewsViewModel(context.book.uuid)
         LaunchedEffect(context.reloadKey) { viewModel.reload(context.reloadKey) }
         val state by viewModel.uiState.collectAsState()
         HouseholdReviews(
