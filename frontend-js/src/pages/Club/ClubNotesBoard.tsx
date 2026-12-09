@@ -112,6 +112,8 @@ export function NotesBoard({
     };
   });
   const jump = (key: number) => {
+    // A column with nothing shown has nowhere to go, so the reader's sort and folds stay.
+    if (!groups.some((g) => g.key === key)) return;
     if (view === "all") {
       onSort("book");
       scrollTo(`[data-column="${key}"]`);

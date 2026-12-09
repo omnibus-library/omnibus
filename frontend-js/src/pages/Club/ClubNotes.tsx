@@ -148,7 +148,9 @@ function PlainList({
           <div className="club-notes-nomatch">
             <p className="club-notes-empty">No notes match.</p>
             <Button size="sm" onClick={onClearFilters}>
-              Clear search
+              {filters.query.trim() !== ""
+                ? "Clear search"
+                : "Show every colour"}
             </Button>
           </div>
         ) : (
@@ -176,7 +178,6 @@ export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
   const notes = useClubNotes(club, me);
   const structure = useBookStructure(book);
   const phone = useMediaQuery(PHONE_QUERY);
-  const { actions, dialogs } = useNoteDialogs(book);
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [scope, setScope] = useState<SearchScope>("both");
@@ -187,6 +188,7 @@ export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
   const notTracked = mine?.state === "not_tracked";
   const percent = notTracked ? null : (mine?.percent ?? null);
   const all = notes.status === "success" ? notes.notes : [];
+  const { actions, dialogs } = useNoteDialogs(book, all);
   const searching = query.trim() !== "";
   const filters = { color, query, scope };
   const matches = searching ? filterNotes(all, filters).length : 0;

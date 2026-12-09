@@ -332,12 +332,18 @@ export type NoteActions = {
   sheet: (note: ClubNote) => void;
 };
 
-/** The quote card, the delete confirmation and the touch sheet for a list of note cards, and the actions that open them. */
-export function useNoteDialogs(book: BookDetail | null) {
+/** The quote card, the delete confirmation and the touch sheet for `notes`' cards, and the actions that open them. */
+export function useNoteDialogs(
+  book: BookDetail | null,
+  notes: readonly ClubNote[],
+) {
   const client = useQueryClient();
   const [quoting, setQuoting] = useState<ClubNote | null>(null);
   const [deleting, setDeleting] = useState<ClubNote | null>(null);
-  const [sheet, setSheet] = useState<ClubNote | null>(null);
+  const [sheetId, setSheetId] = useState<number | null>(null);
+  // The sheet shows the note as it is now, and goes once the note leaves the list.
+  const sheet = notes.find((n) => n.id === sheetId) ?? null;
+  if (sheetId !== null && sheet === null) setSheetId(null);
   const remove = useMutation({
     mutationFn: (note: ClubNote) => deleteHighlight(note.id),
     // The card leaves only once the server has confirmed it.
@@ -356,7 +362,7 @@ export function useNoteDialogs(book: BookDetail | null) {
       remove.reset();
       setDeleting(note);
     },
-    sheet: setSheet,
+    sheet: (note) => setSheetId(note.id),
   };
   const dialogs = book && (
     <>
@@ -365,7 +371,7 @@ export function useNoteDialogs(book: BookDetail | null) {
           note={sheet}
           book={book}
           actions={actions}
-          onClose={() => setSheet(null)}
+          onClose={() => setSheetId(null)}
         />
       )}
       {quoting?.text && (
