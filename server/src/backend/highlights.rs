@@ -40,7 +40,7 @@ pub(super) async fn post_highlight(
     if let Err(msg) = stamped.body.validate().and(stamped.validate_stamp()) {
         return (axum::http::StatusCode::BAD_REQUEST, msg).into_response();
     }
-    match db::annotations::create_highlight_at(
+    match db::annotations::create_or_replay_highlight_at(
         &state.pool,
         user.id,
         &stamped.body,
@@ -48,8 +48,9 @@ pub(super) async fn post_highlight(
     )
     .await
     {
-        Ok(mut h) => {
-            if let Some(target) = stamped.body.audience {
+        Ok((mut h, inserted)) => {
+            // A replay's audience is stale: the user may have changed it since.
+            if let Some(target) = stamped.body.audience.filter(|_| inserted) {
                 match db::shared_notes::apply_create_audience(&state.pool, user.id, h.id, target)
                     .await
                 {
