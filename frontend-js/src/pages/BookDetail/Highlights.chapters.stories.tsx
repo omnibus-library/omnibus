@@ -18,6 +18,7 @@ import {
   highlightBookHandlers,
   PIRANESI_15,
   RED_RISING_512,
+  SIX_CHAPTERS_72,
   withBook,
 } from "../../testing/highlightBooks";
 import { reduceMotion } from "../../testing/motion";
@@ -673,28 +674,34 @@ export const CardsNameTheChapterTheRowsDo: Story = {
 
 export const AJumpFarDownTheAllListLandsOnItsChapter: Story = {
   ...atWidth(1440),
-  ...withBook(RED_RISING_512),
+  ...withBook(SIX_CHAPTERS_72),
   play: async ({ canvas, userEvent }) => {
     const map = within(await canvas.findByTestId("book-map"));
     await userEvent.click(
       viewSwitch(canvas).getByRole("button", { name: "All" }),
     );
-    // Chapter 17's first passage, from the fixture's own spine numbering.
+    // Chapter 4's first passage, from the fixture's own spine numbering.
     const firstId = String(
       nth(
-        RED_RISING_512.highlights.filter((h) => h.spine_index === 17),
+        SIX_CHAPTERS_72.highlights.filter((h) => h.spine_index === 4),
         0,
       ).id,
     );
-
-    await userEvent.click(map.getByRole("button", { name: redRisingRow(17) }));
-
     const first = nth(
       canvas
         .getAllByTestId("highlight-card")
         .filter((card) => card.dataset.highlightId === firstId),
       0,
     );
+    // Further than two windows down, so the jump takes the instant path.
+    await expect(first.getBoundingClientRect().top).toBeGreaterThan(
+      2 * window.innerHeight,
+    );
+
+    await userEvent.click(
+      map.getByRole("button", { name: "Chapter 4, 12 highlights" }),
+    );
+
     const landed = () => {
       const { top } = first.getBoundingClientRect();
       expect(top).toBeGreaterThanOrEqual(0);

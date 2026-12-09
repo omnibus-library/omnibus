@@ -108,11 +108,22 @@ const RED_RISING_COUNTS = [
   12, 18, 9, 28, 14, 11, 16, 8, 25, 13, 10, 19, 22, 12, 31, 20, 41, 17, 15, 21,
   24, 18, 19, 13, 16, 14, 37, 9,
 ];
-const RED_RISING_CHAPTERS = 45;
 
-function redRising(): HighlightBook {
+/** A book of `counts.length` chapters, chapter `n` in spine document `n`, with `counts[n - 1]` highlights each. */
+function aBookOfChapters({
+  title,
+  counts,
+  chaptersInTheBook = counts.length,
+  reading,
+}: {
+  title: string;
+  counts: readonly number[];
+  /** More chapters than `counts` names leaves the rest without highlights. */
+  chaptersInTheBook?: number;
+  reading: { chapter: number; percent: number };
+}): HighlightBook {
   let id = 0;
-  const highlights = RED_RISING_COUNTS.flatMap((count, i) =>
+  const highlights = counts.flatMap((count, i) =>
     Array.from({ length: count }, (_, k) => {
       id += 1;
       return aWireHighlightIn(i + 1, 2 + 2 * k, {
@@ -124,35 +135,47 @@ function redRising(): HighlightBook {
     }),
   );
   const titles = Array.from(
-    { length: RED_RISING_CHAPTERS },
+    { length: chaptersInTheBook },
     (_, i) => `Chapter ${i + 1}`,
   );
   return {
-    book: epubBook("Red Rising"),
+    book: epubBook(title),
     alignment: aWireAlignment({
       ebook: {
-        total_chars: 450_000,
-        chapters: titles.map((title, i) => ({
-          title,
-          percent: (i / RED_RISING_CHAPTERS) * 100,
+        total_chars: chaptersInTheBook * 10_000,
+        chapters: titles.map((chapter, i) => ({
+          title: chapter,
+          percent: (i / chaptersInTheBook) * 100,
           spine_index: i + 1,
         })),
       },
     }),
     chapters: aWireChapterList({
-      spine_count: RED_RISING_CHAPTERS + 1,
-      chapters: titles.map((title, i) => ({
-        title,
+      spine_count: chaptersInTheBook + 1,
+      chapters: titles.map((chapter, i) => ({
+        title: chapter,
         ordinal: i,
         spine_index: i + 1,
       })),
     }),
     highlights,
-    progress: aWireReadingIn(28, 62),
+    progress: aWireReadingIn(reading.chapter, reading.percent),
   };
 }
 
-export const RED_RISING_512 = redRising();
+export const RED_RISING_512 = aBookOfChapters({
+  title: "Red Rising",
+  counts: RED_RISING_COUNTS,
+  chaptersInTheBook: 45,
+  reading: { chapter: 28, percent: 62 },
+});
+
+/** Six chapters of twelve highlights: enough that the fourth chapter's first card is well over two windows down the All list. */
+export const SIX_CHAPTERS_72 = aBookOfChapters({
+  title: "Six Chapters",
+  counts: Array(6).fill(12),
+  reading: { chapter: 1, percent: 5 },
+});
 
 const PIRANESI_PARTS = [
   ["Part One", 0, 0],
