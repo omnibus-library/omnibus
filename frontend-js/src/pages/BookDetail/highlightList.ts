@@ -1,5 +1,6 @@
 import type { Highlight, HighlightColor } from "../../api";
 import { HIGHLIGHT_COLORS } from "../../components/ColorChips/ColorChips";
+import { count } from "../../format";
 import { cfiDocSteps, notAfter } from "./readout";
 
 export type Scope = "both" | "passages" | "notes";
@@ -12,6 +13,14 @@ export type HighlightFilter = {
   /** An empty query keeps every highlight and ignores `scope`. */
   query: string;
   hasNote: boolean;
+};
+
+/** The filter that keeps every highlight. */
+export const NO_FILTER: HighlightFilter = {
+  color: null,
+  scope: "both",
+  query: "",
+  hasNote: false,
 };
 
 const BLOCKS = "br, p, li, blockquote, pre, h1, h2, h3, h4, h5, h6";
@@ -68,6 +77,14 @@ export function filterHighlights(
       (!filter.hasNote || h.note !== null) &&
       (query === "" || matches(h, query, filter.scope)),
   );
+}
+
+/** The one line over a search's results: "14 matches in 7 chapters", or just the matches when no chapters are counted. */
+export function matchSummary(matches: number, chapters: number | null): string {
+  const found = `${matches} ${matches === 1 ? "match" : "matches"}`;
+  return chapters === null
+    ? found
+    : `${found} in ${count(chapters, "chapter")}`;
 }
 
 /** Spine document first (unplaced last); within one, where the range starts. */

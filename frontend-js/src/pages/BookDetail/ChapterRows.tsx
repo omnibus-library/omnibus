@@ -20,6 +20,7 @@ export function ChapterRows({
   onToggle,
   foldOpen,
   onFold,
+  filtered,
   card,
 }: {
   map: BookMap;
@@ -31,6 +32,8 @@ export function ChapterRows({
   onToggle: (key: RowKey) => void;
   foldOpen: boolean;
   onFold: () => void;
+  /** A colour or a search narrows the list, so a chapter without highlights may only be one the filter hides. */
+  filtered: boolean;
   card: (h: Highlight) => ReactNode;
 }) {
   const id = useId();
@@ -74,7 +77,7 @@ export function ChapterRows({
         </button>
       )}
       {foldOpen && rows.folded.map((c) => row(c.index, c.title, c.highlights))}
-      {empty > 0 && (
+      {empty > 0 && !filtered && (
         <p className="cr-more" data-testid="chapters-without-highlights">
           {empty} more chapter{plural(empty)}, no highlights yet
         </p>

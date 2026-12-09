@@ -4,6 +4,7 @@ import {
   filterHighlights,
   type HighlightFilter,
   type HighlightSort,
+  matchSummary,
   sortHighlights,
 } from "./highlightList";
 
@@ -303,5 +304,16 @@ describe("sortHighlights", () => {
 
     expect(ids(sortHighlights(list, "book"))).toEqual([2, 1]);
     expect(ids([...list])).toEqual([1, 2]);
+  });
+});
+
+describe("matchSummary", () => {
+  it.each([
+    [1, 1, "1 match in 1 chapter"],
+    [14, 7, "14 matches in 7 chapters"],
+    [3, null, "3 matches"],
+    [1, null, "1 match"],
+  ])("reads %i matches in %s chapters as %s", (matches, chapters, line) => {
+    expect(matchSummary(matches, chapters)).toBe(line);
   });
 });

@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import {
   type BookDetail,
@@ -7,6 +14,7 @@ import {
   type Highlight,
   type Progress,
 } from "../../api";
+import { classes } from "../../classes";
 import { Button, ButtonLink } from "../../components/Button/Button";
 import {
   ConfirmDialog,
@@ -40,8 +48,16 @@ import {
 } from "./bookMap";
 import { ChapterRows, type RowKey } from "./ChapterRows";
 import { EmptyNote } from "./EmptyNote";
+import { HighlightsToolbar } from "./HighlightsToolbar";
 import { highlightLocator, readerDeepLink } from "./highlightAnchors";
-import { type HighlightSort, sortHighlights } from "./highlightList";
+import {
+  filterHighlights,
+  type HighlightFilter,
+  type HighlightSort,
+  matchSummary,
+  NO_FILTER,
+  sortHighlights,
+} from "./highlightList";
 import { MenuButton } from "./MenuButton";
 import {
   alignmentQuery,
@@ -52,6 +68,7 @@ import {
 } from "./queries";
 import { RenderedMarkdown } from "./RenderedMarkdown";
 import type { Chapter } from "./readout";
+import { useSearchMarks } from "./searchMarks";
 import "./Highlights.css";
 
 function CopyAction({ text }: { text: string | null }) {
@@ -427,6 +444,84 @@ function CardList({
   );
 }
 
+/** What a search's results say of themselves, in a live region that is there before the first result. */
+function Summary({
+  line,
+  screenReaderOnly,
+}: {
+  line: string;
+  screenReaderOnly: boolean;
+}) {
+  return (
+    <p
+      role="status"
+      className={classes("hl-summary", screenReaderOnly && "sr-only")}
+      data-testid="highlights-summary"
+    >
+      {line}
+    </p>
+  );
+}
+
+/** Said when a colour or a search leaves nothing, with the way back. */
+function NoMatch({ onClear }: { onClear: () => void }) {
+  return (
+    <EmptyNote
+      heading="h3"
+      title="No highlights match"
+      testId="highlights-no-match"
+      action={
+        <Button size="sm" onClick={onClear}>
+          Clear filters
+        </Button>
+      }
+    >
+      Try another word or colour.
+    </EmptyNote>
+  );
+}
+
+/** The passages as a flat list in book order, for a book with no chapters to place them in, narrowed by the filter. */
+function PlainList({
+  list,
+  filter,
+  onFilter,
+  toolbar,
+  note,
+  card,
+  body,
+}: {
+  list: readonly Highlight[];
+  filter: HighlightFilter;
+  onFilter: (filter: HighlightFilter) => void;
+  toolbar: ReactNode;
+  note?: ReactNode;
+  card: (h: Highlight) => ReactNode;
+  body: RefObject<HTMLDivElement | null>;
+}) {
+  const found = useMemo(() => filterHighlights(list, filter), [list, filter]);
+  const searching = filter.query.trim() !== "";
+  return (
+    <>
+      <Head count={list.length}>
+        <div className="hl-toolbar">{toolbar}</div>
+      </Head>
+      {note}
+      <Summary
+        line={searching ? matchSummary(found.length, null) : ""}
+        screenReaderOnly={found.length === 0}
+      />
+      <div ref={body} className="hl-body">
+        {found.length === 0 ? (
+          <NoMatch onClear={() => onFilter(NO_FILTER)} />
+        ) : (
+          <CardList list={sortHighlights(found, "book")} card={card} />
+        )}
+      </div>
+    </>
+  );
+}
+
 /** The saved passages once there are some: the map and the list when the book's structure is known, else the list alone. */
 function Listing({
   list,
@@ -437,6 +532,13 @@ function Listing({
   structure: Structure;
   card: (h: Highlight) => ReactNode;
 }) {
+  const [filter, setFilter] = useState<HighlightFilter>(NO_FILTER);
+  const phone = useMediaQuery(PHONE_QUERY);
+  const body = useRef<HTMLDivElement>(null);
+  useSearchMarks(body, filter.query, filter.scope);
+  const toolbar = (
+    <HighlightsToolbar filter={filter} onFilter={setFilter} phone={phone} />
+  );
   switch (structure.kind) {
     case "waiting":
       return (
@@ -451,20 +553,30 @@ function Listing({
       );
     case "failed":
       return (
-        <>
-          <Head count={list.length} />
-          <p className="hl-note" data-testid="highlights-structure-error">
-            The chapters couldn’t load.
-          </p>
-          <CardList list={sortHighlights(list, "book")} card={card} />
-        </>
+        <PlainList
+          list={list}
+          filter={filter}
+          onFilter={setFilter}
+          toolbar={toolbar}
+          note={
+            <p className="hl-note" data-testid="highlights-structure-error">
+              The chapters couldn’t load.
+            </p>
+          }
+          card={card}
+          body={body}
+        />
       );
     case "none":
       return (
-        <>
-          <Head count={list.length} />
-          <CardList list={sortHighlights(list, "book")} card={card} />
-        </>
+        <PlainList
+          list={list}
+          filter={filter}
+          onFilter={setFilter}
+          toolbar={toolbar}
+          card={card}
+          body={body}
+        />
       );
     case "ready":
       return (
@@ -473,6 +585,10 @@ function Listing({
           structure={structure.structure}
           progress={structure.progress}
           card={card}
+          filter={filter}
+          onFilter={setFilter}
+          toolbar={toolbar}
+          body={body}
         />
       );
     default: {
@@ -576,50 +692,134 @@ function SortMenu({
   );
 }
 
+/** `keys` with `key` taken out if it is in, else put in. */
+function toggled<T>(keys: ReadonlySet<T>, key: T) {
+  const next = new Set(keys);
+  if (!next.delete(key)) next.add(key);
+  return next;
+}
+
+const NO_CHAPTERS: ReadonlySet<number> = new Set();
+
 /** The map above the chapter rows, which the reader opens and closes and the map jumps between. */
 function Browse({
   list,
   structure,
   progress,
   card,
+  filter,
+  onFilter,
+  toolbar,
+  body,
 }: {
   list: readonly Highlight[];
   structure: BookStructure;
   progress: Progress | null;
   card: (h: Highlight) => ReactNode;
+  filter: HighlightFilter;
+  onFilter: (filter: HighlightFilter) => void;
+  toolbar: ReactNode;
+  body: RefObject<HTMLDivElement | null>;
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
   const coarse = useMediaQuery(COARSE_POINTER_QUERY);
   // The map's columns are too small a target for a finger, at any width.
   const touch = phone || coarse;
-  const map = useMemo(() => buildBookMap(list, structure), [list, structure]);
+  const searching = filter.query.trim() !== "";
+  const filtering = searching || filter.color !== null;
+  const { color } = filter;
+  // What the open rule reads, so a filter never changes which chapters start open.
+  const fullMap = useMemo(
+    () => buildBookMap(list, structure),
+    [list, structure],
+  );
+  // What the map draws: every highlight of the chosen colour, matched or not.
+  const colourMap = useMemo(
+    () =>
+      color === null
+        ? fullMap
+        : buildBookMap(
+            list.filter((h) => h.color === color),
+            structure,
+          ),
+    [fullMap, list, structure, color],
+  );
+  // What the rows, the All list, the jump menu and the counts show.
+  const found = useMemo(
+    () => (filtering ? filterHighlights(list, filter) : list),
+    [filtering, list, filter],
+  );
+  const foundMap = useMemo(
+    () => (filtering ? buildBookMap(found, structure) : fullMap),
+    [filtering, found, structure, fullMap],
+  );
+  const matches = useMemo(
+    () =>
+      searching
+        ? new Map(
+            foundMap.columns
+              .filter((c) => c.highlights.length > 0)
+              .map((c) => [c.index, c.highlights.length]),
+          )
+        : null,
+    [searching, foundMap],
+  );
   const mark = useMemo(
     () => progress && readerMark(structure, progress),
     [progress, structure],
   );
-  // Taken once, so opening a chapter never reorders the rows under the reader's hand.
-  const [ruleOpen] = useState(() =>
-    initialOpenChapters(map, mark?.column ?? null),
+  // Taken afresh only when a search ends, so opening a chapter never reorders the rows under the reader's hand.
+  const [ruleOpen, setRuleOpen] = useState(() =>
+    initialOpenChapters(fullMap, mark?.column ?? null),
   );
   const [open, setOpen] = useState(() => startOpen(ruleOpen, list.length));
   const [foldOpen, setFoldOpen] = useState(false);
+  // While searching every found row is open but those the reader closed since typing began.
+  const [closedInSearch, setClosedInSearch] = useState<ReadonlySet<RowKey>>(
+    new Set(),
+  );
+  const [wasSearching, setWasSearching] = useState(searching);
+  if (wasSearching !== searching) {
+    setWasSearching(searching);
+    if (!searching) {
+      const rule = initialOpenChapters(fullMap, mark?.column ?? null);
+      setRuleOpen(rule);
+      setOpen(startOpen(rule, list.length));
+      setFoldOpen(false);
+      setClosedInSearch(new Set());
+    }
+  }
   const [view, setView] = useState<View>("chapters");
   const [sort, setSort] = useState<HighlightSort>("book");
-  const rows = chapterRows(map, ruleOpen);
-  const body = useRef<HTMLDivElement>(null);
+  const rows = chapterRows(foundMap, searching ? NO_CHAPTERS : ruleOpen);
+  const openRows = searching
+    ? new Set<RowKey>(
+        [
+          ...rows.lead.map((c) => c.index),
+          ...(foundMap.pdfPages.length > 0 ? ["pdfPages" as const] : []),
+          ...(foundMap.unplaced.length > 0 ? ["unplaced" as const] : []),
+        ].filter((key) => !closedInSearch.has(key)),
+      )
+    : open;
   const toggle = (key: RowKey) =>
-    setOpen((was) => {
-      const next = new Set(was);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
+    searching
+      ? setClosedInSearch((was) => toggled(was, key))
+      : setOpen((was) => toggled(was, key));
   const jump = (column: number) => {
     const inAll = view === "all";
     // The first highlight in book order is the first card once the sort is book order.
-    const firstId = map.columns[column]?.highlights[0]?.id;
+    const firstId = foundMap.columns[column]?.highlights[0]?.id;
     flushSync(() => {
       if (inAll) {
         setSort("book");
+        return;
+      }
+      if (searching) {
+        setClosedInSearch((was) => {
+          const next = new Set(was);
+          next.delete(column);
+          return next;
+        });
         return;
       }
       setOpen((was) => new Set(was).add(column));
@@ -639,29 +839,44 @@ function Browse({
     <>
       <Head count={list.length}>
         <div className="hl-toolbar">
-          <ViewSwitch view={view} onView={setView} />
-          {view === "all" && <SortMenu sort={sort} onSort={setSort} />}
-          {touch && <JumpToChapter map={map} onJump={jump} />}
+          {toolbar}
+          <div className="hl-views">
+            <ViewSwitch view={view} onView={setView} />
+            {view === "all" && <SortMenu sort={sort} onSort={setSort} />}
+            {touch && <JumpToChapter map={foundMap} onJump={jump} />}
+          </div>
         </div>
       </Head>
-      <BookMapView map={map} mark={mark} onJump={touch ? undefined : jump} />
+      <BookMapView
+        map={colourMap}
+        mark={mark}
+        onJump={touch ? undefined : jump}
+        matches={matches}
+      />
+      <Summary
+        line={matches ? matchSummary(found.length, matches.size) : ""}
+        screenReaderOnly={found.length === 0}
+      />
       <div ref={body} className="hl-body">
-        {view === "all" ? (
+        {filtering && found.length === 0 ? (
+          <NoMatch onClear={() => onFilter(NO_FILTER)} />
+        ) : view === "all" ? (
           <ul
             className="bp-quote-list cr-cards cr-all"
             data-testid="highlights-list"
           >
-            {sortHighlights(list, sort).map(card)}
+            {sortHighlights(found, sort).map(card)}
           </ul>
         ) : (
           <ChapterRows
-            map={map}
+            map={foundMap}
             rows={rows}
             readingColumn={mark?.column ?? null}
-            open={open}
+            open={openRows}
             onToggle={toggle}
             foldOpen={foldOpen}
             onFold={() => setFoldOpen(!foldOpen)}
+            filtered={filtering}
             card={card}
           />
         )}
