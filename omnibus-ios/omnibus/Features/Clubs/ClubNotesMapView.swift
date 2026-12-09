@@ -357,7 +357,7 @@ struct NoteSearchBar: View {
             .background(Capsule().fill(palette.bg1Color))
             .overlay(Capsule().strokeBorder(palette.line.color, lineWidth: 0.5))
 
-            HStack(spacing: 2) {
+            SharedSlackRow(spacing: 2) {
                 ForEach(NoteScope.allCases) { choice in
                     let on = scope == choice
                     Button {
@@ -366,9 +366,12 @@ struct NoteSearchBar: View {
                     } label: {
                         Text(choice.label)
                             .font(.ui(14.5))
+                            .lineLimit(1)
+                            .fixedSize()
                             .foregroundStyle(on ? palette.ink0Color : palette.ink1Color)
-                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, 14)
                             .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity)
                             .background(Capsule().fill(on ? palette.bg2Color : .clear))
                             .contentShape(Capsule())
                     }
@@ -382,5 +385,32 @@ struct NoteSearchBar: View {
             .overlay(Capsule().strokeBorder(palette.line.color, lineWidth: 0.5))
         }
         .onAppear { focused = true }
+    }
+}
+
+/// Its children at their natural widths, with the spare width shared among them
+/// equally: a long label keeps its padding instead of being squeezed into an equal third.
+struct SharedSlackRow: Layout {
+    var spacing: CGFloat = 0
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let natural = sizes.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(subviews.count - 1, 0))
+        return CGSize(width: max(proposal.width ?? natural, natural), height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let natural = sizes.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(subviews.count - 1, 0))
+        let slack = max(bounds.width - natural, 0) / CGFloat(max(subviews.count, 1))
+        var x = bounds.minX
+        for (subview, size) in zip(subviews, sizes) {
+            let width = size.width + slack
+            subview.place(
+                at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
+                proposal: ProposedViewSize(width: width, height: bounds.height)
+            )
+            x += width + spacing
+        }
     }
 }
