@@ -1,7 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { type BookDetail, deleteHighlight, type Highlight } from "../../api";
+import {
+  type BookDetail,
+  deleteHighlight,
+  type Highlight,
+  type Progress,
+} from "../../api";
 import { Button, ButtonLink } from "../../components/Button/Button";
 import {
   ConfirmDialog,
@@ -15,9 +20,23 @@ import {
 import { Loading } from "../../components/Loading/Loading";
 import { QuoteCard } from "../../components/QuoteCard/QuoteCard";
 import { formatLongDate } from "../../format";
+import { BookMap } from "./BookMap";
+import {
+  type BookStructure,
+  bookStructure,
+  buildBookMap,
+  readerMark,
+} from "./bookMap";
 import { EmptyNote } from "./EmptyNote";
 import { highlightLocator, readerDeepLink } from "./highlightAnchors";
-import { alignmentQuery, highlightsQuery, useWish } from "./queries";
+import { sortHighlights } from "./highlightList";
+import {
+  alignmentQuery,
+  chaptersQuery,
+  highlightsQuery,
+  progressQuery,
+  useWish,
+} from "./queries";
 import { RenderedMarkdown } from "./RenderedMarkdown";
 import type { Chapter } from "./readout";
 import "./Highlights.css";
@@ -171,9 +190,7 @@ function HighlightCard({
 export function Highlights({ book }: { book: BookDetail }) {
   return useWish(book) ? (
     <section className="bp-highlights" aria-labelledby={TITLE_ID}>
-      <div className="bp-section-head">
-        <h2 id={TITLE_ID}>Highlights</h2>
-      </div>
+      <Head count={0} />
       <EmptyNote
         heading="h3"
         title="No highlights yet"
@@ -190,15 +207,75 @@ export function Highlights({ book }: { book: BookDetail }) {
 
 const TITLE_ID = "bp-highlights-title";
 
-function Passages({ book }: { book: BookDetail }) {
-  const client = useQueryClient();
-  const { queryKey } = highlightsQuery(book.uuid);
-  const highlights = useQuery(highlightsQuery(book.uuid));
+function Head({ count }: { count: number }) {
+  return (
+    <div className="bp-section-head">
+      <h2 id={TITLE_ID}>
+        Highlights{" "}
+        {count > 0 && (
+          <span className="bp-count" data-testid="highlights-count">
+            {count}
+          </span>
+        )}
+      </h2>
+    </div>
+  );
+}
+
+/** What the tab knows of the book's structure: still reading it, unable to, without one, or ready to draw. */
+type Structure =
+  | { kind: "waiting" }
+  | { kind: "failed" }
+  | { kind: "none" }
+  | { kind: "ready"; structure: BookStructure; progress: Progress | null };
+
+/** The book's columns and the reader's position, from the three reads that give them. */
+function useStructure(book: BookDetail) {
   const hasText = book.hasEbook || book.hasComic || book.hasPdf;
   const alignment = useQuery({
     ...alignmentQuery(book.uuid),
     enabled: hasText,
   });
+  const chapters = useQuery({
+    ...chaptersQuery(book.uuid),
+    enabled: hasText,
+  });
+  const progress = useQuery({
+    ...progressQuery(book.uuid),
+    enabled: hasText,
+  });
+  const columns = useMemo(
+    () =>
+      alignment.data && chapters.data
+        ? bookStructure({
+            toc: alignment.data.chapters,
+            list: chapters.data,
+            hasEbook: book.hasEbook,
+          })
+        : null,
+    [alignment.data, chapters.data, book.hasEbook],
+  );
+  let structure: Structure;
+  if (!hasText) structure = { kind: "none" };
+  else if (alignment.isPending || chapters.isPending || progress.isPending)
+    structure = { kind: "waiting" };
+  else if (alignment.isError || chapters.isError)
+    structure = { kind: "failed" };
+  else if (!columns) structure = { kind: "none" };
+  else
+    structure = {
+      kind: "ready",
+      structure: columns,
+      progress: progress.data ?? null,
+    };
+  return { structure, toc: alignment.data?.chapters ?? [] };
+}
+
+function Passages({ book }: { book: BookDetail }) {
+  const client = useQueryClient();
+  const { queryKey } = highlightsQuery(book.uuid);
+  const highlights = useQuery(highlightsQuery(book.uuid));
+  const { structure, toc } = useStructure(book);
   const [deleting, setDeleting] = useState<Highlight | null>(null);
   const [quoting, setQuoting] = useState<Highlight | null>(null);
   const remove = useMutation({
@@ -212,60 +289,58 @@ function Passages({ book }: { book: BookDetail }) {
     },
   });
   const list = highlights.data;
+  const card = (highlight: Highlight) => (
+    <HighlightCard
+      key={highlight.id}
+      book={book}
+      highlight={highlight}
+      chapters={toc}
+      onSaveImage={setQuoting}
+      onDelete={(h) => {
+        remove.reset();
+        setDeleting(h);
+      }}
+    />
+  );
   return (
     <section
       className="bp-highlights"
       data-testid="highlights-section"
       aria-labelledby={TITLE_ID}
     >
-      <div className="bp-section-head">
-        <h2 id={TITLE_ID}>
-          Highlights{" "}
-          {list && list.length > 0 && (
-            <span className="bp-count" data-testid="highlights-count">
-              {list.length}
-            </span>
-          )}
-        </h2>
-      </div>
       {list === undefined ? (
-        highlights.isError ? (
-          <div className="bd-journal-empty card" data-testid="highlights-error">
-            <p className="mono">
-              Your saved passages didn’t load — try reopening the book.
-            </p>
-          </div>
-        ) : (
-          <Loading
-            kind="section"
-            className="start"
-            label="Finding your passages"
-          />
-        )
-      ) : list.length === 0 ? (
-        <EmptyNote
-          heading="h3"
-          title="No highlights yet"
-          testId="highlights-empty"
-        >
-          Highlight while you read to keep passages here.
-        </EmptyNote>
-      ) : (
-        <ul className="bp-quote-list" data-testid="highlights-list">
-          {list.map((highlight) => (
-            <HighlightCard
-              key={highlight.id}
-              book={book}
-              highlight={highlight}
-              chapters={alignment.data?.chapters ?? []}
-              onSaveImage={setQuoting}
-              onDelete={(h) => {
-                remove.reset();
-                setDeleting(h);
-              }}
+        <>
+          <Head count={0} />
+          {highlights.isError ? (
+            <div
+              className="bd-journal-empty card"
+              data-testid="highlights-error"
+            >
+              <p className="mono">
+                Your saved passages didn’t load — try reopening the book.
+              </p>
+            </div>
+          ) : (
+            <Loading
+              kind="section"
+              className="start"
+              label="Finding your passages"
             />
-          ))}
-        </ul>
+          )}
+        </>
+      ) : list.length === 0 ? (
+        <>
+          <Head count={0} />
+          <EmptyNote
+            heading="h3"
+            title="No highlights yet"
+            testId="highlights-empty"
+          >
+            Highlight while you read to keep passages here.
+          </EmptyNote>
+        </>
+      ) : (
+        <Listing list={list} structure={structure} card={card} />
       )}
       {quoting && (
         <ConfirmModal
@@ -310,5 +385,100 @@ function Passages({ book }: { book: BookDetail }) {
         />
       )}
     </section>
+  );
+}
+
+/** A flat list, in the order given. */
+function CardList({
+  list,
+  card,
+}: {
+  list: readonly Highlight[];
+  card: (h: Highlight) => ReactNode;
+}) {
+  return (
+    <ul className="bp-quote-list" data-testid="highlights-list">
+      {list.map(card)}
+    </ul>
+  );
+}
+
+/** The saved passages once there are some: the map and the list when the book's structure is known, else the list alone. */
+function Listing({
+  list,
+  structure,
+  card,
+}: {
+  list: readonly Highlight[];
+  structure: Structure;
+  card: (h: Highlight) => ReactNode;
+}) {
+  switch (structure.kind) {
+    case "waiting":
+      return (
+        <>
+          <Head count={list.length} />
+          <Loading
+            kind="section"
+            className="start"
+            label="Placing your highlights"
+          />
+        </>
+      );
+    case "failed":
+      return (
+        <>
+          <Head count={list.length} />
+          <p className="hl-note" data-testid="highlights-structure-error">
+            The chapters couldn’t load.
+          </p>
+          <CardList list={sortHighlights(list, "book")} card={card} />
+        </>
+      );
+    case "none":
+      return (
+        <>
+          <Head count={list.length} />
+          <CardList list={sortHighlights(list, "book")} card={card} />
+        </>
+      );
+    case "ready":
+      return (
+        <Mapped
+          list={list}
+          structure={structure.structure}
+          progress={structure.progress}
+          card={card}
+        />
+      );
+    default: {
+      const _exhaustive: never = structure;
+      return _exhaustive;
+    }
+  }
+}
+
+function Mapped({
+  list,
+  structure,
+  progress,
+  card,
+}: {
+  list: readonly Highlight[];
+  structure: BookStructure;
+  progress: Progress | null;
+  card: (h: Highlight) => ReactNode;
+}) {
+  const map = useMemo(() => buildBookMap(list, structure), [list, structure]);
+  const mark = useMemo(
+    () => progress && readerMark(structure, progress),
+    [progress, structure],
+  );
+  return (
+    <>
+      <Head count={list.length} />
+      <BookMap map={map} mark={mark} />
+      <CardList list={sortHighlights(list, "book")} card={card} />
+    </>
   );
 }

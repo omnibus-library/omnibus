@@ -1,4 +1,127 @@
 /* The Highlights tab: the reader's passages, each a card that turns over to its quote card. */
+/* One colour per highlight, read by the map's dots and segments and the colour bars. */
+.bp-highlights [data-color="amber"] {
+  --hl: var(--hl-amber);
+}
+.bp-highlights [data-color="green"] {
+  --hl: var(--hl-green);
+}
+.bp-highlights [data-color="blue"] {
+  --hl: var(--hl-blue);
+}
+.bp-highlights [data-color="rose"] {
+  --hl: var(--hl-rose);
+}
+.bp-highlights [data-color="violet"] {
+  --hl: var(--hl-violet);
+}
+
+.hl-note {
+  margin-bottom: 16px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* The book map: a column per chapter, as wide as its share of the book. */
+.bm {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 20px;
+  padding: 34px 28px 12px;
+  border-radius: var(--bp-radius);
+  background: var(--bg-1);
+}
+.bm-col {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 6px;
+  padding-bottom: 22px;
+}
+.bm-plate {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  gap: 2px;
+  width: 100%;
+  height: 92px;
+  padding: 4px 3px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--bg-2);
+  overflow: hidden;
+}
+.bm[data-marks="bars"] .bm-plate {
+  align-items: flex-end;
+  flex-wrap: nowrap;
+  padding: 0;
+}
+.bm-col.is-ahead .bm-plate {
+  opacity: 0.55;
+}
+.bm-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--hl);
+}
+.bm-bar {
+  display: flex;
+  flex-direction: column-reverse;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 3px 3px 0 0;
+}
+.bm-seg {
+  flex: 1 1 0;
+  background: var(--hl);
+}
+.bm-num {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  color: var(--ink-3);
+  font: 400 13px / 1 var(--mono);
+  white-space: nowrap;
+}
+.bm-col:last-child .bm-num {
+  right: 0;
+  left: auto;
+}
+/* The line stands through the plate; its label rides above, centred on it. */
+.bm-you {
+  position: absolute;
+  top: -6px;
+  bottom: 22px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink-0);
+  pointer-events: none;
+}
+.bm-you-label {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ink-0);
+  color: var(--bg-0);
+  font: 600 13px / 1.4 var(--sans);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+@media (max-width: 720px) {
+  .bm {
+    padding-inline: 16px;
+  }
+  .bm-col {
+    min-width: 3px;
+  }
+  .bm-plate {
+    height: 72px;
+  }
+}
+
 .bp-quote-list {
   display: grid;
   gap: 12px;

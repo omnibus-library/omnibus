@@ -3,15 +3,23 @@
  * they draw as dots or bars, and which chapters start open. A shared spine document's span splits
  * evenly; the minimum visible column width is CSS, since a percentage floor can't promise a pixel at 390px.
  */
-import type { ChapterList, Highlight } from "../../api";
+import type {
+  ChapterList,
+  Highlight,
+  HighlightColor,
+  Progress,
+} from "../../api";
+import { HIGHLIGHT_COLORS } from "../Reader/annotations";
 import { pdfAnchorPage } from "./highlightAnchors";
 import { sortHighlights } from "./highlightList";
 import {
   type Chapter,
   cfiSpineOrdinal,
   chapterIndexForCfi,
+  chapterNow,
   chapterSegments,
   lastIndexWhere,
+  newestPercent,
 } from "./readout";
 
 /** The map draws dots until a column holds more highlights than this, then bars. */
@@ -214,4 +222,49 @@ export function chapterRows(
     open.size === 1 ? filled.find((c) => open.has(c.index)) : undefined;
   if (!only) return { lead: filled, folded: [] };
   return { lead: [only], folded: filled.filter((c) => c !== only) };
+}
+
+export type ReaderMark = {
+  /** 0-based: the column the reading position is in, else the one the newest percent falls in. */
+  column: number;
+  /** How far through that column the marker sits, 0 to 100. */
+  fill: number;
+  /** The whole-book percent, rounded for "You · N%". */
+  percent: number;
+};
+
+const within = (n: number) => Math.min(Math.max(n, 0), 100);
+
+/** Where the reader's marker sits on the map; `null` when no position has a percent. */
+export function readerMark(
+  { chapters }: BookStructure,
+  progress: Progress,
+): ReaderMark | null {
+  const percent = newestPercent(progress);
+  if (percent === null) return null;
+  const now = chapterNow(chapters, progress.reading);
+  const column = now
+    ? now.n - 1
+    : Math.max(
+        lastIndexWhere(chapters, (c) => c.percent <= percent),
+        0,
+      );
+  // The first column starts the book however late its chapter opens, as `chapterSegments` has it.
+  const start = column === 0 ? 0 : (chapters[column]?.percent ?? 0);
+  const end = chapters[column + 1]?.percent ?? 100;
+  return {
+    column,
+    fill: end > start ? within(((percent - start) / (end - start)) * 100) : 0,
+    percent: Math.round(percent),
+  };
+}
+
+/** How many highlights each colour has, in the palette's order, without the colours with none. */
+export function colorMix(
+  highlights: readonly Highlight[],
+): { color: HighlightColor; count: number }[] {
+  return HIGHLIGHT_COLORS.map((color) => ({
+    color,
+    count: highlights.filter((h) => h.color === color).length,
+  })).filter(({ count }) => count > 0);
 }

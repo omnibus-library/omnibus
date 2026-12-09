@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { ChapterList, Highlight } from "../../api";
+import type { ChapterList, Highlight, Position, Progress } from "../../api";
 import {
   type BookMap,
   type BookStructure,
   bookStructure,
   buildBookMap,
   chapterRows,
+  colorMix,
   DOT_LIMIT,
   initialOpenChapters,
+  readerMark,
 } from "./bookMap";
 import type { Chapter } from "./readout";
 
@@ -465,5 +467,89 @@ describe("chapterRows", () => {
 
     expect(indexes(rows.lead)).toEqual([2, 5, 9]);
     expect(rows.folded).toEqual([]);
+  });
+});
+
+describe("readerMark", () => {
+  const spread = epub(
+    ["One", 0, 0],
+    ["Two", 1, 25],
+    ["Three", 2, 50],
+    ["Four", 3, 75],
+  );
+
+  const at = (overrides: Partial<Position>): Position => ({
+    cfi: null,
+    percent: null,
+    derivedCfi: null,
+    audioSeconds: null,
+    updatedAt: 1,
+    ...overrides,
+  });
+
+  it("puts the marker in the chapter the reading position's CFI is in", () => {
+    const progress: Progress = {
+      reading: at({ cfi: "epubcfi(/6/6!/4/2)", percent: 62.5 }),
+      listening: null,
+    };
+
+    expect(readerMark(spread, progress)).toEqual({
+      column: 2,
+      fill: 50,
+      percent: 63,
+    });
+  });
+
+  it("puts the marker in the column a listening percent falls in when nothing was read", () => {
+    const progress: Progress = {
+      reading: null,
+      listening: at({ percent: 40, audioSeconds: 900 }),
+    };
+
+    expect(readerMark(spread, progress)).toEqual({
+      column: 1,
+      fill: 60,
+      percent: 40,
+    });
+  });
+
+  it.each([
+    ["no position at all", { reading: null, listening: null }],
+    ["a position without a percent", { reading: at({}), listening: null }],
+  ])("gives no marker for %s", (_condition, progress: Progress) => {
+    expect(readerMark(spread, progress)).toBeNull();
+  });
+
+  it.each([
+    ["a newer percent past its column", 90, 100],
+    ["a newer percent before its column", 10, 0],
+  ])("keeps the fill within 0 to 100 for %s", (_condition, percent, fill) => {
+    const progress: Progress = {
+      reading: at({ cfi: "epubcfi(/6/6!/4/2)", percent: 55, updatedAt: 1 }),
+      listening: at({ percent, audioSeconds: 10, updatedAt: 2 }),
+    };
+
+    expect(readerMark(spread, progress)?.fill).toBe(fill);
+  });
+});
+
+describe("colorMix", () => {
+  it("counts each colour in the palette's order and leaves out the unused ones", () => {
+    const colors = [
+      "blue",
+      "amber",
+      "blue",
+      "violet",
+      "amber",
+      "blue",
+    ] as const;
+
+    const mix = colorMix(colors.map((color, id) => aHighlight({ id, color })));
+
+    expect(mix).toEqual([
+      { color: "amber", count: 2 },
+      { color: "blue", count: 3 },
+      { color: "violet", count: 1 },
+    ]);
   });
 });
