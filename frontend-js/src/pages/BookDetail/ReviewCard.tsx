@@ -22,6 +22,8 @@ import type { MyRating } from "./useMyRating";
 
 type Writes = MyRating["save"];
 
+const TITLE_ID = "bp-my-review-title";
+
 /** Your rendered text, then your private notes, marked as private; the spoiler flag is set in the composer, so read mode carries no marker of it. */
 function MyReviewWriting({ mine }: { mine: MyReview }) {
   return (
@@ -121,7 +123,7 @@ function DeleteReviewModal({
   );
 }
 
-/** Your review card, always first: a head row with the link (share), the pencil (write or edit) and the trash can (delete), the one-tap stars, then your text and private notes. */
+/** Your review, always first: its heading row carries the link (share), the pencil (write or edit) and the trash can (delete); the card starts with the one-tap stars, then your text and private notes. */
 export function ReviewCard({
   uuid,
   title,
@@ -192,12 +194,9 @@ export function ReviewCard({
   const hasWriting = mine?.bodyMd != null || mine?.notesMd != null;
   const writeLabel = hasWriting ? "Edit review" : "Write review";
   return (
-    <section
-      className="bp-panel bd-review-mine"
-      data-testid="my-review"
-      aria-label="Your review"
-    >
-      <div className="bd-review-mine-head">
+    <section data-testid="my-review" aria-labelledby={TITLE_ID}>
+      <div className="bp-section-head">
+        <h2 id={TITLE_ID}>Your review</h2>
         <div className="bd-review-tools">
           {/* The saved review is what a link shows, so not while a draft is open over it. */}
           {offersShare && !composing && (
@@ -240,28 +239,30 @@ export function ReviewCard({
           )}
         </div>
       </div>
-      <div className="bd-review-starsline">
-        <StarPicker
-          stars={mine?.stars ?? null}
-          onPick={pick}
-          note={starsMeta(nowSecs(), starsFailed, mine)}
-        />
-      </div>
-      {composing ? (
-        // Inline, so a click elsewhere on the page never throws away the draft.
-        <div ref={composer}>
-          <ReviewComposer
-            uuid={uuid}
-            mine={mine}
-            onSave={(change) => save.mutateAsync(change)}
-            onClose={closeComposer}
+      <div className="bp-panel bd-review-mine">
+        <div className="bd-review-starsline">
+          <StarPicker
+            stars={mine?.stars ?? null}
+            onPick={pick}
+            note={starsMeta(nowSecs(), starsFailed, mine)}
           />
         </div>
-      ) : (
-        <div className="bd-review-mine-body">
-          {mine && <MyReviewWriting mine={mine} />}
-        </div>
-      )}
+        {composing ? (
+          // Inline, so a click elsewhere on the page never throws away the draft.
+          <div ref={composer}>
+            <ReviewComposer
+              uuid={uuid}
+              mine={mine}
+              onSave={(change) => save.mutateAsync(change)}
+              onClose={closeComposer}
+            />
+          </div>
+        ) : (
+          <div className="bd-review-mine-body">
+            {mine && <MyReviewWriting mine={mine} />}
+          </div>
+        )}
+      </div>
       {sharing && mine && (
         <ShareReviewDialog
           uuid={uuid}

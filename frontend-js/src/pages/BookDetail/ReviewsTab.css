@@ -32,11 +32,6 @@
   border-radius: var(--bp-radius);
   background: var(--bg-1);
 }
-.bp-reviews .bd-review-mine-head {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: -12px;
-}
 .bp-reviews .bd-review-mine .bd-review-composer {
   padding: 0;
   border: 0;

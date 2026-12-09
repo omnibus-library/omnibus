@@ -62,18 +62,12 @@ function Reviews({ book, rating }: { book: BookDetail; rating: MyRating }) {
   const nobody = data.others.length === 0;
   return (
     <div className="bp-reviews" data-testid="reviews-section">
-      <div>
-        <div className="bp-section-head">
-          <h2>Your review</h2>
-        </div>
-        {/* The card is the labelled region, "Your review", itself. */}
-        <ReviewCard
-          uuid={book.uuid}
-          title={book.title}
-          mine={data.mine}
-          rating={rating}
-        />
-      </div>
+      <ReviewCard
+        uuid={book.uuid}
+        title={book.title}
+        mine={data.mine}
+        rating={rating}
+      />
       {nobody ? (
         <EmptyNote heading="h2" title="No ratings or reviews yet">
           Nobody in your household has rated or reviewed this book.
