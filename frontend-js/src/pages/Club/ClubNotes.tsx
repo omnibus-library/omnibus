@@ -21,6 +21,7 @@ import {
   ChevronDownGlyph,
   LockGlyph,
   MoreGlyph,
+  NoteGlyph,
   PlusGlyph,
   SearchGlyph,
   SparkleGlyph,
@@ -212,6 +213,7 @@ export function NoteCard({
       )}
       {note.note !== null && (
         <div className="club-note-body">
+          <NoteGlyph />
           <RenderedMarkdown html={note.noteHtml} md={note.note} />
         </div>
       )}

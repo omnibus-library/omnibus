@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { AudienceChoice, HighlightColor } from "../../api";
 import { AudienceList } from "../../components/Audience/AudiencePicker";
 import type { AudienceOption } from "../../components/Audience/audience";
@@ -62,7 +62,10 @@ function Act({
   );
 }
 
-/** The floating swatches and actions over a text selection, anchored just above it and kept on screen. */
+/** About one line of the book's text, in px: how far below a selection's top the popover drops when there's no room above. */
+const LINE = 36;
+
+/** The floating swatches and actions over a text selection, anchored above it, or below when there is no room, and kept on screen. */
 export function SelectionPopover({
   rect,
   onDismiss,
@@ -73,13 +76,21 @@ export function SelectionPopover({
   onShare,
   audience,
 }: SelectionPopoverProps) {
-  const top = Math.max(rect.y - 52, 8);
+  const popover = useRef<HTMLDivElement>(null);
+  // The swatch row alone is 44px tall; Who can see it makes it much taller.
+  const [height, setHeight] = useState(44);
+  useLayoutEffect(() => {
+    if (popover.current) setHeight(popover.current.offsetHeight);
+  });
+  // Above the selection when it fits; else below its first line, since the glue reports only the selection's top.
+  const above = rect.y - height - 8;
+  const top = above >= 8 ? above : rect.y + LINE;
   const left = Math.min(Math.max(rect.x + rect.width / 2 - 150, 8), 560);
   return (
     <>
       {/* On phones the scrim is hidden so native selection handles reach the text; the glue's cleared report dismisses instead. */}
       <Scrim clear onClick={onDismiss} />
-      <div className="rd-selection-popover" style={{ top, left }}>
+      <div ref={popover} className="rd-selection-popover" style={{ top, left }}>
         <div className="rd-swatch-row">
           {HIGHLIGHT_COLORS.map((color) => (
             <button

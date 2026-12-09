@@ -239,6 +239,23 @@ export function CopyGlyph({ size = 15 }: GlyphProps) {
   );
 }
 
+/** A page with lines, marking a reader's note under the passage it's on. */
+export function NoteGlyph({ size = 14 }: GlyphProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      {...stroked}
+      strokeWidth={1.7}
+      aria-hidden="true"
+    >
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5M9 13h6M9 17h4" />
+    </svg>
+  );
+}
+
 /** A plus, for the add actions. */
 export function PlusGlyph({ size = 14 }: GlyphProps) {
   return (

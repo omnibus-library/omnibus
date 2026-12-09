@@ -748,11 +748,15 @@
 }
 .rd-share-row {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
+  margin-top: 12px;
 }
-.rd-share-row .aud-chips {
-  flex: 1;
+.rd-drawer-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .rd-share-go {
   flex: none;
@@ -771,11 +775,12 @@
 }
 .rd-share-hint,
 .rd-share-error {
-  margin: 10px 0 0;
+  margin: 0;
   font-size: 12px;
   color: var(--ink-3);
 }
 .rd-share-error {
+  margin-top: 10px;
   color: var(--bad);
 }
 .rd-selection-popover .aud-list {

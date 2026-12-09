@@ -139,13 +139,18 @@ export function ShareBar({
   };
   return (
     <div className="rd-share-bar" data-testid="highlights-share-bar">
+      <AudienceChips
+        legend="Share with"
+        options={audienceOptions(sharing.clubs)}
+        value={choice}
+        onChange={setChoice}
+      />
       <div className="rd-share-row">
-        <AudienceChips
-          legend="Share with"
-          options={audienceOptions(sharing.clubs)}
-          value={choice}
-          onChange={setChoice}
-        />
+        <p className="rd-share-hint">
+          {choice.audience === "private"
+            ? ""
+            : "Shown once they’ve read that far."}
+        </p>
         <button
           type="button"
           className="rd-share-go"
@@ -156,9 +161,6 @@ export function ShareBar({
           <BusyLabel busy={busy} label="Share" busyLabel="Sharing…" />
         </button>
       </div>
-      {choice.audience !== "private" && (
-        <p className="rd-share-hint">Shown once they’ve read that far.</p>
-      )}
       {error && (
         <p className="rd-share-error" role="alert">
           {error}

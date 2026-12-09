@@ -1,14 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
-import {
-  type BookDetail,
-  type BookUuid,
-  type Club,
-  type ClubMember,
-  hasFile,
-  type UserId,
-} from "../../api";
+import { type Club, type ClubMember, hasFile, type UserId } from "../../api";
 import { Button } from "../../components/Button/Button";
 import {
   ChevronRightGlyph,
@@ -19,7 +11,6 @@ import { BusyLabel } from "../../components/Loading/Loading";
 import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
 import { UserAvatar } from "../../components/UserAvatar/UserAvatar";
 import { nowSecs } from "../../format";
-import { alignmentQuery } from "../BookDetail/queries";
 import { ClubThumb } from "../Clubs/ClubParts";
 import { CONSENT } from "../Clubs/Clubs";
 import { openToLabel } from "../Clubs/clubsView";

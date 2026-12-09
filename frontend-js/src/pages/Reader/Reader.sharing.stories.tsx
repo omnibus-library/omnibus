@@ -166,6 +166,26 @@ export const ANewSelectionStartsAtTheDefault: Story = {
   },
 };
 
+export const NearTheTopTheMenuDropsBelowTheSelection: Story = {
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByTestId("reader-header-chapter");
+    window.__omnibusOnSelection?.(
+      JSON.stringify({
+        cfiRange: RANGE,
+        text: PASSAGE,
+        rect: { x: 300, y: 60, width: 120 },
+      }),
+    );
+    await canvas.findByTestId("audience-list");
+    // Too tall to fit above a selection 60px down, so it sits below its first line.
+    await waitFor(() =>
+      expect(canvasElement.querySelector(".rd-selection-popover")).toHaveStyle({
+        top: "96px",
+      }),
+    );
+  },
+};
+
 const SAVED = () => [
   aWireHighlight({ id: 1, text: "The Beauty of the House is immeasurable." }),
   aWireHighlight({

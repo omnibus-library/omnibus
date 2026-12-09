@@ -161,12 +161,21 @@
   overflow-wrap: anywhere;
 }
 .club-note-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   color: var(--ink-1);
   font-size: 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+.club-note .club-note-body > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--ink-3);
+}
 .club-note-body .bd-journal-entry-body {
+  min-width: 0;
   font: inherit;
   color: inherit;
 }
