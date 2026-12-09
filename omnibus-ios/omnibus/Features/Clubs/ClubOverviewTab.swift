@@ -373,19 +373,3 @@ struct MemberNameRow: View {
         .accessibilityElement(children: .combine)
     }
 }
-
-/// Where the Notes tab's body goes once shared notes reach the server.
-///
-/// A placeholder on purpose: the shared-note endpoints this tab reads arrive in
-/// a later change, and this view is what that change replaces.
-struct ClubNotesPlaceholder: View {
-    var body: some View {
-        EmptyStateView(
-            icon: "quote.bubble",
-            title: "No notes yet",
-            message: "Notes members share with the club appear here."
-        )
-        .frame(minHeight: 320)
-        .accessibilityIdentifier("club-notes-placeholder")
-    }
-}

@@ -1,0 +1,151 @@
+//  ClubNotesModelTests.swift
+//  The club's Notes tab against a fake `ClubsAPI`: what it reads, which state
+//  it shows, the order notes come in, which highlights the picker offers, and
+//  sharing with its Undo.
+
+import Foundation
+import Testing
+
+@testable import omnibus
+
+private func note(_ id: Int64, spine: Int64?, bp: Int64, author: Int64 = 2) -> SharedNote {
+    SharedNote(
+        id: id, bookUUID: "u-p", author: person(author, "Maya Lin"), byAssistant: false,
+        audience: .club, club: NoteClub(id: 1, name: "Sunday Readers"), color: .amber,
+        text: "passage \(id)", note: nil, noteHtml: nil, spineIndex: spine, chapterTitle: nil,
+        bookPositionBp: bp, createdAt: 1
+    )
+}
+
+private func highlight(
+    _ id: Int64, spine: Int64? = 1, made: Int64 = 1, audience: SetAudience = .onlyMe
+) -> Highlight {
+    var row = Highlight(
+        id: id, bookUUID: "u-p", epubCFIRange: "epubcfi(/6/4)", color: .amber, note: nil,
+        text: "mine \(id)", clientID: nil, createdAt: made, spineIndex: spine
+    )
+    row.audience = audience.audience
+    row.audienceClubId = audience.clubId
+    return row
+}
+
+/// Records each audience write as `ids→audience`.
+private actor AudienceLog {
+    private(set) var writes: [String] = []
+
+    func record(_ highlights: [Highlight], _ target: SetAudience) {
+        let ids = highlights.map { String($0.id) }.sorted().joined(separator: ",")
+        writes.append("\(ids)→\(target.audience.rawValue)\(target.clubId.map { ":\($0)" } ?? "")")
+    }
+}
+
+@MainActor
+struct ClubNotesModelTests {
+    @Test func loadReadsTheClubsNotesAndYourHighlightsInTheBook() async {
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                clubNotes: { _ in SharedNotes(notes: [note(9, spine: 2, bp: 3000)], lockedCount: 4) },
+                myHighlights: { _ in [highlight(5, audience: .club(1)), highlight(6)] }
+            )
+        )
+        await model.load(bookUUID: "u-p")
+        #expect(model.phase == .loaded)
+        #expect(model.shared.lockedCount == 4)
+        #expect(model.items.map(\.id) == ["h-5", "n-9"])
+        #expect(model.state(hasBook: true, tracked: true) == .notes)
+    }
+
+    @Test func loadShowsTheOfflineStateWhenTheServerCantBeReached() async {
+        let model = ClubNotesModel(clubId: 1, api: fakeClubsAPI(clubNotes: { _ in throw APIError.offline }))
+        await model.load(bookUUID: "u-p")
+        #expect(model.state(hasBook: true, tracked: true) == .offline)
+    }
+
+    @Test func loadBetweenBooksAsksNothingAndShowsTheEmptyState() async {
+        let model = ClubNotesModel(clubId: 1, api: fakeClubsAPI(clubNotes: { _ in throw FakeFailure() }))
+        await model.load(bookUUID: nil)
+        #expect(model.state(hasBook: false, tracked: false) == .empty)
+    }
+
+    @Test func stateIsNotTrackedWhenYourPlaceIsUnknownAndNothingUnlocked() async {
+        let model = ClubNotesModel(
+            clubId: 1, api: fakeClubsAPI(clubNotes: { _ in SharedNotes(notes: [], lockedCount: 3) })
+        )
+        await model.load(bookUUID: "u-p")
+        #expect(model.state(hasBook: true, tracked: false) == .notTracked)
+        #expect(model.state(hasBook: true, tracked: true) == .notes)
+    }
+
+    @Test func stateIsEmptyWithNoNotesAndNoneAhead() async {
+        let model = ClubNotesModel(clubId: 1, api: fakeClubsAPI())
+        await model.load(bookUUID: "u-p")
+        #expect(model.state(hasBook: true, tracked: true) == .empty)
+    }
+
+    @Test func orderedPutsNotesInBookOrderWithYoursAfterOthersInTheirDocument() {
+        let items = ClubNotesModel.ordered(
+            theirs: [note(1, spine: 3, bp: 6000), note(2, spine: 1, bp: 1500), note(3, spine: nil, bp: 9000)],
+            mine: [highlight(7, spine: 1, made: 9), highlight(8, spine: 1, made: 2), highlight(9, spine: 2)]
+        )
+        #expect(items.map(\.id) == ["n-2", "h-8", "h-7", "h-9", "n-1", "n-3"])
+    }
+
+    @Test func shareableLeavesOutWhatIsAlreadyWithThisClub() async {
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(myHighlights: { _ in
+                [highlight(5, audience: .club(1)), highlight(6, spine: 2), highlight(7, spine: 1, audience: .everyone)]
+            })
+        )
+        await model.load(bookUUID: "u-p")
+        #expect(model.shareable.map(\.id) == [7, 6])
+    }
+
+    @Test func shareSendsTheClubAndUndoPutsEachBackWhereItWas() async {
+        let log = AudienceLog()
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                myHighlights: { _ in [highlight(6), highlight(7, audience: .everyone)] },
+                setAudiences: { await log.record($0, $1) }
+            )
+        )
+        await model.load(bookUUID: "u-p")
+        let picked = model.shareable
+        #expect(await model.share(picked))
+        #expect(model.undo?.text == "2 highlights shared.")
+
+        await model.undoShare()
+        #expect(model.undo == nil)
+        let writes = await log.writes
+        #expect(writes.first == "6,7→club:1")
+        #expect(Set(writes.dropFirst()) == ["6→private", "7→everyone"])
+    }
+
+    @Test func aRefusedShareSaysWhyAndOffersNoUndo() async {
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                myHighlights: { _ in [highlight(6)] },
+                setAudiences: { _, _ in throw APIError.http(status: 400, message: "the club isn't reading this book") }
+            )
+        )
+        await model.load(bookUUID: "u-p")
+        #expect(await model.share(model.shareable) == false)
+        #expect(model.undo == nil)
+        #expect(model.writeError == "the club isn't reading this book")
+    }
+
+    @Test func setAudienceSkipsTheCallWhenNothingChanges() async {
+        let log = AudienceLog()
+        let mine = highlight(5, audience: .club(1))
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(setAudience: { await log.record([$0], $1) })
+        )
+        await model.setAudience(mine, to: .club(1))
+        await model.setAudience(mine, to: .onlyMe)
+        #expect(await log.writes == ["5→private"])
+    }
+}

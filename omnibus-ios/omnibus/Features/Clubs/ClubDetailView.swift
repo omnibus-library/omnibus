@@ -53,6 +53,7 @@ struct ClubDetailView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppState.self) private var app
     @State private var model: ClubDetailModel
+    @State private var notes: ClubNotesModel
     @State private var tab: ClubTab = .overview
     @State private var turnFrom: CGFloat = 1
     @State private var scrolledPast = false
@@ -61,14 +62,17 @@ struct ClubDetailView: View {
     @State private var showEdit = false
     @State private var showHandOver = false
     @State private var showFinish = false
+    @State private var showShare = false
     @State private var picker: ClubBookPurpose?
     @State private var confirm: ClubConfirm?
     @State private var list: ClubList?
     private var connectivity = Connectivity.shared
+    private var myClubs = MyClubs.shared
 
     init(id: Int64) {
         self.id = id
         _model = State(initialValue: ClubDetailModel(id: id))
+        _notes = State(initialValue: ClubNotesModel(clubId: id))
     }
 
     private var viewerId: Int64? { app.user?.id }
@@ -101,7 +105,13 @@ struct ClubDetailView: View {
         .toolbar(.hidden, for: .tabBar)
         .navigationBarBackButtonHidden(true)
         .keepsEdgeSwipeBack()
-        .task { await model.load() }
+        .task {
+            #if DEBUG
+            if let asked = DebugScreenLink.shared.takeClubTab() { tab = asked }
+            #endif
+            await model.load()
+        }
+        .task { await myClubs.refresh() }
         .onChange(of: connectivity.isOnline) { _, online in
             if online, model.phase == .offline { Task { await model.load() } }
         }
@@ -122,6 +132,7 @@ struct ClubDetailView: View {
             }
         }
         .sheet(item: $picker) { purpose in ClubBookPickerSheet(model: model, purpose: purpose) }
+        .sheet(isPresented: $showShare) { ShareHighlightsSheet(notes: notes) }
         .navigationDestination(item: $list) { which in
             Group {
                 switch which {
@@ -152,6 +163,17 @@ struct ClubDetailView: View {
         } message: {
             Text(model.writeError ?? "")
         }
+        .alert(
+            "Couldn\u{2019}t do that",
+            isPresented: Binding(
+                get: { notes.writeError != nil && !anySheetUp },
+                set: { if !$0 { notes.writeError = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(notes.writeError ?? "")
+        }
         .environment(\.palette, clubPalette)
         .tint(clubPalette.accentColor)
     }
@@ -163,7 +185,7 @@ struct ClubDetailView: View {
     }
 
     private var anySheetUp: Bool {
-        showInvite || showEdit || showHandOver || showFinish || picker != nil
+        showInvite || showEdit || showHandOver || showFinish || showShare || picker != nil
     }
 
     // MARK: - Page
@@ -211,7 +233,10 @@ struct ClubDetailView: View {
         } action: { _, past in
             withAnimation(Motion.snap) { scrolledPast = past }
         }
-        .refreshTask { await model.load() }
+        .refreshTask {
+            await model.load()
+            if tab == .notes { await notes.reload() }
+        }
         .overlay(alignment: .bottom) { toastLayer }
     }
 
@@ -232,8 +257,11 @@ struct ClubDetailView: View {
                     onRemove: { confirm = .remove($0) }
                 )
             case .notes:
-                // The shared-note reads this tab needs land with the shared-notes change.
-                ClubNotesPlaceholder()
+                ClubNotesTab(
+                    notes: notes, club: club, viewer: app.user, myClubs: myClubs.clubs,
+                    onShare: { showShare = true },
+                    onOpenInBook: { openInBook($0) }
+                )
             case .books:
                 ClubBooksTab(
                     model: model, club: club,
@@ -260,6 +288,13 @@ struct ClubDetailView: View {
 
     private func open(_ book: Book) {
         openDestination(.book(uuid: book.uuid))
+    }
+
+    /// Open the reader at one of your notes.
+    private func openInBook(_ highlight: Highlight) {
+        guard let book = model.currentBook?.book, let cfi = highlight.epubCFIRange else { return }
+        ReaderBridge.shared.pendingCFI = cfi
+        Presentation.shared.openReader(book)
     }
 
     // MARK: - Top bar
@@ -384,7 +419,23 @@ struct ClubDetailView: View {
 
     @ViewBuilder
     private var toastLayer: some View {
-        if let toast = model.toast {
+        if let undo = notes.undo {
+            StageToast(
+                text: undo.text, actionLabel: "Undo",
+                action: { Task { await notes.undoShare() } },
+                actionDisabled: notes.isBusy,
+                onDismiss: { withAnimation(Motion.settle) { notes.undo = nil } }
+            )
+            .task(id: undo) {
+                try? await Task.sleep(for: .seconds(6))
+                guard !Task.isCancelled else { return }
+                withAnimation(Motion.settle) { notes.undo = nil }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 90)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .accessibilityIdentifier("club-notes-toast")
+        } else if let toast = model.toast {
             StageToast(text: toast, onDismiss: {
                 withAnimation(Motion.settle) { model.toast = nil }
             })
