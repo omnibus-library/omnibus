@@ -13,6 +13,7 @@ export class SavedPassageCardComponent extends BaseComponent {
   readonly saveImageButton: Locator;
   readonly moreButton: Locator;
   readonly deleteError: Locator;
+  readonly recolorError: Locator;
   private readonly confirmDeleteButton: Locator;
 
   constructor(
@@ -29,6 +30,10 @@ export class SavedPassageCardComponent extends BaseComponent {
     // The ⋯ menu holds the colours and Delete.
     this.moreButton = root.getByRole("button", { name: "Highlight actions" });
     this.deleteError = page.getByTestId("highlight-delete-error");
+    // The toast a refused recolour raises; the card keeps its colour.
+    this.recolorError = page
+      .getByRole("status")
+      .filter({ hasText: "Couldn’t recolour the passage" });
     this.confirmDeleteButton = page.getByTestId(
       "highlight-delete-modal-confirm",
     );

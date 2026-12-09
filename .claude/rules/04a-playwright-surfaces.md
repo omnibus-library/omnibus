@@ -81,9 +81,9 @@ never the `Section N` fallback unless the chapter list fails: match `/^.+ · .+$
 
 **From 30 highlights, closed chapters have no cards in the DOM.** Below 30 every
 chapter starts open; from 30 only the reader's does, so a card selector matches
-nothing until its row (`<chapter>, N highlights`) opens or All is on; a search
-closes the chapters with no match the same way. A card shows only "Open in book"
-at rest: hover it first; Delete and the colours are in its `Highlight actions` menu.
+nothing until its row (`<chapter>, N highlights`) opens or All is on. A search
+drops the chapters (and All's cards) with no match. A card shows only "Open in
+book" at rest: hover it first; Delete and the colours are in `Highlight actions`.
 
 **A landing *table* row is not a `button`.** The row (`ebook-row-<slug>`,
 `pages/Library/BookTable.tsx`) wraps editable cells, so it has no role of its
@@ -104,8 +104,7 @@ spec that turns it on must run as the worker reader and set it with
 `presetStackSeries(true, "reader")` (`landing_series_stacks.spec.ts`). Stacking
 the shared admin would fold volumes out from under `landing.spec.ts`.
 The toolbar's `Stack series` toggle (`aria-pressed`) renders only in grid view
-(absent, not disabled, in the table) and is `aria-disabled` while its save is
-out.
+(absent, not disabled, in the table) and is `aria-disabled` while its save is out.
 
 **The landing's continue surface is a fan, not a carousel.** The section is
 `continue-stack` (`pages/Library/ResumeStack.tsx`); **every** card in the fan
@@ -190,8 +189,7 @@ previews the reader's latest. Delete author is behind `author-more`.
 **A request's version row has no format element.** The format sits inside
 the one-string source line (`request-version-meta`), so `RequestsPage.version`
 matches it there; a version's name is a `link` (`pageLinkOf`) when the source gave
-a page; Show more hides choosable versions past the first four (tried ones always
-show).
+a page; Show more hides choosable versions past the first four (tried ones always show).
 
 **A review's Share tool is not always there.** `ReviewsComponent.shareButton` shows for a reader only while review links are on and a public URL is set (`publicReviewLinks`); an admin always gets it. The page a link opens is server-rendered HTML with no React root, so `SharedReviewPage` is not a `BasePage`. Its `hostNote` (the "Host your own Omnibus" note) is dismissed per browser context, in localStorage.
 
