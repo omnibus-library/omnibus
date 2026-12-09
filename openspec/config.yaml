@@ -3,13 +3,14 @@ schema: spec-driven
 # Only constraints an agent cannot infer by reading the code. The house
 # rules live in CLAUDE.md and .claude/rules/ — point at them, never copy them.
 context: |
-  Omnibus is a self-hosted ebook/audiobook library: a Rust server (axum + SQLite), the React web client (frontend-js/), a native iOS app (omnibus-ios/), a native Android app (clients/android/) and Kobo/KOReader device sync, all over one /api/* REST contract.
+  Omnibus is a self-hosted ebook/audiobook library: a Rust server (axum + SQLite), the React web client (frontend-js/), a native iOS app (omnibus-ios/), a native Android app (clients/android/) and Kobo/KOReader device sync, all over one /api/* REST contract (described by openapi/openapi.json, not by specs).
   Designs and tasks follow CLAUDE.md and its numbered rules in .claude/rules/.
   A requirement binds every client the capability covers unless its title carries a platform tag (see the specs rules).
 
 rules:
   specs:
-    - 'Each spec''s Purpose names the clients the capability covers, from [web], [iOS], [Android], [Kobo], [KOReader], [REST API]'
+    - 'Each spec''s Purpose names the clients the capability covers, from [web], [iOS], [Android], [Kobo], [KOReader]'
+    - 'Specs describe what readers see and do on a client. Server-only behaviour (status codes, wire fields, permissions the server enforces) is not a requirement; name a route only where it explains what a reader sees'
     - 'A requirement that binds only some of those clients starts its title with their tags, e.g. `### Requirement: [iOS] [Android] Downloads survive sign-out`; an untagged requirement binds them all'
     - 'Where clients diverge today, write the shared behaviour untagged and each divergence as its own tagged requirement, never as an if-platform clause inside one requirement'
     - 'A delta that MODIFIES, REMOVES or RENAMES a tagged requirement repeats the full title, tags included; changing a requirement''s platforms is a RENAMED'
