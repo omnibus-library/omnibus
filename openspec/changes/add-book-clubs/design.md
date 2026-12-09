@@ -82,7 +82,7 @@ All routes go under `/api/clubs` (club CRUD, members, invitations, books, sugges
 - `/api/books/{uuid}/shared-notes`.
 - `/api/books/{uuid}/notes/quoted`, the quote-anchored note.
 
-The highlight create body gains an optional audience. The admin switch lives at `/api/settings/clubs`. Wire types go in `shared/` with `#[utoipa::path]` on each route, then `just openapi-gen` (rule 13). Limits: name 80 characters, description 1000, note body 10,000.
+The highlight create body gains an optional audience. The admin switch lives at `/api/settings/clubs`. Wire types go in `shared/` with `#[utoipa::path]` on each route, then `just openapi-gen` (rule 13). Limits: name 80 characters, description 1000, note body 4,096.
 
 ### MCP
 

@@ -258,3 +258,55 @@ async fn book_shared_notes_answers_404_for_an_unknown_book() {
     let res = send(&app, "GET", "/api/books/nope/shared-notes", &user, None).await;
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn post_highlight_replay_keeps_the_audience_set_after_the_first_create() {
+    let (app, _, pool) = fixture().await;
+    let (_, author) = reader(&pool, "author").await;
+    let (uuid, tmp) = seed_book(&pool).await;
+    let body = json!({
+        "book_uuid": uuid,
+        "epub_cfi_range": "epubcfi(/6/2!/4/2,/1:0,/1:5)",
+        "color": "amber",
+        "client_id": "outbox-1",
+        "audience": {"audience": "everyone"},
+    });
+    let res = send(&app, "POST", "/api/highlights", &author, Some(body.clone())).await;
+    let made: Highlight = body_json(res).await;
+    let uri = format!("/api/highlights/{}/audience", made.id);
+    let res = send(
+        &app,
+        "PUT",
+        &uri,
+        &author,
+        Some(json!({"audience": "private"})),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+
+    let res = send(&app, "POST", "/api/highlights", &author, Some(body)).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let replayed: Highlight = body_json(res).await;
+    assert_eq!(replayed.id, made.id);
+    assert_eq!(replayed.audience, NoteAudience::Private);
+    let _ = std::fs::remove_dir_all(tmp);
+}
+
+#[tokio::test]
+async fn quoted_note_over_the_highlight_note_limit_answers_400_so_every_note_stays_editable() {
+    let (app, _, pool) = fixture().await;
+    let (_, author) = reader(&pool, "author").await;
+    let (uuid, tmp) = seed_book(&pool).await;
+    let long = "n".repeat(omnibus_shared::UpdateHighlightNote::NOTE_MAX_LEN + 1);
+    let body = json!({"spine_index": 1, "quote": "MARK1", "note": long, "audience": "private"});
+    let res = send(
+        &app,
+        "POST",
+        &format!("/api/books/{uuid}/notes/quoted"),
+        &author,
+        Some(body),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let _ = std::fs::remove_dir_all(tmp);
+}
