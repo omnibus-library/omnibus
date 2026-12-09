@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 import { type HighlightColor, toBookDetail } from "../../api";
+import { ToastProvider } from "../../components/Toast/Toast";
 import { found, nth, passageOf } from "../../testing/dom";
 import { bookDetailHandlers, failing, hanging } from "../../testing/handlers";
 import {
@@ -14,6 +15,7 @@ import {
   RED_RISING_512,
   withBook,
 } from "../../testing/highlightBooks";
+import { withATouchScreen } from "../../testing/touch";
 import { atWidth } from "../../testing/viewport";
 import {
   aWireAlignment,
@@ -22,7 +24,6 @@ import {
   aWireFile,
   aWireProgress,
 } from "../../testing/wire";
-import { COARSE_POINTER_QUERY } from "../../useMediaQuery";
 import { Highlights } from "./Highlights";
 import "./BookDetail.css";
 import "./BookPage.css";
@@ -32,11 +33,13 @@ const meta = {
   component: Highlights,
   decorators: [
     (Story) => (
-      <div className="bp-root">
-        <div className="bp-page">
-          <Story />
+      <ToastProvider>
+        <div className="bp-root">
+          <div className="bp-page">
+            <Story />
+          </div>
         </div>
-      </div>
+      </ToastProvider>
     ),
   ],
   args: { book: toBookDetail(PIRANESI_15.book) },
@@ -463,26 +466,6 @@ export const AHundredAndTwentySectionsFitThePhoneMap: Story = {
     ).toBeLessThanOrEqual(map.getBoundingClientRect().right);
   },
 };
-
-/** The page's media queries, but with a touch screen's pointer, as a tablet reports. */
-function withATouchScreen() {
-  const real = window.matchMedia.bind(window);
-  const touch = spyOn(window, "matchMedia").mockImplementation((query) => {
-    if (query !== COARSE_POINTER_QUERY) return real(query);
-    const list: MediaQueryList = {
-      matches: true,
-      media: query,
-      onchange: null,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      addListener: () => {},
-      removeListener: () => {},
-      dispatchEvent: () => false,
-    };
-    return list;
-  });
-  return () => touch.mockRestore();
-}
 
 export const ATouchScreenGetsTheJumpMenuAtAnyWidth: Story = {
   ...atWidth(1440),

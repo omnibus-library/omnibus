@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, type UserEventObject, waitFor, within } from "storybook/test";
 import { toBookDetail } from "../../api";
+import { ToastProvider } from "../../components/Toast/Toast";
 import { found, nth } from "../../testing/dom";
 import { bookDetailHandlers } from "../../testing/handlers";
 import {
@@ -22,11 +23,13 @@ const meta = {
   component: Highlights,
   decorators: [
     (Story) => (
-      <div className="bp-root">
-        <div className="bp-page">
-          <Story />
+      <ToastProvider>
+        <div className="bp-root">
+          <div className="bp-page">
+            <Story />
+          </div>
         </div>
-      </div>
+      </ToastProvider>
     ),
   ],
   args: { book: toBookDetail(PIRANESI_15.book) },

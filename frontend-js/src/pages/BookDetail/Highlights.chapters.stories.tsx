@@ -8,6 +8,7 @@ import {
   within,
 } from "storybook/test";
 import { toBookDetail } from "../../api";
+import { ToastProvider } from "../../components/Toast/Toast";
 import { storyClient } from "../../testing/AppHarness";
 import { found, nth, passageOf, scrollSettled } from "../../testing/dom";
 import { bookDetailHandlers } from "../../testing/handlers";
@@ -40,11 +41,13 @@ const meta = {
   component: Highlights,
   decorators: [
     (Story) => (
-      <div className="bp-root">
-        <div className="bp-page">
-          <Story />
+      <ToastProvider>
+        <div className="bp-root">
+          <div className="bp-page">
+            <Story />
+          </div>
         </div>
-      </div>
+      </ToastProvider>
     ),
   ],
   args: { book: toBookDetail(PIRANESI_15.book) },

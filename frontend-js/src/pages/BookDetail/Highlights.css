@@ -522,11 +522,48 @@ button.bm-plate:focus-visible {
   font: 500 15px / 1 var(--sans);
   text-decoration: none;
 }
-.bp-quote-actions .bp-quote-delete.btn.sm {
+.bp-quote-actions .bp-quote-more.btn.sm {
   width: 44px;
-  margin-left: auto;
   justify-content: center;
   padding: 0;
+}
+/* The tools wait at opacity 0, never visibility or display, so the keyboard still reaches them. */
+.bp-quote-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  opacity: 0;
+}
+.bp-quote:focus-within .bp-quote-tools {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .bp-quote:hover .bp-quote-tools {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bp-quote-tools {
+    transition: opacity 120ms var(--ease-out);
+  }
+}
+/* A touch screen's ⋯ button has no tools around it to push it to the right. */
+.bp-quote-actions > .bp-quote-more {
+  margin-left: auto;
+}
+/* An open menu hangs below its card: out of the card's paint containment, its 3D turn, and the cards below it. */
+.bp-quote:has(.shd-menu) {
+  z-index: 3;
+  perspective: none;
+  content-visibility: visible;
+}
+.bp-quote:has(.shd-menu) .bp-quote-inner {
+  transform-style: flat;
+}
+.bp-quote-actions .copy-feedback:not(:empty) {
+  margin-left: 0;
+  padding-inline: 4px;
 }
 .bp-quote-actions .btn:focus-visible {
   outline: 2px solid var(--ink-0);
@@ -709,6 +746,43 @@ button.bm-plate:focus-visible {
   .bp-qc-actions .btn.sm {
     min-height: 44px;
   }
+}
+
+/* The touch actions sheet: each action a full-width row, the colours as one row of 44px chips. */
+.hl-sheet {
+  display: grid;
+  gap: 4px;
+  padding: 16px 16px 24px;
+}
+.hl-sheet .btn,
+.hl-sheet .btn.sm {
+  justify-content: flex-start;
+  height: auto;
+  min-height: 48px;
+  padding: 0 12px;
+  font: 500 16px / 1 var(--sans);
+}
+.hl-sheet .btn:focus-visible,
+.hl-sheet .rd-chip:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: 2px;
+}
+.hl-sheet .copy-feedback:not(:empty) {
+  margin: 0;
+  padding: 0 12px;
+}
+.hl-sheet .copy-feedback:empty {
+  display: none;
+}
+.hl-sheet-colours {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+}
+.hl-sheet-colours .rd-chip {
+  flex: 1;
+  justify-content: center;
+  height: 44px;
 }
 
 @media (prefers-reduced-motion: reduce) {

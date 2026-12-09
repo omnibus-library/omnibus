@@ -12,24 +12,21 @@ import {
   type BookDetail,
   deleteHighlight,
   type Highlight,
+  type HighlightColor,
   type Progress,
+  recolorHighlight,
 } from "../../api";
 import { classes } from "../../classes";
-import { Button, ButtonLink } from "../../components/Button/Button";
+import { Button } from "../../components/Button/Button";
 import {
   ConfirmDialog,
   ConfirmModal,
 } from "../../components/ConfirmModal/ConfirmModal";
-import {
-  ChevronDownGlyph,
-  DownloadGlyph,
-  RotateGlyph,
-  TrashGlyph,
-} from "../../components/Glyphs/Glyphs";
+import { ChevronDownGlyph } from "../../components/Glyphs/Glyphs";
 import { Loading } from "../../components/Loading/Loading";
 import "../../components/Browse/Browse.css";
 import { QuoteCard } from "../../components/QuoteCard/QuoteCard";
-import { formatLongDate } from "../../format";
+import { useToast } from "../../components/Toast/Toast";
 import { prefersReducedMotion } from "../../motion";
 import {
   COARSE_POINTER_QUERY,
@@ -48,8 +45,8 @@ import {
 } from "./bookMap";
 import { ChapterRows, type RowKey } from "./ChapterRows";
 import { EmptyNote } from "./EmptyNote";
+import { ActionsSheet, HighlightCard } from "./HighlightCard";
 import { HighlightsToolbar } from "./HighlightsToolbar";
-import { highlightLocator, readerDeepLink } from "./highlightAnchors";
 import {
   filterHighlights,
   type HighlightFilter,
@@ -66,160 +63,10 @@ import {
   progressQuery,
   useWish,
 } from "./queries";
-import { RenderedMarkdown } from "./RenderedMarkdown";
-import type { Chapter } from "./readout";
 import { useSearchMarks } from "./searchMarks";
 import "./Highlights.css";
 
-function CopyAction({ text }: { text: string | null }) {
-  const [label, setLabel] = useState("Copy");
-  // One timer: a second press restarts the wait, and leaving the card ends it.
-  const reset = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(reset.current), []);
-  const copy = async () => {
-    if (text === null) return;
-    setLabel(
-      await navigator.clipboard.writeText(text).then(
-        () => "Copied",
-        () => "Couldn’t copy",
-      ),
-    );
-    clearTimeout(reset.current);
-    reset.current = setTimeout(() => setLabel("Copy"), 1500);
-  };
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      data-testid="highlight-copy"
-      disabled={text === null}
-      onClick={copy}
-    >
-      {label}
-    </Button>
-  );
-}
-
-type CardProps = {
-  book: BookDetail;
-  highlight: Highlight;
-  chapters: readonly Chapter[];
-  onSaveImage: (h: Highlight) => void;
-  onDelete: (h: Highlight) => void;
-};
-
-/** A passage on a card that turns over to its shareable face, where "Save image…" opens the quote card editor. */
-function HighlightCard({
-  book,
-  highlight,
-  chapters,
-  onSaveImage,
-  onDelete,
-}: CardProps) {
-  const { anchor, color, note, noteHtml, text } = highlight;
-  const locator = anchor && highlightLocator(anchor, chapters);
-  const date = formatLongDate(highlight.createdAt);
-  const author = book.authors[0];
-  const [flipped, setFlipped] = useState(false);
-  const front = useRef<HTMLDivElement>(null);
-  const back = useRef<HTMLDivElement>(null);
-  // The hidden face is inert and cannot take focus until it is the live one, so focus
-  // follows the card only after React has rendered the turn.
-  const turn = (toBack: boolean) => {
-    flushSync(() => setFlipped(toBack));
-    (toBack ? back : front).current
-      ?.querySelector<HTMLElement>("[data-flip]")
-      ?.focus();
-  };
-  return (
-    <li
-      className={flipped ? "bp-quote is-flipped" : "bp-quote"}
-      data-testid="highlight-card"
-      data-color={color}
-      data-highlight-id={highlight.id}
-      // Not a tab stop: a jump from the map puts focus on the card it lands on.
-      tabIndex={-1}
-    >
-      <div className="bp-quote-inner">
-        <div
-          ref={front}
-          className="bp-quote-face bp-quote-front"
-          data-testid="highlight-front"
-          inert={flipped}
-        >
-          <blockquote>{text ?? "(highlighted passage)"}</blockquote>
-          {note && (
-            <div className="bp-quote-note" data-testid="highlight-note">
-              <RenderedMarkdown html={noteHtml} md={note} />
-            </div>
-          )}
-          <p className="bp-quote-meta" data-testid="highlight-meta">
-            {locator ? `${locator} · ${date}` : date}
-          </p>
-          <div className="bp-quote-actions">
-            {anchor && (
-              <ButtonLink
-                to={readerDeepLink(highlight.bookUuid, anchor)}
-                variant="ghost"
-                size="sm"
-                data-testid="highlight-open"
-              >
-                Open in book
-              </ButtonLink>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              data-flip
-              data-testid="highlight-quote"
-              // A passage saved before the text column has none to put on a card.
-              disabled={text === null}
-              onClick={() => turn(true)}
-            >
-              Make quote card
-            </Button>
-            <CopyAction text={text} />
-            <Button
-              variant="ghost"
-              size="sm"
-              className="bp-quote-delete"
-              aria-label="Delete highlight"
-              title="Delete highlight"
-              data-testid="highlight-delete"
-              onClick={() => onDelete(highlight)}
-            >
-              <TrashGlyph />
-            </Button>
-          </div>
-        </div>
-        <div
-          ref={back}
-          className="bp-quote-face bp-quote-back"
-          data-testid="highlight-back"
-          inert={!flipped}
-        >
-          <p className="bp-qc-text">{text}</p>
-          <p className="bp-qc-cite">
-            <strong>{book.title}</strong>
-            {author && ` · ${author}`}
-          </p>
-          <div className="bp-qc-actions">
-            <Button size="sm" onClick={() => onSaveImage(highlight)}>
-              <DownloadGlyph />
-              Save image…
-            </Button>
-            <Button size="sm" data-flip onClick={() => turn(false)}>
-              <RotateGlyph />
-              Flip back
-            </Button>
-          </div>
-        </div>
-      </div>
-    </li>
-  );
-}
-
-/** The passages the reader saved, as cards that turn into quote cards, with open, copy and delete on each. */
+/** The passages the reader saved, as cards that turn into quote cards, with open, copy, recolour and delete on each. */
 export function Highlights({ book }: { book: BookDetail }) {
   return useWish(book) ? (
     <section className="bp-highlights" aria-labelledby={TITLE_ID}>
@@ -314,8 +161,22 @@ function Passages({ book }: { book: BookDetail }) {
   const { queryKey } = highlightsQuery(book.uuid);
   const highlights = useQuery(highlightsQuery(book.uuid));
   const { structure, toc } = useStructure(book);
+  const toast = useToast();
+  // Computed once for every card, which each would otherwise subscribe on its own.
+  const coarse = useMediaQuery(COARSE_POINTER_QUERY);
   const [deleting, setDeleting] = useState<Highlight | null>(null);
   const [quoting, setQuoting] = useState<Highlight | null>(null);
+  const [sheet, setSheet] = useState<{
+    highlight: Highlight;
+    quoteCard: () => void;
+    closing: boolean;
+  } | null>(null);
+  // What the sheet's choice does once it has left, so its return of focus has finished first.
+  const afterSheet = useRef<(() => void) | undefined>(undefined);
+  const leaveSheet = (then?: () => void) => {
+    afterSheet.current = then;
+    setSheet((was) => was && { ...was, closing: true });
+  };
   const remove = useMutation({
     mutationFn: (highlight: Highlight) => deleteHighlight(highlight.id),
     // The row leaves only once the server has confirmed it.
@@ -326,6 +187,24 @@ function Passages({ book }: { book: BookDetail }) {
       setDeleting(null);
     },
   });
+  const recolor = useMutation({
+    mutationFn: ({ id, color }: { id: number; color: HighlightColor }) =>
+      recolorHighlight(id, color),
+    // The card repaints only once the server has the new colour.
+    onSuccess: (_done, { id, color }) =>
+      client.setQueryData<Highlight[]>(queryKey, (old) =>
+        old?.map((h) => (h.id === id ? { ...h, color } : h)),
+      ),
+    onError: (error) =>
+      toast(`Couldn’t recolour the passage: ${error.message}`),
+  });
+  const askToDelete = (highlight: Highlight) => {
+    remove.reset();
+    setDeleting(highlight);
+  };
+  const changeColor = (highlight: Highlight, color: HighlightColor) => {
+    if (color !== highlight.color) recolor.mutate({ id: highlight.id, color });
+  };
   const list = highlights.data;
   // The cards name chapters as the map and rows do, so from the same structure.
   const chapters =
@@ -336,11 +215,13 @@ function Passages({ book }: { book: BookDetail }) {
       book={book}
       highlight={highlight}
       chapters={chapters}
+      coarse={coarse}
       onSaveImage={setQuoting}
-      onDelete={(h) => {
-        remove.reset();
-        setDeleting(h);
-      }}
+      onDelete={askToDelete}
+      onRecolor={changeColor}
+      onActions={(highlight, quoteCard) =>
+        setSheet({ highlight, quoteCard, closing: false })
+      }
     />
   );
   return (
@@ -382,6 +263,21 @@ function Passages({ book }: { book: BookDetail }) {
         </>
       ) : (
         <Listing list={list} structure={structure} card={card} />
+      )}
+      {sheet && (
+        <ActionsSheet
+          highlight={sheet.highlight}
+          closing={sheet.closing}
+          onDismiss={() => leaveSheet()}
+          onClosed={() => {
+            setSheet(null);
+            afterSheet.current?.();
+          }}
+          onLeave={leaveSheet}
+          onQuoteCard={sheet.quoteCard}
+          onDelete={askToDelete}
+          onRecolor={changeColor}
+        />
       )}
       {quoting && (
         <ConfirmModal
