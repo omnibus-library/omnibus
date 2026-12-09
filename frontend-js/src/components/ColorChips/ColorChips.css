@@ -1,0 +1,19 @@
+/* A highlight colour's dot, inside any chip that names one. */
+.rd-chip-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--hl-amber);
+}
+.rd-chip-dot[data-color="green"] {
+  background: var(--hl-green);
+}
+.rd-chip-dot[data-color="blue"] {
+  background: var(--hl-blue);
+}
+.rd-chip-dot[data-color="rose"] {
+  background: var(--hl-rose);
+}
+.rd-chip-dot[data-color="violet"] {
+  background: var(--hl-violet);
+}
