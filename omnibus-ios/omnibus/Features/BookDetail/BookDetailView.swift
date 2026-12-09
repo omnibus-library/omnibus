@@ -570,16 +570,23 @@ struct BookDetailView: View {
                     jumpClearance: Self.tabStrip + 16
                 )
             case .reviews:
-                BookReviewsTab(book: book, model: model, onCompose: composeReview)
+                // The journal sits outside the reviews' own states, so it never waits on them.
+                VStack(alignment: .leading, spacing: 32) {
+                    BookReviewsTab(book: book, model: model, onCompose: composeReview)
+                    BookJournalSection(
+                        book: book,
+                        model: model,
+                        viewerId: app.user?.id,
+                        onWrite: { composing = .new },
+                        onOpenEntry: { openJournal = $0 }
+                    )
+                }
             case .highlights:
                 BookHighlightsTab(
                     book: book,
                     model: model,
-                    viewerId: app.user?.id,
                     onQuote: { quote($0) },
-                    onOpenInBook: { openInBook($0, book) },
-                    onWrite: { composing = .new },
-                    onOpenEntry: { openJournal = $0 }
+                    onOpenInBook: { openInBook($0, book) }
                 )
             case .files:
                 BookFilesTab(book: book, model: model) { showAlignment = true }

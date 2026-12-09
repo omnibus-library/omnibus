@@ -4,6 +4,7 @@ import { Route, Routes, useLocation } from "react-router";
 import { expect, waitFor, within } from "storybook/test";
 import {
   getGetAlignmentMockHandler200,
+  getGetBookHouseholdMockHandler200,
   getGetBookInsightsMockHandler200,
   getGetEbookByUuidMockHandler404,
   getGetProgressMockHandler200,
@@ -29,6 +30,7 @@ import {
   aWireAlignment,
   aWireAudiobook,
   aWireBook,
+  aWireBookHouseholdReader,
   aWireFile,
   aWireHighlight,
   aWireInsights,
@@ -40,6 +42,7 @@ import {
   aWireReadStatus,
   aWireReview,
   aWireSeries,
+  LONG_REVIEW_BODY,
   WIRE_ADA,
 } from "../../testing/wire";
 import { BookDetail } from "./BookDetail";
@@ -482,6 +485,99 @@ export const LeaveAReviewLandsOnTheRatingInTheReviewsTab: Story = {
         within(reviews).getByRole("group", { name: "Your rating" }),
       ).toContainElement(document.activeElement as HTMLElement),
     );
+  },
+};
+
+export const LeaveAReviewOnAPhoneLandsOnReadYourReview: Story = {
+  ...atWidth(390),
+  beforeEach({ msw }) {
+    msw.use(
+      ...readStatusHandlers(
+        aWireReadStatus({ status: "finished", finished_at: 1_760_000_000 }),
+      ),
+      // Written but unrated, so the finish card still asks for a review.
+      ...reviewHandlers({
+        mine: aWireReview({
+          stars: null,
+          rated_at: null,
+          ...LONG_REVIEW_BODY,
+        }),
+      }),
+      ...bookDetailHandlers(BOOK),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /Leave a review/ }),
+    );
+
+    const reviews = await canvas.findByRole("tabpanel", {
+      name: "Reviews & Journal",
+    });
+    await waitFor(() =>
+      expect(
+        within(reviews).getByRole("button", { name: "Read your review" }),
+      ).toHaveFocus(),
+    );
+  },
+};
+
+export const LeaveAReviewAfterSeeAllStillLandsInYourReview: Story = {
+  ...atWidth(390),
+  beforeEach({ msw }) {
+    msw.use(
+      ...readStatusHandlers(
+        aWireReadStatus({ status: "finished", finished_at: 1_760_000_000 }),
+      ),
+      ...reviewHandlers({
+        mine: aWireReview({ stars: null, rated_at: null, ...LONG_REVIEW_BODY }),
+        others: [
+          aWireOtherReview(),
+          aWireOtherReview({ user_id: 8, username: "linus" }),
+        ],
+      }),
+      ...bookDetailHandlers(BOOK),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("tab", { name: "Reviews & Journal" }),
+    );
+    const reviews = await canvas.findByRole("tabpanel", {
+      name: "Reviews & Journal",
+    });
+    await userEvent.click(
+      await within(reviews).findByTestId("reviews-see-all"),
+    );
+    await within(reviews).findByTestId("reviews-all");
+    await userEvent.click(canvas.getByRole("tab", { name: "Overview" }));
+
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /Leave a review/ }),
+    );
+
+    await waitFor(() =>
+      expect(
+        canvas.getByTestId("my-review").contains(document.activeElement),
+      ).toBe(true),
+    );
+  },
+};
+
+export const TheOverviewHouseholdLinesShowAtDesktop: Story = {
+  ...atWidth(1440),
+  beforeEach({ msw }) {
+    msw.use(
+      getGetBookHouseholdMockHandler200([aWireBookHouseholdReader()]),
+      ...bookDetailHandlers(BOOK),
+    );
+  },
+  play: async ({ canvas }) => {
+    const household = await canvas.findByRole("region", { name: "Household" });
+
+    const lines = household.querySelectorAll(".bp-household-meta");
+    await expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) await expect(line).toBeVisible();
   },
 };
 

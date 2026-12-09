@@ -234,6 +234,18 @@ export function aWireOtherReview(
   };
 }
 
+const LONG_REVIEW_TEXT = Array.from(
+  { length: 6 },
+  (_, i) =>
+    `Sentence ${i + 1}: the station creaks, the crew argues, and the answer from the dark keeps arriving a little earlier each night.`,
+).join(" ");
+
+/** A review body long enough for any clamp to cut: one paragraph of six sentences, as Markdown and as the server renders it. */
+export const LONG_REVIEW_BODY = {
+  body_md: LONG_REVIEW_TEXT,
+  body_html: `<p>${LONG_REVIEW_TEXT}</p>`,
+};
+
 /** The household summary for `stars`, one reader per value, every one of the ten buckets present. */
 export function aWireReviewSummary(...stars: number[]): ReviewSummary {
   const total = stars.reduce((sum, s) => sum + s, 0);
