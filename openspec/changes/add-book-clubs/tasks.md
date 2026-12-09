@@ -56,7 +56,7 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 
 ## 7. User docs
 
-- [ ] 7.1 Add `site/src/docs/` pages for clubs (joining, invitations, books, progress sharing) and shared notes (audiences, sharing device highlights from the book page, unlocking, devices, assistant-written notes), plus an admin note on the switch; add them to `site/docs-nav.json`; verify `just site-docs` and `just site-docs-check`
+- [x] 7.1 Add `site/src/docs/` pages for clubs (joining, invitations, books, progress sharing) and shared notes (audiences, sharing device highlights from the book page, unlocking, devices, assistant-written notes), plus an admin note on the switch; add them to `site/docs-nav.json`; verify `just site-docs` and `just site-docs-check`
 
 ## 8. Integration
 
