@@ -95,7 +95,7 @@ pub struct WriteSharedNoteParams {
     /// The passage exactly as read_chapter_text gave it (up to 2,000 characters). It
     /// must occur exactly once in that spine document; quote more if it repeats.
     pub quote: String,
-    /// The note, as Markdown (up to 10,000 characters).
+    /// The note, as Markdown (up to 4,096 characters).
     pub note: String,
     /// Amber when left out.
     pub color: Option<HighlightColor>,
