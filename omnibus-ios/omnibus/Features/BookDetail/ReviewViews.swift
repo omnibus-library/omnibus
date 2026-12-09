@@ -260,7 +260,7 @@ struct BookReviewsTab: View {
         VStack(alignment: .leading, spacing: 0) {
             HouseholdHeading(reviews: reviews)
 
-            ScrollView(.horizontal) {
+            SideRail(outset: 16) {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(reviews.others) { review in
                         OtherReviewRow(review: review, viewerStatus: model.readStatus, inRow: true)
@@ -268,9 +268,9 @@ struct BookReviewsTab: View {
                     }
                     seeAll
                 }
+                // Gives the row its tallest card's height, which the other cards and See all then fill.
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
             .padding(.top, 14)
             .accessibilityIdentifier("household-row")
         }
@@ -292,6 +292,7 @@ struct BookReviewsTab: View {
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(PressableStyle())
+        .accessibilityLabel("See all household reviews")
         .accessibilityIdentifier("household-see-all")
     }
 
@@ -419,6 +420,8 @@ struct MyReviewCard: View {
         .padding(.bottom, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.bg1Color))
+        // An opened card belongs to the review it opened on, not to the next one written.
+        .onChange(of: DetailReviews.compactState(review)) { expanded = false }
         .confirmationDialog(
             "Delete your review?", isPresented: $confirmDelete, titleVisibility: .visible
         ) {
@@ -691,11 +694,12 @@ struct ReadMoreButton: View {
     @Binding var expanded: Bool
 
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button {
             Haptics.tap()
-            withAnimation(Motion.snap) { expanded.toggle() }
+            withAnimation(reduceMotion ? nil : Motion.snap) { expanded.toggle() }
         } label: {
             Text(expanded ? "Show less" : title)
                 .font(.ui(15, weight: .semibold))

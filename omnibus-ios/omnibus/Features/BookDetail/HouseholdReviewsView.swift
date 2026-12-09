@@ -8,24 +8,31 @@ import SwiftUI
 struct HouseholdReviewsView: View {
     let uuid: String
 
-    @State private var reviews = BookReviews.empty
+    /// `nil` until the read answers, which is not the same as a household with no reviews.
+    @State private var reviews: BookReviews?
     /// Unread until the status answers, so a spoiler stays veiled until it says finished.
     @State private var readStatus: ReadStatus = .unread
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                HouseholdHeading(reviews: reviews)
-                ForEach(reviews.others) { review in
-                    OtherReviewRow(review: review, viewerStatus: readStatus)
+        Group {
+            if let reviews {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HouseholdHeading(reviews: reviews)
+                        ForEach(reviews.others) { review in
+                            OtherReviewRow(review: review, viewerStatus: readStatus)
+                        }
+                    }
+                    .screenPadding()
+                    .padding(.top, Spacing.md)
+                    .padding(.bottom, 40)
                 }
+                .scrollIndicators(.hidden)
+                .accessibilityIdentifier("household-list")
+            } else {
+                LoadingView()
             }
-            .screenPadding()
-            .padding(.top, Spacing.md)
-            .padding(.bottom, 40)
         }
-        .scrollIndicators(.hidden)
-        .accessibilityIdentifier("household-list")
         .background(ScreenBackground())
         .navigationTitle("Household")
         .navigationBarTitleDisplayMode(.inline)
