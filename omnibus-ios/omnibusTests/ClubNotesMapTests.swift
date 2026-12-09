@@ -231,6 +231,12 @@ struct ClubNotesMapTests {
         #expect((width ?? .infinity) <= 240)
     }
 
+    @Test func aSearchedNoteKeepsTheTypeOfTheNoteUnsearched() {
+        #expect(ClubNoteCard<EmptyView>.searchedFont == JournalBody.Face.interface.font)
+        #expect(ClubNoteCard<EmptyView>.searchedLineSpacing == JournalBody.Face.interface.lineSpacing)
+        #expect(ClubNoteCard<EmptyView>.searchedParagraphSpacing == 13)
+    }
+
     @Test func aPlainNoteIsParagraphsWithoutSpoilers() {
         #expect(ClubNoteCard<EmptyView>.isPlain("Just **words** here."))
         #expect(!ClubNoteCard<EmptyView>.isPlain("It ends in ||fire||."))

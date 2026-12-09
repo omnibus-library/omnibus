@@ -308,12 +308,12 @@ struct ClubNoteCard<MenuItems: View>: View {
     @ViewBuilder
     private func noteBody(_ note: String) -> some View {
         if !query.isEmpty, Self.isPlain(note) {
-            VStack(alignment: .leading, spacing: 13) {
+            VStack(alignment: .leading, spacing: Self.searchedParagraphSpacing) {
                 ForEach(Array(ClubNotesMap.markedNote(note, query: query, colour: mark).enumerated()), id: \.offset) { _, line in
                     Text(line)
-                        .font(.ui(14.5))
+                        .font(Self.searchedFont)
                         .foregroundStyle(palette.ink1Color)
-                        .lineSpacing(3)
+                        .lineSpacing(Self.searchedLineSpacing)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -321,6 +321,12 @@ struct ClubNoteCard<MenuItems: View>: View {
             JournalBody(md: note, face: .interface)
         }
     }
+
+    /// The searched note keeps the unsearched one's type, so a keystroke never resizes the cards.
+    static var searchedFont: Font { JournalBody.Face.interface.font }
+    static var searchedLineSpacing: CGFloat { JournalBody.Face.interface.lineSpacing }
+    /// JournalBody's gap between paragraphs.
+    static var searchedParagraphSpacing: CGFloat { 13 }
 
     /// Paragraphs with no spoiler: setting those as marked text keeps their inline formatting and links.
     static func isPlain(_ note: String) -> Bool {
