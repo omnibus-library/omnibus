@@ -32,7 +32,9 @@ action=test
 # Nothing reads UI-test coverage, and instrumenting for it slows the build.
 coverage=YES
 case "$suite" in
-  unit) only=("-only-testing:omnibusTests") ;;
+  # Swift Testing already runs the suite concurrently in-process; a parallel
+  # run would only add a cold-booted simulator clone.
+  unit) only=("-only-testing:omnibusTests" -parallel-testing-enabled NO) ;;
   ui) only=("-only-testing:omnibusUITests") coverage=NO ;;
   ui/?*) only=("-only-testing:omnibusUITests/${suite#ui/}") coverage=NO ;;
   all) only=() ;;
