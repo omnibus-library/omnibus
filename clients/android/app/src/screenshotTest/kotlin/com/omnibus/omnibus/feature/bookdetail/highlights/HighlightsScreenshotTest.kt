@@ -64,6 +64,104 @@ private fun row(
 @Composable
 private fun HighlightsShot(content: HighlightsUIContent) {
     Shot {
-        HighlightsContent(HighlightsUIState(content, NOW_MILLIS), onRetry = {})
+        HighlightsContent(HighlightsUIState(content, NOW_MILLIS), HighlightsHandlers())
     }
+}
+
+private fun column(index: Int, colors: List<HighlightColor>, weight: Double, title: String = "Chapter ${index + 1}") =
+    MapColumnUi(index, title, weight, colors)
+
+private val FIVE = HighlightColor.entries
+
+private fun chapterRow(index: Int, title: String, count: Int, open: Boolean = true, reading: Boolean = false) = ChapterRowUi(
+    key = RowKey.Chapter(index),
+    title = title,
+    count = count,
+    mix = FIVE.map { ColorCount(it, 1 + it.ordinal % 2) },
+    open = open,
+    reading = reading,
+    rows = List(if (open) count else 0) { row(index * 100L + it, text = "A passage in $title, number ${it + 1}", note = "A note".takeIf { _ -> it == 0 }, color = FIVE[it % FIVE.size], chapterNumber = index + 1) },
+)
+
+/** Three chapters with 15 highlights: few enough that every one is a dot, with the reader in the third. */
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun HighlightsMapWithDots() {
+    val map = BookMapUi(
+        columns = listOf(
+            column(0, FIVE + FIVE, 40.0),
+            column(1, listOf(HighlightColor.Blue, HighlightColor.Rose, HighlightColor.Amber), 22.0),
+            column(2, FIVE.take(4), 22.0),
+            column(3, emptyList(), 8.0),
+            column(4, emptyList(), 8.0),
+        ),
+        marks = MapMarks.Dots,
+        mark = ReaderMark(column = 2, fill = 45.0, percent = 58),
+        numbered = setOf(0, 1, 2, 3, 4),
+        lead = listOf(chapterRow(0, "Part One", 10, reading = false), chapterRow(1, "Part Two", 3), chapterRow(2, "Part Three", 4, reading = true)),
+        folded = emptyList(),
+        foldOpen = false,
+        foldedHighlights = 0,
+        emptyChapters = 2,
+        groups = emptyList(),
+    )
+    HighlightsShot(HighlightsUIContent.Loaded(rows = map.lead.flatMap { it.rows }, map = map))
+}
+
+/** A book with 40 chapters and a crowded one, so every column is a bar; one chapter open and the rest folded. */
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun HighlightsMapWithBarsAndFold() {
+    val columns = List(40) { i ->
+        column(i, List(if (i == 27) 30 else (i * 7) % 9) { FIVE[(it + i) % FIVE.size] }, 2.5)
+    }
+    val map = BookMapUi(
+        columns = columns,
+        marks = MapMarks.Bars,
+        mark = ReaderMark(column = 27, fill = 60.0, percent = 62),
+        numbered = setOf(0, 39),
+        lead = listOf(chapterRow(27, "The Burning", 9, reading = true)),
+        folded = List(2) { chapterRow(it, "Chapter ${it + 1}", 4, open = false) },
+        foldOpen = false,
+        foldedHighlights = 503,
+        emptyChapters = 12,
+        groups = emptyList(),
+    )
+    HighlightsShot(HighlightsUIContent.Loaded(rows = map.lead.flatMap { it.rows }, map = map))
+}
+
+/** The fold expanded, with a closed chapter, and the PDF pages group. */
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun HighlightsChapterRows() {
+    val folded = listOf(chapterRow(0, "Chapter 1", 4, open = false), chapterRow(1, "Chapter 2", 4, open = true))
+    val map = BookMapUi(
+        columns = List(3) { column(it, FIVE.take(it + 2), 33.0) },
+        marks = MapMarks.Dots,
+        mark = null,
+        numbered = setOf(0, 2),
+        lead = listOf(chapterRow(2, "The Burning", 3)),
+        folded = folded,
+        foldOpen = true,
+        foldedHighlights = 8,
+        emptyChapters = 1,
+        groups = listOf(chapterRow(9, "", 2, open = false).copy(key = RowKey.PdfPages)),
+    )
+    HighlightsShot(HighlightsUIContent.Loaded(rows = emptyList(), map = map))
+}
+
+/** The chapters couldn't load: the message, then the rows in book order with no map. */
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun HighlightsStructureFailed() {
+    HighlightsShot(
+        HighlightsUIContent.Loaded(
+            rows = listOf(row(1, text = "Only passage", chapterNumber = 2), row(2, text = "Another", color = HighlightColor.Rose)),
+            structureFailed = true,
+        ),
+    )
 }

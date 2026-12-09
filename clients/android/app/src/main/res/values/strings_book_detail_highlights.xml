@@ -23,4 +23,45 @@
     <string name="book_detail_highlights_quote_card">Make a quote card</string>
     <!-- Menu item that shares a highlight's passage as text. -->
     <string name="book_detail_highlights_share">Share</string>
+    <!-- Shown above the highlights when the book's chapters could not be read, so there is no map. -->
+    <string name="book_detail_highlights_structure_failed">The chapters couldn\'t load.</string>
+    <!-- Spoken description of the map of the book's chapters. -->
+    <string name="book_detail_highlights_map">Highlights by chapter</string>
+    <!-- Spoken description of the map when the reader's place is known. %1$d is the percent through the book. -->
+    <string name="book_detail_highlights_map_you">Highlights by chapter. You are %1$d%% through the book.</string>
+    <!-- Label on the map's marker for the reader's place. %1$d is the percent through the book. -->
+    <string name="book_detail_highlights_map_marker">You · %1$d%%</string>
+    <!-- Control that lists the chapters with highlights and scrolls to the one chosen. -->
+    <string name="book_detail_highlights_jump">Jump to chapter</string>
+    <!-- Kicker above the chapter the reader is in. -->
+    <string name="book_detail_highlights_reading_now">Reading now</string>
+    <!-- Titles of the groups listed after the chapters. -->
+    <string name="book_detail_highlights_pdf_pages">PDF pages</string>
+    <string name="book_detail_highlights_unplaced">Unplaced</string>
+    <!-- Spoken state of a row that is open or closed. -->
+    <string name="book_detail_highlights_expanded">Expanded</string>
+    <string name="book_detail_highlights_collapsed">Collapsed</string>
+    <!-- Actions of the row that holds the folded chapters. -->
+    <string name="book_detail_highlights_show">Show</string>
+    <string name="book_detail_highlights_hide">Hide</string>
+    <!-- What a chapter's row is called to a screen reader. %1$s is its title, %2$d how many highlights it holds. -->
+    <plurals name="book_detail_highlights_chapter_label">
+        <item quantity="one">%1$s, %2$d highlight</item>
+        <item quantity="other">%1$s, %2$d highlights</item>
+    </plurals>
+    <!-- First part of the row that holds the folded chapters. -->
+    <plurals name="book_detail_highlights_other_chapters">
+        <item quantity="one">%d other chapter</item>
+        <item quantity="other">%d other chapters</item>
+    </plurals>
+    <!-- A number of highlights. -->
+    <plurals name="book_detail_highlights_count">
+        <item quantity="one">%d highlight</item>
+        <item quantity="other">%d highlights</item>
+    </plurals>
+    <!-- Closes the list: the chapters that have no highlights. -->
+    <plurals name="book_detail_highlights_no_highlights_yet">
+        <item quantity="one">%d more chapter, no highlights yet</item>
+        <item quantity="other">%d more chapters, no highlights yet</item>
+    </plurals>
 </resources>

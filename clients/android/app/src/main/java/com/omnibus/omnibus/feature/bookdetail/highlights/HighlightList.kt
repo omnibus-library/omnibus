@@ -63,31 +63,36 @@ internal fun filterHighlights(list: List<Highlight>, filter: HighlightFilter): L
 internal fun matchRanges(text: String, query: String): List<IntRange> =
     queryRegex(query)?.findAll(text)?.map { it.range }?.toList().orEmpty()
 
+/** A highlight with its CFI read once, so sorting doesn't parse it on every comparison. */
+private class Placed(val highlight: Highlight) {
+    val steps: List<Int>? = highlight.location?.let(::cfiDocSteps)
+}
+
 /** Spine document first (none last); within one, where the range starts, an unreadable position after the readable ones. */
-private fun byPlace(a: Highlight, b: Highlight): Int {
-    if (a.spineIndex != b.spineIndex) {
-        val first = a.spineIndex ?: return 1
-        val second = b.spineIndex ?: return -1
+private fun byPlace(a: Placed, b: Placed): Int {
+    if (a.highlight.spineIndex != b.highlight.spineIndex) {
+        val first = a.highlight.spineIndex ?: return 1
+        val second = b.highlight.spineIndex ?: return -1
         return first.compareTo(second)
     }
-    val at = a.location?.let(::cfiDocSteps)
-    val bt = b.location?.let(::cfiDocSteps)
+    val at = a.steps
+    val bt = b.steps
     if (at == null || bt == null) return if (at == bt) 0 else if (at == null) 1 else -1
     val aFirst = notAfter(at, bt)
     return if (aFirst == notAfter(bt, at)) 0 else if (aFirst) -1 else 1
 }
 
-private val oldestFirst = compareBy<Highlight>({ it.createdAtMillis ?: 0L }, { it.id })
+private val oldestFirst = compareBy<Placed>({ it.highlight.createdAtMillis ?: 0L }, { it.highlight.id })
 
-private val bookOrder = Comparator<Highlight>(::byPlace).then(oldestFirst)
+private val bookOrder = Comparator<Placed>(::byPlace).then(oldestFirst)
 
 /** A sorted copy of [list]; [list] itself is left as it was. */
-internal fun sortHighlights(list: List<Highlight>, sort: HighlightSort): List<Highlight> = list.sortedWith(
+internal fun sortHighlights(list: List<Highlight>, sort: HighlightSort): List<Highlight> = list.map(::Placed).sortedWith(
     when (sort) {
         HighlightSort.Book -> bookOrder
         HighlightSort.Oldest -> oldestFirst
         HighlightSort.Newest -> oldestFirst.reversed()
-        HighlightSort.Color -> compareBy<Highlight> { it.color.ordinal }.then(bookOrder)
-        HighlightSort.Notes -> compareBy<Highlight> { if (it.hasNote()) 0 else 1 }.then(bookOrder)
+        HighlightSort.Color -> compareBy<Placed> { it.highlight.color.ordinal }.then(bookOrder)
+        HighlightSort.Notes -> compareBy<Placed> { if (it.highlight.hasNote()) 0 else 1 }.then(bookOrder)
     },
-)
+).map { it.highlight }

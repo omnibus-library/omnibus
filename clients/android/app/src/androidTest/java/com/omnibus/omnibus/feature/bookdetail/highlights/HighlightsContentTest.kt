@@ -31,7 +31,7 @@ class HighlightsContentTest {
         rule.setContent {
             OmnibusTheme(darkTheme = true) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    HighlightsContent(HighlightsUIState(content, NOW_MILLIS), onRetry = onRetry)
+                    HighlightsContent(HighlightsUIState(content, NOW_MILLIS), HighlightsHandlers(onRetry = onRetry))
                 }
             }
         }

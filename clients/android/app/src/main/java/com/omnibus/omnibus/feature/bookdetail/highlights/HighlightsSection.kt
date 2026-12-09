@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,15 +28,24 @@ internal object HighlightsSection : BookDetailSection {
         if (context.book.uniqueIdentifier.isNullOrBlank()) return
         val viewModel = hiltViewModel<HighlightsViewModel, HighlightsViewModel.Factory>(
             key = "highlights-${context.book.uuid}",
-            creationCallback = { it.create(context.book.uuid) },
+            creationCallback = { it.create(context.book.uuid, context.book.hasEpub) },
         )
         LaunchedEffect(context.reloadKey) { viewModel.reload(context.reloadKey) }
         val state by viewModel.uiState.collectAsState()
         val androidContext = LocalContext.current
         var quotedPassage by rememberSaveable { mutableStateOf<String?>(null) }
+        val handlers = remember(viewModel) {
+            HighlightsHandlers(
+                onRetry = viewModel::retry,
+                onToggleChapter = viewModel::toggleChapter,
+                onToggleFold = viewModel::toggleFold,
+                onJump = viewModel::jumpToChapter,
+                onJumpHandled = viewModel::jumpHandled,
+            )
+        }
         HighlightsContent(
             state,
-            onRetry = viewModel::retry,
+            handlers,
             modifier = modifier,
             rowActions = { row ->
                 HighlightRowActions(

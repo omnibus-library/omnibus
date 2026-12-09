@@ -33,7 +33,7 @@ class HighlightActionsTest {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     HighlightsContent(
                         HighlightsUIState(HighlightsUIContent.Loaded(rows.toList()), NOW_MILLIS),
-                        onRetry = {},
+                        HighlightsHandlers(),
                         rowActions = { HighlightRowActions(it, onQuoteCard = quoted::add, onShare = shared::add) },
                     )
                 }

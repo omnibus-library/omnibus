@@ -12,10 +12,13 @@ import com.omnibus.omnibus.data.highlights.HighlightsRepository
 import com.omnibus.omnibus.data.highlights.HighlightsState
 import com.omnibus.omnibus.data.highlights.TestHighlightsRepository
 import com.omnibus.omnibus.data.highlights.randomHighlight
+import com.omnibus.omnibus.data.bookprogress.readingRecord
+import com.omnibus.omnibus.data.library.ProgressRecord
 import com.omnibus.omnibus.di.TimeSource
 import com.omnibus.omnibus.feature.bookdetail.progress.BookChapter
 import com.omnibus.omnibus.testing.CollectingScope
 import com.omnibus.omnibus.testing.TestTimeSource
+import com.omnibus.omnibus.testing.randomBoolean
 import com.omnibus.omnibus.testing.randomLong
 import com.omnibus.omnibus.testing.randomString
 import io.kotest.core.spec.style.DescribeSpec
@@ -34,12 +37,38 @@ import kotlinx.coroutines.test.setMain
 /** A highlight [twoChapters] places in chapter 2. */
 private fun placeable(): Highlight = randomHighlight().copy(format = "epub", location = "epubcfi(/6/4)", fraction = 0.6f)
 
-private fun twoChapters() = BookChaptersResult.Success(
-    ebookChapters = listOf(BookChapter(0, null, 0f), BookChapter(1, null, 0.5f)),
+private fun chaptersOf(count: Int) = BookChaptersResult.Success(
+    ebookChapters = List(count) { BookChapter(it, "Chapter ${it + 1}", it.toFloat() / count, spineIndex = it) },
     audioChapters = emptyList(),
     audioFileId = null,
     audioTotalSeconds = null,
 )
+
+private fun twoChapters() = chaptersOf(2)
+
+/** A highlight at the start of spine document [spine], which [chaptersOf] makes chapter `spine + 1`. */
+private fun onSpine(id: Long, spine: Int): Highlight = randomHighlight().copy(
+    id = id,
+    format = "epub",
+    location = "epubcfi(/6/${(spine + 1) * 2}!/4/2,/1:0,/1:5)",
+    spineIndex = spine,
+    fraction = null,
+    createdAtMillis = id,
+)
+
+/** [count] highlights in spine document [spine], with ids from [from]. */
+private fun inSpine(spine: Int, count: Int, from: Long = spine * 1_000L): List<Highlight> =
+    List(count) { onSpine(from + it, spine) }
+
+/** A book whose chapters read and whose progress answered with [records], as a screen that has loaded sees it. */
+private fun ready(
+    uuid: String,
+    chapters: BookChaptersResult = twoChapters(),
+    records: List<ProgressRecord> = emptyList(),
+): TestBookProgressRepository = TestBookProgressRepository().apply {
+    chaptersResults.addLast(chapters)
+    progressFor(uuid).value = BookProgressResult.Success(records, fromServer = true)
+}
 
 /** A chapters source whose first call waits on [gate]. */
 private class GatedBookProgress(private val gate: CompletableDeferred<Unit>) : BookProgressRepository {
@@ -70,7 +99,13 @@ private inline fun collecting(vm: HighlightsViewModel, block: HighlightsViewMode
     }
 }
 
-private fun HighlightsViewModel.rows() = uiState.value.content.shouldBeInstanceOf<HighlightsUIContent.Loaded>().rows
+private fun HighlightsViewModel.loaded() = uiState.value.content.shouldBeInstanceOf<HighlightsUIContent.Loaded>()
+
+private fun HighlightsViewModel.rows() = loaded().rows
+
+private fun HighlightsViewModel.map() = checkNotNull(loaded().map) { "the map should have loaded" }
+
+private fun BookMapUi.open(index: Int) = (lead + folded).single { it.key == RowKey.Chapter(index) }.open
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HighlightsViewModelTest : DescribeSpec({
@@ -83,7 +118,8 @@ class HighlightsViewModelTest : DescribeSpec({
         repository: HighlightsRepository = TestHighlightsRepository(),
         progress: BookProgressRepository = TestBookProgressRepository(),
         timeSource: TimeSource = TestTimeSource(randomLong()),
-    ) = HighlightsViewModel(bookUuid, repository, progress, timeSource)
+        hasEpub: Boolean = randomBoolean(),
+    ) = HighlightsViewModel(bookUuid, hasEpub, repository, progress, timeSource)
 
     describe("the list state") {
 
@@ -100,14 +136,16 @@ class HighlightsViewModelTest : DescribeSpec({
         }
 
         context("when the highlights have loaded") {
-            it("TC-27: keeps the repository's order") {
+            it("TC-27: lists the rows in book order") {
                 val uuid = randomString()
-                val highlights = List(5) { randomHighlight() }
+                val highlights = listOf(onSpine(1, 2), onSpine(2, 0), onSpine(3, 1))
                 val repository = TestHighlightsRepository()
                 repository.seed(uuid, HighlightsState.Loaded(highlights))
 
-                collecting(sut(uuid, repository)) {
-                    rows().map { it.id } shouldBe highlights.map { it.id }
+                collecting(sut(uuid, repository, ready(uuid, chaptersOf(3)))) {
+                    reload(1)
+
+                    rows().map { it.id } shouldBe listOf(2L, 3L, 1L)
                 }
             }
         }
@@ -118,7 +156,9 @@ class HighlightsViewModelTest : DescribeSpec({
                 val repository = TestHighlightsRepository()
                 repository.seed(uuid, HighlightsState.Loaded(listOf(randomHighlight().copy(text = "  ", note = ""))))
 
-                collecting(sut(uuid, repository)) {
+                collecting(sut(uuid, repository, ready(uuid))) {
+                    reload(1)
+
                     rows().single().text shouldBe null
                     rows().single().note shouldBe null
                 }
@@ -130,10 +170,8 @@ class HighlightsViewModelTest : DescribeSpec({
                 val uuid = randomString()
                 val repository = TestHighlightsRepository()
                 repository.seed(uuid, HighlightsState.Loaded(listOf(placeable())))
-                val progress = TestBookProgressRepository()
-                progress.chaptersResults.addLast(twoChapters())
 
-                collecting(sut(uuid, repository, progress)) {
+                collecting(sut(uuid, repository, ready(uuid))) {
                     reload(1)
 
                     rows().single().chapterNumber shouldBe 2
@@ -146,12 +184,11 @@ class HighlightsViewModelTest : DescribeSpec({
                 val uuid = randomString()
                 val repository = TestHighlightsRepository()
                 repository.seed(uuid, HighlightsState.Loaded(listOf(placeable())))
-                val progress = TestBookProgressRepository()
-                progress.chaptersResults.addLast(BookChaptersResult.Failed(BookProgressError.Unreachable))
 
-                collecting(sut(uuid, repository, progress)) {
+                collecting(sut(uuid, repository, ready(uuid, BookChaptersResult.Failed(BookProgressError.Unreachable)))) {
                     reload(1)
 
+                    loaded().structureFailed shouldBe true
                     rows().single().chapterNumber shouldBe null
                 }
             }
@@ -182,6 +219,7 @@ class HighlightsViewModelTest : DescribeSpec({
                     val progress = TestBookProgressRepository()
                     progress.chaptersResults.addLast(BookChaptersResult.Failed(BookProgressError.Unreachable))
                     progress.chaptersResults.addLast(twoChapters())
+                    progress.progressFor(uuid).value = BookProgressResult.Success(emptyList(), fromServer = true)
 
                     collecting(sut(uuid, repository, progress)) {
                         reload(1)
@@ -217,11 +255,431 @@ class HighlightsViewModelTest : DescribeSpec({
                     repository.seed(uuid, HighlightsState.Failed)
                     repository.refreshResults.addLast(HighlightsState.Loaded(listOf(highlight)))
 
-                    collecting(sut(uuid, repository)) {
+                    collecting(sut(uuid, repository, ready(uuid))) {
                         retry()
 
                         rows().map { it.id } shouldBe listOf(highlight.id)
                     }
+                }
+            }
+        }
+    }
+
+    describe("waiting for the structure") {
+        fun loadedWith(uuid: String, highlights: List<Highlight> = inSpine(0, 2)) =
+            TestHighlightsRepository().apply { seed(uuid, HighlightsState.Loaded(highlights)) }
+
+        context("while the chapters are being read") {
+            it("shows Loading") {
+                val uuid = randomString()
+                val progress = GatedBookProgress(CompletableDeferred())
+
+                collecting(sut(uuid, loadedWith(uuid), progress)) {
+                    reload(1)
+
+                    uiState.value.content shouldBe HighlightsUIContent.Loading
+                }
+            }
+        }
+
+        context("when the chapters have read but the progress has not answered") {
+            it("shows Loading") {
+                val uuid = randomString()
+                val progress = TestBookProgressRepository().apply { chaptersResults.addLast(chaptersOf(3)) }
+
+                collecting(sut(uuid, loadedWith(uuid), progress)) {
+                    reload(1)
+
+                    uiState.value.content shouldBe HighlightsUIContent.Loading
+                }
+            }
+
+            it("shows the map once the server answers") {
+                val uuid = randomString()
+                val progress = TestBookProgressRepository().apply { chaptersResults.addLast(chaptersOf(3)) }
+
+                collecting(sut(uuid, loadedWith(uuid), progress)) {
+                    reload(1)
+                    progress.progressFor(uuid).value = BookProgressResult.Success(emptyList(), fromServer = true)
+
+                    map().columns.size shouldBe 3
+                }
+            }
+
+            context("when only the device's own position has arrived") {
+                it("shows Loading") {
+                    val uuid = randomString()
+                    val progress = TestBookProgressRepository().apply { chaptersResults.addLast(chaptersOf(3)) }
+                    progress.progressFor(uuid).value = BookProgressResult.Success(emptyList(), fromServer = false)
+
+                    collecting(sut(uuid, loadedWith(uuid), progress)) {
+                        reload(1)
+
+                        uiState.value.content shouldBe HighlightsUIContent.Loading
+                    }
+                }
+            }
+        }
+
+        context("when the highlights failed") {
+            it("shows the failed state without waiting for the structure") {
+                val uuid = randomString()
+                val repository = TestHighlightsRepository().apply { seed(uuid, HighlightsState.Failed) }
+
+                collecting(sut(uuid, repository, GatedBookProgress(CompletableDeferred()))) {
+                    reload(1)
+
+                    uiState.value.content shouldBe HighlightsUIContent.Failed
+                }
+            }
+        }
+    }
+
+    describe("choosing the book's structure") {
+        fun loadedWith(uuid: String, highlights: List<Highlight> = inSpine(0, 2)) =
+            TestHighlightsRepository().apply { seed(uuid, HighlightsState.Loaded(highlights)) }
+
+        context("when the alignment gives two chapters with their spine documents") {
+            it("reads no chapter list") {
+                val uuid = randomString()
+                val progress = ready(uuid, chaptersOf(2))
+
+                collecting(sut(uuid, loadedWith(uuid), progress)) {
+                    reload(1)
+
+                    progress.chapterListCalls shouldBe emptyList()
+                }
+            }
+        }
+
+        context("when the alignment gives fewer than two chapters") {
+            it("reads the chapter list once") {
+                val uuid = randomString()
+                val progress = ready(uuid, chaptersOf(1)).apply {
+                    chapterListResults.addLast(BookChapterListResult.Success(hasText = true, spineCount = 4, chapters = emptyList()))
+                }
+
+                collecting(sut(uuid, loadedWith(uuid), progress)) {
+                    reload(1)
+                    reload(2)
+
+                    progress.chapterListCalls shouldBe listOf(uuid)
+                }
+            }
+
+            it("draws a column for each section of an EPUB the list has no chapters for") {
+                val uuid = randomString()
+                val progress = ready(uuid, chaptersOf(0)).apply {
+                    chapterListResults.addLast(BookChapterListResult.Success(hasText = true, spineCount = 4, chapters = emptyList()))
+                }
+
+                collecting(sut(uuid, loadedWith(uuid), progress, hasEpub = true)) {
+                    reload(1)
+
+                    map().columns.map { it.title } shouldBe listOf("Section 1", "Section 2", "Section 3", "Section 4")
+                }
+            }
+        }
+
+        context("when a chapter has no spine document") {
+            it("reads the chapter list") {
+                val uuid = randomString()
+                val withoutSpine = chaptersOf(3).copy(ebookChapters = chaptersOf(3).ebookChapters.map { it.copy(spineIndex = null) })
+                val progress = ready(uuid, withoutSpine)
+
+                collecting(sut(uuid, loadedWith(uuid), progress)) {
+                    reload(1)
+
+                    progress.chapterListCalls shouldBe listOf(uuid)
+                }
+            }
+        }
+
+        context("when the chapters can't be read") {
+            it("lists the highlights in book order with no map, and says so") {
+                val uuid = randomString()
+                val highlights = listOf(onSpine(1, 2), onSpine(2, 0))
+                val progress = ready(uuid, BookChaptersResult.Failed(BookProgressError.Unreachable))
+
+                collecting(sut(uuid, loadedWith(uuid, highlights), progress)) {
+                    reload(1)
+
+                    loaded().structureFailed shouldBe true
+                    loaded().map shouldBe null
+                    rows().map { it.id } shouldBe listOf(2L, 1L)
+                }
+            }
+        }
+
+        context("when the chapter list can't be read") {
+            it("lists the highlights with no map, and says so") {
+                val uuid = randomString()
+                val progress = ready(uuid, chaptersOf(1)).apply {
+                    chapterListResults.addLast(BookChapterListResult.Failed(BookProgressError.Http(500)))
+                }
+
+                collecting(sut(uuid, loadedWith(uuid), progress)) {
+                    reload(1)
+
+                    loaded().structureFailed shouldBe true
+                    loaded().map shouldBe null
+                }
+            }
+        }
+
+        context("when the book is one document") {
+            it("lists the highlights in book order with no map and no failure") {
+                val uuid = randomString()
+                val progress = ready(uuid, chaptersOf(1)).apply {
+                    chapterListResults.addLast(BookChapterListResult.Success(hasText = true, spineCount = 1, chapters = emptyList()))
+                }
+
+                collecting(sut(uuid, loadedWith(uuid, listOf(onSpine(1, 0), onSpine(2, 0))), progress)) {
+                    reload(1)
+
+                    loaded().map shouldBe null
+                    loaded().structureFailed shouldBe false
+                    rows().map { it.id } shouldBe listOf(1L, 2L)
+                }
+            }
+        }
+    }
+
+    describe("the reader's marker") {
+        val inChapterTwo = readingRecord(50.0, 1, cfi = "epubcfi(/6/4!/4/2)")
+
+        it("sits in the chapter the reading position is in") {
+            val uuid = randomString()
+            val repository = TestHighlightsRepository().apply { seed(uuid, HighlightsState.Loaded(inSpine(0, 2))) }
+
+            collecting(sut(uuid, repository, ready(uuid, chaptersOf(3), listOf(inChapterTwo)))) {
+                reload(1)
+
+                map().mark?.column shouldBe 1
+            }
+        }
+
+        it("names the book's percent") {
+            val uuid = randomString()
+            val repository = TestHighlightsRepository().apply { seed(uuid, HighlightsState.Loaded(inSpine(0, 2))) }
+
+            collecting(sut(uuid, repository, ready(uuid, chaptersOf(3), listOf(inChapterTwo)))) {
+                reload(1)
+
+                map().mark?.percent shouldBe 50
+            }
+        }
+
+        context("when the progress read failed") {
+            fun failed(uuid: String) = ready(uuid, chaptersOf(3)).apply {
+                progressFor(uuid).value = BookProgressResult.Failed(BookProgressError.Unreachable, listOf(inChapterTwo))
+            }
+
+            it("draws no marker, though the device knew a position") {
+                val uuid = randomString()
+                val repository = TestHighlightsRepository().apply { seed(uuid, HighlightsState.Loaded(inSpine(0, 2))) }
+
+                collecting(sut(uuid, repository, failed(uuid))) {
+                    reload(1)
+
+                    map().mark shouldBe null
+                }
+            }
+
+            it("opens the first chapter with highlights when the book has 30") {
+                val uuid = randomString()
+                val repository = TestHighlightsRepository()
+                    .apply { seed(uuid, HighlightsState.Loaded(inSpine(1, 15) + inSpine(2, 15))) }
+
+                collecting(sut(uuid, repository, failed(uuid))) {
+                    reload(1)
+
+                    map().open(1) shouldBe true
+                    map().open(2) shouldBe false
+                }
+            }
+        }
+    }
+
+    describe("opening chapters") {
+        val inChapterTwo = readingRecord(50.0, 1, cfi = "epubcfi(/6/4!/4/2)")
+
+        /** 30 highlights, 10 in each of three chapters, with the reader in the second. */
+        fun thirty(uuid: String) = TestHighlightsRepository().apply {
+            seed(uuid, HighlightsState.Loaded(inSpine(0, 10) + inSpine(1, 10) + inSpine(2, 10)))
+        }
+
+        context("when the book has fewer than 30 highlights") {
+            it("opens every chapter with highlights") {
+                val uuid = randomString()
+                val repository = TestHighlightsRepository()
+                    .apply { seed(uuid, HighlightsState.Loaded(inSpine(0, 5) + inSpine(1, 5) + inSpine(2, 5))) }
+
+                collecting(sut(uuid, repository, ready(uuid, chaptersOf(3), listOf(inChapterTwo)))) {
+                    reload(1)
+
+                    listOf(0, 1, 2).map { map().open(it) } shouldBe listOf(true, true, true)
+                }
+            }
+        }
+
+        context("when the book has 30 highlights") {
+            fun opened(uuid: String) = sut(uuid, thirty(uuid), ready(uuid, chaptersOf(3), listOf(inChapterTwo)))
+
+            it("leads with the reader's chapter, open, and folds the others") {
+                val uuid = randomString()
+
+                collecting(opened(uuid)) {
+                    reload(1)
+
+                    map().lead.map { it.key } shouldBe listOf(RowKey.Chapter(1))
+                    map().open(1) shouldBe true
+                    map().folded.map { it.key } shouldBe listOf(RowKey.Chapter(0), RowKey.Chapter(2))
+                }
+            }
+
+            it("counts the highlights behind the fold") {
+                val uuid = randomString()
+
+                collecting(opened(uuid)) {
+                    reload(1)
+
+                    map().foldedHighlights shouldBe 20
+                }
+            }
+
+            it("keeps the fold closed until it is expanded") {
+                val uuid = randomString()
+
+                collecting(opened(uuid)) {
+                    reload(1)
+
+                    map().foldOpen shouldBe false
+                }
+            }
+
+            context("when the fold is expanded") {
+                it("lists the folded chapters closed, in book order") {
+                    val uuid = randomString()
+
+                    collecting(opened(uuid)) {
+                        reload(1)
+                        toggleFold()
+
+                        map().foldOpen shouldBe true
+                        map().folded.map { it.key to it.open } shouldBe listOf(
+                            RowKey.Chapter(0) to false,
+                            RowKey.Chapter(2) to false,
+                        )
+                    }
+                }
+            }
+
+            context("when a closed chapter is toggled") {
+                it("opens it, leaving the others as they were") {
+                    val uuid = randomString()
+
+                    collecting(opened(uuid)) {
+                        reload(1)
+                        toggleChapter(RowKey.Chapter(2))
+
+                        listOf(0, 1, 2).map { map().open(it) } shouldBe listOf(false, true, true)
+                    }
+                }
+            }
+
+            context("when an open chapter is toggled") {
+                it("closes it without reordering the rows") {
+                    val uuid = randomString()
+
+                    collecting(opened(uuid)) {
+                        reload(1)
+                        toggleChapter(RowKey.Chapter(1))
+
+                        map().open(1) shouldBe false
+                        map().lead.map { it.key } shouldBe listOf(RowKey.Chapter(1))
+                    }
+                }
+            }
+        }
+
+        it("applies the rule once, when the structure first loads") {
+            val uuid = randomString()
+            val repository = TestHighlightsRepository()
+                .apply { seed(uuid, HighlightsState.Loaded(inSpine(0, 5) + inSpine(1, 5) + inSpine(2, 5))) }
+
+            collecting(sut(uuid, repository, ready(uuid, chaptersOf(3), listOf(inChapterTwo)))) {
+                reload(1)
+                repository.seed(uuid, HighlightsState.Loaded(inSpine(0, 15) + inSpine(1, 15) + inSpine(2, 15)))
+
+                listOf(0, 1, 2).map { map().open(it) } shouldBe listOf(true, true, true)
+            }
+        }
+
+        it("counts the chapters that have no highlights") {
+            val uuid = randomString()
+            val repository = TestHighlightsRepository().apply { seed(uuid, HighlightsState.Loaded(inSpine(1, 3))) }
+
+            collecting(sut(uuid, repository, ready(uuid, chaptersOf(4)))) {
+                reload(1)
+
+                map().emptyChapters shouldBe 3
+            }
+        }
+    }
+
+    describe("jumping to a chapter") {
+        val inChapterTwo = readingRecord(50.0, 1, cfi = "epubcfi(/6/4!/4/2)")
+
+        fun thirty(uuid: String) = TestHighlightsRepository().apply {
+            seed(uuid, HighlightsState.Loaded(inSpine(0, 10) + inSpine(1, 10) + inSpine(2, 10)))
+        }
+
+        context("when the chapter is closed") {
+            it("opens it, leaving the others as they were") {
+                val uuid = randomString()
+
+                collecting(sut(uuid, thirty(uuid), ready(uuid, chaptersOf(3), listOf(inChapterTwo)))) {
+                    reload(1)
+                    jumpToChapter(2)
+
+                    listOf(0, 1, 2).map { map().open(it) } shouldBe listOf(false, true, true)
+                }
+            }
+
+            it("expands the fold that holds it") {
+                val uuid = randomString()
+
+                collecting(sut(uuid, thirty(uuid), ready(uuid, chaptersOf(3), listOf(inChapterTwo)))) {
+                    reload(1)
+                    jumpToChapter(2)
+
+                    map().foldOpen shouldBe true
+                }
+            }
+
+            it("asks the list to bring its row into view") {
+                val uuid = randomString()
+
+                collecting(sut(uuid, thirty(uuid), ready(uuid, chaptersOf(3), listOf(inChapterTwo)))) {
+                    reload(1)
+                    jumpToChapter(2)
+
+                    loaded().jump shouldBe JumpTarget.Row(RowKey.Chapter(2))
+                }
+            }
+        }
+
+        context("when the list has scrolled to the row") {
+            it("stops asking") {
+                val uuid = randomString()
+
+                collecting(sut(uuid, thirty(uuid), ready(uuid, chaptersOf(3), listOf(inChapterTwo)))) {
+                    reload(1)
+                    jumpToChapter(2)
+                    jumpHandled()
+
+                    loaded().jump shouldBe null
                 }
             }
         }

@@ -2,13 +2,13 @@ package com.omnibus.omnibus.feature.bookdetail.highlights
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.omnibus.omnibus.data.bookprogress.BookChapterListResult
 import com.omnibus.omnibus.data.bookprogress.BookChaptersResult
 import com.omnibus.omnibus.data.bookprogress.BookProgressRepository
-import com.omnibus.omnibus.data.highlights.Highlight
+import com.omnibus.omnibus.data.bookprogress.BookProgressResult
 import com.omnibus.omnibus.data.highlights.HighlightsRepository
 import com.omnibus.omnibus.data.highlights.HighlightsState
 import com.omnibus.omnibus.di.TimeSource
-import com.omnibus.omnibus.feature.bookdetail.progress.BookChapter
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -18,7 +18,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -29,27 +32,42 @@ data class HighlightsUIState(
     val nowMillis: Long = 0L,
 )
 
-/** The list's content: loading, failed, or the loaded rows in server order. */
+/** The list's content: loading, failed, or the loaded rows. */
 sealed interface HighlightsUIContent {
-    /** Nothing loaded yet, or a fetch is in flight. */
+    /** Nothing loaded yet, or the highlights, the book's structure or the reader's position are still being read. */
     data object Loading : HighlightsUIContent
 
     /** The highlights could not be read and no list was ever loaded. */
     data object Failed : HighlightsUIContent
 
-    /** The loaded rows. The list is empty when the book has no highlights. */
-    data class Loaded(val rows: List<HighlightRowModel>) : HighlightsUIContent
+    /**
+     * The loaded list. It is empty when the book has no highlights.
+     *
+     * @property rows Every highlight, in book order.
+     * @property map The map and the By chapter list, or null for a single-document book and when the structure failed.
+     * @property structureFailed The book's chapters couldn't be read, so [rows] stand alone and the list says so.
+     * @property jump What the list should bring into view; [HighlightsViewModel.jumpHandled] clears it.
+     */
+    data class Loaded(
+        val rows: List<HighlightRowModel>,
+        val map: BookMapUi? = null,
+        val structureFailed: Boolean = false,
+        val jump: JumpTarget? = null,
+    ) : HighlightsUIContent
 }
 
 /**
- * Owns the Highlights list for one book. Highlights come from [HighlightsRepository], and chapter numbers from the
- * book's chapters, which are read once after a success and are never required: without them the footer shows the date.
+ * Owns the Highlights tab for one book. Highlights come from [HighlightsRepository]. The map's columns come from the
+ * book's alignment, else its chapter list, and the reader's marker from its progress; the tab waits for those before it
+ * draws, and the open rule runs once when they first arrive.
  *
  * @property bookUuid The book this list shows.
+ * @property hasEpub Whether the book has an EPUB, which decides how a book with no table of contents is split.
  */
 @HiltViewModel(assistedFactory = HighlightsViewModel.Factory::class)
 class HighlightsViewModel @AssistedInject constructor(
     @Assisted private val bookUuid: String,
+    @Assisted private val hasEpub: Boolean,
     private val highlightsRepository: HighlightsRepository,
     private val progressRepository: BookProgressRepository,
     private val timeSource: TimeSource,
@@ -58,59 +76,100 @@ class HighlightsViewModel @AssistedInject constructor(
     /** Creates a [HighlightsViewModel] for the book with [bookUuid]. */
     @AssistedFactory
     interface Factory {
-        fun create(bookUuid: String): HighlightsViewModel
+        fun create(bookUuid: String, hasEpub: Boolean): HighlightsViewModel
     }
 
-    private val chapters = MutableStateFlow<List<BookChapter>?>(null)
+    private val structure = MutableStateFlow<StructureLoad>(StructureLoad.Pending)
+    private val progress = MutableStateFlow<ProgressAnswer>(ProgressAnswer.Unanswered)
+    private val choices = MutableStateFlow(HighlightsChoices())
 
     /** The reload key of the last load, so re-entering composition with the same key does nothing. */
     private var lastLoadedKey: Int? = null
-    private var chaptersJob: Job? = null
+    private var structureJob: Job? = null
+    private var progressJob: Job? = null
+
+    private val inputs: StateFlow<HighlightsInputs> = combine(
+        highlightsRepository.getHighlightsFlow(bookUuid),
+        structure,
+        progress,
+        ::HighlightsInputs,
+    ).stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        HighlightsInputs(HighlightsState.Loading, StructureLoad.Pending, ProgressAnswer.Unanswered),
+    )
+
+    init {
+        viewModelScope.launch {
+            val rule = inputs.mapNotNull(::openRule).first()
+            choices.update { if (it.ruleOpen == null) it.copy(ruleOpen = rule.chapters, open = rule.open) else it }
+        }
+    }
 
     /** The list's state. It is kept while something collects it. */
-    val uiState: StateFlow<HighlightsUIState> = combine(
-        highlightsRepository.getHighlightsFlow(bookUuid),
-        chapters,
-    ) { state, loadedChapters ->
-        HighlightsUIState(
-            content = when (state) {
-                HighlightsState.Loading -> HighlightsUIContent.Loading
-                HighlightsState.Failed -> HighlightsUIContent.Failed
-                is HighlightsState.Loaded -> HighlightsUIContent.Loaded(
-                    state.highlights.map { it.toRowModel(loadedChapters.orEmpty()) },
-                )
-            },
-            nowMillis = timeSource.nowMillis(),
-        )
+    val uiState: StateFlow<HighlightsUIState> = combine(inputs, choices) { inputs, choices ->
+        HighlightsUIState(highlightsContent(inputs, choices), timeSource.nowMillis())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HighlightsUIState())
 
-    /** Refreshes for [reloadKey] once. A new key refreshes, and loads the chapters if they have not loaded yet. */
+    /** Refreshes for [reloadKey] once. A new key refreshes, and reads the structure if it has not loaded yet. */
     fun reload(reloadKey: Int) {
         if (reloadKey == lastLoadedKey) return
         lastLoadedKey = reloadKey
-        refreshAndLoadChapters()
+        refresh()
     }
 
-    /** Refreshes again after a failure, and loads the chapters if they have not loaded yet. */
-    fun retry() = refreshAndLoadChapters()
+    /** Refreshes again after a failure, and reads the structure if it has not loaded yet. */
+    fun retry() = refresh()
 
-    private fun refreshAndLoadChapters() {
+    /** Opens the row with [key] if it is closed, and closes it if it is open. */
+    fun toggleChapter(key: RowKey) = choices.update { it.copy(open = it.open.toggled(key)) }
+
+    /** Expands the row that holds the folded chapters, or folds them again. */
+    fun toggleFold() = choices.update { it.copy(foldOpen = !it.foldOpen) }
+
+    /** Opens the chapter in map column [column], expanding the fold that holds it, and asks the list to scroll to it. */
+    fun jumpToChapter(column: Int) {
+        val key = RowKey.Chapter(column)
+        val folded = (uiState.value.content as? HighlightsUIContent.Loaded)?.map?.folded.orEmpty().any { it.key == key }
+        choices.update { it.copy(open = it.open + key, foldOpen = it.foldOpen || folded, jump = JumpTarget.Row(key)) }
+    }
+
+    /** Records that the list has scrolled to what [HighlightsUIContent.Loaded.jump] named. */
+    fun jumpHandled() = choices.update { it.copy(jump = null) }
+
+    private fun refresh() {
         viewModelScope.launch { highlightsRepository.refresh(bookUuid) }
-        if (chapters.value != null || chaptersJob?.isActive == true) return
-        chaptersJob = viewModelScope.launch {
-            (progressRepository.getChapters(bookUuid) as? BookChaptersResult.Success)?.let {
-                chapters.value = it.ebookChapters
+        readProgress()
+        if (structure.value is StructureLoad.Ready || structureJob?.isActive == true) return
+        structureJob = viewModelScope.launch { structure.value = readStructure() }
+    }
+
+    /** Reads the position again, so a reader coming back from the book finds the marker where they left it. */
+    private fun readProgress() {
+        progressJob?.cancel()
+        progressJob = viewModelScope.launch {
+            progressRepository.getBookProgressFlow(bookUuid).collect { result ->
+                when {
+                    result is BookProgressResult.Success && result.fromServer ->
+                        progress.value = ProgressAnswer.Answered(result.records)
+                    result is BookProgressResult.Failed && progress.value is ProgressAnswer.Unanswered ->
+                        progress.value = ProgressAnswer.Answered(null)
+                }
             }
         }
     }
+
+    /** The alignment's chapters, and the chapters route's list only when the alignment gives fewer than two columns. */
+    private suspend fun readStructure(): StructureLoad {
+        val chapters = (progressRepository.getChapters(bookUuid) as? BookChaptersResult.Success)?.ebookChapters
+            ?: return StructureLoad.Failed
+        val toc = chapters.toMapChapters()
+        val list = if ((toc?.size ?: 0) >= 2) null else when (val read = progressRepository.getChapterList(bookUuid)) {
+            is BookChapterListResult.Success -> read
+            is BookChapterListResult.Failed -> return StructureLoad.Failed
+        }
+        return StructureLoad.Ready(chapters, bookStructure(toc, list, hasEpub))
+    }
 }
 
-/** This highlight as a row. Blank text and note read as absent, and the chapter is found from [chapters]. */
-private fun Highlight.toRowModel(chapters: List<BookChapter>) = HighlightRowModel(
-    id = id,
-    text = text?.takeIf { it.isNotBlank() },
-    note = note?.takeIf { it.isNotBlank() },
-    color = color,
-    chapterNumber = highlightChapterNumber(this, chapters),
-    createdAtMillis = createdAtMillis,
-)
+private fun <T> Set<T>.toggled(item: T): Set<T> = if (item in this) this - item else this + item

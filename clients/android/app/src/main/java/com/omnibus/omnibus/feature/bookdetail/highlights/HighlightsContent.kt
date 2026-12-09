@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,14 +35,25 @@ import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.displayTextStyle
 import com.omnibus.omnibus.ui.theme.uiTextStyle
 
+/** What the reader asks of the Highlights tab. */
+@Immutable
+internal class HighlightsHandlers(
+    val onRetry: () -> Unit = {},
+    val onToggleChapter: (RowKey) -> Unit = {},
+    val onToggleFold: () -> Unit = {},
+    val onJump: (Int) -> Unit = {},
+    val onJumpHandled: () -> Unit = {},
+)
+
 /**
- * The Highlights list: the heading with its count, then the content for the state. Rows compose a page at a time as the
- * reader scrolls, because the host is a plain scrolling column. [rowActions] fills each row's footer; the default draws nothing.
+ * The Highlights tab: the heading with its count, then the content for the state: the map and the By chapter list, or one
+ * plain list. Rows compose a page at a time as the reader scrolls, because the host is a plain scrolling column.
+ * [rowActions] fills each row's footer; the default draws nothing.
  */
 @Composable
 internal fun HighlightsContent(
     state: HighlightsUIState,
-    onRetry: () -> Unit,
+    handlers: HighlightsHandlers,
     modifier: Modifier = Modifier,
     rowActions: @Composable RowScope.(HighlightRowModel) -> Unit = {},
 ) {
@@ -81,7 +93,7 @@ internal fun HighlightsContent(
                 )
                 StateActionButton(
                     label = stringResource(R.string.book_detail_highlights_retry),
-                    onClick = onRetry,
+                    onClick = handlers.onRetry,
                     modifier = Modifier.padding(top = 12.dp).testTag(HighlightsTestTags.RETRY),
                 )
             }
@@ -94,7 +106,20 @@ internal fun HighlightsContent(
                         modifier = Modifier.padding(top = 8.dp).testTag(HighlightsTestTags.EMPTY),
                     )
                 } else {
-                    HighlightsList(rows, state.nowMillis, rowActions)
+                    if (content.structureFailed) {
+                        Text(
+                            stringResource(R.string.book_detail_highlights_structure_failed),
+                            style = uiTextStyle(size = 14, weight = FontWeight.Normal, color = palette.ink2),
+                            modifier = Modifier.padding(top = 8.dp).testTag(HighlightsTestTags.STRUCTURE_FAILED),
+                        )
+                    }
+                    val map = content.map
+                    if (map == null) {
+                        HighlightsList(rows, state.nowMillis, rowActions)
+                    } else {
+                        BookMapCard(map, handlers.onJump, Modifier.padding(top = 12.dp, bottom = 8.dp))
+                        ChapterRows(map, state.nowMillis, content.jump, handlers, rowActions)
+                    }
                 }
             }
         }
@@ -106,7 +131,7 @@ internal fun HighlightsContent(
  * of the window, the next page is composed. Scrolling the page moves the sentinel, so composition follows the reader.
  */
 @Composable
-private fun HighlightsList(
+internal fun HighlightsList(
     rows: List<HighlightRowModel>,
     nowMillis: Long,
     rowActions: @Composable RowScope.(HighlightRowModel) -> Unit,

@@ -31,7 +31,10 @@ import com.omnibus.omnibus.ui.theme.displayTextStyle
 import com.omnibus.omnibus.ui.theme.uiTextStyle
 import java.util.TimeZone
 
-/** What a row shows: its passage and note (blank text and note already trimmed to null), colour, chapter and date. */
+/**
+ * What a row shows: its passage and note (blank text and note already trimmed to null), colour, chapter and date.
+ * [location] is where the highlight sits in the book, which Open in book hands to the reader.
+ */
 data class HighlightRowModel(
     val id: Long,
     val text: String?,
@@ -39,6 +42,7 @@ data class HighlightRowModel(
     val color: HighlightColor,
     val chapterNumber: Int?,
     val createdAtMillis: Long?,
+    val location: String? = null,
 )
 
 /**
