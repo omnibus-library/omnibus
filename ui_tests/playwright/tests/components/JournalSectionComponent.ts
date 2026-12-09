@@ -18,7 +18,6 @@ const isEntrySave = (response: Response) => {
 export class JournalSectionComponent extends BaseComponent {
   /** The journal on the open Reviews & Journal tab, so it is visible only while that tab is. */
   readonly tab: Locator;
-  readonly section: Locator;
   readonly newEntryButton: Locator;
 
   readonly composer: Locator;
@@ -44,8 +43,7 @@ export class JournalSectionComponent extends BaseComponent {
     super(page);
     this.tab = page
       .getByRole("tabpanel", { name: "Reviews & Journal", exact: true })
-      .getByTestId("journal-section");
-    this.section = page.getByTestId("journal-section");
+      .getByRole("region", { name: /^Journal\b/ });
     // The feed's own button, which shows whether or not it holds entries.
     this.newEntryButton = page.getByTestId("journal-open-composer");
 
