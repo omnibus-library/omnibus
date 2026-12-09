@@ -48,17 +48,19 @@ wishlist (`/wishlists` with its search open). There is no phone tab bar. A bare
 Sign-in & security) picked by `?section=`; an old slug redirects to its new
 home and `/account` redirects to it.
 Book detail is a hero (the cover on its stage, your stars and the household's,
-Continue or Listen, the status and More menus) over four tabs, Overview, Reviews,
-Highlights & Journal and Files & Details, whose ribbon bookmark slides under the
+Continue or Listen, the status and More menus) over four tabs, Overview, Reviews & Journal,
+Highlights and Files & Details, whose ribbon bookmark slides under the
 open tab and whose panels turn like a page (a View Transition, with a CSS fallback
 and no motion under reduced motion). Overview holds the description, editable
 genre and tag chips, your reading and the household's time in the book (from
-`GET /api/books/{uuid}/household`), and related books. Reviews has your review
+`GET /api/books/{uuid}/household`), and related books. Reviews & Journal has your review
 (one-tap stars, public text and private notes, a spoiler flag, and a Share dialog that
-makes, copies and stops a public link to it; a reader sees its link tool only while an
-admin has review links on and a public URL set, and an admin's dialog names whichever
-is missing) and a card for each household reader. Highlights & Journal has quote cards that flip to a shareable
-face beside the journal's entries, and Files & Details has each file's name,
+makes, copies and stops a public link to it, its tools on the "Your review" heading; a reader
+sees its link tool only while an admin has review links on and a public URL set, and an
+admin's dialog names whichever is missing), a card for each household reader, and the
+journal's entries beside them (after them at 720px and under); the tab keeps the journal's
+composer, so the reviews loading can't close it. Highlights has quote cards that flip to a
+shareable face, and Files & Details has each file's name,
 size and length with Send to Kindle and Kobo, Export, the sync line, physical
 copies and the wishlist, the details with an Add link on each one that is unset,
 and the curator's edit, merge and delete. Finishing a book plays a ribbon burst
@@ -162,7 +164,7 @@ The tokens and the four themes are in `src/styles/` (`tokens.css`, `theme.css`,
 Atrium's class names (see [DESIGN.md](../DESIGN.md)). The book page and the
 metadata editor sheet use prefixes of their own: `bp-` for the page
 (`BookPage.css` for the stage, hero, tabs and finished card, and one file per tab:
-`Overview.css`, `ReviewsTab.css`, `HighlightsJournal.css`, `FilesDetails.css`),
+`Overview.css`, `ReviewsTab.css`, `Highlights.css`, `Journal.css`, `FilesDetails.css`),
 `es-` for the sheet (`EditSheet.css`), and `Toast.css` and `Sheet.css` for the two
 shared components. `BookDetail.css` and `BookEdit.css` hold only the rules of the
 components both screens kept (the review and journal composers, the export menu,

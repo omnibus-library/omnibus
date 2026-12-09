@@ -49,7 +49,7 @@ turn up something cosmetic that no assertion would catch.
        journalling, as an observation about that book rather than a failure;
      - the **file picker**, on a book with more than one file of a format —
        each entry opens the reader or player on that file;
-     - **Open in book** on a saved passage on the Highlights & Journal tab —
+     - **Open in book** on a saved passage on the Highlights tab —
        it must open the reader *at that passage*, not at the start;
      - a **suggestion's** outward link, which leaves the app for Hardcover;
        journal that it opened the right book there and come back;
@@ -76,11 +76,13 @@ turn up something cosmetic that no assertion would catch.
      position and listening position are independent; both showing is
      correct, and one moving because the other did is not.
    - **Walk the tabs.** On the web the page is a hero over four tabs —
-     **Overview**, **Reviews**, **Highlights & Journal** and **Files &
-     Details** (the last two read "Highlights" and "Files" in a narrow
-     window) — and only the open one is on the page. Open each and confirm it
-     holds what its name says, with nothing clipped or doubled; the arrow keys
-     move between tabs too. Journal `ui.tab` with what each held. Settings →
+     **Overview**, **Reviews & Journal**, **Highlights** and **Files &
+     Details** (a narrow window reads them "Reviews" and "Files") — and only
+     the open one is on the page. Open each and confirm it holds what its name
+     says, with nothing clipped or doubled; the journal sits on Reviews &
+     Journal, beside the reviews in a wide window and after them in a narrow
+     one, and Highlights holds only passages; the arrow keys move between tabs
+     too. Journal `ui.tab` with what each held. Settings →
      Preferences still carries a **Scroll stops** switch, but nothing on this
      page reads it — there is one layout, whichever way it is set, and iOS has
      no such setting — so leave it alone.

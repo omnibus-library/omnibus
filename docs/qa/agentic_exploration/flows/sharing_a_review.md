@@ -23,8 +23,8 @@ words, end the flow `uncertain`, and **do not** go to Administration.
 
 ## Steps
 
-1. Open a book you have an opinion about and go to its **Reviews** tab. Pick
-   one you have not reviewed in this run.
+1. Open a book you have an opinion about and go to its **Reviews & Journal**
+   tab. Pick one you have not reviewed in this run.
 2. Write your review. Give it stars, a few sentences of real opinion with a
    **phrase you will recognise again**, and **private notes** carrying a
    *different* phrase you will recognise — the notes phrase is the one that

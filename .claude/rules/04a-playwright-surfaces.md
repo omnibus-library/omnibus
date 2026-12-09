@@ -62,12 +62,12 @@ draws every held shelf, smart ones included, as a `bp-shelf-<id>` link; a
 hand-picked one also has a `Take off <name>` button.
 
 **The book page is four tabs, and only the open one is in the DOM.** Under the
-hero, the `Book sections` tablist holds Overview, Reviews, Highlights &
-Journal and Files & Details. The tab is local state, not in the URL, so every
+hero, the `Book sections` tablist holds Overview, Reviews & Journal,
+Highlights and Files & Details. The tab is local state, not in the URL, so every
 load opens on Overview: open the tab (`BookDetailPage.openTab(name)`) before
 asserting anything on it — the metadata list (`metaValue`), formats, physical
-copies, merge and delete live on Files & Details, saved passages and the
-journal on Highlights & Journal. The Overview carries the summary, the genre /
+copies, merge and delete live on Files & Details, saved passages on Highlights, the
+journal on Reviews & Journal. The Overview carries the summary, the genre /
 tag / shelf chips, the series fan (a region named `<series> series`) and the
 "More by <author>" row (`bp-more-by`, its tiles `bp-more-by-tile`), which
 `GET /api/authors/{id}` fills (`BookDetailPage.holdAuthorFetch` holds it; a
