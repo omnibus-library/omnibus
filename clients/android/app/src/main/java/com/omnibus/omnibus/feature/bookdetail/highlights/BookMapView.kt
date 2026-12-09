@@ -62,6 +62,7 @@ private val COLUMN_GAP = 1.dp
 private val MIN_COLUMN_WIDTH = 2.dp
 private val DOT = 5.dp
 private val DOT_GAP = 3.dp
+private val MATCH_COUNT_DIGIT = 6.dp
 
 /**
  * The whole book as columns, each as wide as its share and marked with its highlights in their colours, with the reader's
@@ -79,8 +80,17 @@ internal fun BookMapCard(map: BookMapUi, onJump: (Int) -> Unit, modifier: Modifi
             .padding(horizontal = Spacing.md, vertical = Spacing.md),
     ) {
         BookMapPlate(map)
-        Row(Modifier.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = Arrangement.End) {
-            JumpToChapter(map, onJump)
+        val summary = map.summary
+        if (summary == null) {
+            Row(Modifier.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = Arrangement.End) {
+                JumpToChapter(map, onJump)
+            }
+        } else {
+            Text(
+                searchSummary(summary),
+                style = uiTextStyle(13, FontWeight.Normal, OmnibusTheme.palette.ink2),
+                modifier = Modifier.padding(top = Spacing.sm, bottom = Spacing.xs).testTag(HighlightsTestTags.SUMMARY),
+            )
         }
     }
 }
@@ -109,6 +119,16 @@ private fun BookMapPlate(map: BookMapUi, modifier: Modifier = Modifier) {
             Box(Modifier.fillMaxWidth().height(PLATE_HEIGHT + PILL_ROOM)) {
                 Canvas(Modifier.fillMaxWidth().height(PLATE_HEIGHT).align(Alignment.BottomStart)) {
                     drawColumns(map, widths, starts, palette.line2, palette.ink0)
+                }
+                map.columns.forEachIndexed { i, column ->
+                    val matches = column.matches ?: 0
+                    if (matches > 0 && widths[i] >= matches.toString().length * with(density) { MATCH_COUNT_DIGIT.toPx() }) {
+                        Text(
+                            matches.toString(),
+                            style = monoTextStyle(10, palette.ink0),
+                            modifier = Modifier.alignedAt(starts[i] + widths[i] / 2f, totalPx, centered = true),
+                        )
+                    }
                 }
                 if (markX != null && percent != null) {
                     Text(
@@ -156,7 +176,11 @@ private fun DrawScope.drawColumns(
     val busiest = max(1, map.columns.maxOf { it.colors.size })
     val corner = CornerRadius(2.dp.toPx())
     map.columns.forEachIndexed { i, column ->
-        val dim = if (map.mark != null && i > map.mark.column) AHEAD_ALPHA else 1f
+        val dim = when {
+            map.summary != null -> if ((column.matches ?: 0) == 0) UNMATCHED_ALPHA else 1f
+            map.mark != null && i > map.mark.column -> AHEAD_ALPHA
+            else -> 1f
+        }
         val x = starts[i]
         val w = widths[i]
         drawRoundRect(plate, Offset(x, 0f), Size(w, size.height), corner, alpha = dim)
@@ -168,6 +192,7 @@ private fun DrawScope.drawColumns(
 }
 
 private const val AHEAD_ALPHA = 0.45f
+private const val UNMATCHED_ALPHA = 0.25f
 
 private fun DrawScope.drawDots(
     colors: List<HighlightColor>,
@@ -272,3 +297,12 @@ private fun JumpToChapter(map: BookMapUi, onJump: (Int) -> Unit, modifier: Modif
 @Composable
 internal fun chapterLabel(title: String, highlights: Int): String =
     pluralStringResource(R.plurals.book_detail_highlights_chapter_label, highlights, title, highlights)
+
+/** "14 matches in 7 chapters", or just the matches when none sit in a chapter. */
+@Composable
+private fun searchSummary(summary: SearchSummary): String {
+    val matches = pluralStringResource(R.plurals.book_detail_highlights_matches, summary.matches, summary.matches)
+    if (summary.chapters == 0) return matches
+    val chapters = pluralStringResource(R.plurals.book_detail_highlights_chapters, summary.chapters, summary.chapters)
+    return stringResource(R.string.book_detail_highlights_summary, matches, chapters)
+}

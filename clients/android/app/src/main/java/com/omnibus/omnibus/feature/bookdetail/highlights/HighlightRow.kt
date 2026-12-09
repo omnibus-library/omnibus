@@ -21,7 +21,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.omnibus.omnibus.R
@@ -33,7 +36,8 @@ import java.util.TimeZone
 
 /**
  * What a row shows: its passage and note (blank text and note already trimmed to null), colour, chapter and date.
- * [location] is where the highlight sits in the book, which Open in book hands to the reader.
+ * [location] is where the highlight sits in the book, which Open in book hands to the reader. [textMarks] and [noteMarks]
+ * are the ranges of the passage and the raw note that a search matched.
  */
 data class HighlightRowModel(
     val id: Long,
@@ -43,6 +47,8 @@ data class HighlightRowModel(
     val chapterNumber: Int?,
     val createdAtMillis: Long?,
     val location: String? = null,
+    val textMarks: List<IntRange> = emptyList(),
+    val noteMarks: List<IntRange> = emptyList(),
 )
 
 /**
@@ -70,6 +76,11 @@ internal fun HighlightRow(
         )
     }
     val lineColor = palette.line
+    val matchStyle = SpanStyle(
+        color = palette.accentText,
+        background = palette.accent.copy(alpha = 0.18f),
+        textDecoration = TextDecoration.Underline,
+    )
 
     Box(
         modifier
@@ -85,7 +96,7 @@ internal fun HighlightRow(
             val text = row.text
             if (text != null) {
                 Text(
-                    text,
+                    marked(text, row.textMarks, matchStyle),
                     style = displayTextStyle(size = 22, color = palette.ink0, weight = FontWeight.Medium)
                         .copy(lineHeight = 1.34.em),
                     modifier = Modifier.padding(end = 30.dp).testTag(HighlightsTestTags.text(row.id)),
@@ -99,7 +110,7 @@ internal fun HighlightRow(
             }
             row.note?.let { note ->
                 Text(
-                    note,
+                    marked(note, row.noteMarks, matchStyle),
                     style = uiTextStyle(size = 15, weight = FontWeight.Normal, color = palette.ink1),
                     modifier = Modifier.padding(top = 8.dp, end = 30.dp).testTag(HighlightsTestTags.note(row.id)),
                 )
@@ -126,3 +137,9 @@ internal fun HighlightRow(
         )
     }
 }
+
+/** [text] with [style] over each of [marks], the ranges a search matched. */
+internal fun marked(text: String, marks: List<IntRange>, style: SpanStyle): AnnotatedString = AnnotatedString(
+    text,
+    marks.map { AnnotatedString.Range(style, it.first.coerceAtLeast(0), (it.last + 1).coerceAtMost(text.length)) },
+)

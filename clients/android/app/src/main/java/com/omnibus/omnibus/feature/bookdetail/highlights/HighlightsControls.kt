@@ -41,6 +41,14 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.highlights.HighlightColor
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
@@ -206,6 +214,89 @@ private fun SortMenu(sort: HighlightSort, onSort: (HighlightSort) -> Unit) {
                     modifier = Modifier.testTag(HighlightsTestTags.sortItem(option)).semantics { selected = option == sort },
                 )
             }
+        }
+    }
+}
+
+/** The search field that takes the heading's place: a back button, the query, and a clear button once there is one. */
+@Composable
+internal fun SearchField(
+    query: String,
+    onQuery: (String) -> Unit,
+    onBack: () -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = OmnibusTheme.palette
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .background(palette.bg1, RoundedCornerShape(50))
+            .padding(horizontal = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.testTag(HighlightsTestTags.SEARCH_BACK)) {
+            Icon(
+                painter = painterResource(R.drawable.ic_arrow_back),
+                contentDescription = stringResource(R.string.book_detail_highlights_search_back),
+                tint = palette.ink0,
+            )
+        }
+        BasicTextField(
+            value = query,
+            onValueChange = onQuery,
+            singleLine = true,
+            textStyle = uiTextStyle(17, FontWeight.Normal, palette.ink0),
+            cursorBrush = SolidColor(palette.accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            modifier = Modifier.weight(1f).focusRequester(focus).testTag(HighlightsTestTags.SEARCH_FIELD),
+            decorationBox = { field ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(
+                            stringResource(R.string.book_detail_highlights_search_hint),
+                            style = uiTextStyle(17, FontWeight.Normal, palette.ink3),
+                        )
+                    }
+                    field()
+                }
+            },
+        )
+        if (query.isNotEmpty()) {
+            IconButton(onClick = onClear, modifier = Modifier.testTag(HighlightsTestTags.SEARCH_CLEAR)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_reader_close),
+                    contentDescription = stringResource(R.string.book_detail_highlights_search_clear),
+                    tint = palette.ink1,
+                )
+            }
+        }
+    }
+}
+
+/** What a search looks in: passages and notes, passages, or notes. One is chosen at a time. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ScopeChips(scope: SearchScope, onScope: (SearchScope) -> Unit, modifier: Modifier = Modifier) {
+    val palette = OmnibusTheme.palette
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        listOf(
+            Triple(SearchScope.Both, R.string.book_detail_highlights_scope_both, HighlightsTestTags.SCOPE_BOTH),
+            Triple(SearchScope.Passages, R.string.book_detail_highlights_scope_passages, HighlightsTestTags.SCOPE_PASSAGES),
+            Triple(SearchScope.Notes, R.string.book_detail_highlights_scope_notes, HighlightsTestTags.SCOPE_NOTES),
+        ).forEach { (option, label, tag) ->
+            FilterChip(
+                selected = scope == option,
+                onClick = { onScope(option) },
+                label = { Text(stringResource(label), style = uiTextStyle(14, FontWeight.Medium, palette.ink0)) },
+                leadingIcon = if (scope == option) ({ CheckIcon() }) else null,
+                colors = chipColors(),
+                border = chipBorder(scope == option),
+                modifier = Modifier.testTag(tag),
+            )
         }
     }
 }

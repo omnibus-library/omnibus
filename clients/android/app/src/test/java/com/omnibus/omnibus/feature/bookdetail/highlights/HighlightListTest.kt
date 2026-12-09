@@ -210,6 +210,34 @@ class HighlightListTest : DescribeSpec({
         }
     }
 
+    describe("finding where a query matches in a note") {
+        it("marks a match after a spoiler at its offset in the raw note") {
+            noteMatchRanges("a ||secret|| fire", "fire") shouldBe listOf(13..16)
+        }
+
+        it("marks a match in a link's label at the label's offset in the raw note") {
+            noteMatchRanges("see [the fire](https://example.com) now", "fire") shouldBe listOf(9..12)
+        }
+
+        it("never marks the text inside a spoiler") {
+            noteMatchRanges("fire ||fire||", "fire") shouldBe listOf(0..3)
+        }
+
+        it("never marks a link's address") {
+            noteMatchRanges("[link](https://fire.example)", "fire") shouldBe emptyList()
+        }
+
+        it("splits a match that spans a spoiler into the runs on either side") {
+            noteMatchRanges("fire ||x|| place", "fire place") shouldBe listOf(0..4, 10..15)
+        }
+
+        context("when the query is blank") {
+            it("marks nothing") {
+                noteMatchRanges("fire", "  ") shouldBe emptyList()
+            }
+        }
+    }
+
     describe("finding where a query matches") {
         it("returns the case-insensitive ranges of the query in the original text") {
             matchRanges("Fire and fire", "FIRE") shouldBe listOf(0..3, 9..12)

@@ -36,6 +36,9 @@ data class HighlightsUIState(
 /** Whether the tab groups the highlights by chapter or lists them all under the map. */
 enum class HighlightsView { Chapters, All }
 
+/** The search field and what it is searching. [query] is empty until the reader types. */
+data class SearchUi(val query: String, val scope: SearchScope)
+
 /** The list's content: loading, failed, or the loaded rows. */
 sealed interface HighlightsUIContent {
     /** Nothing loaded yet, or the highlights, the book's structure or the reader's position are still being read. */
@@ -51,6 +54,7 @@ sealed interface HighlightsUIContent {
      * @property map The map and the By chapter list, or null for a single-document book and when the structure failed.
      * @property structureFailed The book's chapters couldn't be read, so [rows] stand alone and the list says so.
      * @property jump What the list should bring into view; [HighlightsViewModel.jumpHandled] clears it.
+     * @property search The open search field, or null when search is closed.
      * @property total The book's highlights before any filter.
      */
     data class Loaded(
@@ -61,6 +65,7 @@ sealed interface HighlightsUIContent {
         val view: HighlightsView = HighlightsView.Chapters,
         val sort: HighlightSort = HighlightSort.Book,
         val color: HighlightColor? = null,
+        val search: SearchUi? = null,
         val total: Int = rows.size,
     ) : HighlightsUIContent
 }
@@ -131,7 +136,10 @@ class HighlightsViewModel @AssistedInject constructor(
     fun retry() = refresh()
 
     /** Opens the row with [key] if it is closed, and closes it if it is open. */
-    fun toggleChapter(key: RowKey) = choices.update { it.copy(open = it.open.toggled(key)) }
+    fun toggleChapter(key: RowKey) = choices.update {
+        // A search lists its chapters open, so a hand toggle there closes one, and holds while the query changes.
+        if (it.query.isBlank()) it.copy(open = it.open.toggled(key)) else it.copy(searchToggled = it.searchToggled.toggled(key))
+    }
 
     /** Expands the row that holds the folded chapters, or folds them again. */
     fun toggleFold() = choices.update { it.copy(foldOpen = !it.foldOpen) }
@@ -161,6 +169,27 @@ class HighlightsViewModel @AssistedInject constructor(
         val key = RowKey.Chapter(column)
         val folded = map.folded.any { it.key == key }
         choices.update { it.copy(open = it.open + key, foldOpen = it.foldOpen || folded, jump = JumpTarget.Row(key)) }
+    }
+
+    /** Opens the search field. */
+    fun openSearch() = choices.update { it.copy(searching = true) }
+
+    /** Searches for [query], which clears the search when it is blank. */
+    fun setQuery(query: String) {
+        val cleared = query.isBlank() && choices.value.query.isNotBlank()
+        choices.update { it.withQuery(query, if (cleared) openRule(inputs.value) else null) }
+    }
+
+    /** Empties the query, which lists the chapters the open rule chose again. */
+    fun clearQuery() = setQuery("")
+
+    /** Searches passages, notes or both. */
+    fun setScope(scope: SearchScope) = choices.update { it.copy(scope = scope) }
+
+    /** Closes the search field and clears its query. */
+    fun closeSearch() {
+        val rule = openRule(inputs.value).takeIf { choices.value.query.isNotBlank() }
+        choices.update { it.withQuery("", rule).copy(searching = false) }
     }
 
     /** Records that the list has scrolled to what [HighlightsUIContent.Loaded.jump] named. */

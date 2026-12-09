@@ -935,4 +935,306 @@ class HighlightsViewModelTest : DescribeSpec({
             }
         }
     }
+
+    describe("searching") {
+        /** The passage and note of each highlight, in the chapter [spine]. */
+        fun found(id: Long, spine: Int, text: String?, note: String? = null) =
+            onSpine(id, spine).copy(text = text, note = note, color = HighlightColor.Amber)
+
+        fun book(uuid: String, vararg highlights: Highlight) = TestHighlightsRepository()
+            .apply { seed(uuid, HighlightsState.Loaded(highlights.toList())) }
+
+        val mixed = arrayOf(
+            found(1, 0, "The fire spreads"),
+            found(2, 1, "Rain falls", note = "fire imagery again"),
+            found(3, 1, "Rain again"),
+            found(4, 2, "A fire in the mines"),
+        )
+
+        it("is closed until it is opened") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, book(uuid, *mixed), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+
+                loaded().search shouldBe null
+            }
+        }
+
+        it("opens with an empty query, listing the highlights as before") {
+            val uuid = randomString()
+
+            collecting(sut(uuid, book(uuid, *mixed), ready(uuid, chaptersOf(3)))) {
+                reload(1)
+                openSearch()
+
+                loaded().search shouldBe SearchUi(query = "", scope = SearchScope.Both)
+                rows().size shouldBe 4
+            }
+        }
+
+        context("when the query is not blank") {
+            fun searched(uuid: String, query: String, scope: SearchScope = SearchScope.Both): HighlightsViewModel =
+                sut(uuid, book(uuid, *mixed), ready(uuid, chaptersOf(3))).also {
+                    // The caller collects it, so the intents below land on a live state.
+                    it.reload(1)
+                    it.openSearch()
+                    it.setScope(scope)
+                    it.setQuery(query)
+                }
+
+            it("lists only the highlights that match, in the passage or the note") {
+                val uuid = randomString()
+
+                collecting(searched(uuid, "FIRE")) {
+                    rows().map { it.id } shouldBe listOf(1L, 2L, 4L)
+                }
+            }
+
+            it("drops a passage-only match when searching notes") {
+                val uuid = randomString()
+
+                collecting(searched(uuid, "fire", SearchScope.Notes)) {
+                    rows().map { it.id } shouldBe listOf(2L)
+                }
+            }
+
+            it("drops a note-only match when searching passages") {
+                val uuid = randomString()
+
+                collecting(searched(uuid, "fire", SearchScope.Passages)) {
+                    rows().map { it.id } shouldBe listOf(1L, 4L)
+                }
+            }
+
+            it("lists only the chapters with a match") {
+                val uuid = randomString()
+
+                collecting(searched(uuid, "fire")) {
+                    map().lead.map { it.key } shouldBe listOf(RowKey.Chapter(0), RowKey.Chapter(1), RowKey.Chapter(2))
+                    map().lead.single { it.key == RowKey.Chapter(1) }.rows.map { it.id } shouldBe listOf(2L)
+                }
+            }
+
+            it("hides the fold row and the line about empty chapters") {
+                val uuid = randomString()
+
+                collecting(searched(uuid, "mines")) {
+                    map().folded shouldBe emptyList()
+                    map().emptyChapters shouldBe 0
+                }
+            }
+
+            it("carries each column's match count, and none for a column without") {
+                val uuid = randomString()
+
+                collecting(searched(uuid, "fire")) {
+                    map().columns.map { it.matches } shouldBe listOf(1, 1, 1)
+                }
+            }
+
+            it("counts a column with no match as zero") {
+                val uuid = randomString()
+
+                collecting(searched(uuid, "mines")) {
+                    map().columns.map { it.matches } shouldBe listOf(0, 0, 1)
+                }
+            }
+
+            it("summarises the matches and the chapters they are in") {
+                val uuid = randomString()
+
+                collecting(searched(uuid, "fire")) {
+                    map().summary shouldBe SearchSummary(matches = 3, chapters = 3)
+                }
+            }
+
+            it("keeps every column's marks, so the map still shows the whole book") {
+                val uuid = randomString()
+
+                collecting(searched(uuid, "mines")) {
+                    map().columns.map { it.colors.size } shouldBe listOf(1, 2, 1)
+                }
+            }
+
+            it("opens every chapter with a match") {
+                val uuid = randomString()
+
+                collecting(searched(uuid, "fire")) {
+                    map().lead.map { it.open } shouldBe listOf(true, true, true)
+                }
+            }
+
+            it("marks the match in the passage and in the note") {
+                val uuid = randomString()
+
+                collecting(searched(uuid, "fire")) {
+                    rows().first { it.id == 1L }.textMarks shouldBe listOf(4..7)
+                    rows().first { it.id == 2L }.noteMarks shouldBe listOf(0..3)
+                }
+            }
+
+            it("marks nothing in the passage when searching notes") {
+                val uuid = randomString()
+
+                collecting(searched(uuid, "fire", SearchScope.Notes)) {
+                    rows().single().textMarks shouldBe emptyList()
+                }
+            }
+
+            context("when only a spoiler holds the word") {
+                it("lists nothing") {
+                    val uuid = randomString()
+                    val repository = book(uuid, found(1, 0, "Rain", note = "a ||secret|| b"))
+
+                    collecting(sut(uuid, repository, ready(uuid, chaptersOf(3)))) {
+                        reload(1)
+                        openSearch()
+                        setQuery("secret")
+
+                        rows() shouldBe emptyList()
+                    }
+                }
+            }
+
+            context("when a colour is chosen") {
+                it("lists only the highlights of that colour that match") {
+                    val uuid = randomString()
+                    val repository = book(
+                        uuid,
+                        found(1, 0, "The fire spreads").copy(color = HighlightColor.Rose),
+                        found(2, 1, "A fire in the mines").copy(color = HighlightColor.Blue),
+                    )
+
+                    collecting(sut(uuid, repository, ready(uuid, chaptersOf(3)))) {
+                        reload(1)
+                        openSearch()
+                        setColor(HighlightColor.Rose)
+                        setQuery("fire")
+
+                        rows().map { it.id } shouldBe listOf(1L)
+                    }
+                }
+            }
+        }
+
+        context("when a chapter is toggled by hand while searching") {
+            it("holds as the reader keeps typing") {
+                val uuid = randomString()
+
+                collecting(sut(uuid, book(uuid, *mixed), ready(uuid, chaptersOf(3)))) {
+                    reload(1)
+                    openSearch()
+                    setQuery("fi")
+                    toggleChapter(RowKey.Chapter(0))
+                    setQuery("fire")
+
+                    map().lead.first { it.key == RowKey.Chapter(0) }.open shouldBe false
+                    map().lead.first { it.key == RowKey.Chapter(2) }.open shouldBe true
+                }
+            }
+        }
+
+        describe("clearing it") {
+            /** 30 highlights, ten per chapter, with the reader in chapter 2: the rule opens only chapter 2. */
+            fun thirty(uuid: String) = TestHighlightsRepository().apply {
+                seed(
+                    uuid,
+                    HighlightsState.Loaded(
+                        (inSpine(0, 10) + inSpine(1, 10) + inSpine(2, 10)).map { it.copy(text = "fire", note = null) },
+                    ),
+                )
+            }
+            val inChapterTwo = readingRecord(50.0, 1, cfi = "epubcfi(/6/4!/4/2)")
+
+            fun sut30(uuid: String) = sut(uuid, thirty(uuid), ready(uuid, chaptersOf(3), listOf(inChapterTwo)))
+
+            it("lists the chapters the open rule chose again") {
+                val uuid = randomString()
+
+                collecting(sut30(uuid)) {
+                    reload(1)
+                    openSearch()
+                    setQuery("fire")
+                    toggleChapter(RowKey.Chapter(0))
+                    clearQuery()
+
+                    map().lead.map { it.key } shouldBe listOf(RowKey.Chapter(1))
+                    map().open(1) shouldBe true
+                    map().open(0) shouldBe false
+                }
+            }
+
+            it("folds the other chapters again") {
+                val uuid = randomString()
+
+                collecting(sut30(uuid)) {
+                    reload(1)
+                    toggleFold()
+                    openSearch()
+                    setQuery("fire")
+                    clearQuery()
+
+                    map().foldOpen shouldBe false
+                }
+            }
+
+            it("forgets the toggles made during the search") {
+                val uuid = randomString()
+
+                collecting(sut30(uuid)) {
+                    reload(1)
+                    openSearch()
+                    setQuery("fire")
+                    toggleChapter(RowKey.Chapter(1))
+                    clearQuery()
+                    setQuery("fire")
+
+                    map().lead.first { it.key == RowKey.Chapter(1) }.open shouldBe true
+                }
+            }
+
+            it("happens when the field is emptied by typing") {
+                val uuid = randomString()
+
+                collecting(sut30(uuid)) {
+                    reload(1)
+                    openSearch()
+                    setQuery("fire")
+                    setQuery("")
+
+                    map().lead.map { it.key } shouldBe listOf(RowKey.Chapter(1))
+                }
+            }
+
+            it("leaves the search open") {
+                val uuid = randomString()
+
+                collecting(sut30(uuid)) {
+                    reload(1)
+                    openSearch()
+                    setQuery("fire")
+                    clearQuery()
+
+                    loaded().search shouldBe SearchUi(query = "", scope = SearchScope.Both)
+                }
+            }
+        }
+
+        describe("going back") {
+            it("closes the search and clears the query") {
+                val uuid = randomString()
+
+                collecting(sut(uuid, book(uuid, *mixed), ready(uuid, chaptersOf(3)))) {
+                    reload(1)
+                    openSearch()
+                    setQuery("fire")
+                    closeSearch()
+
+                    loaded().search shouldBe null
+                    rows().size shouldBe 4
+                }
+            }
+        }
+    }
 })

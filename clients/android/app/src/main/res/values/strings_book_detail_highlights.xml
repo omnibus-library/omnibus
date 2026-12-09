@@ -75,4 +75,28 @@
     <string name="book_detail_highlights_sort_oldest">Oldest first</string>
     <string name="book_detail_highlights_sort_color">Colour</string>
     <string name="book_detail_highlights_sort_notes">With notes first</string>
+    <!-- Opens the search field of the Highlights tab. -->
+    <string name="book_detail_highlights_search_open">Search highlights</string>
+    <!-- Hint in the empty search field. -->
+    <string name="book_detail_highlights_search_hint">Search highlights</string>
+    <!-- Closes the search field. -->
+    <string name="book_detail_highlights_search_back">Close search</string>
+    <!-- Empties the search field. -->
+    <string name="book_detail_highlights_search_clear">Clear search</string>
+    <!-- What a search looks in: passages and notes, passages only, notes only. -->
+    <string name="book_detail_highlights_scope_both">Passages &amp; notes</string>
+    <string name="book_detail_highlights_scope_passages">Passages</string>
+    <string name="book_detail_highlights_scope_notes">Notes</string>
+    <!-- Shown when a search matches nothing. %1$s is what was searched for. -->
+    <string name="book_detail_highlights_no_matches">No highlights match \"%1$s\".</string>
+    <!-- One line about a search, such as "14 matches in 7 chapters". %1$s is the matches, %2$s the chapters. -->
+    <string name="book_detail_highlights_summary">%1$s in %2$s</string>
+    <plurals name="book_detail_highlights_matches">
+        <item quantity="one">%d match</item>
+        <item quantity="other">%d matches</item>
+    </plurals>
+    <plurals name="book_detail_highlights_chapters">
+        <item quantity="one">%d chapter</item>
+        <item quantity="other">%d chapters</item>
+    </plurals>
 </resources>

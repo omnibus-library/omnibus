@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -17,6 +19,8 @@ import com.omnibus.omnibus.data.bookprogress.BookChapterListResult
 import com.omnibus.omnibus.data.bookprogress.BookChaptersResult
 import com.omnibus.omnibus.data.bookprogress.BookProgressError
 import com.omnibus.omnibus.data.highlights.HighlightColor
+import com.omnibus.omnibus.data.library.ProgressFormat
+import com.omnibus.omnibus.data.library.ProgressRecord
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -202,5 +206,170 @@ class HighlightsControlsTest {
 
         rule.onAllNodesWithTag(HighlightsTestTags.VIEW_SWITCH).assertCountEquals(0)
         rule.onNodeWithTag(HighlightsTestTags.STRUCTURE_FAILED).assertIsDisplayed()
+    }
+
+    // ---- search
+
+    private val fiery = listOf(
+        tabHighlight(1, spine = 0, text = "The fire spreads"),
+        tabHighlight(2, spine = 1, text = "Rain falls", note = "fire imagery again"),
+        tabHighlight(3, spine = 1, text = "Rain again"),
+        tabHighlight(4, spine = 2, text = "A fire in the mines"),
+    )
+
+    private fun search(query: String) {
+        rule.onNodeWithTag(HighlightsTestTags.SEARCH_OPEN).performClick()
+        rule.onNodeWithTag(HighlightsTestTags.SEARCH_FIELD).performTextInput(query)
+        rule.waitForIdle()
+    }
+
+    private fun marksOf(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true)
+        .fetchSemanticsNode().config[SemanticsProperties.Text].first().spanStyles.map { it.start..<it.end }
+
+    @Test
+    fun theSearchIcon_turnsTheHeadingIntoAFieldWithItsScopeChips() {
+        rule.setHighlightsTab(FakeHighlights(fiery))
+
+        rule.onNodeWithTag(HighlightsTestTags.SEARCH_OPEN).performClick()
+
+        rule.onNodeWithTag(HighlightsTestTags.SEARCH_FIELD).assertIsDisplayed()
+        rule.onAllNodesWithTag(HighlightsTestTags.HEADING).assertCountEquals(0)
+        rule.onNodeWithTag(HighlightsTestTags.SCOPE_BOTH).assertIsSelected().assert(hasText("Passages & notes"))
+        rule.onNodeWithTag(HighlightsTestTags.SCOPE_PASSAGES).assertIsNotSelected().assert(hasText("Passages"))
+        rule.onNodeWithTag(HighlightsTestTags.SCOPE_NOTES).assertIsNotSelected().assert(hasText("Notes"))
+    }
+
+    @Test
+    fun searchingFire_showsOnlyTheMatchingCards_andCountsThem() {
+        rule.setHighlightsTab(FakeHighlights(fiery))
+
+        search("fire")
+
+        assertEquals(listOf(1L, 2L, 4L), rowIds())
+        rule.onNodeWithTag(HighlightsTestTags.SUMMARY).assertTextEquals("3 matches in 3 chapters")
+    }
+
+    @Test
+    fun aMatch_isMarkedInThePassageAndInTheNote() {
+        rule.setHighlightsTab(FakeHighlights(fiery))
+
+        search("fire")
+
+        assertEquals(listOf(4..<8), marksOf(HighlightsTestTags.text(1)))
+        assertEquals(listOf(0..<4), marksOf(HighlightsTestTags.note(2)))
+    }
+
+    @Test
+    fun searchingNotes_dropsAPassageOnlyMatch() {
+        rule.setHighlightsTab(FakeHighlights(fiery))
+        rule.onNodeWithTag(HighlightsTestTags.SEARCH_OPEN).performClick()
+        rule.onNodeWithTag(HighlightsTestTags.SCOPE_NOTES).performClick()
+
+        rule.onNodeWithTag(HighlightsTestTags.SEARCH_FIELD).performTextInput("fire")
+        rule.waitForIdle()
+
+        assertEquals(listOf(2L), rowIds())
+    }
+
+    @Test
+    fun aWordOnlyInASpoiler_showsTheNoMatchesState_withAWayToClearIt() {
+        rule.setHighlightsTab(FakeHighlights(listOf(tabHighlight(1, spine = 0, text = "Rain", note = "a ||secret|| b"))))
+
+        search("secret")
+
+        rule.onNodeWithTag(HighlightsTestTags.NO_MATCHES).assertTextEquals("No highlights match \"secret\".")
+        assertEquals(emptyList<Long>(), rowIds())
+    }
+
+    @Test
+    fun clearSearch_emptiesTheQueryAndListsTheHighlightsAgain() {
+        rule.setHighlightsTab(FakeHighlights(listOf(tabHighlight(1, spine = 0, text = "Rain", note = "a ||secret|| b"))))
+        search("secret")
+
+        rule.onNodeWithTag(HighlightsTestTags.CLEAR_SEARCH).performClick()
+        rule.waitForIdle()
+
+        rule.onNodeWithTag(HighlightsTestTags.SEARCH_FIELD).assertTextEquals("Search highlights", includeEditableText = false)
+        assertEquals(listOf(1L), rowIds())
+    }
+
+    @Test
+    fun theClearButton_emptiesTheFieldButLeavesSearchOpen() {
+        rule.setHighlightsTab(FakeHighlights(fiery))
+        search("fire")
+
+        rule.onNodeWithTag(HighlightsTestTags.SEARCH_CLEAR).performClick()
+        rule.waitForIdle()
+
+        rule.onNodeWithTag(HighlightsTestTags.SEARCH_FIELD).assertIsDisplayed()
+        rule.onAllNodesWithTag(HighlightsTestTags.SEARCH_CLEAR).assertCountEquals(0)
+        assertEquals(listOf(1L, 2L, 3L, 4L), rowIds())
+    }
+
+    @Test
+    fun back_closesSearch_clearsTheQuery_andBringsTheHeadingBack() {
+        rule.setHighlightsTab(FakeHighlights(fiery))
+        search("fire")
+
+        rule.onNodeWithTag(HighlightsTestTags.SEARCH_BACK).performClick()
+        rule.waitForIdle()
+
+        rule.onAllNodesWithTag(HighlightsTestTags.SEARCH_FIELD).assertCountEquals(0)
+        rule.onNodeWithTag(HighlightsTestTags.HEADING).assertIsDisplayed()
+        assertEquals(listOf(1L, 2L, 3L, 4L), rowIds())
+    }
+
+    @Test
+    fun clearingASearch_listsTheChaptersTheOpenRuleChoseAgain() {
+        // Thirty highlights, ten a chapter, with the reader in chapter 2: the rule opens only chapter 2.
+        val thirty = (0 until 3).flatMap { spine -> List(10) { tabHighlight(spine * 100L + it + 1, spine, text = "fire") } }
+        val inChapterTwo = ProgressRecord(
+            bookUuid = TAB_BOOK_UUID,
+            format = ProgressFormat.Reading,
+            epubCfi = "epubcfi(/6/4!/4/2)",
+            audioPositionSeconds = null,
+            progressPercent = 50.0,
+            updatedAt = 1,
+            clientUpdatedAt = 1,
+            bookFileId = null,
+            totalDurationSeconds = null,
+            resolved = null,
+        )
+        rule.setHighlightsTab(FakeHighlights(thirty), FakeProgress(records = listOf(inChapterTwo)))
+        search("fire")
+        assertEquals(30, rowIds().size)
+
+        rule.onNodeWithTag(HighlightsTestTags.SEARCH_CLEAR).performClick()
+        rule.waitForIdle()
+
+        assertEquals(10, rowIds().size)
+        rule.onNodeWithTag(HighlightsTestTags.rowHeader(RowKey.Chapter(1)))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+    }
+
+    @Test
+    fun aChapterClosedByHand_staysClosedAsTheReaderKeepsTyping() {
+        rule.setHighlightsTab(FakeHighlights(fiery))
+        search("fi")
+
+        rule.onNodeWithTag(HighlightsTestTags.rowHeader(RowKey.Chapter(0))).performClick()
+        rule.onNodeWithTag(HighlightsTestTags.SEARCH_FIELD).performTextInput("re")
+        rule.waitForIdle()
+
+        rule.onNodeWithTag(HighlightsTestTags.rowHeader(RowKey.Chapter(0)))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+        assertEquals(listOf(2L, 4L), rowIds())
+    }
+
+    @Test
+    fun openingSearchInTheAllView_keepsTheAllListUntilThereIsAQuery() {
+        rule.setHighlightsTab(FakeHighlights(fiery))
+        rule.onNodeWithTag(HighlightsTestTags.VIEW_ALL).performClick()
+
+        rule.onNodeWithTag(HighlightsTestTags.SEARCH_OPEN).performClick()
+        rule.waitForIdle()
+
+        rule.onAllNodesWithTag(HighlightsTestTags.rowHeader(RowKey.Chapter(0))).assertCountEquals(0)
+        rule.onNodeWithTag(HighlightsTestTags.SORT).assertIsDisplayed()
     }
 }

@@ -30,11 +30,33 @@ private val SPACES = Regex(SPACE)
 /** What a reader never sees of a note's Markdown: a `||spoiler||`, a link's address (its label stays), an autolink. */
 private val HIDDEN_IN_NOTE = Regex("""\|\|.*?\|\||\[([^\]]*)]\([^)]*\)|<https?://[^>\s]*>""", RegexOption.DOT_MATCHES_ALL)
 
+/** A note as the reader sees it, with where each of its characters sits in the raw Markdown. */
+private class VisibleNote(val text: String, val rawIndex: IntArray)
+
+private fun visibleNote(note: String): VisibleNote {
+    val text = StringBuilder()
+    val raw = ArrayList<Int>()
+    fun keep(range: IntRange) {
+        for (i in range) {
+            text.append(note[i])
+            raw += i
+        }
+    }
+    var cursor = 0
+    for (hidden in HIDDEN_IN_NOTE.findAll(note)) {
+        keep(cursor until hidden.range.first)
+        hidden.groups[1]?.let { keep(it.range) }
+        cursor = hidden.range.last + 1
+    }
+    keep(cursor until note.length)
+    return VisibleNote(text.toString(), raw.toIntArray())
+}
+
 private val noteTexts = Collections.synchronizedMap(WeakHashMap<Highlight, String>())
 
 /** The text of [highlight]'s note that a search may match, kept so typing doesn't strip every note again. */
 private fun noteSearchText(highlight: Highlight): String =
-    noteTexts.getOrPut(highlight) { HIDDEN_IN_NOTE.replace(highlight.note.orEmpty()) { it.groupValues[1] } }
+    noteTexts.getOrPut(highlight) { visibleNote(highlight.note.orEmpty()).text }
 
 private fun Highlight.hasNote() = !note.isNullOrBlank()
 
@@ -66,6 +88,29 @@ internal fun matchRanges(text: String, query: String): List<IntRange> =
 /** A highlight with its CFI read once, so sorting doesn't parse it on every comparison. */
 private class Placed(val highlight: Highlight) {
     val steps: List<Int>? = highlight.location?.let(::cfiDocSteps)
+}
+
+/**
+ * The ranges of [query] in the raw Markdown [note], for the matches in what the reader sees: a spoiler's text and a
+ * link's address are never marked, and a match that spans one is split into the runs on either side.
+ */
+internal fun noteMatchRanges(note: String, query: String): List<IntRange> {
+    val visible = visibleNote(note)
+    return matchRanges(visible.text, query).flatMap { match ->
+        val runs = mutableListOf<IntRange>()
+        var start = visible.rawIndex[match.first]
+        var previous = start
+        for (i in match.first + 1..match.last) {
+            val raw = visible.rawIndex[i]
+            if (raw != previous + 1) {
+                runs += start..previous
+                start = raw
+            }
+            previous = raw
+        }
+        runs.add(start..previous)
+        runs
+    }
 }
 
 /** Spine document first (none last); within one, where the range starts, an unreadable position after the readable ones. */

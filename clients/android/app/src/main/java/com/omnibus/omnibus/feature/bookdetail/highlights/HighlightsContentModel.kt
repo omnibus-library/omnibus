@@ -43,6 +43,8 @@ internal data class HighlightsInputs(
  * @property open The rows that are open.
  * @property jump What the list was last asked to bring into view, until it has.
  * @property color Keeps only the highlights of this colour; null keeps every colour.
+ * @property searching Whether the search field is open; [query] only narrows the list once it is not blank.
+ * @property searchToggled The rows whose state the reader flipped by hand during the search.
  */
 internal data class HighlightsChoices(
     val ruleOpen: Set<Int>? = null,
@@ -52,7 +54,26 @@ internal data class HighlightsChoices(
     val view: HighlightsView = HighlightsView.Chapters,
     val sort: HighlightSort = HighlightSort.Book,
     val color: HighlightColor? = null,
+    val searching: Boolean = false,
+    val query: String = "",
+    val scope: SearchScope = SearchScope.Both,
+    val searchToggled: Set<RowKey> = emptySet(),
 )
+
+/**
+ * These choices with [query] typed. A [rule] means the search was cleared: the chapters it chose open again, the fold is
+ * closed, and the toggles made during the search are forgotten.
+ */
+internal fun HighlightsChoices.withQuery(query: String, rule: OpenRule?): HighlightsChoices {
+    val typed = copy(query = query)
+    return if (rule == null) typed else typed.copy(
+        ruleOpen = rule.chapters,
+        open = rule.open,
+        foldOpen = false,
+        searchToggled = emptySet(),
+        jump = null,
+    )
+}
 
 /** The open rule's answer: the [chapters] it chose, and the [open] rows they make. */
 internal data class OpenRule(val chapters: Set<Int>, val open: Set<RowKey>)
@@ -95,15 +116,24 @@ private fun plainList(
     structureFailed: Boolean,
     choices: HighlightsChoices,
 ) = HighlightsUIContent.Loaded(
-    rows = sortHighlights(shown(highlights, choices), HighlightSort.Book).map { it.toRowModel(chapters) },
+    rows = sortHighlights(matching(byColor(highlights, choices), choices), HighlightSort.Book)
+        .map { it.toRowModel(chapters, choices) },
     structureFailed = structureFailed,
     color = choices.color,
+    search = searchUi(choices),
     total = highlights.size,
 )
 
-/** The highlights that pass what the reader chose to filter by. */
-private fun shown(highlights: List<Highlight>, choices: HighlightsChoices): List<Highlight> =
+private fun searchUi(choices: HighlightsChoices) =
+    if (choices.searching) SearchUi(choices.query, choices.scope) else null
+
+/** The highlights that pass the colour the reader chose. */
+private fun byColor(highlights: List<Highlight>, choices: HighlightsChoices): List<Highlight> =
     filterHighlights(highlights, HighlightFilter(choices.color, SearchScope.Both, ""))
+
+/** The highlights that match the search, all of them while the query is blank. */
+private fun matching(highlights: List<Highlight>, choices: HighlightsChoices): List<Highlight> =
+    filterHighlights(highlights, HighlightFilter(null, choices.scope, choices.query))
 
 private fun mapList(
     highlights: List<Highlight>,
@@ -113,27 +143,46 @@ private fun mapList(
     ruleOpen: Set<Int>,
     choices: HighlightsChoices,
 ): HighlightsUIContent.Loaded {
-    val visible = shown(highlights, choices)
+    val visible = byColor(highlights, choices)
     val map = buildBookMap(visible, structure)
     val mark = records?.let { readerMark(structure, it) }
-    val models = visible.associate { it.id to it.toRowModel(chapters) }
+    val searching = choices.query.isNotBlank()
+    val matchedIds = if (searching) matching(visible, choices).map { it.id }.toSet() else null
+    val models = visible.associate { it.id to it.toRowModel(chapters, choices) }
 
-    fun row(key: RowKey, title: String, list: List<Highlight>) = ChapterRowUi(
-        key = key,
-        title = title,
-        count = list.size,
-        mix = colorMix(list),
-        open = key in choices.open,
-        reading = key is RowKey.Chapter && key.index == mark?.column,
-        rows = list.map { models.getValue(it.id) },
-    )
+    fun matched(list: List<Highlight>) = if (matchedIds == null) list else list.filter { it.id in matchedIds }
+    fun row(key: RowKey, title: String, list: List<Highlight>): ChapterRowUi {
+        val own = matched(list)
+        return ChapterRowUi(
+            key = key,
+            title = title,
+            count = own.size,
+            mix = colorMix(own),
+            // A search lists its chapters open, less the ones the reader closed by hand.
+            open = if (searching) key !in choices.searchToggled else key in choices.open,
+            reading = key is RowKey.Chapter && key.index == mark?.column,
+            rows = own.map { models.getValue(it.id) },
+        )
+    }
     fun chapterRow(column: MapColumn) = row(RowKey.Chapter(column.index), column.title, column.highlights)
 
-    val split = chapterRows(map, ruleOpen)
+    val split = if (searching) {
+        ChapterRowsSplit(map.columns.filter { matched(it.highlights).isNotEmpty() }, emptyList())
+    } else {
+        chapterRows(map, ruleOpen)
+    }
+    val columns = map.columns.map { column ->
+        MapColumnUi(
+            index = column.index,
+            title = column.title,
+            weight = column.weight,
+            colors = column.highlights.map(Highlight::color),
+            firstId = column.highlights.firstOrNull()?.id,
+            matches = matchedIds?.let { ids -> column.highlights.count { it.id in ids } },
+        )
+    }
     val bookMap = BookMapUi(
-        columns = map.columns.map {
-            MapColumnUi(it.index, it.title, it.weight, it.highlights.map(Highlight::color), it.highlights.firstOrNull()?.id)
-        },
+        columns = columns,
         marks = map.marks,
         mark = mark,
         numbered = numberedColumns(map.columns.map { it.weight }),
@@ -141,33 +190,44 @@ private fun mapList(
         folded = split.folded.map(::chapterRow),
         foldOpen = choices.foldOpen,
         foldedHighlights = split.folded.sumOf { it.highlights.size },
-        emptyChapters = map.columns.count { it.highlights.isEmpty() },
-        groups = listOfNotNull(
-            row(RowKey.PdfPages, "", map.pdfPages).takeIf { map.pdfPages.isNotEmpty() },
-            row(RowKey.Unplaced, "", map.unplaced).takeIf { map.unplaced.isNotEmpty() },
-        ),
+        emptyChapters = if (searching) 0 else map.columns.count { it.highlights.isEmpty() },
+        groups = listOf(RowKey.PdfPages to map.pdfPages, RowKey.Unplaced to map.unplaced)
+            .filter { (_, list) -> matched(list).isNotEmpty() }
+            .map { (key, list) -> row(key, "", list) },
+        summary = matchedIds?.let { ids -> SearchSummary(ids.size, columns.count { (it.matches ?: 0) > 0 }) },
     )
     return HighlightsUIContent.Loaded(
-        rows = sortHighlights(visible, choices.sort).map { models.getValue(it.id) },
+        rows = sortHighlights(matched(visible), choices.sort).map { models.getValue(it.id) },
         map = bookMap,
         jump = choices.jump,
         view = choices.view,
         sort = choices.sort,
         color = choices.color,
+        search = searchUi(choices),
         total = highlights.size,
     )
 }
 
-/** This highlight as a row. Blank text and note read as absent, and the chapter is found from [chapters]. */
-private fun Highlight.toRowModel(chapters: List<BookChapter>) = HighlightRowModel(
-    id = id,
-    text = text?.takeIf { it.isNotBlank() },
-    note = note?.takeIf { it.isNotBlank() },
-    color = color,
-    chapterNumber = highlightChapterNumber(this, chapters),
-    createdAtMillis = createdAtMillis,
-    location = location,
-)
+/**
+ * This highlight as a row. Blank text and note read as absent, the chapter is found from [chapters], and a running search
+ * marks where it matched.
+ */
+private fun Highlight.toRowModel(chapters: List<BookChapter>, choices: HighlightsChoices): HighlightRowModel {
+    val text = text?.takeIf { it.isNotBlank() }
+    val note = note?.takeIf { it.isNotBlank() }
+    val marking = choices.query.isNotBlank()
+    return HighlightRowModel(
+        id = id,
+        text = text,
+        note = note,
+        color = color,
+        chapterNumber = highlightChapterNumber(this, chapters),
+        createdAtMillis = createdAtMillis,
+        location = location,
+        textMarks = if (marking && choices.scope != SearchScope.Notes && text != null) matchRanges(text, choices.query) else emptyList(),
+        noteMarks = if (marking && choices.scope != SearchScope.Passages && note != null) noteMatchRanges(note, choices.query) else emptyList(),
+    )
+}
 
 /**
  * The alignment's chapters as map entries, or null when a chapter doesn't say which spine document it starts in. The

@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
@@ -52,6 +56,11 @@ internal class HighlightsHandlers(
     val onView: (HighlightsView) -> Unit = {},
     val onSort: (HighlightSort) -> Unit = {},
     val onColor: (HighlightColor?) -> Unit = {},
+    val onOpenSearch: () -> Unit = {},
+    val onQuery: (String) -> Unit = {},
+    val onScope: (SearchScope) -> Unit = {},
+    val onCloseSearch: () -> Unit = {},
+    val onClearQuery: () -> Unit = {},
 )
 
 /**
@@ -71,24 +80,38 @@ internal fun HighlightsContent(
     val rows = (content as? HighlightsUIContent.Loaded)?.rows.orEmpty()
 
     Column(modifier.fillMaxWidth().testTag(HighlightsTestTags.SECTION)) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                stringResource(R.string.book_detail_highlights_heading),
-                style = displayTextStyle(size = 30, color = palette.ink0, weight = FontWeight.SemiBold),
-                modifier = Modifier
-                    .alignByBaseline()
-                    .semantics { heading() }
-                    .testTag(HighlightsTestTags.HEADING),
-            )
-            if (content is HighlightsUIContent.Loaded && rows.isNotEmpty()) {
+        val search = (content as? HighlightsUIContent.Loaded)?.search
+        if (search != null) {
+            SearchField(search.query, handlers.onQuery, handlers.onCloseSearch, handlers.onClearQuery)
+            ScopeChips(search.scope, handlers.onScope, Modifier.padding(top = 12.dp))
+        } else {
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    rows.size.toString(),
-                    style = uiTextStyle(size = 17, weight = FontWeight.Medium, color = palette.ink2),
+                    stringResource(R.string.book_detail_highlights_heading),
+                    style = displayTextStyle(size = 30, color = palette.ink0, weight = FontWeight.SemiBold),
                     modifier = Modifier
                         .alignByBaseline()
-                        .padding(start = 4.dp)
-                        .testTag(HighlightsTestTags.COUNT),
+                        .semantics { heading() }
+                        .testTag(HighlightsTestTags.HEADING),
                 )
+                if (content is HighlightsUIContent.Loaded && content.total > 0) {
+                    Text(
+                        content.total.toString(),
+                        style = uiTextStyle(size = 17, weight = FontWeight.Medium, color = palette.ink2),
+                        modifier = Modifier
+                            .alignByBaseline()
+                            .padding(start = 4.dp)
+                            .testTag(HighlightsTestTags.COUNT),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = handlers.onOpenSearch, modifier = Modifier.testTag(HighlightsTestTags.SEARCH_OPEN)) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_tab_search),
+                            contentDescription = stringResource(R.string.book_detail_highlights_search_open),
+                            tint = palette.ink1,
+                        )
+                    }
+                }
             }
         }
 
@@ -123,12 +146,17 @@ internal fun HighlightsContent(
                         )
                     }
                     val map = content.map
+                    val searching = content.search?.query?.isNotBlank() == true
                     if (map != null) BookMapCard(map, handlers.onJump, Modifier.padding(top = 12.dp, bottom = 12.dp))
                     ColorFilters(content.color, handlers.onColor, Modifier.padding(top = if (map == null) 12.dp else 0.dp))
-                    if (map != null) ViewControls(content.view, content.sort, handlers.onView, handlers.onSort, Modifier.padding(vertical = 12.dp))
+                    if (map != null && !searching) {
+                        ViewControls(content.view, content.sort, handlers.onView, handlers.onSort, Modifier.padding(vertical = 12.dp))
+                    }
                     when {
+                        searching && rows.isEmpty() -> NoMatches(content.search?.query.orEmpty(), handlers.onClearQuery)
                         map == null -> HighlightsList(rows, state.nowMillis, rowActions)
-                        content.view == HighlightsView.Chapters -> ChapterRows(map, state.nowMillis, content.jump, handlers, rowActions)
+                        content.view == HighlightsView.Chapters || searching ->
+                            ChapterRows(map, state.nowMillis, content.jump, handlers, rowActions)
                         else -> HighlightsList(
                             rows,
                             state.nowMillis,
@@ -141,6 +169,22 @@ internal fun HighlightsContent(
             }
         }
     }
+}
+
+/** What a search that matched nothing says, and the way to clear it. */
+@Composable
+private fun NoMatches(query: String, onClear: () -> Unit) {
+    val palette = OmnibusTheme.palette
+    Text(
+        stringResource(R.string.book_detail_highlights_no_matches, query),
+        style = uiTextStyle(size = 16, weight = FontWeight.Normal, color = palette.ink1),
+        modifier = Modifier.padding(top = 16.dp).testTag(HighlightsTestTags.NO_MATCHES),
+    )
+    StateActionButton(
+        label = stringResource(R.string.book_detail_highlights_search_clear),
+        onClick = onClear,
+        modifier = Modifier.padding(top = 12.dp).testTag(HighlightsTestTags.CLEAR_SEARCH),
+    )
 }
 
 /**

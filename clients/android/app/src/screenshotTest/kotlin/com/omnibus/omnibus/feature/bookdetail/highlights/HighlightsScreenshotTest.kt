@@ -165,3 +165,46 @@ fun HighlightsStructureFailed() {
         ),
     )
 }
+
+/** A search for "fire": the field and its scope chips, the map dimmed to the chapters with a match, and the matches marked. */
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun HighlightsSearching() {
+    val matchA = row(1, text = "The lamps in the mine burn low so the fire never forgets who it works for.", chapterNumber = 5)
+        .copy(textMarks = listOf(38..41))
+    val matchB = row(2, text = "Every fire in the mines starts the same way.", note = "The fire again", chapterNumber = 12)
+        .copy(textMarks = listOf(6..9), noteMarks = listOf(4..7))
+    fun rowOf(index: Int, title: String, match: HighlightRowModel) = ChapterRowUi(
+        key = RowKey.Chapter(index),
+        title = title,
+        count = 1,
+        mix = listOf(ColorCount(HighlightColor.Amber, 1)),
+        open = true,
+        reading = false,
+        rows = listOf(match),
+    )
+    val map = BookMapUi(
+        columns = List(40) { i ->
+            column(i, List((i * 7) % 6) { FIVE[(it + i) % FIVE.size] }, 2.5).copy(matches = if (i == 4 || i == 11) 1 else 0)
+        },
+        marks = MapMarks.Dots,
+        mark = ReaderMark(column = 27, fill = 60.0, percent = 62),
+        numbered = setOf(0, 39),
+        lead = listOf(rowOf(4, "Laurel", matchA), rowOf(11, "Ash", matchB)),
+        folded = emptyList(),
+        foldOpen = false,
+        foldedHighlights = 0,
+        emptyChapters = 0,
+        groups = emptyList(),
+        summary = SearchSummary(matches = 2, chapters = 2),
+    )
+    HighlightsShot(
+        HighlightsUIContent.Loaded(
+            rows = listOf(matchA, matchB),
+            map = map,
+            search = SearchUi("fire", SearchScope.Both),
+            total = 512,
+        ),
+    )
+}

@@ -28,6 +28,7 @@ sealed interface JumpTarget {
  *
  * @property colors The colour of each highlight in the column, in book order.
  * @property firstId The id of the first of them, or null when the column has none.
+ * @property matches How many of them a search matched, or null when none is running.
  */
 data class MapColumnUi(
     val index: Int,
@@ -35,7 +36,11 @@ data class MapColumnUi(
     val weight: Double,
     val colors: List<HighlightColor>,
     val firstId: Long? = null,
+    val matches: Int? = null,
 )
+
+/** What a search found: [matches] highlights in [chapters] chapters. */
+data class SearchSummary(val matches: Int, val chapters: Int)
 
 /**
  * One row of the By chapter list: a chapter or a group, with its cards when [open].
@@ -64,6 +69,7 @@ data class ChapterRowUi(
  * @property foldedHighlights The highlights behind that row.
  * @property emptyChapters The chapters with no highlights, which the list ends by counting.
  * @property groups The PDF pages and Unplaced rows, listed after the chapters.
+ * @property summary What the running search found, or null when none is running.
  */
 data class BookMapUi(
     val columns: List<MapColumnUi>,
@@ -76,4 +82,5 @@ data class BookMapUi(
     val foldedHighlights: Int,
     val emptyChapters: Int,
     val groups: List<ChapterRowUi>,
+    val summary: SearchSummary? = null,
 )

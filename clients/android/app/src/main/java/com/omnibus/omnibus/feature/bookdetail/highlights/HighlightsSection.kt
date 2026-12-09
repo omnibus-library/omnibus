@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,6 +36,8 @@ internal object HighlightsSection : BookDetailSection {
         val androidContext = LocalContext.current
         var quotedPassage by rememberSaveable { mutableStateOf<String?>(null) }
         val handlers = remember(viewModel) { viewModel.handlers() }
+        // Back closes an open search before it leaves the page.
+        BackHandler(enabled = (state.content as? HighlightsUIContent.Loaded)?.search != null) { viewModel.closeSearch() }
         HighlightsContent(
             state,
             handlers,
@@ -63,4 +66,9 @@ internal fun HighlightsViewModel.handlers() = HighlightsHandlers(
     onView = ::setView,
     onSort = ::setSort,
     onColor = ::setColor,
+    onOpenSearch = ::openSearch,
+    onQuery = ::setQuery,
+    onScope = ::setScope,
+    onCloseSearch = ::closeSearch,
+    onClearQuery = ::clearQuery,
 )
