@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.bookdetail.reviews
 
+import androidx.compose.ui.unit.Density
 import com.omnibus.omnibus.data.library.randomBook
 import com.omnibus.omnibus.data.readstatus.ReadStatus
 import com.omnibus.omnibus.data.readstatus.ReadStatusState
@@ -267,6 +268,20 @@ class HouseholdReviewsTest : DescribeSpec({
             openReviews(tabs)
 
             tabs.jumps shouldBe listOf(BookDetailTab.Reviews)
+        }
+    }
+
+    describe("the text width of a row card") {
+        it("is the card's width less both paddings, each rounded to pixels as layout rounds them") {
+            checkAll(
+                Exhaustive.of(
+                    1f to 252,
+                    2.625f to 661,
+                    3f to 756,
+                ),
+            ) { (density, widthPx) ->
+                cardTextWidthPx(Density(density)) shouldBe widthPx
+            }
         }
     }
 })

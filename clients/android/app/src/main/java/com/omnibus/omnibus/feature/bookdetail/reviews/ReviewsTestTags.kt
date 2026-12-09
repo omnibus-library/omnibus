@@ -7,6 +7,8 @@ object ReviewsTestTags {
     const val HOUSEHOLD_TITLE = "book_detail_reviews_household_title"
     const val COUNT = "book_detail_reviews_count"
     const val AVERAGE = "book_detail_reviews_average"
+    const val ROW = "book_detail_reviews_row"
+    const val SEE_ALL = "book_detail_reviews_see_all"
 
     /** The tag of the row for the reader with [userId]. */
     fun entry(userId: Long) = "book_detail_reviews_entry_$userId"
