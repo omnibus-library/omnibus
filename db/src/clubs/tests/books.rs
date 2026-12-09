@@ -1,7 +1,13 @@
 //! A club's books: starting and finishing, the library-record rule, history,
-//! and up next with each permission branch.
+//! up next with each permission branch, and a purged book letting go of both.
 
+use omnibus_shared::physical::WishlistSource;
 use omnibus_shared::ClubVisibility;
+
+use crate::physical::{
+    add_wishlist_entry, create_fileless_book, remove_wishlist_entry, FilelessBook,
+};
+use crate::test_support::CoversTempDir;
 
 use super::*;
 
@@ -313,4 +319,79 @@ async fn reorder_suggestions_is_forbidden_to_a_member() {
         reorder_suggestions(&pool, member, id, &[]).await,
         Err(ClubError::Forbidden)
     ));
+}
+
+/// A wishlist-only book `user` wants, minted the way a wishlist add mints one,
+/// so removing the entry purges the book.
+async fn wished_book(pool: &SqlitePool, user: Viewer, title: &str) -> String {
+    let uuid = create_fileless_book(
+        pool,
+        FilelessBook {
+            title: title.into(),
+            authors: vec!["Ada Lovelace".into()],
+            isbn: None,
+            pubdate: None,
+            description: None,
+            cover: None,
+        },
+    )
+    .await
+    .unwrap();
+    add_wishlist_entry(pool, user.user_id, &uuid, WishlistSource::Search)
+        .await
+        .unwrap();
+    uuid
+}
+
+#[tokio::test]
+async fn start_book_takes_another_book_after_the_current_one_is_purged() {
+    let _covers = CoversTempDir::new("club_current_purged");
+    let pool = pool().await;
+    let owner = reader(&pool, "owner").await;
+    seed_library(&pool, owner).await;
+    let id = make_club(&pool, owner, ClubVisibility::Private)
+        .await
+        .summary
+        .id;
+    let wanted = wished_book(&pool, owner, "Wanted").await;
+    start_book(&pool, owner, id, &wanted).await.unwrap();
+    let removal = remove_wishlist_entry(&pool, owner.user_id, &wanted)
+        .await
+        .unwrap();
+    assert!(removal.book_deleted);
+
+    start_book(&pool, owner, id, "uuid-1").await.unwrap();
+    let club = get_club(&pool, owner, id).await.unwrap();
+    let current = club.summary.current_book.unwrap();
+    assert_eq!(current.book.unique_identifier.as_deref(), Some("uuid-1"));
+}
+
+#[tokio::test]
+async fn reorder_suggestions_takes_the_remaining_list_after_a_suggested_book_is_purged() {
+    let _covers = CoversTempDir::new("club_suggestion_purged");
+    let pool = pool().await;
+    let owner = reader(&pool, "owner").await;
+    seed_library(&pool, owner).await;
+    let id = make_club(&pool, owner, ClubVisibility::Private)
+        .await
+        .summary
+        .id;
+    let wanted = wished_book(&pool, owner, "Wanted").await;
+    for uuid in ["uuid-1", wanted.as_str(), "uuid-3"] {
+        suggest_book(&pool, owner, id, uuid).await.unwrap();
+    }
+    let removal = remove_wishlist_entry(&pool, owner.user_id, &wanted)
+        .await
+        .unwrap();
+    assert!(removal.book_deleted);
+
+    let order = ["uuid-3".to_string(), "uuid-1".into()];
+    reorder_suggestions(&pool, owner, id, &order).await.unwrap();
+    let club = get_club(&pool, owner, id).await.unwrap();
+    let listed: Vec<_> = club
+        .up_next
+        .iter()
+        .map(|s| s.book.unique_identifier.clone().unwrap())
+        .collect();
+    assert_eq!(listed, order);
 }
