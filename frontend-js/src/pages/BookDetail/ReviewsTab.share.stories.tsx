@@ -108,6 +108,13 @@ export const TheToolsSitOnTheHeadingRowAndTheCardStartsWithItsStars: Story = {
         title.getBoundingClientRect().right,
       );
     }
+    // The last tool closes the row, flush with the region's right edge.
+    const last = within(mine).getByTestId("review-delete");
+    await expect(
+      Math.abs(
+        last.getBoundingClientRect().right - mine.getBoundingClientRect().right,
+      ),
+    ).toBeLessThanOrEqual(1);
     const card = mine.querySelector(".bd-review-mine");
     await expect(
       card?.firstElementChild?.querySelector('[data-testid="review-stars"]'),
