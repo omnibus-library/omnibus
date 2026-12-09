@@ -9,6 +9,7 @@ import type {
   HighlightColor,
   Progress,
 } from "../../api";
+import { count } from "../../format";
 import { HIGHLIGHT_COLORS } from "../Reader/annotations";
 import { pdfAnchorPage } from "./highlightAnchors";
 import { sortHighlights } from "./highlightList";
@@ -233,8 +234,6 @@ export type ReaderMark = {
   percent: number;
 };
 
-const within = (n: number) => Math.min(Math.max(n, 0), 100);
-
 /** Where the reader's marker sits on the map; `null` when no position has a percent. */
 export function readerMark(
   { chapters }: BookStructure,
@@ -242,19 +241,20 @@ export function readerMark(
 ): ReaderMark | null {
   const percent = newestPercent(progress);
   if (percent === null) return null;
-  const now = chapterNow(chapters, progress.reading);
+  // A CFI places the reader only while reading is the position the percent came from.
+  const now =
+    progress.reading?.percent === percent
+      ? chapterNow(chapters, progress.reading)
+      : null;
   const column = now
     ? now.n - 1
     : Math.max(
         lastIndexWhere(chapters, (c) => c.percent <= percent),
         0,
       );
-  // The first column starts the book however late its chapter opens, as `chapterSegments` has it.
-  const start = column === 0 ? 0 : (chapters[column]?.percent ?? 0);
-  const end = chapters[column + 1]?.percent ?? 100;
   return {
     column,
-    fill: end > start ? within(((percent - start) / (end - start)) * 100) : 0,
+    fill: chapterSegments(chapters, percent)[column]?.fill ?? 0,
     percent: Math.round(percent),
   };
 }
@@ -268,3 +268,24 @@ export function colorMix(
     count: highlights.filter((h) => h.color === color).length,
   })).filter(({ count }) => count > 0);
 }
+
+/** Up to this many columns each is numbered where its number fits; past it only the first and last are. */
+const NUMBER_EVERY_COLUMN_UP_TO = 12;
+/** How much of the map, in percent, each digit of a column's number needs under it. */
+const WEIGHT_PER_DIGIT = 4;
+
+/** The columns that carry their 1-based number under them; the first and last always do. */
+export function numberedColumns(weights: readonly number[]): Set<number> {
+  const everyColumn = weights.length <= NUMBER_EVERY_COLUMN_UP_TO;
+  return new Set(
+    weights.flatMap((weight, index) => {
+      const fits = weight >= String(index + 1).length * WEIGHT_PER_DIGIT;
+      const edge = index === 0 || index === weights.length - 1;
+      return edge || (everyColumn && fits) ? [index] : [];
+    }),
+  );
+}
+
+/** What a column or a row is called to a screen reader: its title and how many highlights it holds. */
+export const chapterLabel = (title: string, highlights: number) =>
+  `${title}, ${count(highlights, "highlight")}`;

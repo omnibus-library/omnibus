@@ -2,7 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { HttpResponse, http } from "msw";
 import { expect, fn, waitFor, within } from "storybook/test";
 import { toBookDetail } from "../../api";
-import { getGetAlignmentMockHandler200 } from "../../api/generated/omnibus.msw";
+import {
+  getGetAlignmentMockHandler200,
+  getGetEbookChaptersMockHandler200,
+} from "../../api/generated/omnibus.msw";
 import {
   bookDetailHandlers,
   failing,
@@ -14,6 +17,7 @@ import { atWidth } from "../../testing/viewport";
 import {
   aWireAlignment,
   aWireBook,
+  aWireChapterList,
   aWireFile,
   aWireHighlight,
   aWireWishlist,
@@ -118,7 +122,8 @@ export const Passages: Story = {
     await expect(
       await canvas.findByRole("heading", { name: "Highlights 2" }),
     ).toBeInTheDocument();
-    const [first, second] = canvas.getAllByTestId("highlight-card");
+    // The count shows before the cards do, which wait for the book's structure.
+    const [first, second] = await canvas.findAllByTestId("highlight-card");
     await expect(first).toHaveAttribute("data-color", "amber");
     // The share face repeats the passage, so the front is read on its own.
     await expect(
@@ -174,12 +179,12 @@ export const ANoteWithABigHeadingAndWideCodeStaysInsideItsCard: Story = {
   },
   play: async ({ canvas }) => {
     const note = await canvas.findByTestId("highlight-note");
-    const list = canvas.getByTestId("highlights-list");
 
     await expect(
       getComputedStyle(within(note).getByRole("heading")).fontSize,
     ).toBe(getComputedStyle(note).fontSize);
-    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+    // The card clips what overflows it, so it is the note that shows whether anything did.
+    await expect(note.scrollWidth).toBeLessThanOrEqual(note.clientWidth);
     // The code wraps in place: no scroll region of its own to reach by keyboard.
     const code = note.querySelector("pre");
     if (!code) throw new Error("the note has no code block");
@@ -320,10 +325,13 @@ export const MakeQuoteCardFlipsToTheShareFace: Story = {
     const { card, scope, front, back } = await firstCard(canvas);
     await expect(front).not.toHaveAttribute("inert");
     await expect(back).toHaveAttribute("inert");
+    // A card off the page is skipped until it is seen, but one that is turning is never clipped.
+    await expect(getComputedStyle(card).contentVisibility).toBe("auto");
 
     await userEvent.click(
       scope.getByRole("button", { name: "Make quote card" }),
     );
+    await expect(getComputedStyle(card).contentVisibility).toBe("visible");
 
     // The share face is the live one; the front can neither be tabbed to nor read.
     await expect(front).toHaveAttribute("inert");
@@ -559,6 +567,11 @@ export const QuoteAndNoteHoldAReadingMeasureOnAWidePanel: Story = {
       ...highlightsHandlers([
         aWireHighlight({ id: 1, text: LONG_QUOTE, note: LONG_NOTE }),
       ]),
+      // One undivided document has no map or rows, so the card is the full-width one.
+      getGetAlignmentMockHandler200(aWireAlignment()),
+      getGetEbookChaptersMockHandler200(
+        aWireChapterList({ spine_count: 1, chapters: [] }),
+      ),
     );
   },
   play: async ({ canvas }) => {
@@ -574,5 +587,9 @@ export const QuoteAndNoteHoldAReadingMeasureOnAWidePanel: Story = {
         measureOf(text) + 1,
       );
     }
+    // Only the text is held to a measure; the card still spans the panel.
+    await expect(card.getBoundingClientRect().width).toBeGreaterThan(
+      quote.getBoundingClientRect().width * 1.2,
+    );
   },
 };

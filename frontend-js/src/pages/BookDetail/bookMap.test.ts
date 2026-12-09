@@ -9,6 +9,7 @@ import {
   colorMix,
   DOT_LIMIT,
   initialOpenChapters,
+  numberedColumns,
   readerMark,
 } from "./bookMap";
 import type { Chapter } from "./readout";
@@ -521,15 +522,74 @@ describe("readerMark", () => {
   });
 
   it.each([
-    ["a newer percent past its column", 90, 100],
-    ["a newer percent before its column", 10, 0],
-  ])("keeps the fill within 0 to 100 for %s", (_condition, percent, fill) => {
+    ["after", 90, { column: 3, fill: 60 }],
+    ["before", 10, { column: 0, fill: 40 }],
+  ])(
+    "places the marker by a newer listening percent %s the reading CFI's chapter",
+    (_condition, percent, place) => {
+      const progress: Progress = {
+        reading: at({ cfi: "epubcfi(/6/6!/4/2)", percent: 55, updatedAt: 1 }),
+        listening: at({ percent, audioSeconds: 10, updatedAt: 2 }),
+      };
+
+      expect(readerMark(spread, progress)).toEqual({ ...place, percent });
+    },
+  );
+
+  it("places the marker by the reading CFI when reading is the newer position", () => {
     const progress: Progress = {
-      reading: at({ cfi: "epubcfi(/6/6!/4/2)", percent: 55, updatedAt: 1 }),
-      listening: at({ percent, audioSeconds: 10, updatedAt: 2 }),
+      reading: at({ cfi: "epubcfi(/6/6!/4/2)", percent: 62.5, updatedAt: 2 }),
+      listening: at({ percent: 10, audioSeconds: 10, updatedAt: 1 }),
     };
 
-    expect(readerMark(spread, progress)?.fill).toBe(fill);
+    expect(readerMark(spread, progress)).toEqual({
+      column: 2,
+      fill: 50,
+      percent: 63,
+    });
+  });
+
+  it.each([
+    ["ahead of the percent", "epubcfi(/6/8!/4/2)", 0],
+    ["behind the percent", "epubcfi(/6/4!/4/2)", 100],
+  ])(
+    "keeps the fill within 0 to 100 for a CFI chapter %s",
+    (_condition, cfi, fill) => {
+      const progress: Progress = {
+        reading: at({ cfi, percent: 60 }),
+        listening: null,
+      };
+
+      expect(readerMark(spread, progress)?.fill).toBe(fill);
+    },
+  );
+});
+
+describe("numberedColumns", () => {
+  it("numbers every column of a map of up to 12", () => {
+    expect(numberedColumns([30, 12, 15, 11, 14, 9, 9])).toEqual(
+      new Set([0, 1, 2, 3, 4, 5, 6]),
+    );
+  });
+
+  it("leaves a column without a number when it is too narrow to hold one", () => {
+    expect(numberedColumns([40, 2, 30, 28])).toEqual(new Set([0, 2, 3]));
+  });
+
+  it("always numbers the first and last columns, however narrow", () => {
+    expect(numberedColumns([1, 2, 96, 1])).toEqual(new Set([0, 2, 3]));
+  });
+
+  it("gives a two-digit number twice the room", () => {
+    const narrow = Array(12).fill(6);
+    const roomy = narrow.map((w, i) => (i === 9 ? 8 : w));
+
+    expect(numberedColumns(narrow).has(9)).toBe(false);
+    expect(numberedColumns(roomy).has(9)).toBe(true);
+  });
+
+  it("numbers only the first and last columns of a map of more than 12", () => {
+    expect(numberedColumns(Array(13).fill(100 / 13))).toEqual(new Set([0, 12]));
   });
 });
 

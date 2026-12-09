@@ -37,6 +37,13 @@
   min-width: 6px;
   padding-bottom: 22px;
 }
+/* Too many columns for their floors to fit side by side. */
+.bm.is-dense {
+  gap: 1px;
+}
+.bm.is-dense .bm-col {
+  min-width: 0;
+}
 .bm-plate {
   display: flex;
   flex-wrap: wrap;
@@ -122,6 +129,15 @@ button.bm-plate:focus-visible {
   white-space: nowrap;
   transform: translateX(-50%);
 }
+.bm-you[data-edge="start"] .bm-you-label {
+  left: 0;
+  transform: none;
+}
+.bm-you[data-edge="end"] .bm-you-label {
+  right: 0;
+  left: auto;
+  transform: none;
+}
 .bp-quote-list {
   display: grid;
   gap: 12px;
@@ -174,36 +190,8 @@ button.bm-plate:focus-visible {
   flex-wrap: wrap;
   row-gap: 12px;
 }
-/* The By chapter / All switch, as the theme picker's segments. */
-.hl-switch {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--line-2);
-  border-radius: 999px;
-  background: var(--bg-1);
-}
-.hl-switch-btn {
+.hl-toolbar .au-sort-btn {
   min-height: 36px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--ink-2);
-  font: 500 15px / 1 var(--sans);
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .hl-switch-btn:hover {
-    color: var(--ink-0);
-  }
-}
-.hl-switch-btn.on {
-  background: var(--bg-3);
-  color: var(--ink-0);
-}
-.hl-switch-btn:focus-visible {
-  outline: 2px solid var(--ink-0);
-  outline-offset: 1px;
 }
 
 /* The chapter rows: one bordered list of headers, each opening to its cards. */
@@ -284,6 +272,7 @@ button.bm-plate:focus-visible {
   min-width: 2ch;
   color: var(--ink-2);
   font: 500 15px / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 .cr-fold {
@@ -346,8 +335,16 @@ button.bm-plate:focus-visible {
   transform-style: preserve-3d;
   transition: transform 720ms var(--ease-out);
 }
+.bp-quote.is-flipped {
+  content-visibility: visible;
+}
 .bp-quote.is-flipped .bp-quote-inner {
   transform: rotateY(180deg);
+}
+.bp-quote:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: -2px;
+  border-radius: var(--bp-radius);
 }
 .bp-quote-face {
   grid-area: 1 / 1;
@@ -358,6 +355,8 @@ button.bm-plate:focus-visible {
 .bp-quote-front {
   position: relative;
   padding: 22px 24px 22px 72px;
+  /* The colour stripe down the card's left edge, following its curve. */
+  box-shadow: inset 4px 0 0 var(--hl, transparent);
   background:
     linear-gradient(
       160deg,
@@ -373,15 +372,6 @@ button.bm-plate:focus-visible {
   left: 18px;
   color: var(--accent);
   font: 600 96px / 1 var(--serif);
-}
-/* The colour stripe down the card's left edge. */
-.bp-quote-front::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 4px;
-  border-radius: var(--bp-radius) 0 0 var(--bp-radius);
-  background: var(--hl, transparent);
 }
 .bp-quote-front > blockquote {
   --lh: 1.38;
@@ -518,7 +508,9 @@ button.bm-plate:focus-visible {
     min-width: 3px;
   }
   .bm-plate {
+    justify-content: center;
     height: 72px;
+    padding: 4px 0;
   }
   .bp-highlights:has(.hl-toolbar) {
     display: flex;
@@ -539,7 +531,7 @@ button.bm-plate:focus-visible {
   .hl-body {
     order: 2;
   }
-  .hl-switch-btn {
+  .hl-toolbar .au-sort-btn {
     min-height: 44px;
   }
   .hl-sort .shd-menu {

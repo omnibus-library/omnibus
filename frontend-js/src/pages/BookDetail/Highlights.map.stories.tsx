@@ -1,17 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { RequestHandler } from "msw";
-import { expect, within } from "storybook/test";
+import { expect, spyOn, within } from "storybook/test";
 import { type HighlightColor, toBookDetail } from "../../api";
-import { nth, passageOf } from "../../testing/dom";
+import { found, nth, passageOf } from "../../testing/dom";
 import { bookDetailHandlers, failing, hanging } from "../../testing/handlers";
 import {
   aWireHighlightIn,
   aWirePdfHighlight,
+  aWireReadingIn,
   EPUB_AND_PDF,
   type HighlightBook,
   highlightBookHandlers,
   PIRANESI_15,
   RED_RISING_512,
+  withBook,
 } from "../../testing/highlightBooks";
 import { atWidth } from "../../testing/viewport";
 import {
@@ -21,6 +22,7 @@ import {
   aWireFile,
   aWireProgress,
 } from "../../testing/wire";
+import { COARSE_POINTER_QUERY } from "../../useMediaQuery";
 import { Highlights } from "./Highlights";
 import "./BookDetail.css";
 import "./BookPage.css";
@@ -49,26 +51,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Draws `fixture` in the tab; `first` handlers answer ahead of its own reads. */
-function withBook(
-  fixture: HighlightBook,
-  ...first: RequestHandler[]
-): Pick<Story, "args" | "beforeEach"> {
-  return {
-    args: { book: toBookDetail(fixture.book) },
-    beforeEach({ msw }) {
-      msw.use(...first, ...highlightBookHandlers(fixture));
-    },
-  };
+/** The colour a highlight of `color` is painted, as the page's own custom property resolves it. */
+function highlightPaint(color: HighlightColor) {
+  const probe = document.createElement("span");
+  probe.style.background = `var(--hl-${color})`;
+  document.body.append(probe);
+  const { backgroundColor } = getComputedStyle(probe);
+  probe.remove();
+  return backgroundColor;
 }
-
-const HIGHLIGHT_RGB: Record<HighlightColor, string> = {
-  amber: "rgb(245, 158, 11)",
-  green: "rgb(34, 197, 94)",
-  blue: "rgb(59, 130, 246)",
-  rose: "rgb(244, 63, 94)",
-  violet: "rgb(139, 92, 246)",
-};
 
 /** The colour of each Piranesi highlight, in book order. */
 const PIRANESI_COLORS = [
@@ -102,11 +93,13 @@ async function expectFifteenDots(canvas: ReturnType<typeof within>) {
   const dots = within(map).getAllByTestId("map-dot");
 
   await expect(map).toHaveAttribute("data-marks", "dots");
+  // The map is one named group, so its columns' names are heard apart from the rows'.
+  await expect(canvas.getByRole("group", { name: "Book map" })).toBe(map);
   await expect(columnsOf(map)).toHaveLength(7);
   await expect(dots.map((dot) => dot.dataset.color)).toEqual(PIRANESI_COLORS);
   // Each dot is painted its highlight's colour.
   await expect(dots.map((d) => getComputedStyle(d).backgroundColor)).toEqual(
-    PIRANESI_COLORS.map((color) => HIGHLIGHT_RGB[color]),
+    PIRANESI_COLORS.map(highlightPaint),
   );
   await expect(textsOf(within(map).getAllByTestId("map-number"))).toEqual([
     "1",
@@ -368,5 +361,142 @@ export const TheMapHasNoLegendOrCaption: Story = {
     await expect(map.innerHTML).not.toMatch(
       /(label|title)="[^"]*(amber|green|blue|rose|violet)/i,
     );
+  },
+};
+
+/** `expect`s the marker's label to sit inside the map, at the width the story is drawn. */
+async function expectTheMarkerLabelInsideTheMap(
+  canvas: ReturnType<typeof within>,
+) {
+  const map = await aMap(canvas);
+  const label = found(
+    map.querySelector(".bm-you-label"),
+    "the marker's label",
+  ).getBoundingClientRect();
+  const frame = map.getBoundingClientRect();
+
+  await expect(label.left).toBeGreaterThanOrEqual(frame.left);
+  await expect(label.right).toBeLessThanOrEqual(frame.right);
+}
+
+export const TheMarkerLabelStaysInsideTheMapNearTheEnd: Story = {
+  ...atWidth(390),
+  ...withBook({ ...PIRANESI_15, progress: aWireReadingIn(14, 99) }),
+  play: ({ canvas }) => expectTheMarkerLabelInsideTheMap(canvas),
+};
+
+export const TheMarkerLabelStaysInsideTheMapNearTheStart: Story = {
+  ...atWidth(390),
+  ...withBook({ ...PIRANESI_15, progress: aWireReadingIn(0, 1) }),
+  play: ({ canvas }) => expectTheMarkerLabelInsideTheMap(canvas),
+};
+
+/** Four chapters, the last the final 2% of the book, holding two highlights. */
+const NARROW_LAST_CHAPTER: HighlightBook = {
+  book: aWireBook({
+    title: "Almost Done",
+    formats: ["EPUB"],
+    book_files: [aWireFile()],
+  }),
+  alignment: aWireAlignment({
+    ebook: {
+      total_chars: 50_000,
+      chapters: [
+        { title: "One", percent: 0, spine_index: 0 },
+        { title: "Two", percent: 40, spine_index: 3 },
+        { title: "Three", percent: 80, spine_index: 6 },
+        { title: "Epilogue", percent: 98, spine_index: 9 },
+      ],
+    },
+  }),
+  chapters: aWireChapterList({ spine_count: 10, chapters: [] }),
+  highlights: [
+    aWireHighlightIn(9, 2, { id: 1 }),
+    aWireHighlightIn(9, 4, { id: 2, color: "blue" }),
+  ],
+  progress: aWireProgress(),
+};
+
+export const DotsStayInsideANarrowColumnOnAPhone: Story = {
+  ...atWidth(390),
+  ...withBook(NARROW_LAST_CHAPTER),
+  play: async ({ canvas }) => {
+    const column = nth(columnsOf(await aMap(canvas)), 3);
+    const plate = found(
+      column.querySelector(".bm-plate"),
+      "the column's plate",
+    ).getBoundingClientRect();
+    const dots = within(column).getAllByTestId("map-dot");
+
+    await expect(dots).toHaveLength(2);
+    for (const dot of dots) {
+      const { left, right } = dot.getBoundingClientRect();
+      // Whole, not squeezed thin to fit, and not pushed out of the plate.
+      await expect(right - left).toBeGreaterThanOrEqual(4.5);
+      await expect(left).toBeGreaterThanOrEqual(plate.left - 0.5);
+      await expect(right).toBeLessThanOrEqual(plate.right + 0.5);
+    }
+  },
+};
+
+const HUNDRED_AND_TWENTY_SECTIONS: HighlightBook = {
+  ...TOC_LESS,
+  chapters: aWireChapterList({ spine_count: 120, chapters: [] }),
+  highlights: [
+    aWireHighlightIn(0, 2, { id: 1 }),
+    aWireHighlightIn(60, 2, { id: 2, color: "blue" }),
+    aWireHighlightIn(119, 2, { id: 3, color: "rose" }),
+  ],
+};
+
+export const AHundredAndTwentySectionsFitThePhoneMap: Story = {
+  ...atWidth(390),
+  ...withBook(HUNDRED_AND_TWENTY_SECTIONS),
+  play: async ({ canvas }) => {
+    const map = await aMap(canvas);
+    const columns = columnsOf(map);
+
+    await expect(columns).toHaveLength(120);
+    await expect(map.scrollWidth).toBeLessThanOrEqual(map.clientWidth);
+    await expect(
+      nth(columns, 119).getBoundingClientRect().right,
+    ).toBeLessThanOrEqual(map.getBoundingClientRect().right);
+  },
+};
+
+/** The page's media queries, but with a touch screen's pointer, as a tablet reports. */
+function withATouchScreen() {
+  const real = window.matchMedia.bind(window);
+  const touch = spyOn(window, "matchMedia").mockImplementation((query) => {
+    if (query !== COARSE_POINTER_QUERY) return real(query);
+    const list: MediaQueryList = {
+      matches: true,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    };
+    return list;
+  });
+  return () => touch.mockRestore();
+}
+
+export const ATouchScreenGetsTheJumpMenuAtAnyWidth: Story = {
+  ...atWidth(1440),
+  beforeEach: ({ msw }) => {
+    msw.use(...highlightBookHandlers(PIRANESI_15));
+    return withATouchScreen();
+  },
+  play: async ({ canvas }) => {
+    const map = within(await aMap(canvas));
+
+    // Columns this small are hard to hit with a finger, so the menu does the jumping.
+    await expect(map.queryAllByRole("button")).toHaveLength(0);
+    await expect(
+      canvas.getByRole("button", { name: "Jump to chapter" }),
+    ).toBeInTheDocument();
   },
 };

@@ -3,33 +3,60 @@ import type { Highlight } from "../../api";
 import { classes } from "../../classes";
 import { ChevronDownGlyph } from "../../components/Glyphs/Glyphs";
 import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
-import { plural } from "../../format";
-import type { BookMap, ReaderMark } from "./bookMap";
-import { colorMix } from "./bookMap";
+import {
+  type BookMap,
+  chapterLabel,
+  colorMix,
+  numberedColumns,
+  type ReaderMark,
+} from "./bookMap";
 
-/** Up to this many columns every one is numbered; past it only the first and last are. */
-const NUMBER_EVERY_COLUMN_UP_TO = 12;
+/** Past this many columns the map drops its columns' minimum width, since they could no longer all fit. */
+const DENSE_FROM_COLUMNS = 40;
+/** The marker's label hangs off its line, rather than centring on it, this close to either end of the map. */
+const MARKER_EDGE_SHARE = 14;
+
+/** Which end of the map the reader's marker is close enough to that its label must not centre on it. */
+function markerEdge(
+  map: BookMap,
+  mark: ReaderMark,
+): "start" | "end" | undefined {
+  const before = map.columns
+    .slice(0, mark.column)
+    .reduce((sum, c) => sum + c.weight, 0);
+  const share =
+    before + ((map.columns[mark.column]?.weight ?? 0) * mark.fill) / 100;
+  if (share < MARKER_EDGE_SHARE) return "start";
+  return share > 100 - MARKER_EDGE_SHARE ? "end" : undefined;
+}
 
 /**
  * The whole book as columns, each as wide as its share, marked with its highlights and the reader's place.
- * A column with highlights is a button that jumps to its chapter; on a phone they are decoration, and `JumpToChapter` jumps.
+ * A column with highlights is a button that jumps to its chapter when `onJump` is given; without it they are decoration.
  */
 export function BookMapView({
   map,
   mark,
-  phone,
   onJump,
 }: {
   map: BookMap;
   mark: ReaderMark | null;
-  phone: boolean;
-  onJump: (column: number) => void;
+  onJump?: (column: number) => void;
 }) {
   const busiest = Math.max(1, ...map.columns.map((c) => c.highlights.length));
-  const last = map.columns.length - 1;
-  const everyNumber = map.columns.length <= NUMBER_EVERY_COLUMN_UP_TO;
+  const numbered = numberedColumns(map.columns.map((c) => c.weight));
   return (
-    <div className="bm" data-testid="book-map" data-marks={map.marks}>
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset brings a border and min-width the map would have to reset
+    <div
+      className={classes(
+        "bm",
+        map.columns.length > DENSE_FROM_COLUMNS && "is-dense",
+      )}
+      role="group"
+      aria-label="Book map"
+      data-testid="book-map"
+      data-marks={map.marks}
+    >
       {map.columns.map((column) => (
         <div
           key={column.index}
@@ -44,9 +71,9 @@ export function BookMapView({
             column={column}
             marks={map.marks}
             busiest={busiest}
-            onJump={phone ? undefined : () => onJump(column.index)}
+            onJump={onJump && (() => onJump(column.index))}
           />
-          {(everyNumber || column.index === 0 || column.index === last) && (
+          {numbered.has(column.index) && (
             <span
               className="bm-num"
               data-testid="map-number"
@@ -59,6 +86,7 @@ export function BookMapView({
             <span
               className="bm-you"
               data-testid="map-marker"
+              data-edge={markerEdge(map, mark)}
               style={{ left: `${mark.fill}%` }}
             >
               <span className="bm-you-label">You · {mark.percent}%</span>
@@ -106,7 +134,7 @@ function Plate({
     <button
       type="button"
       className="bm-plate"
-      aria-label={`${column.title}, ${n} highlight${plural(n)}`}
+      aria-label={chapterLabel(column.title, n)}
       onClick={onJump}
     >
       {drawn}

@@ -24,6 +24,7 @@ import {
   readStatusHandlers,
   reviewHandlers,
 } from "../../testing/handlers";
+import { reduceMotion } from "../../testing/motion";
 import { atWidth } from "../../testing/viewport";
 import {
   aWireAlignment,
@@ -1253,16 +1254,7 @@ export const BackdropPansWithTheTab: Story = {
 export const BackdropJumpsUnderReducedMotion: Story = {
   beforeEach: async ({ msw }) => {
     msw.use(...bookDetailHandlers(BOOK));
-    // The CSS media block needs the real feature; a `matchMedia` stub never reaches it.
-    const { cdp } = await import("vitest/browser");
-    const session = cdp();
-    await session.send("Emulation.setEmulatedMedia", {
-      features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-    });
-    return () =>
-      session.send("Emulation.setEmulatedMedia", {
-        features: [{ name: "prefers-reduced-motion", value: "" }],
-      });
+    return reduceMotion();
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
     await canvas.findByRole("tab", { name: "Overview" });

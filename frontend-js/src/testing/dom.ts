@@ -9,6 +9,17 @@ export function found<T extends Element>(
   return el;
 }
 
+/** Resolves once the window has stopped scrolling, so a smooth jump is judged where it ended. */
+export async function scrollSettled() {
+  let last = Number.NaN;
+  let still = 0;
+  for (let frames = 0; still < 5 && frames < 600; frames++) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    still = window.scrollY === last ? still + 1 : 0;
+    last = window.scrollY;
+  }
+}
+
 /** The passage a highlight card shows on its front. */
 export const passageOf = (card: HTMLElement) =>
   found(

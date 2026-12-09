@@ -1,14 +1,12 @@
 import { type ReactNode, useId } from "react";
 import type { Highlight } from "../../api";
 import { ChevronRightGlyph } from "../../components/Glyphs/Glyphs";
-import { plural } from "../../format";
+import { count, plural } from "../../format";
 import { ColorSegments } from "./BookMapView";
-import type { BookMap, MapColumn } from "./bookMap";
+import { type BookMap, chapterLabel, type MapColumn } from "./bookMap";
 
 /** What a row opens by: a chapter's 0-based column, or one of the groups after the chapters. */
 export type RowKey = number | "pdfPages" | "unplaced";
-
-const count = (n: number, noun: string) => `${n} ${noun}${plural(n)}`;
 
 /**
  * The By chapter list: the chapters with highlights, each a row that opens to its cards. When the open
@@ -78,7 +76,7 @@ export function ChapterRows({
       {foldOpen && rows.folded.map((c) => row(c.index, c.title, c.highlights))}
       {empty > 0 && (
         <p className="cr-more" data-testid="chapters-without-highlights">
-          {empty} more {empty === 1 ? "chapter" : "chapters"}, no highlights yet
+          {empty} more chapter{plural(empty)}, no highlights yet
         </p>
       )}
       {map.pdfPages.length > 0 && row("pdfPages", "PDF pages", map.pdfPages)}
@@ -114,7 +112,7 @@ function Row({
         <button
           type="button"
           className="cr-toggle"
-          aria-label={`${title}, ${count(highlights.length, "highlight")}`}
+          aria-label={chapterLabel(title, highlights.length)}
           aria-describedby={reading ? `${id}-now` : undefined}
           aria-expanded={open}
           aria-controls={open ? cards : undefined}

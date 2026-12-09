@@ -239,7 +239,9 @@ export const TextIsNeverUnder13px: Story = {
     await canvas.findByRole("heading", { name: "Your reading" });
     await waitFor(() =>
       expect(
-        canvas.queryByText(/Gathering|Tallying|Finding|Checking your shelves/),
+        canvas.queryByText(
+          /Gathering|Tallying|Finding|Placing|Checking your shelves/,
+        ),
       ).toBeNull(),
     );
     const found = [...smallText(canvasElement)];
@@ -250,7 +252,7 @@ export const TextIsNeverUnder13px: Story = {
       await waitFor(() =>
         expect(
           canvas.queryByText(
-            /Gathering|Tallying|Finding|Checking your shelves/,
+            /Gathering|Tallying|Finding|Placing|Checking your shelves/,
           ),
         ).toBeNull(),
       );

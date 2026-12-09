@@ -1,3 +1,6 @@
+import type { StoryContext } from "@storybook/react-vite";
+import type { AnyHandler } from "msw";
+import { toBookDetail } from "../api";
 import {
   getGetAlignmentMockHandler200,
   getGetEbookChaptersMockHandler200,
@@ -10,6 +13,7 @@ import type {
   EbookMetadata,
   Highlight,
 } from "../api/generated/schemas";
+import { HIGHLIGHT_COLORS } from "../pages/Reader/annotations";
 import { highlightsHandlers } from "./handlers";
 import {
   aWireAlignment,
@@ -31,8 +35,6 @@ export type HighlightBook = {
   highlights: Highlight[];
   progress: BookProgress;
 };
-
-const COLORS = ["amber", "green", "blue", "rose", "violet"] as const;
 
 /** A highlight `at` steps down spine document `spine` (0-based), anchored as the reader saves one. */
 export function aWireHighlightIn(
@@ -85,6 +87,16 @@ export function highlightBookHandlers({
   ];
 }
 
+/** The story parts that draw `fixture` in the tab; `first` handlers answer ahead of its own reads. */
+export function withBook(fixture: HighlightBook, ...first: AnyHandler[]) {
+  return {
+    args: { book: toBookDetail(fixture.book) },
+    beforeEach({ msw }: StoryContext) {
+      msw.use(...first, ...highlightBookHandlers(fixture));
+    },
+  };
+}
+
 const epubBook = (title: string) =>
   aWireBook({ title, formats: ["EPUB"], book_files: [aWireFile()] });
 
@@ -105,7 +117,7 @@ function redRising(): HighlightBook {
       id += 1;
       return aWireHighlightIn(i + 1, 2 + 2 * k, {
         id,
-        color: COLORS[(id * 3 + i) % COLORS.length],
+        color: HIGHLIGHT_COLORS[(id * 3 + i) % HIGHLIGHT_COLORS.length],
         text: `Passage ${k + 1} of chapter ${i + 1}.`,
         created_at: 1_760_000_000 + id * 3600,
       });

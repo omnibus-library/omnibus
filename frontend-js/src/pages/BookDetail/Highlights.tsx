@@ -19,11 +19,16 @@ import {
   TrashGlyph,
 } from "../../components/Glyphs/Glyphs";
 import { Loading } from "../../components/Loading/Loading";
+import "../../components/Browse/Browse.css";
 import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
 import { QuoteCard } from "../../components/QuoteCard/QuoteCard";
 import { formatLongDate } from "../../format";
 import { prefersReducedMotion } from "../../motion";
-import { PHONE_QUERY, useMediaQuery } from "../../useMediaQuery";
+import {
+  COARSE_POINTER_QUERY,
+  PHONE_QUERY,
+  useMediaQuery,
+} from "../../useMediaQuery";
 import { BookMapView, JumpToChapter } from "./BookMapView";
 import {
   type BookStructure,
@@ -115,6 +120,8 @@ function HighlightCard({
       data-testid="highlight-card"
       data-color={color}
       data-highlight-id={highlight.id}
+      // Not a tab stop: a jump from the map puts focus on the card it lands on.
+      tabIndex={-1}
     >
       <div className="bp-quote-inner">
         <div
@@ -269,7 +276,11 @@ function useStructure(book: BookDetail) {
   if (!hasText) structure = { kind: "none" };
   else if (alignment.isPending || chapters.isPending || progress.isPending)
     structure = { kind: "waiting" };
-  else if (alignment.isError || chapters.isError)
+  // A failed refetch keeps the data it had, so only a read that never succeeded is a failure.
+  else if (
+    (alignment.isError && !alignment.data) ||
+    (chapters.isError && !chapters.data)
+  )
     structure = { kind: "failed" };
   else if (!columns) structure = { kind: "none" };
   else
@@ -299,12 +310,15 @@ function Passages({ book }: { book: BookDetail }) {
     },
   });
   const list = highlights.data;
+  // The cards name chapters as the map and rows do, so from the same structure.
+  const chapters =
+    structure.kind === "ready" ? structure.structure.chapters : toc;
   const card = (highlight: Highlight) => (
     <HighlightCard
       key={highlight.id}
       book={book}
       highlight={highlight}
-      chapters={toc}
+      chapters={chapters}
       onSaveImage={setQuoting}
       onDelete={(h) => {
         remove.reset();
@@ -468,6 +482,18 @@ function Listing({
   }
 }
 
+/** Scrolls `target` to the top of the window, smoothly unless it is more than a screen away or motion is reduced. */
+function bringIntoView(target: HTMLElement) {
+  const { top } = target.getBoundingClientRect();
+  const screen = window.innerHeight;
+  // Cards off the page are placeholders until seen, so a long smooth scroll over them ends short of its target.
+  const far = top > 2 * screen || top < -screen;
+  target.scrollIntoView({
+    block: "start",
+    behavior: prefersReducedMotion() || far ? "auto" : "smooth",
+  });
+}
+
 /** The rows that start open: the open rule's chapters, and the groups too while every chapter is. */
 function startOpen(ruleOpen: ReadonlySet<number>, total: number) {
   const keys: RowKey[] = [...ruleOpen];
@@ -506,13 +532,13 @@ function ViewSwitch({
   onView: (view: View) => void;
 }) {
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a fieldset brings a default border and min-width the switch would have to reset
-    <div className="hl-switch" role="group" aria-label="Highlights view">
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset brings a border and min-width the au-sort rules never reset
+    <div className="au-sort" role="group" aria-label="Highlights view">
       {VIEWS.map(([key, label]) => (
         <button
           key={key}
           type="button"
-          className={key === view ? "hl-switch-btn on" : "hl-switch-btn"}
+          className="au-sort-btn"
           aria-pressed={key === view}
           onClick={() => onView(key)}
         >
@@ -574,6 +600,9 @@ function Browse({
   card: (h: Highlight) => ReactNode;
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
+  const coarse = useMediaQuery(COARSE_POINTER_QUERY);
+  // The map's columns are too small a target for a finger, at any width.
+  const touch = phone || coarse;
   const map = useMemo(() => buildBookMap(list, structure), [list, structure]);
   const mark = useMemo(
     () => progress && readerMark(structure, progress),
@@ -596,23 +625,25 @@ function Browse({
       return next;
     });
   const jump = (column: number) => {
+    const inAll = view === "all";
     // The first highlight in book order is the first card once the sort is book order.
     const firstId = map.columns[column]?.highlights[0]?.id;
     flushSync(() => {
-      if (view === "all") {
+      if (inAll) {
         setSort("book");
         return;
       }
       setOpen((was) => new Set(was).add(column));
       if (!rows.lead.some((c) => c.index === column)) setFoldOpen(true);
     });
-    const target =
-      view === "all"
-        ? `[data-highlight-id="${firstId}"]`
-        : `[data-chapter="${column}"]`;
-    body.current?.querySelector(target)?.scrollIntoView({
-      block: "start",
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    const landing = body.current?.querySelector<HTMLElement>(
+      inAll ? `[data-highlight-id="${firstId}"]` : `[data-chapter="${column}"]`,
+    );
+    if (!landing) return;
+    bringIntoView(landing);
+    // Focus goes where the page went, so the next Tab reads on from there.
+    (inAll ? landing : landing.querySelector<HTMLElement>("h3 button"))?.focus({
+      preventScroll: true,
     });
   };
   return (
@@ -621,10 +652,10 @@ function Browse({
         <div className="hl-toolbar">
           <ViewSwitch view={view} onView={setView} />
           {view === "all" && <SortMenu sort={sort} onSort={setSort} />}
-          {phone && <JumpToChapter map={map} onJump={jump} />}
+          {touch && <JumpToChapter map={map} onJump={jump} />}
         </div>
       </Head>
-      <BookMapView map={map} mark={mark} phone={phone} onJump={jump} />
+      <BookMapView map={map} mark={mark} onJump={touch ? undefined : jump} />
       <div ref={body} className="hl-body">
         {view === "all" ? (
           <ul

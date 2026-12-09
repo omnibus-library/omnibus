@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { RequestHandler } from "msw";
+import { HttpResponse, http } from "msw";
 import {
   expect,
   spyOn,
@@ -8,18 +8,30 @@ import {
   within,
 } from "storybook/test";
 import { toBookDetail } from "../../api";
-import { found, nth, passageOf } from "../../testing/dom";
+import { storyClient } from "../../testing/AppHarness";
+import { found, nth, passageOf, scrollSettled } from "../../testing/dom";
 import { bookDetailHandlers } from "../../testing/handlers";
 import {
+  aWireHighlightIn,
   EPUB_AND_PDF,
   type HighlightBook,
   highlightBookHandlers,
   PIRANESI_15,
   RED_RISING_512,
+  withBook,
 } from "../../testing/highlightBooks";
+import { reduceMotion } from "../../testing/motion";
 import { atWidth } from "../../testing/viewport";
-import { aWireHighlight } from "../../testing/wire";
+import {
+  aWireAlignment,
+  aWireBook,
+  aWireChapterList,
+  aWireFile,
+  aWireHighlight,
+  aWireProgress,
+} from "../../testing/wire";
 import { Highlights } from "./Highlights";
+import { chaptersQuery } from "./queries";
 import "./BookDetail.css";
 import "./BookPage.css";
 
@@ -47,19 +59,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 type Canvas = Parameters<NonNullable<Story["play"]>>[0]["canvas"];
-
-/** Draws `fixture` in the tab; `first` handlers answer ahead of its own reads. */
-function withBook(
-  fixture: HighlightBook,
-  ...first: RequestHandler[]
-): Pick<Story, "args" | "beforeEach"> {
-  return {
-    args: { book: toBookDetail(fixture.book) },
-    beforeEach({ msw }) {
-      msw.use(...first, ...highlightBookHandlers(fixture));
-    },
-  };
-}
 
 const toggleOf = (row: HTMLElement) =>
   found(row.querySelector<HTMLElement>("h3 button"), "the row's header button");
@@ -135,6 +134,18 @@ export const RowsSummariseTheirHighlights: Story = {
     await expect(found(three, "part three")).toContainElement(nth(now, 0));
     // Two cards across a chapter on a wide window.
     await expect(columnsOfCards(cardsIn(found(one, "part one")))).toBe(2);
+    // The counts line up down the rows, and each card's colour runs down its left edge.
+    await expect(
+      getComputedStyle(found(one?.querySelector(".cr-count"), "the count"))
+        .fontVariantNumeric,
+    ).toContain("tabular-nums");
+    const front = within(nth(cardsIn(found(one, "part one")), 0)).getByTestId(
+      "highlight-front",
+    );
+    await expect(getComputedStyle(front).boxShadow).toBe(
+      "rgb(245, 158, 11) 4px 0px 0px 0px inset",
+    );
+    await expect(getComputedStyle(front, "::after").content).toBe("none");
   },
 };
 
@@ -262,6 +273,8 @@ export const AColumnOpensAClosedChapter: Story = {
 
     const row = rowNamed(canvas, redRisingRow(17));
     await expect(toggleOf(row)).toHaveAttribute("aria-expanded", "true");
+    // Focus follows the jump, so the next Tab goes into the chapter it landed on.
+    await expect(toggleOf(row)).toHaveFocus();
     await expect(canvas.getAllByTestId("highlight-card")).toHaveLength(9 + 41);
     await waitFor(() => {
       const { top } = row.getBoundingClientRect();
@@ -299,6 +312,7 @@ export const JumpToChapterOnAPhone: Story = {
 
     const row = rowNamed(canvas, redRisingRow(17));
     await expect(toggleOf(row)).toHaveAttribute("aria-expanded", "true");
+    await expect(toggleOf(row)).toHaveFocus();
     await waitFor(() => {
       const { top } = row.getBoundingClientRect();
       expect(top).toBeGreaterThanOrEqual(0);
@@ -345,19 +359,6 @@ export const PdfPagesAndUnplacedGroups: Story = {
   },
 };
 
-/** The page asks for less motion for as long as a story runs; a media stub would never reach the stylesheet. */
-async function reduceMotion() {
-  const { cdp } = await import("vitest/browser");
-  const session = cdp();
-  await session.send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-  });
-  return () =>
-    session.send("Emulation.setEmulatedMedia", {
-      features: [{ name: "prefers-reduced-motion", value: "" }],
-    });
-}
-
 export const JumpsDoNotAnimateUnderReducedMotion: Story = {
   ...atWidth(1440),
   args: { book: toBookDetail(RED_RISING_512.book) },
@@ -396,7 +397,6 @@ export const JumpsDoNotAnimateUnderReducedMotion: Story = {
 
 export const JumpsAnimateUnlessReducedMotionIsAsked: Story = {
   ...atWidth(1440),
-  ...withBook(RED_RISING_512),
   play: async ({ canvas, userEvent }) => {
     const map = within(await canvas.findByTestId("book-map"));
     const chevron = found(
@@ -409,7 +409,7 @@ export const JumpsAnimateUnlessReducedMotionIsAsked: Story = {
 
     try {
       await userEvent.click(
-        map.getByRole("button", { name: redRisingRow(17) }),
+        map.getByRole("button", { name: "Part Two, 4 highlights" }),
       );
 
       await expect(scroll).toHaveBeenCalledWith({
@@ -556,6 +556,7 @@ export const AColumnInAllReturnsToBookOrder: Story = {
         canvas.getAllByTestId("highlight-card").map(passageOf),
       ).toEqual(PIRANESI_BOOK_ORDER);
       await expect(passageOf(first)).toBe(piranesiText(7));
+      await expect(first).toHaveFocus();
       await expect(scroll.mock.contexts.at(-1)).toBe(first);
       const { top } = first.getBoundingClientRect();
       await expect(top).toBeGreaterThanOrEqual(0);
@@ -592,5 +593,116 @@ export const SwitchingBackKeepsTheReadersChoices: Story = {
       rows.map((row) => toggleOf(row).getAttribute("aria-expanded")),
     ).toEqual(["true", "false", "true"]);
     await expect(canvas.getAllByTestId("highlight-card")).toHaveLength(11);
+  },
+};
+
+let chaptersFail = false;
+
+export const AFailedRefetchKeepsTheMapAndTheReadersChoices: Story = {
+  ...atWidth(1440),
+  beforeEach({ msw }) {
+    chaptersFail = false;
+    msw.use(
+      http.get("/api/ebooks/:uuid/chapters", () =>
+        chaptersFail
+          ? new HttpResponse("failed with 500", { status: 500 })
+          : HttpResponse.json(PIRANESI_15.chapters),
+      ),
+      ...highlightBookHandlers(PIRANESI_15),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByTestId("book-map");
+    await userEvent.click(toggleOf(rowNamed(canvas, "Part Two, 4 highlights")));
+    const { queryKey } = chaptersQuery(toBookDetail(PIRANESI_15.book).uuid);
+    chaptersFail = true;
+
+    await storyClient().invalidateQueries({ queryKey });
+
+    // The read behind the map failed, but the book's structure is still the one the reader has open.
+    await waitFor(() =>
+      expect(storyClient().getQueryState(queryKey)?.status).toBe("error"),
+    );
+    await expect(canvas.getByTestId("book-map")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("highlights-structure-error")).toBeNull();
+    await expect(
+      toggleOf(rowNamed(canvas, "Part Two, 4 highlights")),
+    ).toHaveAttribute("aria-expanded", "false");
+  },
+};
+
+/** Two chapters from the chapters route, with no table of contents in the alignment. */
+const CHAPTERS_FROM_THE_ROUTE: HighlightBook = {
+  book: aWireBook({
+    title: "Routed",
+    formats: ["EPUB"],
+    book_files: [aWireFile()],
+  }),
+  alignment: aWireAlignment(),
+  chapters: aWireChapterList({
+    spine_count: 6,
+    chapters: [
+      { title: "Chapter One", ordinal: 0, spine_index: 0 },
+      { title: "Chapter Two", ordinal: 1, spine_index: 3 },
+    ],
+  }),
+  highlights: [
+    aWireHighlightIn(0, 2, { id: 1 }),
+    aWireHighlightIn(4, 2, { id: 2 }),
+  ],
+  progress: aWireProgress(),
+};
+
+export const CardsNameTheChapterTheRowsDo: Story = {
+  ...atWidth(1440),
+  ...withBook(CHAPTERS_FROM_THE_ROUTE),
+  play: async ({ canvas }) => {
+    const rows = await canvas.findAllByTestId("chapter-row");
+
+    await expect(rows.map(nameOf)).toEqual([
+      "Chapter One, 1 highlight",
+      "Chapter Two, 1 highlight",
+    ]);
+    const metas = canvas
+      .getAllByTestId("highlight-meta")
+      .map((meta) => meta.textContent);
+    await expect(metas[0]).toMatch(/^Chapter One · /);
+    await expect(metas[1]).toMatch(/^Chapter Two · /);
+  },
+};
+
+export const AJumpFarDownTheAllListLandsOnItsChapter: Story = {
+  ...atWidth(1440),
+  ...withBook(RED_RISING_512),
+  play: async ({ canvas, userEvent }) => {
+    const map = within(await canvas.findByTestId("book-map"));
+    await userEvent.click(
+      viewSwitch(canvas).getByRole("button", { name: "All" }),
+    );
+    // Chapter 17's first passage, from the fixture's own spine numbering.
+    const firstId = String(
+      nth(
+        RED_RISING_512.highlights.filter((h) => h.spine_index === 17),
+        0,
+      ).id,
+    );
+
+    await userEvent.click(map.getByRole("button", { name: redRisingRow(17) }));
+
+    const first = nth(
+      canvas
+        .getAllByTestId("highlight-card")
+        .filter((card) => card.dataset.highlightId === firstId),
+      0,
+    );
+    const landed = () => {
+      const { top } = first.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top).toBeLessThan(100);
+    };
+    await waitFor(landed, { timeout: 8000 });
+    // Where it stops, not where it passes.
+    await scrollSettled();
+    landed();
   },
 };
