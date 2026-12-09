@@ -169,8 +169,9 @@ enum ClubFailure: Equatable {
 /// Whether this server has clubs on, as the last club answer said.
 ///
 /// Remembered across launches so the tab doesn't appear and then vanish on a
-/// server with clubs off. Only the admin switch's own answer turns it off, and
-/// any successful club read turns it back on; an offline launch keeps the last
+/// server with clubs off. Only the admin switch's own answer, or a probe of a
+/// server from before clubs, turns it off, and any successful club read turns it
+/// back on; an offline launch keeps the last
 /// answer, which is what keeps the offline state reachable.
 @Observable @MainActor
 final class ClubsAvailability {
@@ -202,7 +203,9 @@ final class ClubsAvailability {
             _ = try await api.invitations()
             noteSuccess()
         } catch {
-            noteFailure(ClubFailure(error))
+            let failure = ClubFailure(error)
+            // A server from before clubs has no such route; elsewhere a 404 is one club gone.
+            if failure == .notFound { set(false) } else { noteFailure(failure) }
         }
     }
 

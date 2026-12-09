@@ -641,7 +641,7 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "The signed-in user's highlights in one book: highlighted text with color, optional note, and EPUB CFI location. created_at is ISO 8601, with unix seconds alongside under created_at_epoch."
+        description = "The signed-in user's highlights in one book: highlighted text with color, optional note, EPUB CFI location, who it is shared with (audience, and audience_club_id for a club), and whether the assistant wrote it. created_at is ISO 8601, with unix seconds alongside under created_at_epoch."
     )]
     pub async fn book_highlights(
         &self,

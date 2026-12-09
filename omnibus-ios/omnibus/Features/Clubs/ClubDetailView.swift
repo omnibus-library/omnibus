@@ -61,7 +61,10 @@ struct ClubDetailView: View {
     @State private var showInvite = false
     @State private var showEdit = false
     @State private var showHandOver = false
-    @State private var showFinish = false
+    /// The book the Finish sheet is finishing, held so the sheet outlives the club's re-read.
+    @State private var finishing: Book?
+    @State private var finished: FinishOutcome?
+    @State private var startError: String?
     @State private var showShare = false
     @State private var picker: ClubBookPurpose?
     @State private var confirm: ClubConfirm?
@@ -113,7 +116,10 @@ struct ClubDetailView: View {
         }
         .task { await myClubs.refresh() }
         .onChange(of: connectivity.isOnline) { _, online in
-            if online, model.phase == .offline { Task { await model.load() } }
+            guard online else { return }
+            if model.phase == .offline { Task { await model.load() } }
+            // The Notes tab's offline state has no Try again of its own.
+            if notes.phase == .offline { Task { await notes.reload() } }
         }
         .sheet(isPresented: $showInvite, onDismiss: { Task { await model.load() } }) {
             InviteReaderSheet(model: model)
@@ -124,11 +130,10 @@ struct ClubDetailView: View {
             }
         }
         .sheet(isPresented: $showHandOver) { HandOverSheet(model: model) }
-        .sheet(isPresented: $showFinish) {
-            if let book = model.currentBook?.book {
-                FinishBookSheet(model: model, book: book) { opensPicker in
-                    if opensPicker { picker = .start }
-                }
+        .sheet(item: $finishing, onDismiss: afterFinish) { book in
+            FinishBookSheet(model: model, book: book) { outcome in
+                finished = outcome
+                if case .finished(opensPicker: true, _) = outcome { picker = .start }
             }
         }
         .sheet(item: $picker) { purpose in ClubBookPickerSheet(model: model, purpose: purpose) }
@@ -164,6 +169,17 @@ struct ClubDetailView: View {
             Text(model.writeError ?? "")
         }
         .alert(
+            "Couldn\u{2019}t start the next book",
+            isPresented: Binding(
+                get: { startError != nil && !anySheetUp },
+                set: { if !$0 { startError = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(startError ?? "")
+        }
+        .alert(
             "Couldn\u{2019}t do that",
             isPresented: Binding(
                 get: { notes.writeError != nil && !anySheetUp },
@@ -185,7 +201,13 @@ struct ClubDetailView: View {
     }
 
     private var anySheetUp: Bool {
-        showInvite || showEdit || showHandOver || showFinish || showShare || picker != nil
+        showInvite || showEdit || showHandOver || finishing != nil || showShare || picker != nil
+    }
+
+    /// Said once the Finish sheet has gone: the book is finished, but the next didn't start.
+    private func afterFinish() {
+        if case let .finished(_, failed?) = finished { startError = failed }
+        finished = nil
     }
 
     // MARK: - Page
@@ -344,7 +366,7 @@ struct ClubDetailView: View {
             Section {
                 Button { showInvite = true } label: { Label("Invite a reader", systemImage: "person") }
                 if model.canRun, let book = model.currentBook?.book {
-                    Button { showFinish = true } label: {
+                    Button { finishing = book } label: {
                         Label("Finish \(book.displayTitle)\u{2026}", systemImage: "checkmark.circle")
                     }
                     .accessibilityIdentifier("club-menu-finish")

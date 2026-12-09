@@ -72,6 +72,15 @@ struct ClubsIndexModelTests {
         #expect(model.phase == .failed("Clubs are turned off on this server."))
     }
 
+    @Test func loadOnAServerWithoutClubsDoesNotSayAClubIsGone() async {
+        let model = ClubsIndexModel(
+            api: fakeClubsAPI(myClubs: { throw APIError.http(status: 404, message: "") }),
+            availability: clubsAvailability()
+        )
+        await model.load()
+        #expect(model.phase == .failed("This server doesn't have clubs."))
+    }
+
     @Test func loadShowsAnyOtherFailureAsItsMessage() async {
         let model = ClubsIndexModel(api: fakeClubsAPI(myClubs: { throw FakeFailure() }), availability: clubsAvailability())
         await model.load()

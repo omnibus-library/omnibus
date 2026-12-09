@@ -265,8 +265,8 @@ fn combined_router_carries_every_family_without_collisions() {
     .sum();
     let combined = offline_server().tool_router;
     assert_eq!(combined.list_all().len(), per_family);
-    // 23 read + 9 checkin + 6 shelf + 6 metadata + 2 merge + 5 content + 10 club.
-    assert_eq!(per_family, 61);
+    // 23 read + 9 checkin + 6 shelf + 6 metadata + 2 merge + 5 content + 11 club.
+    assert_eq!(per_family, 62);
 }
 
 #[tokio::test]

@@ -2,11 +2,16 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { delay, HttpResponse, http } from "msw";
 import { Route, Routes } from "react-router";
 import { expect, waitFor, within } from "storybook/test";
-import { anOwnNote, CLUB_BOOKS, PEOPLE } from "../../testing/clubHandlers";
+import {
+  anOwnNote,
+  aSharedNote,
+  CLUB_BOOKS,
+  PEOPLE,
+} from "../../testing/clubHandlers";
 import { failing } from "../../testing/handlers";
 import type { Club } from "./Club";
 import { Club as ClubPage } from "./Club";
-import { NO_NOTES, NOT_TRACKED } from "./ClubNotes";
+import { MEMBERS_ONLY, NO_NOTES, NOT_TRACKED } from "./ClubNotes";
 import { clubMeta, opened, story, writes } from "./clubStoryMeta";
 import { authors, openNotes, windowOf, withNotes } from "./notesStoryKit";
 
@@ -244,6 +249,72 @@ export const OverviewHasNoLatestNoteWithoutNotes: Story = {
     await panel.findByText(NO_NOTES);
     await userEvent.click(canvas.getByRole("tab", { name: "Overview" }));
     await canvas.findByRole("region", { name: "Up next" });
+    await expect(
+      canvas.queryByRole("region", { name: "Latest note" }),
+    ).toBeNull();
+  },
+};
+
+export const StartingTheNextBookShowsItsNotes: Story = {
+  beforeEach: withNotes,
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    await waitFor(() =>
+      expect(authors(panel)).toEqual(["Maya", "Ines", "Theo"]),
+    );
+    const [club] = story.world.clubs;
+    if (club)
+      club.notes = {
+        notes: [
+          aSharedNote({
+            id: 601,
+            book_uuid: CLUB_BOOKS.babel.uuid,
+            text: "That is just what translation is.",
+            note: null,
+            note_html: null,
+          }),
+        ],
+        locked: 0,
+      };
+
+    await userEvent.click(canvas.getByRole("button", { name: "Club actions" }));
+    await userEvent.click(
+      canvas.getByRole("menuitem", { name: "Finish Piranesi…" }),
+    );
+    const dialog = within(
+      canvas.getByRole("dialog", { name: "Finish Piranesi?" }),
+    );
+    await userEvent.click(dialog.getByRole("button", { name: "Finish" }));
+
+    await waitFor(() =>
+      expect(canvas.getByText(/^Reading/)).toHaveTextContent("Reading Babel"),
+    );
+    await expect(
+      await panel.findByText("That is just what translation is."),
+    ).toBeVisible();
+    await expect(panel.queryByText(/The Beauty of the House/)).toBeNull();
+  },
+};
+
+export const AnAdminWhoIsNotAMemberIsToldNotesAreForMembers: Story = {
+  parameters: { path: "/clubs/2" },
+  beforeEach() {
+    story.world.admin = true;
+    const club = story.world.clubs.find((c) => c.id === 2);
+    if (club) club.invitations = [];
+  },
+  play: async ({ canvas, userEvent }) => {
+    await opened(canvas, "Hard Science");
+    await userEvent.click(canvas.getByRole("tab", { name: "Notes" }));
+    const panel = within(
+      await canvas.findByRole("tabpanel", { name: "Notes" }),
+    );
+    await expect(await panel.findByText(MEMBERS_ONLY)).toBeVisible();
+    await expect(panel.queryByRole("alert")).toBeNull();
+    await expect(
+      panel.queryByRole("link", { name: "Share highlights" }),
+    ).toBeNull();
+    await userEvent.click(canvas.getByRole("tab", { name: "Overview" }));
     await expect(
       canvas.queryByRole("region", { name: "Latest note" }),
     ).toBeNull();

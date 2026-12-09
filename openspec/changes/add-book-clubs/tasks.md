@@ -33,7 +33,7 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 ## 4. Assistant tools (MCP)
 
 - [x] 4.1 Add the read tools `list_clubs`, `get_club`, `book_shared_notes`, `club_shared_notes` in `mcp/src/tools/`; verify `cargo test -p omnibus-mcp` covers each, a private club absent for an outsider, and locked notes returned only as a count
-- [x] 4.2 Add the member writes `join_club`, `leave_club`, `answer_club_invitation`, `suggest_club_book`; verify tests for each happy path and a rule the REST route refuses (joining a private club, the owner leaving)
+- [x] 4.2 Add the member writes `join_club`, `leave_club`, `answer_club_invitation`, `suggest_club_book`, `remove_club_suggestion`; verify tests for each happy path and a rule the REST route refuses (joining a private club, the owner leaving, withdrawing someone else's suggestion)
 - [x] 4.3 Add `share_highlights` and `write_shared_note`, both refusing a non-private audience without `confirm: true`; verify tests for the refusal, a confirmed share, a rejected quote, and that no tool exists for owner or admin powers
 - [x] 4.4 Update the MCP server instructions text for the new tools and the confirm rule, and the site's MCP tool count where it is stated; verify the instructions test and `just site-docs-check`
 

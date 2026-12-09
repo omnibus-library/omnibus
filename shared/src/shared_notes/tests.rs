@@ -46,3 +46,18 @@ fn quoted_note_request_validate_rejects_a_blank_quote_or_note() {
     req.note = "".into();
     assert!(req.validate().is_err());
 }
+
+#[test]
+fn quoted_note_request_validate_rejects_a_note_longer_than_a_highlight_note_may_be() {
+    let mut req = QuotedNoteRequest {
+        spine_index: 0,
+        quote: "quote".into(),
+        note: "n".repeat(crate::UpdateHighlightNote::NOTE_MAX_LEN),
+        color: None,
+        audience: NoteAudience::Private,
+        club_id: None,
+    };
+    assert!(req.validate().is_ok());
+    req.note.push('n');
+    assert!(req.validate().is_err());
+}
