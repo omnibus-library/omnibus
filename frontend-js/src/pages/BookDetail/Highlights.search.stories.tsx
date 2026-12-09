@@ -383,6 +383,7 @@ export const ChoosingRoseLeavesOnlyRoseUntilAllIsChosenOnAPhone: Story = {
 };
 
 const playNoMatch: Play = async ({ canvas, userEvent }) => {
+  await canvas.findByTestId("book-map");
   await userEvent.click(
     aColourGroup(canvas).getByRole("button", { name: "Filter rose" }),
   );

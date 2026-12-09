@@ -5,6 +5,7 @@ import {
   getGetAlignmentMockHandler200,
   getGetBookHouseholdMockHandler200,
   getGetBookInsightsMockHandler200,
+  getGetEbookChaptersMockHandler200,
   getGetProgressMockHandler200,
   getGetSuggestionsMockHandler200,
 } from "../../api/generated/omnibus.msw";
@@ -17,10 +18,7 @@ import {
   readStatusHandlers,
   reviewHandlers,
 } from "../../testing/handlers";
-import {
-  highlightBookHandlers,
-  PIRANESI_15,
-} from "../../testing/highlightBooks";
+import { PIRANESI_15 } from "../../testing/highlightBooks";
 import { withATouchScreen } from "../../testing/touch";
 import { atWidth } from "../../testing/viewport";
 import {
@@ -483,12 +481,24 @@ export const SuggestionsScrollWithAThinBarOnAFinePointer: Story = {
   },
 };
 
+/** Piranesi's seven parts and fifteen highlights in the book these stories draw, whose alignment (sync link and audio) stays. */
+const piranesiHighlights = () => [
+  getGetEbookChaptersMockHandler200(PIRANESI_15.chapters),
+  ...highlightsHandlers(PIRANESI_15.highlights),
+];
+
 /** Opens the Highlights tab of the Piranesi fixture: its map, view switch, colour toggle, search and cards. */
 async function openHighlights(canvas: Canvas, userEvent: User) {
   const tab = await openTab(canvas, userEvent, "Highlights");
   await tab.findByTestId("book-map");
   return tab;
 }
+
+/** What a control is called in a failure message: its label, else its words, else its class. */
+const nameOfControl = (control: Element) =>
+  control.getAttribute("aria-label") ||
+  control.textContent ||
+  control.className;
 
 const buttonsIn = (tab: Canvas, group: string) =>
   within(tab.getByRole("group", { name: group })).getAllByRole("button");
@@ -508,7 +518,11 @@ async function expectHighlightsTargetsOnAPhone(
   // The view switch's two buttons, "All" and five colours, and every card's ⋯.
   await expect(buttons.length).toBeGreaterThanOrEqual(1 + 2 + 6 + 1 + 15);
   for (const button of buttons) {
-    await expect(reach(button)).toBeGreaterThanOrEqual(44);
+    // A card off the screen is skipped until it is near, so its button has no box to measure.
+    button.scrollIntoView({ block: "center" });
+    await expect(reach(button), nameOfControl(button)).toBeGreaterThanOrEqual(
+      44,
+    );
   }
 
   await userEvent.click(tab.getByRole("button", { name: "Search highlights" }));
@@ -521,14 +535,16 @@ async function expectHighlightsTargetsOnAPhone(
   ];
   await expect(typed).toHaveLength(5);
   for (const control of typed) {
-    await expect(reach(control)).toBeGreaterThanOrEqual(44);
+    await expect(reach(control), nameOfControl(control)).toBeGreaterThanOrEqual(
+      44,
+    );
   }
 }
 
 export const TouchTargetsAtPhoneWidth: Story = {
   ...phone,
   beforeEach({ msw }) {
-    msw.use(...highlightBookHandlers(PIRANESI_15));
+    msw.use(...piranesiHighlights());
     // The cards' ⋯ buttons are a touch screen's; a mouse gets the hover tools.
     return withATouchScreen();
   },
@@ -579,7 +595,7 @@ export const TouchTargetsAtPhoneWidth: Story = {
 export const HighlightsControlsShowARing: Story = {
   ...atWidth(1440),
   beforeEach({ msw }) {
-    msw.use(...highlightBookHandlers(PIRANESI_15));
+    msw.use(...piranesiHighlights());
   },
   play: async ({ canvas, userEvent }) => {
     const tab = await openHighlights(canvas, userEvent);
@@ -601,7 +617,9 @@ export const HighlightsControlsShowARing: Story = {
     for (const control of rung) {
       await expectRing(control as HTMLElement);
     }
-    await expect(getComputedStyle(tools as Element).opacity).toBe("1");
+    await waitFor(() =>
+      expect(getComputedStyle(tools as Element).opacity).toBe("1"),
+    );
   },
 };
 
