@@ -48,8 +48,8 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 
 ## 6. iOS client
 
-- [ ] 6.1 Mirror the club and shared-note wire types in `Models/`; verify codec tests in the `ScanCodecTests` style pinning keys and every enum case
-- [ ] 6.2 Add `AppTab.clubs` and the Clubs index (invitations, my clubs, browse, create), hidden on `clubs_disabled`, online-only with the instant offline state from `APIClient`'s backoff; verify unit tests for the view models and the offline path with `--uitest-offline`
+- [x] 6.1 Mirror the club and shared-note wire types in `Models/`; verify codec tests in the `ScanCodecTests` style pinning keys and every enum case
+- [x] 6.2 Add `AppTab.clubs` and the Clubs index (invitations, my clubs, browse, create), hidden on `clubs_disabled`, online-only with the instant offline state from `APIClient`'s backoff; verify unit tests for the view models and the offline path with `--uitest-offline`
 - [ ] 6.3 Build the club page (two-thirds hero, tabs, member lanes, Past books, up next, owner controls, notes); verify view-model unit tests
 - [ ] 6.4 Add the audience choice to `Reader/AnnotationMenu.swift`, and multi-select sharing, shared notes and the "via assistant" mark to `BookHighlightsTab.swift`; carry audience in `OpKind.highlight`; verify `OfflineSyncTests` covers an offline club highlight syncing shared
 - [ ] 6.5 Add DEBUG screen links for the new screens and update the `ios-validate` skill per rule 98; verify `just ios-test`, `just ios-release-guard`, and an `ios-validate` tour of every club screen
