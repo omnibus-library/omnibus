@@ -133,11 +133,22 @@ On web, a Publisher, Published, Language or ISBN row with no value SHALL read "N
 - **THEN** the Publisher row reads "Not set" with an "Add" link to the edit page's publisher field
 
 ### Requirement: [iOS] [Android] The Details list shows only the fields the record holds
-On iOS and Android, Details SHALL list, in order, Publisher, Published, Series, Language, ISBN, Added and File, leaving out every row whose value is missing or blank. ISBN SHALL be the ISBN-13, and File SHALL be the record's single `filename`. Each value SHALL be selectable, span at most two lines, and be cut in the middle when it does not fit.
+On iOS and Android, Details SHALL list, in order, Publisher, Published, Series, Language, ISBN, Added and File, leaving out every row whose value is missing or blank. ISBN SHALL be the ISBN-13. Each value SHALL be selectable, span at most two lines, and be cut in the middle when it does not fit.
 
 #### Scenario: Missing ISBN
 - **WHEN** a book has no ISBN-13
 - **THEN** Details has no ISBN row
+
+### Requirement: [iOS] [Android] The File row names only the primary file
+On iOS and Android, the Details "File" row SHALL show one filename, the book's primary file: its EPUB when it has one. Every other file the book holds SHALL be left out of Details.
+
+#### Scenario: Ebook and audiobook in one record
+- **WHEN** a reader opens the Files tab of a book holding an EPUB and an M4B
+- **THEN** the File row shows only the EPUB's filename
+
+#### Scenario: Audiobook in several files
+- **WHEN** a reader opens the Files tab of an audiobook made of three M4B files
+- **THEN** the File row shows one filename
 
 ### Requirement: [iOS] [Android] Details values are written for reading
 On iOS and Android, Published SHALL keep the precision the date has (a year, a month and year, or a full date) and show a value it cannot read as sent. Series SHALL read "<series>, book <index>", or the name alone when there is no index. Language SHALL show the language's name, or "Unknown" for an undetermined, multiple-language or no-language code. Added SHALL show a date.
