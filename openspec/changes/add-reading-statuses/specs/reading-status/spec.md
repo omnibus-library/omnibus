@@ -1,0 +1,201 @@
+# Spec Delta
+
+## Purpose
+
+Records where each reader is with each book, and every time they have read it: want to read, reading, rereading, finished or did not finish. A book's status is always worked out from that history of reads.
+
+## ADDED Requirements
+
+### Requirement: A book has one of six statuses per reader
+Each reader SHALL have one status per book: `unread`, `want_to_read`, `reading`, `rereading`, `finished` or `dnf`. A book the reader has never touched SHALL read as `unread`. Web and iOS SHALL label them Unread, Want to read, Reading, Rereading, Finished and DNF, and SHALL give DNF the accessible name "Did not finish".
+
+#### Scenario: Untouched book
+- **WHEN** a reader asks for the status of a book they never marked, opened or synced
+- **THEN** the status is `unread`
+
+#### Scenario: Statuses are per reader
+- **WHEN** reader A marks a book `want_to_read`
+- **THEN** reader B's status for that book is unchanged
+
+#### Scenario: DNF is announced in words
+- **WHEN** a screen reader reaches a book whose status is DNF on web or iOS
+- **THEN** it announces "Did not finish"
+
+### Requirement: Every read of a book is recorded
+The system SHALL keep, for each reader and book, a history of reads. Each read SHALL have a start time, an end time and an outcome: open, finished or DNF. Either time MAY be unknown. A reader SHALL have at most one open read per book. An open read SHALL have no end time and no outcome.
+
+#### Scenario: Reading a book twice
+- **WHEN** a reader finishes a book, starts a reread and finishes it again
+- **THEN** the book has two finished reads, each with its own start and end times
+
+#### Scenario: Only one read is open
+- **WHEN** a book already has an open read and something would open another
+- **THEN** no second read is opened and the existing read stays open
+
+### Requirement: The status is worked out from the reads
+A book's status SHALL be derived from the reader's reads, in this order:
+- a read is open and a finished read exists → `rereading`;
+- a read is open → `reading`;
+- otherwise the `unread` or `want_to_read` the reader last chose, if they chose one after the latest read closed;
+- otherwise the latest read's outcome (`finished` or `dnf`);
+- otherwise `unread`.
+
+#### Scenario: Open read after a finish
+- **WHEN** a book has one finished read and one open read
+- **THEN** its status is `rereading`
+
+#### Scenario: Latest read ended DNF
+- **WHEN** a book has no open read and its latest read ended DNF
+- **THEN** its status is `dnf`
+
+#### Scenario: Unread chosen after a finish
+- **WHEN** a reader marks a finished book `unread`
+- **THEN** its status is `unread` and its finished read is kept
+
+### Requirement: Choosing Reading or Rereading opens a read
+Choosing `reading` or `rereading` SHALL open a read starting now when none is open, and leave an open read alone. When the book has a finished read, the result SHALL be `rereading` even if `reading` was chosen. Choosing `rereading` on a book with no finished read SHALL first record an undated finished read.
+
+#### Scenario: Reading chosen on a finished book
+- **WHEN** a reader chooses Reading on a book whose status is Finished
+- **THEN** a new read opens and the status is `rereading`
+
+#### Scenario: Rereading chosen on a book never finished
+- **WHEN** a reader chooses Rereading on an Unread book with no reads
+- **THEN** the book gains a finished read with no start or end time, a new read opens, and the status is `rereading`
+
+#### Scenario: Reading chosen while a read is open
+- **WHEN** a reader chooses Reading on a book that is already Reading
+- **THEN** no read is added
+
+### Requirement: Choosing Finished or DNF closes the open read
+Choosing `finished` or `dnf` SHALL close the open read with that outcome and end it now. With no open read, it SHALL record a closed read with that outcome, no start time and an end of now, unless the latest read already has that outcome, in which case nothing is added.
+
+#### Scenario: Finishing the open read
+- **WHEN** a reader with an open read chooses Finished
+- **THEN** that read closes as finished, ending now, and the status is `finished`
+
+#### Scenario: Finished, then Unread, then Finished
+- **WHEN** a reader marks a book Finished, then Unread, then Finished again
+- **THEN** the book has one finished read, and its end time is the one from the first time
+
+#### Scenario: DNF on a book never opened
+- **WHEN** a reader chooses DNF on an Unread book with no reads
+- **THEN** a DNF read with no start time and an end of now is recorded, and the status is `dnf`
+
+### Requirement: Choosing Unread or Want to read closes an open read as DNF
+Choosing `unread` or `want_to_read` SHALL close any open read as DNF, ending now. It SHALL NOT remove or change any closed read. While the status is `unread` or `want_to_read`, the book SHALL report no start or finish time.
+
+#### Scenario: Reading, then Unread
+- **WHEN** a reader chooses Unread on a book they are Reading
+- **THEN** that read closes as DNF and the status is `unread`
+
+#### Scenario: Want to read on a finished book
+- **WHEN** a reader marks a finished book Want to read
+- **THEN** its finished read is kept, and the book reports no finish time while it is Want to read
+
+### Requirement: A moving position opens a read
+When a reader's saved position in a book moves and the book has no open read, the system SHALL open a read starting at that position's time, whatever status the reader chose (`unread`, `want_to_read` or `dnf`). A position re-sent unchanged SHALL NOT count as moving. A finished book SHALL open a read only on strong evidence of a reread.
+
+#### Scenario: DNF book read again
+- **WHEN** a reader's position moves in a book whose status is DNF
+- **THEN** a new read opens and the status is `reading`
+
+#### Scenario: A device re-sends an unchanged position
+- **WHEN** a device re-sends the same position for a DNF book
+- **THEN** no read opens and the status stays `dnf`
+
+#### Scenario: Light activity on a finished book
+- **WHEN** a finished book's position moves forward by less than one percentage point with no reading session of five minutes or more
+- **THEN** no read opens and the status stays `finished`
+
+### Requirement: Strong evidence on a finished book starts a reread
+When a finished book has no open read, the system SHALL open a read, giving `rereading`, on strong evidence: the position moves back by 10 percentage points or more, a recorded reading session lasts at least five minutes or moves the position at least one percentage point, or a device reports a reread (see `reading-status-device-sync`). Activity dated before the latest finished read ended SHALL join that read instead.
+
+#### Scenario: Jumping back to the start
+- **WHEN** the position of a finished book moves from 100% to 2%
+- **THEN** a new read opens and the status is `rereading`
+
+#### Scenario: Late sessions from an offline device
+- **WHEN** a device that was offline delivers sessions dated before the book's latest finish
+- **THEN** no read opens and the status stays `finished`
+
+### Requirement: Reaching the end finishes the open read
+When a reader's web or iOS app reports the book finished, because the reader is at its end, the system SHALL close the open read as finished. With no open read, it SHALL follow the Finished rule. This SHALL apply even when the reader opened a book that was already at its end.
+
+#### Scenario: Rereading reaches the end
+- **WHEN** a reader who is Rereading reaches the end of the book
+- **THEN** the open read closes as finished, the book has one more finished read, and the status is `finished`
+
+#### Scenario: DNF book read to the end
+- **WHEN** a reader reaches the end of a book whose status is DNF, with no open read and no finished read
+- **THEN** a finished read is recorded and the status is `finished`
+
+### Requirement: The Reread action starts a reread
+Web and iOS SHALL offer a Reread action on a book whose status is `finished`. It SHALL ask "Start a reread?" with a "Start from the beginning" checkbox, ticked by default, and the buttons Reread and Cancel. Confirming SHALL set the status to `rereading`. When the box is ticked, it SHALL also move the position to the start in every format the reader has a position in.
+
+#### Scenario: Reread from the beginning
+- **WHEN** a reader confirms Reread with the box ticked on a finished ebook
+- **THEN** a new read opens, the status is `rereading`, and the saved position is the start of the book
+
+#### Scenario: Reread keeping the position
+- **WHEN** a reader confirms Reread with the box unticked
+- **THEN** a new read opens and the saved position is unchanged
+
+#### Scenario: Reread while offline on iOS
+- **WHEN** a reader confirms Reread on iOS without a connection
+- **THEN** the status shows `rereading` at once, and the status change and the position change are both sent when the app reconnects
+
+### Requirement: The REST API serves the full status without breaking older clients
+Read-status responses SHALL carry `reading_status` with the full status, and SHALL keep `status` limited to `unread`, `reading` and `finished`: `want_to_read` reads as `unread`, and `rereading` and `dnf` read as `reading`. `PUT /api/read-status` SHALL accept `status`, `reading_status` or both, with `reading_status` winning.
+
+#### Scenario: Older client reads a DNF book
+- **WHEN** a client that predates this change reads the status of a DNF book
+- **THEN** `status` is `reading`, and the response decodes with no unknown value
+
+#### Scenario: New client sets Want to read
+- **WHEN** a client sends `{"status": "unread", "reading_status": "want_to_read"}`
+- **THEN** the stored status is `want_to_read`
+
+#### Scenario: Older client sets Finished
+- **WHEN** a client sends only `{"status": "finished"}`
+- **THEN** the Finished rule applies as if `reading_status` were `finished`
+
+### Requirement: Web and iOS set the status from the book page
+The status control on the book page SHALL list Unread, Want to read, Reading, Rereading, Finished and DNF, in that order, on web and iOS, and SHALL show the derived status after any change. Choosing a status SHALL follow the rules above, so the shown result MAY differ from the choice.
+
+#### Scenario: Choosing Reading on a finished book
+- **WHEN** a reader picks Reading from the menu on a finished book
+- **THEN** the control then shows Rereading
+
+### Requirement: Existing statuses carry over on upgrade
+Upgrading SHALL turn:
+- each `finished` status into one finished read ending at its stored finish time;
+- each `reading` status into one open read.
+
+A read's start SHALL be the reader's earliest session or saved position for that book, or unknown when there is neither. Status choices SHALL be unchanged. Journal entries at 100% SHALL NOT become reads.
+
+#### Scenario: Finished book with sessions
+- **WHEN** a book finished on 2026-03-10, first read in a session on 2026-02-01, is upgraded
+- **THEN** it has one finished read, from 2026-02-01 to 2026-03-10, and its status is `finished`
+
+#### Scenario: Reading book with no history
+- **WHEN** a `reading` status with no sessions or position is upgraded
+- **THEN** it has one open read with an unknown start, and its status is `reading`
+
+### Requirement: Merging books keeps both books' reads
+Merging one book into another SHALL move every reader's reads onto the target book. When both books have an open read for the same reader, the one that started later SHALL stay open and the other SHALL close as DNF. Undoing the merge SHALL restore each book's reads and statuses as they were.
+
+#### Scenario: Merge with a read on each side
+- **WHEN** a reader with a finished read on the source book and an open read on the target book has the books merged
+- **THEN** the target has both reads and its status is `rereading`
+
+#### Scenario: Undoing the merge
+- **WHEN** that merge is undone
+- **THEN** the source book has its finished read back, and the target has only its open read
+
+### Requirement: MCP reports the full status and the reads
+The MCP `book_read_status` tool, and `get_book` with `include=read_status`, SHALL return the full status and the reader's reads: each one's start, end and outcome, and for a DNF read the furthest point reached in it, as a percent. No MCP tool SHALL change a status or a read.
+
+#### Scenario: Agent asks about a book read twice
+- **WHEN** an agent calls `book_read_status` for a book the reader has finished twice and is now rereading
+- **THEN** the answer carries `rereading` and three reads: two finished and one open
