@@ -1,60 +1,125 @@
 //  ClubNoteCards.swift
 //  The club Notes tab's list, in the Book Map's shape: a row per chapter that
-//  folds, and under it a card per note — its colour down the leading edge,
-//  who wrote it, the passage in the italic reading face, the note, then where
-//  and when. Notes still ahead of you are a count at the list's foot.
+//  folds, "Reading now" on the reader's chapter, the chapters the open rule set
+//  aside as one row that expands in place, a card per note — its colour down
+//  the leading edge, who wrote it, the passage in the italic reading face, the
+//  note, then where and when — and at the foot the chapters with no notes yet
+//  and the notes still ahead of you.
 
 import SwiftUI
 
-/// The chapters of notes in one bordered block, with the locked count at its foot.
+/// The chapter rows and their cards in one bordered block, with the foot lines.
 struct ClubNotesList<Card: View>: View {
-    let groups: [ClubNoteGroup]
+    let rows: [NoteRow]
+    let isOpen: (ClubNoteGroup) -> Bool
+    let toggle: (ClubNoteGroup) -> Void
+    var onOthers: () -> Void = {}
+    /// The group holding the reader's place, marked "Reading now".
+    var readingNow: String?
+    /// While searching, each row counts its matches.
+    var searching = false
+    /// `4 more chapters, no notes yet`.
+    var trailingLine: String?
     /// `4 notes ahead of you`; nil when none are, or when your place isn't tracked.
     let lockedLine: String?
-    @Binding var folded: Set<String>
     /// The people whose notes a chapter holds, for the discs on its row.
     let authors: (ClubNoteGroup) -> [ClubNoteAuthor]
     @ViewBuilder var card: (ClubNoteItem, ClubNoteGroup) -> Card
 
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 if index > 0 { Hairline() }
-                let open = !folded.contains(group.id)
-                ClubChapterRow(group: group, authors: authors(group), isOpen: open) {
-                    Haptics.select()
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
-                        if open { folded.insert(group.id) } else { folded.remove(group.id) }
-                    }
-                }
-                if open {
-                    VStack(spacing: 8) {
-                        ForEach(group.items) { card($0, group) }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 12)
+                switch row {
+                case let .chapter(group):
+                    chapter(group)
+                case let .others(count):
+                    FootRow(text: ClubNotesMap.othersLine(count), trailing: "Show", action: onOthers)
+                        .accessibilityIdentifier("club-notes-others")
                 }
             }
+            if let trailingLine {
+                if !rows.isEmpty { Hairline() }
+                FootRow(text: trailingLine).accessibilityIdentifier("club-notes-trailing")
+            }
             if let lockedLine {
-                if !groups.isEmpty { Hairline() }
-                HStack(spacing: 8) {
-                    Image(systemName: "lock.fill").font(.system(size: 12, weight: .medium))
-                    Text(lockedLine).font(.ui(14.5))
-                }
-                .foregroundStyle(palette.ink1Color)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("notes-locked")
+                if !rows.isEmpty || trailingLine != nil { Hairline() }
+                LockedFoot(text: lockedLine)
             }
         }
         .background(palette.bg1Color)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(palette.line.color, lineWidth: 0.5))
+    }
+
+    @ViewBuilder
+    private func chapter(_ group: ClubNoteGroup) -> some View {
+        let open = isOpen(group)
+        ClubChapterRow(
+            group: group, authors: authors(group), isOpen: open,
+            isReadingNow: group.id == readingNow, searching: searching
+        ) { toggle(group) }
+        .id(ClubNotesList.scrollID(group))
+        if open {
+            VStack(spacing: 8) {
+                ForEach(group.items) { card($0, group) }
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
+        }
+    }
+
+    /// Where Jump to chapter scrolls to.
+    static func scrollID(_ group: ClubNoteGroup) -> String { "club-notes-row-\(group.id)" }
+}
+
+/// A quiet line at the list's foot, optionally with an action at its end.
+private struct FootRow: View {
+    let text: String
+    var trailing: String?
+    var action: (() -> Void)?
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let line = HStack(spacing: 8) {
+            Text(text).font(.ui(14.5)).foregroundStyle(palette.ink2Color)
+            Spacer(minLength: 8)
+            if let trailing {
+                Text(trailing).font(.ui(14.5, weight: .semibold)).foregroundStyle(palette.ink1Color)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        if let action {
+            Button(action: action) { line }.buttonStyle(.plain)
+        } else {
+            line
+        }
+    }
+}
+
+/// `🔒 4 notes ahead of you`.
+struct LockedFoot: View {
+    let text: String
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "lock.fill").font(.system(size: 12, weight: .medium))
+            Text(text).font(.ui(14.5))
+        }
+        .foregroundStyle(palette.ink1Color)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("notes-locked")
     }
 }
 
@@ -65,11 +130,13 @@ struct ClubNoteAuthor: Identifiable, Equatable {
     let hasAvatar: Bool
 }
 
-/// `⌄ Ch. 2 / The Other … (T) 1`: a chapter's row; tapping it folds its notes away.
+/// `⌄ Ch. 2 · Reading now / The Other … (T) 1`: a chapter's row; tapping it folds its notes away.
 struct ClubChapterRow: View {
     let group: ClubNoteGroup
     let authors: [ClubNoteAuthor]
     let isOpen: Bool
+    var isReadingNow = false
+    var searching = false
     let onToggle: () -> Void
 
     @Environment(\.palette) private var palette
@@ -85,6 +152,11 @@ struct ClubChapterRow: View {
         return "Ch. \(number)"
     }
 
+    private var countLabel: String {
+        let count = group.items.count
+        return searching ? (count == 1 ? "1 match" : "\(count) matches") : (count == 1 ? "1 note" : "\(count) notes")
+    }
+
     var body: some View {
         Button(action: onToggle) {
             HStack(spacing: 10) {
@@ -93,11 +165,7 @@ struct ClubChapterRow: View {
                     .foregroundStyle(palette.ink2Color)
                     .frame(width: 13)
                 VStack(alignment: .leading, spacing: 0) {
-                    if let eyebrow = Self.eyebrow(group) {
-                        Text(eyebrow)
-                            .font(.ui(12))
-                            .foregroundStyle(palette.ink2Color)
-                    }
+                    eyebrowLine
                     Text(Self.title(group))
                         .font(.display(21, weight: .semibold))
                         .foregroundStyle(palette.ink0Color)
@@ -112,7 +180,7 @@ struct ClubChapterRow: View {
                 }
                 Text("\(group.items.count)")
                     .font(.ui(14, weight: .medium))
-                    .foregroundStyle(palette.ink2Color)
+                    .foregroundStyle(searching ? palette.accentColor : palette.ink2Color)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
@@ -121,12 +189,26 @@ struct ClubChapterRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(
-            [Self.eyebrow(group), Self.title(group), group.items.count == 1 ? "1 note" : "\(group.items.count) notes"]
+            [Self.eyebrow(group), isReadingNow ? "Reading now" : nil, Self.title(group), countLabel]
                 .compactMap { $0 }.joined(separator: ", ")
         )
         .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("club-notes-chapter-\(group.id)")
+    }
+
+    @ViewBuilder
+    private var eyebrowLine: some View {
+        let eyebrow = Self.eyebrow(group)
+        if eyebrow != nil || isReadingNow {
+            HStack(spacing: 0) {
+                if let eyebrow { Text(eyebrow).foregroundStyle(palette.ink2Color) }
+                if isReadingNow {
+                    Text(eyebrow == nil ? "Reading now" : " \u{b7} Reading now").foregroundStyle(palette.accentColor)
+                }
+            }
+            .font(.ui(12))
+        }
     }
 }
 
@@ -141,10 +223,14 @@ struct ClubNoteCard<MenuItems: View>: View {
     let byAssistant: Bool
     /// `Ch. 2 · 14 Nov`.
     let footer: String
+    /// The search, whose matches are marked.
+    var query = ""
     var identifier: String?
     @ViewBuilder var menuItems: () -> MenuItems
 
     @Environment(\.palette) private var palette
+
+    private var mark: Color { HighlightColor.amber.tint }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -163,7 +249,7 @@ struct ClubNoteCard<MenuItems: View>: View {
                 }
 
                 if let text = text?.nilIfBlank {
-                    Text(text)
+                    Text(ClubNotesMap.marked(text, query: query, colour: mark))
                         .font(.displayItalic(19))
                         .foregroundStyle(palette.ink0Color)
                         .lineSpacing(2)
@@ -182,7 +268,7 @@ struct ClubNoteCard<MenuItems: View>: View {
                             .foregroundStyle(palette.ink2Color)
                             .padding(.top, 4)
                             .accessibilityHidden(true)
-                        JournalBody(md: note, face: .interface)
+                        noteBody(note)
                     }
                 }
 
@@ -216,6 +302,28 @@ struct ClubNoteCard<MenuItems: View>: View {
         .background(palette.bg2Color)
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .accessibilityIdentifier(identifier ?? "")
+    }
+
+    /// The note as Markdown, or, while a search matches inside a plain note, its text with the matches marked.
+    @ViewBuilder
+    private func noteBody(_ note: String) -> some View {
+        if !query.isEmpty, Self.isPlain(note) {
+            Text(ClubNotesMap.marked(ClubNotesMap.visibleText(note), query: query, colour: mark))
+                .font(.ui(14.5))
+                .foregroundStyle(palette.ink1Color)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            JournalBody(md: note, face: .interface)
+        }
+    }
+
+    /// Paragraphs with no spoiler: setting those as marked plain text loses nothing.
+    static func isPlain(_ note: String) -> Bool {
+        JournalMarkdown.blocks(note).allSatisfy { block in
+            guard case let .paragraph(spans) = block else { return false }
+            return spans.allSatisfy { if case .prose = $0 { true } else { false } }
+        }
     }
 }
 

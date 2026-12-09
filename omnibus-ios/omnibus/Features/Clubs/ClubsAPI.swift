@@ -50,6 +50,10 @@ struct ClubsAPI: Sendable {
     var setAudience: @Sendable (Highlight, SetAudience) async throws -> Void
     /// One audience for several highlights of yours.
     var setAudiences: @Sendable ([Highlight], SetAudience) async throws -> Void
+    /// Recolour one of your highlights; queued like any highlight edit.
+    var setColor: @Sendable (Highlight, HighlightColor) async -> Void
+    /// Delete one of your highlights; queued like any highlight edit.
+    var deleteHighlight: @Sendable (Highlight) async -> Void
 
     static let live = ClubsAPI(
         myClubs: { try await APIClient.shared.get("/api/clubs") },
@@ -117,7 +121,9 @@ struct ClubsAPI: Sendable {
         bookNotes: { try await APIClient.shared.get("/api/books/\(ClubsAPI.pathSegment($0))/shared-notes") },
         myHighlights: { try await APIClient.shared.get("/api/highlights/book/\(ClubsAPI.pathSegment($0))") },
         setAudience: { try await UserDataService.setHighlightAudience($0, to: $1) },
-        setAudiences: { try await UserDataService.setHighlightsAudience($0, to: $1) }
+        setAudiences: { try await UserDataService.setHighlightsAudience($0, to: $1) },
+        setColor: { await UserDataService.setHighlightColor($0, color: $1) },
+        deleteHighlight: { await UserDataService.deleteHighlight($0) }
     )
 
     /// A uuid made safe for a path segment; book uuids are normally URL-safe already.

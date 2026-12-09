@@ -32,7 +32,9 @@ func fakeClubsAPI(
     bookNotes: @escaping @Sendable (String) async throws -> SharedNotes = { _ in .none },
     myHighlights: @escaping @Sendable (String) async throws -> [Highlight] = { _ in [] },
     setAudience: @escaping @Sendable (Highlight, SetAudience) async throws -> Void = { _, _ in throw FakeFailure() },
-    setAudiences: @escaping @Sendable ([Highlight], SetAudience) async throws -> Void = { _, _ in throw FakeFailure() }
+    setAudiences: @escaping @Sendable ([Highlight], SetAudience) async throws -> Void = { _, _ in throw FakeFailure() },
+    setColor: @escaping @Sendable (Highlight, HighlightColor) async -> Void = { _, _ in },
+    deleteHighlight: @escaping @Sendable (Highlight) async -> Void = { _ in }
 ) -> ClubsAPI {
     ClubsAPI(
         myClubs: myClubs, browse: browse, invitations: invitations, answer: answer, create: create,
@@ -40,7 +42,8 @@ func fakeClubsAPI(
         handOver: handOver, invitable: invitable, invite: invite, cancelInvitation: cancelInvitation,
         startBook: startBook, finishBook: finishBook, suggest: suggest, removeSuggestion: removeSuggestion,
         reorder: reorder, chapters: chapters, clubNotes: clubNotes, bookNotes: bookNotes,
-        myHighlights: myHighlights, setAudience: setAudience, setAudiences: setAudiences
+        myHighlights: myHighlights, setAudience: setAudience, setAudiences: setAudiences,
+        setColor: setColor, deleteHighlight: deleteHighlight
     )
 }
 

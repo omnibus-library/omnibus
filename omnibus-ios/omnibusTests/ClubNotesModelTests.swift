@@ -21,7 +21,7 @@ private func highlight(
     _ id: Int64, spine: Int64? = 1, made: Int64 = 1, audience: SetAudience = .onlyMe
 ) -> Highlight {
     var row = Highlight(
-        id: id, bookUUID: "u-p", epubCFIRange: "epubcfi(/6/4)", color: .amber, note: nil,
+        id: id, bookUUID: "u-p", epubCFIRange: spine.map { "epubcfi(/6/\(($0 + 1) * 2)!/4/2,/1:0,/1:5)" }, color: .amber, note: nil,
         text: "mine \(id)", clientID: nil, createdAt: made, spineIndex: spine
     )
     row.audience = audience.audience
@@ -212,4 +212,43 @@ struct ClubNotesModelTests {
         #expect(ClubNoteLine.footer(chapter: 2, createdAt: made) == "Ch. 2 \u{b7} \(day)")
         #expect(ClubNoteLine.footer(chapter: nil, createdAt: made) == day)
     }
+
+    // MARK: - Recolour and delete
+
+    @Test func recolourShowsTheNewColourAtOnceAndQueuesTheWrite() async {
+        let log = NotesCallLog()
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                myHighlights: { _ in [highlight(5, audience: .club(1))] },
+                setColor: { await log.add("\($0.id)→\($1.rawValue)") }
+            )
+        )
+        await model.load(bookUUID: "u-p")
+        await model.recolour(model.mineShared[0], to: .violet)
+        #expect(model.mineShared.map(\.color) == [.violet])
+        #expect(await log.calls == ["5→violet"])
+    }
+
+    @Test func deleteTakesYourNoteOffTheTabAndQueuesTheWrite() async {
+        let log = NotesCallLog()
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                myHighlights: { _ in [highlight(5, audience: .club(1)), highlight(6, audience: .club(1))] },
+                deleteHighlight: { await log.add("\($0.id)") }
+            )
+        )
+        await model.load(bookUUID: "u-p")
+        await model.delete(model.mineShared[0])
+        #expect(model.items.map(\.id) == ["h-6"])
+        #expect(await log.calls == ["5"])
+    }
+}
+
+/// Records the calls a fake answered, in order.
+private actor NotesCallLog {
+    private(set) var calls: [String] = []
+
+    func add(_ call: String) { calls.append(call) }
 }

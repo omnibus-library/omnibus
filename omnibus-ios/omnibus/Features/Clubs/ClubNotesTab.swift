@@ -1,9 +1,11 @@
 //  ClubNotesTab.swift
-//  The club page's Notes: the notes members shared with the club on its book,
-//  filed under their chapters on the Book Map's cards, with how many are still
-//  ahead of you at the foot, and Share highlights — the picker over your own
-//  highlights in the book. The map itself is web only, so the phone keeps this
-//  picker. Notes have no replies.
+//  The club page's Notes: the club's notes on its book laid out like the Book
+//  Map — a map of the book, the colour filter, By chapter / All, chapter rows
+//  that fold under the open-chapter rule, search over passages and notes, and
+//  each card's actions — with how many notes are still ahead of you at the
+//  foot, and Share highlights, the picker over your own highlights in the book.
+//  Cards carry no audience tag (every note here is the club's) and the tab has
+//  no select mode (Share highlights does the sharing). Notes have no replies.
 
 import SwiftUI
 
@@ -11,19 +13,40 @@ struct ClubNotesTab: View {
     let notes: ClubNotesModel
     let club: Club
     let viewer: UserSummary?
-    /// The book's chapters, which the notes are filed under.
+    /// The book's chapters, which the notes are filed under and the map is drawn from.
     let chapters: [AlignmentEbookChapter]
     /// Your clubs, for "Who can see it"; this club is always among the choices.
     let myClubs: [ClubSummary]
     var onShare: () -> Void
     var onOpenInBook: (Highlight) -> Void
+    /// Scroll the page to a chapter row, by its scroll id.
+    var onJump: (String) -> Void = { _ in }
 
     @Environment(\.palette) private var palette
-    /// The chapters folded shut, by group id; every chapter starts open.
-    @State private var folded: Set<String> = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var filter = NoteFilter()
+    @State private var searchOpen = false
+    @State private var layout: NotesLayout = .chapters
+    @State private var sort: NoteSort = .bookOrder
+    /// The chapters open by hand or by the rule, by group id; set once the notes arrive.
+    @State private var open: Set<String>?
+    @State private var othersExpanded = false
+    @State private var quote: ClubQuoteRequest?
+    @State private var deleting: Highlight?
 
     private var book: Book? { club.summary.currentBook?.book }
     private var groups: [ClubNoteGroup] { ClubNotesModel.grouped(notes.items, chapters: chapters) }
+    private var columns: [MapColumn] { ClubNotesMap.columns(chapters) }
+    private var shown: [ClubNoteGroup] { ClubNotesMap.filtered(groups, filter) }
+
+    private var readerPercent: Double? {
+        guard let viewer, let mine = club.summary.progress.first(where: { $0.userId == viewer.id }) else { return nil }
+        if mine.state == .finished { return 100 }
+        return mine.percent.map(Double.init)
+    }
+
+    private var readerColumn: Int? { ClubNotesMap.column(at: readerPercent, in: columns) }
+    private var readingNowID: String? { readerColumn.map { "c\($0 + 1)" } }
 
     /// Your place in the club's book is known: the server sent a reading or finished state.
     private var tracked: Bool {
@@ -36,7 +59,38 @@ struct ClubNotesTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            NotesHeading(title: "Notes", count: state == .notes || state == .notTracked ? notes.items.count : 0) {
+            if searchOpen {
+                NoteSearchBar(query: $filter.query, scope: $filter.scope) { closeSearch() }
+            } else {
+                heading
+            }
+            content
+        }
+        .task(id: book?.uuid) { await notes.load(bookUUID: book?.uuid) }
+        .onChange(of: groups.map(\.id), initial: true) { _, ids in
+            if open == nil, !ids.isEmpty { open = ClubNotesMap.initialOpen(groups, readerColumn: readerColumn) }
+        }
+        .onChange(of: filter.isSearching) { _, searching in
+            if !searching { open = ClubNotesMap.initialOpen(groups, readerColumn: readerColumn) }
+        }
+        .sheet(item: $quote) { request in
+            if let book { QuoteCardSheet(quote: request.text, book: book) }
+        }
+        .confirmationDialog(
+            "Delete this passage?",
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                if let target = deleting { Task { await notes.delete(target) } }
+                deleting = nil
+            }
+        }
+    }
+
+    private var heading: some View {
+        NotesHeading(title: "Notes", count: state == .notes || state == .notTracked ? notes.items.count : 0) {
+            HStack(spacing: 8) {
                 if let book, book.hasEpub {
                     Button {
                         Haptics.tap()
@@ -53,10 +107,26 @@ struct ClubNotesTab: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("club-notes-share")
                 }
+                if !notes.items.isEmpty {
+                    Button {
+                        Haptics.tap()
+                        searchOpen = true
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(palette.ink0Color)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(palette.bg1Color))
+                            .overlay(Circle().strokeBorder(palette.line.color, lineWidth: 0.5))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Search notes")
+                    .accessibilityIdentifier("club-notes-search")
+                }
             }
-            content
         }
-        .task(id: book?.uuid) { await notes.load(bookUUID: book?.uuid) }
     }
 
     @ViewBuilder
@@ -79,9 +149,9 @@ struct ClubNotesTab: View {
         case .notTracked:
             message("Your place in this book isn\u{2019}t tracked, so shared notes stay closed.")
                 .accessibilityIdentifier("club-notes-not-tracked")
-            if !groups.isEmpty { list(lockedLine: nil) }
+            if !groups.isEmpty { book(lockedLine: nil) }
         case .notes:
-            list(lockedLine: NoteAudienceChoice.lockedLine(notes.shared.lockedCount))
+            book(lockedLine: NoteAudienceChoice.lockedLine(notes.shared.lockedCount))
         }
     }
 
@@ -93,15 +163,121 @@ struct ClubNotesTab: View {
             .padding(.top, 2)
     }
 
-    private func list(lockedLine: String?) -> some View {
-        ClubNotesList(groups: groups, lockedLine: lockedLine, folded: $folded, authors: authors) { item, group in
-            switch item {
-            case let .theirs(note): theirs(note, in: group)
-            case let .mine(highlight): mine(highlight, in: group)
+    // MARK: - The map, the controls and the list
+
+    private func book(lockedLine: String?) -> some View {
+        let shown = shown
+        return VStack(alignment: .leading, spacing: 10) {
+            if !columns.isEmpty, !groups.isEmpty {
+                ClubNotesMapView(
+                    columns: columns,
+                    byColumn: ClubNotesMap.notesByColumn(shown),
+                    searching: filter.isSearching,
+                    readerPercent: readerPercent,
+                    summary: shown.isEmpty ? nil : ClubNotesMap.summary(
+                        matches: shown.reduce(0) { $0 + $1.items.count }, chapters: shown.count
+                    )
+                )
+            }
+            if !groups.isEmpty {
+                // Stays up while searching: a colour still narrows the matches, so it must stay in sight.
+                NoteColourFilter(colour: $filter.colour)
+            }
+            if !filter.isSearching, !groups.isEmpty {
+                NotesLayoutRow(layout: $layout, sort: $sort, jumpTargets: shown.filter { $0.number != nil }) { jump(to: $0) }
+            }
+            if !groups.isEmpty, shown.isEmpty {
+                noMatches
+            }
+            if layout == .all, !filter.isSearching {
+                allList(shown, lockedLine: lockedLine)
+            } else {
+                chapterList(shown, lockedLine: lockedLine)
             }
         }
         .padding(.top, 8)
     }
+
+    private var noMatches: some View {
+        HStack(spacing: 12) {
+            Text(filter.isSearching ? "No notes match." : "No notes in this colour.")
+                .font(.ui(15))
+                .foregroundStyle(palette.ink1Color)
+            Button(filter.isSearching ? "Clear search" : "Show all") {
+                if filter.isSearching { closeSearch() } else { filter.colour = nil }
+            }
+            .font(.ui(15, weight: .semibold))
+            .foregroundStyle(palette.accentColor)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("club-notes-clear")
+        }
+        .accessibilityIdentifier("club-notes-no-match")
+    }
+
+    private func chapterList(_ shown: [ClubNoteGroup], lockedLine: String?) -> some View {
+        let searching = filter.isSearching
+        let lead = searching || filter.colour != nil ? nil : ClubNotesMap.lead(groups, readerColumn: readerColumn)
+        let placed = shown.filter { $0.number != nil }.count
+        return ClubNotesList(
+            rows: ClubNotesMap.rows(shown, lead: lead, othersExpanded: othersExpanded),
+            isOpen: { searching || (open ?? []).contains($0.id) },
+            toggle: { toggle($0) },
+            onOthers: { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { othersExpanded = true } },
+            readingNow: readingNowID,
+            searching: searching,
+            trailingLine: searching || filter.colour != nil || columns.isEmpty
+                ? nil : ClubNotesMap.trailingLine(chapters: columns.count, withNotes: placed),
+            lockedLine: lockedLine,
+            authors: authors
+        ) { item, group in
+            card(item, chapter: group.number)
+        }
+    }
+
+    private func allList(_ shown: [ClubNoteGroup], lockedLine: String?) -> some View {
+        let chapterOf = Dictionary(shown.flatMap { group in group.items.map { ($0.id, group.number) } }) { first, _ in first }
+        let items = ClubNotesMap.sorted(shown.flatMap(\.items), by: sort)
+        return VStack(spacing: 8) {
+            ForEach(items) { item in card(item, chapter: chapterOf[item.id] ?? nil) }
+            if let lockedLine {
+                LockedFoot(text: lockedLine)
+                    .background(palette.bg1Color)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(palette.line.color, lineWidth: 0.5))
+            }
+        }
+    }
+
+    // MARK: - Actions
+
+    private func toggle(_ group: ClubNoteGroup) {
+        Haptics.select()
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+            var now = open ?? []
+            if now.contains(group.id) { now.remove(group.id) } else { now.insert(group.id) }
+            open = now
+        }
+    }
+
+    /// Open the chapter, bring it into the list if the rule folded it away, and scroll to it.
+    private func jump(to group: ClubNoteGroup) {
+        Haptics.select()
+        var now = open ?? []
+        now.insert(group.id)
+        open = now
+        othersExpanded = true
+        layout = .chapters
+        let id = ClubNotesList<EmptyView>.scrollID(group)
+        Task { @MainActor in onJump(id) }
+    }
+
+    private func closeSearch() {
+        filter.query = ""
+        filter.scope = .both
+        searchOpen = false
+    }
+
+    // MARK: - Cards
 
     private var you: ClubNoteAuthor {
         ClubNoteAuthor(
@@ -124,36 +300,71 @@ struct ClubNotesTab: View {
         return seen
     }
 
-    private func theirs(_ note: SharedNote, in group: ClubNoteGroup) -> some View {
+    @ViewBuilder
+    private func card(_ item: ClubNoteItem, chapter: Int?) -> some View {
+        switch item {
+        case let .theirs(note): theirs(note, chapter: chapter)
+        case let .mine(highlight): mine(highlight, chapter: chapter)
+        }
+    }
+
+    private func theirs(_ note: SharedNote, chapter: Int?) -> some View {
         ClubNoteCard(
             text: note.text, note: note.note, color: note.color,
             author: ClubNoteAuthor(id: note.author.userId, name: note.author.name, hasAvatar: note.author.hasAvatar),
             byline: ClubsFlow.firstName(note.author.name), byAssistant: note.byAssistant,
-            footer: ClubNoteLine.footer(chapter: group.number, createdAt: note.createdAt),
+            footer: ClubNoteLine.footer(chapter: chapter, createdAt: note.createdAt),
+            query: filter.isSearching ? filter.trimmedQuery : "",
             identifier: "club-note-\(note.id)"
         ) {
-            if let text = note.text?.nilIfBlank {
-                Button { UIPasteboard.general.string = text } label: {
-                    Label("Copy", systemImage: "doc.on.doc")
-                }
-            }
+            passageActions(note.text)
         }
     }
 
-    private func mine(_ highlight: Highlight, in group: ClubNoteGroup) -> some View {
+    private func mine(_ highlight: Highlight, chapter: Int?) -> some View {
         ClubNoteCard(
             text: highlight.text, note: highlight.note, color: highlight.color,
             author: you, byline: "You", byAssistant: highlight.byAssistant,
-            footer: ClubNoteLine.footer(chapter: group.number, createdAt: highlight.createdAt),
+            footer: ClubNoteLine.footer(chapter: chapter, createdAt: highlight.createdAt),
+            query: filter.isSearching ? filter.trimmedQuery : "",
             identifier: "club-note-mine-\(highlight.id)"
         ) {
             if highlight.epubCFIRange != nil {
                 Button { onOpenInBook(highlight) } label: { Label("Open in book", systemImage: "book") }
             }
+            passageActions(highlight.text)
+            Divider()
+            Menu {
+                ForEach(ClubNotesMap.colours, id: \.self) { colour in
+                    Button {
+                        Task { await notes.recolour(highlight, to: colour) }
+                    } label: {
+                        if colour == highlight.color { Label(colour.label, systemImage: "checkmark") } else { Text(colour.label) }
+                    }
+                }
+            } label: {
+                Label("Colour", systemImage: "paintpalette")
+            }
             AudienceMenu(options: options(for: highlight), current: highlight.audienceTarget) { target in
                 Task { await notes.setAudience(highlight, to: target) }
             }
+            Divider()
+            Button(role: .destructive) { deleting = highlight } label: { Label("Delete", systemImage: "trash") }
         }
+    }
+
+    /// Quote card and Copy, on every note; off without a passage.
+    @ViewBuilder
+    private func passageActions(_ text: String?) -> some View {
+        let passage = text?.nilIfBlank
+        Button { if let passage { quote = ClubQuoteRequest(text: passage) } } label: {
+            Label("Quote card", systemImage: "quote.opening")
+        }
+        .disabled(passage == nil || book == nil)
+        Button { UIPasteboard.general.string = passage } label: {
+            Label("Copy", systemImage: "doc.on.doc")
+        }
+        .disabled(passage == nil)
     }
 
     private func options(for highlight: Highlight) -> [AudienceOption] {
@@ -162,6 +373,12 @@ struct ClubNotesTab: View {
             reading: book?.uuid ?? "", in: clubs, keeping: highlight.audienceTarget
         )
     }
+}
+
+/// A passage the quote card sheet opens on.
+private struct ClubQuoteRequest: Identifiable {
+    let id = UUID()
+    let text: String
 }
 
 // MARK: - Share highlights

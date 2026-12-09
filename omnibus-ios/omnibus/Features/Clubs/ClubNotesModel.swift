@@ -179,6 +179,13 @@ final class ClubNotesModel {
     private static func chapterKey(
         _ item: ClubNoteItem, chapters: [AlignmentEbookChapter]
     ) -> (id: String, number: Int?, title: String?) {
+        // Your own notes carry their anchor, which places them exactly when the chapters sharing its document have anchors too.
+        if case let .mine(highlight) = item, let cfi = highlight.epubCFIRange,
+           let spine = ChapterLocator.spineIndex(cfi: cfi),
+           chapters.filter({ $0.spineIndex == spine }).allSatisfy({ $0.anchorPath != nil }),
+           let index = ChapterLocator.chapterIndex(chapters: chapters, cfi: cfi) {
+            return ("c\(index + 1)", index + 1, chapters[index].title.nilIfBlank)
+        }
         let title = item.chapterTitle?.nilIfBlank
         if let index = chapterIndex(spine: item.spineIndex, title: title, chapters: chapters) {
             return ("c\(index + 1)", index + 1, chapters[index].title.nilIfBlank)
@@ -221,6 +228,19 @@ final class ClubNotesModel {
         await write {
             for (target, group) in groups { try await $0.setAudiences(group, target) }
         }
+    }
+
+    /// Recolour one of your notes. Queued, so the tab shows the new colour at once.
+    func recolour(_ highlight: Highlight, to color: HighlightColor) async {
+        guard color != highlight.color, let index = mine.firstIndex(where: { $0.id == highlight.id }) else { return }
+        mine[index].color = color
+        await api.setColor(highlight, color)
+    }
+
+    /// Delete one of your notes. Queued, so it leaves the tab at once.
+    func delete(_ highlight: Highlight) async {
+        mine.removeAll { $0.id == highlight.id }
+        await api.deleteHighlight(highlight)
     }
 
     /// Who can see one of your notes.
