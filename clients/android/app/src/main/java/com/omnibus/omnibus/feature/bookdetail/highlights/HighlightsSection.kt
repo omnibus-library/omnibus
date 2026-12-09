@@ -6,8 +6,10 @@ import com.omnibus.omnibus.feature.bookdetail.BookDetailMessage
 import com.omnibus.omnibus.feature.bookdetail.BookDetailDestination
 import com.omnibus.omnibus.R
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import android.os.Build
 import android.content.ClipData
 import androidx.compose.runtime.Composable
@@ -50,10 +52,15 @@ internal object HighlightsSection : BookDetailSection {
         val handlers = remember(viewModel) { viewModel.handlers() }
         // Back closes an open search before it leaves the page.
         BackHandler(enabled = (state.content as? HighlightsUIContent.Loaded)?.search != null) { viewModel.closeSearch() }
+        val failures = mapOf(
+            HighlightsMessage.RecolorFailed to stringResource(R.string.book_detail_highlights_recolor_failed),
+            HighlightsMessage.DeleteFailed to stringResource(R.string.book_detail_highlights_delete_failed),
+        )
+        val latestFailures by rememberUpdatedState(failures)
+        val copyLabel = stringResource(R.string.book_detail_highlights_copy_label)
+        val copiedText = stringResource(R.string.book_detail_highlights_copied)
         LaunchedEffect(viewModel) {
-            viewModel.messages.collect { message ->
-                context.onShowMessage(BookDetailMessage(androidContext.getString(message.textRes)))
-            }
+            viewModel.messages.collect { context.onShowMessage(BookDetailMessage(latestFailures.getValue(it))) }
         }
         HighlightsContent(
             state,
@@ -65,13 +72,10 @@ internal object HighlightsSection : BookDetailSection {
                     onOpenInBook = { context.onNavigate(BookDetailDestination.Reader(context.book.uuid, startCfi = it)) },
                     onQuoteCard = { quotedPassage = it },
                     onCopy = { passage ->
-                        scope.launch {
-                            val label = androidContext.getString(R.string.book_detail_highlights_copy_label)
-                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, passage)))
-                        }
+                        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyLabel, passage))) }
                         // From Android 13 the system confirms a copy itself.
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                            context.onShowMessage(BookDetailMessage(androidContext.getString(R.string.book_detail_highlights_copied)))
+                            context.onShowMessage(BookDetailMessage(copiedText))
                         }
                     },
                     onShare = { androidContext.startActivity(passageShareIntent(it)) },
@@ -85,12 +89,6 @@ internal object HighlightsSection : BookDetailSection {
         }
     }
 }
-
-private val HighlightsMessage.textRes: Int
-    get() = when (this) {
-        HighlightsMessage.RecolorFailed -> R.string.book_detail_highlights_recolor_failed
-        HighlightsMessage.DeleteFailed -> R.string.book_detail_highlights_delete_failed
-    }
 
 /** What the tab's controls ask of [this]. */
 internal fun HighlightsViewModel.handlers() = HighlightsHandlers(

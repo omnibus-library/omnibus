@@ -107,8 +107,6 @@
     <string name="book_detail_highlights_copy_label">Highlight</string>
     <!-- Snackbar after a passage is copied, on versions of Android that don't confirm it themselves. -->
     <string name="book_detail_highlights_copied">Copied</string>
-    <!-- Spoken description of the row of colours in a highlight's menu. -->
-    <string name="book_detail_highlights_recolor">Colour</string>
     <!-- Menu item that deletes a highlight. -->
     <string name="book_detail_highlights_delete">Delete</string>
     <!-- The question before a highlight is deleted, with its message and buttons. -->
