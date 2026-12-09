@@ -163,7 +163,7 @@ pub async fn list_highlights(
     };
     let rows = sqlx::query(
         "SELECT h.id, h.book_uuid, h.epub_cfi_range, h.color, h.note, h.text,
-                h.client_id, h.created_at
+                h.client_id, h.created_at, h.audience, h.audience_club_id, h.by_assistant
          FROM annotations h
          WHERE h.user_id = ? AND h.book_uuid = ?
          ORDER BY h.created_at ASC
@@ -283,14 +283,15 @@ async fn record_tombstones(
     Ok(())
 }
 
-async fn get_highlight_by_id(
+/// One of `user_id`'s highlights by id, unplaced in the book.
+pub async fn get_highlight_by_id(
     pool: &SqlitePool,
     user_id: i64,
     highlight_id: i64,
 ) -> Result<Highlight, HighlightError> {
     let row = sqlx::query(
         "SELECT h.id, h.book_uuid, h.epub_cfi_range, h.color, h.note, h.text,
-                h.client_id, h.created_at
+                h.client_id, h.created_at, h.audience, h.audience_club_id, h.by_assistant
          FROM annotations h
          WHERE h.id = ? AND h.user_id = ?",
     )
@@ -310,7 +311,7 @@ async fn get_highlight_by_client_id(
 ) -> Result<Highlight, HighlightError> {
     let row = sqlx::query(
         "SELECT h.id, h.book_uuid, h.epub_cfi_range, h.color, h.note, h.text,
-                h.client_id, h.created_at
+                h.client_id, h.created_at, h.audience, h.audience_club_id, h.by_assistant
          FROM annotations h
          WHERE h.client_id = ? AND h.user_id = ?",
     )
@@ -633,6 +634,9 @@ fn row_to_highlight(row: &sqlx::sqlite::SqliteRow) -> Result<Highlight, Highligh
         chapter_title: None,
         percent_through_book: None,
         created_at_iso: None,
+        audience: omnibus_shared::NoteAudience::from_db(&row.try_get::<String, _>("audience")?),
+        audience_club_id: row.try_get("audience_club_id")?,
+        by_assistant: row.try_get::<i64, _>("by_assistant")? != 0,
     }
     .with_iso())
 }

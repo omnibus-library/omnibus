@@ -12,6 +12,7 @@ async fn create_highlight_is_idempotent_on_client_id() {
     let user = seed_user(&pool, "alice").await;
     let (_, uuid) = seed(&pool, "/lib", "Book A").await;
     let input = CreateHighlight {
+        audience: None,
         client_id: Some("3f1b0c9e-0000-4000-8000-000000000001".into()),
         book_uuid: uuid.clone(),
         epub_cfi_range: "epubcfi(/6/4!/4/2)".into(),
@@ -42,6 +43,7 @@ async fn create_highlight_scopes_client_id_per_user() {
     let bob = seed_user(&pool, "bob").await;
     let (_, uuid) = seed(&pool, "/lib", "Book A").await;
     let input = CreateHighlight {
+        audience: None,
         client_id: Some("shared-handle".into()),
         book_uuid: uuid.clone(),
         epub_cfi_range: "epubcfi(/6/4!/4/2)".into(),
@@ -68,6 +70,7 @@ async fn highlight_id_for_client_id_resolves_only_the_owners_row() {
         &pool,
         alice,
         &CreateHighlight {
+            audience: None,
             client_id: Some("alice-handle".into()),
             book_uuid: uuid.clone(),
             epub_cfi_range: "epubcfi(/6/4!/4/2)".into(),
@@ -99,6 +102,7 @@ async fn create_highlight_without_client_id_still_allows_duplicates() {
     let user = seed_user(&pool, "alice").await;
     let (_, uuid) = seed(&pool, "/lib", "Book A").await;
     let input = CreateHighlight {
+        audience: None,
         client_id: None,
         book_uuid: uuid.clone(),
         epub_cfi_range: "epubcfi(/6/4!/4/2)".into(),
@@ -132,6 +136,7 @@ async fn highlight_id_for_client_id_propagates_db_error_when_pool_is_closed() {
 
 fn stamped_input(uuid: &str, client_id: &str) -> CreateHighlight {
     CreateHighlight {
+        audience: None,
         client_id: Some(client_id.into()),
         book_uuid: uuid.into(),
         epub_cfi_range: "epubcfi(/6/4!/4/2)".into(),

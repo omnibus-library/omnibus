@@ -96,6 +96,15 @@ pub struct Highlight {
     /// the spine document the highlight is in, not to the highlight itself.
     #[serde(default)]
     pub percent_through_book: Option<f64>,
+    /// Who can see it besides you. Highlights start as `private`.
+    #[serde(default)]
+    pub audience: crate::NoteAudience,
+    /// The club it is shared with, when `audience` is `club`.
+    #[serde(default)]
+    pub audience_club_id: Option<i64>,
+    /// Whether your assistant wrote it for you.
+    #[serde(default)]
+    pub by_assistant: bool,
 }
 
 /// A new highlight, as `POST /api/highlights` takes it.
@@ -115,6 +124,11 @@ pub struct CreateHighlight {
     /// again returns the highlight already stored instead of making a second one.
     #[serde(default)]
     pub client_id: Option<String>,
+    /// Who can see it. Only you when left out. A highlight made offline keeps the
+    /// audience chosen then; if you have left that club by the time it arrives, it is
+    /// saved as only yours. Look at the returned `audience` for what was stored.
+    #[serde(default)]
+    pub audience: Option<crate::SetAudience>,
 }
 
 impl CreateHighlight {
@@ -152,6 +166,9 @@ impl CreateHighlight {
             if text.chars().count() > Self::TEXT_MAX_LEN {
                 return Err(format!("text exceeds {} characters", Self::TEXT_MAX_LEN));
             }
+        }
+        if let Some(audience) = self.audience {
+            audience.validate()?;
         }
         if let Some(ref client_id) = self.client_id {
             if client_id.trim().is_empty() {

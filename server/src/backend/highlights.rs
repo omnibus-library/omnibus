@@ -18,7 +18,8 @@ use crate::auth::AuthUser;
 ///
 /// Highlights a passage of a book. Mint a `client_id` on the device and the create is safe
 /// to repeat: sending the same `client_id` again returns the highlight the first create
-/// made, unchanged.
+/// made, unchanged. An `audience` shares it as `PUT /api/highlights/{id}/audience` would,
+/// except that one the rules refuse saves it as yours alone instead of failing.
 #[utoipa::path(
     post,
     path = "/api/highlights",
@@ -26,7 +27,7 @@ use crate::auth::AuthUser;
     request_body = ClientStamped<CreateHighlight>,
     responses(
         (status = 200, description = "The highlight.", body = Highlight),
-        (status = 400, description = "`book_uuid` or `epub_cfi_range` is blank, a field is too long, `client_id` is blank, or `client_created_at` is negative."),
+        (status = 400, description = "`book_uuid` or `epub_cfi_range` is blank, a field is too long, `client_id` is blank, `client_created_at` is negative, or a club `audience` has no `club_id`."),
         (status = 404, description = "No book has that `book_uuid`."),
         (status = 410, description = "That `client_id` was deleted; a delete is final, so repeating the create can never succeed."),
     ),
@@ -47,7 +48,22 @@ pub(super) async fn post_highlight(
     )
     .await
     {
-        Ok(h) => {
+        Ok(mut h) => {
+            if let Some(target) = stamped.body.audience {
+                match db::shared_notes::apply_create_audience(&state.pool, user.id, h.id, target)
+                    .await
+                {
+                    // Re-read so the response says which audience was stored.
+                    Ok(()) => {
+                        match db::annotations::get_highlight_by_id(&state.pool, user.id, h.id).await
+                        {
+                            Ok(stored) => h = stored,
+                            Err(e) => return internal("create_highlight", e),
+                        }
+                    }
+                    Err(e) => return super::shared_notes::map_err(e),
+                }
+            }
             // Kobo down-sync: convert the fresh row in the background so it
             // reaches the device on its next sync. The worker handle lets a
             // cold KEPUB cache request its own conversion instead of leaving

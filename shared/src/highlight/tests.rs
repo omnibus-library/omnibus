@@ -4,6 +4,7 @@ use super::*;
 
 fn ok_create(cfi: &str) -> CreateHighlight {
     CreateHighlight {
+        audience: None,
         client_id: None,
         book_uuid: "uuid-1".into(),
         epub_cfi_range: cfi.into(),
@@ -100,6 +101,9 @@ fn highlight_serializes_an_anchorless_row_with_an_explicit_null_cfi() {
         spine_index: None,
         chapter_title: None,
         percent_through_book: None,
+        audience: Default::default(),
+        audience_club_id: None,
+        by_assistant: false,
     };
     let json = serde_json::to_value(&h).expect("serialize");
     // The key stays present (honest null) so decoders see a stable shape.

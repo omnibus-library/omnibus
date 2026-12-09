@@ -3631,6 +3631,58 @@
         }
       }
     },
+    "/api/books/{uuid}/notes/quoted": {
+      "post": {
+        "tags": [
+          "Annotations"
+        ],
+        "summary": "Write a note on a quoted passage",
+        "description": "Makes a new highlight of yours with a note, on a passage named by quoting it: the\nserver finds the quote in the given spine document and anchors the note there. The\nquote must occur exactly once in that document. The note is marked as written by your\nassistant wherever it is shown. Sharing follows the same rules as\n`PUT /api/highlights/{id}/audience`.",
+        "operationId": "post_quoted_note",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotedNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new highlight.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Highlight"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The quote isn't in that spine document or appears more than once, the book isn't an EPUB, a field is too long, or the audience is refused."
+          },
+          "403": {
+            "description": "An admin has turned clubs off and the audience is a club; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "No book has that uuid."
+          }
+        }
+      }
+    },
     "/api/books/{uuid}/requests": {
       "get": {
         "tags": [
@@ -3735,6 +3787,42 @@
           },
           "429": {
             "description": "You started too many requests lately, or have too many in progress."
+          }
+        }
+      }
+    },
+    "/api/books/{uuid}/shared-notes": {
+      "get": {
+        "tags": [
+          "Annotations"
+        ],
+        "summary": "List the notes others shared on a book",
+        "description": "Other readers' highlights on the book shared with every reader, or with a club you're\nin, that you have read past, in book order, and a count of those still ahead of you.\nA note unlocks once your furthest place in the book, across formats and rounded\ndown, reaches it, or once you mark the book read. With no place known, every note\ncounts as ahead. Your own highlights aren't listed.",
+        "operationId": "get_book_shared_notes",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The notes you can read and how many are ahead.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedNotes"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book has that uuid."
           }
         }
       }
@@ -4403,6 +4491,46 @@
           },
           "404": {
             "description": "No club has that id, it is private and you can't see it, or they aren't a member."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/notes": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "List a club's notes",
+        "description": "Other members' notes shared with the club on its current book, unlocked the same way\nas on the book page, and a count of those still ahead of you. Notes shared with every\nreader aren't listed here. Members only.",
+        "operationId": "get_club_notes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The notes you can read and how many are ahead.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedNotes"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't a member, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
           }
         }
       }
@@ -6049,7 +6177,7 @@
           "Annotations"
         ],
         "summary": "Create a highlight",
-        "description": "Highlights a passage of a book. Mint a `client_id` on the device and the create is safe\nto repeat: sending the same `client_id` again returns the highlight the first create\nmade, unchanged.",
+        "description": "Highlights a passage of a book. Mint a `client_id` on the device and the create is safe\nto repeat: sending the same `client_id` again returns the highlight the first create\nmade, unchanged. An `audience` shares it as `PUT /api/highlights/{id}/audience` would,\nexcept that one the rules refuse saves it as yours alone instead of failing.",
         "operationId": "post_highlight",
         "requestBody": {
           "content": {
@@ -6073,13 +6201,47 @@
             }
           },
           "400": {
-            "description": "`book_uuid` or `epub_cfi_range` is blank, a field is too long, `client_id` is blank, or `client_created_at` is negative."
+            "description": "`book_uuid` or `epub_cfi_range` is blank, a field is too long, `client_id` is blank, `client_created_at` is negative, or a club `audience` has no `club_id`."
           },
           "404": {
             "description": "No book has that `book_uuid`."
           },
           "410": {
             "description": "That `client_id` was deleted; a delete is final, so repeating the create can never succeed."
+          }
+        }
+      }
+    },
+    "/api/highlights/audience": {
+      "put": {
+        "tags": [
+          "Annotations"
+        ],
+        "summary": "Set who can see several highlights",
+        "description": "Gives up to 1,000 of your highlights one audience at once, under the same rules as\none. All or nothing: if any highlight isn't yours or can't take the audience, none\nchange.",
+        "operationId": "put_highlights_audience",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkSetAudience"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Every highlight has the audience."
+          },
+          "400": {
+            "description": "No ids or more than 1,000, a book isn't an EPUB, the club isn't reading it or you aren't in the club, or `club_id` is missing."
+          },
+          "403": {
+            "description": "An admin has turned clubs off and the audience is a club; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "One of the ids is not a highlight of yours."
           }
         }
       }
@@ -6150,6 +6312,51 @@
         "responses": {
           "204": {
             "description": "The highlight is deleted."
+          },
+          "404": {
+            "description": "You have no highlight with that id."
+          }
+        }
+      }
+    },
+    "/api/highlights/{id}/audience": {
+      "put": {
+        "tags": [
+          "Annotations"
+        ],
+        "summary": "Set who can see a highlight",
+        "description": "Shares one of your highlights with a club or with every reader, or makes it yours\nalone again. Works on any of your highlights, including ones a Kobo or KOReader made;\nyour devices see no change. A club must be one you're in that is reading the book or\nhas read it. Only highlights in EPUB books can be shared. Others see the note once\nthey have read past it.",
+        "operationId": "put_highlight_audience",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The highlight's id, or the `client_id` it was created with.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAudience"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The audience is saved."
+          },
+          "400": {
+            "description": "The book isn't an EPUB, the club isn't reading it or you aren't in the club, or `club_id` is missing."
+          },
+          "403": {
+            "description": "An admin has turned clubs off and the audience is a club; the body is `clubs_disabled`."
           },
           "404": {
             "description": "You have no highlight with that id."
@@ -12697,6 +12904,35 @@
           }
         }
       },
+      "BulkSetAudience": {
+        "type": "object",
+        "description": "The body of `PUT /api/highlights/audience`: one audience for several of your\nhighlights at once.",
+        "required": [
+          "highlight_ids",
+          "audience"
+        ],
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/NoteAudience"
+          },
+          "club_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The club, when `audience` is `club`."
+          },
+          "highlight_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Your highlights' ids, up to 1,000."
+          }
+        }
+      },
       "CapturedError": {
         "type": "object",
         "description": "One error the server logged recently. The server keeps the last 200.",
@@ -13282,6 +13518,17 @@
               "color"
             ],
             "properties": {
+              "audience": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SetAudience",
+                    "description": "Who can see it. Only you when left out. A highlight made offline keeps the\naudience chosen then; if you have left that club by the time it arrives, it is\nsaved as only yours. Look at the returned `audience` for what was stored."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "book_uuid": {
                 "type": "string"
               },
@@ -14210,6 +14457,17 @@
           "color"
         ],
         "properties": {
+          "audience": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SetAudience",
+                "description": "Who can see it. Only you when left out. A highlight made offline keeps the\naudience chosen then; if you have left that club by the time it arrives, it is\nsaved as only yours. Look at the returned `audience` for what was stored."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "book_uuid": {
             "type": "string"
           },
@@ -15627,8 +15885,24 @@
           "created_at"
         ],
         "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/NoteAudience",
+            "description": "Who can see it besides you. Highlights start as `private`."
+          },
+          "audience_club_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The club it is shared with, when `audience` is `club`."
+          },
           "book_uuid": {
             "type": "string"
+          },
+          "by_assistant": {
+            "type": "boolean",
+            "description": "Whether your assistant wrote it for you."
           },
           "chapter_title": {
             "type": [
@@ -16668,6 +16942,32 @@
           "month": {
             "type": "string",
             "description": "The month, as `YYYY-MM` in your time zone."
+          }
+        }
+      },
+      "NoteAudience": {
+        "type": "string",
+        "description": "Who can see a highlight: only you, one club you're in, or every reader on the\nserver.",
+        "enum": [
+          "private",
+          "club",
+          "everyone"
+        ]
+      },
+      "NoteClub": {
+        "type": "object",
+        "description": "The club a note is shared with.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -17919,6 +18219,53 @@
               "null"
             ],
             "description": "The address readers reach the server at, such as `https://books.example.com`: an\nabsolute `http` or `https` URL of up to 2048 bytes, with no username, password,\nquery or fragment. A path is kept, for a server under a sub-path such as\n`https://example.com/omnibus`, and a trailing slash is dropped. Null or blank clears\nthe saved URL."
+          }
+        }
+      },
+      "QuotedNoteRequest": {
+        "type": "object",
+        "description": "The body of `POST /api/books/{uuid}/notes/quoted`: a note on a passage named by\nquoting it, which the server finds in the chapter.",
+        "required": [
+          "spine_index",
+          "quote",
+          "note",
+          "audience"
+        ],
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/NoteAudience"
+          },
+          "club_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The club, when `audience` is `club`."
+          },
+          "color": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HighlightColor",
+                "description": "Amber when left out."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "The note, as Markdown, up to 10,000 characters."
+          },
+          "quote": {
+            "type": "string",
+            "description": "The passage, exactly as the book has it, up to 2,000 characters. Runs of\nwhitespace match any run. It must occur exactly once in that spine document."
+          },
+          "spine_index": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The spine document to search, as `GET /api/ebooks/{uuid}/chapters` numbers them."
           }
         }
       },
@@ -19533,6 +19880,26 @@
           }
         }
       },
+      "SetAudience": {
+        "type": "object",
+        "description": "An audience to give a highlight.",
+        "required": [
+          "audience"
+        ],
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/NoteAudience"
+          },
+          "club_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The club, when `audience` is `club`. It must be reading the book now, or have\nread it. Ignored for the other audiences."
+          }
+        }
+      },
       "SetBookDetailScrollStops": {
         "type": "object",
         "description": "Whether a book's detail page stops at each section as you scroll.",
@@ -19701,6 +20068,122 @@
             "format": "int32",
             "description": "Hours between automatic rescans of both libraries, at least 1. When absent, the\nserver rescans only at startup or when `POST /api/scan-library` asks it to.",
             "minimum": 0
+          }
+        }
+      },
+      "SharedNote": {
+        "type": "object",
+        "description": "Another reader's highlight shared with you, unlocked because you have read past it.",
+        "required": [
+          "id",
+          "book_uuid",
+          "author",
+          "by_assistant",
+          "audience",
+          "color",
+          "book_position_bp",
+          "created_at"
+        ],
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/NoteAudience"
+          },
+          "author": {
+            "$ref": "#/components/schemas/ClubPerson"
+          },
+          "book_position_bp": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Where the passage ends, in hundredths of a percent of the whole book (0 to\n10,000), rounded up. Notes are listed in this order."
+          },
+          "book_uuid": {
+            "type": "string"
+          },
+          "by_assistant": {
+            "type": "boolean",
+            "description": "Whether the author's assistant wrote it for them."
+          },
+          "chapter_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The chapter it is in, from the book's table of contents."
+          },
+          "club": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteClub",
+                "description": "The club it is shared with, when `audience` is `club`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "color": {
+            "$ref": "#/components/schemas/HighlightColor"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the highlight was made, in Unix seconds."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The highlight's id."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The author's note on it, as Markdown. Null when they wrote none."
+          },
+          "note_html": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`note` rendered to HTML, with unsafe markup removed."
+          },
+          "spine_index": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The spine document it is in, as `GET /api/ebooks/{uuid}/chapters` numbers them."
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The highlighted passage."
+          }
+        }
+      },
+      "SharedNotes": {
+        "type": "object",
+        "description": "The shared notes you can read, and how many more are ahead of you.",
+        "required": [
+          "notes",
+          "locked_count"
+        ],
+        "properties": {
+          "locked_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Notes shared with you that lie past your furthest place in the book. Nothing\nelse about them is given. Your place unknown counts every note as ahead."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedNote"
+            },
+            "description": "Notes you have read past, in book order."
           }
         }
       },
