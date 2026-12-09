@@ -59,7 +59,10 @@ makes, copies and stops a public link to it, its tools on the "Your review" head
 sees its link tool only while an admin has review links on and a public URL set, and an
 admin's dialog names whichever is missing), a card for each household reader, and the
 journal's entries beside them (after them at 720px and under); the tab keeps the journal's
-composer, so the reviews loading can't close it. Highlights has quote cards that flip to a
+composer, so the reviews loading can't close it. At 720px and under your review is one compact
+card (a five-line preview behind "Read your review") and the household sits in one sideways
+row whose heading gives the count and average, with "See all" opening every review stacked;
+the clamps are CSS and `useClampOverflow` decides which cards offer "Read more". Highlights has quote cards that flip to a
 shareable face, and Files & Details has each file's name,
 size and length with Send to Kindle and Kobo, Export, the sync line, physical
 copies and the wishlist, the details with an Add link on each one that is unset,
@@ -269,7 +272,7 @@ shell provides it.
   `hiddenFormats`, `goals`, `apiTokens`, `impersonation`, `viewPrefs`, `focusTrap`, book
   detail's `readout`, `stats`, `lean`, `identifiers` (the details list included),
   `shelves`, `highlightAnchors`, `journalMarkdown`, `rating`,
-  `reviews` (a patch applied to your review and the household's list, what a save sends, the composer's seed, spoiler veiling and Read more) and delete copy, the palette's `selection`, the results page's `results`, Register's
+  `reviews` (a patch applied to your review and the household's list, what a save sends, the composer's seed, spoiler veiling and the household average) and delete copy, the palette's `selection`, the results page's `results`, Register's
   `refusal`, the library's `filters`, `saveAsShelf`, `libraryView`, `seriesStacks`,
   `seriesInProgress`, `shelfLens`, `sorting`, `bulkMetadata` and `inlineEdit`, the editor's `metadata` (form
   schema, the rules a field is refused by and the override diff), `dirty`,
