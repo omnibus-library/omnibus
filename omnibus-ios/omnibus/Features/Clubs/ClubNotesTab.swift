@@ -216,7 +216,8 @@ struct ClubNotesTab: View {
 
     private func chapterList(_ shown: [ClubNoteGroup], lockedLine: String?) -> some View {
         let searching = filter.isSearching
-        let lead = searching || filter.colour != nil ? nil : ClubNotesMap.lead(groups, readerColumn: readerColumn)
+        // The rule reads every note; a colour that leaves the lead chapter empty lists the rest unfolded.
+        let lead = searching ? nil : ClubNotesMap.lead(groups, readerColumn: readerColumn)
         let placed = shown.filter { $0.number != nil }.count
         return ClubNotesList(
             rows: ClubNotesMap.rows(shown, lead: lead, othersExpanded: othersExpanded),
