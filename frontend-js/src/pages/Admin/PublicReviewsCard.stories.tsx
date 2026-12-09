@@ -59,8 +59,11 @@ export const OnWithSharedReviews: Story = {
     await expect(canvas.getByTestId("review-links-note")).toHaveTextContent(
       "Readers can share their own reviews by link.",
     );
-    await expect(canvas.getByTestId("review-links-url")).toHaveTextContent(
-      "Review links are built on https://books.example.com.",
+    // The public URL is its own query, so it can land after the switch's.
+    await waitFor(() =>
+      expect(canvas.getByTestId("review-links-url")).toHaveTextContent(
+        "Review links are built on https://books.example.com.",
+      ),
     );
     await expect(
       await canvas.findByTestId("shared-reviews-count"),

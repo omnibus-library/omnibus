@@ -225,3 +225,13 @@ h1,h2{font-family:var(--serif);font-weight:500;color:var(--ink);text-wrap:balanc
   .foot-links{gap:30px;font-size:15px}
   .foot .fine{margin-top:34px;font-size:13px}
 }
+
+/* ── privacy policy ───────────────────────────────────────────── */
+.legal{max-width:680px;margin:0 auto;padding:calc(var(--top-h) + 48px) 20px 88px}
+.legal h1{font-size:48px;line-height:1}
+.legal h2{margin-top:40px;font-size:30px;line-height:1.1}
+.legal p,.legal ul{margin-top:14px;text-wrap:pretty}
+.legal .fine{margin-top:12px}
+.legal ul{padding-left:1.2em}
+.legal li+li{margin-top:8px}
+.legal a{text-decoration:underline;text-underline-offset:3px}

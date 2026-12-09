@@ -1,0 +1,25 @@
+package com.omnibus.omnibus.feature.libraries.switching
+
+import androidx.navigation3.runtime.NavKey
+import com.omnibus.omnibus.data.libraries.SwitchKind
+import kotlinx.serialization.Serializable
+
+/**
+ * The switching screen for a switch to [toLibraryId]. A root route above the shell. After the restart it is the only
+ * route, restored with [atOpening] so it shows the Opening stage until the shell takes over.
+ *
+ * For [SwitchKind.RemoveActive] (#374), before the restart [toLibraryId] is the library being removed; the view model
+ * picks the library to open.
+ */
+@Serializable
+data class SwitchingRoute(
+    val toLibraryId: String,
+    val kind: SwitchKind = SwitchKind.Switch,
+    val atOpening: Boolean = false,
+) : NavKey
+
+// #374
+/** Opens the switching screen to remove [libraryId], the active library, unless a switching screen is already on top. */
+internal fun MutableList<NavKey>.openRemoveActive(libraryId: String) {
+    if (lastOrNull() !is SwitchingRoute) add(SwitchingRoute(libraryId, kind = SwitchKind.RemoveActive))
+}

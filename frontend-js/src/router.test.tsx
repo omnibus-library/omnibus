@@ -483,7 +483,7 @@ describe("routes", () => {
       const server = setupServer(
         ...listenHandlers(aWireBook({ formats: ["M4B"] })),
       );
-      beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
+      beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }));
       afterAll(() => server.close());
 
       it("gives a reader's stage room above the dock", async () => {

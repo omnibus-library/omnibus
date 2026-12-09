@@ -191,7 +191,9 @@ pub(super) async fn delete_cross_format_link(
 /// gives your position in the declaring format; your saved position in the other format
 /// supplies the match. The pair calibrates how the formats map from then on. A book with
 /// one audio file and no link gets linked, with follow on; an existing link keeps its
-/// follow setting. The path's uuid is used, not the body's `book_uuid`.
+/// follow setting. A book with one audio file whose link is out of date, because the file
+/// changed, gets linked again: its earlier sync points are dropped, since they were
+/// measured on the old file. The path's uuid is used, not the body's `book_uuid`.
 #[utoipa::path(
     post,
     path = "/api/books/{uuid}/sync-point",
@@ -201,7 +203,7 @@ pub(super) async fn delete_cross_format_link(
     responses(
         (status = 204, description = "The sync point is stored."),
         (status = 404, description = "No book has that uuid."),
-        (status = 409, description = "The book has several audio files and no link yet, the audio files changed since the link was confirmed, or the pair can't be made: the other format has no saved position, or a position names no audio file of the link."),
+        (status = 409, description = "The book has several audio files and no link yet, or several audio files that changed since the link was confirmed, or the pair can't be made: the other format has no saved position, or a position names no audio file of the link."),
         (status = 422, description = "An `epub` declaration lacks `ebook_fraction` or has one outside 0 to 1, or an `audio` declaration lacks `audio_seconds` or has a negative one."),
     ),
 )]

@@ -48,7 +48,7 @@ jobs:
 
       - name: Post / update PR comment
         if: steps.body.outputs.post == 'true'
-        uses: marocchino/sticky-pull-request-comment@v2
+        uses: marocchino/sticky-pull-request-comment@v3.0.5
         with:
           header: specs-preview
           path: body.md

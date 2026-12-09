@@ -8,6 +8,7 @@ Before ending a session where code changed, run this checklist:
    - New environment variable or configuration key → [docs/environment.md](../../docs/environment.md) and [.env.example](../../.env.example).
    - New or changed convention (error handling, test patterns, etc.) → the matching rule file under [.claude/rules/](.) and the [CLAUDE.md](../../CLAUDE.md) rules index if it's a new file.
    - Changed an `/api/*` route or a type in `shared/` → `just openapi-gen` and commit `openapi/openapi.json` ([13-openapi.md](13-openapi.md)).
+   - New network-calling dependency, permission or outbound host in `omnibus-ios/` → [site/src/privacy.html](../../site/src/privacy.html), the privacy policy the App Store links to.
 2. **Skill freshness.** Run [98-keep-skills-fresh.md](98-keep-skills-fresh.md) — verify no skill file got stale.
 3. **Nix sync.** If a new system dependency was added, update [flake.nix](../../flake.nix). If the shellHook changed, update [01-dev-environment.md](01-dev-environment.md).
 4. **Format & lint.** Run `just lint` (`cargo fmt --check` + clippy across the crate/feature matrix), or `cargo fmt` + `cargo clippy` on the crates you touched.
