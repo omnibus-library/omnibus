@@ -1,5 +1,7 @@
 //  BookHighlightsTab.swift
-//  The Highlights tab: every kept line, with its color hung off it as a ribbon.
+//  The Highlights tab: a map of the book above its kept lines, grouped into the chapters they sit in,
+//  each with its color hung off it as a ribbon. The rules live in `BookMap`, `HighlightList` and
+//  `HighlightsBrowse`; this draws what they decide.
 
 import SwiftUI
 
@@ -8,39 +10,157 @@ struct BookHighlightsTab: View {
     let model: BookDetailModel
     var onQuote: (Highlight) -> Void
     var onOpenInBook: (Highlight) -> Void
+    /// How far above a row a jump has to aim, for the row to land below the pinned tabs rather than under them.
+    var jumpClearance: CGFloat = 0
 
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Held from the first draw of the map, so the open rule is taken once.
+    @State private var browse: HighlightsBrowse?
+
+    /// What the tab can say about the book's structure yet.
+    private enum Structure {
+        case waiting
+        case failed
+        /// A book with no text, or only one document: no map, a plain list.
+        case unmapped
+        case ready(BookStructure)
+    }
+
+    private var structure: Structure {
+        guard book.hasEbook else { return .unmapped }
+        if model.chaptersAnswer == .waiting || model.chapterListAnswer == .waiting { return .waiting }
+        if model.chaptersAnswer == .failed || model.chapterListAnswer == .failed { return .failed }
+        guard let list = model.chapterList,
+              let built = BookMapRules.structure(
+                  toc: model.chapters, list: list, hasEpub: book.hasEpub
+              )
+        else { return .unmapped }
+        return .ready(built)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeading(title: "Highlights", count: model.highlights.count)
-
-            if model.highlights.isEmpty {
-                Text("Highlight while you read to keep passages here.")
-                    .font(.ui(16))
-                    .foregroundStyle(palette.ink1Color)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 8)
-            } else {
-                // Lazy: a heavily-annotated book's list has no upper bound.
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(model.highlights) { highlight in
-                        KeptLineRow(
-                            highlight: highlight,
-                            chapter: ChapterLocator.label(
-                                chapters: model.chapters, cfi: highlight.epubCFIRange
-                            ),
-                            opensInBook: DetailRead.opensInBook(
-                                hasEpub: book.hasEpub, anchor: highlight.epubCFIRange
-                            ),
-                            onQuote: { onQuote(highlight) },
-                            onOpenInBook: { onOpenInBook(highlight) },
-                            onChange: { Task { await model.load(uuid: book.uuid) } }
-                        )
-                    }
-                }
+        ScrollViewReader { proxy in
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeading(title: "Highlights", count: model.highlights.count)
+                content(proxy)
             }
         }
+    }
+
+    @ViewBuilder
+    private func content(_ proxy: ScrollViewProxy) -> some View {
+        if model.highlights.isEmpty {
+            Text("Highlight while you read to keep passages here.")
+                .font(.ui(16))
+                .foregroundStyle(palette.ink1Color)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+        } else {
+            switch structure {
+            case .waiting:
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small).tint(palette.ink1Color)
+                    Text("Placing your highlights")
+                        .font(.ui(15))
+                        .foregroundStyle(palette.ink1Color)
+                }
+                .padding(.top, 12)
+            case .failed:
+                Text("The chapters couldn\u{2019}t load.")
+                    .font(.ui(15))
+                    .foregroundStyle(palette.ink1Color)
+                    .padding(.top, 8)
+                bookOrderList
+            case .unmapped:
+                bookOrderList
+            case .ready(let built):
+                ready(built, proxy)
+            }
+        }
+    }
+
+    // MARK: - Without a map
+
+    private var bookOrderList: some View {
+        // Lazy: a heavily-annotated book's list has no upper bound.
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(HighlightList.sorted(model.highlights, by: .book)) { highlight in
+                keptLine(highlight)
+            }
+        }
+    }
+
+    // MARK: - With a map
+
+    @ViewBuilder
+    private func ready(_ built: BookStructure, _ proxy: ScrollViewProxy) -> some View {
+        let map = BookMapRules.build(model.highlights, structure: built)
+        let mark = readerMark(built)
+        let current = browse ?? HighlightsBrowse(map: map, readingColumn: mark?.column)
+
+        BookMapView(map: map, mark: mark) { column in
+            jump(to: column, in: map, current: current, proxy: proxy)
+        }
+        .padding(.top, 12)
+
+        ChapterRowsView(
+            map: map, rows: current.rows(in: map), readingColumn: mark?.column, browse: current,
+            jumpClearance: jumpClearance,
+            onToggle: { key in update(current) { $0.toggle(key) } },
+            onFold: { update(current) { $0.toggleFold() } },
+            card: { highlight in keptLine(highlight) }
+        )
+        .padding(.top, 8)
+        .onAppear { if browse == nil { browse = current } }
+    }
+
+    /// The marker is drawn from the percent the stage states, so the two agree.
+    private func readerMark(_ built: BookStructure) -> ReaderMark? {
+        BookMapRules.readerMark(
+            built,
+            percent: model.fraction.map { $0 * 100 },
+            readingCFI: model.fractionIsAudio
+                ? nil : (model.epubProgress?.epubCFI ?? model.epubProgress?.derivedEpubCFI)
+        )
+    }
+
+    private func update(_ current: HighlightsBrowse, _ edit: (inout HighlightsBrowse) -> Void) {
+        var next = browse ?? current
+        withAnimation(reduceMotion ? nil : Motion.settle) {
+            edit(&next)
+            browse = next
+        }
+    }
+
+    private func jump(
+        to column: Int, in map: BookMap, current: HighlightsBrowse, proxy: ScrollViewProxy
+    ) {
+        var target: JumpTarget?
+        update(current) { target = $0.jump(to: column, in: map) }
+        guard let target else { return }
+        // The row is only there to scroll to once the open state has been drawn.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(60))
+            withAnimation(reduceMotion ? nil : Motion.settle) {
+                proxy.scrollTo(target, anchor: .top)
+            }
+        }
+    }
+
+    private func keptLine(_ highlight: Highlight) -> some View {
+        KeptLineRow(
+            highlight: highlight,
+            chapter: ChapterLocator.label(
+                chapters: model.chapters, cfi: highlight.epubCFIRange
+            ),
+            opensInBook: DetailRead.opensInBook(
+                hasEpub: book.hasEpub, anchor: highlight.epubCFIRange
+            ),
+            onQuote: { onQuote(highlight) },
+            onOpenInBook: { onOpenInBook(highlight) },
+            onChange: { Task { await model.load(uuid: book.uuid) } }
+        )
     }
 }
 
