@@ -1,0 +1,377 @@
+import { describe, expect, it } from "vitest";
+import type { ChapterList, Highlight } from "../../api";
+import {
+  type BookMap,
+  type BookStructure,
+  bookStructure,
+  buildBookMap,
+  chapterRows,
+  DOT_LIMIT,
+  initialOpenChapters,
+} from "./bookMap";
+import type { Chapter } from "./readout";
+
+function toc(...entries: [title: string, spine: number, percent: number][]) {
+  return entries.map(
+    ([title, spineIndex, percent]): Chapter => ({
+      title,
+      percent,
+      spineIndex,
+      anchorPath: null,
+    }),
+  );
+}
+
+function aHighlight(overrides: Partial<Highlight> = {}): Highlight {
+  return {
+    id: 1,
+    bookUuid: "book",
+    color: "amber",
+    text: null,
+    note: null,
+    noteHtml: null,
+    anchor: null,
+    createdAt: 0,
+    spineIndex: null,
+    chapterTitle: null,
+    percentThroughBook: null,
+    ...overrides,
+  };
+}
+
+/** A highlight in spine document `spine`, `at` steps into it. */
+function onSpine(id: number, spine: number, at = 2): Highlight {
+  return aHighlight({
+    id,
+    spineIndex: spine,
+    anchor: `epubcfi(/6/${(spine + 1) * 2}!/4/${at},/1:0,/1:5)`,
+    createdAt: id,
+  });
+}
+
+function onPage(id: number, page: number): Highlight {
+  return aHighlight({ id, spineIndex: page, anchor: `pdf:${page}` });
+}
+
+const epub = (...entries: Parameters<typeof toc>): BookStructure => ({
+  format: "epub",
+  chapters: toc(...entries),
+});
+
+const outline = (...entries: Parameters<typeof toc>): BookStructure => ({
+  format: "pdf",
+  chapters: toc(...entries),
+});
+
+const noOutline = (spineCount: number): ChapterList => ({
+  hasText: true,
+  spineCount,
+  chapters: [],
+});
+
+const ids = (list: Highlight[]) => list.map((h) => h.id);
+
+/** A 40-chapter map holding `counts[i]` highlights in chapter `i`, plus `unplaced` outside the columns. */
+function aMap(counts: Record<number, number>, unplaced = 0): BookMap {
+  const some = (n: number, base: number) =>
+    Array.from({ length: n }, (_, k) => aHighlight({ id: base + k }));
+  return {
+    columns: Array.from({ length: 40 }, (_, index) => ({
+      index,
+      title: `Chapter ${index + 1}`,
+      weight: 2.5,
+      highlights: some(counts[index] ?? 0, index * 1000),
+    })),
+    marks: "dots",
+    unplaced: some(unplaced, 99_000),
+    pdfPages: [],
+  };
+}
+
+describe("bookStructure", () => {
+  it("uses the EPUB table of contents in a book with a PDF too", () => {
+    const chapters = toc(["One", 0, 0], ["Two", 4, 50]);
+
+    const structure = bookStructure({
+      toc: chapters,
+      list: noOutline(300),
+      hasEbook: true,
+    });
+
+    expect(structure).toEqual({ format: "epub", chapters });
+  });
+
+  it("falls back to one equal section per spine document", () => {
+    const structure = bookStructure({
+      toc: [],
+      list: noOutline(12),
+      hasEbook: true,
+    });
+
+    expect(structure?.format).toBe("epub");
+    expect(structure?.chapters.map((c) => c.title)).toEqual([
+      "Section 1",
+      "Section 2",
+      "Section 3",
+      "Section 4",
+      "Section 5",
+      "Section 6",
+      "Section 7",
+      "Section 8",
+      "Section 9",
+      "Section 10",
+      "Section 11",
+      "Section 12",
+    ]);
+    expect(structure?.chapters.map((c) => c.spineIndex)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    ]);
+    expect(structure?.chapters[6]?.percent).toBe(50);
+    expect(structure?.chapters[11]?.percent).toBeCloseTo(91.67, 2);
+  });
+
+  it("uses a PDF's outline", () => {
+    const list: ChapterList = {
+      hasText: true,
+      spineCount: 200,
+      chapters: [
+        { title: "Cover", spineIndex: 0 },
+        { title: "Chapter I", spineIndex: 50 },
+        { title: "Chapter II", spineIndex: 150 },
+      ],
+    };
+
+    const structure = bookStructure({ toc: null, list, hasEbook: false });
+
+    expect(structure).toEqual({
+      format: "pdf",
+      chapters: toc(
+        ["Cover", 0, 0],
+        ["Chapter I", 50, 25],
+        ["Chapter II", 150, 75],
+      ),
+    });
+  });
+
+  it("falls back to 25-page ranges for a PDF without an outline", () => {
+    const structure = bookStructure({
+      toc: null,
+      list: noOutline(210),
+      hasEbook: false,
+    });
+
+    expect(structure?.format).toBe("pdf");
+    expect(structure?.chapters).toHaveLength(9);
+    expect(structure?.chapters[0]).toMatchObject({
+      title: "Pages 1–25",
+      spineIndex: 0,
+    });
+    expect(structure?.chapters[1]?.title).toBe("Pages 26–50");
+    expect(structure?.chapters[8]).toMatchObject({
+      title: "Pages 201–210",
+      spineIndex: 200,
+    });
+  });
+
+  it("returns null for a book without text", () => {
+    const list: ChapterList = { hasText: false, spineCount: 0, chapters: [] };
+
+    expect(bookStructure({ toc: null, list, hasEbook: false })).toBeNull();
+  });
+
+  it.each([
+    ["a one-section EPUB", noOutline(1), true],
+    ["a 20-page PDF without an outline", noOutline(20), false],
+  ])("returns null for %s", (_condition, list, hasEbook) => {
+    expect(bookStructure({ toc: [], list, hasEbook })).toBeNull();
+  });
+});
+
+describe("buildBookMap", () => {
+  it("places a highlight before the first entry in the first column", () => {
+    const structure = epub(["A", 4, 0], ["B", 8, 50]);
+
+    const map = buildBookMap([onSpine(1, 0)], structure);
+
+    expect(ids(map.columns[0]?.highlights ?? [])).toEqual([1]);
+    expect(map.unplaced).toEqual([]);
+  });
+
+  it("splits one spine document evenly between its two entries", () => {
+    const structure = epub(
+      ["A", 1, 0],
+      ["B", 2, 40],
+      ["C", 2, 40],
+      ["D", 3, 80],
+    );
+
+    const map = buildBookMap([], structure);
+
+    expect(map.columns.map((c) => c.weight)).toEqual([40, 20, 20, 20]);
+  });
+
+  it("titles an untitled entry by its section", () => {
+    const structure = epub(["A", 0, 0], ["   ", 6, 50]);
+
+    const map = buildBookMap([], structure);
+
+    expect(map.columns.map((c) => c.title)).toEqual(["A", "Section 7"]);
+  });
+
+  it("keeps each column's highlights in book order", () => {
+    const structure = epub(["A", 2, 0], ["B", 6, 50]);
+    const later = onSpine(1, 2, 10);
+    const earlier = onSpine(2, 2, 2);
+
+    const map = buildBookMap([later, earlier], structure);
+
+    expect(ids(map.columns[0]?.highlights ?? [])).toEqual([2, 1]);
+  });
+
+  it("lists a PDF highlight in an EPUB book under PDF pages", () => {
+    const structure = epub(["A", 0, 0], ["B", 4, 50]);
+
+    const map = buildBookMap([onPage(1, 3)], structure);
+
+    expect(ids(map.pdfPages)).toEqual([1]);
+    expect(map.columns.flatMap((c) => c.highlights)).toEqual([]);
+  });
+
+  it.each([
+    ["a highlight with no anchor", aHighlight({ id: 1 })],
+    [
+      "a highlight with an unreadable anchor",
+      aHighlight({ id: 1, anchor: "chapter 4, paragraph 2" }),
+    ],
+  ])("lists %s under unplaced", (_condition, highlight) => {
+    const map = buildBookMap([highlight], epub(["A", 0, 0], ["B", 4, 50]));
+
+    expect(ids(map.unplaced)).toEqual([1]);
+    expect(map.columns.flatMap((c) => c.highlights)).toEqual([]);
+  });
+
+  it("places a PDF highlight in the outline entry covering its page", () => {
+    const structure = outline(
+      ["Cover", 0, 0],
+      ["Chapter I", 5, 25],
+      ["Chapter II", 9, 50],
+    );
+
+    const map = buildBookMap([onPage(1, 7)], structure);
+
+    expect(ids(map.columns[1]?.highlights ?? [])).toEqual([1]);
+  });
+
+  it("places a PDF highlight before the first outline entry in the first column", () => {
+    const structure = outline(["Chapter I", 5, 25], ["Chapter II", 9, 50]);
+
+    const map = buildBookMap([onPage(1, 2)], structure);
+
+    expect(ids(map.columns[0]?.highlights ?? [])).toEqual([1]);
+  });
+
+  it("lists an EPUB anchor under unplaced in a PDF's map", () => {
+    const structure = outline(["Chapter I", 0, 0], ["Chapter II", 9, 50]);
+
+    const map = buildBookMap([onSpine(1, 3)], structure);
+
+    expect(ids(map.unplaced)).toEqual([1]);
+  });
+
+  describe("marks", () => {
+    const structure = epub(["A", 0, 0], ["B", 4, 50]);
+    const crowd = (n: number) =>
+      Array.from({ length: n }, (_, i) => onSpine(i + 1, 0));
+
+    it("draws dots at the limit", () => {
+      const map = buildBookMap(crowd(DOT_LIMIT), structure);
+
+      expect(map.marks).toBe("dots");
+    });
+
+    it("draws bars one past the limit", () => {
+      const map = buildBookMap(crowd(DOT_LIMIT + 1), structure);
+
+      expect(map.marks).toBe("bars");
+    });
+
+    it("does not count unplaced highlights toward the limit", () => {
+      const unplaced = Array.from({ length: DOT_LIMIT + 5 }, (_, i) =>
+        aHighlight({ id: i + 1 }),
+      );
+
+      const map = buildBookMap(unplaced, structure);
+
+      expect(map.marks).toBe("dots");
+    });
+  });
+});
+
+describe("initialOpenChapters", () => {
+  // The reader is in chapter 28, column 27; highlights sit in chapters 27 and 29.
+  const reader = 27;
+
+  it("opens every chapter with highlights at 29", () => {
+    const map = aMap({ 26: 15, 28: 14 });
+
+    expect(initialOpenChapters(map, reader)).toEqual(new Set([26, 28]));
+  });
+
+  it.each([30, 31])(
+    "opens only the nearest highlighted chapter before the reader at %i",
+    (total) => {
+      const map = aMap({ 26: 15, 28: total - 15 });
+
+      expect(initialOpenChapters(map, reader)).toEqual(new Set([26]));
+    },
+  );
+
+  it("opens the first highlighted chapter when every highlight is after the reader", () => {
+    const map = aMap({ 30: 20, 35: 15 });
+
+    expect(initialOpenChapters(map, reader)).toEqual(new Set([30]));
+  });
+
+  it("opens the first highlighted chapter when the position is unknown", () => {
+    const map = aMap({ 26: 15, 28: 15 });
+
+    expect(initialOpenChapters(map, null)).toEqual(new Set([26]));
+  });
+
+  it("counts unplaced highlights toward the threshold", () => {
+    const map = aMap({ 26: 10, 28: 10 }, 10);
+
+    expect(initialOpenChapters(map, reader)).toEqual(new Set([26]));
+  });
+
+  it("opens nothing when no chapter has highlights", () => {
+    expect(initialOpenChapters(aMap({}, 40), reader)).toEqual(new Set());
+  });
+});
+
+describe("chapterRows", () => {
+  const indexes = (columns: { index: number }[]) => columns.map((c) => c.index);
+
+  it("leads with the open chapter and folds the rest in book order", () => {
+    const counts = Object.fromEntries(
+      Array.from({ length: 28 }, (_, i) => [i, 2]),
+    );
+
+    const rows = chapterRows(aMap(counts), new Set([27]));
+
+    expect(indexes(rows.lead)).toEqual([27]);
+    expect(indexes(rows.folded)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+      21, 22, 23, 24, 25, 26,
+    ]);
+  });
+
+  it("lists every chapter in book order when all are open", () => {
+    const map = aMap({ 2: 3, 5: 3, 9: 3 });
+
+    const rows = chapterRows(map, new Set([2, 5, 9]));
+
+    expect(indexes(rows.lead)).toEqual([2, 5, 9]);
+    expect(rows.folded).toEqual([]);
+  });
+});

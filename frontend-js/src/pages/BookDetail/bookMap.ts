@@ -1,0 +1,198 @@
+/**
+ * The Highlights tab's book map: the chapter columns, the column each highlight sits in, whether
+ * they draw as dots or bars, and which chapters start open. A shared spine document's span splits
+ * evenly; the minimum visible column width is CSS, since a percentage floor can't promise a pixel at 390px.
+ */
+import type { ChapterList, Highlight } from "../../api";
+import { pdfAnchorPage } from "./highlightAnchors";
+import { sortHighlights } from "./highlightList";
+import {
+  type Chapter,
+  cfiSpineOrdinal,
+  chapterIndexForCfi,
+  chapterSegments,
+  lastIndexWhere,
+} from "./readout";
+
+/** The map draws dots until a column holds more highlights than this, then bars. */
+export const DOT_LIMIT = 12;
+/** Under this many highlights in a book, every chapter that has some starts open. */
+export const OPEN_ALL_BELOW = 30;
+/** The pages in one column of a PDF without an outline. */
+export const PAGES_PER_RANGE = 25;
+
+/** The book's columns, every fallback already turned into chapter entries. */
+export type BookStructure = {
+  format: "epub" | "pdf";
+  chapters: readonly Chapter[];
+};
+
+const entry = (
+  title: string,
+  spineIndex: number,
+  spineCount: number,
+): Chapter => ({
+  title,
+  percent: (spineIndex / spineCount) * 100,
+  spineIndex,
+  anchorPath: null,
+});
+
+const sections = (count: number) =>
+  Array.from({ length: count }, (_, i) => entry(`Section ${i + 1}`, i, count));
+
+function pageRanges(pageCount: number): Chapter[] {
+  return Array.from(
+    { length: Math.ceil(pageCount / PAGES_PER_RANGE) },
+    (_, i) => {
+      const first = i * PAGES_PER_RANGE;
+      const last = Math.min(first + PAGES_PER_RANGE, pageCount);
+      return entry(`Pages ${first + 1}–${last}`, first, pageCount);
+    },
+  );
+}
+
+/**
+ * The columns for a book: its EPUB table of contents, else one section per spine document, else a PDF's
+ * outline, else 25-page ranges. `null` for a book with no text or a single document, which gets no map.
+ */
+export function bookStructure({
+  toc,
+  list,
+  hasEbook,
+}: {
+  /** `alignmentQuery`'s chapters: `null` without an EPUB, empty without a table of contents. */
+  toc: readonly Chapter[] | null;
+  list: ChapterList;
+  hasEbook: boolean;
+}): BookStructure | null {
+  if (toc && toc.length > 0) return { format: "epub", chapters: toc };
+  if (!list.hasText) return null;
+  // The server prefers the EPUB, so a book with one has the EPUB's list.
+  if (!hasEbook && list.chapters.length > 0) {
+    const chapters = list.chapters.map((c) =>
+      entry(c.title, c.spineIndex, list.spineCount),
+    );
+    return { format: "pdf", chapters };
+  }
+  const chapters = hasEbook
+    ? sections(list.spineCount)
+    : pageRanges(list.spineCount);
+  if (chapters.length < 2) return null;
+  return { format: hasEbook ? "epub" : "pdf", chapters };
+}
+
+export type MapColumn = {
+  /** 0-based; the key for open state. */
+  index: number;
+  title: string;
+  /** This column's share of the map; every column's weight sums to 100. */
+  weight: number;
+  /** In book order. */
+  highlights: Highlight[];
+};
+
+export type BookMap = {
+  columns: MapColumn[];
+  marks: "dots" | "bars";
+  /** Highlights with no readable place, in book order. */
+  unplaced: Highlight[];
+  /** A PDF-anchored highlight in a book whose map is the EPUB's, in book order. */
+  pdfPages: Highlight[];
+};
+
+/** `chapterSegments`' weights, with entries opening in one spine document sharing its span evenly. */
+function columnWeights(chapters: readonly Chapter[]): number[] {
+  const own = chapterSegments(chapters, 100).map((s) => s.weight);
+  const runs: number[][] = [];
+  chapters.forEach((c, i) => {
+    const weight = own[i] ?? 0;
+    const run = runs.at(-1);
+    if (run && chapters[i - 1]?.spineIndex === c.spineIndex) run.push(weight);
+    else runs.push([weight]);
+  });
+  return runs.flatMap((run) => {
+    const share = run.reduce((sum, w) => sum + w, 0) / run.length;
+    return run.map(() => share);
+  });
+}
+
+/** The column a highlight sits in, `"pdfPages"` for a PDF anchor in an EPUB's map, `null` without a readable place. */
+function placeIn(
+  anchor: string | null,
+  { format, chapters }: BookStructure,
+): number | "pdfPages" | null {
+  if (anchor === null) return null;
+  const page = pdfAnchorPage(anchor);
+  if (format === "pdf") {
+    if (page === null) return null;
+    return Math.max(
+      lastIndexWhere(chapters, (c) => c.spineIndex <= page),
+      0,
+    );
+  }
+  if (page !== null) return "pdfPages";
+  if (cfiSpineOrdinal(anchor) === null) return null;
+  return chapterIndexForCfi(chapters, anchor) ?? 0;
+}
+
+/** Puts each highlight in its column, or in unplaced or PDF pages, and picks the marks. */
+export function buildBookMap(
+  highlights: readonly Highlight[],
+  structure: BookStructure,
+): BookMap {
+  const weights = columnWeights(structure.chapters);
+  const columns = structure.chapters.map(
+    (c, index): MapColumn => ({
+      index,
+      title: c.title.trim() || `Section ${c.spineIndex + 1}`,
+      weight: weights[index] ?? 0,
+      highlights: [],
+    }),
+  );
+  const unplaced: Highlight[] = [];
+  const pdfPages: Highlight[] = [];
+  const bucket = (place: number | "pdfPages" | null) => {
+    if (place === "pdfPages") return pdfPages;
+    return (
+      (place === null ? undefined : columns[place]?.highlights) ?? unplaced
+    );
+  };
+  for (const h of sortHighlights(highlights, "book")) {
+    bucket(placeIn(h.anchor, structure)).push(h);
+  }
+  const crowded = columns.some((c) => c.highlights.length > DOT_LIMIT);
+  return { columns, marks: crowded ? "bars" : "dots", unplaced, pdfPages };
+}
+
+const withHighlights = (map: BookMap) =>
+  map.columns.filter((c) => c.highlights.length > 0);
+
+/** The chapters that start open; `position` is the reader's 0-based column, or `null` when unknown. */
+export function initialOpenChapters(
+  map: BookMap,
+  position: number | null,
+): Set<number> {
+  const filled = withHighlights(map);
+  const total =
+    filled.reduce((sum, c) => sum + c.highlights.length, 0) +
+    map.unplaced.length +
+    map.pdfPages.length;
+  if (total < OPEN_ALL_BELOW) return new Set(filled.map((c) => c.index));
+  const before =
+    position === null ? -1 : lastIndexWhere(filled, (c) => c.index <= position);
+  const start = filled[before] ?? filled[0];
+  return new Set(start ? [start.index] : []);
+}
+
+/** The rows to list: the one open chapter alone with the rest folded, else every chapter with highlights. */
+export function chapterRows(
+  map: BookMap,
+  open: ReadonlySet<number>,
+): { lead: MapColumn[]; folded: MapColumn[] } {
+  const filled = withHighlights(map);
+  const only =
+    open.size === 1 ? filled.find((c) => open.has(c.index)) : undefined;
+  if (!only) return { lead: filled, folded: [] };
+  return { lead: [only], folded: filled.filter((c) => c !== only) };
+}
