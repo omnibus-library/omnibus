@@ -110,35 +110,37 @@ pub async fn invitable_users(
     // Matched in Rust: SQLite's LOWER and LIKE fold ASCII only, so "Élise" would miss.
     let rows = sqlx::query(
         "SELECT u.id, u.username, u.display_name,
-                COALESCE(u.display_name, u.username) AS name,
                 EXISTS(SELECT 1 FROM user_avatars a WHERE a.user_id = u.id) AS has_avatar
          FROM users u
          WHERE NOT EXISTS(SELECT 1 FROM club_members m WHERE m.club_id = ?1 AND m.user_id = u.id)
            AND NOT EXISTS(SELECT 1 FROM club_invitations i
-                          WHERE i.club_id = ?1 AND i.invitee_user_id = u.id)
-         ORDER BY name COLLATE NOCASE, u.id",
+                          WHERE i.club_id = ?1 AND i.invitee_user_id = u.id)",
     )
     .bind(club_id)
     .fetch_all(pool)
     .await?;
     let mut found = Vec::new();
     for r in &rows {
-        if found.len() == INVITABLE_LIMIT {
-            break;
-        }
         let username: String = r.try_get("username")?;
         let display_name: Option<String> = r.try_get("display_name")?;
         let matches = fold_for_match(&username).contains(&needle)
-            || display_name.is_some_and(|d| fold_for_match(&d).contains(&needle));
+            || display_name
+                .as_deref()
+                .is_some_and(|d| fold_for_match(d).contains(&needle));
         if matches {
-            found.push(ClubPerson {
+            let name = display_name.unwrap_or(username);
+            let person = ClubPerson {
                 user_id: r.try_get("id")?,
-                name: r.try_get("name")?,
                 has_avatar: r.try_get::<i64, _>("has_avatar")? != 0,
-            });
+                name,
+            };
+            found.push((fold_for_match(&person.name), person));
         }
     }
-    Ok(found)
+    // Sorted on the fold, not NOCASE, so "Élise" sits among the E's before the cap.
+    found.sort_by(|(a, pa), (b, pb)| a.cmp(b).then(pa.user_id.cmp(&pb.user_id)));
+    found.truncate(INVITABLE_LIMIT);
+    Ok(found.into_iter().map(|(_, p)| p).collect())
 }
 
 /// One club's summary as `viewer` sees it, with no access check.
