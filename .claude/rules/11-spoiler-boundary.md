@@ -47,6 +47,15 @@ words early is harmless; cutting late is the spoiler all of this exists to
 prevent. **A change that rounds any of these figures up is a spoiler bug**,
 however small the rounding.
 
+## Shared notes round the other way
+
+A shared note (`db::shared_notes`) is the thing hidden, not the boundary, so
+its stored place `book_position_bp` rounds **up** and every fallback lands
+later (chapter end, then book end); the reader's side still floors. A note
+whose place can't be worked out yet stays unplaced and locked, never parked at
+a guess. `shared_notes::gating` is the only read of other readers' notes;
+a new surface calls it rather than filtering on its own.
+
 ## The boundary is cheap on purpose
 
 `content_fts::reader_position_percent` reads the stored `progress_percent` and
