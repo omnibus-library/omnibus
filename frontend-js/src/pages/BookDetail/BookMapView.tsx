@@ -4,7 +4,7 @@ import { classes } from "../../classes";
 import { ChevronDownGlyph } from "../../components/Glyphs/Glyphs";
 import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
 import { plural } from "../../format";
-import type { BookMap as BookMapData, ReaderMark } from "./bookMap";
+import type { BookMap, ReaderMark } from "./bookMap";
 import { colorMix } from "./bookMap";
 
 /** Up to this many columns every one is numbered; past it only the first and last are. */
@@ -14,13 +14,13 @@ const NUMBER_EVERY_COLUMN_UP_TO = 12;
  * The whole book as columns, each as wide as its share, marked with its highlights and the reader's place.
  * A column with highlights is a button that jumps to its chapter; on a phone they are decoration, and `JumpToChapter` jumps.
  */
-export function BookMap({
+export function BookMapView({
   map,
   mark,
   phone,
   onJump,
 }: {
-  map: BookMapData;
+  map: BookMap;
   mark: ReaderMark | null;
   phone: boolean;
   onJump: (column: number) => void;
@@ -77,8 +77,8 @@ function Plate({
   busiest,
   onJump,
 }: {
-  column: BookMapData["columns"][number];
-  marks: BookMapData["marks"];
+  column: BookMap["columns"][number];
+  marks: BookMap["marks"];
   busiest: number;
   onJump: (() => void) | undefined;
 }) {
@@ -156,7 +156,7 @@ export function JumpToChapter({
   map,
   onJump,
 }: {
-  map: BookMapData;
+  map: BookMap;
   onJump: (column: number) => void;
 }) {
   const [open, setOpen] = useState(false);

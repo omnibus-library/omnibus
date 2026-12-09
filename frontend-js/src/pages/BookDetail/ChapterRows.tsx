@@ -2,7 +2,7 @@ import { type ReactNode, useId } from "react";
 import type { Highlight } from "../../api";
 import { ChevronRightGlyph } from "../../components/Glyphs/Glyphs";
 import { plural } from "../../format";
-import { ColorSegments } from "./BookMap";
+import { ColorSegments } from "./BookMapView";
 import type { BookMap, MapColumn } from "./bookMap";
 
 /** What a row opens by: a chapter's 0-based column, or one of the groups after the chapters. */

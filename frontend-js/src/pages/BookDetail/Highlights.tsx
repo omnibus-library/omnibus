@@ -24,7 +24,7 @@ import { QuoteCard } from "../../components/QuoteCard/QuoteCard";
 import { formatLongDate } from "../../format";
 import { prefersReducedMotion } from "../../motion";
 import { PHONE_QUERY, useMediaQuery } from "../../useMediaQuery";
-import { BookMap, JumpToChapter } from "./BookMap";
+import { BookMapView, JumpToChapter } from "./BookMapView";
 import {
   type BookStructure,
   bookStructure,
@@ -624,7 +624,7 @@ function Browse({
           {phone && <JumpToChapter map={map} onJump={jump} />}
         </div>
       </Head>
-      <BookMap map={map} mark={mark} phone={phone} onJump={jump} />
+      <BookMapView map={map} mark={mark} phone={phone} onJump={jump} />
       <div ref={body} className="hl-body">
         {view === "all" ? (
           <ul
