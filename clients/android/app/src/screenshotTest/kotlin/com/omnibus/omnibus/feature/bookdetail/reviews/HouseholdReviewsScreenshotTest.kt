@@ -73,15 +73,15 @@ fun HouseholdReviewsVeiled() {
 @Preview(name = "Dark", widthDp = 980, heightDp = 300, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HouseholdReviewsRow() {
-    HouseholdReviewsShot(
-        listed(
-            entry(3, "Maren", date = JUN_14_2025, rating = 4.5f, markdown = LongReview, body = ReviewBody.Text),
-            entry(5, "Jonas", rating = 3.5f, body = ReviewBody.RatedOnly),
-            entry(7, "Priya", rating = 4f, markdown = "The butler did it.", body = ReviewBody.Text, veiled = true),
-            average = 4.0f,
-        ),
-        onSeeAll = {},
-    )
+    HouseholdReviewsShot(threeCards(), onSeeAll = {})
+}
+
+/** The same row on a phone: the second card is cut by the edge and See all is off screen, so the row can be scrolled. */
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun HouseholdReviewsRowOnAPhone() {
+    HouseholdReviewsShot(threeCards(), onSeeAll = {})
 }
 
 /** With no average the row's heading shows only the count. */
@@ -126,6 +126,13 @@ private fun entry(
     markdown = markdown,
     body = body,
     veiled = veiled,
+)
+
+private fun threeCards() = listed(
+    entry(3, "Maren", date = JUN_14_2025, rating = 4.5f, markdown = LongReview, body = ReviewBody.Text),
+    entry(5, "Jonas", rating = 3.5f, body = ReviewBody.RatedOnly),
+    entry(7, "Priya", rating = 4f, markdown = "The butler did it.", body = ReviewBody.Text, veiled = true),
+    average = 4.0f,
 )
 
 private fun listed(vararg entries: ReviewEntry, average: Float? = null) =

@@ -263,7 +263,7 @@ private fun SeeAllButton(onClick: () -> Unit) {
     ) {
         Text(
             text = stringResource(R.string.book_detail_reviews_see_all),
-            style = uiTextStyle(15.sp, FontWeight.SemiBold, OmnibusTheme.palette.ink0),
+            style = uiTextStyle(15.sp, FontWeight.SemiBold, OmnibusTheme.palette.accentText),
         )
     }
 }
@@ -374,11 +374,11 @@ private fun ReviewBodyText(entry: ReviewEntry, finished: Boolean, inRow: Boolean
         }
         ReviewBody.ImageOnly -> Text(
             text = stringResource(R.string.book_detail_reviews_image_only),
-            style = uiTextStyle(15.sp, FontWeight.Normal, palette.ink3),
+            style = uiTextStyle(15.sp, FontWeight.Normal, palette.ink2),
         )
         ReviewBody.RatedOnly -> Text(
             text = stringResource(R.string.book_detail_reviews_rated_only),
-            style = uiTextStyle(15.sp, FontWeight.Normal, palette.ink3),
+            style = uiTextStyle(15.sp, FontWeight.Normal, palette.ink2),
         )
         ReviewBody.None -> Unit
     }
