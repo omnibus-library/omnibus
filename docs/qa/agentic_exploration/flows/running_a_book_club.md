@@ -1,0 +1,102 @@
+# Running a book club
+
+| | |
+|---|---|
+| **Runs** | on its own |
+| **Owner-only** | no; a club is yours once you create it |
+| **Surfaces** | web (create, invite, pick a book, share a note, change who sees it) |
+| **Actions** | `club.create`, `club.invite`, `club.start`, `highlight.share`, `highlight.audience`, `nav.club` |
+
+Start a club, invite another reader, give it a book, then share a passage of
+that book with the club from the reader and find it on the club's Notes tab.
+You are the only one acting: whoever you invite does not answer during your
+run, so you see the club as its only member.
+
+## ⚠️ Read this before you start
+
+**Clubs can be turned off.** If the top bar has no **Clubs** link, an admin
+has switched them off. That is not a defect; journal `nav.club` with
+`clubs off` and stop the flow.
+
+**Other readers' notes are hidden until you've read past them.** On a club's
+Notes tab, a note another member shared shows only as "N notes ahead of you"
+until your own furthest place in the book reaches it. Never report that count
+as a missing note. Your own notes always show.
+
+**Only EPUB passages can be shared.** The **Who can see it** choice appears in
+the EPUB reader's selection menu and nowhere in the PDF or comic readers.
+Pick a book with an EPUB file.
+
+**Sharing from the book page is not built yet.** The club's **Share
+highlights** link opens the book's page on its **Highlights & Journal** tab,
+which has no way to share there yet. Do not report that as a broken link.
+
+## Steps
+
+1. Open **Clubs** in the top bar. Journal what the page lists: invitations,
+   your clubs, open clubs.
+2. Click **New club**. Name it the way a reader would, *Sunday Readers* or
+   *The Long Books*, never your actor id or `test`, and do not reuse a name.
+   Leave it **Private**. Click **Create club**; its page opens. Journal
+   `club.create` with the name.
+3. On **Overview**, click **Invite a reader**, search for one other reader by
+   name, and click **Invite** beside them. The row says **Invited**, and
+   after you close the dialog they are listed under **Invited** below the
+   members. Journal `club.invite` with their name.
+4. Click **Pick a book** on the stage, search the library for an EPUB, and
+   click **Start** beside it. The stage now reads **Reading** and the book's
+   title. Journal `club.start` with the book's uuid.
+5. Open the book in the reader from its page. Select a sentence. Under the
+   colours, **Who can see it** lists **Only me**, your club and **Everyone**,
+   with your club chosen and "Shown once they've read this far." under it.
+   Pick a colour. Journal `highlight.share` with the passage and the club.
+6. Open the reader's highlights list. Each row names who sees it; the one you
+   just made names your club. Click **Select**, tick one other highlight if you
+   have one, pick your club under **Share with**, and click **Share**. Journal
+   `highlight.share` for each.
+7. Go back to the club's page and open **Notes**. Your passage is there under
+   its chapter, marked **You**, with the colour you chose on its stripe.
+8. On your note, open **⋯**, then **Who can see it**, and choose **Only me**.
+   The note leaves the club's Notes tab. Journal `highlight.audience` with the
+   passage, `club` before and `private` after.
+9. Reload the club's page and confirm steps 3, 4 and 8 held.
+
+## Journal
+
+`club.create` with the name. `club.invite` with the reader's name.
+`club.start` with the book uuid. `highlight.share` with the passage and the
+audience. `highlight.audience` with the passage, before and after.
+`nav.club` for each look at a club's page.
+
+## Pass
+
+- The club exists under the name you chose, with you as **Owner**.
+- The invited reader is listed under **Invited**.
+- The stage reads **Reading** and the book you started.
+- The reader's selection menu offers your club and chooses it by default
+  while it is the only club of yours reading the book.
+- A highlight made for the club shows on the club's Notes tab as yours, and
+  leaves it once you choose **Only me**.
+- Each row in the reader's highlights list names who sees it, and Share
+  changes every ticked row and no other.
+
+## Fail
+
+- A note from another reader shows its passage before you have read that far.
+  High severity: it is a spoiler.
+- **Who can see it** appears in the PDF reader.
+- The selection menu defaults to **Only me** while exactly one of your clubs
+  is reading the book, or to a club while none is.
+- A shared highlight shows on the Notes tab of a club it was not shared with.
+- Share changes a highlight you did not tick.
+- The club, the invitation or the book is gone after a reload.
+
+## Sharp edges
+
+- **Notes from other readers are never drawn in the reader.** Only your own
+  highlights are painted on the page, whoever else shared notes on the book.
+- **A reader whose place isn't tracked sees no notes.** The stage says "Your
+  place isn't tracked" and Notes says shared notes stay closed. Correct: the
+  server can't tell how far they've read.
+- **Notes have no replies.** There is no way to answer a note; do not hunt
+  for one.
