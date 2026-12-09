@@ -325,14 +325,14 @@ export const ALongReviewOpensClippedBehindReadMore: Story = {
     // Rated nothing, so the byline carries no stars.
     await expect(within(card).queryByRole("img")).not.toBeInTheDocument();
 
-    await userEvent.click(within(card).getByTestId("review-read-more"));
+    await userEvent.click(await within(card).findByTestId("review-read-more"));
 
     await expect(within(card).getByTestId("review-text")).not.toHaveClass(
       "is-clamped",
     );
     await expect(
-      within(card).queryByTestId("review-read-more"),
-    ).not.toBeInTheDocument();
+      within(card).getByTestId("review-read-more"),
+    ).toHaveTextContent("Show less");
   },
 };
 
@@ -340,9 +340,7 @@ export const AShortReviewHasNoReadMore: Story = {
   beforeEach: withReviews(null, [GRACE]),
   play: async ({ canvas }) => {
     const card = await canvas.findByTestId("review-card");
-    await expect(within(card).getByTestId("review-text")).not.toHaveClass(
-      "is-clamped",
-    );
+    await expect(within(card).getByTestId("review-text")).toBeVisible();
     await expect(
       within(card).queryByTestId("review-read-more"),
     ).not.toBeInTheDocument();

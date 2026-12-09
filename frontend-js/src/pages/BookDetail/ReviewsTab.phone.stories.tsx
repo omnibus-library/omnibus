@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 import { type BookDetail, toBookDetail } from "../../api";
-import type { Review, ReviewPatch } from "../../api/generated/schemas";
+import type {
+  AttributedReview,
+  Review,
+  ReviewPatch,
+} from "../../api/generated/schemas";
 import {
   bookDetailHandlers,
   journalHandlers,
@@ -9,10 +13,12 @@ import {
   reviewHandlers,
   reviewShareHandlers,
 } from "../../testing/handlers";
+import { realPointer } from "../../testing/pointer";
 import { atWidth } from "../../testing/viewport";
 import {
   aWireBook,
   aWireFile,
+  aWireOtherReview,
   aWireReadStatus,
   aWireReview,
   WIRE_ADA,
@@ -30,6 +36,38 @@ const PARAGRAPHS = Array.from(
 );
 const LONG_MD = PARAGRAPHS.join("\n\n");
 const LONG_HTML = PARAGRAPHS.map((p) => `<p>${p}</p>`).join("");
+
+const SPOILER_HTML =
+  '<p>The captain <span class="spoiler" role="button" tabindex="0" aria-expanded="false" aria-label="Reveal spoiler"><span class="spoiler-text" aria-hidden="true">was the signal</span></span> all along.</p>';
+
+const GRACE = aWireOtherReview({
+  user_id: 7,
+  username: "grace",
+  stars: 4.5,
+  body_md: "Quietly devastating. The last chapter earns every page before it.",
+  body_html:
+    "<p>Quietly devastating. The last chapter earns every page before it.</p>",
+});
+const LINUS = aWireOtherReview({
+  user_id: 8,
+  username: "linus",
+  stars: 3.5,
+  body_md: "The captain ||was the signal|| all along.",
+  body_html: SPOILER_HTML,
+  spoiler: true,
+});
+const TOVE = aWireOtherReview({
+  user_id: 9,
+  username: "tove",
+  stars: null,
+  body_md: LONG_MD,
+  body_html: LONG_HTML,
+});
+const HOUSEHOLD = [GRACE, LINUS, TOVE];
+
+// Well under 420 characters, so only a measured clamp can offer Read more.
+const WRAPS_PAST_THREE_LINES =
+  "The station hums, the crew argues, and the answer from the dark keeps arriving a little earlier each night. Quietly devastating, and the last chapter earns every page before it. I read it twice.";
 
 const NOTES = {
   notes_md: "Lend to Sam once he finishes the first one.",
@@ -80,9 +118,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const withMine = (mine: Review): Story["beforeEach"] =>
+const withReviews = (
+  mine: Review | null,
+  others: AttributedReview[] = [],
+): Story["beforeEach"] =>
   function use({ msw }) {
-    msw.use(...reviewHandlers({ mine }, writes));
+    msw.use(...reviewHandlers({ mine, others }, writes));
   };
 
 /** The width each of your five stars is filled to, as drawn. */
@@ -131,7 +172,7 @@ export const AFourthStarTapSavesWithoutOpeningTheComposer: Story = {
 };
 
 export const RatedWithNothingWrittenOffersWriteAReview: Story = {
-  beforeEach: withMine(aWireReview({ stars: 3 })),
+  beforeEach: withReviews(aWireReview({ stars: 3 })),
   play: async ({ canvas }) => {
     const mine = await canvas.findByTestId("my-review");
     await expect(fills(mine)).toEqual(["100%", "100%", "100%", "0%", "0%"]);
@@ -145,7 +186,7 @@ export const RatedWithNothingWrittenOffersWriteAReview: Story = {
 };
 
 export const AWrittenReviewPreviewsFiveLinesAndReadYourReviewOpensIt: Story = {
-  beforeEach: withMine(WRITTEN),
+  beforeEach: withReviews(WRITTEN),
   play: async ({ canvas, userEvent }) => {
     const text = await canvas.findByTestId("my-review-text");
     const notes = canvas.getByTestId("my-review-notes");
@@ -171,7 +212,7 @@ export const AWrittenReviewPreviewsFiveLinesAndReadYourReviewOpensIt: Story = {
 };
 
 export const PrivateNotesAloneSayOnlyNotesUntilOpened: Story = {
-  beforeEach: withMine(aWireReview({ stars: 4, ...NOTES })),
+  beforeEach: withReviews(aWireReview({ stars: 4, ...NOTES })),
   play: async ({ canvas, userEvent }) => {
     const notes = await canvas.findByTestId("my-review-notes");
     await expect(canvas.getByText("Only private notes so far")).toBeVisible();
@@ -189,7 +230,7 @@ export const PrivateNotesAloneSayOnlyNotesUntilOpened: Story = {
 };
 
 export const AShortReviewWithoutNotesOffersNoReadYourReview: Story = {
-  beforeEach: withMine(
+  beforeEach: withReviews(
     aWireReview({
       stars: 4,
       body_md: "Better on the second read.",
@@ -206,7 +247,7 @@ export const AShortReviewWithoutNotesOffersNoReadYourReview: Story = {
 
 export const AtDesktopTheWholeReviewShowsWithNoReadYourReview: Story = {
   ...atWidth(1440),
-  beforeEach: withMine(WRITTEN),
+  beforeEach: withReviews(WRITTEN),
   play: async ({ canvas }) => {
     const text = await canvas.findByTestId("my-review-text");
     await expect(canvas.getByTestId("my-review-notes")).toBeVisible();
@@ -230,5 +271,99 @@ export const AtDesktopAnUnwrittenCardStillOffersWriteAReview: Story = {
     await expect(within(mine).getByTestId("review-write")).toHaveAccessibleName(
       "Write review",
     );
+  },
+};
+
+export const HouseholdReviewsSitInOneSidewaysRowAboveTheJournal: Story = {
+  beforeEach: withReviews(aWireReview(), HOUSEHOLD),
+  play: async ({ canvas }) => {
+    const row = await canvas.findByTestId("other-reviews");
+    await expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+    const heights = within(row)
+      .getAllByTestId("review-card")
+      .map((card) => card.getBoundingClientRect().height);
+    await expect(
+      Math.max(...heights) - Math.min(...heights),
+    ).toBeLessThanOrEqual(1);
+    await expect(
+      canvas.getByTestId("journal-section").getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(row.getBoundingClientRect().bottom);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+      window.innerWidth,
+    );
+    await expect(canvas.getByTestId("household-meta")).toHaveTextContent(
+      "★ 4 · 3 reviews",
+    );
+  },
+};
+
+export const AShortReviewThatWrapsPastThreeLinesOffersReadMore: Story = {
+  beforeEach: withReviews(null, [
+    aWireOtherReview({
+      stars: 4,
+      body_md: WRAPS_PAST_THREE_LINES,
+      body_html: `<p>${WRAPS_PAST_THREE_LINES}</p>`,
+    }),
+  ]),
+  play: async ({ canvas, userEvent }) => {
+    const card = await canvas.findByTestId("review-card");
+    const text = within(card).getByTestId("review-text");
+    await expect(text.scrollHeight).toBeGreaterThan(text.clientHeight);
+
+    const more = await within(card).findByRole("button", { name: "Read more" });
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(more);
+
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+    await expect(more).toHaveTextContent("Show less");
+    await expect(text.scrollHeight).toBeLessThanOrEqual(text.clientHeight + 1);
+  },
+};
+
+export const ARowOfRatedOnlyCardsTakesFocus: Story = {
+  beforeEach: withReviews(null, [
+    aWireOtherReview({ user_id: 10, username: "margaret", stars: 5 }),
+    aWireOtherReview({ user_id: 11, username: "alan", stars: 2.5 }),
+    aWireOtherReview({ user_id: 12, username: "ruth", stars: 4 }),
+  ]),
+  play: async ({ canvas }) => {
+    const row = await canvas.findByRole("list", { name: "Household reviews" });
+    await expect(row).toHaveAttribute("tabindex", "0");
+    await expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+
+    row.focus();
+    await (await realPointer()).keyboard("{ArrowRight}");
+
+    await expect(row).toHaveFocus();
+    await waitFor(() => expect(row.scrollLeft).toBeGreaterThan(0));
+  },
+};
+
+export const ASpoilerCardStaysVeiledInTheRow: Story = {
+  beforeEach: withReviews(aWireReview(), HOUSEHOLD),
+  play: async ({ canvas, userEvent }) => {
+    const card = await canvas.findByRole("article", { name: "linus's review" });
+    await expect(within(card).getByTestId("review-spoiler-veil")).toBeVisible();
+    await expect(
+      within(card).queryByTestId("review-text"),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(within(card).getByTestId("review-spoiler-reveal"));
+
+    await expect(within(card).getByTestId("review-text")).toHaveTextContent(
+      "all along",
+    );
+  },
+};
+
+export const AtDesktopTheHouseholdStacks: Story = {
+  ...atWidth(1440),
+  beforeEach: withReviews(aWireReview(), HOUSEHOLD),
+  play: async ({ canvas }) => {
+    const row = await canvas.findByTestId("other-reviews");
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+    const heading = canvas.getByRole("heading", { name: "Household 3" });
+    await expect(within(heading).getByText("3")).toBeVisible();
+    await expect(canvas.getByTestId("household-meta")).not.toBeVisible();
   },
 };

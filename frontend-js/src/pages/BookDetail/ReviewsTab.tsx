@@ -2,12 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { BookDetail } from "../../api";
 import { Loading, Stale } from "../../components/Loading/Loading";
+import { fmtStars } from "../../components/StarRating/stars";
+import { plural } from "../../format";
 import { EmptyNote } from "./EmptyNote";
 import { Journal } from "./Journal";
 import { NewJournalEntryModal } from "./JournalComposer";
 import { OtherReviews } from "./OtherReviews";
 import { readStatusQuery, reviewsQuery } from "./queries";
 import { ReviewCard } from "./ReviewCard";
+import { householdAverage } from "./reviews";
 import type { MyRating } from "./useMyRating";
 import "./ReviewsTab.css";
 
@@ -59,7 +62,9 @@ function Reviews({ book, rating }: { book: BookDetail; rating: MyRating }) {
       />
     );
   }
-  const nobody = data.others.length === 0;
+  const count = data.others.length;
+  const average = householdAverage(data.others);
+  const nobody = count === 0;
   return (
     <div className="bp-reviews" data-testid="reviews-section">
       <ReviewCard
@@ -76,12 +81,17 @@ function Reviews({ book, rating }: { book: BookDetail; rating: MyRating }) {
         <section aria-labelledby="bp-household-reviews-title">
           <div className="bp-section-head">
             <h2 id="bp-household-reviews-title">
-              Household <span className="bp-count">{data.others.length}</span>
+              Household{" "}
+              <span className="bp-count bp-household-count">{count}</span>
             </h2>
+            <p className="bp-household-meta" data-testid="household-meta">
+              {average !== null && <>★ {fmtStars(average)} · </>}
+              {count} review{plural(count)}
+            </p>
           </div>
           {/* A write's follow-up read moves the others, so they dim while it runs. */}
           <Stale stale={reviews.isFetching}>
-            <OtherReviews others={data.others} finished={finished} />
+            <OtherReviews others={data.others} finished={finished} row />
           </Stale>
         </section>
       )}

@@ -848,12 +848,6 @@ button.spoiler.revealed {
 .bd-review-composer .bd-journal-editor {
   min-height: 96px;
 }
-.bd-review-text.is-clamped {
-  max-height: 9.6em;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent);
-  mask-image: linear-gradient(180deg, #000 55%, transparent);
-}
 
 .me-textarea {
   width: 100%;
