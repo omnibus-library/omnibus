@@ -690,6 +690,7 @@ button.bm-plate:focus-visible {
   }
   .hl-toolbar .au-sort-btn,
   .hl-colours .rd-chip {
+    min-width: 44px;
     min-height: 44px;
   }
   .hl-colours,
