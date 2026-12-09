@@ -2,82 +2,22 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { delay, HttpResponse, http } from "msw";
 import { Route, Routes } from "react-router";
 import { expect, waitFor, within } from "storybook/test";
-import {
-  anOwnNote,
-  aSharedNote,
-  CLUB_BOOKS,
-  day,
-  PEOPLE,
-} from "../../testing/clubHandlers";
+import { anOwnNote, CLUB_BOOKS, PEOPLE } from "../../testing/clubHandlers";
 import { failing } from "../../testing/handlers";
 import type { Club } from "./Club";
 import { Club as ClubPage } from "./Club";
 import { NO_NOTES, NOT_TRACKED } from "./ClubNotes";
 import { clubMeta, opened, story, writes } from "./clubStoryMeta";
+import { authors, openNotes, windowOf, withNotes } from "./notesStoryKit";
 
 const meta = {
   ...clubMeta,
+  ...windowOf(1440),
   title: "Pages/Club/Notes",
 } satisfies Meta<typeof Club>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-type Canvas = ReturnType<typeof within>;
-type User = { click: (e: Element) => Promise<void> };
-
-const { ines, theo } = PEOPLE;
-
-/** Maya's and Ines's notes in Chapter 1, Theo's in Chapter 2, four more ahead. */
-const THREE_NOTES = () => ({
-  notes: [
-    aSharedNote(),
-    aSharedNote({
-      id: 502,
-      author: { user_id: ines, name: "Ines", has_avatar: false },
-      by_assistant: true,
-      color: "blue",
-      text: "Entry for the First Day of the Fifth Month in the Year the Albatross came to the South-Western Halls",
-      note: "He names the years after what happened in them.",
-      note_html: "<p>He names the years after what happened in them.</p>",
-      book_position_bp: 900,
-      created_at: day(11, 15),
-    }),
-    aSharedNote({
-      id: 503,
-      author: { user_id: theo, name: "Theo", has_avatar: false },
-      color: "green",
-      text: "I am the Beloved Child of the House.",
-      note: null,
-      note_html: null,
-      spine_index: 2,
-      chapter_title: "Chapter 2",
-      book_position_bp: 2100,
-      created_at: day(11, 21),
-    }),
-  ],
-  locked: 4,
-});
-
-const withNotes = () => {
-  const [club] = story.world.clubs;
-  if (club) club.notes = THREE_NOTES();
-};
-
-async function openNotes(canvas: Canvas, userEvent: User) {
-  await opened(canvas);
-  await userEvent.click(canvas.getByRole("tab", { name: "Notes" }));
-  return within(await canvas.findByRole("tabpanel", { name: "Notes" }));
-}
-
-/** Each note card's author line, in the order shown. */
-const authors = (panel: Canvas) =>
-  panel
-    .getAllByTestId("club-note")
-    .map(
-      (card: HTMLElement) =>
-        card.querySelector(".club-note-author")?.textContent,
-    );
 
 export const NotesSitUnderTheirChapterInBookOrder: Story = {
   beforeEach: withNotes,
@@ -122,7 +62,7 @@ export const SearchNarrowsTheNotes: Story = {
   play: async ({ canvas, userEvent }) => {
     const panel = await openNotes(canvas, userEvent);
     const search = await panel.findByRole("searchbox", {
-      name: "Search notes",
+      name: "Search passages and notes",
     });
     await userEvent.type(search, "albatross");
     await expect(authors(panel)).toEqual(["Ines"]);
@@ -156,6 +96,10 @@ export const YourOwnNoteCanChangeWhoSeesIt: Story = {
     await waitFor(() =>
       expect(authors(panel)).toEqual(["Maya", "Ines", "Theo", "You"]),
     );
+    // Open in book is there at rest; the rest is in the ⋯ menu.
+    await expect(
+      panel.getByRole("link", { name: "Open in book" }),
+    ).toBeVisible();
     await userEvent.click(
       panel.getByRole("button", { name: "More for your note" }),
     );
@@ -163,8 +107,8 @@ export const YourOwnNoteCanChangeWhoSeesIt: Story = {
       canvas.getByRole("menu", { name: "More for your note" }),
     );
     await expect(
-      actions.getByRole("menuitem", { name: "Open in book" }),
-    ).toBeEnabled();
+      actions.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Recolour", "Who can see it", "Delete"]);
     await userEvent.click(
       actions.getByRole("menuitem", { name: "Who can see it" }),
     );
@@ -198,10 +142,7 @@ export const OpenInBookGoesToThePassage: Story = {
   play: async ({ canvas, userEvent }) => {
     const panel = await openNotes(canvas, userEvent);
     await userEvent.click(
-      await panel.findByRole("button", { name: "More for your note" }),
-    );
-    await userEvent.click(
-      canvas.getByRole("menuitem", { name: "Open in book" }),
+      await panel.findByRole("link", { name: "Open in book" }),
     );
     await expect(await canvas.findByText("The reader")).toBeVisible();
   },
@@ -219,7 +160,7 @@ export const NoNotesYet: Story = {
     await expect(await panel.findByText(NO_NOTES)).toBeVisible();
     await expect(panel.queryByTestId("club-notes-ahead")).toBeNull();
     await expect(
-      panel.queryByRole("searchbox", { name: "Search notes" }),
+      panel.queryByRole("searchbox", { name: "Search passages and notes" }),
     ).toBeNull();
     // Share highlights opens the book page, which shows its Highlights tab.
     await expect(

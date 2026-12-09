@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ClubPerson, Highlight, UserId } from "../../api";
+import { bookStructure } from "../../components/BookMap/bookMap";
 import type { Chapter } from "../BookDetail/readout";
 import {
   authorsOf,
   type ClubNote,
-  chapterOf,
-  inBookOrder,
   latestNote,
-  matchesNote,
-  noteParts,
   ownClubNotes,
   placeLabel,
 } from "./notesView";
@@ -79,61 +76,25 @@ describe("ownClubNotes", () => {
   });
 });
 
-describe("inBookOrder", () => {
-  it("orders by spine document, then place, then age, with unplaced notes last", () => {
-    const ordered = inBookOrder([
-      note({ id: 1, spineIndex: null }),
-      note({ id: 2, spineIndex: 6, positionBp: 3200 }),
-      note({ id: 3, spineIndex: 2, positionBp: 900 }),
-      note({ id: 4, spineIndex: 2, positionBp: 400 }),
-      note({ id: 5, spineIndex: 2, positionBp: null, createdAt: 1 }),
-    ]);
-    expect(ordered.map((n) => n.id)).toEqual([4, 3, 5, 2, 1]);
-  });
-});
+describe("placeLabel", () => {
+  const book = bookStructure(CHAPTERS, null);
 
-describe("chapterOf and placeLabel", () => {
-  it("names the chapter whose spine document the note sits at or after", () => {
-    expect(chapterOf(note({ spineIndex: 7 }), CHAPTERS)).toEqual({
-      key: "ch-1",
-      ordinal: 2,
-      title: "The Other",
-    });
-    expect(placeLabel(note({ spineIndex: 2 }), CHAPTERS)).toBe("Ch. 1");
+  it("names a clubmate's note by the map column its document and title land in", () => {
+    expect(placeLabel(note({ spineIndex: 7 }), book)).toBe("Ch. 2");
+    expect(placeLabel(note({ spineIndex: 2 }), book)).toBe("Ch. 1");
+  });
+
+  it("names your own note by its CFI", () => {
+    expect(
+      placeLabel(note({ anchor: "epubcfi(/6/14!/4/2,/1:0,/1:9)" }), book),
+    ).toBe("Ch. 2");
   });
 
   it("falls back to the note's own chapter title without a table", () => {
-    expect(placeLabel(note({ spineIndex: 2 }), null)).toBe("Piranesi");
-    expect(chapterOf(note({ spineIndex: null }), CHAPTERS).ordinal).toBeNull();
-  });
-});
-
-describe("noteParts", () => {
-  it("groups notes in book order under their chapter", () => {
-    const parts = noteParts(
-      [
-        note({ id: 1, spineIndex: 6, positionBp: 3100 }),
-        note({ id: 2, spineIndex: 2, positionBp: 100 }),
-        note({ id: 3, spineIndex: 3, positionBp: 1200 }),
-      ],
-      CHAPTERS,
+    expect(placeLabel(note({ spineIndex: 2 }), { kind: "single" })).toBe(
+      "Piranesi",
     );
-    expect(
-      parts.map((p) => [p.ordinal, p.title, p.notes.map((n) => n.id)]),
-    ).toEqual([
-      [1, "Piranesi", [2, 3]],
-      [2, "The Other", [1]],
-    ]);
-  });
-});
-
-describe("matchesNote", () => {
-  it("finds a query in the passage, the note or the author, ignoring case", () => {
-    expect(matchesNote(note({}), "beauty")).toBe(true);
-    expect(matchesNote(note({ note: "Page five." }), "FIVE")).toBe(true);
-    expect(matchesNote(note({}), "maya")).toBe(true);
-    expect(matchesNote(note({}), "albatross")).toBe(false);
-    expect(matchesNote(note({}), "  ")).toBe(true);
+    expect(placeLabel(note({ spineIndex: null }), book)).toBe("Piranesi");
   });
 });
 

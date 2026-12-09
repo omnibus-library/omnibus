@@ -61,6 +61,10 @@ export type ClubWorld = {
   offline: boolean;
   /** Your own highlights, as `GET /api/highlights/book/{uuid}` lists them. */
   highlights: Highlight[];
+  /** Every book's table of contents as `[title, percent, spine index]`; empty for an EPUB without one. */
+  chapters: [string, number, number][];
+  /** How many spine documents every book has, for an EPUB without a table of contents. */
+  spineCount: number;
 };
 
 export type ClubWrite = { method: string; path: string; body?: unknown };
@@ -213,6 +217,13 @@ export function clubWorld(overrides: Partial<ClubWorld> = {}): ClubWorld {
     disabled: false,
     offline: false,
     highlights: [],
+    // Five chapters, opening at 0, 15, 40, 70 and 85 percent.
+    chapters: [0, 15, 40, 70, 85].map((percent, i) => [
+      `Chapter ${i + 1}`,
+      percent,
+      i * 2,
+    ]),
+    spineCount: 10,
     ...overrides,
   };
 }
@@ -626,20 +637,46 @@ export function clubHandlers(world: ClubWorld, writes: ClubWrite[] = []) {
         { headers: { "X-Total-Count": String(books.length) } },
       );
     }),
-    // Five chapters, opening at 0, 15, 40, 70 and 85 percent of every book.
     http.get("/api/books/:uuid/alignment", () =>
       HttpResponse.json({
         audio_files: [],
         ebook: {
           total_chars: 1000,
-          chapters: [0, 15, 40, 70, 85].map((percent, i) => ({
-            title: `Chapter ${i + 1}`,
+          chapters: world.chapters.map(([title, percent, spine_index]) => ({
+            title,
             percent,
-            spine_index: i * 2,
+            spine_index,
           })),
         },
       }),
     ),
+    http.get("/api/ebooks/:uuid/chapters", ({ params }) =>
+      HttpResponse.json({
+        book_uuid: String(params.uuid),
+        has_text: true,
+        spine_count: world.spineCount,
+        chapters: [],
+      }),
+    ),
+    http.patch("/api/highlights/:id/color", async ({ params, request }) => {
+      const body = (await request.json()) as { color: Highlight["color"] };
+      writes.push({
+        method: "PATCH",
+        path: `/api/highlights/${params.id}/color`,
+        body,
+      });
+      world.highlights = world.highlights.map((h) =>
+        h.id === Number(params.id) ? { ...h, color: body.color } : h,
+      );
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.delete("/api/highlights/:id", ({ params }) => {
+      writes.push({ method: "DELETE", path: `/api/highlights/${params.id}` });
+      world.highlights = world.highlights.filter(
+        (h) => h.id !== Number(params.id),
+      );
+      return new HttpResponse(null, { status: 204 });
+    }),
   ];
 }
 

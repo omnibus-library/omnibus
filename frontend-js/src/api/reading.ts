@@ -8,6 +8,7 @@ import {
   getCrossFormatResume,
   getDeleteBookmarkUrl,
   getDeleteHighlightUrl,
+  getEbookChapters,
   getGetBookInsightsUrl,
   getGetProgressUrl,
   getGetReadStatusUrl,
@@ -186,6 +187,12 @@ export type Alignment = ReturnType<typeof toAlignment>;
 /** How the ebook and audiobook line up: chapters, audio files, link and both positions. */
 export async function fetchAlignment(uuid: BookUuid): Promise<Alignment> {
   return toAlignment(ok(await getAlignment(encodeURIComponent(uuid))));
+}
+
+/** How many spine documents the book's text has, from `GET /api/ebooks/{uuid}/chapters`; 0 for a book with no text. */
+export async function fetchSpineCount(uuid: BookUuid): Promise<number> {
+  const wire = ok(await getEbookChapters(encodeURIComponent(uuid)));
+  return wire.has_text ? wire.spine_count : 0;
 }
 
 export type ReadStatusValue = ReadState;

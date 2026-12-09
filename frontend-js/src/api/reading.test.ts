@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "../testing/handlers";
 import { aWirePosition } from "../testing/wire";
 import type { BookUuid } from "./core";
-import { saveReadingPosition } from "./reading";
+import { fetchSpineCount, saveReadingPosition } from "./reading";
 
 const A = "book-a" as BookUuid;
 const B = "book-b" as BookUuid;
@@ -62,5 +62,29 @@ describe("saveReadingPosition", () => {
       await expect(next).resolves.toBeUndefined();
       expect(processed).toEqual([99, 20]);
     });
+  });
+});
+
+describe("fetchSpineCount", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const answer = (body: object) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ book_uuid: "a", chapters: [], ...body }),
+      ),
+    );
+
+  it("reads an EPUB without a table of contents as its spine documents", async () => {
+    answer({ has_text: true, spine_count: 12 });
+    await expect(fetchSpineCount(A)).resolves.toBe(12);
+  });
+
+  it("reads a book with no text as none", async () => {
+    answer({ has_text: false, spine_count: 0 });
+    await expect(fetchSpineCount(A)).resolves.toBe(0);
   });
 });

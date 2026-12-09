@@ -148,9 +148,11 @@ a failed connection shows the offline state, since clubs are never cached. A clu
 (`/clubs/:id`) reuses the book page's stage and tabs (`PageTabs` in `BookTabs.tsx`), tinted
 by the current book's accent: Overview (About, Up next, members as lanes cut by the book's
 chapters, pending invitations with Cancel, Invite a reader, and the latest note), Notes (the
-club's notes on its book by chapter in book order, other members' once you've read past them
-and your own with Open in book and Who can see it, the count still ahead, Share highlights to
-the book page's Highlights tab) and Books (up next, which the owner orders by drag or the arrow keys,
+club's notes on its book laid out like the Book Map from `components/BookMap/`: a map of the
+book with "You · N%" and clubmates' avatars, chapter rows that open by the Book Map's rule, an
+All view with five sorts, colour filters and search with matches marked; other members' notes
+once you've read past them, your own with Open in book, Recolour, Delete and Who can see it,
+the count still ahead, Share highlights to the book page's Highlights tab) and Books (up next, which the owner orders by drag or the arrow keys,
 and past books by year with All). The ⋯ menu holds the owner's powers (Finish, Edit, Hand
 over, Delete) or a member's Leave; an invitee or a passer-by at an open club sees a preview
 with Accept and Decline or Join. The stories run against the stateful fake in
@@ -293,7 +295,7 @@ shell provides it.
   `shelves`, `highlightAnchors`, `journalMarkdown`, `rating`,
   `reviews` (a patch applied to your review and the household's list, what a save sends, the composer's seed, spoiler veiling and the household average) and delete copy, the palette's `selection`, the results page's `results`, Register's
   `refusal`, the library's `filters`, `saveAsShelf`, `libraryView`, `seriesStacks`,
-  `seriesInProgress`, `shelfLens`, the clubs' `clubsView`, `clubView` and `notesView`, the highlight audiences' `audience`, `sorting`, `bulkMetadata` and `inlineEdit`, the editor's `metadata` (form
+  `seriesInProgress`, `shelfLens`, the clubs' `clubsView`, `clubView` and `notesView`, the Book Map's `bookMap` (columns, placement, dots or bars, the open-chapter rule), `highlightList` (colour, search and sorts) and `marks`, the highlight audiences' `audience`, `sorting`, `bulkMetadata` and `inlineEdit`, the editor's `metadata` (form
   schema, the rules a field is refused by and the override diff), `dirty`,
   `editionFields` and `fetch`, the View Transition helper `viewTransition`, `uploads`,
   check-in's `checkInFlow` and `scan`, `findCopy`, the wishlists' `wishlistView` (scope, headings,

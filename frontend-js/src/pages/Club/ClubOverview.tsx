@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { type Club, type ClubMember, hasFile, type UserId } from "../../api";
+import { bookStructure } from "../../components/BookMap/bookMap";
 import { Button } from "../../components/Button/Button";
 import {
   ChevronRightGlyph,
@@ -16,9 +17,10 @@ import { CONSENT } from "../Clubs/Clubs";
 import { openToLabel } from "../Clubs/clubsView";
 import type { ClubDialogKind } from "./ClubDialogs";
 import { useCancelInvitation } from "./ClubDialogs";
-import { NoteCard, useClubNotes } from "./ClubNotes";
+import { NoteCard, useNoteDialogs } from "./ClubNoteCard";
+import { useClubNotes } from "./ClubNotes";
 import { canCancel, dayLabel, type Lane, lanes, monthYear } from "./clubView";
-import { latestNote } from "./notesView";
+import { latestNote, placeLabel } from "./notesView";
 import { useChapters } from "./useChapters";
 
 /** About: the description, then when the club started, how many books it has read and who can find it. */
@@ -104,6 +106,7 @@ function LatestNoteCard({
   const notes = useClubNotes(club, me);
   const book = club.current?.book ?? null;
   const chapters = useChapters(book);
+  const { actions, dialogs } = useNoteDialogs(book);
   const all = notes.status === "success" ? notes.notes : [];
   const latest = latestNote(all);
   if (!book || !latest) return null;
@@ -118,7 +121,13 @@ function LatestNoteCard({
           <ChevronRightGlyph size={14} />
         </button>
       </div>
-      <NoteCard note={latest} chapters={chapters} uuid={book.uuid} />
+      <NoteCard
+        note={latest}
+        book={book}
+        place={placeLabel(latest, bookStructure(chapters, null))}
+        actions={actions}
+      />
+      {dialogs}
     </section>
   );
 }

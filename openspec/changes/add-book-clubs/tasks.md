@@ -65,7 +65,7 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 
 ## 9. Club Notes tab on the Book Map
 
-- [ ] 9.1 Web: build the Book Map's map, chapter rows, open rule, By chapter / All with sorts, colour filters, search with marking, and card actions as shared components outside `pages/BookDetail/`, and lay the club Notes tab out with them, without the audience tag or select mode; verify vitest for the pure modules and Storybook `play` stories at 1440px and 390px
+- [x] 9.1 Web: build the Book Map's map, chapter rows, open rule, By chapter / All with sorts, colour filters, search with marking, and card actions as shared components outside `pages/BookDetail/`, and lay the club Notes tab out with them, without the audience tag or select mode; verify vitest for the pure modules and Storybook `play` stories at 1440px and 390px
 - [ ] 9.2 iOS: lay `ClubNotesTab` out the same way in SwiftUI from the Book Map's phone design (map with "Jump to chapter", search with scope and summary, colour filters, By chapter / All with sorts, chapter rows, card menu), touching nothing under `Features/BookDetail/`; verify unit tests for the pure grouping, filtering and map maths, `just ios-test`, and an `ios-validate` tour
 - [ ] 9.3 Update the club Notes comps in Figma for both platforms, the shared-notes user docs, and the `ios-validate` skill's identifiers; verify `just site-docs-check`
 

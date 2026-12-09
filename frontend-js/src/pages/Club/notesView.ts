@@ -5,7 +5,11 @@ import type {
   HighlightColor,
   SharedNote,
 } from "../../api";
-import { type Chapter, lastIndexWhere } from "../BookDetail/readout";
+import {
+  type BookStructure,
+  columnOf,
+  mapColumns,
+} from "../../components/BookMap/bookMap";
 
 /** A note as the club page shows it: a member's, unlocked for you, or one of your own. */
 export type ClubNote = {
@@ -74,75 +78,14 @@ export const ownClubNotes = (
       audience: h.audience,
     }));
 
-const last = Number.POSITIVE_INFINITY;
-
-/** Book order: by spine document, then place within it, then when made; anything unplaced goes last. */
-export const inBookOrder = (notes: readonly ClubNote[]): ClubNote[] =>
-  [...notes].sort(
-    (a, b) =>
-      (a.spineIndex ?? last) - (b.spineIndex ?? last) ||
-      (a.positionBp ?? last) - (b.positionBp ?? last) ||
-      a.createdAt - b.createdAt ||
-      a.id - b.id,
-  );
-
-/** The chapter a note sits in: its 1-based number and title from the table, else the title the note carries. */
-export function chapterOf(
-  note: Pick<ClubNote, "spineIndex" | "chapterTitle">,
-  chapters: readonly Chapter[] | null,
-): { key: string; ordinal: number | null; title: string | null } {
-  const { spineIndex } = note;
-  if (chapters && spineIndex !== null) {
-    const i = lastIndexWhere(chapters, (c) => c.spineIndex <= spineIndex);
-    const chapter = chapters[i];
-    if (chapter)
-      return { key: `ch-${i}`, ordinal: i + 1, title: chapter.title };
-  }
-  return {
-    key: `t-${note.chapterTitle ?? ""}`,
-    ordinal: null,
-    title: note.chapterTitle,
-  };
-}
-
-/** A note's place, as its card's footer names it: `Ch. 3`, else its chapter's title. */
+/** A note's place, as its card's footer names it: the map column's `Ch. 3`, else the chapter title it carries. */
 export function placeLabel(
-  note: Pick<ClubNote, "spineIndex" | "chapterTitle">,
-  chapters: readonly Chapter[] | null,
+  note: Pick<ClubNote, "anchor" | "spineIndex" | "chapterTitle">,
+  structure: BookStructure,
 ): string | null {
-  const { ordinal, title } = chapterOf(note, chapters);
-  return ordinal !== null ? `Ch. ${ordinal}` : title;
-}
-
-export type NotePart = {
-  key: string;
-  ordinal: number | null;
-  title: string | null;
-  notes: ClubNote[];
-};
-
-/** Notes in book order, under the chapter each sits in. */
-export function noteParts(
-  notes: readonly ClubNote[],
-  chapters: readonly Chapter[] | null,
-): NotePart[] {
-  const parts = new Map<string, NotePart>();
-  for (const note of inBookOrder(notes)) {
-    const { key, ordinal, title } = chapterOf(note, chapters);
-    const part = parts.get(key) ?? { key, ordinal, title, notes: [] };
-    part.notes.push(note);
-    parts.set(key, part);
-  }
-  return [...parts.values()];
-}
-
-/** Whether a note's passage, note, chapter or author holds `query`, ignoring case; a blank query matches all. */
-export function matchesNote(note: ClubNote, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return [note.text, note.note, note.chapterTitle, note.author.name].some(
-    (field) => field?.toLowerCase().includes(q),
-  );
+  const column = columnOf(note, structure);
+  const named = column === null ? undefined : mapColumns(structure)[column];
+  return named?.short ?? note.chapterTitle;
 }
 
 /** The most recently made note, or null with none. */

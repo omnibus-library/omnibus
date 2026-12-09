@@ -1,51 +1,51 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { type ReactNode, useRef, useState } from "react";
 import {
-  type AudienceChoice,
+  type BookDetail,
   type BookUuid,
   type Club,
   clubNotesQuery,
+  type HighlightColor,
   hasFile,
-  sameAudience,
-  setHighlightAudience,
   type UserId,
 } from "../../api";
-import { classes } from "../../classes";
+import type { BookStructure } from "../../components/BookMap/bookMap";
 import {
-  audienceOptions,
-  useBookClubs,
-} from "../../components/Audience/audience";
+  filterNotes,
+  type NoteFilters,
+  type SearchScope,
+  type SortKey,
+  sortNotes,
+} from "../../components/BookMap/highlightList";
+import {
+  ColourFilter,
+  type MapView,
+  ScopeSwitch,
+  SearchField,
+  SortMenu,
+  ViewSwitch,
+} from "../../components/BookMap/MapControls";
+import { useMatchMarks } from "../../components/BookMap/marks";
 import { Button, ButtonLink } from "../../components/Button/Button";
 import {
-  ChevronDownGlyph,
   LockGlyph,
-  MoreGlyph,
-  NoteGlyph,
   PlusGlyph,
   SearchGlyph,
-  SparkleGlyph,
 } from "../../components/Glyphs/Glyphs";
 import { Loading } from "../../components/Loading/Loading";
-import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
-import { UserAvatar } from "../../components/UserAvatar/UserAvatar";
-import { nowSecs, plural } from "../../format";
-import { readerDeepLink } from "../BookDetail/highlightAnchors";
+import { plural } from "../../format";
+import { PHONE_QUERY, useMediaQuery } from "../../useMediaQuery";
 import { highlightsQuery } from "../BookDetail/queries";
-import { RenderedMarkdown } from "../BookDetail/RenderedMarkdown";
-import type { Chapter } from "../BookDetail/readout";
-import { dayLabel } from "./clubView";
+import { type NoteActions, NoteCard, useNoteDialogs } from "./ClubNoteCard";
+import { NotesBoard } from "./ClubNotesBoard";
 import {
-  authorsOf,
   type ClubNote,
   fromShared,
-  matchesNote,
-  type NotePart,
-  noteParts,
   ownClubNotes,
   placeLabel,
 } from "./notesView";
-import { useChapters } from "./useChapters";
+import { useBookStructure } from "./useBookStructure";
+import "../../components/BookMap/BookMap.css";
 import "./ClubNotes.css";
 
 /** The empty Notes tab's line. */
@@ -95,181 +95,6 @@ export function useClubNotes(club: Club, me: UserId) {
   };
 }
 
-/** Your own note's ⋯: Open in book, and Who can see it as a second menu of audiences. */
-function OwnNoteMenu({ note, uuid }: { note: ClubNote; uuid: BookUuid }) {
-  const [menu, setMenu] = useState<"actions" | "audience" | null>(null);
-  const navigate = useNavigate();
-  const client = useQueryClient();
-  const { reading, mine } = useBookClubs(uuid);
-  const change = useMutation({
-    mutationFn: (choice: AudienceChoice) =>
-      setHighlightAudience(note.id, choice),
-    onSuccess: () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: highlightsQuery(uuid).queryKey }),
-        client.invalidateQueries({ queryKey: ["clubs"] }),
-      ]),
-  });
-  // A club the note is shared with that isn't reading the book now still has its row.
-  const shown = note.audience?.clubId;
-  const clubs = reading.some((c) => c.id === shown)
-    ? reading
-    : [...reading, ...mine.filter((c) => c.id === shown)];
-  const label = "More for your note";
-  return (
-    <span className="shd-more club-note-more">
-      <button
-        type="button"
-        className="club-icon-btn"
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={menu !== null}
-        onClick={() => setMenu(menu ? null : "actions")}
-      >
-        <MoreGlyph size={16} />
-      </button>
-      {menu === "actions" && (
-        <MoreMenu
-          label={label}
-          onClose={() => setMenu(null)}
-          items={[
-            {
-              label: "Open in book",
-              testId: "club-note-open",
-              disabled: note.anchor === null,
-              onSelect: () =>
-                note.anchor && navigate(readerDeepLink(uuid, note.anchor)),
-            },
-            {
-              label: "Who can see it",
-              testId: "club-note-audience",
-              // MoreMenu closes itself first; the audiences open after.
-              onSelect: () => setTimeout(() => setMenu("audience")),
-            },
-          ]}
-        />
-      )}
-      {menu === "audience" && (
-        <MoreMenu
-          label="Who can see it"
-          radio
-          onClose={() => setMenu(null)}
-          items={audienceOptions(clubs).map(({ choice, label }) => ({
-            label,
-            testId: `club-note-audience-${choice.audience}`,
-            checked: note.audience
-              ? sameAudience(choice, note.audience)
-              : false,
-            onSelect: () => change.mutate(choice),
-          }))}
-        />
-      )}
-      {change.isError && (
-        <span role="alert" className="club-dialog-error">
-          {change.error.message}
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** A note: who wrote it, the passage, their note, and where in the book, on its colour's stripe. */
-export function NoteCard({
-  note,
-  chapters,
-  uuid,
-}: {
-  note: ClubNote;
-  chapters: readonly Chapter[] | null;
-  uuid: BookUuid;
-}) {
-  const place = placeLabel(note, chapters);
-  const when = dayLabel(note.createdAt, nowSecs());
-  return (
-    <article
-      className="club-note"
-      style={{ "--stripe": `var(--hl-${note.color})` }}
-      data-testid="club-note"
-    >
-      <header className="club-note-head">
-        <UserAvatar
-          user={note.author}
-          className="club-av club-av-sm"
-          photoClassName="club-av-photo"
-        />
-        <span className="club-note-author">
-          {note.mine ? "You" : note.author.name}
-        </span>
-        {note.byAssistant && (
-          <span className="club-note-via">
-            <SparkleGlyph size={10} />
-            via assistant
-          </span>
-        )}
-        {note.mine && <OwnNoteMenu note={note} uuid={uuid} />}
-      </header>
-      {note.text && (
-        <blockquote className="club-note-passage">{note.text}</blockquote>
-      )}
-      {note.note !== null && (
-        <div className="club-note-body">
-          <NoteGlyph />
-          <RenderedMarkdown html={note.noteHtml} md={note.note} />
-        </div>
-      )}
-      <p className="club-note-meta">{place ? `${place} · ${when}` : when}</p>
-    </article>
-  );
-}
-
-/** One chapter's notes under a header that folds them away, with who wrote them and how many. */
-function PartRow({
-  part,
-  chapters,
-  uuid,
-}: {
-  part: NotePart;
-  chapters: readonly Chapter[] | null;
-  uuid: BookUuid;
-}) {
-  const [open, setOpen] = useState(true);
-  const authors = authorsOf(part.notes);
-  return (
-    <div className="club-part" data-testid="club-note-part">
-      <button
-        type="button"
-        className={classes("club-part-head", open && "is-open")}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <ChevronDownGlyph size={12} />
-        {part.ordinal !== null && (
-          <span className="club-part-num">Ch. {part.ordinal}</span>
-        )}
-        <span className="club-part-title">{part.title ?? "Elsewhere"}</span>
-        <span className="club-faces club-part-faces" aria-hidden="true">
-          {authors.slice(0, 4).map((a) => (
-            <UserAvatar
-              key={a.id}
-              user={a}
-              className="club-av club-av-xs"
-              photoClassName="club-av-photo"
-            />
-          ))}
-        </span>
-        <span className="club-part-count">{part.notes.length}</span>
-      </button>
-      {open && (
-        <div className="club-part-notes">
-          {part.notes.map((n) => (
-            <NoteCard key={n.id} note={n} chapters={chapters} uuid={uuid} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** The line at the foot of the list: how many notes lie ahead, or why none can open. */
 function Ahead({ count, notTracked }: { count: number; notTracked: boolean }) {
   if (!notTracked && count === 0) return null;
@@ -281,37 +106,150 @@ function Ahead({ count, notTracked }: { count: number; notTracked: boolean }) {
   );
 }
 
-/** Notes: the club's notes on its book by chapter, in book order, with the count still ahead of you. */
+/** Every note in book order with no map, for a one-document book or one whose chapters didn't load. */
+function PlainList({
+  notes,
+  structure,
+  book,
+  filters,
+  actions,
+  failed,
+  controls,
+  ahead,
+  onClearFilters,
+}: {
+  notes: readonly ClubNote[];
+  structure: BookStructure;
+  book: BookDetail;
+  filters: NoteFilters;
+  actions: NoteActions;
+  /** Says the chapters couldn't load, with the way to ask again. */
+  failed: (() => void) | null;
+  controls: ReactNode;
+  ahead: ReactNode;
+  onClearFilters: () => void;
+}) {
+  const shown = sortNotes(filterNotes(notes, filters), "book");
+  const list = useRef<HTMLDivElement>(null);
+  useMatchMarks(list, filters.query, filters.scope);
+  return (
+    <>
+      {controls}
+      {failed && (
+        <p className="club-notes-empty" role="status">
+          The chapters couldn’t load.{" "}
+          <Button size="sm" onClick={failed}>
+            Try again
+          </Button>
+        </p>
+      )}
+      <div ref={list} className="card club-notes-list is-all">
+        {shown.length === 0 ? (
+          <div className="club-notes-nomatch">
+            <p className="club-notes-empty">No notes match.</p>
+            <Button size="sm" onClick={onClearFilters}>
+              Clear search
+            </Button>
+          </div>
+        ) : (
+          <div className="club-notes-all">
+            {shown.map((n) => (
+              <NoteCard
+                key={n.id}
+                note={n}
+                book={book}
+                place={placeLabel(n, structure)}
+                actions={actions}
+              />
+            ))}
+          </div>
+        )}
+        {ahead}
+      </div>
+    </>
+  );
+}
+
+/** Notes: the club's notes on its book laid out like the Book Map, with the count still ahead of you. */
 export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
   const book = club.current?.book ?? null;
   const notes = useClubNotes(club, me);
-  const chapters = useChapters(book);
+  const structure = useBookStructure(book);
+  const phone = useMediaQuery(PHONE_QUERY);
+  const { actions, dialogs } = useNoteDialogs(book);
   const [query, setQuery] = useState("");
-  const notTracked =
-    club.progress.find((p) => p.userId === me)?.state === "not_tracked";
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [scope, setScope] = useState<SearchScope>("both");
+  const [color, setColor] = useState<HighlightColor | null>(null);
+  const [view, setView] = useState<MapView>("chapters");
+  const [sort, setSort] = useState<SortKey>("book");
+  const mine = club.progress.find((p) => p.userId === me);
+  const notTracked = mine?.state === "not_tracked";
+  const percent = notTracked ? null : (mine?.percent ?? null);
   const all = notes.status === "success" ? notes.notes : [];
-  const parts = noteParts(
-    all.filter((n) => matchesNote(n, query)),
-    chapters,
+  const searching = query.trim() !== "";
+  const filters = { color, query, scope };
+  const matches = searching ? filterNotes(all, filters).length : 0;
+  const mapped =
+    structure.status === "success" && structure.structure.kind !== "single";
+  const clearFilters = () => {
+    setQuery("");
+    setColor(null);
+  };
+  const searchField = (phone ? searchOpen || query !== "" : true) && (
+    <SearchField
+      query={query}
+      onChange={setQuery}
+      autoFocus={phone && searchOpen}
+    />
+  );
+  const controls = (
+    <div
+      className={phone ? "club-notes-controls is-phone" : "club-notes-controls"}
+    >
+      {!phone && searchField}
+      {searching && <ScopeSwitch scope={scope} onChange={setScope} />}
+      <ColourFilter color={color} onChange={setColor} />
+      {mapped && (
+        <span className="club-notes-view">
+          <ViewSwitch view={view} onChange={setView} />
+          {view === "all" && <SortMenu sort={sort} onChange={setSort} />}
+        </span>
+      )}
+    </div>
+  );
+  const ahead = (
+    <Ahead
+      count={notes.status === "success" ? notes.lockedCount : 0}
+      notTracked={notTracked}
+    />
   );
   return (
     <section className="club-notes" aria-labelledby="club-notes-title">
       <div className="club-notes-head">
         <h2 id="club-notes-title" className="club-card-title">
           Notes{" "}
-          {all.length > 0 && <span className="clubs-count">{all.length}</span>}
+          {all.length > 0 && (
+            <span className="clubs-count" data-testid="club-notes-count">
+              {searching
+                ? `${matches} match${matches === 1 ? "" : "es"} for “${query.trim()}” in ${all.length}`
+                : all.length}
+            </span>
+          )}
         </h2>
-        {all.length > 0 && (
-          <label className="club-notes-search">
-            <SearchGlyph size={14} />
-            <input
-              type="search"
-              placeholder="Search notes"
-              aria-label="Search notes"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
+        {phone && all.length > 0 && (
+          <button
+            type="button"
+            className="club-notes-search-btn"
+            aria-label="Search passages and notes"
+            aria-expanded={searchOpen || query !== ""}
+            onClick={() => {
+              if (searchOpen) setQuery("");
+              setSearchOpen(!searchOpen);
+            }}
+          >
+            <SearchGlyph size={16} />
+          </button>
         )}
         {book && hasFile(book) && (
           <ButtonLink
@@ -324,6 +262,7 @@ export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
           </ButtonLink>
         )}
       </div>
+      {phone && all.length > 0 && searchField}
       {notes.status === "pending" ? (
         <Loading label="Gathering the notes" />
       ) : notes.status === "error" ? (
@@ -342,23 +281,43 @@ export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
             <Ahead count={notes.lockedCount} notTracked={false} />
           )}
         </div>
+      ) : structure.status === "pending" ? (
+        <Loading label="Laying out the chapters" />
+      ) : structure.status === "error" || !mapped ? (
+        <PlainList
+          notes={all}
+          structure={
+            structure.status === "success"
+              ? structure.structure
+              : { kind: "single" }
+          }
+          book={book}
+          filters={filters}
+          actions={actions}
+          failed={structure.status === "error" ? structure.retry : null}
+          controls={controls}
+          ahead={ahead}
+          onClearFilters={clearFilters}
+        />
       ) : (
-        <div className="card club-notes-list">
-          {parts.length === 0 ? (
-            <p className="club-notes-empty">No notes match.</p>
-          ) : (
-            parts.map((part) => (
-              <PartRow
-                key={part.key}
-                part={part}
-                chapters={chapters}
-                uuid={book.uuid}
-              />
-            ))
-          )}
-          <Ahead count={notes.lockedCount} notTracked={notTracked} />
-        </div>
+        <NotesBoard
+          notes={all}
+          structure={structure.structure}
+          book={book}
+          me={me}
+          percent={percent}
+          filters={filters}
+          view={view}
+          sort={sort}
+          onSort={setSort}
+          onClearFilters={clearFilters}
+          phone={phone}
+          actions={actions}
+          controls={controls}
+          ahead={ahead}
+        />
       )}
+      {dialogs}
     </section>
   );
 }
