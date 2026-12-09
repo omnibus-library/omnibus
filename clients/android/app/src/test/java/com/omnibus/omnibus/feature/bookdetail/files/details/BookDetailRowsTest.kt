@@ -1,7 +1,9 @@
 package com.omnibus.omnibus.feature.bookdetail.files.details
 
 import com.omnibus.omnibus.data.library.Book
+import com.omnibus.omnibus.data.library.BookFile
 import com.omnibus.omnibus.data.library.randomBook
+import com.omnibus.omnibus.data.library.randomBookFile
 import com.omnibus.omnibus.testing.randomString
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
@@ -13,8 +15,13 @@ private val WORDING = DetailsWording(
     unknownLanguage = "Unknown",
 )
 
-/** A book with its file and none of the details the list reads. */
+/** A file of [format] named [stem], [ordinal] in its format. */
+private fun file(stem: String, format: String, ordinal: Int = 0): BookFile =
+    randomBookFile().copy(filename = stem, format = format, ordinal = ordinal)
+
+/** A book with one file and none of the details the list reads. */
 private fun bareBook(): Book = randomBook().copy(
+    bookFiles = listOf(file("hound", "EPUB")),
     publisher = null,
     publishedDate = null,
     series = null,
@@ -34,7 +41,6 @@ class BookDetailRowsTest : DescribeSpec({
             it("#114 AC1/AC5: shows all seven rows in order, each with its own value") {
                 val rows = items(
                     bareBook().copy(
-                        filename = "hound.epub",
                         publisher = "Spencer Blackett",
                         publishedDate = "1890-02-01",
                         series = "Sherlock Holmes",
@@ -59,17 +65,15 @@ class BookDetailRowsTest : DescribeSpec({
         }
 
         context("when the book has no details") {
-            it("#114 AC1/AC5: shows only the File row") {
-                val book = bareBook()
-
-                items(book) shouldBe listOf(DetailItem(DetailRow.File, book.filename))
+            it("#114 AC1/AC5: shows only the Files row") {
+                items(bareBook()) shouldBe listOf(DetailItem(DetailRow.Files, "hound.epub"))
             }
         }
 
         context("when the details are blank") {
             it("#114 AC1: shows no rows") {
                 val book = bareBook().copy(
-                    filename = "  ",
+                    bookFiles = listOf(file("  ", "EPUB")),
                     publisher = "  ",
                     publishedDate = "",
                     series = " ",
@@ -86,6 +90,44 @@ class BookDetailRowsTest : DescribeSpec({
         context("when a value has space around it") {
             it("#114 AC1: trims it") {
                 items(bareBook().copy(publisher = "  Tor Books \n")).first().value shouldBe "Tor Books"
+            }
+        }
+    }
+
+    describe("the Files row") {
+
+        fun files(vararg files: BookFile) =
+            items(bareBook().copy(bookFiles = files.toList())).firstOrNull { it.row == DetailRow.Files }?.lines
+
+        context("when the book holds an ebook and an audiobook") {
+            it("lists both, EPUB first, each with its extension") {
+                files(file("Piranesi", "M4B"), file("Piranesi", "EPUB")) shouldBe listOf("Piranesi.epub", "Piranesi.m4b")
+            }
+        }
+
+        context("when an audiobook comes in parts") {
+            it("lists them in part order") {
+                files(file("Part 3", "MP3", 2), file("Part 1", "MP3", 0), file("Part 2", "MP3", 1)) shouldBe
+                    listOf("Part 1.mp3", "Part 2.mp3", "Part 3.mp3")
+            }
+        }
+
+        context("when formats differ only in case") {
+            it("groups them together and lowercases the extension") {
+                files(file("b", "Epub", 1), file("c", "PDF"), file("a", "epub", 0)) shouldBe
+                    listOf("a.epub", "b.epub", "c.pdf")
+            }
+        }
+
+        context("when the book has no file") {
+            it("makes no row") {
+                files() shouldBe null
+            }
+        }
+
+        context("when the value is copied") {
+            it("holds one name per line") {
+                DetailItem(DetailRow.Files, listOf("a.epub", "a.m4b")).value shouldBe "a.epub\na.m4b"
             }
         }
     }
