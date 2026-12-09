@@ -1,6 +1,7 @@
 //  ClubsAPI.swift
-//  Every call the club screens make, as closures so the models can be tested
-//  against a fake, and the one place that reads the admin switch's answer.
+//  Every call the club screens and shared notes make, as closures so the models
+//  can be tested against a fake, and the one place that reads the admin
+//  switch's answer.
 //
 //  Clubs are online-only by design: these go straight to `APIClient`, with no
 //  `Cache.live` and nothing queued. That client already fails fast with
@@ -38,6 +39,16 @@ struct ClubsAPI: Sendable {
     var reorder: @Sendable (Int64, [String]) async throws -> Void
     /// Where each chapter of a book starts, in percent — the lanes' divisions. Book data, not club data.
     var chapterStarts: @Sendable (String) async throws -> [Double]
+    /// Other members' notes on the club's current book.
+    var clubNotes: @Sendable (Int64) async throws -> SharedNotes
+    /// Every note others shared on a book that you may see.
+    var bookNotes: @Sendable (String) async throws -> SharedNotes
+    /// Your own highlights in a book, as the server holds them now.
+    var myHighlights: @Sendable (String) async throws -> [Highlight]
+    /// Who can see one highlight of yours.
+    var setAudience: @Sendable (Highlight, SetAudience) async throws -> Void
+    /// One audience for several highlights of yours.
+    var setAudiences: @Sendable ([Highlight], SetAudience) async throws -> Void
 
     static let live = ClubsAPI(
         myClubs: { try await APIClient.shared.get("/api/clubs") },
@@ -100,7 +111,12 @@ struct ClubsAPI: Sendable {
         chapterStarts: { uuid in
             let alignment: AlignmentView = try await APIClient.shared.get("/api/books/\(uuid)/alignment")
             return alignment.ebook?.chapters.map(\.percent) ?? []
-        }
+        },
+        clubNotes: { try await APIClient.shared.get("/api/clubs/\($0)/notes") },
+        bookNotes: { try await APIClient.shared.get("/api/books/\(ClubsAPI.pathSegment($0))/shared-notes") },
+        myHighlights: { try await APIClient.shared.get("/api/highlights/book/\(ClubsAPI.pathSegment($0))") },
+        setAudience: { try await UserDataService.setHighlightAudience($0, to: $1) },
+        setAudiences: { try await UserDataService.setHighlightsAudience($0, to: $1) }
     )
 
     /// A uuid made safe for a path segment; book uuids are normally URL-safe already.

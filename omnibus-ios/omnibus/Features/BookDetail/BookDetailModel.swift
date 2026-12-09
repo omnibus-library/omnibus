@@ -25,6 +25,9 @@ final class BookDetailModel {
     /// Whether `journals` being empty means anything yet.
     var journalsAnswer = ReadAnswer.waiting
     var highlights: [Highlight] = []
+    /// Notes other readers shared on this book that you may see. Online-only:
+    /// nil until the server answers, and while it can't be reached.
+    var sharedNotes: SharedNotes?
     var bookmarks: [Bookmark] = []
     var wishlistEntry: WishlistEntry?
     /// Cross-format sync state for the Files tab; `nil` while unknown
@@ -163,6 +166,9 @@ final class BookDetailModel {
                 }
             }
             group.addTask { @MainActor in
+                await self.loadSharedNotes(uuid: uuid)
+            }
+            group.addTask { @MainActor in
                 for await items in UserDataService.bookmarks(uuid: uuid).values() {
                     self.bookmarks = items
                 }
@@ -186,6 +192,11 @@ final class BookDetailModel {
                 }
             }
         }
+    }
+
+    /// Others' notes on the book; a failed read keeps the last answer rather than claiming none.
+    func loadSharedNotes(uuid: String, api: ClubsAPI = .live) async {
+        if let fresh = try? await api.bookNotes(uuid) { sharedNotes = fresh }
     }
 
     /// Read the suggestions, and keep asking while the server says it is still

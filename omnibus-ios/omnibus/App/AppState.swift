@@ -265,6 +265,7 @@ final class AppState {
         publicURL = nil
         // Whether clubs are on belonged to the server being left.
         ClubsAvailability.shared.reset()
+        MyClubs.shared.reset()
         await APIClient.shared.configure(baseURL: nil)
         phase = .needsServer
         // The Home Screen is outside the app's sandbox, so a snapshot left
@@ -311,6 +312,7 @@ final class AppState {
         await Connectivity.shared.refreshPendingCount()
         // Whoever signs in next must not inherit this reader's filters or shelf ids.
         LibraryFilterStore.shared.clear()
+        MyClubs.shared.reset()
         user = nil
         phase = .needsLogin
         // Same reason as `changeServer`: the widget survives the sign-out.
@@ -320,6 +322,7 @@ final class AppState {
 
     private func handleUnauthorized() {
         guard phase == .ready else { return }
+        MyClubs.shared.reset()
         user = nil
         phase = .needsLogin
         // The token was already cleared by the 401 that got us here, so this

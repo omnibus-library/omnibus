@@ -1549,6 +1549,51 @@ struct OfflineWriteStampTests {
     }
 }
 
+// MARK: - Shared highlights offline
+
+@Suite("An offline club highlight keeps its audience")
+struct OfflineAudienceTests {
+    @Test("a highlight made offline for a club queues and replays shared with that club")
+    func offlineClubHighlightSyncsShared() async throws {
+        let payload = CreateHighlight(
+            bookUUID: "b", epubCFIRange: "epubcfi(/6/4!/4/2,/1:0,/1:9)", color: .green, text: "x",
+            audience: .club(7)
+        )
+        // The replica shows it shared at once, before the outbox has landed it.
+        #expect(payload.optimistic.audienceTarget == .club(7))
+
+        let (store, file) = await scratchStore(filePrefix: "offline-audience")
+        defer { try? FileManager.default.removeItem(atPath: file) }
+        await store.enqueue(
+            kind: OpKind.highlight, path: "/api/highlights", method: "POST",
+            body: try JSONEncoder().encode(payload), coalesce: false
+        )
+        let queued = try #require(await store.listOps().first)
+        #expect(queued.kind == OpKind.highlight)
+        let body = try #require(queued.body)
+
+        // Replay re-encodes the stored bytes; the audience must come out as it went in.
+        let sent = try replayed(String(decoding: body, as: UTF8.self))
+        let object = try #require(JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: Any])
+        let audience = try #require(object["audience"] as? [String: Any])
+        #expect(audience["audience"] as? String == "club")
+        #expect((audience["club_id"] as? NSNumber)?.int64Value == 7)
+        #expect(object["client_id"] as? String == payload.clientID)
+    }
+
+    @Test("a highlight made offline for only you sends no audience")
+    func offlinePrivateHighlightSendsNone() throws {
+        let payload = CreateHighlight(
+            bookUUID: "b", epubCFIRange: "epubcfi(/6/4)", color: .amber, text: nil, audience: .onlyMe
+        )
+        let object = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any]
+        )
+        #expect(object["audience"] == nil)
+        #expect(payload.optimistic.audience == .private)
+    }
+}
+
 // MARK: - Account scoping
 
 @Suite("User-scoped cache wipe")

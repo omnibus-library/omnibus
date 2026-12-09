@@ -7,7 +7,8 @@
 //  there is no second menu to compete with, and the verbs a reader wants on a
 //  passage (a colour, a note, a quote card) are ones no system menu offers.
 //  Look Up and Translate are carried over so nothing the callout gave up is
-//  actually lost.
+//  actually lost. In an EPUB a "Seen by" row sits between the colours and the
+//  verbs: who the highlight is shared with, as a system menu.
 
 import SwiftUI
 
@@ -22,6 +23,17 @@ enum PassageAction: Hashable {
     case remove
 }
 
+/// The Seen by row: the audiences on offer, the one in force, and whether it may change now.
+struct AudienceRow {
+    var options: [AudienceOption]
+    var selected: SetAudience
+    /// Off while offline for a highlight already made: that change isn't queued.
+    var isEnabled = true
+    var onPick: (SetAudience) -> Void
+
+    var selectedOption: AudienceOption? { options.first { $0.target == selected } }
+}
+
 struct AnnotationMenu: View {
     /// The highlight's current colour, or `nil` for a plain selection.
     var current: HighlightColor?
@@ -34,6 +46,8 @@ struct AnnotationMenu: View {
     var canRemove: Bool
     /// Which way the tail points, from the anchor that placed this.
     var tail: PanelTail = .none
+    /// Who sees the highlight; nil leaves the row out (a PDF can't share).
+    var audience: AudienceRow?
 
     /// Sized rather than measured: the anchor has to know the box before the
     /// menu is laid out, and a measured size buys nothing but a frame of the
@@ -41,8 +55,14 @@ struct AnnotationMenu: View {
     static let width: CGFloat = 300
     static let tailHeight: CGFloat = 8
     private static let contentHeight: CGFloat = 112
+    private static let audienceRowHeight: CGFloat = 44.5
     /// What the anchor places, tail included.
     static let height: CGFloat = contentHeight + tailHeight
+
+    /// The height with or without the Seen by row.
+    static func height(showingAudience: Bool) -> CGFloat {
+        height + (showingAudience ? audienceRowHeight : 0)
+    }
 
     private var actions: [(PassageAction, String, String)] {
         var items: [(PassageAction, String, String)] = [
@@ -64,12 +84,17 @@ struct AnnotationMenu: View {
     var body: some View {
         VStack(spacing: 0) {
             colorRow
-            Rectangle()
-                .fill(ink.opacity(0.12))
-                .frame(height: 0.5)
+            rule
+            if let audience {
+                audienceRow(audience)
+                rule
+            }
             actionRow
         }
-        .frame(width: Self.width, height: Self.contentHeight)
+        .frame(
+            width: Self.width,
+            height: Self.contentHeight + (audience == nil ? 0 : Self.audienceRowHeight)
+        )
         // The tail is reserved out of the frame rather than drawn over the
         // page, so the anchor's placement maths and the shape agree on where
         // the menu ends.
@@ -87,6 +112,51 @@ struct AnnotationMenu: View {
                 )
         )
         .environment(\.colorScheme, ReaderTheme.isLightPage(theme) ? .light : .dark)
+    }
+
+    private var rule: some View {
+        Rectangle()
+            .fill(ink.opacity(0.12))
+            .frame(height: 0.5)
+    }
+
+    /// `SEEN BY   👥 Sunday Readers ⌃⌄`: a system menu of Only me, each club reading the book, Everyone.
+    private func audienceRow(_ row: AudienceRow) -> some View {
+        HStack(spacing: 8) {
+            Text("SEEN BY")
+                .font(.monoUI(9.5))
+                .tracking(1.3)
+                .foregroundStyle(ink.opacity(0.45))
+            Spacer(minLength: 8)
+            Menu {
+                Picker("Seen by", selection: Binding(get: { row.selected }, set: { row.onPick($0) })) {
+                    ForEach(row.options) { option in
+                        Label(option.label, systemImage: option.icon).tag(option.target)
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: row.selectedOption?.icon ?? NoteAudienceChoice.icon(row.selected.audience))
+                        .font(.system(size: 14, weight: .medium))
+                    Text(row.selectedOption?.label ?? NoteAudienceChoice.onlyMeLabel)
+                        .font(.ui(14, weight: .medium))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .opacity(0.7)
+                }
+                .foregroundStyle(ink.opacity(row.isEnabled ? 1 : 0.4))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .disabled(!row.isEnabled)
+            .accessibilityLabel("Seen by")
+            .accessibilityValue(row.selectedOption?.label ?? "")
+            .accessibilityIdentifier("reader-audience")
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 44)
     }
 
     /// The colours, and — on a passage already marked — the ring that says

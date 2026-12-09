@@ -27,14 +27,20 @@ func fakeClubsAPI(
     suggest: @escaping @Sendable (Int64, String) async throws -> Void = { _, _ in throw FakeFailure() },
     removeSuggestion: @escaping @Sendable (Int64, String) async throws -> Void = { _, _ in throw FakeFailure() },
     reorder: @escaping @Sendable (Int64, [String]) async throws -> Void = { _, _ in throw FakeFailure() },
-    chapterStarts: @escaping @Sendable (String) async throws -> [Double] = { _ in [] }
+    chapterStarts: @escaping @Sendable (String) async throws -> [Double] = { _ in [] },
+    clubNotes: @escaping @Sendable (Int64) async throws -> SharedNotes = { _ in .none },
+    bookNotes: @escaping @Sendable (String) async throws -> SharedNotes = { _ in .none },
+    myHighlights: @escaping @Sendable (String) async throws -> [Highlight] = { _ in [] },
+    setAudience: @escaping @Sendable (Highlight, SetAudience) async throws -> Void = { _, _ in throw FakeFailure() },
+    setAudiences: @escaping @Sendable ([Highlight], SetAudience) async throws -> Void = { _, _ in throw FakeFailure() }
 ) -> ClubsAPI {
     ClubsAPI(
         myClubs: myClubs, browse: browse, invitations: invitations, answer: answer, create: create,
         club: club, update: update, delete: delete, join: join, leave: leave, removeMember: removeMember,
         handOver: handOver, invitable: invitable, invite: invite, cancelInvitation: cancelInvitation,
         startBook: startBook, finishBook: finishBook, suggest: suggest, removeSuggestion: removeSuggestion,
-        reorder: reorder, chapterStarts: chapterStarts
+        reorder: reorder, chapterStarts: chapterStarts, clubNotes: clubNotes, bookNotes: bookNotes,
+        myHighlights: myHighlights, setAudience: setAudience, setAudiences: setAudiences
     )
 }
 
