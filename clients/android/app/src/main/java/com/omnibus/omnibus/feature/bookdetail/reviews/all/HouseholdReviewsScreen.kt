@@ -14,11 +14,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.omnibus.omnibus.R
 import com.omnibus.omnibus.feature.bookdetail.reviews.HouseholdReviews
 import com.omnibus.omnibus.feature.bookdetail.reviews.HouseholdReviewsUIState
 import com.omnibus.omnibus.feature.bookdetail.reviews.HouseholdReviewsViewModel
+import com.omnibus.omnibus.feature.bookdetail.reviews.ReviewsTabModel
+import com.omnibus.omnibus.feature.bookdetail.reviews.StageRatingModel
+import com.omnibus.omnibus.ui.components.LoadingStateView
 import com.omnibus.omnibus.ui.components.OmnibusBackButton
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Spacing
@@ -42,7 +47,10 @@ fun HouseholdReviewsScreen(uuid: String, onBack: () -> Unit, modifier: Modifier 
     )
 }
 
-/** The full list for [state]: a back header, then the household's reviews stacked at full width, scrolling. */
+/**
+ * The full list for [state]: a back header, then the household's reviews stacked at full width, scrolling. While the
+ * reviews load it shows a loading view, and a book nobody else has reviewed shows the empty message, never a blank page.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HouseholdReviewsScreenContent(
@@ -53,6 +61,7 @@ internal fun HouseholdReviewsScreenContent(
     modifier: Modifier = Modifier,
 ) {
     val palette = OmnibusTheme.palette
+    val hidden = state.tab == ReviewsTabModel.Hidden
     Column(modifier.fillMaxSize().background(palette.bg0)) {
         TopAppBar(
             title = {},
@@ -63,19 +72,24 @@ internal fun HouseholdReviewsScreenContent(
                 navigationIconContentColor = palette.ink0,
             ),
         )
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(start = Spacing.screen, end = Spacing.screen, bottom = 32.dp),
-        ) {
-            HouseholdReviews(
-                model = state.tab,
-                tint = palette.accent,
-                nowMillis = state.nowMillis,
-                onReveal = onReveal,
-                onRetry = onRetry,
-            )
+        if (hidden && state.stage == StageRatingModel.Checking) {
+            LoadingStateView(label = stringResource(R.string.book_detail_reviews_loading), modifier = Modifier.weight(1f))
+        } else {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = Spacing.screen, end = Spacing.screen, bottom = 32.dp),
+            ) {
+                HouseholdReviews(
+                    // Hidden once the reviews are known means nobody else has reviewed the book.
+                    model = if (hidden) ReviewsTabModel.Empty else state.tab,
+                    tint = palette.accent,
+                    nowMillis = state.nowMillis,
+                    onReveal = onReveal,
+                    onRetry = onRetry,
+                )
+            }
         }
     }
 }
