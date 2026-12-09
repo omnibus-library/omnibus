@@ -54,6 +54,22 @@ struct ReaderMark: Equatable {
     var percent: Int
 }
 
+/// What the tab can say about the book's structure yet.
+enum HighlightsStructure: Equatable {
+    case waiting
+    case failed
+    /// A book with no text, or only one document: no map, a plain list.
+    case unmapped
+    case ready(BookStructure)
+
+    /// The chapters a card's footer names its place by: the map's own once there is one, so a card and
+    /// its column agree.
+    func footerChapters(alignment: [AlignmentEbookChapter]) -> [AlignmentEbookChapter] {
+        if case .ready(let structure) = self { return structure.chapters }
+        return alignment
+    }
+}
+
 enum BookMapRules {
     /// The map draws dots until a column holds more highlights than this, then bars.
     static let dotLimit = 12
@@ -108,6 +124,22 @@ enum BookMapRules {
         }
     }
 
+    /// What the tab shows of the book's structure. A map needs both chapter reads and the reader's
+    /// position, which the open rule and the marker are taken from and never retaken; a book that will
+    /// not get a map does not wait for the position.
+    static func tabStructure(
+        hasText: Bool, hasEpub: Bool, chapters: [AlignmentEbookChapter], chaptersAnswer: ReadAnswer,
+        list: ChapterList?, listAnswer: ReadAnswer, progress: ReadAnswer
+    ) -> HighlightsStructure {
+        guard hasText else { return .unmapped }
+        if chaptersAnswer == .waiting || listAnswer == .waiting { return .waiting }
+        if chaptersAnswer == .failed || listAnswer == .failed { return .failed }
+        guard let list, let built = structure(toc: chapters, list: list, hasEpub: hasEpub) else {
+            return .unmapped
+        }
+        return progress == .waiting ? .waiting : .ready(built)
+    }
+
     // MARK: - Columns
 
     /// The bar's weights for each chapter: its span up to the next one's start, the first starting the
@@ -160,7 +192,9 @@ enum BookMapRules {
     }
 
     /// Puts each highlight in its column, or in unplaced or PDF pages, and picks the marks.
-    static func build(_ highlights: [Highlight], structure: BookStructure) -> BookMap {
+    static func build(
+        _ highlights: [Highlight], structure: BookStructure, index: HighlightIndex? = nil
+    ) -> BookMap {
         let weights = columnWeights(structure.chapters)
         var columns = structure.chapters.enumerated().map { index, chapter in
             MapColumn(
@@ -171,7 +205,7 @@ enum BookMapRules {
         }
         var unplaced: [Highlight] = []
         var pdfPages: [Highlight] = []
-        for highlight in HighlightList.sorted(highlights, by: .book) {
+        for highlight in HighlightList.sorted(highlights, by: .book, index: index) {
             switch place(highlight.epubCFIRange, in: structure) {
             case .column(let index) where columns.indices.contains(index):
                 columns[index].highlights.append(highlight)
@@ -207,6 +241,12 @@ enum BookMapRules {
 
     // MARK: - The reader's marker
 
+    /// The reading position the marker is placed by: the saved CFI, else the one the server derived for
+    /// a percent-only save — and none while the percent is a listening one.
+    static func readingCFI(listening: Bool, cfi: String?, derived: String?) -> String? {
+        listening ? nil : (cfi ?? derived)
+    }
+
     /// Where the marker sits. `percent` is the whole-book percent the page shows, and `readingCFI` the
     /// reading position it came from — absent when the percent is a listening one.
     static func readerMark(
@@ -241,6 +281,27 @@ enum BookMapRules {
             .filter { $0.count > 0 }
     }
 
+    static let dotSize = 6.0
+    static let dotGap = 3.0
+    /// Room kept clear round a column's dots, on its floor and at its sides.
+    static let dotInset = 4.0
+
+    /// How many dots stand side by side in a column `width` wide: at least one, which a sliver of a
+    /// column still draws.
+    static func dotsPerRow(width: Double) -> Int {
+        max(1, Int((width - dotInset + dotGap) / (dotSize + dotGap)))
+    }
+
+    /// How many dots a column `width` wide and `height` high holds.
+    static func dotCapacity(width: Double, height: Double) -> Int {
+        dotsPerRow(width: width) * max(1, Int((height - dotInset + dotGap) / (dotSize + dotGap)))
+    }
+
+    /// Whether every column's dots fit its room: a column too narrow for its dots is drawn as bars.
+    static func dotsFit(counts: [Int], capacities: [Int]) -> Bool {
+        zip(counts, capacities).allSatisfy { $0 <= $1 }
+    }
+
     /// The columns that carry their 1-based number under them; the first and last always do.
     static func numberedColumns(weights: [Double]) -> Set<Int> {
         let everyColumn = weights.count <= numberEveryColumnUpTo
@@ -253,8 +314,10 @@ enum BookMapRules {
         return numbered
     }
 
-    /// What a column or a row is called to a screen reader: its title and how many highlights it holds.
-    static func chapterLabel(_ title: String, highlights: Int) -> String {
-        "\(title), \(StatsFormat.counted(Int64(highlights), "highlight"))"
+    /// What a column or a row is called to a screen reader: its title and how many highlights it holds,
+    /// led by where the reader is when it is theirs.
+    static func chapterLabel(_ title: String, highlights: Int, reading: Bool = false) -> String {
+        let label = "\(title), \(StatsFormat.counted(Int64(highlights), "highlight"))"
+        return reading ? "Reading now, \(label)" : label
     }
 }

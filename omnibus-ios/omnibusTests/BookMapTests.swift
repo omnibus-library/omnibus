@@ -459,3 +459,175 @@ struct ColorMixTests {
         #expect(BookMapRules.chapterLabel(title, highlights: count) == label)
     }
 }
+
+@Suite("Highlights structure state")
+struct HighlightsStructureTests {
+    private let twoEntries = toc(("One", 0, 0), ("Two", 4, 50))
+
+    private func state(
+        hasText: Bool = true, chapters: [AlignmentEbookChapter]? = nil,
+        chaptersAnswer: ReadAnswer = .known, list: ChapterList? = nil,
+        listAnswer: ReadAnswer = .known, progress: ReadAnswer = .known
+    ) -> HighlightsStructure {
+        BookMapRules.tabStructure(
+            hasText: hasText, hasEpub: true, chapters: chapters ?? twoEntries,
+            chaptersAnswer: chaptersAnswer, list: list ?? chapterList(spineCount: 300),
+            listAnswer: listAnswer, progress: progress
+        )
+    }
+
+    @Test("is a plain list for a book with no text, without waiting on any read")
+    func isAPlainListForABookWithNoTextWithoutWaiting() {
+        let result = state(hasText: false, chaptersAnswer: .waiting, listAnswer: .waiting, progress: .waiting)
+
+        #expect(result == .unmapped)
+    }
+
+    @Test("waits while either chapter read is unanswered", arguments: [
+        (ReadAnswer.waiting, ReadAnswer.known), (ReadAnswer.known, ReadAnswer.waiting),
+    ])
+    func waitsWhileEitherChapterReadIsUnanswered(_ chapters: ReadAnswer, _ list: ReadAnswer) {
+        #expect(state(chaptersAnswer: chapters, listAnswer: list) == .waiting)
+    }
+
+    @Test("fails when either chapter read failed", arguments: [
+        (ReadAnswer.failed, ReadAnswer.known), (ReadAnswer.known, ReadAnswer.failed),
+    ])
+    func failsWhenEitherChapterReadFailed(_ chapters: ReadAnswer, _ list: ReadAnswer) {
+        #expect(state(chaptersAnswer: chapters, listAnswer: list) == .failed)
+    }
+
+    @Test("keeps waiting rather than failing while the other read is still out")
+    func keepsWaitingRatherThanFailingWhileTheOtherReadIsStillOut() {
+        #expect(state(chaptersAnswer: .waiting, listAnswer: .failed) == .waiting)
+    }
+
+    @Test("is a plain list for a single-document book, without waiting for the position")
+    func isAPlainListForASingleDocumentBookWithoutWaitingForThePosition() {
+        let result = state(chapters: [], list: chapterList(spineCount: 1), progress: .waiting)
+
+        #expect(result == .unmapped)
+    }
+
+    @Test("is a plain list when the chapter list never arrived")
+    func isAPlainListWhenTheChapterListNeverArrived() {
+        let result = BookMapRules.tabStructure(
+            hasText: true, hasEpub: true, chapters: [], chaptersAnswer: .known, list: nil,
+            listAnswer: .known, progress: .known
+        )
+
+        #expect(result == .unmapped)
+    }
+
+    @Test("waits for the reader's position before it draws a map")
+    func waitsForTheReadersPositionBeforeItDrawsAMap() {
+        #expect(state(progress: .waiting) == .waiting)
+    }
+
+    @Test("is ready once the chapters and the position are known")
+    func isReadyOnceTheChaptersAndThePositionAreKnown() {
+        #expect(state() == .ready(BookStructure(format: .epub, chapters: twoEntries)))
+    }
+
+    @Test("builds the map from the chapters route's table of contents when the alignment has none")
+    func buildsTheMapFromTheChaptersRoutesTableOfContents() {
+        let result = state(chapters: [], list: chapterList(spineCount: 10, [("One", 0), ("Two", 5)]))
+
+        guard case .ready(let structure) = result else {
+            Issue.record("expected a map")
+            return
+        }
+        #expect(structure.chapters.map { $0.title } == ["One", "Two"])
+    }
+}
+
+@Suite("Card chapters")
+struct FooterChaptersTests {
+    private let alignment = toc(("Alignment One", 0, 0), ("Alignment Two", 1, 50))
+
+    @Test("names a card by the map's own chapters, so the card and its column agree")
+    func namesACardByTheMapsOwnChapters() throws {
+        let structure = try #require(
+            BookMapRules.structure(toc: [], list: chapterList(spineCount: 12), hasEpub: true)
+        )
+
+        let chapters = HighlightsStructure.ready(structure).footerChapters(alignment: [])
+
+        #expect(ChapterLocator.label(chapters: chapters, cfi: "epubcfi(/6/8!/4/2)") == "Chapter 4")
+    }
+
+    @Test("falls back to the alignment's chapters while there is no map", arguments: [
+        HighlightsStructure.waiting, .failed, .unmapped,
+    ])
+    func fallsBackToTheAlignmentsChaptersWhileThereIsNoMap(_ state: HighlightsStructure) {
+        #expect(state.footerChapters(alignment: alignment) == alignment)
+    }
+}
+
+@Suite("Reading position")
+struct ReadingCFITests {
+    @Test("is nothing while the percent is a listening one")
+    func isNothingWhileThePercentIsAListeningOne() {
+        #expect(BookMapRules.readingCFI(listening: true, cfi: "epubcfi(/6/4!/4/2)", derived: nil) == nil)
+    }
+
+    @Test("is the saved CFI while reading")
+    func isTheSavedCFIWhileReading() {
+        let cfi = BookMapRules.readingCFI(listening: false, cfi: "epubcfi(/6/4!/4/2)", derived: "epubcfi(/6/8!/4/2)")
+
+        #expect(cfi == "epubcfi(/6/4!/4/2)")
+    }
+
+    @Test("is the server's derived CFI for a percent-only save")
+    func isTheServersDerivedCFIForAPercentOnlySave() {
+        #expect(BookMapRules.readingCFI(listening: false, cfi: nil, derived: "epubcfi(/6/8!/4/2)") == "epubcfi(/6/8!/4/2)")
+    }
+
+    @Test("is nothing with no CFI saved")
+    func isNothingWithNoCFISaved() {
+        #expect(BookMapRules.readingCFI(listening: false, cfi: nil, derived: nil) == nil)
+    }
+}
+
+@Suite("Dots that fit")
+struct DotCapacityTests {
+    @Test("holds more dots in a wide column than a narrow one, at least one across", arguments: [
+        (100.0, 77), (30.0, 21), (5.0, 7), (0.0, 7),
+    ])
+    func holdsMoreDotsInAWideColumnThanANarrowOne(_ width: Double, _ capacity: Int) {
+        #expect(BookMapRules.dotCapacity(width: width, height: 64) == capacity)
+    }
+
+    @Test("draws dots while every column's dots fit, up to the capacity")
+    func drawsDotsWhileEveryColumnsDotsFitUpToTheCapacity() {
+        #expect(BookMapRules.dotsFit(counts: [3, 12], capacities: [20, 12]))
+    }
+
+    @Test("draws bars when one column's dots are one over what it holds")
+    func drawsBarsWhenOneColumnsDotsAreOneOverWhatItHolds() {
+        #expect(!BookMapRules.dotsFit(counts: [3, 13], capacities: [20, 12]))
+    }
+
+    @Test("draws bars for the twelve dots a column at the narrowest width can't hold")
+    func drawsBarsForTwelveDotsANarrowColumnCantHold() {
+        let capacity = BookMapRules.dotCapacity(width: 5, height: 64)
+
+        #expect(!BookMapRules.dotsFit(counts: [BookMapRules.dotLimit], capacities: [capacity]))
+    }
+}
+
+@Suite("Chapter labels")
+struct ChapterLabelTests {
+    @Test("says which row the reader is in")
+    func saysWhichRowTheReaderIsIn() {
+        #expect(
+            BookMapRules.chapterLabel("The Burning", highlights: 9, reading: true)
+                == "Reading now, The Burning, 9 highlights"
+        )
+    }
+
+    @Test("leaves the prefix off every other row")
+    func leavesThePrefixOffEveryOtherRow() {
+        #expect(BookMapRules.chapterLabel("The Burning", highlights: 9) == "The Burning, 9 highlights")
+    }
+}

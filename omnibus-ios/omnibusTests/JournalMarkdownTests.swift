@@ -392,3 +392,47 @@ private func plain(_ spans: [JournalSpan]) -> String {
     #expect(plain(items[0]) == "Bellona boys deserve everything they got.")
     #expect(plain(items[1]) == "Cannot believe that Fitchner was **ARES**...")
 }
+
+// MARK: - Search marks
+
+/// The pieces of `run` carrying a search mark, in order.
+private func marked(_ run: AttributedString) -> [String] {
+    run.runs.compactMap { piece in
+        piece.underlineStyle == nil ? nil : String(run[piece.range].characters)
+    }
+}
+
+@Test func markingMarksEveryMatchWhateverItsCase() {
+    let run = JournalMarkdown.marking(AttributedString("Fire and fire"), query: "fire")
+
+    #expect(marked(run) == ["Fire", "fire"])
+}
+
+@Test func markingLandsOnTheRightCharactersAfterAnEmoji() {
+    let run = JournalMarkdown.marking(AttributedString("\u{1F525} fire \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} fire"), query: "fire")
+
+    #expect(marked(run) == ["fire", "fire"])
+    #expect(String(run.characters) == "\u{1F525} fire \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} fire")
+}
+
+@Test func markingLeavesTheTextAsItWas() {
+    let run = JournalMarkdown.marking(AttributedString("Fire and fire"), query: "fire")
+
+    #expect(String(run.characters) == "Fire and fire")
+}
+
+@Test func markingNeverTouchesTheTextInsideASpoiler() {
+    guard case .paragraph(let spans) = JournalMarkdown.blocks("She ||fire|| later. Fire again")[0] else {
+        Issue.record("expected one paragraph")
+        return
+    }
+
+    let drawn = spans.map { JournalMarkdown.styled($0, marking: "fire") }
+
+    #expect(drawn.flatMap { marked($0) } == ["Fire"])
+    #expect(drawn.map { String($0.characters) }.joined() == "She fire later. Fire again")
+}
+
+@Test func aSpanWithNoSearchDrawsWithoutMarks() {
+    #expect(marked(JournalMarkdown.styled(.prose("fire"), marking: nil)).isEmpty)
+}

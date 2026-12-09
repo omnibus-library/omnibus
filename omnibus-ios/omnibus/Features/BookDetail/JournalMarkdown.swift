@@ -153,7 +153,20 @@ enum JournalMarkdown {
         )) ?? AttributedString(source)
     }
 
-    /// `run` with every match of `query` marked: underlined, in `tint` on a wash of it.
+    /// A span as it is drawn: prose with every match of `marking` marked, a spoiler as written — its
+    /// text is never marked, or the marks would give it away.
+    static func styled(_ span: JournalSpan, marking: String?) -> AttributedString {
+        switch span {
+        case .prose(let source):
+            let run = inline(source)
+            guard let marking else { return run }
+            return Self.marking(run, query: marking)
+        case .spoiler(let source, _):
+            return inline(source)
+        }
+    }
+
+    /// `run` with every match of `query` marked: underlined, in `tint`.
     static func marking(
         _ run: AttributedString, query: String, tint: Color = HighlightColor.amber.tint
     ) -> AttributedString {
@@ -165,7 +178,6 @@ enum JournalMarkdown {
             let lower = marked.characters.index(marked.startIndex, offsetBy: offset)
             let upper = marked.characters.index(lower, offsetBy: length)
             marked[lower..<upper].foregroundColor = tint
-            marked[lower..<upper].backgroundColor = tint.opacity(0.18)
             marked[lower..<upper].underlineStyle = Text.LineStyle.single
         }
         return marked
@@ -620,12 +632,10 @@ struct JournalBody: View {
 
     private func piece(_ span: JournalSpan, ink: Color) -> Text {
         switch span {
-        case .prose(let source):
-            let run = JournalMarkdown.inline(source)
-            guard let marking else { return Text(run) }
-            return Text(JournalMarkdown.marking(run, query: marking))
-        case .spoiler(let source, let id):
-            var run = JournalMarkdown.inline(source)
+        case .prose:
+            return Text(JournalMarkdown.styled(span, marking: marking))
+        case .spoiler(_, let id):
+            var run = JournalMarkdown.styled(span, marking: nil)
             run.foregroundColor = ink
             if revealable { run.link = JournalMarkdown.revealURL(id) }
             // Blurred where it stands, so a reveal never reflows the paragraph.

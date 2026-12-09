@@ -57,6 +57,12 @@ struct HighlightsBrowse {
         filter.query.nilIfBlank != nil
     }
 
+    /// Whether the rows end with a count of the chapters holding nothing. A colour or a search leaves
+    /// most chapters empty of what it narrows to, which is not the same as holding no highlights.
+    var countsEmptyChapters: Bool {
+        !isSearching && filter.color == nil
+    }
+
     func isOpen(_ key: RowKey) -> Bool {
         isSearching ? !closedWhileSearching.contains(key) : open.contains(key)
     }

@@ -42,6 +42,37 @@ struct HighlightSortTests {
         #expect(ids(HighlightList.sorted(list, by: .book)) == [4, 3, 2, 1])
     }
 
+    @Test("reads a row's document off its CFI when the server sent no spine index")
+    func readsARowsDocumentOffItsCFIWhenTheServerSentNoSpineIndex() {
+        let later = aHighlight(id: 1, anchor: "epubcfi(/6/22!/4/2,/1:0,/1:5)", createdAt: 1)
+        let earlier = aHighlight(id: 2, anchor: "epubcfi(/6/4!/4/20,/1:0,/1:5)", createdAt: 2)
+
+        #expect(ids(HighlightList.sorted([later, earlier], by: .book)) == [2, 1])
+    }
+
+    @Test("sets a row with no spine index among the rows that have one by its CFI")
+    func setsARowWithNoSpineIndexAmongTheRowsThatHaveOneByItsCFI() {
+        let placed = aHighlight(id: 1, anchor: cfi("/4/2"), spine: 5)
+        let offline = aHighlight(id: 2, anchor: "epubcfi(/6/8!/4/2,/1:0,/1:5)")
+        let first = aHighlight(id: 3, anchor: cfi("/4/2"), spine: 1)
+
+        #expect(ids(HighlightList.sorted([placed, offline, first], by: .book)) == [3, 2, 1])
+    }
+
+    @Test("sorts the same from an index built once as from one built per call")
+    func sortsTheSameFromAnIndexBuiltOnce() {
+        let list = [
+            aHighlight(id: 1, anchor: cfi("/4/10"), spine: 2, createdAt: 100),
+            aHighlight(id: 2, anchor: "epubcfi(/6/4!/4/2,/1:0,/1:5)", createdAt: 5),
+            aHighlight(id: 3, anchor: cfi("/4/2"), spine: 2, createdAt: 300),
+        ]
+
+        let once = HighlightList.sorted(list, by: .book, index: HighlightIndex(list))
+
+        #expect(ids(once) == ids(HighlightList.sorted(list, by: .book)))
+        #expect(ids(once) == [2, 3, 1])
+    }
+
     @Test("orders by creation time for newest and oldest", arguments: [
         (HighlightSort.newest, [3, 2, 1]), (HighlightSort.oldest, [1, 2, 3]),
     ])
@@ -295,5 +326,29 @@ struct SearchSummaryTests {
         map.pdfPages = [aHighlight(id: 90_000)]
 
         #expect(HighlightList.searchSummary(map) == "4 matches in 3 chapters")
+    }
+}
+
+@Suite("Highlight index")
+struct HighlightIndexTests {
+    @Test("searches a note from the text it worked out when it was built")
+    func searchesANoteFromTheTextItWorkedOutWhenItWasBuilt() {
+        let list = [noted(1, "fire\n\nplace"), noted(2, "rain")]
+
+        let found = HighlightList.filtered(
+            list, by: HighlightFilter(query: "fire place"), index: HighlightIndex(list)
+        )
+
+        #expect(ids(found) == [1])
+    }
+
+    @Test("still places a highlight the index was not built for")
+    func stillPlacesAHighlightTheIndexWasNotBuiltFor() {
+        let known = aHighlight(id: 1, anchor: "epubcfi(/6/22!/4/2,/1:0,/1:5)")
+        let newer = aHighlight(id: 2, anchor: "epubcfi(/6/4!/4/2,/1:0,/1:5)")
+
+        let sorted = HighlightList.sorted([known, newer], by: .book, index: HighlightIndex([known]))
+
+        #expect(ids(sorted) == [2, 1])
     }
 }

@@ -236,3 +236,38 @@ struct HighlightsSearchStateTests {
         #expect(browse.filter == HighlightFilter(color: .rose, scope: .notes, query: ""))
     }
 }
+
+@Suite("Highlights empty chapters")
+struct HighlightsEmptyChaptersTests {
+    private let map = aMap([26: 15, 28: 15])
+
+    @Test("counts the chapters with nothing yet when nothing narrows the list")
+    func countsTheChaptersWithNothingYetWhenNothingNarrowsTheList() {
+        #expect(HighlightsBrowse(map: map, readingColumn: 27).countsEmptyChapters)
+    }
+
+    @Test("leaves them out while a colour is chosen, since they hold other colours")
+    func leavesThemOutWhileAColourIsChosen() {
+        var browse = HighlightsBrowse(map: map, readingColumn: 27)
+        browse.filter.color = .rose
+
+        #expect(!browse.countsEmptyChapters)
+    }
+
+    @Test("leaves them out while a search is narrowing the list")
+    func leavesThemOutWhileASearchIsNarrowingTheList() {
+        var browse = HighlightsBrowse(map: map, readingColumn: 27)
+        browse.filter.query = "fire"
+
+        #expect(!browse.countsEmptyChapters)
+    }
+
+    @Test("counts them again once the colour is cleared")
+    func countsThemAgainOnceTheColourIsCleared() {
+        var browse = HighlightsBrowse(map: map, readingColumn: 27)
+        browse.filter.color = .rose
+        browse.filter.color = nil
+
+        #expect(browse.countsEmptyChapters)
+    }
+}
