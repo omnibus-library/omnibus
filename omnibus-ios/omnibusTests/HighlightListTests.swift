@@ -110,3 +110,190 @@ struct HighlightColorFilterTests {
         #expect(ids(found) == [1, 2, 3])
     }
 }
+
+private func noted(_ id: Int64, _ note: String) -> Highlight {
+    aHighlight(id: id, note: note)
+}
+
+@Suite("Highlight search")
+struct HighlightSearchTests {
+    @Test("matches a query in the note's displayed text, ignoring case")
+    func matchesAQueryInTheNotesDisplayedText() {
+        let list = [noted(1, "fire imagery again"), noted(2, "nothing here")]
+
+        let found = HighlightList.filtered(list, by: HighlightFilter(query: "FIRE"))
+
+        #expect(ids(found) == [1])
+    }
+
+    @Test("matches a query in the passage text")
+    func matchesAQueryInThePassageText() {
+        let list = [aHighlight(id: 1, text: "The fire spreads"), aHighlight(id: 2, text: "Rain falls")]
+
+        let found = HighlightList.filtered(list, by: HighlightFilter(query: "fire"))
+
+        #expect(ids(found) == [1])
+    }
+
+    @Test("leaves out a passage-only match in notes scope")
+    func leavesOutAPassageOnlyMatchInNotesScope() {
+        let list = [aHighlight(id: 1, text: "The fire spreads"), noted(2, "fire notes")]
+
+        let found = HighlightList.filtered(list, by: HighlightFilter(scope: .notes, query: "fire"))
+
+        #expect(ids(found) == [2])
+    }
+
+    @Test("leaves out a note-only match in passages scope")
+    func leavesOutANoteOnlyMatchInPassagesScope() {
+        let list = [aHighlight(id: 1, text: "The fire spreads"), noted(2, "fire notes")]
+
+        let found = HighlightList.filtered(list, by: HighlightFilter(scope: .passages, query: "fire"))
+
+        #expect(ids(found) == [1])
+    }
+
+    @Test("keeps every highlight for a blank query whatever the scope")
+    func keepsEveryHighlightForABlankQueryWhateverTheScope() {
+        let list = [aHighlight(id: 1), noted(2, "fire")]
+
+        let found = HighlightList.filtered(list, by: HighlightFilter(scope: .notes, query: "   "))
+
+        #expect(ids(found) == [1, 2])
+    }
+
+    @Test("matches a phrase across two paragraphs of a note")
+    func matchesAPhraseAcrossTwoParagraphsOfANote() {
+        let list = [noted(1, "fire\n\nplace")]
+
+        let found = HighlightList.filtered(list, by: HighlightFilter(query: "fire place"))
+
+        #expect(ids(found) == [1])
+    }
+
+    @Test("matches a phrase across a line break in the passage")
+    func matchesAPhraseAcrossALineBreakInThePassage() {
+        let list = [aHighlight(id: 1, text: "The fire\n  spreads")]
+
+        let found = HighlightList.filtered(list, by: HighlightFilter(query: " fire   spreads "))
+
+        #expect(ids(found) == [1])
+    }
+
+    @Test("does not join two paragraphs of a note into one word")
+    func doesNotJoinTwoParagraphsOfANoteIntoOneWord() {
+        let list = [noted(1, "fire\n\nplace")]
+
+        let found = HighlightList.filtered(list, by: HighlightFilter(query: "fireplace"))
+
+        #expect(found.isEmpty)
+    }
+
+    @Test("never matches a link's address, but matches its text")
+    func neverMatchesALinksAddressButMatchesItsText() {
+        let list = [noted(1, "[link](https://fire.example)")]
+
+        #expect(HighlightList.filtered(list, by: HighlightFilter(query: "fire")).isEmpty)
+        #expect(ids(HighlightList.filtered(list, by: HighlightFilter(query: "link"))) == [1])
+    }
+
+    @Test("never matches text inside a spoiler")
+    func neverMatchesTextInsideASpoiler() {
+        let list = [noted(1, "She ||fire|| later.")]
+
+        #expect(HighlightList.filtered(list, by: HighlightFilter(query: "fire")).isEmpty)
+        #expect(ids(HighlightList.filtered(list, by: HighlightFilter(query: "later"))) == [1])
+    }
+
+    @Test("narrows by colour and query together")
+    func narrowsByColourAndQueryTogether() {
+        let list = [
+            aHighlight(id: 1, color: .rose, text: "fire"),
+            aHighlight(id: 2, color: .amber, text: "fire"),
+            aHighlight(id: 3, color: .rose, text: "rain"),
+        ]
+
+        let found = HighlightList.filtered(list, by: HighlightFilter(color: .rose, query: "fire"))
+
+        #expect(ids(found) == [1])
+    }
+}
+
+@Suite("Note text")
+struct NoteTextTests {
+    @Test("sets blocks apart with a space and collapses whitespace")
+    func setsBlocksApartWithASpaceAndCollapsesWhitespace() {
+        #expect(HighlightList.noteText("fire\n\nplace\n- one\n- two") == "fire place one two")
+    }
+
+    @Test("drops a spoiler and a link's address")
+    func dropsASpoilerAndALinksAddress() {
+        #expect(HighlightList.noteText("a ||secret|| b [site](https://x.example)") == "a b site")
+    }
+
+    @Test("is empty without a note")
+    func isEmptyWithoutANote() {
+        #expect(HighlightList.noteText(nil) == "")
+    }
+}
+
+@Suite("Match ranges")
+struct MatchRangesTests {
+    @Test("finds every case-insensitive match in order")
+    func findsEveryCaseInsensitiveMatchInOrder() {
+        let text = "Fire and fire"
+
+        let ranges = HighlightList.matchRanges(in: text, query: "fire")
+
+        #expect(ranges.map { String(text[$0]) } == ["Fire", "fire"])
+    }
+
+    @Test("finds a phrase across a line break")
+    func findsAPhraseAcrossALineBreak() {
+        let text = "The fire\n  spreads fast"
+
+        let ranges = HighlightList.matchRanges(in: text, query: "fire spreads")
+
+        #expect(ranges.map { String(text[$0]) } == ["fire\n  spreads"])
+    }
+
+    @Test("finds nothing for a text without the query")
+    func findsNothingForATextWithoutTheQuery() {
+        #expect(HighlightList.matchRanges(in: "Rain falls", query: "fire").isEmpty)
+    }
+
+    @Test("finds nothing for a blank query")
+    func findsNothingForABlankQuery() {
+        #expect(HighlightList.matchRanges(in: "Rain falls", query: "  ").isEmpty)
+    }
+
+    @Test("treats a query's punctuation as plain text")
+    func treatsAQuerysPunctuationAsPlainText() {
+        let text = "a (b) c"
+
+        #expect(HighlightList.matchRanges(in: text, query: "(b)").map { String(text[$0]) } == ["(b)"])
+    }
+}
+
+@Suite("Search summary")
+struct SearchSummaryTests {
+    @Test("counts matches and the chapters holding them")
+    func countsMatchesAndTheChaptersHoldingThem() {
+        let map = aMap([1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2])
+
+        #expect(HighlightList.searchSummary(map) == "14 matches in 7 chapters")
+    }
+
+    @Test("uses the singular for one match in one chapter")
+    func usesTheSingularForOneMatchInOneChapter() {
+        #expect(HighlightList.searchSummary(aMap([3: 1])) == "1 match in 1 chapter")
+    }
+
+    @Test("counts the PDF pages and unplaced groups as a group each")
+    func countsThePdfPagesAndUnplacedGroupsAsAGroupEach() {
+        var map = aMap([3: 2], unplaced: 1)
+        map.pdfPages = [aHighlight(id: 90_000)]
+
+        #expect(HighlightList.searchSummary(map) == "4 matches in 3 chapters")
+    }
+}

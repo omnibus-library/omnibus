@@ -153,6 +153,24 @@ enum JournalMarkdown {
         )) ?? AttributedString(source)
     }
 
+    /// `run` with every match of `query` marked: underlined, in `tint` on a wash of it.
+    static func marking(
+        _ run: AttributedString, query: String, tint: Color = HighlightColor.amber.tint
+    ) -> AttributedString {
+        var marked = run
+        let plain = String(run.characters)
+        for match in HighlightList.matchRanges(in: plain, query: query) {
+            let offset = plain.distance(from: plain.startIndex, to: match.lowerBound)
+            let length = plain.distance(from: match.lowerBound, to: match.upperBound)
+            let lower = marked.characters.index(marked.startIndex, offsetBy: offset)
+            let upper = marked.characters.index(lower, offsetBy: length)
+            marked[lower..<upper].foregroundColor = tint
+            marked[lower..<upper].backgroundColor = tint.opacity(0.18)
+            marked[lower..<upper].underlineStyle = Text.LineStyle.single
+        }
+        return marked
+    }
+
     /// The block as assistive tech should hear it: markup resolved, and every
     /// still-hidden span named rather than read out. Blurring a run hides it
     /// from exactly one audience and not from the other — VoiceOver speaks
@@ -448,6 +466,8 @@ struct JournalBody: View {
     /// The face prose is set in: the reading face for an entry, the interface
     /// face where it sits among the book page's controls.
     var face: Face = .reading
+    /// A search whose matches are marked in the prose — never in a spoiler, which stays as it is.
+    var marking: String? = nil
 
     enum Face {
         case reading, interface
@@ -601,7 +621,9 @@ struct JournalBody: View {
     private func piece(_ span: JournalSpan, ink: Color) -> Text {
         switch span {
         case .prose(let source):
-            return Text(JournalMarkdown.inline(source))
+            let run = JournalMarkdown.inline(source)
+            guard let marking else { return Text(run) }
+            return Text(JournalMarkdown.marking(run, query: marking))
         case .spoiler(let source, let id):
             var run = JournalMarkdown.inline(source)
             run.foregroundColor = ink

@@ -1,7 +1,7 @@
 //  BookHighlightsTab.swift
 //  The Highlights tab: a map of the book above its kept lines, grouped into the chapters they sit in,
-//  each with its color hung off it as a ribbon. The rules live in `BookMap`, `HighlightList` and
-//  `HighlightsBrowse`; this draws what they decide.
+//  each with its color hung off it as a ribbon, and searchable by passage and note. The rules live in
+//  `BookMap`, `HighlightList` and `HighlightsBrowse`; this draws what they decide.
 
 import SwiftUI
 
@@ -17,6 +17,9 @@ struct BookHighlightsTab: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Held from the first draw of the map, so the open rule is taken once.
     @State private var browse: HighlightsBrowse?
+    /// Whether the search field has taken the heading's place.
+    @State private var searchOpen = false
+    @FocusState private var searchFocused: Bool
 
     /// What the tab can say about the book's structure yet.
     private enum Structure {
@@ -42,15 +45,19 @@ struct BookHighlightsTab: View {
     var body: some View {
         ScrollViewReader { proxy in
             VStack(alignment: .leading, spacing: 0) {
-                SectionHeading(title: "Highlights", count: model.highlights.count)
                 content(proxy)
             }
         }
     }
 
+    private var heading: some View {
+        SectionHeading(title: "Highlights", count: model.highlights.count)
+    }
+
     @ViewBuilder
     private func content(_ proxy: ScrollViewProxy) -> some View {
         if model.highlights.isEmpty {
+            heading
             Text("Highlight while you read to keep passages here.")
                 .font(.ui(16))
                 .foregroundStyle(palette.ink1Color)
@@ -59,6 +66,7 @@ struct BookHighlightsTab: View {
         } else {
             switch structure {
             case .waiting:
+                heading
                 HStack(spacing: 10) {
                     ProgressView().controlSize(.small).tint(palette.ink1Color)
                     Text("Placing your highlights")
@@ -67,12 +75,14 @@ struct BookHighlightsTab: View {
                 }
                 .padding(.top, 12)
             case .failed:
+                heading
                 Text("The chapters couldn\u{2019}t load.")
                     .font(.ui(15))
                     .foregroundStyle(palette.ink1Color)
                     .padding(.top, 8)
                 bookOrderList
             case .unmapped:
+                heading
                 bookOrderList
             case .ready(let built):
                 ready(built, proxy)
@@ -98,12 +108,30 @@ struct BookHighlightsTab: View {
         let everything = BookMapRules.build(model.highlights, structure: built)
         let mark = readerMark(built)
         let current = browse ?? HighlightsBrowse(map: everything, readingColumn: mark?.column)
-        // The colour narrows the list before the map is built, so the map, rows and counts all follow it.
+        // The filters narrow the list before the map is built, so the map, rows and counts all follow them.
         let listed = HighlightList.filtered(model.highlights, by: current.filter)
         let map = current.filter == HighlightFilter()
             ? everything : BookMapRules.build(listed, structure: built)
+        // A search is read as rows, whichever view the reader left off in.
+        let asRows = searchOpen || current.view == .chapters
 
-        BookMapView(map: map, mark: mark) { column in
+        header(current)
+
+        if searchOpen {
+            PillSwitch(
+                options: HighlightScope.allCases, selection: current.filter.scope,
+                label: { $0.label }, stretches: true
+            ) { scope in
+                update(current) { $0.filter.scope = scope }
+            }
+            .padding(.top, 10)
+        }
+
+        BookMapView(
+            map: map, mark: mark,
+            summary: current.isSearching && !listed.isEmpty ? HighlightList.searchSummary(map) : nil,
+            dimsEmptyColumns: current.isSearching
+        ) { column in
             jump(to: column, in: map, current: current, proxy: proxy)
         }
         .padding(.top, 12)
@@ -114,30 +142,37 @@ struct BookHighlightsTab: View {
         }
         .padding(.top, 8)
 
-        HStack(spacing: 12) {
-            ViewSwitch(selection: current.view) { view in
-                update(current) { $0.view = view }
-            }
-            Spacer(minLength: 0)
-            if current.view == .all {
-                SortMenu(selection: current.sort) { sort in
-                    update(current) { $0.sort = sort }
+        if !searchOpen {
+            HStack(spacing: 12) {
+                PillSwitch(
+                    options: HighlightsView.allCases, selection: current.view, label: { $0.label }
+                ) { view in
+                    update(current) { $0.view = view }
+                }
+                Spacer(minLength: 0)
+                if current.view == .all {
+                    SortMenu(selection: current.sort) { sort in
+                        update(current) { $0.sort = sort }
+                    }
                 }
             }
+            .padding(.top, 8)
         }
-        .padding(.top, 8)
 
-        switch current.view {
-        case .chapters:
+        if current.isSearching && listed.isEmpty {
+            noMatches(current)
+        } else if asRows {
             ChapterRowsView(
                 map: map, rows: current.rows(in: map), readingColumn: mark?.column, browse: current,
-                jumpClearance: jumpClearance,
+                countsEmptyChapters: !current.isSearching, jumpClearance: jumpClearance,
                 onToggle: { key in update(current) { $0.toggle(key) } },
                 onFold: { update(current) { $0.toggleFold() } },
-                card: { highlight in keptLine(highlight) }
+                card: { highlight in
+                    keptLine(highlight, marking: current.isSearching ? current.filter.query : nil)
+                }
             )
             .padding(.top, 8)
-        case .all:
+        } else {
             // Lazy: a heavily-annotated book's list has no upper bound.
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(HighlightList.sorted(listed, by: current.sort)) { highlight in
@@ -164,12 +199,13 @@ struct BookHighlightsTab: View {
         )
     }
 
-    private func update(_ current: HighlightsBrowse, _ edit: (inout HighlightsBrowse) -> Void) {
+    /// Applies `edit` to the browse state, animated unless the reader prefers reduced motion (or is typing).
+    private func update(
+        _ current: HighlightsBrowse, animated: Bool = true, _ edit: (inout HighlightsBrowse) -> Void
+    ) {
         var next = browse ?? current
-        withAnimation(reduceMotion ? nil : Motion.settle) {
-            edit(&next)
-            browse = next
-        }
+        edit(&next)
+        withAnimation(animated && !reduceMotion ? Motion.settle : nil) { browse = next }
     }
 
     private func jump(
@@ -193,7 +229,7 @@ struct BookHighlightsTab: View {
         }
     }
 
-    private func keptLine(_ highlight: Highlight) -> some View {
+    private func keptLine(_ highlight: Highlight, marking: String? = nil) -> some View {
         KeptLineRow(
             highlight: highlight,
             chapter: ChapterLocator.label(
@@ -204,8 +240,111 @@ struct BookHighlightsTab: View {
             ),
             onQuote: { onQuote(highlight) },
             onOpenInBook: { onOpenInBook(highlight) },
-            onChange: { Task { await model.load(uuid: book.uuid) } }
+            onChange: { Task { await model.load(uuid: book.uuid) } },
+            marking: marking
         )
+    }
+
+    // MARK: - Search
+
+    /// The heading with the way into search, or the field that has taken its place.
+    @ViewBuilder
+    private func header(_ current: HighlightsBrowse) -> some View {
+        if searchOpen {
+            HStack(spacing: 12) {
+                searchField(current)
+                Button("Cancel") {
+                    searchFocused = false
+                    update(current, animated: false) { $0.clearSearch() }
+                    searchOpen = false
+                }
+                .font(.ui(16))
+                .foregroundStyle(palette.bookText)
+                .frame(minHeight: 44)
+            }
+        } else {
+            HStack(alignment: .center, spacing: 12) {
+                heading
+                Spacer(minLength: 0)
+                Button {
+                    Haptics.tap()
+                    searchOpen = true
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(palette.ink0Color)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(palette.bg2Color))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Search highlights")
+            }
+        }
+    }
+
+    private func searchField(_ current: HighlightsBrowse) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(palette.ink2Color)
+            TextField("Search highlights", text: queryBinding(current))
+                .font(.ui(16))
+                .foregroundStyle(palette.ink0Color)
+                .focused($searchFocused)
+                .submitLabel(.search)
+                .onSubmit { searchFocused = false }
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            if !current.filter.query.isEmpty {
+                Button {
+                    update(current, animated: false) { $0.clearSearch() }
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 17))
+                        .foregroundStyle(palette.ink2Color)
+                        .frame(width: 32, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 44)
+        .background(Capsule().fill(palette.bg2Color))
+        .onAppear { searchFocused = true }
+    }
+
+    /// The field's text, which clears the search outright once it is emptied: the rows return to how the
+    /// tab opened them.
+    private func queryBinding(_ current: HighlightsBrowse) -> Binding<String> {
+        Binding(
+            get: { (browse ?? current).filter.query },
+            set: { text in
+                update(current, animated: false) { next in
+                    let wasSearching = next.isSearching
+                    next.filter.query = text
+                    if wasSearching && text.nilIfBlank == nil { next.clearSearch() }
+                }
+            }
+        )
+    }
+
+    private func noMatches(_ current: HighlightsBrowse) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("No highlights match \u{201C}\(current.filter.query.nilIfBlank ?? "")\u{201D}.")
+                .font(.ui(16))
+                .foregroundStyle(palette.ink1Color)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Clear") {
+                update(current, animated: false) { $0.clearSearch() }
+            }
+            .font(.ui(16, weight: .semibold))
+            .foregroundStyle(palette.bookText)
+            .frame(minHeight: 44)
+        }
+        .padding(.top, 16)
     }
 }
 
@@ -263,24 +402,29 @@ private struct ColorChips: View {
     }
 }
 
-/// By chapter or All, as a pill with the chosen side raised.
-private struct ViewSwitch: View {
-    let selection: HighlightsView
-    var onSelect: (HighlightsView) -> Void
+/// A pill of options with the chosen one raised: By chapter or All, and where a search looks.
+private struct PillSwitch<Option: Hashable>: View {
+    let options: [Option]
+    let selection: Option
+    let label: (Option) -> String
+    /// Whether the pill fills the width, its options sharing it equally.
+    var stretches = false
+    var onSelect: (Option) -> Void
 
     @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(HighlightsView.allCases, id: \.self) { option in
+            ForEach(options, id: \.self) { option in
                 Button {
                     Haptics.select()
                     onSelect(option)
                 } label: {
-                    Text(option.label)
+                    Text(label(option))
                         .font(.ui(15, weight: selection == option ? .semibold : .medium))
                         .foregroundStyle(selection == option ? palette.ink0Color : palette.ink2Color)
                         .padding(.horizontal, 18)
+                        .frame(maxWidth: stretches ? .infinity : nil)
                         .frame(height: 36)
                         .background(
                             Capsule().fill(selection == option ? palette.bg3Color : Color.clear)
@@ -365,6 +509,8 @@ struct KeptLineRow: View {
     var onOpenInBook: () -> Void
     /// Run after a write, for the page to read the list again.
     var onChange: () -> Void
+    /// A search whose matches are marked in the passage and the note.
+    var marking: String? = nil
 
     @Environment(\.palette) private var palette
     @State private var editingNote = false
@@ -389,7 +535,7 @@ struct KeptLineRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let text = highlight.text?.nilIfBlank {
-                Text(text)
+                passage(text)
                     .font(.display(22, weight: .medium))
                     .foregroundStyle(palette.ink0Color)
                     .fixedSize(horizontal: false, vertical: true)
@@ -401,7 +547,7 @@ struct KeptLineRow: View {
             }
 
             if let note = highlight.note?.nilIfBlank {
-                JournalBody(md: note, face: .interface)
+                JournalBody(md: note, face: .interface, marking: marking)
                     .padding(.top, 8)
             }
 
@@ -441,6 +587,11 @@ struct KeptLineRow: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    private func passage(_ text: String) -> Text {
+        guard let marking else { return Text(text) }
+        return Text(JournalMarkdown.marking(AttributedString(text), query: marking))
     }
 
     private var actions: some View {

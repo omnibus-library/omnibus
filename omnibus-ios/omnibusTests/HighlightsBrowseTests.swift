@@ -158,3 +158,81 @@ struct HighlightsAllViewTests {
         #expect(rows.folded.isEmpty)
     }
 }
+
+@Suite("Highlights search state")
+struct HighlightsSearchStateTests {
+    /// 30 highlights, so only the reader's chapter, 26, starts open.
+    private let map = aMap([26: 15, 28: 15])
+
+    private func searching(_ browse: HighlightsBrowse, for query: String) -> HighlightsBrowse {
+        var next = browse
+        next.filter.query = query
+        return next
+    }
+
+    @Test("is searching once the query holds more than whitespace")
+    func isSearchingOnceTheQueryHoldsMoreThanWhitespace() {
+        let browse = HighlightsBrowse(map: map, readingColumn: 27)
+
+        #expect(!browse.isSearching)
+        #expect(!searching(browse, for: "  ").isSearching)
+        #expect(searching(browse, for: "fire").isSearching)
+    }
+
+    @Test("opens every row while searching")
+    func opensEveryRowWhileSearching() {
+        let browse = searching(HighlightsBrowse(map: map, readingColumn: 27), for: "fire")
+
+        #expect(browse.isOpen(.chapter(26)))
+        #expect(browse.isOpen(.chapter(28)))
+        #expect(browse.isOpen(.unplaced))
+    }
+
+    @Test("lists every chapter with a match, none folded, whatever the open rule chose")
+    func listsEveryChapterWithAMatchNoneFolded() {
+        let browse = searching(HighlightsBrowse(map: map, readingColumn: 27), for: "fire")
+
+        let rows = browse.rows(in: map)
+
+        #expect(rows.lead.map { $0.index } == [26, 28])
+        #expect(rows.folded.isEmpty)
+    }
+
+    @Test("keeps a row the reader closed shut while the query changes")
+    func keepsARowTheReaderClosedShutWhileTheQueryChanges() {
+        var browse = searching(HighlightsBrowse(map: map, readingColumn: 27), for: "fire")
+
+        browse.toggle(.chapter(26))
+        browse = searching(browse, for: "fires")
+
+        #expect(!browse.isOpen(.chapter(26)))
+        #expect(browse.isOpen(.chapter(28)))
+    }
+
+    @Test("clearing the search empties the query and restores the rows the tab opened with")
+    func clearingTheSearchEmptiesTheQueryAndRestoresTheRowsTheTabOpenedWith() {
+        var browse = HighlightsBrowse(map: map, readingColumn: 27)
+        browse.toggle(.chapter(28))
+        browse.toggleFold()
+        browse = searching(browse, for: "fire")
+        browse.toggle(.chapter(26))
+
+        browse.clearSearch()
+
+        #expect(browse.filter.query.isEmpty)
+        #expect(!browse.isSearching)
+        #expect(browse.isOpen(.chapter(26)))
+        #expect(!browse.isOpen(.chapter(28)))
+        #expect(!browse.foldOpen)
+    }
+
+    @Test("clearing the search keeps the colour and scope the reader chose")
+    func clearingTheSearchKeepsTheColourAndScope() {
+        var browse = HighlightsBrowse(map: map, readingColumn: 27)
+        browse.filter = HighlightFilter(color: .rose, scope: .notes, query: "fire")
+
+        browse.clearSearch()
+
+        #expect(browse.filter == HighlightFilter(color: .rose, scope: .notes, query: ""))
+    }
+}

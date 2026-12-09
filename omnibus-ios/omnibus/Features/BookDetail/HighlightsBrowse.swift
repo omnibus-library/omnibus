@@ -36,7 +36,11 @@ struct HighlightsBrowse {
 
     /// The open rule's choice, taken once so that opening a chapter never reorders the rows under the reader's hand.
     private let ruleOpen: Set<Int>
+    /// The rows the tab opened with, which clearing a search returns to.
+    private let startOpen: Set<RowKey>
     private var open: Set<RowKey>
+    /// The rows the reader closed during this search: every row with a match is open until then.
+    private var closedWhileSearching: Set<RowKey> = []
     private(set) var foldOpen = false
 
     init(map: BookMap, readingColumn: Int?) {
@@ -44,24 +48,44 @@ struct HighlightsBrowse {
         var keys = Set(ruleOpen.map { RowKey.chapter($0) })
         // The groups come with the chapters only while every chapter does.
         if map.total < BookMapRules.openAllBelow { keys.formUnion([.pdfPages, .unplaced]) }
+        startOpen = keys
         open = keys
     }
 
+    /// Whether a search is narrowing the list: the query holds more than whitespace.
+    var isSearching: Bool {
+        filter.query.nilIfBlank != nil
+    }
+
     func isOpen(_ key: RowKey) -> Bool {
-        open.contains(key)
+        isSearching ? !closedWhileSearching.contains(key) : open.contains(key)
     }
 
     mutating func toggle(_ key: RowKey) {
-        if open.remove(key) == nil { open.insert(key) }
+        if isSearching {
+            if closedWhileSearching.remove(key) == nil { closedWhileSearching.insert(key) }
+        } else if open.remove(key) == nil {
+            open.insert(key)
+        }
+    }
+
+    /// Empties the query, and puts the rows back as the tab opened them, the fold shut.
+    mutating func clearSearch() {
+        filter.query = ""
+        closedWhileSearching = []
+        open = startOpen
+        foldOpen = false
     }
 
     mutating func toggleFold() {
         foldOpen.toggle()
     }
 
-    /// The rows to list: the open rule's chapter leading with the rest folded, else every chapter with highlights.
+    /// The rows to list: the open rule's chapter leading with the rest folded, else every chapter with
+    /// highlights — which is every one with a match while searching, none folded.
     func rows(in map: BookMap) -> (lead: [MapColumn], folded: [MapColumn]) {
-        BookMapRules.rows(map, open: ruleOpen)
+        if isSearching { return (map.filled, []) }
+        return BookMapRules.rows(map, open: ruleOpen)
     }
 
     /// What a jump to `column` does and where it lands, or `nil` for a column with no highlights. In the

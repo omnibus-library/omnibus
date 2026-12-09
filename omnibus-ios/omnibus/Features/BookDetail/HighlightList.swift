@@ -1,7 +1,7 @@
 //  HighlightList.swift
-//  How the Highlights tab narrows and orders its list: the colour filter, and the five sorts, with
-//  book order following where a passage sits inside its document rather than when it was made.
-//  Ported from the web client's `highlightList.ts`.
+//  How the Highlights tab narrows and orders its list: the colour filter, search over passages and
+//  notes as the reader sees them, and the five sorts, with book order following where a passage sits
+//  inside its document rather than when it was made. Ported from the web client's `highlightList.ts`.
 
 import Foundation
 
@@ -19,23 +19,104 @@ enum HighlightSort: CaseIterable {
     }
 }
 
+/// Where a search looks.
+enum HighlightScope: CaseIterable {
+    case both, passages, notes
+
+    var label: String {
+        switch self {
+        case .both: "Passages & notes"
+        case .passages: "Passages"
+        case .notes: "Notes"
+        }
+    }
+}
+
 struct HighlightFilter: Equatable {
     /// `nil` keeps every colour.
     var color: HighlightColor? = nil
+    var scope = HighlightScope.both
+    /// A blank query keeps every highlight and ignores `scope`.
+    var query = ""
 }
 
 enum HighlightList {
-    /// The highlights that pass the filter, in the order given.
+    /// The highlights that pass the colour and search filters, in the order given.
     static func filtered(_ list: [Highlight], by filter: HighlightFilter) -> [Highlight] {
-        list.filter { filter.color == nil || $0.color == filter.color }
+        let query = collapse(filter.query.trimmingCharacters(in: .whitespacesAndNewlines)).lowercased()
+        return list.filter { highlight in
+            (filter.color == nil || highlight.color == filter.color)
+                && (query.isEmpty || matches(highlight, query: query, scope: filter.scope))
+        }
     }
+
+    // MARK: - Search
+
+    /// Whitespace runs as one space, the way the page draws them, so a query can span a line break.
+    private static func collapse(_ text: String) -> String {
+        text.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+    }
+
+    private static func matches(_ highlight: Highlight, query: String, scope: HighlightScope) -> Bool {
+        let inPassage = scope != .notes && collapse(highlight.text ?? "").lowercased().contains(query)
+        return inPassage
+            || (scope != .passages && noteText(highlight.note).lowercased().contains(query))
+    }
+
+    /// What a reader sees of a note: outside any spoiler, never a link's address, blocks set apart.
+    static func noteText(_ note: String?) -> String {
+        guard let note else { return "" }
+        let blocks = JournalMarkdown.blocks(note).map { block -> String in
+            switch block {
+            case .heading(_, let spans), .paragraph(let spans), .quote(let spans):
+                return visibleText(spans)
+            case .bullets(let items), .numbered(let items, _):
+                return items.map { visibleText($0) }.joined(separator: " ")
+            case .code(let source):
+                return source
+            case .rule:
+                return ""
+            }
+        }
+        return collapse(blocks.joined(separator: " ")).trimmingCharacters(in: .whitespaces)
+    }
+
+    private static func visibleText(_ spans: [JournalSpan]) -> String {
+        spans.map { span -> String in
+            guard case .prose(let text) = span else { return "" }
+            return String(JournalMarkdown.inline(text).characters)
+        }.joined()
+    }
+
+    /// Every case-insensitive, non-overlapping match of `query` in `text`, a run of whitespace in the
+    /// query standing for any run in the text.
+    static func matchRanges(in text: String, query: String) -> [Range<String.Index>] {
+        let words = query.split(whereSeparator: { $0.isWhitespace })
+            .map { NSRegularExpression.escapedPattern(for: String($0)) }
+        guard !words.isEmpty,
+              let regex = try? NSRegularExpression(
+                  pattern: words.joined(separator: #"\s+"#), options: [.caseInsensitive]
+              )
+        else { return [] }
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
+            .compactMap { Range($0.range, in: text) }
+    }
+
+    /// The line over the map while searching: "14 matches in 7 chapters". The PDF pages and unplaced
+    /// groups count as one place each.
+    static func searchSummary(_ map: BookMap) -> String {
+        let groups = [map.pdfPages, map.unplaced].filter { !$0.isEmpty }.count
+        let places = map.filled.count + groups
+        let matches = map.total == 1 ? "1 match" : "\(map.total) matches"
+        return "\(matches) in \(StatsFormat.counted(Int64(places), "chapter"))"
+    }
+
+    // MARK: - Order
 
     /// A sorted copy of the list.
     static func sorted(_ list: [Highlight], by sort: HighlightSort) -> [Highlight] {
         list.sorted { compare($0, $1, by: sort) < 0 }
     }
-
-    // MARK: - Orders
 
     private static func compare(_ a: Highlight, _ b: Highlight, by sort: HighlightSort) -> Int {
         switch sort {

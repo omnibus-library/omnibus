@@ -8,6 +8,10 @@ import SwiftUI
 struct BookMapView: View {
     let map: BookMap
     let mark: ReaderMark?
+    /// The line a search leaves in the card, in place of the way to jump.
+    var summary: String?
+    /// Whether the columns holding nothing are dimmed, as while a search leaves most of them empty.
+    var dimsEmptyColumns = false
     var onJump: (Int) -> Void
 
     @Environment(\.palette) private var palette
@@ -25,10 +29,16 @@ struct BookMapView: View {
             .frame(height: Self.labelRoom + Self.plateHeight + Self.numberRoom)
             .accessibilityHidden(true)
 
-            if !map.filled.isEmpty {
+            if summary != nil || showsJump {
                 HStack {
+                    if let summary {
+                        Text(summary)
+                            .font(.ui(14))
+                            .foregroundStyle(palette.ink1Color)
+                            .padding(.vertical, 12)
+                    }
                     Spacer(minLength: 0)
-                    jumpMenu
+                    if showsJump { jumpMenu }
                 }
             }
         }
@@ -38,6 +48,10 @@ struct BookMapView: View {
         .background(
             RoundedRectangle(cornerRadius: Radius.lg, style: .continuous).fill(palette.bg1Color)
         )
+    }
+
+    private var showsJump: Bool {
+        !dimsEmptyColumns && !map.filled.isEmpty
     }
 
     // MARK: - Columns
@@ -66,6 +80,7 @@ struct BookMapView: View {
 
     private func plate(_ column: MapColumn, width: CGFloat, busiest: Int) -> some View {
         let ahead = mark.map { column.index > $0.column } ?? false
+        let dimmed = ahead || (dimsEmptyColumns && column.highlights.isEmpty)
         return ZStack(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 3, style: .continuous).fill(palette.bg2Color)
             switch map.marks {
@@ -75,7 +90,7 @@ struct BookMapView: View {
         }
         .frame(width: width, height: Self.plateHeight)
         .clipped()
-        .opacity(ahead ? 0.45 : 1)
+        .opacity(dimmed ? 0.45 : 1)
     }
 
     /// One dot per highlight, wrapped to the column's width and sitting on its floor.
