@@ -1,6 +1,6 @@
 //! A club's books: starting and finishing, the library-record rule, history,
 //! up next with each permission branch, a purged book letting go of both, and
-//! a wishlist removal keeping a book a club holds.
+//! a wishlist removal keeping a book a club holds and can still start.
 
 use omnibus_shared::physical::WishlistSource;
 use omnibus_shared::ClubVisibility;
@@ -427,4 +427,47 @@ async fn remove_wishlist_entry_keeps_a_wishlist_only_book_a_club_holds() {
     let queued = up_next(&pool, id).await.unwrap();
     assert_eq!(queued.len(), 1);
     assert_eq!(uuid_of(&queued[0].book), Some(next));
+}
+
+#[tokio::test]
+async fn start_book_takes_a_suggested_wishlist_only_book_after_its_wishlist_entry_is_removed() {
+    let _covers = CoversTempDir::new("club_suggested_unwished");
+    let pool = pool().await;
+    let owner = reader(&pool, "owner").await;
+    let id = make_club(&pool, owner, ClubVisibility::Private)
+        .await
+        .summary
+        .id;
+    let next = wished_book(&pool, owner, "Next").await;
+    suggest_book(&pool, owner, id, &next).await.unwrap();
+    remove_wishlist_entry(&pool, owner.user_id, &next)
+        .await
+        .unwrap();
+
+    start_book(&pool, owner, id, &next).await.unwrap();
+    let held = current_book(&pool, id).await.unwrap().unwrap();
+    assert_eq!(held.book.unique_identifier, Some(next));
+    assert!(up_next(&pool, id).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn start_book_rereads_a_finished_wishlist_only_book_after_its_wishlist_entry_is_removed() {
+    let _covers = CoversTempDir::new("club_finished_unwished");
+    let pool = pool().await;
+    let owner = reader(&pool, "owner").await;
+    let id = make_club(&pool, owner, ClubVisibility::Private)
+        .await
+        .summary
+        .id;
+    let past = wished_book(&pool, owner, "Past").await;
+    start_book(&pool, owner, id, &past).await.unwrap();
+    finish_book(&pool, owner, id).await.unwrap();
+    remove_wishlist_entry(&pool, owner.user_id, &past)
+        .await
+        .unwrap();
+
+    start_book(&pool, owner, id, &past).await.unwrap();
+    let held = current_book(&pool, id).await.unwrap().unwrap();
+    assert_eq!(held.book.unique_identifier, Some(past));
+    assert_eq!(books_read(&pool, id).await.unwrap(), 1);
 }
