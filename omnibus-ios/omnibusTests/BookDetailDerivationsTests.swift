@@ -488,11 +488,50 @@ private let tocChapters = [
 
 @Test func detailsLeaveOutWhatTheRecordDoesNotHold() {
     var book = Book(id: 7, filename: "book.epub")
+    book.bookFiles = [BookFileInfo(id: 1, format: "EPUB", filename: "book", ordinal: 0)]
     book.series = "Sherlock Holmes"
     book.seriesIndex = "2"
     book.language = "en"
-    #expect(BookFilesCopy.details(book).map(\.key) == ["Series", "Language", "File"])
+    #expect(BookFilesCopy.details(book).map(\.key) == ["Series", "Language", "Files"])
     #expect(BookFilesCopy.details(book).first?.value == "Sherlock Holmes, book 2")
+}
+
+@Test func filesRowListsEveryFileEpubFirstWithItsExtension() {
+    var book = Book(id: 7, filename: "Piranesi.epub")
+    book.bookFiles = [
+        BookFileInfo(id: 2, format: "M4B", filename: "Piranesi", ordinal: 0),
+        BookFileInfo(id: 1, format: "EPUB", filename: "Piranesi", ordinal: 0),
+    ]
+    #expect(BookFilesCopy.details(book).last == DetailStatRow(key: "Files", value: "Piranesi.epub\nPiranesi.m4b"))
+}
+
+@Test func fileNamesKeepPartOrderAndGroupFormatsWhateverTheirCase() {
+    let files = [
+        BookFileInfo(id: 1, format: "MP3", filename: "Part 3", ordinal: 2),
+        BookFileInfo(id: 2, format: "mp3", filename: "Part 1", ordinal: 0),
+        BookFileInfo(id: 3, format: "Mp3", filename: "Part 2", ordinal: 1),
+    ]
+    #expect(BookFilesCopy.fileNames(files) == ["Part 1.mp3", "Part 2.mp3", "Part 3.mp3"])
+}
+
+@Test func filesRowIsLeftOutForABookWithNoFile() {
+    let book = Book(id: 7, filename: "")
+    #expect(!BookFilesCopy.details(book).map(\.key).contains("Files"))
+}
+
+@Test func filesShownCollapsesPastFourFiles() {
+    let thirteen = (1...13).map { "Part \($0).mp3" }
+    let collapsed = BookFilesCopy.filesShown(thirteen, expanded: false)
+    #expect(collapsed.lines == Array(thirteen.prefix(4)))
+    #expect(collapsed.toggle == "View all 13 files")
+
+    let expanded = BookFilesCopy.filesShown(thirteen, expanded: true)
+    #expect(expanded.lines == thirteen)
+    #expect(expanded.toggle == "Show fewer")
+
+    let four = Array(thirteen.prefix(4))
+    #expect(BookFilesCopy.filesShown(four, expanded: false).lines == four)
+    #expect(BookFilesCopy.filesShown(four, expanded: false).toggle == nil)
 }
 
 // MARK: - Journal previews

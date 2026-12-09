@@ -239,24 +239,87 @@ struct BookFilesTab: View {
     private var details: some View {
         VStack(spacing: 0) {
             ForEach(BookFilesCopy.details(book), id: \.key) { row in
-                HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Text(row.key)
-                        .foregroundStyle(palette.ink1Color)
-                    Spacer(minLength: 0)
-                    Text(row.value)
-                        .font(.ui(15, weight: .medium))
-                        .foregroundStyle(palette.ink0Color)
-                        .multilineTextAlignment(.trailing)
-                        .lineLimit(2)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
+                if row.key == "Files" {
+                    FilesDetailRow(row: row) { rule }
+                } else {
+                    detailRow(row)
                 }
-                .font(.ui(15))
-                .padding(.vertical, 11)
-                .overlay(alignment: .bottom) { rule }
-                .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    private func detailRow(_ row: DetailStatRow) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            Text(row.key)
+                .foregroundStyle(palette.ink1Color)
+            Spacer(minLength: 0)
+            Text(row.value)
+                .font(.ui(15, weight: .medium))
+                .foregroundStyle(palette.ink0Color)
+                .multilineTextAlignment(.trailing)
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+        }
+        .font(.ui(15))
+        .padding(.vertical, 11)
+        .overlay(alignment: .bottom) { rule }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The Details row naming every file, one per line. Past
+/// `BookFilesCopy.collapsedFiles` it shows that many under a "View all"
+/// button; the state is the view's own, so the row starts collapsed each
+/// time the page is built. VoiceOver and Copy carry every name either way.
+private struct FilesDetailRow<Rule: View>: View {
+    let row: DetailStatRow
+    @ViewBuilder var rule: () -> Rule
+
+    @Environment(\.palette) private var palette
+    @State private var expanded = false
+
+    var body: some View {
+        let all = row.value.components(separatedBy: "\n")
+        let shown = BookFilesCopy.filesShown(all, expanded: expanded)
+        VStack(alignment: .trailing, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                Text(row.key)
+                    .foregroundStyle(palette.ink1Color)
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 2) {
+                    ForEach(Array(shown.lines.enumerated()), id: \.offset) { _, name in
+                        Text(name)
+                            .font(.ui(15, weight: .medium))
+                            .foregroundStyle(palette.ink0Color)
+                            .multilineTextAlignment(.trailing)
+                            .lineLimit(2)
+                            .truncationMode(.middle)
+                    }
+                }
+            }
+            .font(.ui(15))
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+            // One Text per name, so selection can't take them all; Copy can.
+            .contextMenu {
+                Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = row.value }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(row.key)
+            .accessibilityValue(all.joined(separator: ", "))
+            .accessibilityIdentifier("book-details-files")
+
+            if let toggle = shown.toggle {
+                Button(toggle) { expanded.toggle() }
+                    .font(.ui(15, weight: .semibold))
+                    .foregroundStyle(palette.accentColor)
+                    .frame(minHeight: 44)
+                    .padding(.bottom, 4)
+                    .accessibilityIdentifier("book-details-files-toggle")
+            }
+        }
+        .overlay(alignment: .bottom) { rule() }
     }
 }
 
@@ -299,11 +362,34 @@ enum BookFilesCopy {
             ("Language", Format.language(book.language)),
             ("ISBN", book.isbn13),
             ("Added", book.addedAt.map(Format.isoDate)),
-            ("File", book.filename),
+            ("Files", fileNames(book.bookFiles).joined(separator: "\n")),
         ]
         return rows.compactMap { key, value in
             value?.nilIfBlank.map { DetailStatRow(key: key, value: $0) }
         }
+    }
+
+    /// How many files a collapsed Files row shows.
+    static let collapsedFiles = 4
+
+    /// One name per file, its stem and its format as the extension (the
+    /// server's rule for a book's `filename`), grouped by format, then in
+    /// part order.
+    static func fileNames(_ files: [BookFileInfo]) -> [String] {
+        files
+            .sorted { ($0.format.lowercased(), $0.ordinal) < ($1.format.lowercased(), $1.ordinal) }
+            .compactMap { file in
+                file.filename.nilIfBlank.map { "\($0).\(file.format.trimmingCharacters(in: .whitespaces).lowercased())" }
+            }
+    }
+
+    /// The lines a Files row shows, and its button's title: nil when every
+    /// line fits under the cap.
+    static func filesShown(_ lines: [String], expanded: Bool) -> (lines: [String], toggle: String?) {
+        guard lines.count > collapsedFiles else { return (lines, nil) }
+        return expanded
+            ? (lines, "Show fewer")
+            : (Array(lines.prefix(collapsedFiles)), "View all \(lines.count) files")
     }
 }
 
