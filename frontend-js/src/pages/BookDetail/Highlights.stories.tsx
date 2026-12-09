@@ -518,13 +518,18 @@ export const WishlistOnlyBookKeepsNoLines: Story = {
   beforeEach({ msw }) {
     msw.use(...physicalHandlers({ wishlist: aWireWishlist() }));
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
     // The wishlist read lands after the first draw, which is the empty feed's.
     await waitFor(() =>
       expect(canvas.getByTestId("highlights-empty")).toHaveTextContent(
         "Highlight while you read to keep lines here.",
       ),
     );
+    await expect(canvas.getByTestId("highlights-empty")).toHaveTextContent(
+      "Find a copy first",
+    );
+    // Check-in is "adding a copy you own" now, everywhere a reader reads it.
+    await expect(canvasElement.textContent).not.toMatch(/\bcheck[\s-]?in\b/i);
     await expect(
       canvas.queryByTestId("highlights-section"),
     ).not.toBeInTheDocument();
