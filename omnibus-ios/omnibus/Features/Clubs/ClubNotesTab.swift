@@ -28,7 +28,7 @@ struct ClubNotesTab: View {
     @State private var searchOpen = false
     @State private var layout: NotesLayout = .chapters
     @State private var sort: NoteSort = .bookOrder
-    /// The chapters open by hand or by the rule, by group id; set once the notes arrive.
+    /// The chapters open by hand or by the rule, by group id; set once the notes arrive, and again once the chapters do.
     @State private var open: Set<String>?
     @State private var othersExpanded = false
     @State private var quote: ClubQuoteRequest?
@@ -67,8 +67,10 @@ struct ClubNotesTab: View {
             content
         }
         .task(id: book?.uuid) { await notes.load(bookUUID: book?.uuid) }
-        .onChange(of: groups.map(\.id), initial: true) { _, ids in
-            if open == nil, !ids.isEmpty { open = ClubNotesMap.initialOpen(groups, readerColumn: readerColumn) }
+        .onChange(of: FoldKey(chapters: chapters, groups: groups.map(\.id)), initial: true) { was, now in
+            open = ClubNotesMap.reopened(
+                open, was: was.groups, groups: groups, readerColumn: readerColumn, rekeyed: was.chapters != now.chapters
+            )
         }
         .onChange(of: filter.isSearching) { _, searching in
             if !searching { open = ClubNotesMap.initialOpen(groups, readerColumn: readerColumn) }
@@ -374,6 +376,12 @@ struct ClubNotesTab: View {
             reading: book?.uuid ?? "", in: clubs, keeping: highlight.audienceTarget
         )
     }
+}
+
+/// What the open chapters follow: the chapters the notes are filed under, and the groups they make.
+private struct FoldKey: Equatable {
+    let chapters: [AlignmentEbookChapter]
+    let groups: [String]
 }
 
 /// A passage the quote card sheet opens on.

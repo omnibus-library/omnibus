@@ -304,21 +304,25 @@ struct ClubNoteCard<MenuItems: View>: View {
         .accessibilityIdentifier(identifier ?? "")
     }
 
-    /// The note as Markdown, or, while a search matches inside a plain note, its text with the matches marked.
+    /// The note as Markdown, or, while searching a plain note, its paragraphs with the matches marked.
     @ViewBuilder
     private func noteBody(_ note: String) -> some View {
         if !query.isEmpty, Self.isPlain(note) {
-            Text(ClubNotesMap.marked(ClubNotesMap.visibleText(note), query: query, colour: mark))
-                .font(.ui(14.5))
-                .foregroundStyle(palette.ink1Color)
-                .lineSpacing(3)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 13) {
+                ForEach(Array(ClubNotesMap.markedNote(note, query: query, colour: mark).enumerated()), id: \.offset) { _, line in
+                    Text(line)
+                        .font(.ui(14.5))
+                        .foregroundStyle(palette.ink1Color)
+                        .lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         } else {
             JournalBody(md: note, face: .interface)
         }
     }
 
-    /// Paragraphs with no spoiler: setting those as marked plain text loses nothing.
+    /// Paragraphs with no spoiler: setting those as marked text keeps their inline formatting and links.
     static func isPlain(_ note: String) -> Bool {
         JournalMarkdown.blocks(note).allSatisfy { block in
             guard case let .paragraph(spans) = block else { return false }

@@ -21,13 +21,12 @@ struct ClubNotesMapView: View {
 
     private let boxTop: CGFloat = 24
     private let boxHeight: CGFloat = 44
-    private var dots: Bool { ClubNotesMap.drawsDots(byColumn) }
     private var busiest: Int { max(byColumn.values.map(\.count).max() ?? 1, 1) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             GeometryReader { geometry in
-                canvas(frames: frames(width: geometry.size.width), width: geometry.size.width)
+                canvas(frames: ClubNotesMap.frames(columns, width: geometry.size.width), width: geometry.size.width)
             }
             .frame(height: boxTop + boxHeight + (searching ? 4 : 22))
             if searching, let summary {
@@ -48,26 +47,9 @@ struct ClubNotesMapView: View {
         .accessibilityHidden(true)
     }
 
-    /// Each column's x and width: its share of the book over a minimum width, with gaps that shrink as columns multiply.
-    private func frames(width: CGFloat) -> [(x: CGFloat, w: CGFloat)] {
-        let count = columns.count
-        guard count > 0 else { return [] }
-        let gap: CGFloat = count > 24 ? 1 : count > 12 ? 2 : 4
-        let minimum: CGFloat = count > 24 ? 2 : 6
-        let available = max(width - gap * CGFloat(count - 1), 0)
-        let spare = max(available - minimum * CGFloat(count), 0)
-        let total = columns.reduce(0) { $0 + $1.weight }
-        var x: CGFloat = 0
-        return columns.map { column in
-            let share = total > 0 ? column.weight / total : 1 / Double(count)
-            let w = minimum + spare * share
-            defer { x += w + gap }
-            return (x, w)
-        }
-    }
-
-    private func canvas(frames: [(x: CGFloat, w: CGFloat)], width: CGFloat) -> some View {
-        ZStack(alignment: .topLeading) {
+    private func canvas(frames: [ColumnFrame], width: CGFloat) -> some View {
+        let dots = ClubNotesMap.drawsDots(byColumn, widths: frames.map(\.w), boxHeight: boxHeight)
+        return ZStack(alignment: .topLeading) {
             ForEach(Array(columns.enumerated()), id: \.element.id) { offset, column in
                 let frame = frames[offset]
                 let notes = byColumn[column.index] ?? []
@@ -77,7 +59,7 @@ struct ClubNotesMapView: View {
                     .frame(width: frame.w, height: boxHeight)
                     .offset(x: frame.x, y: boxTop)
                     .opacity(dimmed ? 0.35 : 1)
-                marks(notes, frame: frame)
+                marks(notes, frame: frame, dots: dots)
                 if searching, !notes.isEmpty {
                     Text("\(notes.count)")
                         .font(.ui(11, weight: .medium))
@@ -103,18 +85,14 @@ struct ClubNotesMapView: View {
     }
 
     @ViewBuilder
-    private func marks(_ notes: [ClubNoteItem], frame: (x: CGFloat, w: CGFloat)) -> some View {
+    private func marks(_ notes: [ClubNoteItem], frame: ColumnFrame, dots: Bool) -> some View {
         if dots {
-            let size: CGFloat = 7, step: CGFloat = 11
-            let perRow = max(Int((frame.w - 8 + (step - size)) / step), 1)
             ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
+                let at = ClubNotesMap.dotOffset(index, width: frame.w, boxHeight: boxHeight)
                 Circle()
                     .fill(note.color.tint)
-                    .frame(width: size, height: size)
-                    .offset(
-                        x: frame.x + 4 + CGFloat(index % perRow) * step,
-                        y: boxTop + boxHeight - 6 - size - CGFloat(index / perRow) * step
-                    )
+                    .frame(width: ClubNotesMap.dotSize, height: ClubNotesMap.dotSize)
+                    .offset(x: frame.x + at.x, y: boxTop + at.y)
             }
         } else if !notes.isEmpty {
             let height = (boxHeight - 8) * CGFloat(notes.count) / CGFloat(busiest)
@@ -155,7 +133,7 @@ struct ClubNotesMapView: View {
 
     /// `62%` over a line at the reader's place, kept inside the map.
     @ViewBuilder
-    private func marker(frames: [(x: CGFloat, w: CGFloat)], width: CGFloat) -> some View {
+    private func marker(frames: [ColumnFrame], width: CGFloat) -> some View {
         if let readerPercent, let at = columns.lastIndex(where: { $0.start <= readerPercent }) ?? columns.indices.first {
             let column = columns[at]
             let frame = frames[at]
@@ -357,55 +335,77 @@ struct NoteSearchBar: View {
             .background(Capsule().fill(palette.bg1Color))
             .overlay(Capsule().strokeBorder(palette.line.color, lineWidth: 0.5))
 
-            SharedSlackRow(spacing: 2) {
-                ForEach(NoteScope.allCases) { choice in
-                    let on = scope == choice
-                    Button {
-                        Haptics.select()
-                        scope = choice
-                    } label: {
-                        Text(choice.label)
-                            .font(.ui(14.5))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .foregroundStyle(on ? palette.ink0Color : palette.ink1Color)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .frame(maxWidth: .infinity)
-                            .background(Capsule().fill(on ? palette.bg2Color : .clear))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                    .accessibilityIdentifier("club-notes-scope-\(choice.rawValue)")
-                }
-            }
-            .padding(3)
-            .background(Capsule().fill(palette.bg1Color))
-            .overlay(Capsule().strokeBorder(palette.line.color, lineWidth: 0.5))
+            NoteScopePills(scope: $scope)
         }
         .onAppear { focused = true }
     }
 }
 
+/// Passages & notes / Passages / Notes, under the search field.
+struct NoteScopePills: View {
+    @Binding var scope: NoteScope
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        SharedSlackRow(spacing: 2) {
+            ForEach(NoteScope.allCases) { choice in
+                let on = scope == choice
+                Button {
+                    Haptics.select()
+                    scope = choice
+                } label: {
+                    Text(choice.label)
+                        .font(.ui(14.5))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(on ? palette.ink0Color : palette.ink1Color)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity)
+                        .background(Capsule().fill(on ? palette.bg2Color : .clear))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier("club-notes-scope-\(choice.rawValue)")
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(palette.bg1Color))
+        .overlay(Capsule().strokeBorder(palette.line.color, lineWidth: 0.5))
+    }
+}
+
 /// Its children at their natural widths, with the spare width shared among them
 /// equally: a long label keeps its padding instead of being squeezed into an equal third.
+/// Short of room, each gives up width in proportion, so the row never outgrows its proposal.
 struct SharedSlackRow: Layout {
     var spacing: CGFloat = 0
+
+    /// Each child's width: its natural width plus an equal share of the slack, or scaled down to fit.
+    static func widths(_ natural: [CGFloat], available: CGFloat?, spacing: CGFloat) -> [CGFloat] {
+        let gaps = spacing * CGFloat(max(natural.count - 1, 0))
+        let content = natural.reduce(0, +)
+        guard let available, available.isFinite else { return natural }
+        let room = max(available - gaps, 0)
+        guard room >= content else { return natural.map { content > 0 ? $0 * room / content : 0 } }
+        let slack = (room - content) / CGFloat(max(natural.count, 1))
+        return natural.map { $0 + slack }
+    }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
         let natural = sizes.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(subviews.count - 1, 0))
-        return CGSize(width: max(proposal.width ?? natural, natural), height: sizes.map(\.height).max() ?? 0)
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? natural
+        return CGSize(width: width, height: sizes.map(\.height).max() ?? 0)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-        let natural = sizes.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(subviews.count - 1, 0))
-        let slack = max(bounds.width - natural, 0) / CGFloat(max(subviews.count, 1))
+        let widths = Self.widths(sizes.map(\.width), available: bounds.width, spacing: spacing)
         var x = bounds.minX
-        for (subview, size) in zip(subviews, sizes) {
-            let width = size.width + slack
+        for (subview, width) in zip(subviews, widths) {
             subview.place(
                 at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
                 proposal: ProposedViewSize(width: width, height: bounds.height)

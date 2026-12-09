@@ -20,6 +20,12 @@ struct MapColumn: Equatable, Identifiable {
     var weight: Double { end - start }
 }
 
+/// A map column's place across the map's width.
+struct ColumnFrame: Equatable {
+    let x: CGFloat
+    let w: CGFloat
+}
+
 /// What the search matches against.
 enum NoteScope: String, CaseIterable, Identifiable {
     case both, passages, notes
@@ -125,9 +131,52 @@ enum ClubNotesMap {
         return out
     }
 
-    /// Dots while no column holds more than the limit, else bars. The same at every width.
-    static func drawsDots(_ byColumn: [Int: [ClubNoteItem]]) -> Bool {
-        (byColumn.values.map(\.count).max() ?? 0) <= dotLimit
+    /// Dots while no column passes the limit and every column's dots fit inside its box, else bars.
+    static func drawsDots(_ byColumn: [Int: [ClubNoteItem]], widths: [CGFloat], boxHeight: CGFloat) -> Bool {
+        byColumn.allSatisfy { index, notes in
+            notes.count <= dotLimit
+                && (notes.isEmpty || widths.indices.contains(index) && dotsFit(notes.count, width: widths[index], boxHeight: boxHeight))
+        }
+    }
+
+    /// Each column's x and width: its share of the book over a minimum width, with gaps that shrink as columns multiply.
+    static func frames(_ columns: [MapColumn], width: CGFloat) -> [ColumnFrame] {
+        let count = columns.count
+        guard count > 0 else { return [] }
+        let gap: CGFloat = count > 24 ? 1 : count > 12 ? 2 : 4
+        let minimum: CGFloat = count > 24 ? 2 : 6
+        let available = max(width - gap * CGFloat(count - 1), 0)
+        let spare = max(available - minimum * CGFloat(count), 0)
+        let total = columns.reduce(0) { $0 + $1.weight }
+        var x: CGFloat = 0
+        return columns.map { column in
+            let share = total > 0 ? column.weight / total : 1 / Double(count)
+            let w = minimum + spare * share
+            defer { x += w + gap }
+            return ColumnFrame(x: x, w: w)
+        }
+    }
+
+    static let dotSize: CGFloat = 7
+    static let dotStep: CGFloat = 11
+
+    /// Whether this many dots fit inside a box of this size, rows and all.
+    static func dotsFit(_ count: Int, width: CGFloat, boxHeight: CGFloat) -> Bool {
+        let rows = max(Int((boxHeight - 6 - dotSize) / dotStep) + 1, 0)
+        return width >= 4 + dotSize && count <= dotsPerRow(width) * rows
+    }
+
+    private static func dotsPerRow(_ width: CGFloat) -> Int {
+        max(Int((width - 8 + (dotStep - dotSize)) / dotStep), 1)
+    }
+
+    /// Where a column's nth dot sits, from the top-left of its box: rows fill from the bottom.
+    static func dotOffset(_ index: Int, width: CGFloat, boxHeight: CGFloat) -> CGPoint {
+        let perRow = dotsPerRow(width)
+        return CGPoint(
+            x: 4 + CGFloat(index % perRow) * dotStep,
+            y: boxHeight - 6 - dotSize - CGFloat(index / perRow) * dotStep
+        )
     }
 
     // MARK: - Which chapters open
@@ -149,6 +198,18 @@ enum ClubNotesMap {
             return near.id
         }
         return (placed.first ?? groups.first)?.id
+    }
+
+    /// The open chapters once the groups change: the rule again when the chapters they are
+    /// filed under changed, else the reader's folds, plus any new chapter while the rule opens every one.
+    static func reopened(
+        _ open: Set<String>?, was: [String], groups: [ClubNoteGroup], readerColumn: Int?, rekeyed: Bool
+    ) -> Set<String>? {
+        guard !groups.isEmpty else { return open }
+        guard let open, !rekeyed else { return initialOpen(groups, readerColumn: readerColumn) }
+        let fresh = Set(groups.map(\.id)).subtracting(was)
+        let total = groups.reduce(0) { $0 + $1.items.count }
+        return total < openAllBelow ? open.union(fresh) : open
     }
 
     /// The By chapter view's rows: book order, or the lead chapter first and the
@@ -185,23 +246,39 @@ enum ClubNotesMap {
     /// A note's text as the reader sees it: Markdown resolved, link addresses
     /// dropped, and nothing from inside a spoiler.
     static func visibleText(_ markdown: String?) -> String {
-        guard let markdown = markdown?.nilIfBlank else { return "" }
-        func prose(_ spans: [JournalSpan]) -> String {
-            spans.map { span in
+        visibleBlocks(markdown).map { String($0.characters) }.joined(separator: "\n")
+    }
+
+    /// A note's blocks with their inline formatting and links, and nothing from inside a spoiler.
+    static func visibleBlocks(_ markdown: String?) -> [AttributedString] {
+        guard let markdown = markdown?.nilIfBlank else { return [] }
+        func prose(_ spans: [JournalSpan]) -> AttributedString {
+            spans.reduce(into: AttributedString()) { out, span in
                 switch span {
-                case let .prose(text): String(JournalMarkdown.inline(text).characters)
-                case .spoiler: " "
+                case let .prose(text): out += JournalMarkdown.inline(text)
+                case .spoiler: out += AttributedString(" ")
                 }
-            }.joined()
+            }
+        }
+        func lines(_ items: [[JournalSpan]]) -> AttributedString {
+            items.enumerated().reduce(into: AttributedString()) { out, item in
+                if item.offset > 0 { out += AttributedString("\n") }
+                out += prose(item.element)
+            }
         }
         return JournalMarkdown.blocks(markdown).map { block in
             switch block {
             case let .heading(_, spans), let .paragraph(spans), let .quote(spans): prose(spans)
-            case let .bullets(items), let .numbered(items, _): items.map(prose).joined(separator: "\n")
-            case let .code(source): source
-            case .rule: ""
+            case let .bullets(items), let .numbered(items, _): lines(items)
+            case let .code(source): AttributedString(source)
+            case .rule: AttributedString()
             }
-        }.joined(separator: "\n")
+        }
+    }
+
+    /// A note's blocks while searching, formatting kept and the matches marked.
+    static func markedNote(_ markdown: String, query: String, colour: Color) -> [AttributedString] {
+        visibleBlocks(markdown).map { marked($0, query: query, colour: colour) }
     }
 
     // MARK: - Sorts
@@ -247,16 +324,21 @@ enum ClubNotesMap {
 
     /// The text with every match of the query marked in the given colour, underlined.
     static func marked(_ text: String, query: String, colour: Color) -> AttributedString {
-        var out = AttributedString(text)
+        marked(AttributedString(text), query: query, colour: colour)
+    }
+
+    /// Marks matches the way `matches` finds them: case-insensitive, accents count.
+    static func marked(_ text: AttributedString, query: String, colour: Color) -> AttributedString {
+        var out = text
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return out }
-        var from = text.startIndex
-        while let range = text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive], range: from..<text.endIndex) {
-            if let lower = AttributedString.Index(range.lowerBound, within: out),
-               let upper = AttributedString.Index(range.upperBound, within: out) {
-                out[lower..<upper].foregroundColor = colour
-                out[lower..<upper].underlineStyle = .single
-            }
+        let plain = String(text.characters)
+        var from = plain.startIndex
+        while let range = plain.range(of: needle, options: .caseInsensitive, range: from..<plain.endIndex, locale: .current) {
+            let lower = out.characters.index(out.startIndex, offsetBy: plain.distance(from: plain.startIndex, to: range.lowerBound))
+            let upper = out.characters.index(lower, offsetBy: plain.distance(from: range.lowerBound, to: range.upperBound))
+            out[lower..<upper].foregroundColor = colour
+            out[lower..<upper].underlineStyle = .single
             from = range.upperBound
         }
         return out

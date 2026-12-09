@@ -58,8 +58,23 @@ struct ClubNotesMapTests {
     @Test func theMapDrawsDotsUpToTheLimitAndBarsOnePastIt() {
         let atLimit = ClubNotesMap.notesByColumn([group(1, ClubNotesMap.dotLimit), group(2, 1)])
         let past = ClubNotesMap.notesByColumn([group(1, ClubNotesMap.dotLimit + 1)])
-        #expect(ClubNotesMap.drawsDots(atLimit))
-        #expect(!ClubNotesMap.drawsDots(past))
+        let wide: [CGFloat] = [120, 120]
+        #expect(ClubNotesMap.drawsDots(atLimit, widths: wide, boxHeight: 44))
+        #expect(!ClubNotesMap.drawsDots(past, widths: wide, boxHeight: 44))
+    }
+
+    @Test func everyDotStaysInsideItsBoxOnATwentyChapterBookAtPhoneWidth() {
+        let columns = ClubNotesMap.columns((0..<20).map { chapter("\($0)", Double($0) * 5) })
+        let frames = ClubNotesMap.frames(columns, width: 402 - 2 * Spacing.screen - 24)
+        for count in 1...ClubNotesMap.dotLimit {
+            let byColumn = ClubNotesMap.notesByColumn([group(1, count)])
+            guard ClubNotesMap.drawsDots(byColumn, widths: frames.map(\.w), boxHeight: 44) else { continue }
+            for index in 0..<count {
+                let at = ClubNotesMap.dotOffset(index, width: frames[0].w, boxHeight: 44)
+                #expect(at.y >= 0, "dot \(index + 1) of \(count) sits \(-at.y)pt above its box")
+                #expect(at.x + ClubNotesMap.dotSize <= frames[0].w, "dot \(index + 1) of \(count) spills sideways")
+            }
+        }
     }
 
     // MARK: - Which chapters open
@@ -81,6 +96,23 @@ struct ClubNotesMapTests {
         let groups = [group(5, 20), group(9, 11)]
         #expect(ClubNotesMap.initialOpen(groups, readerColumn: 1) == ["c5"])
         #expect(ClubNotesMap.initialOpen(groups, readerColumn: nil) == ["c5"])
+    }
+
+    @Test func chaptersArrivingAfterTheNotesReapplyTheRule() {
+        // Notes that land before the chapters are grouped by title, then rekeyed by chapter.
+        let early = [group(nil, 3, id: "t-Letter 1"), group(nil, 2, id: "none")]
+        let seeded = ClubNotesMap.reopened(nil, was: [], groups: early, readerColumn: nil, rekeyed: false)
+        let late = [group(4, 3), group(6, 2)]
+        #expect(ClubNotesMap.reopened(seeded, was: early.map(\.id), groups: late, readerColumn: 5, rekeyed: true) == ["c4", "c6"])
+    }
+
+    @Test func aChapterThatNewlyAppearsOpensOnlyWhileTheRuleOpensEveryChapter() {
+        let before = [group(1, 3), group(2, 3)]
+        // Chapter 2 folded by hand stays folded; the new chapter 5 opens.
+        let after = before + [group(5, 1)]
+        #expect(ClubNotesMap.reopened(["c1"], was: before.map(\.id), groups: after, readerColumn: 4, rekeyed: false) == ["c1", "c5"])
+        let busy = [group(1, 20), group(2, 15)]
+        #expect(ClubNotesMap.reopened(["c2"], was: busy.map(\.id), groups: busy + [group(3, 1)], readerColumn: 1, rekeyed: false) == ["c2"])
     }
 
     @Test func rowsPutTheLeadFirstAndFoldTheRestUntilExpanded() {
@@ -167,6 +199,36 @@ struct ClubNotesMapTests {
         let marked = ClubNotesMap.marked("House of the house", query: "house", colour: .orange)
         let underlined = marked.runs.filter { $0.underlineStyle != nil }.map { String(marked[$0.range].characters) }
         #expect(underlined == ["House", "house"])
+    }
+
+    @Test func markedUnderlinesOnlyWhatTheSearchMatches() {
+        #expect(!ClubNotesMap.matches(theirs(1, text: "A café on the corner"), NoteFilter(query: "cafe")))
+        let marked = ClubNotesMap.marked("A café on the corner", query: "cafe", colour: .orange)
+        #expect(!marked.runs.contains { $0.underlineStyle != nil })
+    }
+
+    @Test func aSearchedNoteKeepsItsInlineFormattingAndLinks() {
+        let lines = ClubNotesMap.markedNote("See **this** [map](https://example.com)", query: "map", colour: .orange)
+        let text = lines.reduce(into: AttributedString()) { $0 += $1 }
+        let map = text.runs.first { String(text[$0.range].characters) == "map" }
+        let bold = text.runs.first { String(text[$0.range].characters) == "this" }
+        #expect(map?.link == URL(string: "https://example.com"))
+        #expect(map?.underlineStyle != nil)
+        #expect(bold?.inlinePresentationIntent == .stronglyEmphasized)
+    }
+
+    @Test func theScopeRowSharesSlackAndNeverOutgrowsItsWidth() {
+        #expect(SharedSlackRow.widths([150, 90, 70], available: 404, spacing: 2) == [180, 120, 100])
+        let narrow = SharedSlackRow.widths([150, 90, 70], available: 280, spacing: 2)
+        #expect(narrow.reduce(0, +) + 4 <= 280.001)
+    }
+
+    @MainActor @Test func theScopePillsFitANarrowPhone() {
+        let renderer = ImageRenderer(content: NoteScopePills(scope: .constant(.both)))
+        renderer.proposedSize = ProposedViewSize(width: 240, height: nil)
+        let width = renderer.uiImage?.size.width
+        #expect(width != nil)
+        #expect((width ?? .infinity) <= 240)
     }
 
     @Test func aPlainNoteIsParagraphsWithoutSpoilers() {
