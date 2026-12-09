@@ -365,6 +365,9 @@ export const AnAdminWhoIsNotAMemberIsToldNotesAreForMembers: Story = {
     );
     await expect(await panel.findByText(MEMBERS_ONLY)).toBeVisible();
     await expect(panel.queryByRole("alert")).toBeNull();
+    await expect(
+      panel.queryByRole("link", { name: "Share highlights" }),
+    ).toBeNull();
     await userEvent.click(canvas.getByRole("tab", { name: "Overview" }));
     await expect(
       canvas.queryByRole("region", { name: "Latest note" }),

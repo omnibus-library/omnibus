@@ -144,6 +144,58 @@ export const InvitingAReaderSearchesTheServer: Story = {
   },
 };
 
+/** How many times the invite search has been asked, by the story below. */
+let searches = 0;
+
+export const AnInvitedReaderKeepsTheirRow: Story = {
+  beforeEach({ msw }) {
+    searches = 0;
+    story.world.clubs = [
+      sundayReaders({ members: [ada, maya], invitations: [] }),
+    ];
+    // Counts, then falls through to the fake.
+    msw.use(
+      http.get("/api/clubs/:id/invitable", () => {
+        searches += 1;
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await opened(canvas);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Invite a reader" }),
+    );
+    const dialog = within(
+      canvas.getByRole("dialog", { name: "Invite a reader" }),
+    );
+    await dialog.findByRole("button", { name: "Invite Ines" });
+    const names = () =>
+      dialog
+        .getAllByRole("listitem")
+        .map(
+          (row: HTMLElement) =>
+            row.querySelector(".club-search-title")?.textContent,
+        );
+    const before = names();
+    await expect(before[0]).toBe("Ines");
+
+    await userEvent.click(dialog.getByRole("button", { name: "Invite Ines" }));
+
+    await expect(await dialog.findByText("Invited")).toBeVisible();
+    // The club's refresh has answered; the search wasn't asked again, so the list held still.
+    await waitFor(() =>
+      expect(
+        canvas.getByRole("button", {
+          name: "Cancel Ines’s invitation",
+          hidden: true,
+        }),
+      ).toBeInTheDocument(),
+    );
+    await expect(searches).toBe(1);
+    await expect(names()).toEqual(before);
+  },
+};
+
 export const OwnerMenuHoldsTheOwnersPowers: Story = {
   play: async ({ canvas, userEvent }) => {
     await opened(canvas);

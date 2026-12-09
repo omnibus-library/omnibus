@@ -320,7 +320,7 @@ export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
             />
           </label>
         )}
-        {book && hasFile(book) && (
+        {book && hasFile(book) && isMember(club.role) && (
           <ButtonLink
             to={`/books/${book.uuid}`}
             state={highlightsTab}

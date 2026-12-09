@@ -6,6 +6,7 @@ import {
   type ClubMember,
   type ClubPerson,
   cancelInvitation,
+  clubNotesQuery,
   clubQuery,
   deleteClub,
   finishClubBook,
@@ -42,12 +43,16 @@ export type ClubDialogKind =
   | { kind: "suggest" }
   | { kind: "remove"; member: ClubMember };
 
-/** Refetches the club, everything read under it (its notes among them), and your list of clubs after a write to it. */
+/** Refetches the club, its notes and your list of clubs after a write to it; an open invite search holds still. */
 function useRefresh(id: number) {
   const client = useQueryClient();
   return () =>
     Promise.all([
-      client.invalidateQueries({ queryKey: clubQuery(id).queryKey }),
+      client.invalidateQueries({
+        queryKey: clubQuery(id).queryKey,
+        exact: true,
+      }),
+      client.invalidateQueries({ queryKey: clubNotesQuery(id).queryKey }),
       client.invalidateQueries({ queryKey: ["clubs", "mine"] }),
     ]);
 }
