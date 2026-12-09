@@ -234,6 +234,18 @@ function colorIn(scope: Element, expression: string) {
 
 const sizeOf = (element: Element) => element.getBoundingClientRect();
 
+/** Moves focus onto `control`, as a keyboard would, and expects a solid ring of at least 2px. */
+async function expectRing(control: HTMLElement) {
+  control.focus();
+  await expect(control).toHaveFocus();
+  const style = getComputedStyle(control);
+  await expect(style.outlineStyle).toBe("solid");
+  await expect(Number.parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
+}
+
+const reach = (control: Element) =>
+  Math.min(sizeOf(control).width, sizeOf(control).height);
+
 export const TextIsNeverUnder13px: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await canvas.findByRole("heading", { level: 1 });
@@ -504,18 +516,6 @@ export const TouchTargetsAtPhoneWidth: Story = {
   },
 };
 
-/** Moves focus onto `control`, as a keyboard would, and expects a solid ring of at least 2px. */
-async function expectRing(control: HTMLElement) {
-  control.focus();
-  await expect(control).toHaveFocus();
-  const style = getComputedStyle(control);
-  await expect(style.outlineStyle).toBe("solid");
-  await expect(Number.parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
-}
-
-const reach = (control: Element) =>
-  Math.min(sizeOf(control).width, sizeOf(control).height);
-
 export const CompactReviewControlsRingAndReach44AtPhoneWidth: Story = {
   ...phone,
   beforeEach({ msw }) {
@@ -550,19 +550,21 @@ export const CompactReviewControlsRingAndReach44AtPhoneWidth: Story = {
   play: async ({ canvas, userEvent }) => {
     const reviews = await openTab(canvas, userEvent, "Reviews & Journal");
     const row = await reviews.findByRole("list", { name: "Household reviews" });
-    const buttons = [
-      await reviews.findByRole("button", { name: "Read your review" }),
-      await within(row).findByRole("button", { name: "Read more" }),
-      reviews.getByRole("button", { name: "See all" }),
-    ];
+    const readYours = await reviews.findByRole("button", {
+      name: "Read your review",
+    });
+    const readMore = await within(row).findByRole("button", {
+      name: "Read more",
+    });
+    const seeAll = reviews.getByRole("button", { name: "See all" });
 
-    for (const button of buttons) {
+    for (const button of [readYours, readMore, seeAll]) {
       await expectRing(button);
       await expect(reach(button)).toBeGreaterThanOrEqual(44);
     }
     await expectRing(row);
 
-    await userEvent.click(buttons[2] as HTMLElement);
+    await userEvent.click(seeAll);
     const back = await reviews.findByRole("button", {
       name: "Back to Reviews & Journal",
     });
