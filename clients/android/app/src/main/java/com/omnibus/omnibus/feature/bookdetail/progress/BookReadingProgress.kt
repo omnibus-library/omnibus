@@ -30,8 +30,17 @@ data class BookReadingProgress(
  * @property index The chapter's 0-based position in the server's list. The number shown is `index + 1`.
  * @property title The chapter's title, or null when it has none.
  * @property startFraction Where the chapter starts, 0 to 1.
+ * @property spineIndex The spine document the chapter starts in, or null when the server didn't say.
+ * @property anchorPath The CFI step path of the chapter's start inside that document, set only when another chapter
+ *   shares the document.
  */
-data class BookChapter(val index: Int, val title: String?, val startFraction: Float)
+data class BookChapter(
+    val index: Int,
+    val title: String?,
+    val startFraction: Float,
+    val spineIndex: Int? = null,
+    val anchorPath: String? = null,
+)
 
 /**
  * The chapter that contains [fraction]: the last chapter, in start order, that starts at or before it. Equal starts keep

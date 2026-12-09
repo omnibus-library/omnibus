@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
+import com.omnibus.omnibus.data.bookprogress.BookChapterListResult
 import com.omnibus.omnibus.data.bookprogress.BookChaptersResult
 import com.omnibus.omnibus.data.bookprogress.BookProgressError
 import com.omnibus.omnibus.data.bookprogress.BookProgressRepository
@@ -21,6 +22,7 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -50,6 +52,8 @@ private class GatedBookProgress(private val gate: CompletableDeferred<Unit>) : B
         gate.await()
         return twoChapters()
     }
+
+    override suspend fun getChapterList(bookUuid: String): BookChapterListResult = awaitCancellation()
 
     override suspend fun getSessions(bookUuid: String): ReadingSessionsResult =
         ReadingSessionsResult.Success(emptyList())
