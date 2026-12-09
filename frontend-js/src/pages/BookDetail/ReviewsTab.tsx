@@ -23,13 +23,19 @@ function useFinished(uuid: BookUuid) {
 export function ReviewsTab({
   book,
   rating,
+  active = true,
 }: {
   book: BookDetail;
   rating: MyRating;
+  /** Whether this is the open tab; leaving it closes "See all", so a jump back lands on the reviews. */
+  active?: boolean;
 }) {
   const [composing, setComposing] = useState(false);
   // A view of this tab, not a route. The reviews stay mounted behind it, so a draft survives the trip.
   const [showAll, setShowAll] = useState(false);
+  useEffect(() => {
+    if (!active) setShowAll(false);
+  }, [active]);
   const seeAll = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
   useEffect(() => {
@@ -84,8 +90,14 @@ function HouseholdHeading({
       <h2 id={id}>
         Household <span className="bp-count bp-household-count">{count}</span>
       </h2>
-      <p className="bp-household-meta" data-testid="household-meta">
-        {average !== null && <>★ {fmtStars(average)} · </>}
+      <p className="bp-reviews-meta" data-testid="household-meta">
+        {average !== null && (
+          <>
+            <span aria-hidden="true">★ </span>
+            <span className="sr-only">Average </span>
+            {fmtStars(average)} ·{" "}
+          </>
+        )}
         {count} review{plural(count)}
       </p>
       {children}
@@ -101,16 +113,12 @@ function AllHouseholdReviews({
   book: BookDetail;
   onBack: () => void;
 }) {
-  const others = useQuery(reviewsQuery(book.uuid)).data?.others ?? [];
+  const reviews = useQuery(reviewsQuery(book.uuid));
   const finished = useFinished(book.uuid);
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus(), []);
   return (
-    <section
-      className="bp-reviews-all"
-      data-testid="reviews-all"
-      aria-labelledby="bp-household-all-title"
-    >
+    <section data-testid="reviews-all" aria-labelledby="bp-household-all-title">
       <button
         type="button"
         ref={back}
@@ -122,8 +130,21 @@ function AllHouseholdReviews({
         <span aria-hidden="true">‹</span>
         Reviews & Journal
       </button>
-      <HouseholdHeading id="bp-household-all-title" others={others} />
-      <OtherReviews others={others} finished={finished} />
+      {reviews.data ? (
+        <>
+          <HouseholdHeading
+            id="bp-household-all-title"
+            others={reviews.data.others}
+          />
+          <OtherReviews others={reviews.data.others} finished={finished} />
+        </>
+      ) : (
+        <Loading
+          kind="section"
+          className="start"
+          label="Gathering the reviews"
+        />
+      )}
     </section>
   );
 }

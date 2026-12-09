@@ -138,7 +138,13 @@ function Page({ book }: { book: Detail }) {
           onSelect={selectTab}
           panels={{
             overview: <Overview book={book} onOpenDialog={setDialog} />,
-            reviews: <ReviewsTab book={book} rating={rating} />,
+            reviews: (
+              <ReviewsTab
+                book={book}
+                rating={rating}
+                active={tab === "reviews"}
+              />
+            ),
             highlights: <Highlights book={book} />,
             files: <FilesDetails book={book} onOpenDialog={setDialog} />,
           }}

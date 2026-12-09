@@ -25,7 +25,7 @@ function HouseholdCard({
   const veiled = spoilerVeiled(spoiler, finished, revealed);
   const overflowing = useClampOverflow(
     text,
-    md !== null && !veiled && !expanded,
+    !veiled && !expanded,
     review.bodyHtml ?? md,
   );
   return (

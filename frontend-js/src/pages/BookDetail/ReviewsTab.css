@@ -98,7 +98,7 @@
   -webkit-line-clamp: 6;
 }
 /* A phone swaps the heading's count for the average and the review count beside it. */
-.bp-household-meta {
+.bp-reviews-meta {
   display: none;
   margin-right: auto;
   color: var(--ink-1);
@@ -140,7 +140,7 @@
   .bp-household-count {
     display: none;
   }
-  .bp-household-meta {
+  .bp-reviews-meta {
     display: block;
   }
   .bp-reviews .bp-see-all {
@@ -149,7 +149,7 @@
   /* The household in one row of fixed-width cards, the next one peeking in. */
   .bp-review-list.is-row {
     grid-auto-flow: column;
-    grid-auto-columns: 280px;
+    grid-auto-columns: min(280px, 85%);
     gap: 10px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;

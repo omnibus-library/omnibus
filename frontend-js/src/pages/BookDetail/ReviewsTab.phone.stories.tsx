@@ -125,6 +125,19 @@ const fills = (card: HTMLElement) =>
     ),
   ].map((fg) => fg.style.width);
 
+/** One line of `element`'s text, in pixels. */
+const lineHeight = (element: Element) =>
+  Number.parseFloat(getComputedStyle(element).lineHeight);
+
+/** Opens "See all" and returns the full list's section. */
+async function openSeeAll(
+  canvas: ReturnType<typeof within>,
+  userEvent: { click: (element: Element) => Promise<void> },
+) {
+  await userEvent.click(await canvas.findByTestId("reviews-see-all"));
+  return canvas.findByTestId("reviews-all");
+}
+
 export const UnratedShowsStarsNotRatedYetAndWriteAReview: Story = {
   play: async ({ canvas, userEvent }) => {
     const mine = await canvas.findByTestId("my-review");
@@ -182,6 +195,9 @@ export const AWrittenReviewPreviewsFiveLinesAndReadYourReviewOpensIt: Story = {
     const text = await canvas.findByTestId("my-review-text");
     const notes = canvas.getByTestId("my-review-notes");
     await expect(text.scrollHeight).toBeGreaterThan(text.clientHeight);
+    await expect(
+      Math.abs(text.clientHeight - 5 * lineHeight(text)),
+    ).toBeLessThanOrEqual(2);
     await expect(notes).not.toBeVisible();
 
     const open = await canvas.findByRole("button", {
@@ -282,8 +298,14 @@ export const HouseholdReviewsSitInOneSidewaysRowAboveTheJournal: Story = {
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
       window.innerWidth,
     );
+    const long = within(
+      within(row).getByRole("article", { name: "tove's review" }),
+    ).getByTestId("review-text");
+    await expect(
+      Math.abs(long.clientHeight - 3 * lineHeight(long)),
+    ).toBeLessThanOrEqual(2);
     await expect(canvas.getByTestId("household-meta")).toHaveTextContent(
-      "★ 4 · 3 reviews",
+      "★ Average 4 · 3 reviews",
     );
   },
 };
@@ -360,15 +382,6 @@ export const AtDesktopTheHouseholdStacks: Story = {
   },
 };
 
-/** Opens "See all" and returns the full list's section. */
-async function openSeeAll(
-  canvas: ReturnType<typeof within>,
-  userEvent: { click: (element: Element) => Promise<void> },
-) {
-  await userEvent.click(await canvas.findByTestId("reviews-see-all"));
-  return canvas.findByTestId("reviews-all");
-}
-
 export const SeeAllListsEveryHouseholdReviewStacked: Story = {
   beforeEach: withReviews(aWireReview(), HOUSEHOLD),
   play: async ({ canvas, userEvent }) => {
@@ -386,8 +399,12 @@ export const SeeAllListsEveryHouseholdReviewStacked: Story = {
           cards[i - 1]?.getBoundingClientRect().bottom ?? 0,
         );
     }
-    await expect(within(all).getByTestId("household-meta")).toHaveTextContent(
-      "★ 4 · 3 reviews",
+    const meta = within(all).getByTestId("household-meta");
+    await expect(meta).toHaveTextContent("★ Average 4 · 3 reviews");
+    // The star is decoration; a screen reader hears "Average 4".
+    await expect(within(meta).getByText("★")).toHaveAttribute(
+      "aria-hidden",
+      "true",
     );
     await expect(canvas.getByTestId("journal-section")).not.toBeVisible();
     await expect(canvas.getByTestId("my-review")).not.toBeVisible();
@@ -453,5 +470,69 @@ export const ADraftReviewOutlastsATripToSeeAll: Story = {
         { name: "Review text" },
       ),
     ).toHaveTextContent("Half a thought");
+  },
+};
+
+export const AReviewWrittenAfterADeleteOpensCollapsed: Story = {
+  beforeEach: withReviews(WRITTEN),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Read your review" }),
+    );
+    await userEvent.click(canvas.getByTestId("review-delete"));
+    await userEvent.click(
+      within(await canvas.findByTestId("review-delete-modal")).getByTestId(
+        "review-delete-confirm",
+      ),
+    );
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Write a review" }),
+    );
+    const composer = await canvas.findByTestId("review-composer");
+    await userEvent.type(
+      within(composer).getByRole("textbox", { name: "Private notes" }),
+      "Soon.",
+    );
+    await userEvent.click(within(composer).getByTestId("review-save"));
+
+    await expect(
+      await canvas.findByRole("button", { name: "Read your review" }),
+    ).toHaveAttribute("aria-expanded", "false");
+  },
+};
+
+export const CancellingFromWriteAReviewGivesItBackItsFocus: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Write a review" }),
+    );
+    const composer = await canvas.findByTestId("review-composer");
+
+    await userEvent.click(within(composer).getByTestId("review-cancel"));
+
+    await waitFor(() =>
+      expect(canvas.getByTestId("review-write-prompt")).toHaveFocus(),
+    );
+  },
+};
+
+export const ASecondCardPeeksInOnASmallPhone: Story = {
+  ...atWidth(320),
+  // The page's gutters, which narrow the row to what a phone really gives it.
+  decorators: [
+    (Story) => (
+      <div className="bp-page">
+        <Story />
+      </div>
+    ),
+  ],
+  beforeEach: withReviews(aWireReview(), HOUSEHOLD),
+  play: async ({ canvas }) => {
+    const row = await canvas.findByTestId("other-reviews");
+    const [, second] = within(row).getAllByRole("listitem");
+
+    await expect(second?.getBoundingClientRect().left).toBeLessThan(
+      row.getBoundingClientRect().right,
+    );
   },
 };

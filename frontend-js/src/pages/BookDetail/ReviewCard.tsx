@@ -149,10 +149,16 @@ export function ReviewCard({
 }) {
   const { save, pick, starsFailed, forgetTap } = rating;
   const [composing, setComposing] = useState(false);
-  // The pencil unmounts while the editor is open, so the editor's own close can't
-  // hand focus back to it; the card does, once it is mounted again.
+  // The pencil and the prompt unmount while the editor is open, so the editor's own close can't
+  // hand focus back to them; the card does, once they are mounted again.
   const pencil = useRef<HTMLButtonElement>(null);
+  const prompt = useRef<HTMLButtonElement>(null);
+  const openedFromPrompt = useRef(false);
   const refocusPencil = useRef(false);
+  const openComposer = (fromPrompt: boolean) => {
+    openedFromPrompt.current = fromPrompt;
+    setComposing(true);
+  };
   const closeComposer = () => {
     refocusPencil.current = true;
     setComposing(false);
@@ -166,7 +172,8 @@ export function ReviewCard({
   useEffect(() => {
     if (composing || !refocusPencil.current) return;
     refocusPencil.current = false;
-    pencil.current?.focus();
+    // The prompt is gone once something is written, and the pencil is there to land on.
+    ((openedFromPrompt.current && prompt.current) || pencil.current)?.focus();
   }, [composing]);
   const [confirming, setConfirming] = useState(false);
   // A refused rating takes the review back away, and the confirm with it. Its opener went too, so focus moves once the dialog has unmounted.
@@ -211,7 +218,10 @@ export function ReviewCard({
     !expanded && !composing,
     mine?.bodyHtml ?? mine?.bodyMd,
   );
-  const compact = hasWriting && !expanded && !composing;
+  // A review written after this one is gone starts folded again.
+  useEffect(() => {
+    if (!hasWriting) setExpanded(false);
+  }, [hasWriting]);
   const hasNotes = mine?.notesMd != null;
   const canToggle = hasWriting && (overflowing || expanded || hasNotes);
   return (
@@ -241,7 +251,7 @@ export function ReviewCard({
               data-testid="review-write"
               aria-label={writeLabel}
               title={writeLabel}
-              onClick={() => setComposing(true)}
+              onClick={() => openComposer(false)}
             >
               <PencilGlyph />
             </button>
@@ -261,7 +271,10 @@ export function ReviewCard({
         </div>
       </div>
       <div
-        className={classes("bp-panel bd-review-mine", compact && "is-compact")}
+        className={classes(
+          "bp-panel bd-review-mine",
+          !expanded && "is-compact",
+        )}
       >
         <div className="bd-review-starsline">
           <StarPicker
@@ -272,9 +285,10 @@ export function ReviewCard({
           {!hasWriting && !composing && (
             <button
               type="button"
+              ref={prompt}
               className="bp-link-row"
               data-testid="review-write-prompt"
-              onClick={() => setComposing(true)}
+              onClick={() => openComposer(true)}
             >
               <PencilGlyph />
               Write a review
