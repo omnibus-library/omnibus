@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
 <!-- /docs:head -->
-<meta name="description" content="Connect an AI assistant to Omnibus over MCP: what its 51 tools can do, how it stays behind your place in a book, the hosted endpoint and the omnibus-mcp program, and what it is allowed to change.">
+<meta name="description" content="Connect an AI assistant to Omnibus over MCP: what its 61 tools can do, how it stays behind your place in a book, the hosted endpoint and the omnibus-mcp program, and what it is allowed to change.">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -191,7 +191,7 @@ cargo build --release -p omnibus-mcp</code></pre>
 <p>That file now holds your password, so keep it private. The program signs in when it starts and signs in again by itself if its session lapses after a week unused. It shows in your <strong>Sessions</strong> list under <strong>Settings › Sign-in &amp; security</strong>.</p>
 
 <h2 id="tools">The tools</h2>
-<p>51 tools in all. Your assistant sees their names and descriptions; you don't need to call them yourself.</p>
+<p>61 tools in all. Your assistant sees their names and descriptions; you don't need to call them yourself.</p>
 <div class="table-wrap"><table>
   <thead><tr><th>Group</th><th>What they do</th><th>Tools</th></tr></thead>
   <tbody>
@@ -203,6 +203,7 @@ cargo build --release -p omnibus-mcp</code></pre>
     <tr><td>Physical books</td><td>Look up ISBNs and titles, check in a copy, list copies, edit or remove a copy, add to and remove from your wishlist.</td><td>9</td></tr>
     <tr><td>Metadata repair</td><td>Read a book's current details, preview changes, apply them, revert to the file's own details, search the metadata providers, fetch a provider's full record.</td><td>6</td></tr>
     <tr><td>Merging</td><td>Merge one book into another, and undo a merge.</td><td>2</td></tr>
+    <tr><td>Book clubs</td><td>Your clubs and invitations, a club's members, books and progress, and the shared notes you've unlocked; join, leave, answer an invitation, suggest a book, share your highlights, and write a note on a quoted passage.</td><td>10</td></tr>
   </tbody>
 </table></div>
 
@@ -213,7 +214,7 @@ cargo build --release -p omnibus-mcp</code></pre>
   <li><strong>Download permission</strong> for image download links. They stop working after 15 minutes and open that one image only.</li>
   <li><strong>Admin</strong> to see the library folders' paths. Shelves can be changed only by their owner or an admin.</li>
 </ul>
-<p>Changes that reach the whole household, or that last, won't run until the assistant confirms you've agreed: applying or reverting metadata, merging or undoing a merge, deleting a shelf, checking in a copy, and removing one. A good assistant shows you the change and asks first; read what it proposes before you say yes.</p>
+<p>Changes that reach the whole household, or that last, won't run until the assistant confirms you've agreed: applying or reverting metadata, merging or undoing a merge, deleting a shelf, checking in a copy, and removing one. A good assistant shows you the change and asks first; read what it proposes before you say yes. The same goes for sharing your highlights, or a note it wrote for you, with a club or with everyone; a note it writes is labelled as written by your assistant. Running a club, such as inviting people or starting a book, stays in the app.</p>
 <ul>
   <li><strong>Can be undone:</strong> a merge, with the undo it hands back; metadata changes, by reverting the book to its file's own details. Reverting clears every edit on that book, including ones you made yourself in Omnibus.</li>
   <li><strong>Can't be undone:</strong> deleting a shelf, and removing a physical copy. Checking in a copy also ties its ISBN to that book for future lookups.</li>

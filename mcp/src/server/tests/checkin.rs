@@ -259,13 +259,14 @@ fn combined_router_carries_every_family_without_collisions() {
         OmnibusMcp::metadata_tools().list_all().len(),
         OmnibusMcp::merge_tools().list_all().len(),
         OmnibusMcp::content_tools().list_all().len(),
+        OmnibusMcp::club_tools().list_all().len(),
     ]
     .iter()
     .sum();
     let combined = offline_server().tool_router;
     assert_eq!(combined.list_all().len(), per_family);
-    // 23 read + 9 checkin + 6 shelf + 6 metadata + 2 merge + 5 content.
-    assert_eq!(per_family, 51);
+    // 23 read + 9 checkin + 6 shelf + 6 metadata + 2 merge + 5 content + 10 club.
+    assert_eq!(per_family, 61);
 }
 
 #[tokio::test]

@@ -71,6 +71,18 @@ pub const WRITE_ALLOWLIST: &[&str] = &[
     // without an explicit `confirm: true`).
     "POST /api/books/merge",
     "POST /api/books/merge/undo",
+    // Content state (rule 08 tier 3): the user's own club membership and up-next
+    // suggestions, the member-level club writes. Owner and admin powers are
+    // deliberately absent.
+    "POST /api/clubs/{id}/join",
+    "POST /api/clubs/{id}/leave",
+    "POST /api/club-invitations/{id}",
+    "POST /api/clubs/{id}/suggestions",
+    // Content state: who sees the user's own highlights, and a new note of
+    // theirs. Both reach other readers, so the tools refuse any audience but
+    // private without an explicit `confirm: true`.
+    "PUT /api/highlights/audience",
+    "POST /api/books/{uuid}/notes/quoted",
 ];
 
 /// True when `method path` is covered by [`WRITE_ALLOWLIST`]. A `{param}`
