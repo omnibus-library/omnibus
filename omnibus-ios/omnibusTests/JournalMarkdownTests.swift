@@ -4,6 +4,7 @@
 //  and stops.
 
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import omnibus
