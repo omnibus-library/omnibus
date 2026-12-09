@@ -2,7 +2,9 @@
 //! whole book, rounded up. Computed once, when a highlight is shared, by the
 //! same visible-text walk as every reader position, opening the book once per
 //! batch. Each fallback lands later in the book, never earlier: the passage's
-//! end, else its spine document's end, else the book's end.
+//! end, else its spine document's end, else the book's end. A book whose
+//! structure isn't extracted yet places nothing (`None`); the gate places
+//! such notes once it is, rather than parking them at the end for good.
 
 use std::path::PathBuf;
 
@@ -25,36 +27,39 @@ pub struct NoteAnchor {
     pub kobo_location: Option<String>,
 }
 
-/// Where one highlight's passage ends, in basis points (0..=10000), rounded up.
+/// Where one highlight's passage ends, in basis points (0..=10000), rounded up;
+/// `None` while the book's structure isn't extracted yet.
 pub async fn note_position_bp(
     pool: &SqlitePool,
     book_id: i64,
     anchor: NoteAnchor,
-) -> Result<i64, SharedNoteError> {
+) -> Result<Option<i64>, SharedNoteError> {
     Ok(note_positions_bp(pool, book_id, vec![anchor])
         .await?
         .pop()
-        .unwrap_or(BOOK_END_BP))
+        .flatten())
 }
 
 /// [`note_position_bp`] for several highlights in one book. A Kobo highlight
 /// with no CFI is placed from its location. Never fails toward an earlier
-/// place: an unopenable book or unknown chapter yields [`BOOK_END_BP`].
+/// place: an unopenable book or unknown chapter yields [`BOOK_END_BP`]. Every
+/// slot is `None` while the book has no spine stats to measure against.
 pub async fn note_positions_bp(
     pool: &SqlitePool,
     book_id: i64,
     anchors: Vec<NoteAnchor>,
-) -> Result<Vec<i64>, SharedNoteError> {
-    let book_end = vec![BOOK_END_BP; anchors.len()];
+) -> Result<Vec<Option<i64>>, SharedNoteError> {
+    let unplaced = vec![None; anchors.len()];
     let Some(source) = crate::book_text_source(pool, book_id).await? else {
-        return Ok(book_end);
+        return Ok(vec![Some(BOOK_END_BP); anchors.len()]);
     };
     let stats = get_spine_stats(pool, source.file_id)
         .await
         .map_err(|e| SharedNoteError::Sqlx(sqlx::Error::Decode(e.to_string().into())))?;
     let total: i64 = stats.iter().map(|s| s.visible_chars.max(0)).sum();
     if total == 0 {
-        return Ok(book_end);
+        // Not extracted yet (a fresh scan's backfill hasn't reached it).
+        return Ok(unplaced);
     }
 
     let mut cfis = Vec::with_capacity(anchors.len());
@@ -76,7 +81,7 @@ pub async fn note_positions_bp(
     Ok(anchors
         .iter()
         .zip(cfis.iter().zip(walked))
-        .map(|(anchor, (cfi, walked))| place(&stats, total, anchor, cfi.as_deref(), walked))
+        .map(|(anchor, (cfi, walked))| Some(place(&stats, total, anchor, cfi.as_deref(), walked)))
         .collect())
 }
 

@@ -185,3 +185,56 @@ async fn book_shared_notes_answers_not_found_for_an_unknown_book() {
         Err(SharedNoteError::NotFound("book"))
     ));
 }
+
+#[tokio::test]
+async fn a_note_shared_before_the_structure_exists_is_placed_once_it_does() {
+    let f = fixture().await;
+    let author = reader(&f.pool, "author").await;
+    let viewer = reader(&f.pool, "viewer").await;
+    let id = highlight(&f, author, &mark_cfi(&f, 2).await).await;
+    let stats = take_spine_stats(&f).await;
+    let everyone = omnibus_shared::SetAudience {
+        audience: omnibus_shared::NoteAudience::Everyone,
+        club_id: None,
+    };
+    set_audience(&f.pool, author.user_id, id, everyone)
+        .await
+        .unwrap();
+    assert_eq!(stored(&f, id).await.2, None);
+
+    // Unplaced, it stays locked for a reader part-way through.
+    place_position(&f.pool, viewer.user_id, &f.uuid, 70, 100).await;
+    let early = book_shared_notes(&f.pool, viewer.user_id, &f.uuid)
+        .await
+        .unwrap();
+    assert_eq!((early.notes.len(), early.locked_count), (0, 1));
+
+    // Once the stats exist, the next read places it and the reader is past it.
+    restore_spine_stats(&f, stats).await;
+    let later = book_shared_notes(&f.pool, viewer.user_id, &f.uuid)
+        .await
+        .unwrap();
+    assert_eq!(later.notes.len(), 1);
+    assert_eq!(stored(&f, id).await.2, Some(6513));
+}
+
+#[tokio::test]
+async fn an_unplaced_note_shows_to_a_reader_who_finished_the_book() {
+    let f = fixture().await;
+    let author = reader(&f.pool, "author").await;
+    let viewer = reader(&f.pool, "viewer").await;
+    let id = highlight(&f, author, &mark_cfi(&f, 2).await).await;
+    take_spine_stats(&f).await;
+    let everyone = omnibus_shared::SetAudience {
+        audience: omnibus_shared::NoteAudience::Everyone,
+        club_id: None,
+    };
+    set_audience(&f.pool, author.user_id, id, everyone)
+        .await
+        .unwrap();
+    mark_status(&f.pool, viewer.user_id, &f.uuid, ReadStatus::Finished).await;
+    let seen = book_shared_notes(&f.pool, viewer.user_id, &f.uuid)
+        .await
+        .unwrap();
+    assert_eq!(seen.notes.len(), 1);
+}

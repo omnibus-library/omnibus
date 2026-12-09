@@ -163,3 +163,36 @@ async fn stored(f: &Fixture, id: i64) -> (String, Option<i64>, Option<i64>, i64)
     .await
     .unwrap()
 }
+
+/// Take the fixture's spine stats away, as before a fresh scan's backfill
+/// extracts them, returning them so a test can put them back.
+async fn take_spine_stats(f: &Fixture) -> Vec<(i64, i64, String, i64, i64)> {
+    let rows = sqlx::query_as(
+        "SELECT book_file_id, spine_index, href, visible_chars, chars_before FROM epub_spine_stats",
+    )
+    .fetch_all(&f.pool)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM epub_spine_stats")
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    rows
+}
+
+async fn restore_spine_stats(f: &Fixture, rows: Vec<(i64, i64, String, i64, i64)>) {
+    for (file, spine, href, visible, before) in rows {
+        sqlx::query(
+            "INSERT INTO epub_spine_stats (book_file_id, spine_index, href, visible_chars, chars_before)
+             VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(file)
+        .bind(spine)
+        .bind(href)
+        .bind(visible)
+        .bind(before)
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    }
+}

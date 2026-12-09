@@ -84,7 +84,7 @@ pub async fn set_audience_bulk(
     }
     let mut tx = pool.begin().await?;
     for (id, bp) in placed {
-        write(&mut tx, user_id, id, target.audience, club_id, Some(bp)).await?;
+        write(&mut tx, user_id, id, target.audience, club_id, bp).await?;
     }
     tx.commit().await?;
     Ok(())

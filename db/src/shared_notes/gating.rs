@@ -13,7 +13,7 @@ use crate::journals::markdown;
 use crate::settings::clubs_enabled;
 use crate::Viewer;
 
-use super::position::BOOK_END_BP;
+use super::position::{note_positions_bp, NoteAnchor, BOOK_END_BP};
 use super::SharedNoteError;
 
 /// Cap on the notes one read considers, so a pathological book can't produce an
@@ -70,6 +70,7 @@ async fn gate(
         Scope::Book => (true, None),
         Scope::Club(id) => (false, Some(id)),
     };
+    place_pending(pool, canonical).await?;
     let rows = sqlx::query(
         "SELECT a.id, a.user_id, COALESCE(u.display_name, u.username) AS author_name,
                 EXISTS(SELECT 1 FROM user_avatars av WHERE av.user_id = u.id) AS has_avatar,
@@ -78,13 +79,13 @@ async fn gate(
          FROM annotations a
          JOIN users u ON u.id = a.user_id
          LEFT JOIN clubs c ON c.id = a.audience_club_id
-         WHERE a.book_uuid = ?1 AND a.user_id <> ?2 AND a.book_position_bp IS NOT NULL
+         WHERE a.book_uuid = ?1 AND a.user_id <> ?2
            AND ((?3 AND a.audience = 'everyone')
                 OR (a.audience = 'club' AND ?4
                     AND (?5 IS NULL OR a.audience_club_id = ?5)
                     AND EXISTS(SELECT 1 FROM club_members m
                                WHERE m.club_id = a.audience_club_id AND m.user_id = ?2)))
-         ORDER BY a.book_position_bp, a.created_at, a.id
+         ORDER BY a.book_position_bp IS NULL, a.book_position_bp, a.created_at, a.id
          LIMIT ?6",
     )
     .bind(canonical)
@@ -102,15 +103,64 @@ async fn gate(
         .map_err(|crate::anchor::AnchorError::Sqlx(e)| SharedNoteError::Sqlx(e))?;
     let mut out = SharedNotes::default();
     for r in &rows {
-        let bp: i64 = r.try_get("book_position_bp")?;
-        // `None` (place unknown) unlocks nothing: can't tell is not safe.
-        if !reached.is_some_and(|reach| reach >= bp) {
+        let bp: Option<i64> = r.try_get("book_position_bp")?;
+        // An unknown place, the reader's or the note's, unlocks nothing,
+        // except that a reader who finished the book has passed every note.
+        let unlocked = match (reached, bp) {
+            (Some(BOOK_END_BP), _) => true,
+            (Some(reach), Some(bp)) => reach >= bp,
+            _ => false,
+        };
+        if !unlocked {
             out.locked_count += 1;
             continue;
         }
-        out.notes.push(note_from_row(r, canonical, bp, &index)?);
+        out.notes.push(note_from_row(
+            r,
+            canonical,
+            bp.unwrap_or(BOOK_END_BP),
+            &index,
+        )?);
     }
     Ok(out)
+}
+
+/// Place the shared notes on this book that were shared before its structure
+/// was extracted, now that it may be. Ones still unplaceable stay unplaced.
+async fn place_pending(pool: &SqlitePool, canonical: &str) -> Result<(), SharedNoteError> {
+    let pending: Vec<(i64, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT id, epub_cfi_range, kobo_location FROM annotations
+         WHERE book_uuid = ? AND audience <> 'private' AND book_position_bp IS NULL",
+    )
+    .bind(canonical)
+    .fetch_all(pool)
+    .await?;
+    if pending.is_empty() {
+        return Ok(());
+    }
+    let Some(book_id) = crate::resolve_book_id_by_uuid(pool, canonical).await? else {
+        return Ok(());
+    };
+    let anchors = pending
+        .iter()
+        .map(|(_, cfi, kobo_location)| NoteAnchor {
+            cfi: cfi.clone(),
+            kobo_location: kobo_location.clone(),
+        })
+        .collect();
+    let positions = note_positions_bp(pool, book_id, anchors).await?;
+    for ((id, _, _), bp) in pending.iter().zip(positions) {
+        let Some(bp) = bp else { continue };
+        // Never `updated_at`: a device would read the placement as an edit.
+        sqlx::query(
+            "UPDATE annotations SET book_position_bp = ? WHERE id = ? AND book_position_bp IS NULL",
+        )
+        .bind(bp)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    }
+    Ok(())
 }
 
 /// How far the viewer has reached, in basis points: 10000 once they marked the
