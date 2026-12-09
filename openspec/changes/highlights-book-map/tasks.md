@@ -28,7 +28,7 @@
 
 ## 5. Docs
 
-- [ ] 5.1 Document the map, chapter rows, All view, search, colour filter and card actions in `site/src/docs/highlights-and-bookmarks.html` (replacing its stale "Make quote card", bin and "the book page can't show colours" text) and `book-pages.html`; update `docs/qa/agentic_exploration/flows/browsing_book_details.md`, and `adding_highlight.md` (colour now shows on the page). Verify with `just site-docs-check`
+- [x] 5.1 Document the map, chapter rows, All view, search, colour filter and card actions in `site/src/docs/highlights-and-bookmarks.html` (replacing its stale "Make quote card", bin and "the book page can't show colours" text) and `book-pages.html`; update `docs/qa/agentic_exploration/flows/browsing_book_details.md`, and `adding_highlight.md` (colour now shows on the page). Verify with `just site-docs-check`
 
 ## 6. Clubs (after `add-book-clubs` server groups merge)
 

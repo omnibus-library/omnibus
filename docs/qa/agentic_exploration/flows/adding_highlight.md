@@ -24,9 +24,10 @@ must never affect what you see.
 5. Open the list of saved passages and confirm yours is there, with its colour
    and note intact. On the web that list is the reader's top-bar **Highlights
    and notes** panel — clicking a highlighted passage in the text opens
-   nothing, and notes and recolours live in that panel alone. The detail page
-   lists passages and notes but shows no colour, so colour is checkable only
-   in the reader.
+   nothing, and notes live in that panel alone. The detail page's Highlights
+   tab shows each passage's colour, and its card's ⋯ menu (**Highlight
+   actions**) recolours and deletes, so colour is checkable there too; search
+   and the colour filter should list yours.
 6. Change the colour and confirm it sticks.
 7. **Delete a highlight only if you have made more than one in this run**, and
    never the last one standing. Every highlight you leave behind is evidence the
