@@ -97,20 +97,20 @@ With fewer than 30 own highlights, every chapter SHALL start open. With 30 or mo
 - **WHEN** the reader clears a search in a book with 512 highlights
 - **THEN** the open chapters return to the rule's choice
 
-### Requirement: On a phone the open chapter comes first
-At 720px and under, when the open-chapter rule leaves one chapter open, that chapter SHALL be listed first, open, and every other chapter with highlights SHALL fold into one "N other chapters" row that expands in place to list them in book order. No other chapter SHALL be listed above it. Wider layouts SHALL list every chapter in book order. Binds: web.
+### Requirement: The open chapter comes first
+When the open-chapter rule leaves one chapter open, that chapter SHALL be listed first, open, and every other chapter with highlights SHALL fold into one "N other chapters" row that expands in place to list them in book order. No other chapter SHALL be listed above it, at any width. Binds: web.
 
-#### Scenario: A phone in chapter 28 of a long book
-- **WHEN** a reader in chapter 28 opens a book with 512 highlights on a 390-pixel-wide page
+#### Scenario: Chapter 28 of a long book
+- **WHEN** a reader in chapter 28 opens a book with 512 highlights
 - **THEN** chapter 28 is listed first and open, followed by one "27 other chapters" row and nothing else
 
 #### Scenario: Expanding the other chapters
 - **WHEN** the reader taps the "27 other chapters" row
 - **THEN** those chapters are listed in book order, closed
 
-#### Scenario: Desktop keeps book order
+#### Scenario: Same order on a desktop
 - **WHEN** the same reader opens the book in a 1440-pixel-wide browser
-- **THEN** every chapter with highlights is listed in book order and only chapter 28 is open
+- **THEN** chapter 28 is listed first and open, followed by one "27 other chapters" row
 
 ### Requirement: The map jumps to a chapter
 Choosing a column SHALL bring that chapter into view and open it in the By chapter view. In the All view it SHALL switch the sort to book order and scroll to that chapter's first highlight. Each column SHALL be a button named for its chapter and count, reachable by keyboard. On a phone the map SHALL be decorative, and a labelled "Jump to chapter" control SHALL do the jumping. Binds: web.

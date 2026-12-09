@@ -48,7 +48,7 @@ A pure count rule: if no column holds more than `DOT_LIMIT` highlights, draw dot
 ### The open-chapter rule
 `initialOpenChapters(groups, position)` returns every chapter when there are fewer than 30 own highlights. Otherwise it returns the nearest chapter with highlights at or before the position, else the first. It runs when the tab opens and when a search is cleared, not on each keystroke, so the reader's open and close choices hold while typing. While searching, every chapter with a match is open. Clubmates' notes don't count toward the 30.
 
-At 720px and under, `phoneChapterRows(groups, open)` puts the single open chapter first and folds every other chapter with highlights into one "N other chapters" row, in book order, that expands in place. Design review found that listing a few early chapters above the reading one looked arbitrary. Wider layouts keep book order.
+`chapterRows(groups, open)` puts the single open chapter first and folds every other chapter with highlights into one "N other chapters" row, in book order, that expands in place. Design review found that listing a few early chapters above the reading one looked arbitrary, and one rule at every width keeps the phone and desktop alike.
 
 ### Position marker
 The marker uses the current position (`progressQuery` through `newestPercent`; the client drops `furthest`), sits in the column `chapterNow` returns, and reads "You · N%".
