@@ -511,7 +511,7 @@ xcodebuild test -project omnibus-ios/omnibus.xcodeproj -scheme omnibus \
 — XCUITest's or a Swift Testing `#expect`'s — reaches neither xcodebuild's
 stdout nor the JUnit report (JUnit records a bare `Parallel test failed`), so a
 red iOS job tells you *which* test failed and nothing else. The message lives
-only inside the `.xcresult`, which both jobs upload on failure (`unit-xcresult`,
+only inside the `.xcresult`, which CI uploads for the failed suite (`unit-xcresult`,
 `ui-xcresult`); download it and read it back with `xcrun xcresulttool get
 test-results tests --path <suite>.xcresult`. The test host's own `print` output
 is in there too, under `xcrun xcresulttool get log --type action` — under
