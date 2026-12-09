@@ -286,6 +286,15 @@ struct DetailReviewsTests {
         #expect(DetailReviews.isTruncated(fullHeight: DetailReviews.collapsedTextHeight + 20))
     }
 
+    @Test("Read more is offered in the household row once text runs past three lines")
+    func readMoreInTheHouseholdRow() {
+        let threeLines = DetailReviews.rowTextHeight
+        #expect(DetailReviews.isTruncated(fullHeight: threeLines + 20, limit: threeLines))
+        #expect(!DetailReviews.isTruncated(fullHeight: threeLines, limit: threeLines))
+        // Five lines stays the default, which three lines and a little do not overrun.
+        #expect(!DetailReviews.isTruncated(fullHeight: threeLines + 20))
+    }
+
     @Test("an image-only review has no text to set, and one with words does")
     func imageOnlyReviewHasNoText() {
         #expect(!DetailReviews.hasVisibleText("![](/api/journals/images/a.png)"))

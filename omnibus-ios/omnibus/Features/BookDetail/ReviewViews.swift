@@ -25,6 +25,9 @@ enum DetailReviews {
     /// How tall another reader's text stands before Read more takes over.
     static let collapsedTextHeight: CGFloat = 116
 
+    /// Three lines of the interface face: the household row's clamp.
+    static let rowTextHeight: CGFloat = 66
+
     /// The stage's figure. The server's summary when it sends one; below its
     /// threshold there is none, so this is the mean of the ratings the page
     /// already lists — nothing a reader can't see further down.
@@ -251,32 +254,45 @@ struct BookReviewsTab: View {
         }
     }
 
+    /// The household's reviews in one sideways row, in the server's order — text
+    /// reviews first, newest first, then bare ratings — ending in See all.
     private var household: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("Household")
-                        .font(.display(30, weight: .semibold))
-                        .foregroundStyle(palette.ink0Color)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("\(reviews.others.count)")
-                        .font(.ui(17, weight: .medium))
-                        .foregroundStyle(palette.ink2Color)
-                }
-                Spacer(minLength: 0)
-                if let headline = DetailReviews.headline(model.reviews) {
-                    Text("\(DetailReviews.average(headline.average)) average")
-                        .font(.ui(15))
-                        .foregroundStyle(palette.ink1Color)
-                }
-            }
+            HouseholdHeading(reviews: reviews)
 
-            // In the server's order: text reviews first, newest first, then
-            // bare ratings.
-            ForEach(reviews.others) { review in
-                OtherReviewRow(review: review, viewerStatus: model.readStatus)
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(reviews.others) { review in
+                        OtherReviewRow(review: review, viewerStatus: model.readStatus, inRow: true)
+                            .frame(width: 280)
+                    }
+                    seeAll
+                }
             }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+            .padding(.top, 14)
+            .accessibilityIdentifier("household-row")
         }
+    }
+
+    private var seeAll: some View {
+        NavigationLink(value: Destination.householdReviews(uuid: book.uuid)) {
+            VStack(spacing: 6) {
+                Text("See all")
+                    .font(.ui(15, weight: .semibold))
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(palette.ink0Color)
+            .frame(width: 88)
+            .frame(maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.bg1Color))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityIdentifier("household-see-all")
     }
 
     private func write(_ patch: ReviewPatch) {
@@ -614,6 +630,28 @@ struct CheckboxToggleStyle: ToggleStyle {
     }
 }
 
+// MARK: - Household
+
+/// "Household", how many reviews it holds, and their average when there is one:
+/// over the row on the book page and over the list See all opens.
+struct HouseholdHeading: View {
+    let reviews: BookReviews
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            SectionHeading(title: "Household", count: reviews.others.count)
+            Spacer(minLength: 0)
+            if let headline = DetailReviews.headline(reviews) {
+                Text("\(DetailReviews.average(headline.average)) average")
+                    .font(.ui(15))
+                    .foregroundStyle(palette.ink1Color)
+            }
+        }
+    }
+}
+
 // MARK: - Clamped text
 
 /// A review's text set in full through the journal pipeline — formatting,
@@ -673,10 +711,11 @@ struct ReadMoreButton: View {
 
 /// Another reader's rating and review: who, their stars, when, and the text — a
 /// few lines with Read more, behind a spoiler warning until revealed, or noted
-/// as a rating alone.
+/// as a rating alone. In the household row it is a card of three lines.
 struct OtherReviewRow: View {
     let review: AttributedReview
     let viewerStatus: ReadStatus
+    var inRow = false
 
     @Environment(\.palette) private var palette
     @State private var revealed = false
@@ -689,7 +728,28 @@ struct OtherReviewRow: View {
         !revealed && DetailReviews.hidesText(spoiler: review.spoiler, viewerStatus: viewerStatus)
     }
 
+    private var collapsedHeight: CGFloat {
+        inRow ? DetailReviews.rowTextHeight : DetailReviews.collapsedTextHeight
+    }
+
     var body: some View {
+        if inRow {
+            content
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.bg1Color))
+        } else {
+            content
+                .padding(.vertical, 18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(palette.line.color).frame(height: 0.5)
+                }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         let md = review.bodyMd ?? ""
 
         HStack(alignment: .top, spacing: 14) {
@@ -715,20 +775,15 @@ struct OtherReviewRow: View {
                         .padding(.top, 7)
                 } else {
                     ClampedReviewText(
-                        md: md, collapsedHeight: DetailReviews.collapsedTextHeight,
+                        md: md, collapsedHeight: collapsedHeight,
                         expanded: expanded, fullHeight: $fullHeight
                     )
                     .padding(.top, 7)
-                    if DetailReviews.isTruncated(fullHeight: fullHeight) {
+                    if DetailReviews.isTruncated(fullHeight: fullHeight, limit: collapsedHeight) {
                         ReadMoreButton(title: "Read more", expanded: $expanded)
                     }
                 }
             }
-        }
-        .padding(.vertical, 18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(palette.line.color).frame(height: 0.5)
         }
     }
 
