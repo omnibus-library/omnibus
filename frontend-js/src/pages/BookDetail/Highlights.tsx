@@ -20,7 +20,7 @@ import { highlightLocator, readerDeepLink } from "./highlightAnchors";
 import { alignmentQuery, highlightsQuery, useWish } from "./queries";
 import { RenderedMarkdown } from "./RenderedMarkdown";
 import type { Chapter } from "./readout";
-import "./HighlightsJournal.css";
+import "./Highlights.css";
 
 function CopyAction({ text }: { text: string | null }) {
   const [label, setLabel] = useState("Copy");

@@ -3,7 +3,7 @@ import { highlights } from "../contracts/highlights";
 import { isResponseTo } from "../utils/api";
 import { BaseComponent } from "./BaseComponent";
 
-/** One saved passage on the Highlights & Journal tab: its note, link and actions. */
+/** One saved passage on the Highlights tab: its note, link and actions. */
 export class SavedPassageCardComponent extends BaseComponent {
   readonly metaText: Locator;
   readonly noteText: Locator;

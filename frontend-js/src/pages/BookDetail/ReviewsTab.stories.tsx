@@ -139,6 +139,10 @@ export const Loading: Story = {
       "Gathering the reviews",
     );
     await expect(canvas.queryByTestId("my-review")).not.toBeInTheDocument();
+    // The journal doesn't wait on the reviews.
+    await expect(
+      await canvas.findByRole("button", { name: "New entry" }),
+    ).toBeInTheDocument();
   },
 };
 

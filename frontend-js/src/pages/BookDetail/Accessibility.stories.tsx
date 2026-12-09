@@ -244,7 +244,7 @@ export const TextIsNeverUnder13px: Story = {
     );
     const found = [...smallText(canvasElement)];
 
-    for (const name of ["Reviews", "Highlights & Journal", "Files & Details"]) {
+    for (const name of ["Reviews & Journal", "Highlights", "Files & Details"]) {
       const panel = await openTab(canvas, userEvent, name);
       await panel.findAllByRole("heading");
       await waitFor(() =>
@@ -387,7 +387,7 @@ function declaredColor(selector: string) {
 export const ReviewStarsHoverInInkOffTheStage: Story = {
   globals: { theme: "light" },
   play: async ({ canvas, userEvent }) => {
-    const reviews = await openTab(canvas, userEvent, "Reviews");
+    const reviews = await openTab(canvas, userEvent, "Reviews & Journal");
     const stars = (await reviews.findByTestId("review-stars")) as HTMLElement;
 
     // Off the stage a pale accent would vanish on a light page, so hover darkens to ink.
@@ -405,7 +405,7 @@ export const ReviewStarsHoverInInkOffTheStage: Story = {
 export const QuoteBackActionsRingInCream: Story = {
   globals: { theme: "light" },
   play: async ({ canvas, userEvent }) => {
-    const journal = await openTab(canvas, userEvent, "Highlights & Journal");
+    const journal = await openTab(canvas, userEvent, "Highlights");
     const make = await journal.findByRole("button", {
       name: "Make quote card",
     });
@@ -478,7 +478,9 @@ export const TouchTargetsAtPhoneWidth: Story = {
       ).toBeGreaterThanOrEqual(44);
     }
 
-    const journal = await openTab(canvas, userEvent, "Highlights & Journal");
+    const reviews = await openTab(canvas, userEvent, "Reviews & Journal");
+    // The household's cards can offer Read more too, so the journal's is looked up inside the journal.
+    const journal = within(await reviews.findByTestId("journal-section"));
     const more = await journal.findByRole("button", { name: "Read more" });
     await expect(sizeOf(more).height).toBeGreaterThanOrEqual(44);
     const actions = canvasElement.querySelectorAll(".bp-entry-actions .btn");
@@ -498,6 +500,23 @@ export const TouchTargetsAtPhoneWidth: Story = {
     for (const link of synclinks) {
       await expect(sizeOf(link).height).toBeGreaterThanOrEqual(44);
     }
+  },
+};
+
+export const TheFourTabsFitAPhoneAndKeepTheirNames: Story = {
+  ...phone,
+  play: async ({ canvas }) => {
+    const tabs = await canvas.findAllByRole("tab");
+    const strip = canvas.getByRole("tablist", { name: "Book sections" });
+
+    await expect(tabs.map((tab) => tab.innerText)).toEqual([
+      "Overview",
+      "Reviews",
+      "Highlights",
+      "Files",
+    ]);
+    await expect(strip.scrollWidth).toBeLessThanOrEqual(strip.clientWidth);
+    await expect(tabs[1]).toHaveAccessibleName("Reviews & Journal");
   },
 };
 

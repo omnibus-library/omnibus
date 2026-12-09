@@ -32,8 +32,8 @@ export type FormatLabel = "EPUB" | "PDF" | "MP3" | "M4B";
 /** The page's four tabs, by the name each tab carries. */
 export type BookTab =
   | "Overview"
-  | "Reviews"
-  | "Highlights & Journal"
+  | "Reviews & Journal"
+  | "Highlights"
   | "Files & Details";
 
 export class BookDetailPage extends BasePage {
@@ -133,10 +133,7 @@ export class BookDetailPage extends BasePage {
     this.formatListenLinks = this.formatSwitcher.getByTestId("action-listen");
     this.savedPassagesSection = page.getByTestId("highlights-section");
     this.savedPassageCards = page.getByTestId("highlight-card");
-    // With no journal entries either, the tab shows one note for both.
-    this.savedPassagesEmptyMessage = page
-      .getByTestId("highlights-empty")
-      .or(page.getByTestId("highlights-journal-empty"));
+    this.savedPassagesEmptyMessage = page.getByTestId("highlights-empty");
     this.showMorePassagesButton = page.getByTestId("highlights-show-more");
     this.seriesShelf = page.getByRole("region", { name: / series$/ });
     this.seriesPageLink = this.seriesShelf.getByRole("link", {

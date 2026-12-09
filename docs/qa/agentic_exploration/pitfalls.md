@@ -159,7 +159,7 @@ Each of these is intended, and each has been mistaken for a defect before:
   straight to it** on the web, with no message; iOS shows an "Already on your
   shelf" card instead. Both are recognition, not silence.
 - **The book detail page has one layout: a hero over four tabs** (Overview,
-  Reviews, Highlights & Journal, Files & Details). Settings → Preferences still
+  Reviews & Journal, Highlights, Files & Details). Settings → Preferences still
   carries a Scroll stops switch from when it had two, but nothing on the page
   reads it — flipping it changes nothing, and every agent sees the same tabs.
 - **The stats window pills move one band only.** Week / Month / Year /

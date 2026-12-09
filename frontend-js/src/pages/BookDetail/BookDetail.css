@@ -735,13 +735,6 @@ button.spoiler.revealed {
   border-radius: 12px;
   background: color-mix(in oklch, var(--bg-1) 72%, transparent);
 }
-.bd-review-mine-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: -8px -10px -6px 0;
-}
 .bd-review-tools {
   display: flex;
   align-items: center;
