@@ -7,7 +7,7 @@ import { EmptyNote } from "./EmptyNote";
 import { JournalEntryCard } from "./JournalEntryCard";
 import { journalQuery, reviewsQuery, useWish } from "./queries";
 import { quietReadersNote } from "./quietReaders";
-import "./HighlightsJournal.css";
+import "./Journal.css";
 
 const TITLE_ID = "bp-journal-title";
 
