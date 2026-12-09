@@ -108,10 +108,25 @@ enum DetailReviews {
 
     /// The note under your stars.
     static func starsNote(_ stars: Double?) -> String {
-        guard let stars, stars > 0 else {
-            return "Not rated yet. Tap or drag the stars, half stars count."
-        }
+        guard let stars, stars > 0 else { return "Not rated yet" }
         return "You rated it \(stars.formatted())"
+    }
+
+    /// What your card shows under the stars: a way to write, your text in
+    /// brief, or the private notes alone.
+    enum CompactReview: Equatable { case unwritten, preview, notesOnly }
+
+    /// Which compact card your review takes. Stars alone are unwritten: they
+    /// have no text to preview.
+    static func compactState(_ review: Review?) -> CompactReview {
+        guard let review, hasWriting(review) else { return .unwritten }
+        return review.bodyMd?.nilIfBlank != nil ? .preview : .notesOnly
+    }
+
+    /// Whether your card has more to open in place: private notes, or text
+    /// that runs past the preview.
+    static func expandsPreview(hasNotes: Bool, fullHeight: CGFloat) -> Bool {
+        hasNotes || isTruncated(fullHeight: fullHeight)
     }
 
     /// Whether a review's text starts collapsed behind its spoiler warning.
@@ -137,11 +152,11 @@ enum DetailReviews {
         !excerpt(md).isEmpty
     }
 
-    /// Whether text measured at `fullHeight` runs past the collapsed height —
-    /// the cue for Read more. Measured, not estimated, so a narrow phone that
-    /// wraps more still gets it.
-    static func isTruncated(fullHeight: CGFloat) -> Bool {
-        fullHeight > collapsedTextHeight + 1
+    /// Whether text measured at `fullHeight` runs past `limit` — the cue for
+    /// Read more. Measured, not estimated, so a narrow phone that wraps more
+    /// still gets it.
+    static func isTruncated(fullHeight: CGFloat, limit: CGFloat = collapsedTextHeight) -> Bool {
+        fullHeight > limit + 1
     }
 }
 
@@ -328,9 +343,10 @@ enum ReviewCardState: Equatable {
 
 // MARK: - Your card
 
-/// Your review: stars that save on tap, your text and private notes, and a
-/// link, a pencil and a trash can in the header. Nothing else is a control —
-/// the spoiler flag is set in the editor, alongside the text it describes.
+/// Your review in brief: stars that save on tap, a five-line preview of your
+/// text that opens in place with your private notes, and a link, a pencil and
+/// a trash can in the header. Nothing else is a control — the spoiler flag is
+/// set in the editor, alongside the text it describes.
 struct MyReviewCard: View {
     let state: ReviewCardState
     /// Whether the link tool shows: the review has something to share and the
@@ -345,6 +361,10 @@ struct MyReviewCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmDelete = false
     @State private var dim = false
+    @State private var expanded = false
+    /// Your text's whole height, measured as set, which decides whether the
+    /// preview cuts it.
+    @State private var fullHeight: CGFloat = 0
 
     private var review: Review? { state.review }
 
@@ -373,24 +393,9 @@ struct MyReviewCard: View {
                 .animation(Motion.snap, value: review?.stars)
 
                 note(DetailReviews.starsNote(review?.stars))
+                compact
             } else {
                 unknownStars
-            }
-
-            if let body_ {
-                JournalBody(md: body_, face: .interface)
-                    .padding(.top, 12)
-                    .accessibilityIdentifier("review-text")
-            }
-
-            if let notes {
-                privateNotes(notes)
-                    .padding(.top, 12)
-            }
-
-            if body_ == nil, state.isInteractive {
-                prompt
-                    .padding(.top, 12)
             }
         }
         .padding(.horizontal, 20)
@@ -413,6 +418,46 @@ struct MyReviewCard: View {
             .font(.ui(14))
             .foregroundStyle(palette.ink1Color)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// What sits under the stars: the way into writing, or your review in brief.
+    @ViewBuilder
+    private var compact: some View {
+        switch DetailReviews.compactState(review) {
+        case .unwritten:
+            prompt
+                .padding(.top, 12)
+        case .preview:
+            if let body_ {
+                ClampedReviewText(
+                    md: body_, collapsedHeight: DetailReviews.collapsedTextHeight,
+                    expanded: expanded, fullHeight: $fullHeight
+                )
+                .padding(.top, 12)
+                .accessibilityIdentifier("review-text")
+            }
+            expansion
+        case .notesOnly:
+            Text("Only private notes so far")
+                .font(.ui(15))
+                .foregroundStyle(palette.ink2Color)
+                .padding(.top, 12)
+            expansion
+        }
+    }
+
+    /// Your private notes once opened, and the button that opens them and the
+    /// rest of your text in place.
+    @ViewBuilder
+    private var expansion: some View {
+        if expanded, let notes {
+            privateNotes(notes)
+                .padding(.top, 12)
+        }
+        if DetailReviews.expandsPreview(hasNotes: notes != nil, fullHeight: fullHeight) {
+            ReadMoreButton(title: "Read your review", expanded: $expanded)
+                .accessibilityIdentifier("review-read-yours")
+        }
     }
 
     /// The stars while your review is unknown: drawn, not live, and pulsing
@@ -469,7 +514,7 @@ struct MyReviewCard: View {
             Haptics.tap()
             onCompose()
         } label: {
-            Text("What did you make of it?")
+            Text("Write a review")
                 .font(.ui(15))
                 .foregroundStyle(palette.ink2Color)
                 .padding(.horizontal, 14)
@@ -569,6 +614,61 @@ struct CheckboxToggleStyle: ToggleStyle {
     }
 }
 
+// MARK: - Clamped text
+
+/// A review's text set in full through the journal pipeline — formatting,
+/// lists, tappable `||spoilers||` — and, collapsed, cut at `collapsedHeight`
+/// with a fade rather than flattened into a summary. The height it measures
+/// goes back to the card, which decides whether there is more to read.
+struct ClampedReviewText: View {
+    let md: String
+    let collapsedHeight: CGFloat
+    let expanded: Bool
+    @Binding var fullHeight: CGFloat
+
+    var body: some View {
+        let truncated = !expanded
+            && DetailReviews.isTruncated(fullHeight: fullHeight, limit: collapsedHeight)
+        JournalBody(md: md, face: .interface)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+            .frame(maxHeight: expanded ? nil : collapsedHeight, alignment: .top)
+            .clipped()
+            .mask {
+                LinearGradient(
+                    stops: [
+                        .init(color: .black, location: 0),
+                        .init(color: .black, location: truncated ? 0.7 : 1),
+                        .init(color: truncated ? .clear : .black, location: 1),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
+    }
+}
+
+/// The button under clamped text: opens it in place, then folds it back.
+struct ReadMoreButton: View {
+    let title: String
+    @Binding var expanded: Bool
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button {
+            Haptics.tap()
+            withAnimation(Motion.snap) { expanded.toggle() }
+        } label: {
+            Text(expanded ? "Show less" : title)
+                .font(.ui(15, weight: .semibold))
+                .foregroundStyle(palette.ink1Color)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 // MARK: - Other readers
 
 /// Another reader's rating and review: who, their stars, when, and the text — a
@@ -614,10 +714,13 @@ struct OtherReviewRow: View {
                         .foregroundStyle(palette.ink2Color)
                         .padding(.top, 7)
                 } else {
-                    text(md)
-                        .padding(.top, 7)
+                    ClampedReviewText(
+                        md: md, collapsedHeight: DetailReviews.collapsedTextHeight,
+                        expanded: expanded, fullHeight: $fullHeight
+                    )
+                    .padding(.top, 7)
                     if DetailReviews.isTruncated(fullHeight: fullHeight) {
-                        readMore
+                        ReadMoreButton(title: "Read more", expanded: $expanded)
                     }
                 }
             }
@@ -627,45 +730,6 @@ struct OtherReviewRow: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(palette.line.color).frame(height: 0.5)
         }
-    }
-
-    private var readMore: some View {
-        Button {
-            Haptics.tap()
-            withAnimation(Motion.snap) { expanded.toggle() }
-        } label: {
-            Text(expanded ? "Show less" : "Read more")
-                .font(.ui(15, weight: .semibold))
-                .foregroundStyle(palette.ink1Color)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    /// The text set in full through the journal pipeline — formatting, lists,
-    /// tappable `||spoilers||` — and, collapsed, cut at a fixed height with a
-    /// fade rather than flattened into a summary.
-    private func text(_ md: String) -> some View {
-        let truncated = !expanded && DetailReviews.isTruncated(fullHeight: fullHeight)
-        return JournalBody(md: md, face: .interface)
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
-            .frame(
-                maxHeight: expanded ? nil : DetailReviews.collapsedTextHeight,
-                alignment: .top
-            )
-            .clipped()
-            .mask {
-                LinearGradient(
-                    stops: [
-                        .init(color: .black, location: 0),
-                        .init(color: .black, location: truncated ? 0.7 : 1),
-                        .init(color: truncated ? .clear : .black, location: 1),
-                    ],
-                    startPoint: .top, endPoint: .bottom
-                )
-            }
     }
 
     private var byline: some View {

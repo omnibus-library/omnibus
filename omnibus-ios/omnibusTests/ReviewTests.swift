@@ -352,8 +352,37 @@ struct DetailReviewsTests {
 
     @Test("the note under your stars says whether you have rated")
     func starsNote() {
-        #expect(DetailReviews.starsNote(nil) == "Not rated yet. Tap or drag the stars, half stars count.")
+        #expect(DetailReviews.starsNote(nil) == "Not rated yet")
+        #expect(DetailReviews.starsNote(0) == "Not rated yet")
         #expect(DetailReviews.starsNote(4.5) == "You rated it 4.5")
+    }
+
+    @Test("your card is unwritten until there is text or notes")
+    func compactUnwritten() {
+        #expect(DetailReviews.compactState(nil) == .unwritten)
+        #expect(DetailReviews.compactState(review(stars: 4)) == .unwritten)
+        #expect(DetailReviews.compactState(review(stars: 4, body: " \n ")) == .unwritten)
+    }
+
+    @Test("text makes a preview whether or not there are notes")
+    func compactPreview() {
+        #expect(DetailReviews.compactState(review(body: "Loved it")) == .preview)
+        #expect(DetailReviews.compactState(review(stars: 4, body: "Loved it", notes: "reread ch 3")) == .preview)
+    }
+
+    @Test("notes alone make a notes-only card")
+    func compactNotesOnly() {
+        #expect(DetailReviews.compactState(review(notes: "reread ch 3")) == .notesOnly)
+        #expect(DetailReviews.compactState(review(stars: 4, body: " ", notes: "reread ch 3")) == .notesOnly)
+    }
+
+    @Test("Read your review is offered for notes or text past five lines")
+    func readYourReview() {
+        let fiveLines = DetailReviews.collapsedTextHeight
+        #expect(DetailReviews.expandsPreview(hasNotes: true, fullHeight: 0))
+        #expect(DetailReviews.expandsPreview(hasNotes: false, fullHeight: fiveLines + 20))
+        #expect(!DetailReviews.expandsPreview(hasNotes: false, fullHeight: fiveLines))
+        #expect(!DetailReviews.expandsPreview(hasNotes: false, fullHeight: 0))
     }
 }
 
