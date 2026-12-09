@@ -75,13 +75,28 @@ jobs:
           command -v jq >/dev/null 2>&1 || brew install jq
           command -v xcbeautify >/dev/null 2>&1 || brew install xcbeautify
 
+      # Xcode's compilation cache is content-addressed, so unlike DerivedData it
+      # survives checkout resetting every mtime; any older cache still helps.
+      # shortcut: the cache only grows, prune it if it nears the repo's 10GB.
+      - name: Restore compilation cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}/DerivedData/CompilationCache.noindex
+            ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+          key: ios-compilation-cache-xcode-27.2-${{ github.sha }}
+          restore-keys: ios-compilation-cache-xcode-27.2-
+
       # ios-test.sh picks the newest installed iPhone simulator runtime, so
       # the workflow never hardcodes a device name the image may not ship.
       - name: Build for testing
         id: build
         run: |
           set -euo pipefail
-          scripts/ios-test.sh build -derivedDataPath "$RUNNER_TEMP/DerivedData" 2>&1 | xcbeautify
+          scripts/ios-test.sh build -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            COMPILATION_CACHE_ENABLE_CACHING=YES 2>&1 | xcbeautify
+          du -sh "$RUNNER_TEMP/DerivedData/CompilationCache.noindex" \
+            ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex 2>&1 || true
 
       - name: Run unit tests
         id: unit
