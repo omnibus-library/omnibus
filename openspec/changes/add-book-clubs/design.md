@@ -99,7 +99,7 @@ Because they ride the REST surface, gating is inherited, not re-implemented. The
 - **Web:** `/clubs` and `/clubs/:id` routes and a top-bar Clubs link, hidden on `clubs_disabled`.
   - The club page follows the book page: the cover on a stage, then tabs Overview / Notes / Books. It is tinted by the current book's `accent_color` (DESIGN.md).
   - `SelectionPopover` gets an audience control, and `HighlightsDrawer` / `AnnotationsSheet` get multi-select.
-  - `HighlightsJournal` on the book page gets multi-select with an audience control over every highlight in the book (device ones included), and a shared-notes section.
+  - The book page's multi-select sharing and shared-notes section ship with `highlights-book-map`, which supersedes this plan's web task 5.4; until then the club page's Share highlights opens the book's Highlights tab.
   - Loading states come from `components/Loading/` (rule 12).
 - **iOS:** an `AppTab.clubs` fourth tab, club screens using `APIClient` directly with no `Cache.live`, since clubs are deliberately online-only.
   - The existing offline backoff gives the instant offline state.
