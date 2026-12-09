@@ -99,4 +99,24 @@
         <item quantity="one">%d chapter</item>
         <item quantity="other">%d chapters</item>
     </plurals>
+    <!-- Menu item that opens the book in the reader at a highlight. -->
+    <string name="book_detail_highlights_open_in_book">Open in book</string>
+    <!-- Menu item that copies a highlight's passage. -->
+    <string name="book_detail_highlights_copy">Copy</string>
+    <!-- Label of the clipboard entry a copied passage makes. -->
+    <string name="book_detail_highlights_copy_label">Highlight</string>
+    <!-- Snackbar after a passage is copied, on versions of Android that don't confirm it themselves. -->
+    <string name="book_detail_highlights_copied">Copied</string>
+    <!-- Spoken description of the row of colours in a highlight's menu. -->
+    <string name="book_detail_highlights_recolor">Colour</string>
+    <!-- Menu item that deletes a highlight. -->
+    <string name="book_detail_highlights_delete">Delete</string>
+    <!-- The question before a highlight is deleted, with its message and buttons. -->
+    <string name="book_detail_highlights_delete_title">Delete this passage?</string>
+    <string name="book_detail_highlights_delete_message">It is removed from this book for good.</string>
+    <string name="book_detail_highlights_delete_cancel">Cancel</string>
+    <string name="book_detail_highlights_delete_confirm">Delete</string>
+    <!-- Snackbars when a change to a highlight did not take. -->
+    <string name="book_detail_highlights_recolor_failed">Couldn\'t change the colour.</string>
+    <string name="book_detail_highlights_delete_failed">Couldn\'t delete the passage.</string>
 </resources>

@@ -1,6 +1,15 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
 import androidx.activity.compose.BackHandler
+import kotlinx.coroutines.launch
+import com.omnibus.omnibus.feature.bookdetail.BookDetailMessage
+import com.omnibus.omnibus.feature.bookdetail.BookDetailDestination
+import com.omnibus.omnibus.R
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.runtime.rememberCoroutineScope
+import android.os.Build
+import android.content.ClipData
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -19,8 +28,9 @@ import com.omnibus.omnibus.feature.quotecard.QuoteCardSheet
 import com.omnibus.omnibus.feature.quotecard.passageShareIntent
 
 /**
- * The Highlights tab's list. It renders nothing for a book with no uniqueIdentifier, before it creates its ViewModel, so
- * such a book needs no Hilt. Each row's actions open the quote card sheet, or share the passage as text.
+ * The Highlights tab. It renders nothing for a book with no uniqueIdentifier, before it creates its ViewModel, so such a
+ * book needs no Hilt. Each row's menu opens the book at the highlight, makes a quote card, copies or shares the passage,
+ * recolours it, or asks to delete it; a change that doesn't take comes back as a message on the page.
  */
 internal object HighlightsSection : BookDetailSection {
 
@@ -34,10 +44,17 @@ internal object HighlightsSection : BookDetailSection {
         LaunchedEffect(context.reloadKey) { viewModel.reload(context.reloadKey) }
         val state by viewModel.uiState.collectAsState()
         val androidContext = LocalContext.current
+        val clipboard = LocalClipboard.current
+        val scope = rememberCoroutineScope()
         var quotedPassage by rememberSaveable { mutableStateOf<String?>(null) }
         val handlers = remember(viewModel) { viewModel.handlers() }
         // Back closes an open search before it leaves the page.
         BackHandler(enabled = (state.content as? HighlightsUIContent.Loaded)?.search != null) { viewModel.closeSearch() }
+        LaunchedEffect(viewModel) {
+            viewModel.messages.collect { message ->
+                context.onShowMessage(BookDetailMessage(androidContext.getString(message.textRes)))
+            }
+        }
         HighlightsContent(
             state,
             handlers,
@@ -45,8 +62,21 @@ internal object HighlightsSection : BookDetailSection {
             rowActions = { row ->
                 HighlightRowActions(
                     row,
+                    onOpenInBook = { context.onNavigate(BookDetailDestination.Reader(context.book.uuid, startCfi = it)) },
                     onQuoteCard = { quotedPassage = it },
+                    onCopy = { passage ->
+                        scope.launch {
+                            val label = androidContext.getString(R.string.book_detail_highlights_copy_label)
+                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, passage)))
+                        }
+                        // From Android 13 the system confirms a copy itself.
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                            context.onShowMessage(BookDetailMessage(androidContext.getString(R.string.book_detail_highlights_copied)))
+                        }
+                    },
                     onShare = { androidContext.startActivity(passageShareIntent(it)) },
+                    onRecolor = { viewModel.recolor(row.id, it) },
+                    onDelete = { viewModel.askDelete(row.id) },
                 )
             },
         )
@@ -55,6 +85,12 @@ internal object HighlightsSection : BookDetailSection {
         }
     }
 }
+
+private val HighlightsMessage.textRes: Int
+    get() = when (this) {
+        HighlightsMessage.RecolorFailed -> R.string.book_detail_highlights_recolor_failed
+        HighlightsMessage.DeleteFailed -> R.string.book_detail_highlights_delete_failed
+    }
 
 /** What the tab's controls ask of [this]. */
 internal fun HighlightsViewModel.handlers() = HighlightsHandlers(
@@ -71,4 +107,6 @@ internal fun HighlightsViewModel.handlers() = HighlightsHandlers(
     onScope = ::setScope,
     onCloseSearch = ::closeSearch,
     onClearQuery = ::clearQuery,
+    onConfirmDelete = ::confirmDelete,
+    onCancelDelete = ::cancelDelete,
 )

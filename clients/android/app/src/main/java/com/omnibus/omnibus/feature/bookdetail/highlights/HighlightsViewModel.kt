@@ -7,6 +7,8 @@ import com.omnibus.omnibus.data.bookprogress.BookChaptersResult
 import com.omnibus.omnibus.data.bookprogress.BookProgressRepository
 import com.omnibus.omnibus.data.bookprogress.BookProgressResult
 import com.omnibus.omnibus.data.highlights.HighlightColor
+import com.omnibus.omnibus.data.highlights.HighlightDeleteResult
+import com.omnibus.omnibus.data.highlights.HighlightRecolorResult
 import com.omnibus.omnibus.data.highlights.HighlightsRepository
 import com.omnibus.omnibus.data.highlights.HighlightsState
 import com.omnibus.omnibus.di.TimeSource
@@ -15,6 +17,9 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +41,12 @@ data class HighlightsUIState(
 /** Whether the tab groups the highlights by chapter or lists them all under the map. */
 enum class HighlightsView { Chapters, All }
 
+/** The question whether to delete the highlight with [id]; [inFlight] once the reader said yes and the server hasn't answered. */
+data class DeleteUi(val id: Long, val inFlight: Boolean)
+
+/** Something the tab tells the reader that doesn't belong in its list. */
+enum class HighlightsMessage { RecolorFailed, DeleteFailed }
+
 /** The search field and what it is searching. [query] is empty until the reader types. */
 data class SearchUi(val query: String, val scope: SearchScope)
 
@@ -55,6 +66,7 @@ sealed interface HighlightsUIContent {
      * @property structureFailed The book's chapters couldn't be read, so [rows] stand alone and the list says so.
      * @property jump What the list should bring into view; [HighlightsViewModel.jumpHandled] clears it.
      * @property search The open search field, or null when search is closed.
+     * @property deleting The open question about deleting a highlight, or null.
      * @property total The book's highlights before any filter.
      */
     data class Loaded(
@@ -66,6 +78,7 @@ sealed interface HighlightsUIContent {
         val sort: HighlightSort = HighlightSort.Book,
         val color: HighlightColor? = null,
         val search: SearchUi? = null,
+        val deleting: DeleteUi? = null,
         val total: Int = rows.size,
     ) : HighlightsUIContent
 }
@@ -96,6 +109,10 @@ class HighlightsViewModel @AssistedInject constructor(
     private val structure = MutableStateFlow<StructureLoad>(StructureLoad.Pending)
     private val progress = MutableStateFlow<ProgressAnswer>(ProgressAnswer.Unanswered)
     private val choices = MutableStateFlow(HighlightsChoices())
+    private val messageChannel = Channel<HighlightsMessage>(Channel.BUFFERED)
+
+    /** What to tell the reader, each once. */
+    val messages: Flow<HighlightsMessage> = messageChannel.receiveAsFlow()
 
     /** The reload key of the last load, so re-entering composition with the same key does nothing. */
     private var lastLoadedKey: Int? = null
@@ -169,6 +186,32 @@ class HighlightsViewModel @AssistedInject constructor(
         val key = RowKey.Chapter(column)
         val folded = map.folded.any { it.key == key }
         choices.update { it.copy(open = it.open + key, foldOpen = it.foldOpen || folded, jump = JumpTarget.Row(key)) }
+    }
+
+    /** Changes the colour of the highlight with [id]; the row follows once the repository's list does. */
+    fun recolor(id: Long, color: HighlightColor) {
+        viewModelScope.launch {
+            if (highlightsRepository.recolorHighlight(bookUuid, id, color) is HighlightRecolorResult.Failed) {
+                messageChannel.send(HighlightsMessage.RecolorFailed)
+            }
+        }
+    }
+
+    /** Asks whether to delete the highlight with [id]. */
+    fun askDelete(id: Long) = choices.update { it.copy(deleting = DeleteUi(id, inFlight = false)) }
+
+    /** Drops the question, unless the delete is already on its way. */
+    fun cancelDelete() = choices.update { if (it.deleting?.inFlight == true) it else it.copy(deleting = null) }
+
+    /** Deletes the highlight in question. The row leaves only once the repository drops it, and a failure keeps it. */
+    fun confirmDelete() {
+        val asked = choices.value.deleting?.takeIf { !it.inFlight } ?: return
+        choices.update { it.copy(deleting = asked.copy(inFlight = true)) }
+        viewModelScope.launch {
+            val result = highlightsRepository.deleteHighlight(bookUuid, asked.id)
+            choices.update { it.copy(deleting = null) }
+            if (result is HighlightDeleteResult.Failed) messageChannel.send(HighlightsMessage.DeleteFailed)
+        }
     }
 
     /** Opens the search field. */

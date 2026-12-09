@@ -61,6 +61,8 @@ internal class HighlightsHandlers(
     val onScope: (SearchScope) -> Unit = {},
     val onCloseSearch: () -> Unit = {},
     val onClearQuery: () -> Unit = {},
+    val onConfirmDelete: () -> Unit = {},
+    val onCancelDelete: () -> Unit = {},
 )
 
 /**
@@ -130,6 +132,7 @@ internal fun HighlightsContent(
                 )
             }
             is HighlightsUIContent.Loaded -> {
+                content.deleting?.let { DeleteHighlightDialog(it.inFlight, handlers.onConfirmDelete, handlers.onCancelDelete) }
                 if (content.total == 0) {
                     Text(
                         stringResource(R.string.book_detail_highlights_empty),

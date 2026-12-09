@@ -18,6 +18,7 @@ internal fun testRow(
     color: HighlightColor = HighlightColor.Amber,
     chapterNumber: Int? = null,
     createdAtMillis: Long? = 1_761_775_445_000L,
+    location: String? = null,
 ) = HighlightRowModel(
     id = id,
     text = text,
@@ -25,6 +26,7 @@ internal fun testRow(
     color = color,
     chapterNumber = chapterNumber,
     createdAtMillis = createdAtMillis,
+    location = location,
 )
 
 /** A map column holding [count] highlights, as drawn for a map of `weight` percent. */

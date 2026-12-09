@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
+import app.cash.turbine.test
 import com.omnibus.omnibus.data.bookprogress.BookChapterListResult
 import com.omnibus.omnibus.data.bookprogress.BookChaptersResult
 import com.omnibus.omnibus.data.bookprogress.BookProgressError
@@ -8,6 +9,9 @@ import com.omnibus.omnibus.data.bookprogress.BookProgressResult
 import com.omnibus.omnibus.data.bookprogress.ReadingSessionsResult
 import com.omnibus.omnibus.data.bookprogress.TestBookProgressRepository
 import com.omnibus.omnibus.data.highlights.Highlight
+import com.omnibus.omnibus.data.highlights.HighlightDeleteResult
+import com.omnibus.omnibus.data.highlights.HighlightError
+import com.omnibus.omnibus.data.highlights.HighlightRecolorResult
 import com.omnibus.omnibus.data.highlights.HighlightColor
 import com.omnibus.omnibus.data.highlights.HighlightsRepository
 import com.omnibus.omnibus.data.highlights.HighlightsState
@@ -1233,6 +1237,200 @@ class HighlightsViewModelTest : DescribeSpec({
 
                     loaded().search shouldBe null
                     rows().size shouldBe 4
+                }
+            }
+        }
+    }
+
+    describe("recolouring a highlight") {
+        fun two(uuid: String) = TestHighlightsRepository().apply {
+            seed(uuid, HighlightsState.Loaded(listOf(onSpine(1, 0).copy(color = HighlightColor.Amber), onSpine(2, 1))))
+        }
+
+        context("when the server confirms") {
+            it("changes the row's colour once the list updates") {
+                val uuid = randomString()
+                val repository = two(uuid).apply { onRecolor = { _, _, _ -> HighlightRecolorResult.Recolored } }
+
+                collecting(sut(uuid, repository, ready(uuid, chaptersOf(3)))) {
+                    reload(1)
+                    recolor(1, HighlightColor.Violet)
+
+                    rows().first { it.id == 1L }.color shouldBe HighlightColor.Violet
+                }
+            }
+
+            it("asks the repository to recolour that highlight") {
+                val uuid = randomString()
+                val repository = two(uuid).apply { onRecolor = { _, _, _ -> HighlightRecolorResult.Recolored } }
+
+                collecting(sut(uuid, repository, ready(uuid, chaptersOf(3)))) {
+                    recolor(1, HighlightColor.Violet)
+
+                    repository.recolors shouldBe listOf(1L to HighlightColor.Violet)
+                }
+            }
+        }
+
+        context("when the recolour fails") {
+            it("keeps the colour and says so") {
+                val uuid = randomString()
+                val before = onSpine(1, 0).copy(color = HighlightColor.Amber)
+                val repository = TestHighlightsRepository().apply {
+                    seed(uuid, HighlightsState.Loaded(listOf(before)))
+                    onRecolor = { _, _, _ -> HighlightRecolorResult.Failed(HighlightError.Unreachable) }
+                }
+                val vm = sut(uuid, repository, ready(uuid, chaptersOf(3)))
+
+                collecting(vm) {
+                    reload(1)
+                    recolor(1, HighlightColor.Violet)
+
+                    rows().single().color shouldBe HighlightColor.Amber
+                    vm.messages.test { awaitItem() shouldBe HighlightsMessage.RecolorFailed }
+                }
+            }
+        }
+    }
+
+    describe("deleting a highlight") {
+        fun two(uuid: String) = TestHighlightsRepository().apply {
+            seed(uuid, HighlightsState.Loaded(listOf(onSpine(1, 0), onSpine(2, 1))))
+        }
+
+        it("asks first, without sending anything") {
+            val uuid = randomString()
+            val repository = two(uuid)
+
+            collecting(sut(uuid, repository, ready(uuid, chaptersOf(3)))) {
+                reload(1)
+                askDelete(1)
+
+                loaded().deleting shouldBe DeleteUi(id = 1, inFlight = false)
+                repository.deletes shouldBe emptyList()
+            }
+        }
+
+        context("when the reader cancels") {
+            it("closes the question and deletes nothing") {
+                val uuid = randomString()
+                val repository = two(uuid)
+
+                collecting(sut(uuid, repository, ready(uuid, chaptersOf(3)))) {
+                    reload(1)
+                    askDelete(1)
+                    cancelDelete()
+
+                    loaded().deleting shouldBe null
+                    repository.deletes shouldBe emptyList()
+                }
+            }
+        }
+
+        context("when the reader confirms") {
+            it("removes the row once the repository drops it, and closes the question") {
+                val uuid = randomString()
+                val repository = two(uuid).apply { onDelete = { _, _ -> HighlightDeleteResult.Deleted } }
+
+                collecting(sut(uuid, repository, ready(uuid, chaptersOf(3)))) {
+                    reload(1)
+                    askDelete(1)
+                    confirmDelete()
+
+                    rows().map { it.id } shouldBe listOf(2L)
+                    loaded().deleting shouldBe null
+                }
+            }
+
+            context("while the request is out") {
+                fun inFlight(uuid: String, gate: CompletableDeferred<Unit>) = two(uuid).apply {
+                    onDelete = { _, _ ->
+                        gate.await()
+                        HighlightDeleteResult.Deleted
+                    }
+                }
+
+                it("keeps the row, and the question open and marked in flight") {
+                    val uuid = randomString()
+
+                    collecting(sut(uuid, inFlight(uuid, CompletableDeferred()), ready(uuid, chaptersOf(3)))) {
+                        reload(1)
+                        askDelete(1)
+                        confirmDelete()
+
+                        rows().map { it.id } shouldBe listOf(1L, 2L)
+                        loaded().deleting shouldBe DeleteUi(id = 1, inFlight = true)
+                    }
+                }
+
+                it("ignores a cancel") {
+                    val uuid = randomString()
+
+                    collecting(sut(uuid, inFlight(uuid, CompletableDeferred()), ready(uuid, chaptersOf(3)))) {
+                        reload(1)
+                        askDelete(1)
+                        confirmDelete()
+                        cancelDelete()
+
+                        loaded().deleting shouldBe DeleteUi(id = 1, inFlight = true)
+                    }
+                }
+
+                it("sends one delete however often it is confirmed") {
+                    val uuid = randomString()
+                    val repository = inFlight(uuid, CompletableDeferred())
+
+                    collecting(sut(uuid, repository, ready(uuid, chaptersOf(3)))) {
+                        reload(1)
+                        askDelete(1)
+                        confirmDelete()
+                        confirmDelete()
+
+                        repository.deletes shouldBe listOf(1L)
+                    }
+                }
+            }
+        }
+
+        context("when the delete fails") {
+            fun failing(uuid: String) = two(uuid).apply {
+                onDelete = { _, _ -> HighlightDeleteResult.Failed(HighlightError.Http(500)) }
+            }
+
+            it("keeps the row") {
+                val uuid = randomString()
+
+                collecting(sut(uuid, failing(uuid), ready(uuid, chaptersOf(3)))) {
+                    reload(1)
+                    askDelete(1)
+                    confirmDelete()
+
+                    rows().map { it.id } shouldBe listOf(1L, 2L)
+                }
+            }
+
+            it("closes the question") {
+                val uuid = randomString()
+
+                collecting(sut(uuid, failing(uuid), ready(uuid, chaptersOf(3)))) {
+                    reload(1)
+                    askDelete(1)
+                    confirmDelete()
+
+                    loaded().deleting shouldBe null
+                }
+            }
+
+            it("says so") {
+                val uuid = randomString()
+                val vm = sut(uuid, failing(uuid), ready(uuid, chaptersOf(3)))
+
+                collecting(vm) {
+                    reload(1)
+                    askDelete(1)
+                    confirmDelete()
+
+                    vm.messages.test { awaitItem() shouldBe HighlightsMessage.DeleteFailed }
                 }
             }
         }

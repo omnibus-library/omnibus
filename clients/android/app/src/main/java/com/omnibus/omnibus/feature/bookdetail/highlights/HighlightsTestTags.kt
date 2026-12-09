@@ -36,9 +36,18 @@ internal object HighlightsTestTags {
     const val SUMMARY = "book-detail-highlights-summary"
     const val NO_MATCHES = "book-detail-highlights-no-matches"
     const val CLEAR_SEARCH = "book-detail-highlights-clear-search"
+    const val ACTIONS = "book-detail-highlights-actions"
+    const val MENU_OPEN = "book-detail-highlights-menu-open"
+    const val MENU_QUOTE = "book-detail-highlights-menu-quote"
+    const val MENU_COPY = "book-detail-highlights-menu-copy"
+    const val MENU_SHARE = "book-detail-highlights-menu-share"
+    const val MENU_DELETE = "book-detail-highlights-menu-delete"
+    const val DELETE_CONFIRM = "book-detail-highlights-delete-confirm"
+    const val DELETE_CANCEL = "book-detail-highlights-delete-cancel"
 
     fun row(id: Long) = "$ROW_PREFIX$id"
     fun colorChip(color: HighlightColor) = "book-detail-highlights-color-${color.token}"
+    fun swatch(color: HighlightColor) = "book-detail-highlights-swatch-${color.token}"
     fun sortItem(sort: HighlightSort) = "book-detail-highlights-sort-${sort.name.lowercase()}"
     fun jumpItem(column: Int) = "book-detail-highlights-jump-item-$column"
     fun rowHeader(key: RowKey) = "book-detail-highlights-header-" + when (key) {

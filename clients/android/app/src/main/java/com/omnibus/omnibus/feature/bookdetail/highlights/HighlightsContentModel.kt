@@ -45,6 +45,7 @@ internal data class HighlightsInputs(
  * @property color Keeps only the highlights of this colour; null keeps every colour.
  * @property searching Whether the search field is open; [query] only narrows the list once it is not blank.
  * @property searchToggled The rows whose state the reader flipped by hand during the search.
+ * @property deleting The open question about deleting a highlight.
  */
 internal data class HighlightsChoices(
     val ruleOpen: Set<Int>? = null,
@@ -58,6 +59,7 @@ internal data class HighlightsChoices(
     val query: String = "",
     val scope: SearchScope = SearchScope.Both,
     val searchToggled: Set<RowKey> = emptySet(),
+    val deleting: DeleteUi? = null,
 )
 
 /**
@@ -121,6 +123,7 @@ private fun plainList(
     structureFailed = structureFailed,
     color = choices.color,
     search = searchUi(choices),
+    deleting = choices.deleting,
     total = highlights.size,
 )
 
@@ -204,6 +207,7 @@ private fun mapList(
         sort = choices.sort,
         color = choices.color,
         search = searchUi(choices),
+        deleting = choices.deleting,
         total = highlights.size,
     )
 }
