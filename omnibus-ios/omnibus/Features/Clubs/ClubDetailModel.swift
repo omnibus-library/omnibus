@@ -106,6 +106,8 @@ final class ClubDetailModel {
     private let api: ClubsAPI
     private let availability: ClubsAvailability
     private var chaptersFor: String?
+    /// Whether `writeError` is a search's, which the next search may clear; a write's stays.
+    private var searchFailed = false
 
     init(id: Int64, api: ClubsAPI = .live, availability: ClubsAvailability? = nil) {
         self.id = id
@@ -150,6 +152,7 @@ final class ClubDetailModel {
             chaptersFor = book.uuid
         } catch {
             chapters = []
+            chaptersFor = nil
         }
     }
 
@@ -268,12 +271,16 @@ final class ClubDetailModel {
 
     /// Readers who could be invited; a failure is an empty list beside the message.
     func invitable(_ query: String) async -> [ClubPerson] {
-        writeError = nil
+        if searchFailed {
+            writeError = nil
+            searchFailed = false
+        }
         do {
             return try await api.invitable(id, query)
         } catch {
             guard !(error is CancellationError) else { return [] }
             writeError = ClubFailure(error).message
+            searchFailed = true
             return []
         }
     }
@@ -327,6 +334,7 @@ final class ClubDetailModel {
     ) async -> Bool {
         // A sheet closes once its write leaves no error, so the last one's mustn't linger.
         writeError = nil
+        searchFailed = false
         writeError = await attempt(call, reload: reload)
         return writeError == nil
     }

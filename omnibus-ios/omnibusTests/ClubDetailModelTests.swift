@@ -76,6 +76,26 @@ struct ClubDetailModelTests {
         #expect(model.chapterStarts == [0, 50])
     }
 
+    @Test func aBookWhoseChaptersFailedIsAskedAgainWhenTheClubReturnsToIt() async {
+        let reads = CallCounter()
+        let log = CallLog()
+        var api = fakeClubsAPI(club: { _ in
+            let n = await reads.next()
+            return club(clubSummary(book: clubBook(n == 2 ? "u-b" : "u-a")))
+        })
+        api.chapters = { uuid in
+            await log.record(uuid)
+            if uuid == "u-b" { throw APIError.offline }
+            return [0, 50].map { AlignmentEbookChapter(title: "c", percent: $0) }
+        }
+        let model = ClubDetailModel(id: 1, api: api, availability: clubsAvailability())
+        await model.load()
+        await model.load()
+        await model.load()
+        #expect(await log.calls == ["u-a", "u-b", "u-a"])
+        #expect(model.chapterStarts == [0, 50])
+    }
+
     @Test func aMissingClubLeavesTheTabUp() async {
         let availability = clubsAvailability()
         let model = ClubDetailModel(
@@ -230,6 +250,18 @@ struct ClubDetailModelTests {
         }
         await model.invite(7)
         #expect(model.invitedNow.isEmpty)
+        #expect(model.writeError == "they're already invited")
+    }
+
+    @Test func aFailedInvitesErrorOutlastsTheNextSearch() async {
+        let model = await loaded(club()) { api in
+            var api = api
+            api.invite = { _, _ in throw APIError.http(status: 400, message: "they're already invited") }
+            api.invitable = { _, _ in [person(5, "Eve")] }
+            return api
+        }
+        await model.invite(7)
+        _ = await model.invitable("ev")
         #expect(model.writeError == "they're already invited")
     }
 
