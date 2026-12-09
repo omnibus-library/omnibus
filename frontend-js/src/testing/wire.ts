@@ -18,6 +18,7 @@ import type {
   BookReviews,
   BookSuggestion,
   ChapterInfo,
+  ChapterListResponse,
   EbookMetadata,
   Highlight,
   JournalEntry,
@@ -278,6 +279,19 @@ export function aWireHighlight(overrides: Partial<Highlight> = {}): Highlight {
     note: null,
     epub_cfi_range: "epubcfi(/6/6!/4/2,/1:0,/1:20)",
     created_at: 1_760_000_000,
+    ...overrides,
+  };
+}
+
+/** A book's chapter list as `GET /api/ebooks/{uuid}/chapters` sends it: an EPUB of 12 spine documents without a table of contents. */
+export function aWireChapterList(
+  overrides: Partial<ChapterListResponse> = {},
+): ChapterListResponse {
+  return {
+    book_uuid: "ec8495e8-0ce8-4cb1-8c1d-b646b0a717e0",
+    chapters: [],
+    has_text: true,
+    spine_count: 12,
     ...overrides,
   };
 }

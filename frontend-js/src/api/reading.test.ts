@@ -1,24 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "../testing/handlers";
-import { aWireHighlight, aWirePosition } from "../testing/wire";
+import {
+  aWireChapterList,
+  aWireHighlight,
+  aWirePosition,
+} from "../testing/wire";
 import type { BookUuid } from "./core";
-import type { ChapterListResponse } from "./generated/schemas";
 import { saveReadingPosition, toChapterList, toHighlight } from "./reading";
 
 const A = "book-a" as BookUuid;
 const B = "book-b" as BookUuid;
-
-function aWireChapterList(
-  overrides: Partial<ChapterListResponse> = {},
-): ChapterListResponse {
-  return {
-    book_uuid: "ec8495e8-0ce8-4cb1-8c1d-b646b0a717e0",
-    chapters: [],
-    has_text: true,
-    spine_count: 12,
-    ...overrides,
-  };
-}
 
 /** A server that finishes each POST in the order it is done with it; the 10% one is held until `gate`. */
 function stubProgressServer(gate: Promise<void>) {
