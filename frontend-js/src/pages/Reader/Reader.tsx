@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
+  type AudienceChoice,
   type BookUuid,
   type HighlightColor,
   parseBookUuid,
@@ -9,6 +10,11 @@ import {
 } from "../../api";
 import { useAutoReadStatus } from "../../autoReadStatus";
 import { classes } from "../../classes";
+import {
+  audienceOptions,
+  defaultAudience,
+  useBookClubs,
+} from "../../components/Audience/audience";
 import { PageNotFound } from "../../components/PageState/PageState";
 import { useTheme } from "../../components/Theme/AtriumRoot";
 import { useReadingSession } from "../../readingSession";
@@ -119,8 +125,19 @@ function EpubPage({
     markFailed,
     create,
     saveNote,
+    share,
     rowActions,
   } = useHighlights(uuid, epubBridge);
+  const bookClubs = useBookClubs(uuid);
+  // A pick belongs to the selection it was made on, so each new selection starts at the default.
+  const [picked, setPicked] = useState<{
+    on: PassageSelection;
+    choice: AudienceChoice;
+  } | null>(null);
+  const audience =
+    picked && picked.on === selection
+      ? picked.choice
+      : defaultAudience(bookClubs.reading);
   // Retry re-runs the whole open: the fetch, the runtime load and the init.
   const [attempt, setAttempt] = useState(0);
 
@@ -268,17 +285,25 @@ function EpubPage({
   };
 
   const highlightSelection = (
-    picked: PassageSelection,
+    chosen: PassageSelection,
     color: HighlightColor,
     after: "note" | "quote" | null,
   ) => {
     setSelection(null);
-    create({ anchor: picked.cfiRange, color, text: picked.text }, after);
+    create(
+      { anchor: chosen.cfiRange, color, text: chosen.text, audience },
+      after,
+    );
   };
   const rows = rowActions(
     () => setPanel(null),
     () => surface.current?.focus(),
   );
+  const sharing = {
+    clubs: bookClubs.reading,
+    named: bookClubs.mine,
+    onShare: share,
+  };
 
   const labels = formatProgressLabels(loc);
   // While a jump is in flight the outgoing chapter is blanked rather than shown stale.
@@ -359,6 +384,11 @@ function EpubPage({
             withReader((glue) => glue.shareText(selection.text));
             setSelection(null);
           }}
+          audience={{
+            options: audienceOptions(bookClubs.reading),
+            value: audience,
+            onChange: (choice) => setPicked({ on: selection, choice }),
+          }}
         />
       )}
       {panel === "aa" && (
@@ -382,7 +412,7 @@ function EpubPage({
         />
       )}
       {panel === "highlights" && (
-        <HighlightsDrawer highlights={highlights} {...rows} />
+        <HighlightsDrawer highlights={highlights} sharing={sharing} {...rows} />
       )}
       {panel === "bookmarks" && (
         <BookmarksDrawer
@@ -399,6 +429,7 @@ function EpubPage({
           position={loc.cfi}
           label={chapterTitle}
           highlights={highlights}
+          sharing={sharing}
           {...rows}
         />
       )}

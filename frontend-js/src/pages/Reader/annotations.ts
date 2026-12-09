@@ -1,6 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import {
+  ApiError,
+  type AudienceChoice,
   type BookUuid,
   createHighlight,
   deleteHighlight,
@@ -9,6 +11,7 @@ import {
   type HighlightColor,
   recolorHighlight,
   saveHighlightNote,
+  setHighlightsAudience,
 } from "../../api";
 import { highlightsQuery } from "../BookDetail/queries";
 import { withReader } from "./epubGlue";
@@ -101,7 +104,12 @@ export function useHighlights(uuid: BookUuid, bridge: AnnotationBridge) {
     setHighlights((list) => (Array.isArray(list) ? f(list) : list));
 
   async function create(
-    passage: { anchor: string; color: HighlightColor; text: string },
+    passage: {
+      anchor: string;
+      color: HighlightColor;
+      text: string;
+      audience?: AudienceChoice;
+    },
     after: AnnotationTarget["kind"] | null,
   ) {
     bridge.paint(passage.anchor, passage.color);
@@ -183,6 +191,23 @@ export function useHighlights(uuid: BookUuid, bridge: AnnotationBridge) {
     mapHeld((list) => list.filter((h) => h.id !== highlight.id));
   }
 
+  /** Gives the passages `ids` one audience, all or none; resolves to the server's refusal, or null once they're shared. */
+  async function share(
+    ids: readonly number[],
+    audience: AudienceChoice,
+  ): Promise<string | null> {
+    try {
+      await setHighlightsAudience([...ids], audience);
+    } catch (e) {
+      return e instanceof ApiError ? e.message : "Couldn’t reach the server.";
+    }
+    const picked = new Set(ids);
+    mapHeld((list) =>
+      list.map((h) => (picked.has(h.id) ? { ...h, audience } : h)),
+    );
+    return null;
+  }
+
   /** What the drawers' rows need; the reader supplies how a tool closes and where focus returns. */
   const rowActions = (onClose: () => void, refocus: () => void) => ({
     bridge,
@@ -213,6 +238,7 @@ export function useHighlights(uuid: BookUuid, bridge: AnnotationBridge) {
     markFailed,
     create,
     saveNote,
+    share,
     rowActions,
   };
 }

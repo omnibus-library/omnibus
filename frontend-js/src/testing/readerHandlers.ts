@@ -1,6 +1,7 @@
 import { HttpResponse, http } from "msw";
 import {
   type Bookmark,
+  BulkSetAudience,
   ClientStampedCreateBookmark,
   ClientStampedCreateHighlight,
   type CrossFormatResume,
@@ -101,9 +102,21 @@ export function annotationHandlers(
         epub_cfi_range: body.epub_cfi_range,
         color: body.color,
         text: body.text ?? null,
+        audience: body.audience?.audience ?? "private",
+        audience_club_id: body.audience?.club_id ?? null,
       });
       state.highlights = [...state.highlights, made];
       return HttpResponse.json(made);
+    }),
+    http.put("/api/highlights/audience", async ({ request }) => {
+      const body = BulkSetAudience.parse(await request.json());
+      record("PUT", "/api/highlights/audience", body);
+      for (const id of body.highlight_ids)
+        change(id, {
+          audience: body.audience,
+          audience_club_id: body.club_id ?? null,
+        });
+      return new HttpResponse(null, { status: 204 });
     }),
     http.patch("/api/highlights/:id/color", async ({ params, request }) => {
       const body = UpdateHighlightColor.parse(await request.json());

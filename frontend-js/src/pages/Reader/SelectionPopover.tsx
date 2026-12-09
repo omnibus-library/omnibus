@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
-import type { HighlightColor } from "../../api";
+import type { AudienceChoice, HighlightColor } from "../../api";
+import { AudienceList } from "../../components/Audience/AudiencePicker";
+import type { AudienceOption } from "../../components/Audience/audience";
 import { HIGHLIGHT_COLORS } from "./annotations";
 import { Scrim } from "./DrawerShell";
 
@@ -12,6 +14,12 @@ type SelectionPopoverProps = {
   onCopy: () => void;
   onQuote: () => void;
   onShare: () => void;
+  /** Who can see the highlight about to be made; the EPUB reader passes it, the PDF reader doesn't, since only EPUB notes can be shared. */
+  audience?: {
+    options: readonly AudienceOption[];
+    value: AudienceChoice;
+    onChange: (choice: AudienceChoice) => void;
+  };
 };
 
 function Act({
@@ -63,6 +71,7 @@ export function SelectionPopover({
   onCopy,
   onQuote,
   onShare,
+  audience,
 }: SelectionPopoverProps) {
   const top = Math.max(rect.y - 52, 8);
   const left = Math.min(Math.max(rect.x + rect.width / 2 - 150, 8), 560);
@@ -104,6 +113,7 @@ export function SelectionPopover({
             <path d="M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
           </Act>
         </div>
+        {audience && <AudienceList {...audience} />}
       </div>
     </>
   );
