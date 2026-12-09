@@ -73,12 +73,17 @@ const toSharedNotes = (wire: SharedNotesOutput): SharedNotes => ({
   lockedCount: wire.locked_count,
 });
 
-/** Other members' notes shared with club `id` on its current book. */
-export const clubNotesQuery = (id: number | null) =>
+/** Every book's notes cached for club `id`: the key to invalidate after a write to the club. */
+export const clubNotesKey = (id: number) =>
+  ["clubs", "club", id, "notes"] as const;
+
+/** Other members' notes shared with club `id` on `book`, its current book. */
+export const clubNotesQuery = (id: number | null, book: BookUuid | null) =>
   queryOptions({
-    queryKey: ["clubs", "club", id, "notes"],
+    // Keyed by book, so a newly started book waits for its own notes rather than showing the last one's.
+    queryKey: ["clubs", "club", id, "notes", book],
     queryFn:
-      id === null
+      id === null || book === null
         ? skipToken
         : async () => toSharedNotes(ok(await getClubNotes(id))),
   });

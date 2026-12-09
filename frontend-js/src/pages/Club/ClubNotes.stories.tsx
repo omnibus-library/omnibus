@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { delay, HttpResponse, http } from "msw";
 import { Route, Routes } from "react-router";
 import { expect, waitFor, within } from "storybook/test";
+import type { BookUuid } from "../../api";
+import { storyClient } from "../../testing/AppHarness";
 import {
   anOwnNote,
   aSharedNote,
@@ -9,11 +11,19 @@ import {
   PEOPLE,
 } from "../../testing/clubHandlers";
 import { failing } from "../../testing/handlers";
+import { alignmentQuery } from "../BookDetail/queries";
 import type { Club } from "./Club";
 import { Club as ClubPage } from "./Club";
 import { MEMBERS_ONLY, NO_NOTES, NOT_TRACKED } from "./ClubNotes";
 import { clubMeta, opened, story, writes } from "./clubStoryMeta";
-import { authors, openNotes, windowOf, withNotes } from "./notesStoryKit";
+import {
+  authors,
+  notesIn,
+  openNotes,
+  seedNotes,
+  windowOf,
+  withNotes,
+} from "./notesStoryKit";
 
 const meta = {
   ...clubMeta,
@@ -293,6 +303,89 @@ export const StartingTheNextBookShowsItsNotes: Story = {
       await panel.findByText("That is just what translation is."),
     ).toBeVisible();
     await expect(panel.queryByText(/The Beauty of the House/)).toBeNull();
+  },
+};
+
+/** Holds `GET /api/clubs/:id/notes` until `release` runs, once `hold` has been called. */
+const notesGate = { wait: Promise.resolve(), release: () => {} };
+const hold = () => {
+  notesGate.wait = new Promise((resolve) => {
+    notesGate.release = resolve;
+  });
+};
+
+export const TheNextBookStartsItsNotesFresh: Story = {
+  beforeEach({ msw }) {
+    notesGate.wait = Promise.resolve();
+    // Forty in Piranesi: past the rule, so only Ada's chapter leads.
+    seedNotes(
+      [
+        ...notesIn(10, 0, 1100),
+        ...notesIn(22, 4, 1200),
+        ...notesIn(8, 8, 1300),
+      ],
+      5,
+    );
+    msw.use(
+      http.get("/api/clubs/:id/notes", async () => {
+        await notesGate.wait;
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    await waitFor(() =>
+      expect(panel.getByTestId("club-notes-fold")).toBeVisible(),
+    );
+    // Babel's one note sits in Chapter 2, where Piranesi had none.
+    seedNotes(
+      [
+        aSharedNote({
+          id: 601,
+          book_uuid: CLUB_BOOKS.babel.uuid,
+          text: "That is just what translation is.",
+          note: null,
+          note_html: null,
+          spine_index: 2,
+          chapter_title: "Chapter 2",
+          book_position_bp: 2000,
+        }),
+      ],
+      0,
+    );
+    hold();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Club actions" }));
+    await userEvent.click(
+      canvas.getByRole("menuitem", { name: "Finish Piranesi…" }),
+    );
+    const dialog = within(
+      canvas.getByRole("dialog", { name: "Finish Piranesi?" }),
+    );
+    await userEvent.click(dialog.getByRole("button", { name: "Finish" }));
+    await waitFor(() =>
+      expect(canvas.getByText(/^Reading/)).toHaveTextContent("Reading Babel"),
+    );
+    await waitFor(() =>
+      expect(
+        storyClient().getQueryState(
+          alignmentQuery(CLUB_BOOKS.babel.uuid as BookUuid).queryKey,
+        )?.status,
+      ).toBe("success"),
+    );
+    // Piranesi's notes never show under Babel.
+    await expect(panel.queryByTestId("club-notes-count")).toBeNull();
+    await expect(panel.queryByTestId("club-notes-ahead")).toBeNull();
+
+    notesGate.release();
+    await expect(
+      await panel.findByText("That is just what translation is."),
+    ).toBeVisible();
+    // One note opens every chapter, as on a fresh look.
+    await expect(panel.queryByTestId("club-notes-fold")).toBeNull();
+    await expect(
+      panel.getByTestId("club-note-part").querySelector("button"),
+    ).toHaveAttribute("aria-expanded", "true");
   },
 };
 

@@ -6,7 +6,7 @@ import {
   type ClubMember,
   type ClubPerson,
   cancelInvitation,
-  clubNotesQuery,
+  clubNotesKey,
   clubQuery,
   deleteClub,
   finishClubBook,
@@ -52,7 +52,7 @@ function useRefresh(id: number) {
         queryKey: clubQuery(id).queryKey,
         exact: true,
       }),
-      client.invalidateQueries({ queryKey: clubNotesQuery(id).queryKey }),
+      client.invalidateQueries({ queryKey: clubNotesKey(id) }),
       client.invalidateQueries({ queryKey: ["clubs", "mine"] }),
     ]);
 }
