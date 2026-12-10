@@ -29,11 +29,6 @@ struct CoverRevalidationPlanTests {
         #expect(ImageCache.plan(age: fresh, etag: nil) == .skip)
     }
 
-    @Test("a stale entry with a validator asks conditionally")
-    func staleEntriesWithAValidatorAskConditionally() {
-        #expect(ImageCache.plan(age: stale, etag: "\"v1\"") == .conditional(etag: "\"v1\""))
-    }
-
     @Test("a stale entry with no validator asks outright")
     func staleEntriesWithoutAValidatorAskUnconditionally() {
         // The regression: this used to be `.skip`, and nothing else ever

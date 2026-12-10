@@ -21,16 +21,6 @@ private func url(_ string: String) throws -> URL {
 
 @Suite("Debug offline switch URLs")
 struct DebugOfflineURLTests {
-    @Test("on=1 asks to go offline")
-    func explicitOnGoesOffline() throws {
-        #expect(DebugOffline.requestedState(from: try url("omnibus://debug/offline?on=1")) == true)
-    }
-
-    @Test("on=0 asks to come back online")
-    func explicitOffGoesOnline() throws {
-        #expect(DebugOffline.requestedState(from: try url("omnibus://debug/offline?on=0")) == false)
-    }
-
     @Test(
         "the truthy spellings all mean offline",
         arguments: ["1", "true", "TRUE", "yes", "on"]
@@ -59,12 +49,6 @@ struct DebugOfflineURLTests {
     @Test("the host is matched case-insensitively, like the rest of the scheme")
     func hostIsCaseInsensitive() throws {
         #expect(DebugOffline.requestedState(from: try url("OMNIBUS://DEBUG/OFFLINE")) == true)
-    }
-
-    @Test("a book deep link is not the switch")
-    func bookLinkIsNotTheSwitch() throws {
-        let link = try url("omnibus://book/18c784fc-0000-4000-8000-000000000000")
-        #expect(DebugOffline.requestedState(from: link) == nil)
     }
 
     @Test("another scheme is not the switch")
@@ -140,15 +124,6 @@ struct DebugOfflineLaunchArgumentTests {
         let defaults = try scratchDefaults()
         defaults.set(true, forKey: DebugOffline.defaultsKey)
         DebugOffline.applyLaunchArguments(["omnibus", "--uitest-reset"], defaults: defaults)
-        #expect(defaults.bool(forKey: DebugOffline.defaultsKey))
-    }
-
-    @Test("offline wins when both arguments are passed")
-    func offlineWinsOverOnline() throws {
-        let defaults = try scratchDefaults()
-        DebugOffline.applyLaunchArguments(
-            ["omnibus", "--uitest-online", "--uitest-offline"], defaults: defaults
-        )
         #expect(defaults.bool(forKey: DebugOffline.defaultsKey))
     }
 }

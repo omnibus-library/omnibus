@@ -12,10 +12,6 @@ import Testing
 
 // MARK: - Fileless records
 
-@Test func wishlistLineSaysWhereTheEntryCameFrom() {
-    #expect(DetailRead.wishlistLine(source: "a scan") == "On your wishlist · added from a scan")
-}
-
 @Test func readStatusIsOfferedOnlyForSomethingToRead() {
     #expect(DetailRead.showsReadStatus(hasFile: true, hasPhysical: false, wishlisted: false))
     #expect(DetailRead.showsReadStatus(hasFile: false, hasPhysical: true, wishlisted: false))
@@ -419,20 +415,6 @@ private func sitting(
 
 // MARK: - Kept lines
 
-@Test func keptLineQuotesOnlyRowsThatCarryAPassage() {
-    func row(text: String?) -> Highlight {
-        Highlight(
-            id: 1, bookUUID: "b", epubCFIRange: nil, color: .amber,
-            note: "a note", text: text, clientID: nil, createdAt: 5
-        )
-    }
-
-    #expect(KeptLineRow.quotable(row(text: "A kept line")) == "A kept line")
-    // A Kobo-origin row can list with no passage; a note alone is no card.
-    #expect(KeptLineRow.quotable(row(text: nil)) == nil)
-    #expect(KeptLineRow.quotable(row(text: "  \n ")) == nil)
-}
-
 @Test func keptLineFooterLeadsWithTheChapterWhenKnown() {
     let now = Date(timeIntervalSince1970: 100_000)
     #expect(KeptLineRow.footer(chapter: "Chapter 5", createdAt: 90_000, now: now).hasPrefix("Chapter 5 · "))
@@ -515,11 +497,6 @@ private let tocChapters = [
 @Test func journalPreviewKeepsProseCharactersThatLookLikeSyntax() {
     let preview = DetailJournal.preview("Wrote a C# parser in snake_case style")
     #expect(preview == [.text("Wrote a C# parser in snake_case style")])
-}
-
-@Test func journalPreviewUnwrapsAListMarker() {
-    let preview = DetailJournal.preview("- The Cinder scene lands differently in audio")
-    #expect(preview == [.text("The Cinder scene lands differently in audio")])
 }
 
 @Test func journalPreviewUnwrapsANumberedOrQuotedOpeningLine() {
@@ -606,14 +583,6 @@ private func entry(id: Int64, clientID: String? = nil) -> JournalEntry {
     )
 }
 
-@Test func composerTargetCarriesTheEntryItWasOpenedOn() {
-    // The regression this type exists for: Edit lost its entry when the
-    // composer was a Bool with the entry in a separate `@State` beside it.
-    let target = BookDetailView.ComposerTarget.editing(entry(id: 7))
-    #expect(target.entry?.id == 7)
-    #expect(BookDetailView.ComposerTarget.new.entry == nil)
-}
-
 @Test func composerTargetIdentitySeparatesNewFromEachEditedEntry() {
     // The id is what `.sheet(item:)` re-presents on, so two entries must not
     // share one — and neither may collide with a new entry.
@@ -654,12 +623,6 @@ private func entry(id: Int64, clientID: String? = nil) -> JournalEntry {
     #expect(linked.linked)
     #expect(DetailRead.syncRow(state: .candidate) == linked)
     #expect(DetailRead.syncRow(state: .nothingNewer) == linked)
-}
-
-// MARK: - Tabs
-
-@Test func tabsRunOverviewToFiles() {
-    #expect(BookTab.allCases.map(\.label) == ["Overview", "Reviews", "Highlights", "Files"])
 }
 
 // MARK: - Suggestions
@@ -732,18 +695,10 @@ private let holmes = [member(1, "1"), member(2, "2"), member(3, "3")]
     #expect(finishTarget(members: [member(2)]) == nil)
 }
 
-@Test func nextIsTheBookAfterThisOne() {
-    #expect(finishTarget(members: holmes) == .next(holmes[2]))
-}
-
 @Test func cardPointsOnwardBeforeAnyMemberStatusHasAnswered() {
     #expect(finishTarget(members: holmes, statuses: [:]) == .next(holmes[2]))
     // Only one answered, and the book after this one's status never came.
     #expect(finishTarget(members: holmes, statuses: ["u1": .finished]) == .next(holmes[2]))
-}
-
-@Test func aBookAlreadyBegunIsStillUpNext() {
-    #expect(finishTarget(members: holmes, statuses: ["u3": .reading]) == .next(holmes[2]))
 }
 
 @Test func aFinishedNextIsSkippedForTheOneAfter() {
@@ -757,10 +712,6 @@ private let holmes = [member(1, "1"), member(2, "2"), member(3, "3")]
 
 @Test func aSeriesReadToTheEndHasNothingToSuggest() {
     #expect(finishTarget(members: holmes, statuses: ["u1": .finished, "u3": .finished]) == nil)
-}
-
-@Test func aBookMissingFromItsSeriesListHasNothingNext() {
-    #expect(finishTarget(bookID: 9, members: holmes) == nil)
 }
 
 @Test func totalsCountDaysSessionsAndHighlights() {

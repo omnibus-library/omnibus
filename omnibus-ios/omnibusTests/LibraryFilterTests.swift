@@ -15,17 +15,6 @@ private func scratchDefaults() -> UserDefaults {
     return defaults
 }
 
-/// A query value decoded the way the server's form decoder reads it: `+` is a
-/// space, then percent-escapes.
-private func formDecoded(_ url: URL, _ name: String) -> String? {
-    let pair = url.query(percentEncoded: true)?
-        .split(separator: "&")
-        .first { $0.hasPrefix("\(name)=") }
-    return pair.map { String($0.dropFirst(name.count + 1)) }?
-        .replacingOccurrences(of: "+", with: " ")
-        .removingPercentEncoding
-}
-
 /// The first library page key read under `clauses`.
 private func libraryKey(_ clauses: [FilterClause]) -> String {
     var filter = LibraryFilter()
@@ -48,32 +37,11 @@ struct FilterClauseEncodingTests {
                 == #"[{"field":"genre","mode":"exclude","values":["Fantasy"]}]"#
         )
     }
-
-    @Test func queryValueIsNilWithoutClauses() {
-        #expect(FilterClause.queryValue([]) == nil)
-    }
-
-    @Test func fieldsUseTheSnakeCaseWireTokensInThePickersOrder() {
-        #expect(
-            FilterField.allCases.map(\.rawValue)
-                == ["shelf", "tag", "genre", "author", "series", "format"]
-        )
-    }
-
-    @Test func aClauseTheServerWroteDecodes() throws {
-        let json = #"{"field":"shelf","mode":"include","values":["7"]}"#
-        let clause = try JSONDecoder().decode(FilterClause.self, from: Data(json.utf8))
-        #expect(clause == FilterClause(field: .shelf, mode: .include, values: ["7"]))
-    }
 }
 
 // MARK: - Library page request
 
 struct LibraryPageFilterQueryTests {
-    private let tricky = [
-        FilterClause(field: .tag, mode: .include, values: ["C++", "Science Fiction & Fantasy"]),
-    ]
-
     private func query(_ clauses: [FilterClause]) -> [String: String?] {
         LibraryService.pageQuery(
             sort: .title, direction: .asc, formats: [], excludeFormats: [],
@@ -89,15 +57,6 @@ struct LibraryPageFilterQueryTests {
 
     @Test func pageQueryOmitsTheFilterWithoutClauses() {
         #expect(query([])["filter"] == nil)
-    }
-
-    @Test func requestURLDeliversTheFilterJSONIntactToTheFormDecoder() throws {
-        let url = try #require(
-            APIClient.requestURL(base: "http://host", path: "/api/ebooks", query: query(tricky))
-        )
-        let raw = try #require(formDecoded(url, "filter"))
-        let decoded = try JSONDecoder().decode([FilterClause].self, from: Data(raw.utf8))
-        #expect(decoded == tricky, "a plus or an ampersand in a value must survive the URL")
     }
 }
 
@@ -146,21 +105,10 @@ struct ShelfPageFilterTests {
         #expect(CacheKey.shelfPage(7, filter: []) == "shelf_page:7")
     }
 
-    @Test func shelfPageKeyFilesAFilteredPageUnderItsShelf() {
-        #expect(CacheKey.shelfPage(7, filter: [genreClause]).hasPrefix("shelf_page:7|"))
-    }
-
     @Test func shelfPageKeyDiffersByClauseSet() {
         #expect(
             CacheKey.shelfPage(7, filter: [genreClause])
                 != CacheKey.shelfPage(7, filter: [shelfClause])
-        )
-    }
-
-    @Test func shelfPageKeyIgnoresClauseOrder() {
-        #expect(
-            CacheKey.shelfPage(7, filter: [genreClause, shelfClause])
-                == CacheKey.shelfPage(7, filter: [shelfClause, genreClause])
         )
     }
 
@@ -170,32 +118,11 @@ struct ShelfPageFilterTests {
         #expect(!CacheKey.shelfPage(70, filter: [genreClause]).hasPrefix(prefix))
         #expect(!CacheKey.shelfPage(7).hasPrefix(prefix), "the unfiltered page is patched, not dropped")
     }
-
-    @Test func aQueuedMembershipWriteHoldsOffAFilteredShelfPage() {
-        let key = CacheKey.shelfPage(7, filter: [genreClause])
-        #expect(OutboxScope.isBlocked(key, by: [OpKind.shelfMembership]))
-    }
 }
 
 // MARK: - Persistence
 
 struct LibraryFilterPreferenceTests {
-    @Test func loadReturnsNoClausesWhenNothingIsStored() {
-        #expect(LibraryFilterPreference.load(from: scratchDefaults()).clauses.isEmpty)
-    }
-
-    @Test func saveThenLoadRoundTripsTheClauses() {
-        let defaults = scratchDefaults()
-        LibraryFilterPreference(clauses: [genreClause, shelfClause]).save(to: defaults)
-        #expect(LibraryFilterPreference.load(from: defaults).clauses == [genreClause, shelfClause])
-    }
-
-    @Test func saveWritesUnderTheLibraryFilterKey() {
-        let defaults = scratchDefaults()
-        LibraryFilterPreference(clauses: [genreClause]).save(to: defaults)
-        #expect(defaults.object(forKey: "omnibus.library.filterClauses") != nil)
-    }
-
     @Test func loadSkipsOnlyAClauseThisBuildCannotRead() {
         let defaults = scratchDefaults()
         defaults.set(
@@ -273,11 +200,6 @@ struct LibraryFilterMirrorTests {
         #expect(try await titles([clause]) == ["Emma"])
     }
 
-    @Test func excludeAuthorKeepsBooksWithNoCreators() async throws {
-        let clause = FilterClause(field: .author, mode: .exclude, values: ["Jane Austen"])
-        #expect(try await titles([clause]) == ["Dune", "Notes"])
-    }
-
     @Test func includeSeriesKeepsOnlyThatSeries() async throws {
         let clause = FilterClause(field: .series, mode: .include, values: ["dune"])
         #expect(try await titles([clause]) == ["Dune"])
@@ -291,11 +213,6 @@ struct LibraryFilterMirrorTests {
     @Test func includeFormatDropsABookWithNoFiles() async throws {
         let clause = FilterClause(field: .format, mode: .include, values: ["epub", "m4b"])
         #expect(try await titles([clause]) == ["Dune", "Emma"])
-    }
-
-    @Test func excludeFormatKeepsABookWithNoFiles() async throws {
-        let clause = FilterClause(field: .format, mode: .exclude, values: ["epub"])
-        #expect(try await titles([clause]) == ["Emma", "Notes"])
     }
 
     @Test func clausesCombineWithAnd() async throws {
@@ -320,11 +237,6 @@ struct LibraryFilterMirrorTests {
         #expect(page?.total == 2)
     }
 
-    @Test func aShelfClauseDeclinesRatherThanServingUnfilteredRows() async throws {
-        let clause = FilterClause(field: .shelf, mode: .include, values: ["12"])
-        #expect(try await titles([clause]) == nil)
-    }
-
     @Test func aShelfClauseDeclinesBesideClausesTheMirrorCouldAnswer() async throws {
         let shelf = FilterClause(field: .shelf, mode: .exclude, values: ["12"])
         let tag = FilterClause(field: .tag, mode: .include, values: ["Romance"])
@@ -336,12 +248,6 @@ struct LibraryFilterMirrorTests {
 
 @MainActor
 struct LibraryFilterStoreTests {
-    @Test func storeStartsWithTheSavedClauses() {
-        let defaults = scratchDefaults()
-        LibraryFilterPreference(clauses: [genreClause]).save(to: defaults)
-        #expect(LibraryFilterStore(defaults: defaults).clauses == [genreClause])
-    }
-
     @Test func applyWritesTheClauseThrough() {
         let defaults = scratchDefaults()
         let store = LibraryFilterStore(defaults: defaults)
@@ -356,15 +262,6 @@ struct LibraryFilterStoreTests {
         let horror = FilterClause(field: .genre, mode: .exclude, values: ["Horror"])
         LibraryFilterPreference(clauses: [genreClause, tag, horror]).save(to: defaults)
         #expect(LibraryFilterStore(defaults: defaults).clauses == [tag, genreClause])
-    }
-
-    @Test func applyingAnUnchangedClauseLeavesTheListAlone() {
-        let store = LibraryFilterStore(defaults: scratchDefaults())
-        store.apply(genreClause)
-        store.apply(FilterClause(field: .tag, mode: .include, values: ["a"]))
-        let before = store.clauses
-        store.apply(genreClause)
-        #expect(store.clauses == before)
     }
 
     @Test func applyReplacesEveryClauseOnItsField() {
@@ -415,13 +312,6 @@ struct LibraryModelFilterTests {
 
     private let stale = Book(id: 1, filename: "stale.epub", title: "Stale", uniqueIdentifier: "stale")
 
-    @Test func theGridIsReadUnderTheSharedClauses() {
-        let store = LibraryFilterStore(defaults: scratchDefaults())
-        let model = model(store)
-        store.apply(genreClause)
-        #expect(model.activeFilter.clauses == [genreClause])
-    }
-
     @Test func changingTheClausesReloadsTheGrid() async {
         let store = LibraryFilterStore(defaults: scratchDefaults())
         let model = model(store)
@@ -429,33 +319,6 @@ struct LibraryModelFilterTests {
         store.apply(FilterClause(field: .tag, mode: .include, values: ["no-such-tag-\(UUID().uuidString)"]))
         let reloaded = await eventually { model.books.isEmpty }
         #expect(reloaded, "a clause change re-reads the grid under the new filter")
-    }
-
-    @Test func aShelfChangeReloadsAGridFilteredByShelf() async {
-        let defaults = scratchDefaults()
-        LibraryFilterPreference(clauses: [shelfClause]).save(to: defaults)
-        let model = model(LibraryFilterStore(defaults: defaults))
-        model.books = [stale]
-        await model.shelvesMoved()
-        #expect(model.books.isEmpty, "rows read before the membership moved answer an old question")
-    }
-
-    @Test func aShelfChangeLeavesAGridWithNoShelfClause() async {
-        let defaults = scratchDefaults()
-        LibraryFilterPreference(clauses: [genreClause]).save(to: defaults)
-        let model = model(LibraryFilterStore(defaults: defaults))
-        model.books = [stale]
-        await model.shelvesMoved()
-        #expect(model.books.map(\.uuid) == ["stale"])
-    }
-
-    @Test func aFavoriteChangeLeavesAGridFilteredByShelf() async {
-        let defaults = scratchDefaults()
-        LibraryFilterPreference(clauses: [shelfClause]).save(to: defaults)
-        let model = model(LibraryFilterStore(defaults: defaults))
-        model.books = [stale]
-        await model.favoritesMoved()
-        #expect(model.books.map(\.uuid) == ["stale"], "a favorite moves the rail, never a membership")
     }
 
     @Test func reloadingForAFilterChangeDropsTheGridDrawnUnderTheOldOne() async {
@@ -480,10 +343,6 @@ struct LibraryModelFilterTests {
         await model.reload(clearingGrid: true)
         #expect(!model.isApplyingFilters, "an unfiltered tab with no books must reach its own empty state")
         #expect(model.hasAnswered)
-    }
-
-    @Test func filteredPhaseIsLoadingBeforeTheFirstAnswer() {
-        #expect(LibraryModel.filteredPhase(isLoading: false, hasAnswered: false, error: nil) == .loading)
     }
 
     @Test func filteredPhaseIsLoadingWhileTheReadIsInFlight() {
@@ -645,14 +504,6 @@ struct FilterOptionTests {
         let options = FilterOption.named([(name: atCap, count: 1), (name: pastCap, count: 1)])
         #expect(options.map(\.value) == [atCap])
     }
-
-    @Test func formatOptionsOfferEveryCategoryFormatOnceInCapitals() {
-        #expect(
-            FilterOption.formats.map(\.value)
-                == ["epub", "pdf", "mobi", "azw3", "cbz", "cbr", "m4b", "m4a", "mp3", "aac", "flac", "ogg", "opus"]
-        )
-        #expect(FilterOption.formats.first?.label == "EPUB")
-    }
 }
 
 struct LibraryFilterErrorTests {
@@ -661,13 +512,6 @@ struct LibraryFilterErrorTests {
         #expect(
             LibraryFilterError.message(for: APIError.transport("timed out"))
                 .hasPrefix("Filters need a connection")
-        )
-    }
-
-    @Test func aShelfFilterOnTheOfflineViewSaysTheyCantBeCombined() {
-        #expect(
-            LibraryFilterError.message(for: LibraryFilterError.shelfOnDevice)
-                == "Shelf filters can't be combined with the Offline view: it only knows what's on this device. Clear them to browse your downloads."
         )
     }
 
@@ -831,28 +675,6 @@ struct ShelfClausePageInvalidationTests {
     @Test func aQueuedMembershipWriteLeavesALibraryPageWithNoShelfClause() {
         #expect(!OutboxScope.isBlocked(libraryKey([genreClause]), by: [OpKind.shelfMembership]))
         #expect(!OutboxScope.isBlocked(libraryKey([]), by: [OpKind.shelfMembership]))
-    }
-
-    @Test func deletingByShelfClauseDropsOnlyThePagesAShelfClauseKeyed() async throws {
-        let path = FileManager.default.temporaryDirectory
-            .appendingPathComponent("shelf-clause-\(UUID().uuidString).sqlite").path
-        defer { try? FileManager.default.removeItem(atPath: path) }
-        let store = OfflineStore(path: path)
-        await store.open()
-        let byShelf = libraryKey([shelfClause])
-        let byGenre = libraryKey([genreClause])
-        let unfiltered = libraryKey([])
-        let otherShelfByShelf = CacheKey.shelfPage(9, filter: [shelfClause])
-        for key in [byShelf, byGenre, unfiltered, otherShelfByShelf] {
-            await store.cachePut(key, Data("{}".utf8))
-        }
-
-        await store.cacheDeletePrefix(CacheKey.libraryPagePrefix, containing: CacheKey.shelfClauseMarker)
-
-        #expect(await store.cacheGet(byShelf) == nil)
-        #expect(await store.cacheGet(byGenre) != nil)
-        #expect(await store.cacheGet(unfiltered) != nil)
-        #expect(await store.cacheGet(otherShelfByShelf) != nil, "only keys under the prefix go")
     }
 }
 

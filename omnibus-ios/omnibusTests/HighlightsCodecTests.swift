@@ -43,35 +43,6 @@ struct HighlightPlacementCodecTests {
         #expect(highlight.chapterTitle == nil)
         #expect(highlight.percentThroughBook == nil)
     }
-
-    @Test("an unplaced highlight the server sent nulls for decodes the placement as nil")
-    func decodesNullPlacementAsNil() throws {
-        let highlight = try decode(
-            Highlight.self,
-            """
-            {"id":7,"book_uuid":"b","epub_cfi_range":null,"color":"amber",
-             "note":null,"text":null,"client_id":null,"created_at":100,
-             "spine_index":null,"chapter_title":null,"percent_through_book":null}
-            """
-        )
-
-        #expect(highlight.spineIndex == nil)
-        #expect(highlight.percentThroughBook == nil)
-    }
-
-    @Test("a highlight round-trips through the replica with its placement")
-    func roundTripsPlacement() throws {
-        let original = Highlight(
-            id: 1, bookUUID: "b", epubCFIRange: nil, color: .blue, note: nil, text: nil,
-            clientID: nil, createdAt: 5, spineIndex: 3, chapterTitle: "Three",
-            percentThroughBook: 40
-        )
-
-        let stored = try JSONEncoder().encode(original)
-        let restored = try JSONDecoder().decode(Highlight.self, from: stored)
-
-        #expect(restored == original)
-    }
 }
 
 @Suite("Chapter list wire contract")

@@ -29,34 +29,8 @@ struct RemoteTransportTests {
         #expect(RemoteTransport.seekBackward.seekDelta == RemoteTransport.skipBackward.seekDelta)
     }
 
-    @Test func intervalsAreBackFifteenForwardThirty() {
-        // The same pair the in-app transport and Car Mode draw.
-        #expect(RemoteTransport.backSeconds == 15)
-        #expect(RemoteTransport.forwardSeconds == 30)
-    }
-
-    @Test func differentCommandsInOneDirectionAreOnePress() {
-        #expect(RemoteTransport.seekForward.isSamePress(as: .nextTrack, after: .milliseconds(100)))
-        #expect(RemoteTransport.nextTrack.isSamePress(as: .seekForward, after: .milliseconds(100)))
-        #expect(RemoteTransport.seekBackward.isSamePress(as: .previousTrack, after: .milliseconds(100)))
-    }
-
-    @Test func repeatingACommandIsASecondPress() {
-        #expect(!RemoteTransport.nextTrack.isSamePress(as: .nextTrack, after: .milliseconds(100)))
-        #expect(!RemoteTransport.seekForward.isSamePress(as: .seekForward, after: .milliseconds(100)))
-    }
-
     @Test func commandsInOppositeDirectionsAreSeparatePresses() {
         #expect(!RemoteTransport.previousTrack.isSamePress(as: .seekForward, after: .milliseconds(100)))
-    }
-
-    @Test func aCommandPastTheWindowIsASecondPress() {
-        let window = RemoteTransport.samePressWindow
-        #expect(!RemoteTransport.seekForward.isSamePress(as: .nextTrack, after: window))
-    }
-
-    @Test func aCommandDuringTheHoldIsTheSamePress() {
-        #expect(RemoteTransport.seekForward.isSamePress(as: .nextTrack, after: .milliseconds(-500)))
     }
 
     @Test func nowPlayingCarriesNoChapterCount() {

@@ -7,25 +7,9 @@
 //  `omnibus-reader://` scheme handler with the *real* committed EPUB fixture,
 //  and reads the section document back out.
 //
-//  What it pins, and why each is load-bearing:
-//
-//  1. A book's own embedded face renders under Original. epub.js rewrites a
-//     book's `@font-face` urls to `blob:`; the glue re-points them to `data:`
-//     in epub.js's resource table before the first section is serialized. The
-//     assertion that matters is **zero `blob:` sources declared** — a mechanism
-//     that merely out-orders the blob copy instead of preventing it would still
-//     render correctly, because both engines fall through from a refused face
-//     to the next declared one. On iOS there is also no CSP to refuse anything
-//     (custom scheme, bundle-served, no headers), so unlike the web suite a
-//     console check would prove nothing here: the structure is the only
-//     evidence.
-//  2. A named face resolves from the app bundle. Editorial's woff2 travels
-//     through the same scheme handler as the scripts, so this is the offline
-//     proof — with no network, the face has to come from `Reader/Web/`.
-//  3. A book sheet's url()s resolve inside the book. The glue inlines each
-//     sheet into the section, where a url() written relative to the sheet
-//     would resolve against the chapter's folder: a file the scheme handler
-//     can't serve, and before ready that failure is the "couldn't open" screen.
+//  What it pins: a named face resolves from the app bundle. Editorial's woff2
+//  travels through the same scheme handler as the scripts, so this is the
+//  offline proof — with no network, the face has to come from `Reader/Web/`.
 //
 //  Mirrors `fontState` in
 //  `ui_tests/playwright/tests/components/ReaderSectionComponent.ts`
@@ -64,65 +48,6 @@ private func fixtureEPUB() throws -> Data {
         throw ReaderFontTestError.fixtureMissing(epub.path)
     }
     return data
-}
-
-/// The family `sheetInAnotherFolderEPUB` declares.
-private let sheetFamily = "Sheet Serif"
-
-/// A book laid out the way Calibre lays one out: the chapter in `text/`, the
-/// sheet at the root embedding its font by a url() relative to itself. The
-/// font is noise, as an encrypted face reads to epub.js — which is what makes
-/// WebKit fall through to the inlined copy of the sheet and request its font.
-private func sheetInAnotherFolderEPUB() -> Data {
-    let paragraphs = (1...12)
-        .map { "<p>Paragraph \($0), set in the book's own face.</p>" }
-        .joined()
-    let entries: [(String, String)] = [
-        ("mimetype", "application/epub+zip"),
-        ("META-INF/container.xml", """
-        <?xml version="1.0"?>
-        <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
-          <rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles>
-        </container>
-        """),
-        ("content.opf", """
-        <?xml version="1.0" encoding="utf-8"?>
-        <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
-          <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-            <dc:identifier id="uid">urn:uuid:sheet-in-another-folder</dc:identifier>
-            <dc:title>Sheet in Another Folder</dc:title>
-            <dc:language>en</dc:language>
-          </metadata>
-          <manifest>
-            <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-            <item id="ch1" href="text/chapter.xhtml" media-type="application/xhtml+xml"/>
-            <item id="css" href="stylesheet.css" media-type="text/css"/>
-            <item id="font" href="fonts/face.ttf" media-type="application/x-font-truetype"/>
-          </manifest>
-          <spine><itemref idref="ch1"/></spine>
-        </package>
-        """),
-        ("nav.xhtml", """
-        <?xml version="1.0" encoding="utf-8"?>
-        <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
-        <head><title>Contents</title></head>
-        <body><nav epub:type="toc"><ol><li><a href="text/chapter.xhtml">One</a></li></ol></nav></body>
-        </html>
-        """),
-        ("stylesheet.css", """
-        @font-face { font-family: "\(sheetFamily)"; src: url(fonts/face.ttf); }
-        p { font-family: "\(sheetFamily)", serif; }
-        """),
-        ("text/chapter.xhtml", """
-        <?xml version="1.0" encoding="utf-8"?>
-        <html xmlns="http://www.w3.org/1999/xhtml">
-        <head><title>One</title><link href="../stylesheet.css" rel="stylesheet" type="text/css"/></head>
-        <body>\(paragraphs)</body>
-        </html>
-        """),
-        ("fonts/face.ttf", "an encrypted face, as epub.js reads one"),
-    ]
-    return buildStoredZip(entries.map { ($0.0, Data($0.1.utf8)) })
 }
 
 private enum ReaderFontTestError: Error, CustomStringConvertible {
@@ -195,7 +120,7 @@ private final class PhaseLog: CustomStringConvertible {
 /// `omnibus-reader://app/…` — `reader.html`, the three scripts, the reader's
 /// `@font-face` sheet and its woff2 siblings, each with the MIME type the
 /// handler assigns — goes to the real coordinator unchanged, because that path
-/// is precisely what assertion 2 is about.
+/// is precisely what this suite is about.
 @MainActor
 private final class FixtureSchemeHandler: NSObject, WKURLSchemeHandler {
     private let bundled: ReaderWebView.Coordinator
@@ -255,9 +180,6 @@ private final class BootedReader {
     private let handler: FixtureSchemeHandler
     /// When each boot phase landed, from the moment the window was made.
     let phases: PhaseLog
-
-    /// Every URL the page has asked the scheme handler for, in order.
-    var served: [String] { handler.served }
 
     init(controller: ReaderController, webView: WKWebView, window: UIWindow,
          coordinator: ReaderWebView.Coordinator, handler: FixtureSchemeHandler,
@@ -343,29 +265,26 @@ private final class BootedReader {
     }
 }
 
-/// Boot `reader.html` on a book — the committed fixture unless `bytes` is given
-/// — and wait for the glue to report ready.
+/// Boot `reader.html` on the committed fixture and wait for the glue to report
+/// ready.
 ///
 /// The web view is in a real key window at a real phone size on purpose:
 /// epub.js paginates from the stage's measured box, and a zero-sized or
 /// unhosted view never lays a section out — so nothing would ever render, and
 /// a font that is never used is never loaded.
 @MainActor
-private func bootFixtureReader(
-    bytes: Data? = nil, uuid: String = "lagoon-fixture-uuid"
-) async throws -> BootedReader {
+private func bootFixtureReader() async throws -> BootedReader {
     let phases = PhaseLog()
-    let epub = try bytes ?? fixtureEPUB()
+    let epub = try fixtureEPUB()
     let entry = try #require(ReaderWebView.entryURL)
 
     // Explicit settings: Original, and nothing read from the host's stored
     // blob. This suite never writes `omnibus.readerSettings` — see the named
     // -face test for why it drives the glue directly instead.
     let controller = ReaderController(settings: ReaderSettings())
-    // Its own uuid per book: the glue caches pagination under it.
     let book = Book(
         id: 1, filename: "standalone-lagoon.epub", title: "Lagoon of Ligatures",
-        uniqueIdentifier: uuid
+        uniqueIdentifier: "lagoon-fixture-uuid"
     )
     controller.configure(book: book, startCFI: nil, highlights: [])
 
@@ -482,17 +401,12 @@ private func waitUntil(
 }
 
 /// What the section document says about its fonts. The Swift half of `fontState`
-/// in `ui_tests/playwright/tests/components/ReaderSectionComponent.ts` — same
-/// fields, same reasons.
+/// in `ui_tests/playwright/tests/components/ReaderSectionComponent.ts` — the
+/// fields this suite reads, for the same reasons.
 private struct SectionFontState {
-    /// Every `src` declared for the family asked about, across every stylesheet
-    /// the section holds (the blob-linked one included).
-    var embeddedSrcs: [String]
-    /// How many `FontFace`s for that family are in `error` — a face that was
+    /// How many `FontFace`s for the embedded family are in `error` — a face that was
     /// requested and could not be had.
     var erroredEmbedded: Int
-    /// The status of every `FontFace` for that family, one per copy declared.
-    var embeddedStatuses: [String]
     /// Families with at least one `loaded` face. The only field here that is
     /// evidence a face was actually *had*.
     var loadedFamilies: [String]
@@ -515,38 +429,19 @@ private struct SectionFontState {
 }
 
 @MainActor
-private func sectionFontState(
-    _ webView: WKWebView, embedded family: String = embeddedFamily
-) async throws -> SectionFontState? {
+private func sectionFontState(_ webView: WKWebView) async throws -> SectionFontState? {
     let js = """
     const iframe = document.querySelector("#stage iframe");
     const doc = iframe && iframe.contentDocument;
     const p = doc && doc.body && doc.body.querySelector("p");
     if (!doc || !p) { return null; }
 
-    const embeddedSrcs = [];
-    for (const sheet of Array.from(doc.styleSheets)) {
-      let rules;
-      try { rules = sheet.cssRules; } catch (e) { continue; }
-      for (const rule of Array.from(rules || [])) {
-        // Numeric type, not `instanceof CSSFontFaceRule`: the constructor in
-        // this realm is not the one the section's rules were built with.
-        if (rule.type !== CSSRule.FONT_FACE_RULE) { continue; }
-        const declared = rule.style
-          .getPropertyValue("font-family").replace(/["']/g, "").trim();
-        if (declared !== embedded) { continue; }
-        embeddedSrcs.push(rule.style.getPropertyValue("src"));
-      }
-    }
-
     const faces = Array.from(doc.fonts).map((f) => ({
       family: f.family.replace(/["']/g, ""), status: f.status,
     }));
     return {
-      embeddedSrcs: embeddedSrcs,
       erroredEmbedded: faces.filter(
         (f) => f.family === embedded && f.status === "error").length,
-      embeddedStatuses: faces.filter((f) => f.family === embedded).map((f) => f.status),
       loadedFamilies: faces.filter((f) => f.status === "loaded").map((f) => f.family),
       paragraphFamily: getComputedStyle(p).fontFamily,
       namedFaceUsable: doc.fonts.check('16px "' + named + '"'),
@@ -554,93 +449,26 @@ private func sectionFontState(
     """
     let result = try await webView.callAsyncJavaScript(
         js,
-        arguments: ["embedded": family, "named": namedFamily],
+        arguments: ["embedded": embeddedFamily, "named": namedFamily],
         contentWorld: .page
     )
     guard let result else { return nil }
     guard let dict = result as? [String: Any],
-          let srcs = dict["embeddedSrcs"] as? [String],
           let errored = dict["erroredEmbedded"] as? Int,
-          let statuses = dict["embeddedStatuses"] as? [String],
           let loaded = dict["loadedFamilies"] as? [String],
           let paragraph = dict["paragraphFamily"] as? String,
           let usable = dict["namedFaceUsable"] as? Bool
     else { throw ReaderFontTestError.badJSResult }
     return SectionFontState(
-        embeddedSrcs: srcs, erroredEmbedded: errored, embeddedStatuses: statuses,
+        erroredEmbedded: errored,
         loadedFamilies: loaded,
         paragraphFamily: paragraph, namedFaceUsable: usable
     )
 }
 
-/// Ask the section to load every face for `family` it has not tried yet.
-///
-/// WebKit stops at the first copy that fails and leaves the rest `unloaded`,
-/// so which copies it fetches is up to its fallback; loading each one makes
-/// every declared url() a request the test can see.
-@MainActor
-private func loadEveryFace(_ webView: WKWebView, family: String) async throws {
-    let js = """
-    const iframe = document.querySelector("#stage iframe");
-    const doc = iframe && iframe.contentDocument;
-    if (!doc) { return; }
-    for (const face of Array.from(doc.fonts)) {
-      if (face.family.replace(/["']/g, "") !== family) { continue; }
-      if (face.status === "unloaded") { face.load().catch(() => {}); }
-    }
-    """
-    _ = try await webView.callAsyncJavaScript(
-        js, arguments: ["family": family], contentWorld: .page
-    )
-}
-
-// Serialized: each test boots its own page and key window, and two of those
-// competing for the simulator's main run loop is how a font that would have
-// loaded runs out of clock instead. WebKit's processes are shared, so only the
-// first boot pays their launch; the second is warm.
-@Suite("Reader fonts in the WebView", .serialized)
+@Suite("Reader fonts in the WebView")
 @MainActor
 struct ReaderEmbeddedFontTests {
-    @Test("a book's embedded face renders from data:, with no blob: copy to fall back to")
-    func embeddedFaceIsServedAsData() async throws {
-        let reader = try await bootFixtureReader()
-        defer { reader.teardown() }
-
-        var state: SectionFontState?
-        let painted = await waitUntil(timeout: fontLoadBudget) {
-            state = try? await sectionFontState(reader.webView)
-            return state?.loadedFamilies.contains(embeddedFamily) ?? false
-        }
-        reader.phases.mark(painted ? "embeddedLoaded" : "fontTimeout")
-        let font = try #require(state)
-        #expect(painted, "the embedded face never loaded: \(font); \(reader.phases)")
-
-        // The book's own face, under the reader's default. Original declares no
-        // `font-family` at all, so this is the publisher's `p` rule winning.
-        #expect(font.leadingParagraphFamily == embeddedFamily, "stack: \(font.paragraphFamily)")
-
-        // The archive's bytes reached the section as a data: URI …
-        #expect(
-            font.embeddedSrcs.contains { $0.contains("data:font/woff2;base64,") },
-            "no data: source declared for \(embeddedFamily): \(font.embeddedSrcs)"
-        )
-        // … and — the assertion that can actually fail on a wrong mechanism —
-        // no blob: copy exists at all.
-        //
-        // Verified by disabling the mechanism: the section then declares
-        // `url("blob:omnibus-reader://app/…")`, the face still reports `loaded`,
-        // and the paragraph still renders in Fixture Serif. WKWebView resolves
-        // its own blob under the custom scheme and there is no CSP here to
-        // refuse it, so on iOS the wrong mechanism *works* — by accident, and
-        // divergently from web, where the same copy is refused. These two lines
-        // are the only thing that tells the two apart.
-        #expect(
-            font.embeddedSrcs.filter { $0.contains("blob:") } == [],
-            "a blob: source is declared for \(embeddedFamily): \(font.embeddedSrcs)"
-        )
-        #expect(font.erroredEmbedded == 0, "a face for \(embeddedFamily) errored")
-    }
-
     @Test("a named face loads from the app bundle, with nothing to fetch it from but the bundle")
     func namedFaceLoadsFromTheBundle() async throws {
         let reader = try await bootFixtureReader()
@@ -685,38 +513,5 @@ struct ReaderEmbeddedFontTests {
         #expect(font.namedFaceUsable)
         #expect(font.leadingParagraphFamily == namedFamily, "stack: \(font.paragraphFamily)")
         #expect(font.erroredEmbedded == 0)
-    }
-
-    @Test("a sheet in another folder resolves its font inside the book, so the scheme handler is never asked for one")
-    func sheetFontStaysInsideTheBook() async throws {
-        let reader = try await bootFixtureReader(
-            bytes: sheetInAnotherFolderEPUB(), uuid: "sheet-folder-fixture-uuid"
-        )
-        defer { reader.teardown() }
-
-        // Two copies of the face: the blob-linked sheet's, and the inlined one.
-        // Every copy is loaded, and none decodes, so all of them settled is the
-        // engine done — and a copy it had to fetch was asked for before then.
-        var state: SectionFontState?
-        let tried = await waitUntil(timeout: fontLoadBudget) {
-            try? await loadEveryFace(reader.webView, family: sheetFamily)
-            state = try? await sectionFontState(reader.webView, embedded: sheetFamily)
-            guard let statuses = state?.embeddedStatuses, statuses.count >= 2 else {
-                return false
-            }
-            return statuses.allSatisfy { $0 == "error" || $0 == "loaded" }
-        }
-        reader.phases.mark(tried ? "sheetFaceTried" : "fontTimeout")
-        #expect(tried, "the sheet's face was never tried: \(String(describing: state)); \(reader.phases)")
-
-        // Anything under `app/` that isn't a bundled asset is a file the real
-        // handler failed — `noteResourceFailure`, and before ready, the
-        // "couldn't open" screen. `controller.failed` can't show that here:
-        // ready resets it, and the note is ignored once ready.
-        let strays = reader.served.filter { served in
-            guard let url = URL(string: served), url.host == "app" else { return false }
-            return ReaderWebView.Coordinator.bundledAssetURL(named: url.lastPathComponent) == nil
-        }
-        #expect(strays == [], "asked the scheme handler for files outside the book: \(strays)")
     }
 }

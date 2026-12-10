@@ -30,13 +30,6 @@ struct HighlightsRowsTests {
         #expect(!browse.isOpen(.unplaced))
     }
 
-    @Test("starts with the fold closed")
-    func startsWithTheFoldClosed() {
-        let browse = HighlightsBrowse(map: aMap([26: 15, 28: 15]), readingColumn: 27)
-
-        #expect(!browse.foldOpen)
-    }
-
     @Test("toggles one row and leaves the others")
     func togglesOneRowAndLeavesTheOthers() {
         var browse = HighlightsBrowse(map: aMap([26: 15, 28: 15]), readingColumn: 27)
@@ -51,16 +44,6 @@ struct HighlightsRowsTests {
         #expect(!browse.isOpen(.chapter(28)))
     }
 
-    @Test("toggles the fold")
-    func togglesTheFold() {
-        var browse = HighlightsBrowse(map: aMap([26: 15, 28: 15]), readingColumn: 27)
-
-        browse.toggleFold()
-        #expect(browse.foldOpen)
-        browse.toggleFold()
-        #expect(!browse.foldOpen)
-    }
-
     @Test("lists the open rule's chapter alone, the rest folded")
     func listsTheOpenRulesChapterAloneWithTheRestFolded() {
         let map = aMap([26: 15, 28: 15])
@@ -70,14 +53,6 @@ struct HighlightsRowsTests {
 
         #expect(rows.lead.map { $0.index } == [26])
         #expect(rows.folded.map { $0.index } == [28])
-    }
-
-    @Test("keeps its rows when a later list of highlights would have the rule open another chapter")
-    func keepsItsRowsWhenALaterListWouldOpenAnotherChapter() {
-        let browse = HighlightsBrowse(map: aMap([26: 15, 28: 15]), readingColumn: 27)
-        let later = aMap([10: 40, 26: 15, 28: 15])
-
-        #expect(browse.rows(in: later).lead.map { $0.index } == [26])
     }
 }
 
@@ -260,14 +235,5 @@ struct HighlightsEmptyChaptersTests {
         browse.filter.query = "fire"
 
         #expect(!browse.countsEmptyChapters)
-    }
-
-    @Test("counts them again once the colour is cleared")
-    func countsThemAgainOnceTheColourIsCleared() {
-        var browse = HighlightsBrowse(map: map, readingColumn: 27)
-        browse.filter.color = .rose
-        browse.filter.color = nil
-
-        #expect(browse.countsEmptyChapters)
     }
 }

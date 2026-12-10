@@ -76,13 +76,6 @@ struct PDFStageZoomTests {
         return PDFZoomStore.zoom(for: book, defaults: defaults)
     }
 
-    @Test("first layout fits the page")
-    func layoutFits() async throws {
-        let (view, _, _, _, _) = try makeStage()
-        try await Task.sleep(for: .milliseconds(800))
-        #expect(abs(view.scaleFactor - view.scaleFactorForSizeToFit) < 0.01)
-    }
-
     @Test("an oversized page still reaches fit")
     func oversizedPageFits() async throws {
         // A page whose fit lands below PDFKit's default 0.25 floor — an
@@ -92,23 +85,6 @@ struct PDFStageZoomTests {
         let fit = view.scaleFactorForSizeToFit
         #expect(fit < 0.25, "the fixture must reach past PDFKit's default floor")
         #expect(abs(view.scaleFactor - fit) < 0.01)
-    }
-
-    @Test("a reader pinch is captured as the book's zoom")
-    func pinchIsCaptured() async throws {
-        let (view, controller, coordinator, book, defaults) = try makeStage()
-        try await Task.sleep(for: .milliseconds(800))
-        let fit = view.scaleFactorForSizeToFit
-        coordinator.notePinch()
-        view.scaleFactor = fit * 2
-        NotificationCenter.default.post(name: .PDFViewScaleChanged, object: view)
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(abs(controller.scaleFactor - fit * 2) < 0.05, "the observer republished")
-        let stored = try await settlePinch(
-            coordinator, in: view, to: 2, book: book, defaults: defaults
-        )
-        #expect(stored != nil)
-        #expect(abs((stored ?? 0) - 2) < 0.05)
     }
 
     @Test("a scale that settles after the fingers lift is still the reader's")

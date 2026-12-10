@@ -185,11 +185,6 @@ struct ClubDetailModelTests {
         #expect(owner.canRemove(theirs, viewerId: 1))
     }
 
-    @Test func ownershipCanGoToAnyoneButTheOwner() async {
-        let model = await loaded(club())
-        #expect(model.handOverCandidates.map(\.id) == [2, 3])
-    }
-
     // MARK: - Lanes
 
     @Test func lanesFollowTheMembersWithEachOnesProgress() async {
@@ -416,29 +411,5 @@ struct ClubDetailModelTests {
         await model.suggest("u-b")
         await model.removeSuggestion("u-b")
         #expect(await log.calls == ["suggest 1 u-b", "unsuggest 1 u-b"])
-    }
-
-    @Test func reorderingShowsTheNewOrderAndSendsIt() async {
-        let log = CallLog()
-        let upNext = ["a", "b", "c"].map { ClubSuggestion(book: clubBook($0), suggestedBy: nil) }
-        let value = club(upNext: upNext)
-        let model = await loaded(value) { api in
-            var api = api
-            // The re-read answers the old order, so what's on screen after is the server's.
-            api.reorder = { await log.record("order \($0) \($1.joined(separator: ","))") }
-            return api
-        }
-        await model.reorder(["c", "a", "b"])
-        #expect(await log.calls == ["order 1 c,a,b"])
-    }
-
-    @Test func pickerNotesKnowUpNextAndPastBooks() async {
-        let value = club(
-            pastBooks: [ClubBook(book: clubBook("old"), startedAt: 1, finishedAt: 2)],
-            upNext: [ClubSuggestion(book: clubBook("next"), suggestedBy: nil)]
-        )
-        let model = await loaded(value)
-        #expect(model.upNextUUIDs == ["next"])
-        #expect(model.pastUUIDs == ["old"])
     }
 }

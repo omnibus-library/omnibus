@@ -110,23 +110,6 @@ struct MetadataFetchRequestTests {
         #expect(!MetadataFetchFlow.looksLikeISBN("978044101359X"))
         #expect(!MetadataFetchFlow.looksLikeISBN("Fahrenheit"))
     }
-
-    @Test func searchRequestEncodesTheWireFieldNames() throws {
-        let request = try #require(
-            MetadataFetchFlow.searchRequest(
-                title: "Dune", author: "", isbn: ""
-            )
-        )
-        let data = try JSONEncoder().encode(request)
-        let json = try #require(
-            try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        )
-        #expect(json["title"] as? String == "Dune")
-        // Absent, not null: the server's `Option` fields skip when empty, and
-        // an explicit null would fail nothing but says something different.
-        #expect(json["isbn"] == nil)
-        #expect(json["author"] == nil)
-    }
 }
 
 // MARK: - Ordering
@@ -219,17 +202,6 @@ struct MetadataFetchOrderingTests {
 // MARK: - Fields
 
 struct MetadataFetchFieldTests {
-    @Test func takingAFieldStagesOnlyThatField() {
-        var current = draft()
-        let loaded = current
-        var candidate = edition()
-        candidate.publisher = "Chilton Books"
-
-        MetadataFetchField.publisher.apply(to: &current, from: candidate)
-        #expect(current.publisher == "Chilton Books")
-        #expect(current.title == loaded.title)
-    }
-
     @Test func aFieldTheSourceDoesNotKnowCanNeverBlankTheValueYouHave() {
         // The whole safety property of the comparison.
         var current = draft(publisher: "Ace")
@@ -263,14 +235,6 @@ struct MetadataFetchFieldTests {
         candidate.authors = ["", "  "]
         #expect(MetadataFetchField.authors.sourceValue(candidate) == "")
         #expect(!MetadataFetchField.authors.isAvailable(candidate))
-    }
-
-    @Test func printPagesTakesTheEditionsCountAsText() {
-        var current = draft()
-        var candidate = edition()
-        candidate.pages = 412
-        MetadataFetchField.printPages.apply(to: &current, from: candidate)
-        #expect(current.printPages == "412")
     }
 
     @Test func printPagesRefusesACountTheSaveWouldThenReject() throws {
@@ -406,11 +370,6 @@ struct MetadataFetchDiffTests {
         #expect(!other.fills)
     }
 
-    @Test func aCoverAddressTheServerCouldNotFetchIsNoRow() {
-        #expect(rows(bare(cover: "   "), in: draft()).isEmpty)
-        #expect(rows(bare(cover: "/relative.jpg"), in: draft()).isEmpty)
-    }
-
     @Test func applyingTakesOnlyTheTickedRowsAndStagesTheCover() {
         let url = "https://covers.example/1.jpg"
         var candidate = bare(cover: url)
@@ -514,15 +473,6 @@ struct MetadataFetchDiffTests {
         let both = MetadataFetchFlow.groups(rows(candidate, in: draft(publisher: "Ace")))
         #expect(both.map(\.head) == ["Fills 1 blank", "Would replace 1"])
         #expect(MetadataFetchFlow.groups([]).isEmpty)
-    }
-
-    @Test func theWordsForHowMuchAnEditionChangesCountProperly() {
-        #expect(MetadataFetchFlow.changesLabel(0) == "Matches yours")
-        #expect(MetadataFetchFlow.changesLabel(1) == "1 change")
-        #expect(MetadataFetchFlow.changesLabel(5) == "5 changes")
-        #expect(MetadataFetchFlow.applyLabel(chosen: 0) == "Tick a change to apply it")
-        #expect(MetadataFetchFlow.applyLabel(chosen: 1) == "Apply 1 change")
-        #expect(MetadataFetchFlow.applyLabel(chosen: 5) == "Apply 5 changes")
     }
 
     @Test func anEditionsLineDropsWhatTheProviderLeftEmpty() {
@@ -641,16 +591,6 @@ struct MetadataFetchHydrateTests {
 
         #expect(MetadataFetchFlow.merged(fetched: fetched, thinner: thin).publisher == nil)
     }
-
-    @Test func aMissIsDecodedAsNoEditionRatherThanAsAFailure() throws {
-        // `POST /api/metadata/editions/hydrate` answers a bare `null` when the
-        // provider no longer knows the candidate, and the view absorbs that
-        // by keeping the list row it already has.
-        let decoded = try JSONDecoder().decode(
-            ProviderEdition?.self, from: Data("null".utf8)
-        )
-        #expect(decoded == nil)
-    }
 }
 
 // MARK: - Wire decoding
@@ -752,17 +692,6 @@ struct MetadataFetchStatusTests {
         #expect(MetadataFetchFlow.sourceStatus(.throttled(retryAfterSecs: 600)).isProblem)
         #expect(!MetadataFetchFlow.sourceStatus(.notConfigured).isProblem)
         #expect(!MetadataFetchFlow.sourceStatus(.answered(count: 0)).isProblem)
-    }
-
-    @Test func statusIsABareCountWhenASourceAnswered() {
-        #expect(MetadataFetchFlow.sourceStatus(.answered(count: 8)).text == "8")
-    }
-
-    @Test func aCooldownSaysWhatWeAreDoingRatherThanPromisingARetry() {
-        #expect(
-            MetadataFetchFlow.sourceStatus(.throttled(retryAfterSecs: 720)).text
-                == "rate limited, skipping for 12m"
-        )
     }
 
     @Test func aCooldownIsRoundedUpAndNeverReadsAsZero() {

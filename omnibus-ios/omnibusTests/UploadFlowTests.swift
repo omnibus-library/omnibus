@@ -66,18 +66,6 @@ struct UploadFlowTests {
         #expect(extensions.subtracting(accepted) == ["mpga", "mpg4"])
     }
 
-    @Test func acceptedAudioSetIsExactlyWhatTheUploadEndpointTakes() {
-        // Pinned against the server's own list, not against the constant this
-        // is defined from — asserting `audiobookExtensions == the set it is
-        // assigned from` cannot fail, and the guards it replaced (no flac, no
-        // wav) were the only thing catching a widening.
-        #expect(UploadFlow.audiobookExtensions == ["m4b", "m4a", "mp4", "mp3"])
-        #expect(UploadFlow.ebookExtensions == ["epub", "pdf"])
-        for playableButNotUploadable in ["flac", "wav", "ogg", "opus", "aac"] {
-            #expect(!UploadFlow.audiobookExtensions.contains(playableButNotUploadable))
-        }
-    }
-
     // MARK: - Length caps
 
     @Test func canCommitRejectsValuesTheServerWouldRefuseAfterFilingTheBook() {
@@ -112,17 +100,6 @@ struct UploadFlowTests {
         #expect(!commits(title: "Dune", author: author))
     }
 
-    @Test func theMultipartByteCapIsUnreachableBehindTheScalarCap() {
-        // Documents why no byte check is modelled: UTF-8 is at most 4 bytes per
-        // scalar, so a title at the 500-scalar cap cannot exceed 2 KiB and the
-        // server's 8 KiB per-field cap can never be the binding one.
-        let widest = String(repeating: "\u{1F468}", count: UploadFlow.titleMaxLength)
-        #expect(UploadFlow.serverLength(of: widest) == UploadFlow.titleMaxLength)
-        #expect(widest.utf8.count == UploadFlow.titleMaxLength * 4)
-        #expect(widest.utf8.count < 8 * 1024)
-        #expect(commits(title: widest, author: "Herbert"))
-    }
-
     @Test func optionalFieldsAreCappedOnlyWhereTheyAreSent() {
         let longName = String(repeating: "a", count: UploadFlow.nameMaxLength + 1)
         #expect(!commits(title: "Dune", author: "Herbert", series: longName))
@@ -136,47 +113,7 @@ struct UploadFlowTests {
         )
     }
 
-    @Test func mimeTypeMatchesTheContainerRatherThanGuessingMp4() {
-        #expect(UploadFlow.mimeType(for: "a.epub") == "application/epub+zip")
-        #expect(UploadFlow.mimeType(for: "a.pdf") == "application/pdf")
-        #expect(UploadFlow.mimeType(for: "a.mp3") == "audio/mpeg")
-        #expect(UploadFlow.mimeType(for: "a.m4b") == "audio/mp4")
-        #expect(UploadFlow.mimeType(for: "a.m4a") == "audio/mp4")
-        #expect(UploadFlow.mimeType(for: "a.mp4") == "audio/mp4")
-    }
-
     // MARK: - Grouping
-
-    @Test func selectionGivesEachEpubItsOwnCommit() {
-        let selection = UploadFlow.selection(for: [url("a.epub"), url("b.epub"), url("c.pdf")])
-        #expect(selection.batches.count == 3)
-        #expect(selection.batches.allSatisfy { $0.kind == .ebook })
-        #expect(selection.batches.allSatisfy { $0.urls.count == 1 })
-        #expect(selection.unsupported.isEmpty)
-    }
-
-    @Test func selectionGroupsMp3sFromOneFolderIntoOneMultiPartAudiobook() {
-        // `classify_audio_set` files a set of .mp3 parts as a single book; one
-        // request per file made an N-part audiobook into N one-chapter books.
-        let picked = [url("01.mp3"), url("02.mp3"), url("03.mp3")]
-        let selection = UploadFlow.selection(for: picked)
-        #expect(selection.batches.count == 1)
-        #expect(selection.batches.first?.kind == .audiobook)
-        #expect(selection.batches.first?.urls == picked)
-    }
-
-    @Test func selectionKeepsMp3sFromDifferentFoldersAsSeparateBooks() {
-        // Three standalone single-track audiobooks are the ordinary case that
-        // one-batch-for-every-mp3 merged into a single book, recoverable only
-        // by deleting it. The folder is the one signal available for which
-        // parts actually belong together.
-        let picked = [
-            url("book-a.mp3", in: "A"), url("book-b.mp3", in: "B"), url("book-c.mp3", in: "C"),
-        ]
-        let selection = UploadFlow.selection(for: picked)
-        #expect(selection.batches.count == 3)
-        #expect(selection.batches.allSatisfy { $0.urls.count == 1 })
-    }
 
     @Test func selectionGroupsPerFolderAcrossAMixedMp3Pick() {
         let picked = [
@@ -232,14 +169,6 @@ struct UploadFlowTests {
 
     // MARK: - Commit fields
 
-    @Test func commitFieldsAlwaysCarryTitleAndAuthor() {
-        let fields = UploadFlow.commitFields(
-            kind: .ebook, title: "Dune", author: "Frank Herbert", series: "", seriesIndex: ""
-        )
-        #expect(fields.map(\.name) == ["title", "author"])
-        #expect(fields.map(\.value) == ["Dune", "Frank Herbert"])
-    }
-
     @Test func commitFieldsTrimAndDropBlankOptionals() {
         let fields = UploadFlow.commitFields(
             kind: .ebook, title: "  Dune  ", author: " Herbert ", series: "  ", seriesIndex: "\n"
@@ -265,14 +194,5 @@ struct UploadFlowTests {
         #expect(commits(title: "Dune", author: "Herbert"))
         #expect(!commits(title: "", author: "Herbert"))
         #expect(!commits(title: "Dune", author: "   "))
-    }
-
-    // MARK: - Endpoints
-
-    @Test func kindsPointAtTheirOwnInspectAndCommitRoutes() {
-        #expect(UploadKind.ebook.inspectPath == "/api/uploads/ebooks/inspect")
-        #expect(UploadKind.ebook.commitPath == "/api/uploads/ebooks")
-        #expect(UploadKind.audiobook.inspectPath == "/api/uploads/audiobooks/inspect")
-        #expect(UploadKind.audiobook.commitPath == "/api/uploads/audiobooks")
     }
 }

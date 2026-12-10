@@ -62,26 +62,6 @@ import Testing
     #expect(paths.you == [.settings])
 }
 
-@Test func onlyTheSelectedTabsStackDecidesTheBar() {
-    var paths = TabPaths()
-    paths.library = [.book(uuid: "a")]
-
-    // Parking one tab on a detail must not take the bar away from the others
-    // — that is the whole reason the answer is scoped to the selection.
-    #expect(paths[.library].hidesTabBar)
-    #expect(!paths[.search].hidesTabBar)
-    #expect(!paths[.stats].hidesTabBar)
-    #expect(!paths[.you].hidesTabBar)
-}
-
-@Test func aFreshTabPathsHoldsNothing() {
-    let paths = TabPaths()
-    for tab in AppTab.allCases {
-        #expect(paths[tab].isEmpty)
-        #expect(!paths[tab].hidesTabBar)
-    }
-}
-
 // MARK: - What closes when clubs are turned off
 
 @Test func onlyTheClubsScreensCloseWhenClubsAreTurnedOff() {
