@@ -287,7 +287,9 @@ struct BookMapView: View {
                 .fill(palette.ink0Color)
                 .frame(width: 2, height: lineHeight)
                 .offset(x: x - 1, y: Self.labelRoom - lineTop)
-            // The label hangs off the line, rather than centring on it, near either end of the map.
+            // The label hangs off the line, rather than centring on it, near either end of the map. It
+            // overflows a zero-width frame at the line: a leading alignment guide would widen this stack
+            // leftward and shift the line right by the label's width.
             Text("You \u{00B7} \(mark.percent)%")
                 .font(.ui(11, weight: .semibold))
                 .foregroundStyle(palette.bg0Color)
@@ -295,9 +297,10 @@ struct BookMapView: View {
                 .frame(height: 17)
                 .background(Capsule().fill(palette.ink0Color))
                 .fixedSize()
-                .alignmentGuide(.leading) { dimensions in
-                    share < 0.14 ? 0 : (share > 0.86 ? dimensions.width : dimensions.width / 2)
-                }
+                .frame(
+                    width: 0, height: 17,
+                    alignment: share < 0.14 ? .leading : (share > 0.86 ? .trailing : .center)
+                )
                 .offset(x: x, y: Self.labelRoom - 25)
         }
     }
