@@ -32,6 +32,25 @@ struct ThemeFontTests {
         #expect(UIFont(name: Font.DisplayFace.italic, size: 17) != nil)
     }
 
+    /// The highlight passage's cut. A resolved name alone could be the system
+    /// italic's fallback, so pin the PostScript name the file itself reports.
+    @Test func cormorantGaramondMediumItalicResolvesAsItsOwnCut() throws {
+        let medium = try #require(UIFont(name: Font.DisplayFace.mediumItalic, size: 17))
+        let regular = try #require(UIFont(name: Font.DisplayFace.italic, size: 17))
+        #expect(medium.fontName == "CormorantGaramond-MediumItalic")
+        #expect(medium.fontName != regular.fontName)
+    }
+
+    /// Only the 500 italic is vendored beside the 400, so Medium is the one
+    /// weight that leaves the regular italic; the quote card relies on that.
+    @Test func displayItalicSelectsTheMediumCutOnlyForMediumWeight() {
+        #expect(Font.DisplayFace.italicName(for: .medium) == "CormorantGaramond-MediumItalic")
+        for weight in Self.weights where weight != .medium {
+            let name = Font.DisplayFace.italicName(for: weight)
+            #expect(name == "CormorantGaramond-Italic", "italic weight \(weight)")
+        }
+    }
+
     @Test func instrumentSansResolvesForEveryUIWeight() {
         for weight in Self.weights {
             let name = Font.UIFace.name(for: weight)

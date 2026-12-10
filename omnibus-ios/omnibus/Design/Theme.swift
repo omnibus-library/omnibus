@@ -237,6 +237,7 @@ extension Font {
         static let medium = "CormorantGaramond-Medium"
         static let semibold = "CormorantGaramond-SemiBold"
         static let italic = "CormorantGaramond-Italic"
+        static let mediumItalic = "CormorantGaramond-MediumItalic"
 
         /// The vendored cut for `weight`. Only 400/500/600 are bundled — the
         /// range the scale asks for — so anything heavier resolves to SemiBold.
@@ -245,6 +246,15 @@ extension Font {
             case .medium: medium
             case .semibold, .bold, .heavy, .black: semibold
             default: regular
+            }
+        }
+
+        /// The vendored italic for `weight`. Only 400 and 500 are bundled, so
+        /// Medium gets its own cut and every other weight the regular italic.
+        static func italicName(for weight: Font.Weight) -> String {
+            switch weight {
+            case .medium: mediumItalic
+            default: italic
             }
         }
     }
@@ -298,8 +308,9 @@ extension Font {
     /// instead, and Cormorant Garamond's italic is a separate drawing — far
     /// more than a slant — so the synthetic version reads as a different
     /// typeface. Reserved for quoted passage text: headers are upright.
-    static func displayItalic(_ size: CGFloat) -> Font {
-        liningFigures(DisplayFace.italic, size)
+    /// `weight` picks the vendored italic (see `DisplayFace.italicName`).
+    static func displayItalic(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        liningFigures(DisplayFace.italicName(for: weight), size)
     }
 
     /// Instrument Sans, the UI face shared with the web client. `fixedSize:`
