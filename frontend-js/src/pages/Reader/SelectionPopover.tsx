@@ -2,7 +2,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { AudienceChoice, HighlightColor } from "../../api";
 import { AudienceList } from "../../components/Audience/AudiencePicker";
 import type { AudienceOption } from "../../components/Audience/audience";
-import { HIGHLIGHT_COLORS } from "./annotations";
+import { HIGHLIGHT_COLORS } from "../../components/ColorChips/ColorChips";
 import { Scrim } from "./DrawerShell";
 
 type SelectionPopoverProps = {

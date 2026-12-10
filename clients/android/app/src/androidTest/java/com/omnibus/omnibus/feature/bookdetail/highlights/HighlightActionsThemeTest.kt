@@ -24,7 +24,15 @@ class HighlightActionsThemeTest {
     fun issue327_lightTheme_labelsReadOnTheMenuPanel() {
         rule.setContent {
             OmnibusTheme(darkTheme = false) {
-                HighlightRowActions(testRow(1, text = "A passage"), onQuoteCard = {}, onShare = {})
+                HighlightRowActions(
+                    testRow(1, text = "A passage"),
+                    onOpenInBook = {},
+                    onQuoteCard = {},
+                    onCopy = {},
+                    onShare = {},
+                    onRecolor = {},
+                    onDelete = {},
+                )
             }
         }
         rule.onNodeWithContentDescription("Highlight actions").performClick()

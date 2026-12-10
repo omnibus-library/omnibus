@@ -1,17 +1,19 @@
 import type { Locator, Page } from "@playwright/test";
 import { highlights } from "../contracts/highlights";
+import type { HighlightColor } from "../data/highlights";
 import { isResponseTo } from "../utils/api";
 import { BaseComponent } from "./BaseComponent";
 
-/** One saved passage on the Highlights tab: its note, link and actions. */
+/** One saved passage on the Highlights tab: its note, link and actions, which a hover brings out. */
 export class SavedPassageCardComponent extends BaseComponent {
   readonly metaText: Locator;
   readonly noteText: Locator;
   readonly openLink: Locator;
   readonly quoteCardButton: Locator;
   readonly saveImageButton: Locator;
-  readonly deleteButton: Locator;
+  readonly moreButton: Locator;
   readonly deleteError: Locator;
+  readonly recolorError: Locator;
   private readonly confirmDeleteButton: Locator;
 
   constructor(
@@ -23,12 +25,15 @@ export class SavedPassageCardComponent extends BaseComponent {
     this.noteText = root.getByTestId("highlight-note");
     this.openLink = root.getByRole("link", { name: "Open in book" });
     // Turns the card over to its shareable face, where Save image… waits.
-    this.quoteCardButton = root.getByRole("button", {
-      name: "Make quote card",
-    });
+    this.quoteCardButton = root.getByRole("button", { name: "Quote card" });
     this.saveImageButton = root.getByRole("button", { name: "Save image…" });
-    this.deleteButton = root.getByRole("button", { name: "Delete highlight" });
+    // The ⋯ menu holds the colours and Delete.
+    this.moreButton = root.getByRole("button", { name: "Highlight actions" });
     this.deleteError = page.getByTestId("highlight-delete-error");
+    // The toast a refused recolour raises; the card keeps its colour.
+    this.recolorError = page
+      .getByRole("status")
+      .filter({ hasText: "Couldn’t recolour the passage" });
     this.confirmDeleteButton = page.getByTestId(
       "highlight-delete-modal-confirm",
     );
@@ -40,13 +45,28 @@ export class SavedPassageCardComponent extends BaseComponent {
 
   /** Turns the card over and opens the quote card editor from its back. */
   async openQuoteCard(): Promise<void> {
+    await this.root.hover();
     await this.quoteCardButton.click();
     await this.saveImageButton.click();
   }
 
   /** Opens the delete confirm; nothing is deleted yet. */
   async startDelete(): Promise<void> {
-    await this.deleteButton.click();
+    await this.openMenu();
+    await this.root.getByRole("menuitem", { name: "Delete" }).click();
+  }
+
+  /** Picks `color` in the ⋯ menu, which asks the server to repaint the card. */
+  async recolor(color: HighlightColor): Promise<void> {
+    await this.openMenu();
+    await this.root
+      .getByRole("menuitemradio", { name: titled(color), exact: true })
+      .click();
+  }
+
+  private async openMenu(): Promise<void> {
+    await this.root.hover();
+    await this.moreButton.click();
   }
 
   /** Confirms the delete and waits for the request to answer, whatever it says. */
@@ -66,3 +86,6 @@ export class SavedPassageCardComponent extends BaseComponent {
     return { path: url.pathname, cfi: url.searchParams.get("cfi") };
   }
 }
+
+const titled = (color: string) =>
+  color.charAt(0).toUpperCase() + color.slice(1);
