@@ -35,8 +35,8 @@ export function cfiSpineOrdinal(cfi: string): number | null {
   return n === 0 || n % 2 !== 0 ? null : n / 2;
 }
 
-// `/4/2:5` is [4, 2]: each step's leading number, its offset dropped.
-function steps(path: string): number[] | null {
+/** `/4/2:5` is [4, 2]: each step's leading number, its offset dropped. */
+export function steps(path: string): number[] | null {
   const parsed = path
     .split("/")
     .filter((s) => s !== "")

@@ -549,7 +549,7 @@ enum ChapterLocator {
     }
 
     /// `/4/2:5` → `[4, 2]`: each step's leading number, its offset dropped.
-    private static func steps(_ path: String) -> [Int]? {
+    static func steps(_ path: String) -> [Int]? {
         let numbers = path.split(separator: "/").map { step in
             Int(step.prefix { $0.isASCII && $0.isNumber })
         }
