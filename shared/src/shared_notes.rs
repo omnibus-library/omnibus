@@ -13,8 +13,11 @@ pub const QUOTE_MAX_LEN: usize = 2_000;
 /// Max highlights one bulk audience change takes.
 pub const MAX_AUDIENCE_HIGHLIGHTS: usize = 1_000;
 
-/// Who can see a highlight: only you, one club you're in, or every reader on the
-/// server.
+/// Max distinct clubs one audience names.
+pub const MAX_AUDIENCE_CLUBS: usize = 100;
+
+/// Who can see a highlight: only you, one or more clubs you're in, or every reader
+/// on the server. `everyone` and `private` never combine with clubs.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
@@ -47,24 +50,46 @@ impl NoteAudience {
 }
 
 /// An audience to give a highlight.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SetAudience {
     pub audience: NoteAudience,
-    /// The club, when `audience` is `club`. It must be reading the book now, or have
-    /// read it. Ignored for the other audiences.
+    /// The clubs, when `audience` is `club`: at least one and at most 100, each one
+    /// you're in that is reading the book now or has read it. A club the highlight is
+    /// already shared with stays allowed after you leave it. Repeats count once.
+    /// Ignored, and dropped, for `private` and `everyone`, which never combine with
+    /// clubs.
     #[serde(default)]
-    pub club_id: Option<i64>,
+    pub club_ids: Vec<i64>,
 }
 
 impl SetAudience {
-    /// A club audience must name its club.
+    /// A club audience must name at least one club, and not too many.
     pub fn validate(&self) -> Result<(), String> {
-        if self.audience == NoteAudience::Club && self.club_id.is_none() {
-            return Err("a club audience needs club_id".into());
+        if self.audience != NoteAudience::Club {
+            return Ok(());
+        }
+        let clubs = self.clubs();
+        if clubs.is_empty() {
+            return Err("a club audience needs at least one id in club_ids".into());
+        }
+        if clubs.len() > MAX_AUDIENCE_CLUBS {
+            return Err(format!("at most {MAX_AUDIENCE_CLUBS} clubs"));
         }
         Ok(())
+    }
+
+    /// The clubs this audience shares with, sorted and de-duplicated; none unless
+    /// `audience` is `club`.
+    pub fn clubs(&self) -> Vec<i64> {
+        if self.audience != NoteAudience::Club {
+            return Vec::new();
+        }
+        let mut ids = self.club_ids.clone();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
     }
 }
 
@@ -76,9 +101,10 @@ pub struct BulkSetAudience {
     /// Your highlights' ids, up to 1,000.
     pub highlight_ids: Vec<i64>,
     pub audience: NoteAudience,
-    /// The club, when `audience` is `club`.
+    /// The clubs, when `audience` is `club`, under the same rules as
+    /// `PUT /api/highlights/{id}/audience`.
     #[serde(default)]
-    pub club_id: Option<i64>,
+    pub club_ids: Vec<i64>,
 }
 
 impl BulkSetAudience {
@@ -86,7 +112,7 @@ impl BulkSetAudience {
     pub fn target(&self) -> SetAudience {
         SetAudience {
             audience: self.audience,
-            club_id: self.club_id,
+            club_ids: self.club_ids.clone(),
         }
     }
 
@@ -102,7 +128,7 @@ impl BulkSetAudience {
     }
 }
 
-/// The club a note is shared with.
+/// A club a note is shared with.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
@@ -123,8 +149,9 @@ pub struct SharedNote {
     /// Whether the author's assistant wrote it for them.
     pub by_assistant: bool,
     pub audience: NoteAudience,
-    /// The club it is shared with, when `audience` is `club`.
-    pub club: Option<NoteClub>,
+    /// The clubs it is shared with that you are in, by name; empty unless `audience`
+    /// is `club`. Clubs of the author's you aren't in are never listed.
+    pub clubs: Vec<NoteClub>,
     pub color: HighlightColor,
     /// The highlighted passage.
     pub text: Option<String>,
@@ -172,12 +199,21 @@ pub struct QuotedNoteRequest {
     #[serde(default)]
     pub color: Option<HighlightColor>,
     pub audience: NoteAudience,
-    /// The club, when `audience` is `club`.
+    /// The clubs, when `audience` is `club`, under the same rules as
+    /// `PUT /api/highlights/{id}/audience`.
     #[serde(default)]
-    pub club_id: Option<i64>,
+    pub club_ids: Vec<i64>,
 }
 
 impl QuotedNoteRequest {
+    /// The audience this note is written with.
+    pub fn target(&self) -> SetAudience {
+        SetAudience {
+            audience: self.audience,
+            club_ids: self.club_ids.clone(),
+        }
+    }
+
     /// Check the lengths and the audience.
     pub fn validate(&self) -> Result<(), String> {
         if self.spine_index < 0 {
@@ -198,11 +234,7 @@ impl QuotedNoteRequest {
         if self.note.chars().count() > max {
             return Err(format!("note exceeds {max} characters"));
         }
-        SetAudience {
-            audience: self.audience,
-            club_id: self.club_id,
-        }
-        .validate()
+        self.target().validate()
     }
 }
 

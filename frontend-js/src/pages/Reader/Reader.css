@@ -695,6 +695,13 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--ink-3);
+  max-width: 100%;
+  min-width: 0;
+}
+.rd-hl-aud-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .rd-hl-pick {
   flex-direction: row;

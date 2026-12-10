@@ -217,7 +217,7 @@ test.describe("book clubs", () => {
       );
       expect(sent.postDataJSON()).toMatchObject({
         text: PASSAGE,
-        audience: { audience: "club", club_id: club.id },
+        audience: { audience: "club", club_ids: [club.id] },
       });
     });
 

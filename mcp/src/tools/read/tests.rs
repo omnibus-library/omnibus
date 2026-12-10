@@ -166,7 +166,7 @@ async fn highlights(Path(_): Path<String>) -> AxumJson<Vec<Highlight>> {
         chapter_title: Some("The Vestibule".into()),
         percent_through_book: Some(37.5),
         audience: Default::default(),
-        audience_club_id: None,
+        clubs: Vec::new(),
         by_assistant: false,
     }])
 }

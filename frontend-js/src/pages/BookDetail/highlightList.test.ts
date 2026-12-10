@@ -11,7 +11,7 @@ import {
 function aHighlight(overrides: Partial<Highlight> = {}): Highlight {
   return {
     id: 1,
-    audience: { audience: "private", clubId: null },
+    audience: { audience: "private", clubIds: [] },
     byAssistant: false,
     bookUuid: "book",
     color: "amber",

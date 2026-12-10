@@ -16,6 +16,7 @@ use crate::journals::markdown;
 use crate::resolve_canonical_book_uuid;
 
 mod backfill;
+mod clubs;
 mod downsync;
 mod koreader;
 
@@ -178,7 +179,7 @@ pub async fn list_highlights(
     };
     let rows = sqlx::query(
         "SELECT h.id, h.book_uuid, h.epub_cfi_range, h.color, h.note, h.text,
-                h.client_id, h.created_at, h.audience, h.audience_club_id, h.by_assistant
+                h.client_id, h.created_at, h.audience, h.by_assistant
          FROM annotations h
          WHERE h.user_id = ? AND h.book_uuid = ?
          ORDER BY h.created_at ASC
@@ -194,6 +195,7 @@ pub async fn list_highlights(
         .iter()
         .map(row_to_highlight)
         .collect::<Result<_, _>>()?;
+    clubs::attach_clubs(pool, &mut highlights).await?;
     let index = AnchorIndex::load_canonical(pool, &canonical).await?;
     for h in &mut highlights {
         let Some(anchor) = h.epub_cfi_range.as_deref() else {
@@ -306,7 +308,7 @@ pub async fn get_highlight_by_id(
 ) -> Result<Highlight, HighlightError> {
     let row = sqlx::query(
         "SELECT h.id, h.book_uuid, h.epub_cfi_range, h.color, h.note, h.text,
-                h.client_id, h.created_at, h.audience, h.audience_club_id, h.by_assistant
+                h.client_id, h.created_at, h.audience, h.by_assistant
          FROM annotations h
          WHERE h.id = ? AND h.user_id = ?",
     )
@@ -316,7 +318,7 @@ pub async fn get_highlight_by_id(
     .await?
     .ok_or(HighlightError::NotFound)?;
 
-    row_to_highlight(&row)
+    with_clubs(pool, row_to_highlight(&row)?).await
 }
 
 async fn get_highlight_by_client_id(
@@ -326,7 +328,7 @@ async fn get_highlight_by_client_id(
 ) -> Result<Highlight, HighlightError> {
     let row = sqlx::query(
         "SELECT h.id, h.book_uuid, h.epub_cfi_range, h.color, h.note, h.text,
-                h.client_id, h.created_at, h.audience, h.audience_club_id, h.by_assistant
+                h.client_id, h.created_at, h.audience, h.by_assistant
          FROM annotations h
          WHERE h.client_id = ? AND h.user_id = ?",
     )
@@ -336,7 +338,7 @@ async fn get_highlight_by_client_id(
     .await?
     .ok_or(HighlightError::NotFound)?;
 
-    row_to_highlight(&row)
+    with_clubs(pool, row_to_highlight(&row)?).await
 }
 
 /// A Kobo-placeable annotation as the Reading Services channel serves it:
@@ -628,6 +630,11 @@ async fn delete_with_tombstones(
     Ok(())
 }
 
+async fn with_clubs(pool: &SqlitePool, mut h: Highlight) -> Result<Highlight, HighlightError> {
+    clubs::attach_clubs(pool, std::slice::from_mut(&mut h)).await?;
+    Ok(h)
+}
+
 fn row_to_highlight(row: &sqlx::sqlite::SqliteRow) -> Result<Highlight, HighlightError> {
     let color_str: String = row.try_get("color")?;
     let color = HighlightColor::parse(&color_str).unwrap_or(HighlightColor::Amber);
@@ -650,7 +657,8 @@ fn row_to_highlight(row: &sqlx::sqlite::SqliteRow) -> Result<Highlight, Highligh
         percent_through_book: None,
         created_at_iso: None,
         audience: omnibus_shared::NoteAudience::from_db(&row.try_get::<String, _>("audience")?),
-        audience_club_id: row.try_get("audience_club_id")?,
+        // Filled by `clubs::attach_clubs`, a second read.
+        clubs: Vec::new(),
         by_assistant: row.try_get::<i64, _>("by_assistant")? != 0,
     }
     .with_iso())

@@ -19,11 +19,17 @@ use crate::auth::AuthUser;
 
 /// Set who can see a highlight
 ///
-/// Shares one of your highlights with a club or with every reader, or makes it yours
-/// alone again. Works on any of your highlights, including ones a Kobo or KOReader made;
-/// your devices see no change. A club must be one you're in that is reading the book or
-/// has read it. Only highlights in EPUB books can be shared. Others see the note once
-/// they have read past it.
+/// Shares one of your highlights with one or more clubs or with every reader, or makes
+/// it yours alone again. The audience is exactly one of `private`, `club` with the clubs
+/// in `club_ids`, or `everyone`; `everyone` and `private` never combine with clubs, and
+/// any `club_ids` sent with them are dropped. Each call replaces the whole audience, so
+/// send every club it should keep. Each club must be one you're in that is reading the
+/// book or has read it, or one the highlight is already shared with: a note stays with
+/// a club after you leave it. One club that fails refuses the whole request.
+///
+/// Works on any of your highlights, including ones a Kobo or KOReader made; your devices
+/// see no change. Only highlights in EPUB books can be shared. A member of any of its
+/// clubs sees the note once they have read past it.
 #[utoipa::path(
     put,
     path = "/api/highlights/{id}/audience",
@@ -32,9 +38,9 @@ use crate::auth::AuthUser;
     request_body = SetAudience,
     responses(
         (status = 204, description = "The audience is saved."),
-        (status = 400, description = "The book isn't an EPUB, the club isn't reading it or you aren't in the club, or `club_id` is missing."),
+        (status = 400, description = "The book isn't an EPUB, a club in `club_ids` isn't reading it or you aren't in it and the highlight isn't already shared with it, or a club audience names no club or more than 100."),
         (status = 403, description = "An admin has turned clubs off and the audience is a club; the body is `clubs_disabled`."),
-        (status = 404, description = "You have no highlight with that id."),
+        (status = 404, description = "You have no highlight with that id, or a club in `club_ids` is a private club you can't see."),
     ),
 )]
 pub(super) async fn put_highlight_audience(
@@ -56,8 +62,9 @@ pub(super) async fn put_highlight_audience(
 /// Set who can see several highlights
 ///
 /// Gives up to 1,000 of your highlights one audience at once, under the same rules as
-/// one. All or nothing: if any highlight isn't yours or can't take the audience, none
-/// change.
+/// one: `private`, `club` with every club in `club_ids`, or `everyone`. Each highlight's
+/// audience is replaced, not added to. All or nothing: if any highlight isn't yours, or
+/// any club can't take any of them, none change.
 #[utoipa::path(
     put,
     path = "/api/highlights/audience",
@@ -65,9 +72,9 @@ pub(super) async fn put_highlight_audience(
     request_body = BulkSetAudience,
     responses(
         (status = 204, description = "Every highlight has the audience."),
-        (status = 400, description = "No ids or more than 1,000, a book isn't an EPUB, the club isn't reading it or you aren't in the club, or `club_id` is missing."),
+        (status = 400, description = "No ids or more than 1,000, a book isn't an EPUB, a club in `club_ids` isn't reading it or you aren't in it and not every highlight is already shared with it, or a club audience names no club or more than 100."),
         (status = 403, description = "An admin has turned clubs off and the audience is a club; the body is `clubs_disabled`."),
-        (status = 404, description = "One of the ids is not a highlight of yours."),
+        (status = 404, description = "One of the ids is not a highlight of yours, or a club in `club_ids` is a private club you can't see."),
     ),
 )]
 pub(super) async fn put_highlights_audience(
@@ -91,8 +98,9 @@ pub(super) async fn put_highlights_audience(
 
 /// List the notes others shared on a book
 ///
-/// Other readers' highlights on the book shared with every reader, or with a club you're
+/// Other readers' highlights on the book shared with every reader, or with any club you're
 /// in, that you have read past, in book order, and a count of those still ahead of you.
+/// A club note's `clubs` lists only the clubs you're in.
 /// A note unlocks once your furthest place in the book, across formats and rounded
 /// down, reaches it, or once you mark the book read. With no place known, every note
 /// counts as ahead. Your own highlights aren't listed.
@@ -119,9 +127,10 @@ pub(super) async fn get_book_shared_notes(
 
 /// List a club's notes
 ///
-/// Other members' notes shared with the club on its current book, unlocked the same way
-/// as on the book page, and a count of those still ahead of you. Notes shared with every
-/// reader aren't listed here. Members only.
+/// Other members' notes shared with the club, among any others, on its current book,
+/// unlocked the same way as on the book page, and a count of those still ahead of you.
+/// Each note's `clubs` lists only the clubs you're in. Notes shared with every reader
+/// aren't listed here. Members only.
 #[utoipa::path(
     get,
     path = "/api/clubs/{id}/notes",

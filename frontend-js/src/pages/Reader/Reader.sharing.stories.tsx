@@ -80,7 +80,7 @@ async function choices(canvas: Canvas, user: User, club = "Sunday Readers") {
   const menu = within(
     await canvas.findByRole("menu", { name: "Who can see it" }),
   );
-  if (club) await menu.findByRole("menuitemradio", { name: club });
+  if (club) await menu.findByRole("menuitemcheckbox", { name: club });
   return menu;
 }
 
@@ -89,7 +89,7 @@ async function expectChoices(
   menu: ReturnType<typeof within>,
   want: [string, boolean][],
 ) {
-  const items = menu.getAllByRole("menuitemradio");
+  const items = menu.getAllByRole("menuitemcheckbox");
   await expect(items).toHaveLength(want.length);
   for (const [i, [name, checked]] of want.entries()) {
     await expect(items[i]).toHaveAccessibleName(name);
@@ -118,10 +118,10 @@ export const TheOneClubReadingItIsTheDefault: Story = {
       ["Everyone", false],
     ]);
     await expect(
-      menu.getByRole("menuitemradio", { name: "Sunday Readers" }),
+      menu.getByRole("menuitemcheckbox", { name: "Sunday Readers" }),
     ).toHaveAccessibleDescription(HINT);
     await expect(
-      menu.getByRole("menuitemradio", { name: "Only me" }),
+      menu.getByRole("menuitemcheckbox", { name: "Only me" }),
     ).not.toHaveAccessibleDescription(HINT);
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(canvas.queryByRole("menu")).toBeNull());
@@ -134,7 +134,7 @@ export const TheOneClubReadingItIsTheDefault: Story = {
     await waitFor(() =>
       expect(created()).toMatchObject({
         color: "green",
-        audience: { audience: "club", club_id: 1 },
+        audience: { audience: "club", club_ids: [1] },
       }),
     );
   },
@@ -147,11 +147,11 @@ export const SeveralClubsDefaultToOnlyMe: Story = {
   play: async ({ canvas, userEvent }) => {
     const menu = await choices(canvas, userEvent, "Hard Science");
     await expect(
-      menu.getByRole("menuitemradio", { name: "Only me" }),
+      menu.getByRole("menuitemcheckbox", { name: "Only me" }),
     ).toHaveAttribute("aria-checked", "true");
 
     await userEvent.click(
-      menu.getByRole("menuitemradio", { name: "Everyone" }),
+      menu.getByRole("menuitemcheckbox", { name: "Everyone" }),
     );
     await waitFor(() => expect(canvas.queryByRole("menu")).toBeNull());
     await expect(
@@ -187,7 +187,9 @@ export const WithoutAClubItIsOnlyMeOrEveryone: Story = {
 export const ANewSelectionStartsAtTheDefault: Story = {
   play: async ({ canvas, userEvent }) => {
     const menu = await choices(canvas, userEvent);
-    await userEvent.click(menu.getByRole("menuitemradio", { name: "Only me" }));
+    await userEvent.click(
+      menu.getByRole("menuitemcheckbox", { name: "Only me" }),
+    );
     await expect(
       await canvas.findByRole("button", { name: "Seen by Only me" }),
     ).toBeVisible();
@@ -198,6 +200,92 @@ export const ANewSelectionStartsAtTheDefault: Story = {
     const row = await select(canvas);
     await expect(
       await row.findByRole("button", { name: "Seen by Sunday Readers" }),
+    ).toBeVisible();
+  },
+};
+
+export const TwoClubsTickTogetherWithTheMenuOpen: Story = {
+  beforeEach({ msw }) {
+    msw.use(clubsReading(true));
+  },
+  play: async ({ canvas, userEvent }) => {
+    const menu = await choices(canvas, userEvent, "Hard Science");
+    await userEvent.click(
+      menu.getByRole("menuitemcheckbox", { name: "Sunday Readers" }),
+    );
+    await userEvent.click(
+      menu.getByRole("menuitemcheckbox", { name: "Hard Science" }),
+    );
+    // Still open: clubs combine, and ticking one cleared Only me.
+    await expectChoices(menu, [
+      ["Only me", false],
+      ["Sunday Readers", true],
+      ["Hard Science", true],
+      ["Everyone", false],
+    ]);
+    await userEvent.keyboard("{Escape}");
+    const row = within(canvas.getByTestId("audience-seen-by"));
+    await expect(
+      row.getByRole("button", {
+        name: "Seen by Hard Science and Sunday Readers",
+      }),
+    ).toHaveTextContent("Hard Science + 1");
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Highlight green" }),
+    );
+    await waitFor(() =>
+      expect(created()).toMatchObject({
+        audience: { audience: "club", club_ids: [1, 2] },
+      }),
+    );
+  },
+};
+
+export const EveryoneClearsTheClubs: Story = {
+  beforeEach({ msw }) {
+    msw.use(clubsReading(true));
+  },
+  play: async ({ canvas, userEvent }) => {
+    let menu = await choices(canvas, userEvent, "Hard Science");
+    await userEvent.click(
+      menu.getByRole("menuitemcheckbox", { name: "Sunday Readers" }),
+    );
+    await userEvent.click(
+      menu.getByRole("menuitemcheckbox", { name: "Hard Science" }),
+    );
+    await userEvent.click(
+      menu.getByRole("menuitemcheckbox", { name: "Everyone" }),
+    );
+    // Everyone closes the menu, like Only me.
+    await waitFor(() => expect(canvas.queryByRole("menu")).toBeNull());
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Seen by Everyone" }),
+    );
+    menu = within(await canvas.findByRole("menu", { name: "Who can see it" }));
+    await expectChoices(menu, [
+      ["Only me", false],
+      ["Sunday Readers", false],
+      ["Hard Science", false],
+      ["Everyone", true],
+    ]);
+  },
+};
+
+export const UntickingTheLastClubIsOnlyMe: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const menu = await choices(canvas, userEvent);
+    await userEvent.click(
+      menu.getByRole("menuitemcheckbox", { name: "Sunday Readers" }),
+    );
+    await expectChoices(menu, [
+      ["Only me", true],
+      ["Sunday Readers", false],
+      ["Everyone", false],
+    ]);
+    await userEvent.keyboard("{Escape}");
+    await expect(
+      canvas.getByRole("button", { name: "Seen by Only me" }),
     ).toBeVisible();
   },
 };
@@ -281,7 +369,7 @@ export const SelectedHighlightsShareInOneGo: Story = {
     await userEvent.click(boxes[1] as HTMLElement);
     await expect(drawer.getByText("2 of 3 selected")).toBeVisible();
     await expect(
-      bar.getByRole("radio", { name: "Sunday Readers" }),
+      bar.getByRole("checkbox", { name: "Sunday Readers" }),
     ).toBeChecked();
     await expect(
       bar.getByText("Shown once they’ve read that far."),
@@ -292,7 +380,7 @@ export const SelectedHighlightsShareInOneGo: Story = {
       expect(r.annotationWrites).toContainEqual({
         method: "PUT",
         path: "/api/highlights/audience",
-        body: { highlight_ids: [1, 2], audience: "club", club_id: 1 },
+        body: { highlight_ids: [1, 2], audience: "club", club_ids: [1] },
       }),
     );
     // Done: select mode closes and the rows say who sees them now.
@@ -300,6 +388,41 @@ export const SelectedHighlightsShareInOneGo: Story = {
     await expect(tags(drawer)).toEqual([
       "Sunday Readers",
       "Sunday Readers",
+      "Everyone",
+    ]);
+  },
+};
+
+export const SeveralClubsShareInOneGoToo: Story = {
+  beforeEach({ msw }) {
+    r.annotations.highlights = SAVED();
+    msw.use(clubsReading(true));
+  },
+  play: async ({ canvas, userEvent }) => {
+    const drawer = await openDrawer(canvas, userEvent);
+    await userEvent.click(drawer.getByRole("button", { name: "Select" }));
+    await userEvent.click(drawer.getAllByRole("checkbox")[0] as HTMLElement);
+    const bar = within(drawer.getByTestId("highlights-share-bar"));
+    await bar.findByRole("checkbox", { name: "Hard Science" });
+    await userEvent.click(
+      bar.getByRole("checkbox", { name: "Sunday Readers" }),
+    );
+    await userEvent.click(bar.getByRole("checkbox", { name: "Hard Science" }));
+    await expect(
+      bar.getByRole("checkbox", { name: "Only me" }),
+    ).not.toBeChecked();
+    await userEvent.click(bar.getByRole("button", { name: "Share" }));
+    await waitFor(() =>
+      expect(r.annotationWrites).toContainEqual({
+        method: "PUT",
+        path: "/api/highlights/audience",
+        body: { highlight_ids: [1], audience: "club", club_ids: [1, 2] },
+      }),
+    );
+    await waitFor(() => expect(drawer.queryByRole("checkbox")).toBeNull());
+    await expect(tags(drawer)).toEqual([
+      "Hard Science, Sunday Readers",
+      "Only me",
       "Everyone",
     ]);
   },
@@ -348,7 +471,7 @@ export const ThePhoneSheetSharesToo: Story = {
       sheet.queryByRole("button", { name: "+ Bookmark" }),
     ).toBeNull();
     await userEvent.click(sheet.getAllByRole("checkbox")[2] as HTMLElement);
-    await userEvent.click(sheet.getByRole("radio", { name: "Only me" }));
+    await userEvent.click(sheet.getByRole("checkbox", { name: "Only me" }));
     await userEvent.click(sheet.getByRole("button", { name: "Share" }));
     await waitFor(() =>
       expect(r.annotationWrites).toContainEqual({
