@@ -104,12 +104,7 @@ internal fun BookDetailTabHost(
         val viewport = if (twoPane) {
             Modifier.weight(1f).edgeFade(top = FadeBand(0.dp, EdgeFadeLength), bottom = null).then(panelScroll)
         } else {
-            // The strip's fill is translucent, so what scrolled under it would show through. It rests where the viewport
-            // starts, so once pinned its bottom edge is the pin offset down the viewport.
-            Modifier.drawWithContent {
-                val pinned = state.pinOffsetPx(scrollState.value)
-                if (pinned > 0) clipRect(top = pinned.toFloat()) { this@drawWithContent.drawContent() } else drawContent()
-            }
+            Modifier.clipAboveStrip { state.pinOffsetPx(scrollState.value) }
         }
         Box(viewport.testTag(BookDetailTabsTestTags.PANEL_VIEWPORT)) {
             Box(
@@ -129,6 +124,24 @@ internal fun BookDetailTabHost(
                 )
             }
         }
+    }
+}
+
+/** Far enough past any window that a clip edge set here never cuts anything. */
+private const val FAR_PX = 1_000_000f
+
+/**
+ * Draws only what is below the pinned strip. The strip's fill is translucent, so what scrolled under it would show
+ * through. It rests where this node starts, so once pinned its bottom edge is [pinOffsetPx] down this node. Only that
+ * edge clips: the node's other sides stay as they were before the strip pinned. Read in the draw phase, so scrolling
+ * recomposes nothing.
+ */
+internal fun Modifier.clipAboveStrip(pinOffsetPx: () -> Int): Modifier = drawWithContent {
+    val pinned = pinOffsetPx()
+    if (pinned > 0) {
+        clipRect(left = -FAR_PX, top = pinned.toFloat(), right = FAR_PX, bottom = FAR_PX) { this@drawWithContent.drawContent() }
+    } else {
+        drawContent()
     }
 }
 
