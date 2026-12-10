@@ -269,6 +269,19 @@ first draws, so opening a chapter never reorders the rows under the reader's han
 sort and search reads off a highlight (its document, its place in it, its note's text) is
 indexed once when the highlights arrive (`HighlightIndex`), not on every redraw.
 
+The same map lists other readers' notes, and a club's Notes tab is the same map. The tab's body is
+`HighlightsBrowser`, fed a `BookMapItems`: what it counts (marks, row counts, the open rule, the All
+view) and what it lists beside them uncounted. The book page counts the reader's own highlights
+and lists clubmates' unlocked notes beside them; a club's Notes counts every note on the tab. A
+shared note becomes a highlight-shaped item with no anchor (`SharedNote.asHighlight`), placed by
+the spine document and chapter title the server filed it under, its passage order kept by
+`HighlightIndex` positions; `SharedNoteIndex` looks up its writer by id for the card's byline and
+the faces over its column. The book page's select mode (`HighlightSelection`) ticks only what the
+filters show and drops what a filter hides; sharing goes through the bulk audience route in one
+request, recolour and delete through the outbox one highlight at a time. The book page stays quiet
+(`NoteAudienceChoice.isQuiet`) for a reader in no club, with nothing shared and no note to see: no
+audience tag, "Who can see it", select-to-share or locked count.
+
 ## Reader
 
 **Why the reader is a WebView.** iOS ships no EPUB renderer, and epub.js already
@@ -522,13 +535,9 @@ passage menu, and the book page's select-several — goes straight to
 `PUT /api/highlights/{id}/audience` or the bulk route and is off while offline.
 Other readers' notes are read online-only (`ClubNotesModel` for the club,
 `BookDetailModel.sharedNotes` for the book) and are never drawn in the reader.
-The club's Notes tab is laid out like the web Book Map, from pure rules in
-`ClubNotesMap` (columns, dots or bars, the open-chapter rule, filters, sorts):
-notes are filed under the book's chapters (`ClubNotesModel.grouped`), your own
-by their CFI when the chapters sharing its document carry anchors, others' by
-the chapter title the server gave them. The tab never touches
-`Features/BookDetail/`; it only calls `ChapterLocator`, `JournalMarkdown` and
-the reader's `QuoteCardSheet`.
+Both tabs lay them out on the Book Map (see The book page above); the
+club's Notes reads its columns from `ClubDetailModel`'s chapters and table of
+contents, and waits on them as the book page does.
 
 **Offline writes** follow [rule 08](../.claude/rules/08-offline-writes.md): the
 `OpKind` outbox in `Offline/SyncEngine.swift` carries per-user content state

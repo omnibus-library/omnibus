@@ -40,6 +40,9 @@ struct ClubsAPI: Sendable {
     /// A book's chapters, in order: where each starts, for the lanes' divisions, and the
     /// spine document it opens in, for filing notes under it. Book data, not club data.
     var chapters: @Sendable (String) async throws -> [AlignmentEbookChapter]
+    /// A book's own table of contents and how many documents it has, which the Notes map falls back
+    /// on for a book whose chapters above are too few. Book data, not club data.
+    var chapterList: @Sendable (String) async throws -> ChapterList
     /// Other members' notes on the club's current book.
     var clubNotes: @Sendable (Int64) async throws -> SharedNotes
     /// Every note others shared on a book that you may see.
@@ -50,10 +53,6 @@ struct ClubsAPI: Sendable {
     var setAudience: @Sendable (Highlight, SetAudience) async throws -> Void
     /// One audience for several highlights of yours.
     var setAudiences: @Sendable ([Highlight], SetAudience) async throws -> Void
-    /// Recolour one of your highlights; queued like any highlight edit.
-    var setColor: @Sendable (Highlight, HighlightColor) async -> Void
-    /// Delete one of your highlights; queued like any highlight edit.
-    var deleteHighlight: @Sendable (Highlight) async -> Void
 
     static let live = ClubsAPI(
         myClubs: { try await APIClient.shared.get("/api/clubs") },
@@ -117,13 +116,12 @@ struct ClubsAPI: Sendable {
             let alignment: AlignmentView = try await APIClient.shared.get("/api/books/\(uuid)/alignment")
             return alignment.ebook?.chapters ?? []
         },
+        chapterList: { try await APIClient.shared.get("/api/ebooks/\(ClubsAPI.pathSegment($0))/chapters") },
         clubNotes: { try await APIClient.shared.get("/api/clubs/\($0)/notes") },
         bookNotes: { try await APIClient.shared.get("/api/books/\(ClubsAPI.pathSegment($0))/shared-notes") },
         myHighlights: { try await APIClient.shared.get("/api/highlights/book/\(ClubsAPI.pathSegment($0))") },
         setAudience: { try await UserDataService.setHighlightAudience($0, to: $1) },
-        setAudiences: { try await UserDataService.setHighlightsAudience($0, to: $1) },
-        setColor: { await UserDataService.setHighlightColor($0, color: $1) },
-        deleteHighlight: { await UserDataService.deleteHighlight($0) }
+        setAudiences: { try await UserDataService.setHighlightsAudience($0, to: $1) }
     )
 
     /// A uuid made safe for a path segment; book uuids are normally URL-safe already.

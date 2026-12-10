@@ -1,7 +1,7 @@
 //  ClubNotesModelTests.swift
 //  The club's Notes tab against a fake `ClubsAPI`: what it reads, which state
-//  it shows, the order notes come in, which highlights the picker offers, and
-//  sharing with its Undo.
+//  it shows, the notes it hands the Book Map and their order, which highlights
+//  the picker offers, and sharing with its Undo.
 
 import Foundation
 import Testing
@@ -52,7 +52,7 @@ struct ClubNotesModelTests {
         await model.load(bookUUID: "u-p")
         #expect(model.phase == .loaded)
         #expect(model.shared.lockedCount == 4)
-        #expect(model.items.map(\.id) == ["h-5", "n-9"])
+        #expect(model.notes.map(\.id) == [5, 9])
         #expect(model.state(hasBook: true, tracked: true) == .notes)
     }
 
@@ -83,12 +83,21 @@ struct ClubNotesModelTests {
         #expect(model.state(hasBook: true, tracked: true) == .empty)
     }
 
-    @Test func orderedPutsNotesInBookOrderWithYoursAfterOthersInTheirDocument() {
-        let items = ClubNotesModel.ordered(
-            theirs: [note(1, spine: 3, bp: 6000), note(2, spine: 1, bp: 1500), note(3, spine: nil, bp: 9000)],
-            mine: [highlight(7, spine: 1, made: 9), highlight(8, spine: 1, made: 2), highlight(9, spine: 2)]
+    @Test func notesAreYoursSharedWithTheClubAndOthersInBookOrderByTheirIndex() async {
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                clubNotes: { _ in
+                    SharedNotes(notes: [note(1, spine: 3, bp: 6000), note(2, spine: 1, bp: 1500), note(3, spine: 1, bp: 900)], lockedCount: 0)
+                },
+                myHighlights: { _ in [highlight(7, spine: 1, audience: .club(1)), highlight(8, spine: 2)] }
+            )
         )
-        #expect(items.map(\.id) == ["n-2", "h-8", "h-7", "h-9", "n-1", "n-3"])
+        await model.load(bookUUID: "u-p")
+        #expect(Set(model.notes.map(\.id)) == [7, 1, 2, 3])
+        // Yours carry their place in the document; others' are kept in passage order after them.
+        #expect(HighlightList.sorted(model.notes, by: .book, index: model.index).map(\.id) == [7, 3, 2, 1])
+        #expect(model.sharedIndex.author(of: model.notes.first { $0.id == 2 }!)?.name == "Maya Lin")
     }
 
     @Test func shareableLeavesOutWhatIsAlreadyWithThisClub() async {
@@ -148,107 +157,4 @@ struct ClubNotesModelTests {
         await model.setAudience(mine, to: .onlyMe)
         #expect(await log.writes == ["5→private"])
     }
-
-    // MARK: - Chapters
-
-    private func chapter(_ title: String, spine: Int64?) -> AlignmentEbookChapter {
-        AlignmentEbookChapter(title: title, percent: 0, spineIndex: spine)
-    }
-
-    @Test func groupedFilesEachNoteUnderTheChapterItsSpineDocumentBelongsTo() {
-        let items: [ClubNoteItem] = [
-            .theirs(note(1, spine: 2, bp: 100)), .mine(highlight(2, spine: 3)), .theirs(note(3, spine: 5, bp: 900))
-        ]
-        let groups = ClubNotesModel.grouped(
-            items, chapters: [chapter("Down the Hole", spine: 2), chapter("  ", spine: 5)]
-        )
-        #expect(groups.map(\.id) == ["c1", "c2"])
-        #expect(groups.map(\.number) == [1, 2])
-        #expect(groups.map(\.title) == ["Down the Hole", nil])
-        #expect(groups.map { $0.items.map(\.id) } == [["n-1", "h-2"], ["n-3"]])
-    }
-
-    @Test func groupedPicksAmongChaptersSharingADocumentByTheNotesTitleAndKeepsBookOrder() {
-        var third = note(1, spine: 2, bp: 100)
-        third.chapterTitle = "III"
-        var fourth = note(2, spine: 2, bp: 300)
-        fourth.chapterTitle = "IV"
-        var mine = highlight(3, spine: 2)
-        mine.chapterTitle = "III"
-        let groups = ClubNotesModel.grouped(
-            [.theirs(third), .theirs(fourth), .mine(mine), .theirs(note(4, spine: 1, bp: 50))],
-            chapters: [chapter("I", spine: 1), chapter("III", spine: 2), chapter("IV", spine: 2)]
-        )
-        #expect(groups.map(\.id) == ["c1", "c2", "c3"])
-        #expect(groups.map { $0.items.map(\.id) } == [["n-4"], ["n-1", "h-3"], ["n-2"]])
-    }
-
-    @Test func groupedFallsBackToTheServersTitleThenToNoChapter() {
-        var titled = note(1, spine: nil, bp: 100)
-        titled.chapterTitle = "Prologue"
-        let groups = ClubNotesModel.grouped(
-            [.theirs(titled), .theirs(note(2, spine: 0, bp: 200))], chapters: [chapter("One", spine: 1)]
-        )
-        #expect(groups.map(\.id) == ["t-Prologue", "none"])
-        #expect(groups.map(\.number) == [nil, nil])
-        #expect(groups.map(\.title) == ["Prologue", nil])
-    }
-
-    @Test func aChapterRowNamesItsTitleItsNumberOrNeither() {
-        let both = ClubNoteGroup(id: "c2", number: 2, title: "The Pool", items: [])
-        let numbered = ClubNoteGroup(id: "c3", number: 3, title: nil, items: [])
-        let neither = ClubNoteGroup(id: "none", number: nil, title: nil, items: [])
-        #expect(ClubChapterRow.title(both) == "The Pool")
-        #expect(ClubChapterRow.eyebrow(both) == "Ch. 2")
-        #expect(ClubChapterRow.title(numbered) == "Chapter 3")
-        #expect(ClubChapterRow.eyebrow(numbered) == nil)
-        #expect(ClubChapterRow.title(neither) == "No chapter")
-        #expect(ClubChapterRow.eyebrow(neither) == nil)
-    }
-
-    @Test func aCardsFooterLeadsWithItsChapterWhenItHasOne() {
-        let made: Int64 = 1_796_817_600
-        let day = DetailFormat.shortDay(unix: made)
-        #expect(ClubNoteLine.footer(chapter: 2, createdAt: made) == "Ch. 2 \u{b7} \(day)")
-        #expect(ClubNoteLine.footer(chapter: nil, createdAt: made) == day)
-    }
-
-    // MARK: - Recolour and delete
-
-    @Test func recolourShowsTheNewColourAtOnceAndQueuesTheWrite() async {
-        let log = NotesCallLog()
-        let model = ClubNotesModel(
-            clubId: 1,
-            api: fakeClubsAPI(
-                myHighlights: { _ in [highlight(5, audience: .club(1))] },
-                setColor: { await log.add("\($0.id)→\($1.rawValue)") }
-            )
-        )
-        await model.load(bookUUID: "u-p")
-        await model.recolour(model.mineShared[0], to: .violet)
-        #expect(model.mineShared.map(\.color) == [.violet])
-        #expect(await log.calls == ["5→violet"])
-    }
-
-    @Test func deleteTakesYourNoteOffTheTabAndQueuesTheWrite() async {
-        let log = NotesCallLog()
-        let model = ClubNotesModel(
-            clubId: 1,
-            api: fakeClubsAPI(
-                myHighlights: { _ in [highlight(5, audience: .club(1)), highlight(6, audience: .club(1))] },
-                deleteHighlight: { await log.add("\($0.id)") }
-            )
-        )
-        await model.load(bookUUID: "u-p")
-        await model.delete(model.mineShared[0])
-        #expect(model.items.map(\.id) == ["h-6"])
-        #expect(await log.calls == ["5"])
-    }
-}
-
-/// Records the calls a fake answered, in order.
-private actor NotesCallLog {
-    private(set) var calls: [String] = []
-
-    func add(_ call: String) { calls.append(call) }
 }

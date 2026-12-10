@@ -57,8 +57,6 @@ struct ClubDetailView: View {
     @State private var tab: ClubTab = .overview
     @State private var turnFrom: CGFloat = 1
     @State private var scrolledPast = false
-    /// A Notes chapter row to scroll to, set by Jump to chapter.
-    @State private var jumpTarget: String?
     @State private var tabsPinned = false
     @State private var showInvite = false
     @State private var showEdit = false
@@ -215,7 +213,6 @@ struct ClubDetailView: View {
     // MARK: - Page
 
     private func page(_ club: Club) -> some View {
-        ScrollViewReader { proxy in
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 0) {
                 ClubStage(
@@ -263,12 +260,6 @@ struct ClubDetailView: View {
             if tab == .notes { await notes.reload() }
         }
         .overlay(alignment: .bottom) { toastLayer }
-        .onChange(of: jumpTarget) { _, target in
-            guard let target else { return }
-            withAnimation(reduceMotion ? nil : Motion.settle) { proxy.scrollTo(target, anchor: UnitPoint(x: 0.5, y: 0.2)) }
-            jumpTarget = nil
-        }
-        }
     }
 
     @ViewBuilder
@@ -289,11 +280,10 @@ struct ClubDetailView: View {
                 )
             case .notes:
                 ClubNotesTab(
-                    notes: notes, club: club, viewer: app.user, chapters: model.chapters,
-                    myClubs: myClubs.clubs,
+                    notes: notes, model: model, club: club, viewer: app.user, myClubs: myClubs.clubs,
+                    jumpClearance: BookDetailView.tabStrip + 16,
                     onShare: { showShare = true },
-                    onOpenInBook: { openInBook($0) },
-                    onJump: { jumpTarget = $0 }
+                    onOpenInBook: { openInBook($0) }
                 )
             case .books:
                 ClubBooksTab(

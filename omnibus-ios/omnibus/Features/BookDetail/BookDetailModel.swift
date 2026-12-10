@@ -28,6 +28,8 @@ final class BookDetailModel {
     /// Notes other readers shared on this book that you may see. Online-only:
     /// nil until the server answers, and while it can't be reached.
     var sharedNotes: SharedNotes?
+    /// `sharedNotes` as the Highlights tab's map holds them, worked out when they arrive.
+    var sharedNoteIndex = SharedNoteIndex.none
     /// What the tab's sorts and searches read off each of `highlights`, worked out when they arrive.
     var highlightIndex = HighlightIndex([])
     var bookmarks: [Bookmark] = []
@@ -218,7 +220,9 @@ final class BookDetailModel {
 
     /// Others' notes on the book; a failed read keeps the last answer rather than claiming none.
     func loadSharedNotes(uuid: String, api: ClubsAPI = .live) async {
-        if let fresh = try? await api.bookNotes(uuid) { sharedNotes = fresh }
+        guard let fresh = try? await api.bookNotes(uuid) else { return }
+        sharedNotes = fresh
+        sharedNoteIndex = SharedNoteIndex(fresh.notes)
     }
 
     /// Read the chapters route's table of contents, replica first. Not part of `load`: only the

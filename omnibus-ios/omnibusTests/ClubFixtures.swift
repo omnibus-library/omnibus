@@ -28,22 +28,23 @@ func fakeClubsAPI(
     removeSuggestion: @escaping @Sendable (Int64, String) async throws -> Void = { _, _ in throw FakeFailure() },
     reorder: @escaping @Sendable (Int64, [String]) async throws -> Void = { _, _ in throw FakeFailure() },
     chapters: @escaping @Sendable (String) async throws -> [AlignmentEbookChapter] = { _ in [] },
+    chapterList: @escaping @Sendable (String) async throws -> ChapterList = { _ in
+        ChapterList(hasText: true, spineCount: 0, chapters: [])
+    },
     clubNotes: @escaping @Sendable (Int64) async throws -> SharedNotes = { _ in .none },
     bookNotes: @escaping @Sendable (String) async throws -> SharedNotes = { _ in .none },
     myHighlights: @escaping @Sendable (String) async throws -> [Highlight] = { _ in [] },
     setAudience: @escaping @Sendable (Highlight, SetAudience) async throws -> Void = { _, _ in throw FakeFailure() },
-    setAudiences: @escaping @Sendable ([Highlight], SetAudience) async throws -> Void = { _, _ in throw FakeFailure() },
-    setColor: @escaping @Sendable (Highlight, HighlightColor) async -> Void = { _, _ in },
-    deleteHighlight: @escaping @Sendable (Highlight) async -> Void = { _ in }
+    setAudiences: @escaping @Sendable ([Highlight], SetAudience) async throws -> Void = { _, _ in throw FakeFailure() }
 ) -> ClubsAPI {
     ClubsAPI(
         myClubs: myClubs, browse: browse, invitations: invitations, answer: answer, create: create,
         club: club, update: update, delete: delete, join: join, leave: leave, removeMember: removeMember,
         handOver: handOver, invitable: invitable, invite: invite, cancelInvitation: cancelInvitation,
         startBook: startBook, finishBook: finishBook, suggest: suggest, removeSuggestion: removeSuggestion,
-        reorder: reorder, chapters: chapters, clubNotes: clubNotes, bookNotes: bookNotes,
-        myHighlights: myHighlights, setAudience: setAudience, setAudiences: setAudiences,
-        setColor: setColor, deleteHighlight: deleteHighlight
+        reorder: reorder, chapters: chapters, chapterList: chapterList, clubNotes: clubNotes,
+        bookNotes: bookNotes, myHighlights: myHighlights, setAudience: setAudience,
+        setAudiences: setAudiences
     )
 }
 

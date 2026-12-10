@@ -39,6 +39,8 @@ struct HighlightFilter: Equatable {
     var scope = HighlightScope.both
     /// A blank query keeps every highlight and ignores `scope`.
     var query = ""
+    /// Select mode's "Not shared yet": only the highlights no one else can see.
+    var unsharedOnly = false
 }
 
 /// What sorting and searching read off each highlight — the document it sits in, where in it, and its
@@ -51,25 +53,42 @@ struct HighlightIndex {
         let spine: Int64?
         /// Where the range starts inside that document; `nil` for an anchor that is not a CFI.
         let steps: [Int]?
+        /// Where a passage with no CFI sits in the book, in hundredths of a percent, when the server
+        /// said: another reader's shared note.
+        let position: Int64?
         let noteText: String
     }
 
     private let entries: [Int64: Entry]
 
-    init(_ list: [Highlight]) {
-        entries = Dictionary(list.map { ($0.id, Self.makeEntry($0)) }, uniquingKeysWith: { _, last in last })
+    /// `positions` places the passages that have no CFI, by id.
+    init(_ list: [Highlight], positions: [Int64: Int64] = [:]) {
+        entries = Dictionary(
+            list.map { ($0.id, Self.makeEntry($0, position: positions[$0.id])) },
+            uniquingKeysWith: { _, last in last }
+        )
+    }
+
+    private init(entries: [Int64: Entry]) {
+        self.entries = entries
+    }
+
+    /// One index over both lists, `other`'s entry winning for an id in each.
+    func merging(_ other: HighlightIndex) -> HighlightIndex {
+        HighlightIndex(entries: entries.merging(other.entries) { _, theirs in theirs })
     }
 
     /// The entry for `highlight`, worked out on the spot for one the index was not built for.
     func entry(for highlight: Highlight) -> Entry {
-        entries[highlight.id] ?? Self.makeEntry(highlight)
+        entries[highlight.id] ?? Self.makeEntry(highlight, position: nil)
     }
 
-    private static func makeEntry(_ highlight: Highlight) -> Entry {
+    private static func makeEntry(_ highlight: Highlight, position: Int64?) -> Entry {
         Entry(
             spine: highlight.spineIndex
                 ?? highlight.epubCFIRange.flatMap { ChapterLocator.spineIndex(cfi: $0) },
             steps: highlight.epubCFIRange.flatMap { ChapterLocator.documentSteps(cfi: $0) },
+            position: position,
             noteText: HighlightList.noteText(highlight.note)
         )
     }
@@ -82,10 +101,11 @@ enum HighlightList {
         _ list: [Highlight], by filter: HighlightFilter, index: HighlightIndex? = nil
     ) -> [Highlight] {
         let query = collapse(filter.query.trimmingCharacters(in: .whitespacesAndNewlines)).lowercased()
-        guard filter.color != nil || !query.isEmpty else { return list }
+        guard filter.color != nil || !query.isEmpty || filter.unsharedOnly else { return list }
         let index = index ?? HighlightIndex(list)
         return list.filter { highlight in
             (filter.color == nil || highlight.color == filter.color)
+                && (!filter.unsharedOnly || highlight.audience == .private)
                 && (query.isEmpty
                     || matches(highlight, query: query, scope: filter.scope, index: index))
         }
@@ -146,12 +166,13 @@ enum HighlightList {
             .compactMap { Range($0.range, in: text) }
     }
 
-    /// The line over the map while searching: "14 matches in 7 chapters". The PDF pages and unplaced
-    /// groups count as one place each.
+    /// The line over the map while searching: "14 matches in 7 chapters", other readers' notes among
+    /// them. The PDF pages and unplaced groups count as one place each.
     static func searchSummary(_ map: BookMap) -> String {
-        let groups = [map.pdfPages, map.unplaced].filter { !$0.isEmpty }.count
+        let groups = [map.pdfPages, map.unplaced + map.othersUnplaced].filter { !$0.isEmpty }.count
         let places = map.filled.count + groups
-        let matches = map.total == 1 ? "1 match" : "\(map.total) matches"
+        let found = map.total + map.othersTotal
+        let matches = found == 1 ? "1 match" : "\(found) matches"
         return "\(matches) in \(StatsFormat.counted(Int64(places), "chapter"))"
     }
 
@@ -209,9 +230,13 @@ enum HighlightList {
             guard let bSpine = b.spine else { return -1 }
             return ordered(aSpine, bSpine)
         }
-        // An unreadable position sorts after the readable ones, so the order stays total.
+        // An unreadable position sorts after the readable ones, so the order stays total; among those,
+        // a place the server gave keeps passages in book order.
         guard let aSteps = a.steps, let bSteps = b.steps else {
-            if a.steps == nil && b.steps == nil { return 0 }
+            if a.steps == nil && b.steps == nil {
+                guard let aAt = a.position, let bAt = b.position else { return 0 }
+                return ordered(aAt, bAt)
+            }
             return a.steps == nil ? 1 : -1
         }
         if aSteps == bSteps { return 0 }

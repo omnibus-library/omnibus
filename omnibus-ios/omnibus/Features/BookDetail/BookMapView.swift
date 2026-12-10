@@ -2,7 +2,8 @@
 //  The map card on the Highlights tab: the whole book as columns, each as wide as its share and
 //  marked with its highlights, the reader's place on it, and the "Jump to chapter" menu that does
 //  the jumping on a phone — the columns themselves are too small a target for a finger. Where the
-//  page is wide, each column is a button of its own.
+//  page is wide, each column is a button of its own. Other readers with notes in a chapter show as
+//  their faces over its column, never as marks.
 
 import SwiftUI
 
@@ -16,14 +17,21 @@ struct BookMapView: View {
     var searching = false
     /// Whether choosing a chapter jumps to it. Off while the search field is up, which lists rows only.
     var jumps = true
+    /// Who wrote the notes that are not the reader's own, for the faces over their columns.
+    var authors: SharedNoteIndex = .none
+    /// What the tab lists, singular, for each column's name.
+    var noun = "highlight"
+    /// Leads the jump menu's accessibility identifier.
+    var idPrefix = "highlights"
     var onJump: (Int) -> Void
 
     @Environment(\.palette) private var palette
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private static let plateHeight: CGFloat = 64
-    /// Room above the plates for the marker's label.
+    /// Room above the plates for the marker's label, and the faces over a column.
     private static let labelRoom: CGFloat = 26
+    private static let faceSize: CGFloat = 16
 
     /// Room below the plates for the column numbers, or for the match counts, which may take two lines.
     private var numberRoom: CGFloat { searching ? 30 : 18 }
@@ -77,6 +85,7 @@ struct BookMapView: View {
             ForEach(map.columns) { column in
                 control(column, width: frames.widths[column.index], busiest: busiest)
                     .offset(x: frames.starts[column.index], y: Self.labelRoom)
+                faces(column, start: frames.starts[column.index], width: width)
                 if numbered.contains(column.index) && !searching {
                     Text("\(column.index + 1)")
                         .font(.monoUI(10))
@@ -101,10 +110,10 @@ struct BookMapView: View {
         .frame(width: width, alignment: .topLeading)
     }
 
-    /// A column, which jumps to its chapter when it holds highlights and the columns are buttons.
+    /// A column, which jumps to its chapter when it holds anything and the columns are buttons.
     @ViewBuilder
     private func control(_ column: MapColumn, width: CGFloat, busiest: Int) -> some View {
-        if columnsAreButtons, !column.highlights.isEmpty {
+        if columnsAreButtons, !column.isEmpty {
             Button {
                 Haptics.select()
                 onJump(column.index)
@@ -112,17 +121,36 @@ struct BookMapView: View {
                 plate(column, width: width, busiest: busiest)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(
-                BookMapRules.chapterLabel(column.title, highlights: column.highlights.count)
-            )
+            .accessibilityLabel(columnLabel(column))
         } else {
             plate(column, width: width, busiest: busiest)
         }
     }
 
+    /// "Chapter 4, 3 highlights, Notes from 5 club members".
+    private func columnLabel(_ column: MapColumn) -> String {
+        let label = BookMapRules.chapterLabel(column.title, highlights: column.highlights.count, noun: noun)
+        let people = authors.people(in: column.highlights + column.others).count
+        return people == 0 ? label : "\(label), \(BookMapRules.avatarsLabel(people))"
+    }
+
+    /// The faces of the other readers with notes in `column`, over it and kept inside the map.
+    @ViewBuilder
+    private func faces(_ column: MapColumn, start: CGFloat, width: CGFloat) -> some View {
+        let people = authors.people(in: column.highlights + column.others)
+        if !people.isEmpty {
+            let stack = AvatarStack(people: people, size: Self.faceSize)
+            stack
+                .offset(
+                    x: min(start, max(width - stack.width, 0)),
+                    y: Self.labelRoom - Self.faceSize - 4
+                )
+        }
+    }
+
     private func plate(_ column: MapColumn, width: CGFloat, busiest: Int) -> some View {
         let ahead = mark.map { column.index > $0.column } ?? false
-        let dimmed = ahead || (searching && column.highlights.isEmpty)
+        let dimmed = ahead || (searching && column.isEmpty)
         return ZStack(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 3, style: .continuous).fill(palette.bg2Color)
             switch map.marks {
@@ -206,13 +234,52 @@ struct BookMapView: View {
                     Haptics.select()
                     onJump(column.index)
                 } label: {
-                    Text("\(column.title) · \(column.highlights.count)")
+                    // A chapter holding only other readers' notes counts none of the reader's.
+                    Text(column.highlights.isEmpty ? column.title : "\(column.title) · \(column.highlights.count)")
                 }
             }
         } label: {
             MenuPillLabel(title: "Jump to chapter")
         }
         .accessibilityLabel("Jump to chapter")
+        .accessibilityIdentifier("\(idPrefix)-jump")
+    }
+}
+
+/// Up to three overlapping faces, then "+N" for the rest, named for how many there are.
+struct AvatarStack: View {
+    let people: [ClubPerson]
+    var size: CGFloat = 18
+
+    @Environment(\.palette) private var palette
+
+    private var overlap: CGFloat { size * 0.3 }
+    private var shown: [ClubPerson] { Array(people.prefix(BookMapRules.avatarLimit)) }
+    private var rest: Int { people.count - shown.count }
+
+    /// How wide the stack stands, so a caller can keep it inside its bounds.
+    var width: CGFloat {
+        let faces = size + CGFloat(max(shown.count - 1, 0)) * (size - overlap)
+        return faces + (rest > 0 ? 4 + CGFloat(String(rest).count + 1) * size * 0.4 : 0)
+    }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            HStack(spacing: -overlap) {
+                ForEach(shown) { person in
+                    UserAvatar(id: person.userId, name: person.name, hasAvatar: person.hasAvatar, size: size)
+                        .overlay(Circle().strokeBorder(palette.bg1Color, lineWidth: 1))
+                }
+            }
+            if rest > 0 {
+                Text("+\(rest)")
+                    .font(.ui(size * 0.62, weight: .semibold))
+                    .foregroundStyle(palette.ink1Color)
+                    .fixedSize()
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(BookMapRules.avatarsLabel(people.count))
     }
 }
 
@@ -252,8 +319,8 @@ private struct CountLabels {
     init(map: BookMap, frames: ColumnFrames, width: CGFloat) {
         var taken: [CGFloat] = [-.infinity, -.infinity]
         var labels: [Tally] = []
-        for column in map.columns where !column.highlights.isEmpty {
-            let text = "\(column.highlights.count)"
+        for column in map.columns where !column.isEmpty {
+            let text = "\(column.highlights.count + column.others.count)"
             let labelWidth = CGFloat(text.count) * 6 + 2
             let centre = frames.starts[column.index] + frames.widths[column.index] / 2
             let left = min(max(centre - labelWidth / 2, 0), max(width - labelWidth, 0))
