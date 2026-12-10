@@ -13,9 +13,14 @@
 }
 
 @media (max-width: 720px) {
-  /* The heading's grid (Highlights.css) gives Share highlights a row of its own under the title. */
+  /* The heading's grid (Highlights.css) takes a third column: the title, Share highlights, then the search button. */
+  .bp-highlights.club-notes:has(.hl-toolbar) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
   .club-notes-head > .btn {
-    grid-column: 1 / -1;
-    justify-self: start;
+    grid-column: 2;
+  }
+  .club-notes .hl-toolbar .hl-search-btn {
+    grid-column: 3;
   }
 }

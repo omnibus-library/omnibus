@@ -752,6 +752,15 @@ button.bm-plate:focus-visible {
   .hl-select-actions {
     margin-left: 0;
   }
+  /* A row's title has no room beside the faces on a phone; the map still shows them. */
+  .cr-toggle .bm-faces {
+    display: none;
+  }
+  /* The bar's menus sit at the screen's left on a phone, so they open rightwards from their button. */
+  .hl-select .shd-menu {
+    left: 0;
+    right: auto;
+  }
 }
 
 @media (max-width: 720px) {
@@ -764,8 +773,11 @@ button.bm-plate:focus-visible {
     font-size: 80px;
   }
   .bp-quote-tick {
-    top: 22px;
-    left: 18px;
+    top: 20px;
+    left: 16px;
+  }
+  .bp-root .bp-quote:has(.bp-quote-tick) .bp-quote-front {
+    padding-left: 48px;
   }
   .bp-quote-front > blockquote {
     font-size: 22px;
@@ -868,11 +880,15 @@ button.bm-plate:focus-visible {
 }
 .bp-quote-tick {
   position: absolute;
-  top: 26px;
-  left: 26px;
+  top: 22px;
+  left: 20px;
 }
+/* The tick takes the quote mark's place, and the text moves over for it wherever the card sits. */
 .bp-quote:has(.bp-quote-tick) .bp-quote-front::before {
   content: none;
+}
+.bp-root .bp-quote:has(.bp-quote-tick) .bp-quote-front {
+  padding-left: 56px;
 }
 .cr-row > h3:has(.cr-tick) {
   display: flex;
