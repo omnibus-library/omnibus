@@ -28,27 +28,23 @@ struct ThemeFontTests {
         }
     }
 
-    @Test func cormorantGaramondItalicResolvesByPostScriptName() {
-        #expect(UIFont(name: Font.DisplayFace.italic, size: 17) != nil)
-    }
-
-    /// The highlight passage's cut. A resolved name alone could be the system
-    /// italic's fallback, so pin the PostScript name the file itself reports.
-    @Test func cormorantGaramondMediumItalicResolvesAsItsOwnCut() throws {
-        let medium = try #require(UIFont(name: Font.DisplayFace.mediumItalic, size: 17))
-        let regular = try #require(UIFont(name: Font.DisplayFace.italic, size: 17))
-        #expect(medium.fontName == "CormorantGaramond-MediumItalic")
-        #expect(medium.fontName != regular.fontName)
-    }
-
-    /// Only the 500 italic is vendored beside the 400, so Medium is the one
-    /// weight that leaves the regular italic; the quote card relies on that.
-    @Test func displayItalicSelectsTheMediumCutOnlyForMediumWeight() {
-        #expect(Font.DisplayFace.italicName(for: .medium) == "CormorantGaramond-MediumItalic")
-        for weight in Self.weights where weight != .medium {
+    @Test func cormorantGaramondItalicResolvesForEveryDisplayWeight() {
+        for weight in Self.weights {
             let name = Font.DisplayFace.italicName(for: weight)
-            #expect(name == "CormorantGaramond-Italic", "italic weight \(weight)")
+            #expect(UIFont(name: name, size: 17) != nil, "italic weight \(weight) -> \(name)")
         }
+    }
+
+    /// The quote card asks for `displayItalic` with no weight and must stay on the 400 cut.
+    @Test func displayItalicDefaultsToTheRegularItalicCut() {
+        #expect(Font.DisplayFace.italicName(for: .regular) == Font.DisplayFace.italic)
+    }
+
+    /// `UIFont(name:size:)` returns nil for an unknown name, so what this pins is that the
+    /// bundled file reports the PostScript name `DisplayFace.mediumItalic` references.
+    @Test func cormorantGaramondMediumItalicResolvesByPostScriptName() throws {
+        let medium = try #require(UIFont(name: Font.DisplayFace.mediumItalic, size: 17))
+        #expect(medium.fontName == "CormorantGaramond-MediumItalic")
     }
 
     @Test func instrumentSansResolvesForEveryUIWeight() {

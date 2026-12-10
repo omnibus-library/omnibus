@@ -250,10 +250,10 @@ extension Font {
         }
 
         /// The vendored italic for `weight`. Only 400 and 500 are bundled, so
-        /// Medium gets its own cut and every other weight the regular italic.
+        /// weights above that range resolve to the 500 italic, as `name(for:)` rounds up.
         static func italicName(for weight: Font.Weight) -> String {
             switch weight {
-            case .medium: mediumItalic
+            case .medium, .semibold, .bold, .heavy, .black: mediumItalic
             default: italic
             }
         }
