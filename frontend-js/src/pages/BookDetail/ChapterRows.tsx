@@ -19,6 +19,8 @@ export type RowKey = number | "pdfPages" | "unplaced";
 export type RowTicks = {
   ticked: ReadonlySet<number>;
   onTick: (ids: readonly number[], on: boolean) => void;
+  /** Each row's highlights before any filter, so a box shows part-ticked while a filter hides some. */
+  totals: ReadonlyMap<RowKey, number>;
 };
 
 /**
@@ -68,6 +70,7 @@ export function ChapterRows({
     <Row
       key={key}
       id={`${id}-${key}`}
+      rowKey={key}
       chapter={typeof key === "number" ? key : undefined}
       title={title}
       highlights={highlights}
@@ -120,6 +123,7 @@ export function ChapterRows({
 
 function Row({
   id,
+  rowKey,
   chapter,
   title,
   highlights,
@@ -133,6 +137,7 @@ function Row({
   ticks,
 }: {
   id: string;
+  rowKey: RowKey;
   /** The column this row is, which a jump from the map finds it by. */
   chapter: number | undefined;
   title: string;
@@ -152,7 +157,12 @@ function Row({
     <div className="cr-row" data-testid="chapter-row" data-chapter={chapter}>
       <h3>
         {ticks && highlights.length > 0 && (
-          <RowBox title={title} highlights={highlights} ticks={ticks} />
+          <RowBox
+            title={title}
+            highlights={highlights}
+            total={ticks.totals.get(rowKey) ?? highlights.length}
+            ticks={ticks}
+          />
         )}
         <button
           type="button"
@@ -191,30 +201,35 @@ function Row({
   );
 }
 
-/** A chapter's select box: ticked when all its shown highlights are, part-ticked when some are. */
+/**
+ * A chapter's select box: ticked when every one of its highlights is, part-ticked when some are, as when a
+ * filter hides the rest. It ticks the shown ones, or unticks them once they all are.
+ */
 function RowBox({
   title,
   highlights,
+  total,
   ticks: { ticked, onTick },
 }: {
   title: string;
   highlights: readonly Highlight[];
+  total: number;
   ticks: RowTicks;
 }) {
   const ids = highlights.map((h) => h.id);
   const some = ids.filter((i) => ticked.has(i)).length;
-  const all = some === ids.length;
+  const shownAll = some === ids.length;
   return (
     <input
       type="checkbox"
       className="cr-tick"
       aria-label={`Select ${title}`}
       data-testid="chapter-tick"
-      checked={all}
+      checked={some === total}
       ref={(box) => {
-        if (box) box.indeterminate = some > 0 && !all;
+        if (box) box.indeterminate = some > 0 && some < total;
       }}
-      onChange={() => onTick(ids, !all)}
+      onChange={() => onTick(ids, !shownAll)}
     />
   );
 }

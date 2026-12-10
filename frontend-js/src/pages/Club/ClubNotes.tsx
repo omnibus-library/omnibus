@@ -40,8 +40,8 @@ export const NOT_TRACKED =
 /** Said to a server admin who isn't a member: the club's notes are its members' alone. */
 export const MEMBERS_ONLY = "Only members see the club’s notes.";
 
-/** Where the book's Highlights tab is, for Share highlights. */
-const highlightsTab = { tab: "highlights" } as const;
+/** Where Share highlights lands: the book's Highlights tab, in select mode. */
+const shareHighlights = { tab: "highlights", select: true } as const;
 
 const NO_AUTHORS: ReadonlyMap<number, ClubPerson> = new Map();
 
@@ -198,7 +198,7 @@ function Head({
       {book && hasFile(book) && isMember(club.role) && (
         <ButtonLink
           to={`/books/${book.uuid}`}
-          state={highlightsTab}
+          state={shareHighlights}
           size="sm"
           data-testid="club-share-highlights"
         >

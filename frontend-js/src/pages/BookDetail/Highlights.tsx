@@ -28,8 +28,17 @@ import { useBookStructure } from "./useBookStructure";
 import { useHighlightActions } from "./useHighlightActions";
 import "./Highlights.css";
 
-/** The passages the reader saved, as cards that turn into quote cards, beside the notes clubmates shared on the book. */
-export function Highlights({ book }: { book: BookDetail }) {
+/**
+ * The passages the reader saved, as cards that turn into quote cards, beside the notes clubmates shared on the
+ * book. `selecting` opens it in select mode, as the club page's Share highlights does.
+ */
+export function Highlights({
+  book,
+  selecting = false,
+}: {
+  book: BookDetail;
+  selecting?: boolean;
+}) {
   return useWish(book) ? (
     <section className="bp-highlights" aria-labelledby={TITLE_ID}>
       <Head count={0} />
@@ -43,7 +52,7 @@ export function Highlights({ book }: { book: BookDetail }) {
       </EmptyNote>
     </section>
   ) : (
-    <Passages book={book} />
+    <Passages book={book} selecting={selecting} />
   );
 }
 
@@ -111,7 +120,13 @@ function useSharedNotes(book: BookDetail) {
   return { shared, notes, authors };
 }
 
-function Passages({ book }: { book: BookDetail }) {
+function Passages({
+  book,
+  selecting,
+}: {
+  book: BookDetail;
+  selecting: boolean;
+}) {
   const highlights = useQuery(highlightsQuery(book.uuid));
   const { shared, notes, authors } = useSharedNotes(book);
   const clubs = useBookClubs(book.uuid);
@@ -224,6 +239,7 @@ function Passages({ book }: { book: BookDetail }) {
               ? undefined
               : { bulk, shareOptions: audienceOptions(clubs.reading) }
           }
+          selecting={selecting}
         />
       )}
       {dialogs}

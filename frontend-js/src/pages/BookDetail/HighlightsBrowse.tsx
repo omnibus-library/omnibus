@@ -77,6 +77,8 @@ export type ListingProps = {
   /** Said once after the last chapter, such as how many notes are still ahead. */
   footer?: ReactNode;
   select?: SelectWrites;
+  /** Starts in select mode, once there is one. */
+  selecting?: boolean;
 };
 
 const NO_NOTES: readonly Highlight[] = [];
@@ -159,8 +161,8 @@ function NoMatch({
 type Outcome = { failed: number[]; verb: string };
 
 /** Select mode's state: whether it is on, the ticks, and what the last write left. */
-function useSelection(visible: readonly Highlight[]) {
-  const [selecting, setSelecting] = useState(false);
+function useSelection(visible: readonly Highlight[], first: boolean) {
+  const [selecting, setSelecting] = useState(first);
   const [ticks, setTicks] = useState<ReadonlySet<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -216,6 +218,7 @@ export function Listing({
   head,
   footer,
   select,
+  selecting: startSelecting = false,
 }: ListingProps) {
   const [filter, setFilter] = useState<HighlightFilter>(NO_FILTER);
   const phone = useMediaQuery(PHONE_QUERY);
@@ -224,8 +227,9 @@ export function Listing({
   const field = useRef<HTMLInputElement>(null);
   useSearchMarks(body, filter.query, filter.scope);
   const found = useMemo(() => filterHighlights(list, filter), [list, filter]);
-  const selection = useSelection(found);
-  const { selecting } = selection;
+  const selection = useSelection(found, startSelecting);
+  // A tab without select mode (a club's, or one in the quiet state) is never in it, whatever it was asked.
+  const selecting = select !== undefined && selection.selecting;
   // Select mode keeps to your own: other readers' notes step aside.
   const shownNotes = selecting ? NO_NOTES : notes;
   const foundNotes = useMemo(
@@ -746,7 +750,17 @@ function Browse({
   };
   const ticks: RowTicks | undefined =
     selection && selecting
-      ? { ticked: selection.ticks, onTick: selection.tick }
+      ? {
+          ticked: selection.ticks,
+          onTick: selection.tick,
+          totals: new Map<RowKey, number>([
+            ...fullMap.columns.map(
+              (c) => [c.index, c.highlights.length] as const,
+            ),
+            ["pdfPages", fullMap.pdfPages.length],
+            ["unplaced", fullMap.unplaced.length],
+          ]),
+        }
       : undefined;
   const shown = found.length + foundNotes.length;
   return (

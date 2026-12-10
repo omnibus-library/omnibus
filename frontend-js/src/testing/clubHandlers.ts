@@ -233,6 +233,27 @@ export function clubWorld(overrides: Partial<ClubWorld> = {}): ClubWorld {
   };
 }
 
+/** A club you're a member of whose current book is `book`, as `GET /api/clubs` lists it: Ash & Ink unless `overrides` says otherwise. */
+export function aWireClubReading(
+  book: EbookMetadata,
+  overrides: Partial<ClubSummary> = {},
+): ClubSummary {
+  return {
+    id: 4,
+    name: "Ash & Ink",
+    description: "",
+    visibility: "private",
+    owner: { user_id: PEOPLE.maya, name: "Maya", has_avatar: false },
+    member_count: 3,
+    your_role: "member",
+    created_at: day(1, 5),
+    current_book: { book, started_at: day(11, 1) },
+    books_read: 0,
+    progress: [],
+    ...overrides,
+  };
+}
+
 /** Another member's note as the club notes route sends it: Maya's, unlocked, in Piranesi's first chapter. */
 export function aSharedNote(overrides: Partial<SharedNote> = {}): SharedNote {
   return {
