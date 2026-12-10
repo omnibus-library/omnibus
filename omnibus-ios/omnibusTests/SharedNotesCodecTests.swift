@@ -20,7 +20,7 @@ private func encodedObject(_ value: some Encodable) throws -> [String: Any] {
 
 private let noteJSON = """
     {"id":12,"book_uuid":"u-p","author":{"user_id":2,"name":"Maya Lin","has_avatar":true},
-     "by_assistant":true,"audience":"club","club":{"id":7,"name":"Sunday Readers"},
+     "by_assistant":true,"audience":"club","clubs":[{"id":7,"name":"Sunday Readers"},{"id":8,"name":"Night Owls"}],
      "color":"blue","text":"The Beauty of the House","note":"**Yes.**","note_html":"<p><strong>Yes.</strong></p>",
      "spine_index":3,"chapter_title":"Part One","book_position_bp":4501,"created_at":1792000000}
     """
@@ -33,7 +33,7 @@ struct SharedNotesCodecTests {
         #expect(note.author == ClubPerson(userId: 2, name: "Maya Lin", hasAvatar: true))
         #expect(note.byAssistant)
         #expect(note.audience == .club)
-        #expect(note.club == NoteClub(id: 7, name: "Sunday Readers"))
+        #expect(note.clubs == [NoteClub(id: 7, name: "Sunday Readers"), NoteClub(id: 8, name: "Night Owls")])
         #expect(note.color == .blue)
         #expect(note.text == "The Beauty of the House")
         #expect(note.note == "**Yes.**")
@@ -49,13 +49,13 @@ struct SharedNotesCodecTests {
             SharedNote.self,
             """
             {"id":1,"book_uuid":"u","author":{"user_id":3,"name":"J","has_avatar":false},
-             "by_assistant":false,"audience":"everyone","club":null,"color":"amber","text":null,
+             "by_assistant":false,"audience":"everyone","color":"amber","text":null,
              "note":null,"note_html":null,"spine_index":null,"chapter_title":null,
              "book_position_bp":10000,"created_at":1}
             """
         )
         #expect(note.audience == .everyone)
-        #expect(note.club == nil)
+        #expect(note.clubs.isEmpty)
         #expect(note.text == nil)
         #expect(note.spineIndex == nil)
         #expect(note.bookPositionBp == 10_000)
@@ -75,19 +75,27 @@ struct SharedNotesCodecTests {
         #expect(NoteAudience.allCases.count == 3)
     }
 
-    @Test func setAudienceEncodesItsClubUnderClubId() throws {
-        let object = try encodedObject(SetAudience.club(7))
+    @Test func setAudienceEncodesItsClubsUnderClubIds() throws {
+        let object = try encodedObject(SetAudience.club(9, 7))
         #expect(object["audience"] as? String == "club")
-        #expect((object["club_id"] as? NSNumber)?.int64Value == 7)
-        #expect(try encodedObject(SetAudience.everyone)["audience"] as? String == "everyone")
+        #expect((object["club_ids"] as? [NSNumber])?.map(\.int64Value) == [7, 9])
+        #expect(object["club_id"] == nil)
+        let everyone = try encodedObject(SetAudience.everyone)
+        #expect(everyone["audience"] as? String == "everyone")
+        #expect((everyone["club_ids"] as? [NSNumber])?.isEmpty == true)
+    }
+
+    @Test func setAudienceDecodesMissingIdsAsNoneAndALoneClubIdAsOne() throws {
         #expect(try decode(SetAudience.self, #"{"audience":"private"}"#) == .onlyMe)
+        #expect(try decode(SetAudience.self, #"{"audience":"club","club_ids":[4,6]}"#) == .club(4, 6))
+        #expect(try decode(SetAudience.self, #"{"audience":"club","club_id":7}"#) == .club(7))
     }
 
     @Test func bulkSetAudienceEncodesTheIdsAndTheAudience() throws {
-        let object = try encodedObject(BulkSetAudience(highlightIds: [3, 4], target: .club(9)))
+        let object = try encodedObject(BulkSetAudience(highlightIds: [3, 4], target: .club(9, 2)))
         #expect((object["highlight_ids"] as? [NSNumber])?.map(\.int64Value) == [3, 4])
         #expect(object["audience"] as? String == "club")
-        #expect((object["club_id"] as? NSNumber)?.int64Value == 9)
+        #expect((object["club_ids"] as? [NSNumber])?.map(\.int64Value) == [2, 9])
     }
 
     @Test func highlightDecodesItsAudienceChapterAndAssistantMark() throws {
@@ -97,15 +105,15 @@ struct SharedNotesCodecTests {
             {"id":5,"book_uuid":"u","epub_cfi_range":"epubcfi(/6/4!/4/2,/1:0,/1:9)","color":"rose",
              "note":null,"text":"x","client_id":"c","created_at":2,"spine_index":1,
              "chapter_title":"Part Two","percent_through_book":12.5,"audience":"club",
-             "audience_club_id":7,"by_assistant":true}
+             "clubs":[{"id":8,"name":"Night Owls"},{"id":7,"name":"Sunday Readers"}],"by_assistant":true}
             """
         )
         #expect(highlight.audience == .club)
-        #expect(highlight.audienceClubId == 7)
+        #expect(highlight.audienceClubs.map(\.name) == ["Night Owls", "Sunday Readers"])
         #expect(highlight.byAssistant)
         #expect(highlight.spineIndex == 1)
         #expect(highlight.chapterTitle == "Part Two")
-        #expect(highlight.audienceTarget == .club(7))
+        #expect(highlight.audienceTarget == .club(7, 8))
     }
 
     @Test func highlightWithoutTheNewKeysReadsAsPrivateAndYours() throws {
@@ -115,7 +123,7 @@ struct SharedNotesCodecTests {
             #"{"id":5,"book_uuid":"u","epub_cfi_range":null,"color":"amber","note":null,"text":null,"created_at":2}"#
         )
         #expect(highlight.audience == .private)
-        #expect(highlight.audienceClubId == nil)
+        #expect(highlight.audienceClubs.isEmpty)
         #expect(!highlight.byAssistant)
         #expect(highlight.audienceTarget == .onlyMe)
     }
@@ -125,7 +133,8 @@ struct SharedNotesCodecTests {
             id: 5, bookUUID: "u", epubCFIRange: nil, color: .green, note: nil, text: "t",
             clientID: "c", createdAt: 2
         )
-        highlight.audience = .everyone
+        highlight.audience = .club
+        highlight.audienceClubs = [NoteClub(id: 7, name: "Sunday Readers")]
         highlight.byAssistant = true
         let back = try JSONDecoder().decode(Highlight.self, from: JSONEncoder().encode(highlight))
         #expect(back == highlight)
@@ -133,11 +142,11 @@ struct SharedNotesCodecTests {
 
     @Test func createHighlightSendsAClubAudienceAndLeavesOnlyMeOut() throws {
         let shared = CreateHighlight(
-            bookUUID: "u", epubCFIRange: "epubcfi(/6/4)", color: .amber, text: nil, audience: .club(7)
+            bookUUID: "u", epubCFIRange: "epubcfi(/6/4)", color: .amber, text: nil, audience: .club(7, 8)
         )
         let audience = try #require(try encodedObject(shared)["audience"] as? [String: Any])
         #expect(audience["audience"] as? String == "club")
-        #expect((audience["club_id"] as? NSNumber)?.int64Value == 7)
+        #expect((audience["club_ids"] as? [NSNumber])?.map(\.int64Value) == [7, 8])
 
         let mine = CreateHighlight(
             bookUUID: "u", epubCFIRange: "epubcfi(/6/4)", color: .amber, text: nil, audience: .onlyMe

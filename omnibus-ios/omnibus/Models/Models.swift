@@ -1038,8 +1038,9 @@ struct Highlight: Codable, Hashable, Sendable, Identifiable {
     var percentThroughBook: Double? = nil
     /// Who can see it besides you.
     var audience: NoteAudience = .private
-    /// The club it is shared with, when `audience` is `club`.
-    var audienceClubId: Int64? = nil
+    /// The clubs it is shared with, sorted by name; empty unless `audience` is `club`.
+    /// A row made on this device carries the ids with blank names until the server answers.
+    var audienceClubs: [NoteClub] = []
     /// Written for you by your assistant.
     var byAssistant = false
 
@@ -1050,7 +1051,7 @@ struct Highlight: Codable, Hashable, Sendable, Identifiable {
 
     /// Its audience as a value to compare with, or send back.
     var audienceTarget: SetAudience {
-        SetAudience(audience: audience, clubId: audience == .club ? audienceClubId : nil)
+        SetAudience(audience: audience, clubIds: audienceClubs.map(\.id))
     }
 
     enum CodingKeys: String, CodingKey {
@@ -1061,7 +1062,7 @@ struct Highlight: Codable, Hashable, Sendable, Identifiable {
         case createdAt = "created_at"
         case spineIndex = "spine_index"
         case chapterTitle = "chapter_title"
-        case audienceClubId = "audience_club_id"
+        case audienceClubs = "clubs"
         case byAssistant = "by_assistant"
         case percentThroughBook = "percent_through_book"
     }
@@ -1083,7 +1084,7 @@ extension Highlight {
         spineIndex = try c.decodeIfPresent(Int64.self, forKey: .spineIndex)
         chapterTitle = try c.decodeIfPresent(String.self, forKey: .chapterTitle)
         audience = try c.decodeIfPresent(NoteAudience.self, forKey: .audience) ?? .private
-        audienceClubId = try c.decodeIfPresent(Int64.self, forKey: .audienceClubId)
+        audienceClubs = try c.decodeIfPresent([NoteClub].self, forKey: .audienceClubs) ?? []
         byAssistant = try c.decodeIfPresent(Bool.self, forKey: .byAssistant) ?? false
         percentThroughBook = try c.decodeIfPresent(Double.self, forKey: .percentThroughBook)
     }
@@ -1215,7 +1216,7 @@ extension CreateHighlight {
             color: color, note: nil, text: text, clientID: clientID,
             createdAt: clientCreatedAt,
             audience: audience?.audience ?? .private,
-            audienceClubId: audience?.audience == .club ? audience?.clubId : nil
+            audienceClubs: (audience?.clubIds ?? []).map { NoteClub(id: $0, name: "") }
         )
     }
 }
