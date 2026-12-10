@@ -1,13 +1,13 @@
 import { useState } from "react";
 import type { Highlight, HighlightColor } from "../../api";
 import { classes } from "../../classes";
+import {
+  ColorChips,
+  HIGHLIGHT_COLORS,
+} from "../../components/ColorChips/ColorChips";
 import { Loading } from "../../components/Loading/Loading";
 import { RenderedMarkdown } from "../BookDetail/RenderedMarkdown";
-import {
-  type AnnotationBridge,
-  HIGHLIGHT_COLORS,
-  type HighlightList,
-} from "./annotations";
+import type { AnnotationBridge, HighlightList } from "./annotations";
 import { DrawerShell } from "./DrawerShell";
 import {
   AudienceTag,
@@ -125,28 +125,6 @@ export function HighlightRow({
       </div>
     </div>
   );
-}
-
-/** One filter chip per highlight color. */
-export function ColorChips({
-  active,
-  onPick,
-}: {
-  active: HighlightColor | null;
-  onPick: (color: HighlightColor) => void;
-}) {
-  return HIGHLIGHT_COLORS.map((color) => (
-    <button
-      key={color}
-      type="button"
-      className={classes("rd-chip", active === color && "on")}
-      aria-label={`Filter ${color}`}
-      aria-pressed={active === color}
-      onClick={() => onPick(color)}
-    >
-      <span className="rd-chip-dot" data-color={color} />
-    </button>
-  ));
 }
 
 /** The highlights and notes drawer: every passage in the book, filterable by color, with its row actions. */

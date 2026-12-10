@@ -28,6 +28,8 @@ final class BookDetailModel {
     /// Notes other readers shared on this book that you may see. Online-only:
     /// nil until the server answers, and while it can't be reached.
     var sharedNotes: SharedNotes?
+    /// What the tab's sorts and searches read off each of `highlights`, worked out when they arrive.
+    var highlightIndex = HighlightIndex([])
     var bookmarks: [Bookmark] = []
     var wishlistEntry: WishlistEntry?
     /// Cross-format sync state for the Files tab; `nil` while unknown
@@ -37,15 +39,28 @@ final class BookDetailModel {
     /// action are drawn from.
     var epubProgress: ProgressRecord?
     var audioProgress: ProgressRecord?
+    /// Whether each saved position has been read, which is an answer even when there is none.
+    var epubProgressSettled = false
+    var audioProgressSettled = false
     /// Whole-book audio length from the manifest, for turning an audio
     /// position into a fraction. `nil` until fetched, and for HLS manifests.
     var audioDuration: Double?
     /// The audiobook's chapter marks, which divide the bar for a book with no
     /// ebook to take its chapters from.
     var audioChapters: [ChapterInfo] = []
+    /// Whether the read for `audioDuration` has run its course, which is an answer even when it failed.
+    var audioDurationSettled = false
     /// The ebook's chapters, with where each starts in the book — the bar's
     /// divisions, and how a kept line finds its chapter.
     var chapters: [AlignmentEbookChapter] = []
+    /// Whether `chapters` being empty means anything yet.
+    var chaptersAnswer = ReadAnswer.waiting
+    /// The chapters route's table of contents, which places highlights in a book
+    /// the alignment has no chapters for; `nil` until the first read answers. Read
+    /// when the Highlights tab first opens, since nothing else on the page wants it.
+    var chapterList: ChapterList?
+    /// Whether `chapterList` being `nil` means anything yet.
+    var chapterListAnswer = ReadAnswer.waiting
     /// This reader's sittings of this book, newest first.
     var sessions: [SessionLogEntry] = []
     /// Whether `sessions` being empty means anything yet.
@@ -122,12 +137,14 @@ final class BookDetailModel {
                 for await record in UserDataService.progress(uuid: uuid, format: .epub).values() {
                     self.epubProgress = record
                 }
+                if !Task.isCancelled { self.epubProgressSettled = true }
             }
             group.addTask { @MainActor in
                 for await record in UserDataService.progress(uuid: uuid, format: .audio).values() {
                     self.audioProgress = record
                     if let book = self.book { self.loadRelated(book) }
                 }
+                if !Task.isCancelled { self.audioProgressSettled = true }
             }
             group.addTask { @MainActor in
                 await self.loadSessions(uuid: uuid)
@@ -162,7 +179,9 @@ final class BookDetailModel {
                 for await items in UserDataService.highlights(uuid: uuid).values() {
                     // Sorted once at ingestion: the tab redraws with the page,
                     // so a per-render sort is a cost a long list pays constantly.
+                    // The index carries the same for the tab's own sorts and searches.
                     self.highlights = items.sorted { $0.createdAt > $1.createdAt }
+                    self.highlightIndex = HighlightIndex(items)
                 }
             }
             group.addTask { @MainActor in
@@ -187,9 +206,12 @@ final class BookDetailModel {
                 }
             }
             group.addTask { @MainActor in
+                if self.chaptersAnswer == .failed { self.chaptersAnswer = .waiting }
                 for await marks in LibraryService.chapters(uuid: uuid).values() {
                     self.chapters = marks
+                    self.chaptersAnswer = .known
                 }
+                if self.chaptersAnswer != .known, !Task.isCancelled { self.chaptersAnswer = .failed }
             }
         }
     }
@@ -197,6 +219,18 @@ final class BookDetailModel {
     /// Others' notes on the book; a failed read keeps the last answer rather than claiming none.
     func loadSharedNotes(uuid: String, api: ClubsAPI = .live) async {
         if let fresh = try? await api.bookNotes(uuid) { sharedNotes = fresh }
+    }
+
+    /// Read the chapters route's table of contents, replica first. Not part of `load`: only the
+    /// Highlights tab wants it, so it is asked for when that tab opens and not again once answered.
+    func loadChapterList(uuid: String) async {
+        guard chapterListAnswer != .known else { return }
+        chapterListAnswer = .waiting
+        for await list in LibraryService.chapterList(uuid: uuid).values() {
+            chapterList = list
+            chapterListAnswer = .known
+        }
+        if chapterListAnswer != .known, !Task.isCancelled { chapterListAnswer = .failed }
     }
 
     /// Read the suggestions, and keep asking while the server says it is still
@@ -268,8 +302,11 @@ final class BookDetailModel {
             relatedAudioFile = audioFile
             audioDuration = nil
             audioChapters = []
+            audioDurationSettled = false
             relatedInFlight = false
         }
+        // Nothing to measure against, or already measured: there is no read to wait for.
+        if !book.hasAudiobook || audioDuration != nil { audioDurationSettled = true }
         guard !relatedInFlight else { return }
 
         let seriesId = seriesBooks.isEmpty ? book.seriesId : nil
@@ -306,6 +343,7 @@ final class BookDetailModel {
                         guard self.relatedAudioFile == audioFile else { return }
                         self.audioDuration = manifest?.totalDuration
                         self.audioChapters = manifest?.chapters ?? []
+                        self.audioDurationSettled = true
                     }
                 }
             }
@@ -423,6 +461,17 @@ final class BookDetailModel {
             epubPercent: epubProgress?.progressPercent,
             audioSeconds: audioProgress?.audioPositionSeconds,
             audioDuration: audioProgress?.totalDurationSeconds ?? audioDuration
+        )
+    }
+
+    /// Whether the reader's place in the book can be stated yet: both saved positions read, and the
+    /// audio length a listening position is measured against.
+    var progressAnswer: ReadAnswer {
+        DetailRead.positionAnswer(
+            epubSettled: epubProgressSettled, audioSettled: audioProgressSettled,
+            epubStarted: epubProgress != nil, audioSeconds: audioProgress?.audioPositionSeconds,
+            lengthKnown: (audioProgress?.totalDurationSeconds ?? audioDuration) != nil,
+            lengthSettled: audioDurationSettled
         )
     }
 
