@@ -160,7 +160,6 @@ export function HighlightCard({
       data-testid="highlight-card"
       data-color={color}
       data-highlight-id={highlight.id}
-      data-own={own}
       // Not a tab stop: a jump from the map puts focus on the card it lands on.
       tabIndex={-1}
     >
