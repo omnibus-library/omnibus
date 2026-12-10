@@ -51,6 +51,8 @@ internal object HighlightsTestTags {
     fun swatch(color: HighlightColor) = "book-detail-highlights-swatch-${color.token}"
     fun sortItem(sort: HighlightSort) = "book-detail-highlights-sort-${sort.name.lowercase()}"
     fun mapCount(column: Int) = "book-detail-highlights-map-count-$column"
+    fun jumpItemTitle(column: Int) = "book-detail-highlights-jump-item-title-$column"
+    fun jumpItemCount(column: Int) = "book-detail-highlights-jump-item-count-$column"
     fun jumpItem(column: Int) = "book-detail-highlights-jump-item-$column"
     fun rowHeader(key: RowKey) = "book-detail-highlights-header-" + when (key) {
         is RowKey.Chapter -> key.index.toString()

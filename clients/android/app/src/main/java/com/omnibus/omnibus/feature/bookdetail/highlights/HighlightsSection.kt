@@ -7,6 +7,7 @@ import com.omnibus.omnibus.feature.bookdetail.BookDetailDestination
 import com.omnibus.omnibus.R
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -49,7 +50,7 @@ internal object HighlightsSection : BookDetailSection {
         val clipboard = LocalClipboard.current
         val scope = rememberCoroutineScope()
         var quotedPassage by rememberSaveable { mutableStateOf<String?>(null) }
-        val handlers = remember(viewModel) { viewModel.handlers() }
+        val handlers = remember(viewModel, context.tabs) { viewModel.handlers(scrollTo = context.tabs::scrollToElement) }
         // Back closes an open search before it leaves the page.
         BackHandler(enabled = (state.content as? HighlightsUIContent.Loaded)?.search != null) { viewModel.closeSearch() }
         val failures = mapOf(
@@ -91,7 +92,7 @@ internal object HighlightsSection : BookDetailSection {
 }
 
 /** What the tab's controls ask of [this]. */
-internal fun HighlightsViewModel.handlers() = HighlightsHandlers(
+internal fun HighlightsViewModel.handlers(scrollTo: ((LayoutCoordinates) -> Unit)? = null) = HighlightsHandlers(
     onRetry = ::retry,
     onToggleChapter = ::toggleChapter,
     onToggleFold = ::toggleFold,
@@ -107,4 +108,5 @@ internal fun HighlightsViewModel.handlers() = HighlightsHandlers(
     onClearQuery = ::clearQuery,
     onConfirmDelete = ::confirmDelete,
     onCancelDelete = ::cancelDelete,
+    scrollTo = scrollTo,
 )

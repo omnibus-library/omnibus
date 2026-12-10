@@ -22,10 +22,12 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
@@ -63,6 +65,7 @@ internal class HighlightsHandlers(
     val onClearQuery: () -> Unit = {},
     val onConfirmDelete: () -> Unit = {},
     val onCancelDelete: () -> Unit = {},
+    val scrollTo: ((LayoutCoordinates) -> Unit)? = null,
 )
 
 /**
@@ -166,12 +169,25 @@ internal fun HighlightsContent(
                             rowActions,
                             jump = content.jump as? JumpTarget.Card,
                             onJumpHandled = handlers.onJumpHandled,
+                            scrollTo = handlers.scrollTo,
                         )
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * Brings [target] into view. With [scrollTo], the page scrolls it to just under its pinned strip, clear of the action
+ * bar and the bottom bars; without it, or before [target] is placed, the nearest scroll area brings it into view.
+ */
+internal suspend fun bringIntoView(
+    target: LayoutCoordinates?,
+    scrollTo: ((LayoutCoordinates) -> Unit)?,
+    fallback: BringIntoViewRequester,
+) {
+    if (scrollTo != null && target != null && target.isAttached) scrollTo(target) else fallback.bringIntoView()
 }
 
 /** What a search that matched nothing says, and the way to clear it. */
@@ -202,12 +218,14 @@ internal fun HighlightsList(
     rowActions: @Composable RowScope.(HighlightRowModel) -> Unit,
     jump: JumpTarget.Card? = null,
     onJumpHandled: () -> Unit = {},
+    scrollTo: ((LayoutCoordinates) -> Unit)? = null,
 ) {
     var shown by rememberSaveable { mutableIntStateOf(HIGHLIGHTS_PAGE) }
     val density = LocalDensity.current
     val windowHeightPx = LocalWindowInfo.current.containerSize.height.takeIf { it > 0 }
         ?: with(density) { LocalConfiguration.current.screenHeightDp.dp.roundToPx() }
     val requester = remember { BringIntoViewRequester() }
+    val target = remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     LaunchedEffect(jump) {
         if (jump == null) return@LaunchedEffect
@@ -217,7 +235,7 @@ internal fun HighlightsList(
             // The card is composed by the next frame and laid out by the one after.
             withFrameNanos {}
             withFrameNanos {}
-            requester.bringIntoView()
+            bringIntoView(target.value, scrollTo, requester)
         }
         // A jump to a card that isn't listed is answered too, so the same jump can be asked for again.
         onJumpHandled()
@@ -227,7 +245,12 @@ internal fun HighlightsList(
             HighlightRow(
                 row,
                 nowMillis,
-                modifier = if (row.id == jump?.id) Modifier.bringIntoViewRequester(requester) else Modifier,
+                // Only the card being jumped to reports where it is, so scrolling doesn't run a callback per row.
+                modifier = if (row.id == jump?.id) {
+                    Modifier.bringIntoViewRequester(requester).onGloballyPositioned { target.value = it }
+                } else {
+                    Modifier
+                },
                 actions = { rowActions(row) },
             )
         }

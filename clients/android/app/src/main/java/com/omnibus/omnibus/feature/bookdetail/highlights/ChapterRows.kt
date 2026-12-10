@@ -21,10 +21,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
@@ -122,16 +125,20 @@ private fun ChapterRow(
     rowActions: @Composable RowScope.(HighlightRowModel) -> Unit,
 ) {
     val requester = remember { BringIntoViewRequester() }
+    val header = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val jumping = jump == JumpTarget.Row(row.key)
     LaunchedEffect(jump) {
-        if (jump == JumpTarget.Row(row.key)) {
+        if (jumping) {
             // A row composed by this jump has no place yet; one frame lays it out.
             withFrameNanos {}
-            requester.bringIntoView()
+            bringIntoView(header.value, handlers.scrollTo, requester)
             handlers.onJumpHandled()
         }
     }
+    // Only the row being jumped to reports where it is, so scrolling doesn't run a callback per row.
+    val where = if (jumping) Modifier.bringIntoViewRequester(requester).onGloballyPositioned { header.value = it } else Modifier
     Column(Modifier.fillMaxWidth()) {
-        ChapterHeader(row, { handlers.onToggleChapter(row.key) }, Modifier.bringIntoViewRequester(requester))
+        ChapterHeader(row, { handlers.onToggleChapter(row.key) }, where)
         if (row.open) HighlightsList(row.rows, nowMillis, rowActions)
     }
 }

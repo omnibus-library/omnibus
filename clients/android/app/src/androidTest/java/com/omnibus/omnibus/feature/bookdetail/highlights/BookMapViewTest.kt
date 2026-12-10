@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import com.omnibus.omnibus.feature.bookdetail.textLayout
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -135,5 +136,30 @@ class BookMapViewTest {
         val pill = rule.onNodeWithTag(HighlightsTestTags.MARKER, useUnmergedTree = true).getBoundsInRoot()
         val plate = rule.onNodeWithTag(HighlightsTestTags.PLATE, useUnmergedTree = true).getBoundsInRoot()
         assertTrue("the pill ends at ${pill.bottom}, the columns start at ${plate.top}", pill.bottom <= plate.top)
+    }
+
+    @Test
+    fun aLongChapterTitle_inTheJumpMenu_endsInAnEllipsis_onOneLine() {
+        val longTitle = "Part I: \u201CThe Unbelievably Long Title of the First Part of This Rather Long Book\u201D"
+        setContent(testMap(lead = listOf(testChapterRow(0, count = 1, title = "Ash"), testChapterRow(1, count = 12, title = longTitle))))
+
+        rule.onNodeWithTag(HighlightsTestTags.JUMP).performClick()
+
+        val layout = rule.onNodeWithTag(HighlightsTestTags.jumpItemTitle(1), useUnmergedTree = true).textLayout()
+        assertEquals(1, layout.lineCount)
+        assertTrue("the long title is cut without an ellipsis", layout.isLineEllipsized(0))
+    }
+
+    @Test
+    fun theJumpMenusCounts_lineUpInOneColumn() {
+        setContent(
+            testMap(lead = listOf(testChapterRow(0, count = 1, title = "Ash"), testChapterRow(1, count = 12, title = "A much longer chapter title"))),
+        )
+
+        rule.onNodeWithTag(HighlightsTestTags.JUMP).performClick()
+
+        val first = rule.onNodeWithTag(HighlightsTestTags.jumpItemCount(0), useUnmergedTree = true).getBoundsInRoot()
+        val second = rule.onNodeWithTag(HighlightsTestTags.jumpItemCount(1), useUnmergedTree = true).getBoundsInRoot()
+        assertEquals(first.right.value, second.right.value, 0.5f)
     }
 }

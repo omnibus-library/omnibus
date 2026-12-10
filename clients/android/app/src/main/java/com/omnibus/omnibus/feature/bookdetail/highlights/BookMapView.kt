@@ -40,6 +40,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.highlights.HighlightColor
@@ -268,14 +270,19 @@ private fun JumpToChapter(map: BookMapUi, onJump: (Int) -> Unit, modifier: Modif
                         Text(
                             column.title,
                             style = uiTextStyle(15, FontWeight.Normal, palette.ink0),
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier = Modifier.weight(1f).testTag(HighlightsTestTags.jumpItemTitle(column.index)),
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.weight(1f))
+                        // A fixed slot, right-aligned, so the counts of every item line up in one column.
                         Text(
                             column.colors.size.toString(),
                             style = uiTextStyle(13, FontWeight.Medium, palette.ink2),
-                            modifier = Modifier.padding(start = Spacing.md),
+                            textAlign = TextAlign.End,
+                            modifier = Modifier
+                                .padding(start = Spacing.md)
+                                .widthIn(min = 28.dp)
+                                .testTag(HighlightsTestTags.jumpItemCount(column.index)),
                         )
                     }
                 },
