@@ -1036,21 +1036,57 @@ struct Highlight: Codable, Hashable, Sendable, Identifiable {
     /// The start of its spine document as a percent of the book, 0...100 — not
     /// of the highlight itself.
     var percentThroughBook: Double? = nil
+    /// Who can see it besides you.
+    var audience: NoteAudience = .private
+    /// The clubs it is shared with, sorted by name; empty unless `audience` is `club`.
+    /// A row made on this device carries the ids with blank names until the server answers.
+    var audienceClubs: [NoteClub] = []
+    /// Written for you by your assistant.
+    var byAssistant = false
 
     /// What to put in a request path addressing this highlight. The minted
     /// handle wins when there is one: an annotation created offline has no
     /// server id yet, and `AnnotationID.pending` is not a row anywhere.
     var pathID: String { clientID ?? String(id) }
 
+    /// Its audience as a value to compare with, or send back.
+    var audienceTarget: SetAudience {
+        SetAudience(audience: audience, clubIds: audienceClubs.map(\.id))
+    }
+
     enum CodingKeys: String, CodingKey {
-        case id, color, note, text
+        case id, color, note, text, audience
         case bookUUID = "book_uuid"
         case epubCFIRange = "epub_cfi_range"
         case clientID = "client_id"
         case createdAt = "created_at"
         case spineIndex = "spine_index"
         case chapterTitle = "chapter_title"
+        case audienceClubs = "clubs"
+        case byAssistant = "by_assistant"
         case percentThroughBook = "percent_through_book"
+    }
+}
+
+// In an extension so the memberwise initializer survives.
+extension Highlight {
+    /// Lenient about the newer keys: a replica written before them has none.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int64.self, forKey: .id)
+        bookUUID = try c.decode(String.self, forKey: .bookUUID)
+        epubCFIRange = try c.decodeIfPresent(String.self, forKey: .epubCFIRange)
+        color = try c.decode(HighlightColor.self, forKey: .color)
+        note = try c.decodeIfPresent(String.self, forKey: .note)
+        text = try c.decodeIfPresent(String.self, forKey: .text)
+        clientID = try c.decodeIfPresent(String.self, forKey: .clientID)
+        createdAt = try c.decode(Int64.self, forKey: .createdAt)
+        spineIndex = try c.decodeIfPresent(Int64.self, forKey: .spineIndex)
+        chapterTitle = try c.decodeIfPresent(String.self, forKey: .chapterTitle)
+        audience = try c.decodeIfPresent(NoteAudience.self, forKey: .audience) ?? .private
+        audienceClubs = try c.decodeIfPresent([NoteClub].self, forKey: .audienceClubs) ?? []
+        byAssistant = try c.decodeIfPresent(Bool.self, forKey: .byAssistant) ?? false
+        percentThroughBook = try c.decodeIfPresent(Double.self, forKey: .percentThroughBook)
     }
 }
 
@@ -1090,9 +1126,13 @@ struct CreateHighlight: Codable, Sendable {
     /// When the reader made it, by this device's clock — the server dates the
     /// row by it, so a create the outbox drains later isn't dated by the drain.
     var clientCreatedAt: Int64 = Int64(Date().timeIntervalSince1970)
+    /// Who can see it, chosen as it was made. Part of the highlight like its
+    /// colour, so it rides the queued create; the server keeps it private if
+    /// you've left the club by the time it lands. Left out means only you.
+    var audience: SetAudience? = nil
 
     enum CodingKeys: String, CodingKey {
-        case color, text
+        case color, text, audience
         case bookUUID = "book_uuid"
         case epubCFIRange = "epub_cfi_range"
         case clientID = "client_id"
@@ -1158,10 +1198,14 @@ enum AnnotationID {
 extension CreateHighlight {
     /// Mint the handle as part of building the payload, so no call site can
     /// forget to and leave an annotation unaddressable while offline.
-    init(bookUUID: String, epubCFIRange: String, color: HighlightColor, text: String?) {
+    init(
+        bookUUID: String, epubCFIRange: String, color: HighlightColor, text: String?,
+        audience: SetAudience? = nil
+    ) {
         self.init(
             bookUUID: bookUUID, epubCFIRange: epubCFIRange, color: color,
-            text: text, clientID: AnnotationID.mint()
+            text: text, clientID: AnnotationID.mint(),
+            audience: audience == .onlyMe ? nil : audience
         )
     }
 
@@ -1170,7 +1214,9 @@ extension CreateHighlight {
         Highlight(
             id: AnnotationID.pending(), bookUUID: bookUUID, epubCFIRange: epubCFIRange,
             color: color, note: nil, text: text, clientID: clientID,
-            createdAt: clientCreatedAt
+            createdAt: clientCreatedAt,
+            audience: audience?.audience ?? .private,
+            audienceClubs: (audience?.clubIds ?? []).map { NoteClub(id: $0, name: "") }
         )
     }
 }

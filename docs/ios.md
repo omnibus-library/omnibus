@@ -500,6 +500,32 @@ worktree's own; the recipe is the
 [ios-validate skill](../.claude/skills/ios-validate/SKILL.md). The release guard
 covers this hook too.
 
+**Clubs are online-only.** The Clubs tab and club pages (`Features/Clubs/`)
+read and write through `ClubsAPI`, straight to `APIClient` with no `Cache.live`
+and nothing in the outbox, so offline they show the empty state the moment the
+client's back-off throws `APIError.offline`. `ClubsAvailability` remembers the
+server's last answer: a 403 with the body `clubs_disabled` (the admin switch)
+hides the tab, any club read that answers brings it back, and an offline launch
+keeps the last answer so the offline state stays reachable.
+
+**Shared notes ride the highlight, not the outbox.** Who sees a highlight is
+part of it, like its colour: the reader's passage menu has a Seen by row
+(`AnnotationMenu`, EPUB only), and the choice travels in the queued
+`CreateHighlight` as `audience`, so one made offline shares when it lands (the
+server drops any club you've left by then). A highlight can go to several clubs
+at once: `SetAudience` carries a club id list and `toggling` is the one rule
+every picker follows — clubs combine, Only me and Everyone clear them. The
+default and the options come from `NoteAudienceChoice`, fed by `MyClubs`, the
+last `GET /api/clubs` answer held in memory only. Changing an existing highlight's
+audience — "Who can see it" on the book page, the club's Notes tab or the
+passage menu, and the book page's select-several — goes straight to
+`PUT /api/highlights/{id}/audience` or the bulk route and is off while offline.
+Other readers' notes are read online-only (`ClubNotesModel` for the club,
+`BookDetailModel.sharedNotes` for the book) and are never drawn in the reader.
+The club's Notes tab files them under the book's chapters
+(`ClubNotesModel.grouped`); where several chapters share one spine document,
+the chapter title the server gave the note picks among them.
+
 **Offline writes** follow [rule 08](../.claude/rules/08-offline-writes.md): the
 `OpKind` outbox in `Offline/SyncEngine.swift` carries per-user content state
 only, never configuration and never commands. `OutboxScope` in `Offline/Cache.swift`

@@ -93,12 +93,20 @@ struct ReaderView: View {
     /// The full player, raised over the page from the audio dock — a sheet
     /// rather than the app-global cover, so the book stays open underneath.
     @State private var showPlayer = false
+    /// Who the selection's highlight will be shown to, once the reader picks;
+    /// nil keeps the default. Forgotten with the selection.
+    @State private var audiencePick: SetAudience?
+    /// Why changing a highlight's audience failed, for an alert.
+    @State private var audienceError: String?
+    /// Audience changes in flight, and what the server last stored for each.
+    @State private var audienceWrites = StoredAudiences<Highlight>()
 
     /// How long a single stretch of reading may run before it is reported as
     /// its own session rather than held until the book closes.
     private static let sessionCheckpointInterval: TimeInterval = 300
 
     private var bridge = ReaderBridge.shared
+    private var myClubs = MyClubs.shared
 
     var body: some View {
         ZStack {
@@ -201,6 +209,17 @@ struct ReaderView: View {
         // reading theme — white-on-white otherwise. Sheets opt back out below.
         .preferredColorScheme(pageScheme)
         .task { await prepare() }
+        // For the passage menu's Seen by: which of your clubs are reading this book.
+        .task { await myClubs.refresh() }
+        .onChange(of: passage?.id) { _, _ in audiencePick = nil }
+        .alert(
+            "Couldn\u{2019}t change who can see it",
+            isPresented: Binding(get: { audienceError != nil }, set: { if !$0 { audienceError = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(audienceError ?? "")
+        }
         // An iPhone Duo's bar column, which the page takes back; the status bar stays hidden there.
         .onChange(of: sideBarEdge, initial: true) { _, edge in
             controller.sideColumnEdge = edge?.rectEdge(in: layoutDirection)
@@ -406,7 +425,7 @@ struct ReaderView: View {
             PassageAnchor(
                 rects: passage.rects,
                 width: AnnotationMenu.width,
-                height: AnnotationMenu.height
+                height: AnnotationMenu.height(showingAudience: true)
             ) { tail in
                 let stored = storedHighlight(passage)
                 AnnotationMenu(
@@ -416,7 +435,8 @@ struct ReaderView: View {
                     onColor: { color in Task { await apply(color, to: passage) } },
                     onAction: { action in Task { await run(action, on: passage) } },
                     canRemove: stored != nil,
-                    tail: tail
+                    tail: tail,
+                    audience: audienceRow(stored)
                 )
                 // Grows out of its own tail — the point on the passage it
                 // speaks for. On the anchor, which fills the screen, the same
@@ -428,6 +448,57 @@ struct ReaderView: View {
                 )
             }
             .id(passage.id)
+        }
+    }
+
+    /// The Seen by row: a new highlight's choice, or the audience a stored one has.
+    private func audienceRow(_ stored: Highlight?) -> AudienceRow {
+        let clubs = myClubs.clubs
+        if let stored {
+            return AudienceRow(
+                options: NoteAudienceChoice.options(reading: book.uuid, in: clubs, keeping: stored.audienceClubs),
+                selected: stored.audienceTarget,
+                known: stored.audienceClubs,
+                clubs: clubs,
+                // Changing it is direct, so it waits for a connection and for the create to land.
+                isEnabled: Connectivity.shared.isOnline && !AnnotationID.isPending(stored.id),
+                onPick: { target in changeAudience(stored, to: target) }
+            )
+        }
+        return AudienceRow(
+            options: NoteAudienceChoice.options(reading: book.uuid, in: clubs),
+            selected: audiencePick ?? defaultAudience,
+            clubs: clubs,
+            onPick: { audiencePick = $0 }
+        )
+    }
+
+    private var defaultAudience: SetAudience {
+        NoteAudienceChoice.defaultTarget(reading: book.uuid, in: myClubs.clubs)
+    }
+
+    /// Shown at once so the open menu ticks as you go; the writes run one after another so
+    /// quick ticks land in order, and once the last answers the row shows what the server stored.
+    private func changeAudience(_ highlight: Highlight, to target: SetAudience) {
+        guard let before = highlights.first(where: { $0.id == highlight.id }), target != before.audienceTarget else {
+            return
+        }
+        update(highlight) { $0.setAudience(target, clubs: myClubs.clubs) }
+        guard let after = highlights.first(where: { $0.id == highlight.id }) else { return }
+        Task {
+            let stored = await audienceWrites.change(
+                highlight.id, from: before, to: after,
+                send: {
+                    try await UserDataService.setHighlightAudience(highlight, to: target)
+                    Haptics.success()
+                },
+                failed: { audienceError = ClubFailure($0).message }
+            )
+            guard let stored else { return }
+            update(highlight) {
+                $0.audience = stored.audience
+                $0.audienceClubs = stored.audienceClubs
+            }
         }
     }
 
@@ -1005,6 +1076,8 @@ struct ReaderView: View {
         // Absent only while a drag is in flight, which is exactly when no menu
         // is up to have asked for this.
         guard let cfiRange = selection.cfiRange else { return nil }
+        // Read before the selection clears, which forgets the pick.
+        let audience = audiencePick ?? defaultAudience
         controller.addAnnotation(cfiRange: cfiRange, color: color)
         controller.clearSelection()
         Haptics.success()
@@ -1013,7 +1086,8 @@ struct ReaderView: View {
                 bookUUID: book.uuid,
                 epubCFIRange: cfiRange,
                 color: color,
-                text: selection.text
+                text: selection.text,
+                audience: audience
             )
         )
         // Keep the local list authoritative so the passage is tappable

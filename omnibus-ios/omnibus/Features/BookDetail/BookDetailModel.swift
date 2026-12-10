@@ -25,6 +25,9 @@ final class BookDetailModel {
     /// Whether `journals` being empty means anything yet.
     var journalsAnswer = ReadAnswer.waiting
     var highlights: [Highlight] = []
+    /// Notes other readers shared on this book that you may see. Online-only:
+    /// nil until the server answers, and while it can't be reached.
+    var sharedNotes: SharedNotes?
     /// What the tab's sorts and searches read off each of `highlights`, worked out when they arrive.
     var highlightIndex = HighlightIndex([])
     var bookmarks: [Bookmark] = []
@@ -182,6 +185,9 @@ final class BookDetailModel {
                 }
             }
             group.addTask { @MainActor in
+                await self.loadSharedNotes(uuid: uuid)
+            }
+            group.addTask { @MainActor in
                 for await items in UserDataService.bookmarks(uuid: uuid).values() {
                     self.bookmarks = items
                 }
@@ -208,6 +214,11 @@ final class BookDetailModel {
                 if self.chaptersAnswer != .known, !Task.isCancelled { self.chaptersAnswer = .failed }
             }
         }
+    }
+
+    /// Others' notes on the book; a failed read keeps the last answer rather than claiming none.
+    func loadSharedNotes(uuid: String, api: ClubsAPI = .live) async {
+        if let fresh = try? await api.bookNotes(uuid) { sharedNotes = fresh }
     }
 
     /// Read the chapters route's table of contents, replica first. Not part of `load`: only the
