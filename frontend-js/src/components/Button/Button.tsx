@@ -22,7 +22,12 @@ const SIZE_CLASS = {
   lg: "lg",
 } satisfies Record<ButtonSize, string | null>;
 
-function buttonClass({ variant = "default", size = "md", className }: Look) {
+/** The class string a `Button` of this look wears, for a native element that must look like one. */
+export function buttonClass({
+  variant = "default",
+  size = "md",
+  className,
+}: Look) {
   return classes("btn", VARIANT_CLASS[variant], SIZE_CLASS[size], className);
 }
 

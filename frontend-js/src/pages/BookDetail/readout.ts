@@ -56,8 +56,8 @@ function stripAssertions(cfi: string): string {
   return out;
 }
 
-// The steps after the `!`, to the start of a range: `epubcfi(/6/8!/4/2[c1]/10,/1:5,/1:9)` is [4, 2, 10, 1].
-function cfiDocSteps(cfi: string): number[] | null {
+/** The steps after the `!`, to the start of a range: `epubcfi(/6/8!/4/2[c1]/10,/1:5,/1:9)` is [4, 2, 10, 1]. */
+export function cfiDocSteps(cfi: string): number[] | null {
   const inner = /^epubcfi\((.*)\)$/.exec(cfi.trim())?.[1];
   const doc =
     inner === undefined ? undefined : stripAssertions(inner).split("!")[1];
@@ -66,7 +66,8 @@ function cfiDocSteps(cfi: string): number[] | null {
   return steps(`${parent}${start}`);
 }
 
-const notAfter = (a: number[], b: number[]) => {
+/** Whether step path `a` is at or before `b` in document order; the first differing step decides, else the shorter path comes first. */
+export const notAfter = (a: number[], b: number[]) => {
   const at = a.findIndex((n, i) => i < b.length && n !== b[i]);
   return at >= 0 ? (a[at] ?? 0) < (b[at] ?? 0) : a.length <= b.length;
 };

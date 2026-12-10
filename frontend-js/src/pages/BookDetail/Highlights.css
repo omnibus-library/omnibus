@@ -1,4 +1,167 @@
 /* The Highlights tab: the reader's passages, each a card that turns over to its quote card. */
+/* One colour per highlight, read by the map's dots and segments and the colour bars. */
+.bp-highlights [data-color="amber"] {
+  --hl: var(--hl-amber);
+}
+.bp-highlights [data-color="green"] {
+  --hl: var(--hl-green);
+}
+.bp-highlights [data-color="blue"] {
+  --hl: var(--hl-blue);
+}
+.bp-highlights [data-color="rose"] {
+  --hl: var(--hl-rose);
+}
+.bp-highlights [data-color="violet"] {
+  --hl: var(--hl-violet);
+}
+
+/* Focus lands on the section only when the card it was on has gone; the page is no less visible for it. */
+.bp-highlights:focus {
+  outline: none;
+}
+
+.hl-note {
+  margin-bottom: 16px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* The book map: a column per chapter, as wide as its share of the book. */
+.bm {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 20px;
+  padding: 34px 28px 12px;
+  border-radius: var(--bp-radius);
+  background: var(--bg-1);
+}
+.bm-col {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 6px;
+  padding-bottom: 22px;
+}
+/* Too many columns for their floors to fit side by side. */
+.bm.is-dense {
+  gap: 1px;
+}
+.bm.is-dense .bm-col {
+  min-width: 0;
+}
+.bm-plate {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  gap: 2px;
+  width: 100%;
+  height: 92px;
+  padding: 4px 3px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--bg-2);
+  overflow: hidden;
+}
+.bm[data-marks="bars"] .bm-plate {
+  align-items: flex-end;
+  flex-wrap: nowrap;
+  padding: 0;
+}
+.bm-col.is-ahead .bm-plate {
+  opacity: 0.55;
+}
+.bm-col.is-dim .bm-plate {
+  opacity: 0.3;
+}
+.bm-match {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  color: var(--ink-0);
+  font: 600 13px / 1 var(--mono);
+  pointer-events: none;
+  translate: -50% 0;
+}
+button.bm-plate {
+  cursor: pointer;
+}
+button.bm-plate:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  button.bm-plate:hover {
+    background: var(--bg-3);
+  }
+}
+.bm-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--hl);
+}
+.bm-bar {
+  display: flex;
+  flex-direction: column-reverse;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 3px 3px 0 0;
+}
+.hl-seg {
+  flex: 1 1 0;
+  background: var(--hl);
+}
+.bm-num {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  color: var(--ink-3);
+  font: 400 13px / 1 var(--mono);
+  white-space: nowrap;
+}
+.bm-col:last-child .bm-num {
+  right: 0;
+  left: auto;
+}
+/* The line stands through the plate; its label rides above, centred on it. */
+.bm-you {
+  position: absolute;
+  top: -6px;
+  bottom: 22px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink-0);
+  pointer-events: none;
+}
+.bm-you-label {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ink-0);
+  color: var(--bg-0);
+  font: 600 13px / 1.4 var(--sans);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.bm-you[data-edge="start"] .bm-you-label {
+  left: 0;
+  transform: none;
+}
+.bm-you[data-edge="end"] .bm-you-label {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+/* The match counts take the row above the columns, so the marker and its label ride higher. */
+.bm.is-searching {
+  padding-top: 52px;
+}
+.bm.is-searching .bm-you {
+  top: -24px;
+}
 .bp-quote-list {
   display: grid;
   gap: 12px;
@@ -10,19 +173,291 @@
   margin-top: 0;
 }
 
+/* The controls beside the title; on a phone they sit under the map. */
+.hl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.hl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-1);
+  font: 500 15px / 1 var(--sans);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .hl-pill:hover {
+    border-color: var(--line);
+    color: var(--ink-0);
+  }
+}
+.hl-pill:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: 2px;
+}
+.hl-jump .shd-menu {
+  left: 0;
+  right: auto;
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+}
+.bp-highlights .bp-section-head {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+.hl-toolbar .au-sort-btn {
+  min-height: 36px;
+}
+.hl-views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The search field, its clear button, and the colour toggle that shares the scope's pill. */
+.hl-search {
+  width: 300px;
+}
+.hl-search input {
+  padding-right: 44px;
+}
+.hl-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.hl-clear,
+.hl-search-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.hl-clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.hl-search-btn {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+}
+@media (hover: hover) {
+  .hl-clear:hover,
+  .hl-search-btn:hover {
+    color: var(--ink-0);
+  }
+}
+.hl-clear:focus-visible,
+.hl-search-btn:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: 2px;
+}
+.hl-search input:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: 2px;
+}
+.hl-colours {
+  align-items: center;
+}
+.hl-colours .rd-chip {
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+@media (hover: hover) {
+  .hl-colours .rd-chip:hover:not(:disabled) {
+    background: var(--bg-2);
+  }
+}
+.hl-colours .rd-chip.on {
+  background: var(--bg-3);
+}
+.hl-summary {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.bm:has(+ .hl-summary:not(.sr-only)) {
+  margin-bottom: 12px;
+}
+
+/* A search's matches, drawn over the card text by the Custom Highlight API. */
+::highlight(hl-search) {
+  background-color: color-mix(in oklch, var(--hl-amber) 40%, transparent);
+  text-decoration: underline;
+}
+
+/* The chapter rows: one bordered list of headers, each opening to its cards. */
+.cr {
+  border: 1px solid var(--line-2);
+  border-radius: var(--bp-radius);
+}
+.cr > * + * {
+  border-top: 1px solid var(--line-2);
+}
+.cr-row,
+.bp-quote {
+  scroll-margin-top: calc(var(--topbar-h, 0px) + 8px);
+}
+.cr-row > h3 {
+  font: inherit;
+}
+.cr-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--bp-radius);
+  background: none;
+  color: var(--ink-0);
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .cr-toggle:hover {
+    background: color-mix(in oklch, var(--ink-0) 5%, transparent);
+  }
+}
+.cr-toggle:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: -2px;
+}
+.cr-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--ink-2);
+}
+.cr-toggle[aria-expanded="true"] .cr-chevron {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cr-chevron {
+    transition: transform 160ms var(--ease-out);
+  }
+}
+.cr-title {
+  min-width: 0;
+  font: 600 22px / 1.2 var(--serif);
+  font-variant-numeric: lining-nums;
+}
+.cr-now {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--accent) 20%, transparent);
+  color: var(--bp-accent-text);
+  font: 500 13px / 1.3 var(--sans);
+}
+.cr-mix {
+  display: flex;
+  flex: none;
+  width: 120px;
+  height: 4px;
+  margin-left: auto;
+  overflow: hidden;
+  border-radius: 2px;
+}
+.cr-count {
+  flex: none;
+  min-width: 2ch;
+  color: var(--ink-2);
+  font: 500 15px / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.cr-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 400 14px / 1.3 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .cr-fold:hover {
+    color: var(--ink-0);
+  }
+}
+.cr-fold:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: -2px;
+}
+.cr-fold-action {
+  color: var(--ink-1);
+}
+.cr-more {
+  padding: 14px 20px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+/* Cards sit in a row-aligned grid: two across a chapter on a wide window, one on a narrow one. */
+.cr-cards {
+  --card-min: 420px;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, var(--card-min)), 1fr)
+    );
+  align-items: start;
+  padding: 4px 20px 20px 52px;
+}
+/* The All list has no row around it, and three cards fit across where a chapter's two do. */
+.cr-all {
+  --card-min: 320px;
+  padding: 0;
+}
+
 /* A passage: the card that turns over to the quote card behind it. */
 /* min-width: 0 on both grid items lets a wide code block in a note scroll instead of stretching the card. */
 .bp-quote {
   perspective: 1600px;
   min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
 }
 .bp-quote-inner {
   display: grid;
   transform-style: preserve-3d;
   transition: transform 720ms var(--ease-out);
 }
+.bp-quote.is-flipped {
+  content-visibility: visible;
+}
 .bp-quote.is-flipped .bp-quote-inner {
   transform: rotateY(180deg);
+}
+.bp-quote:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: -2px;
+  border-radius: var(--bp-radius);
 }
 .bp-quote-face {
   grid-area: 1 / 1;
@@ -33,6 +468,8 @@
 .bp-quote-front {
   position: relative;
   padding: 22px 24px 22px 72px;
+  /* The colour stripe down the card's left edge, following its curve. */
+  box-shadow: inset 4px 0 0 var(--hl, transparent);
   background:
     linear-gradient(
       160deg,
@@ -95,11 +532,48 @@
   font: 500 15px / 1 var(--sans);
   text-decoration: none;
 }
-.bp-quote-actions .bp-quote-delete.btn.sm {
+.bp-quote-actions .bp-quote-more.btn.sm {
   width: 44px;
-  margin-left: auto;
   justify-content: center;
   padding: 0;
+}
+/* The tools wait at opacity 0, never visibility or display, so the keyboard still reaches them. */
+.bp-quote-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  opacity: 0;
+}
+.bp-quote:focus-within .bp-quote-tools {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .bp-quote:hover .bp-quote-tools {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bp-quote-tools {
+    transition: opacity 120ms var(--ease-out);
+  }
+}
+/* A touch screen's ⋯ button has no tools around it to push it to the right. */
+.bp-quote-actions > .bp-quote-more {
+  margin-left: auto;
+}
+/* An open menu hangs below its card: out of the card's paint containment, its 3D turn, and the cards below it. */
+.bp-quote:has(.shd-menu) {
+  z-index: 3;
+  perspective: none;
+  content-visibility: visible;
+}
+.bp-quote:has(.shd-menu) .bp-quote-inner {
+  transform-style: flat;
+}
+.bp-quote-actions .copy-feedback:not(:empty) {
+  margin-left: 0;
+  padding-inline: 4px;
 }
 .bp-quote-actions .btn:focus-visible {
   outline: 2px solid var(--ink-0);
@@ -164,6 +638,115 @@
   }
 }
 
+/* In the grid the cards are compact: no quotation mark, a smaller passage. */
+.cr-cards .bp-quote-front {
+  padding: 18px 20px 14px 24px;
+}
+.cr-cards .bp-quote-front::before {
+  display: none;
+}
+.cr-cards .bp-quote-front > blockquote {
+  max-width: none;
+  font-size: 20px;
+}
+
+@media (max-width: 720px) {
+  .bm {
+    padding-inline: 16px;
+  }
+  .bm-col {
+    min-width: 3px;
+  }
+  .bm-plate {
+    justify-content: center;
+    height: 72px;
+    padding: 4px 0;
+  }
+  /* The title and the toolbar's controls join one grid, so the controls can sit either side of the map without moving in the DOM. */
+  .bp-highlights:has(.hl-toolbar) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px;
+  }
+  .bp-highlights:has(.hl-toolbar) .bp-section-head,
+  .hl-toolbar {
+    display: contents;
+  }
+  .bp-highlights:has(.hl-toolbar) > *,
+  .hl-toolbar > * {
+    grid-column: 1 / -1;
+  }
+  .bp-highlights .bp-section-head h2 {
+    grid-column: 1;
+  }
+  .hl-toolbar .hl-search-btn {
+    grid-column: 2;
+  }
+  .hl-search {
+    width: auto;
+  }
+  .bp-highlights:has(.hl-toolbar) .bm {
+    order: 1;
+    margin-bottom: 0;
+  }
+  .hl-summary {
+    order: 1;
+    margin: 0;
+  }
+  .hl-colours,
+  .hl-views {
+    order: 2;
+  }
+  .hl-body {
+    order: 3;
+  }
+  .hl-toolbar .au-sort-btn,
+  .hl-colours .rd-chip {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .hl-colours,
+  .hl-scope {
+    display: flex;
+  }
+  .hl-colours > * {
+    flex: 1;
+  }
+  .hl-scope > * {
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
+  .hl-colours .rd-chip {
+    width: auto;
+    height: 44px;
+  }
+  .hl-sort .shd-menu {
+    left: 0;
+    right: auto;
+  }
+  .cr-toggle {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .cr-title {
+    font-size: 20px;
+  }
+  .cr-mix {
+    width: 64px;
+  }
+  .cr-fold,
+  .cr-more {
+    padding-inline: 12px;
+  }
+  .cr-cards {
+    padding: 4px 12px 16px;
+  }
+  .cr-all {
+    padding: 0;
+  }
+}
+
 @media (max-width: 720px) {
   .bp-quote-front {
     padding: 18px 16px 18px 56px;
@@ -180,6 +763,42 @@
   .bp-qc-actions .btn.sm {
     min-height: 44px;
   }
+}
+
+/* The touch actions sheet: each action a full-width row, the colours as one row of 44px chips. */
+.hl-sheet {
+  display: grid;
+  gap: 4px;
+  padding: 16px 16px 24px;
+}
+.hl-sheet .btn,
+.hl-sheet .btn.sm {
+  justify-content: flex-start;
+  height: auto;
+  min-height: 48px;
+  padding: 0 12px;
+  font: 500 16px / 1 var(--sans);
+}
+.hl-sheet .btn:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: 2px;
+}
+.hl-sheet .copy-feedback:not(:empty) {
+  margin: 0;
+  padding: 0 12px;
+}
+.hl-sheet .copy-feedback:empty {
+  display: none;
+}
+.hl-sheet-colours {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+}
+.hl-sheet-colours .rd-chip {
+  flex: 1;
+  justify-content: center;
+  height: 44px;
 }
 
 @media (prefers-reduced-motion: reduce) {

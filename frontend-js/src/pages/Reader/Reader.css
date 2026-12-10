@@ -605,26 +605,6 @@
   padding: 12px 20px;
   border-bottom: 1px solid var(--line-2);
 }
-.rd-chip-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-.rd-chip-dot[data-color="amber"] {
-  background: var(--hl-amber);
-}
-.rd-chip-dot[data-color="green"] {
-  background: var(--hl-green);
-}
-.rd-chip-dot[data-color="blue"] {
-  background: var(--hl-blue);
-}
-.rd-chip-dot[data-color="rose"] {
-  background: var(--hl-rose);
-}
-.rd-chip-dot[data-color="violet"] {
-  background: var(--hl-violet);
-}
 .rd-hl-row {
   display: flex;
   flex-direction: column;

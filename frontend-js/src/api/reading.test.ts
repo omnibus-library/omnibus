@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "../testing/handlers";
-import { aWirePosition } from "../testing/wire";
+import {
+  aWireChapterList,
+  aWireHighlight,
+  aWirePosition,
+} from "../testing/wire";
 import type { BookUuid } from "./core";
-import { saveReadingPosition } from "./reading";
+import { saveReadingPosition, toChapterList, toHighlight } from "./reading";
 
 const A = "book-a" as BookUuid;
 const B = "book-b" as BookUuid;
@@ -61,6 +65,63 @@ describe("saveReadingPosition", () => {
       await expect(failed).rejects.toMatchObject({ status: 500 });
       await expect(next).resolves.toBeUndefined();
       expect(processed).toEqual([99, 20]);
+    });
+  });
+});
+
+describe("toHighlight", () => {
+  it("keeps the spine index, chapter title and percent of a placed highlight", () => {
+    const wire = aWireHighlight({
+      spine_index: 2,
+      chapter_title: "Chapter 1",
+      percent_through_book: 12.5,
+    });
+
+    expect(toHighlight(wire)).toMatchObject({
+      spineIndex: 2,
+      chapterTitle: "Chapter 1",
+      percentThroughBook: 12.5,
+    });
+  });
+
+  it("leaves all three null for an unplaced highlight", () => {
+    const wire = aWireHighlight({ epub_cfi_range: null });
+
+    expect(toHighlight(wire)).toMatchObject({
+      spineIndex: null,
+      chapterTitle: null,
+      percentThroughBook: null,
+    });
+  });
+});
+
+describe("toChapterList", () => {
+  it("keeps the spine count of an EPUB without a table of contents", () => {
+    const wire = aWireChapterList({ chapters: [], spine_count: 12 });
+
+    expect(toChapterList(wire)).toEqual({
+      hasText: true,
+      spineCount: 12,
+      chapters: [],
+    });
+  });
+
+  it("keeps a PDF outline's page indexes", () => {
+    const wire = aWireChapterList({
+      spine_count: 200,
+      chapters: [
+        { ordinal: 0, spine_index: 0, title: "Cover" },
+        { ordinal: 1, spine_index: 4, title: "Chapter I" },
+      ],
+    });
+
+    expect(toChapterList(wire)).toEqual({
+      hasText: true,
+      spineCount: 200,
+      chapters: [
+        { title: "Cover", spineIndex: 0 },
+        { title: "Chapter I", spineIndex: 4 },
+      ],
     });
   });
 });

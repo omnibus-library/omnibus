@@ -2,12 +2,13 @@ import { useState } from "react";
 import type { BookUuid, Highlight, HighlightColor } from "../../api";
 import { classes } from "../../classes";
 import { Button } from "../../components/Button/Button";
+import { ColorChips } from "../../components/ColorChips/ColorChips";
 import { Loading } from "../../components/Loading/Loading";
 import { plural } from "../../format";
 import type { AnnotationBridge, HighlightList } from "./annotations";
 import { BookmarkRow, useBookmarks } from "./BookmarksDrawer";
 import { DrawerShell } from "./DrawerShell";
-import { ColorChips, HighlightRow } from "./HighlightsDrawer";
+import { HighlightRow } from "./HighlightsDrawer";
 
 type Filter = "all" | "bookmarks" | HighlightColor;
 

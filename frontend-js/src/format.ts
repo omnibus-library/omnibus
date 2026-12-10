@@ -28,6 +28,9 @@ export function initialOf(name: string): string {
 /** The plural suffix for `n` of something: "1 book", "2 books". */
 export const plural = (n: number) => (n === 1 ? "" : "s");
 
+/** A count with its noun: "1 highlight", "2 highlights". */
+export const count = (n: number, noun: string) => `${n} ${noun}${plural(n)}`;
+
 /** A count of books in words: "1 book", "2 books". */
 export const bookCount = (n: number) => `${n} book${plural(n)}`;
 

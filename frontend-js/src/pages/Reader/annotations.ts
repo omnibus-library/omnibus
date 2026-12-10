@@ -14,14 +14,6 @@ import { highlightsQuery } from "../BookDetail/queries";
 import { withReader } from "./epubGlue";
 import { isEpubCfi } from "./start";
 
-export const HIGHLIGHT_COLORS = [
-  "amber",
-  "green",
-  "blue",
-  "rose",
-  "violet",
-] as const satisfies readonly HighlightColor[];
-
 /** How the highlight UI reaches the viewer that paints annotations: the EPUB reader's is epub.js, the PDF reader's PDF.js. */
 export type AnnotationBridge = {
   /** Show the passage at `anchor`. */

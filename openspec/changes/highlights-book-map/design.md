@@ -14,7 +14,7 @@
 - Clubs' shared notes in that tab without the client ever holding a locked note's position.
 
 **Non-Goals:**
-- **iOS and Android.** iOS `BookHighlightsTab` and Android `clients/android/…/bookdetail/slots/HighlightsSections.kt` keep their current lists. Club notes on Android aren't covered here either. A follow-up change brings the map to both.
+- **Android.** Android `clients/android/…/bookdetail/slots/HighlightsSections.kt` keeps its current list, and club notes on Android aren't covered here either. iOS ships the map in OMNI-3235, and a follow-up change brings it to Android.
 - Any REST route or wire-type change.
 - Paging. Only open chapters render cards, and cards use `content-visibility: auto`.
 - Other readers' notes in the reader, which `add-book-clubs` rules out.

@@ -3,6 +3,7 @@ package com.omnibus.omnibus.data.highlights
 import com.omnibus.omnibus.testing.randomBoolean
 import com.omnibus.omnibus.testing.randomDouble
 import com.omnibus.omnibus.testing.randomEnum
+import com.omnibus.omnibus.testing.randomInt
 import com.omnibus.omnibus.testing.randomLong
 import com.omnibus.omnibus.testing.randomString
 
@@ -16,6 +17,8 @@ fun randomHighlight(): Highlight = Highlight(
     format = if (randomBoolean()) randomString() else null,
     createdAtMillis = if (randomBoolean()) randomLong(0L..2_000_000_000L) * 1_000L else null,
     fraction = if (randomBoolean()) randomDouble().toFloat() else null,
+    spineIndex = if (randomBoolean()) randomInt(0..500) else null,
+    chapterTitle = if (randomBoolean()) randomString() else null,
 )
 
 fun randomHighlightDraft(): HighlightDraft = HighlightDraft.create(
