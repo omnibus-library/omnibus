@@ -18,6 +18,8 @@ struct ClubNotesTab: View {
     let myClubs: [ClubSummary]
     /// How far above a row a jump has to aim, for the row to land below the pinned tabs rather than under them.
     var jumpClearance: CGFloat = 0
+    /// Told when the search field gains or loses focus.
+    var onSearchFocus: (Bool) -> Void = { _ in }
     var onShare: () -> Void
     var onOpenInBook: (Highlight) -> Void
 
@@ -111,7 +113,7 @@ struct ClubNotesTab: View {
             items: BookMapItems(counted: notes.notes, index: notes.index, shared: notes.sharedIndex),
             notice: notice,
             lockedLine: tracked ? NoteAudienceChoice.lockedLine(notes.shared.lockedCount) : nil,
-            jumpClearance: jumpClearance,
+            jumpClearance: jumpClearance, onSearchFocus: onSearchFocus,
             actions: { shareButton(book) },
             card: { highlight, context in card(highlight, context, book: book) }
         )

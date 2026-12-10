@@ -1,7 +1,8 @@
 //  KeptLineRow.swift
-//  One kept line on a Book Map tab: the passage in the reading face, its colour hung off the edge as a
-//  ribbon, who wrote it when the tab lists more than the reader's own, where it sits and when, who can
-//  see it, and what can be done with it. The book page's Highlights and a club's Notes both draw their
+//  One kept line on a Book Map tab, as a card: a stripe in the highlight's colour down its left edge, the
+//  passage in the reading italic, its note under it, and a meta line naming the chapter and the day, who
+//  can see it, and the menu of what can be done with it. Above the passage, who wrote it when the tab
+//  lists more than the reader's own. The book page's Highlights and a club's Notes both draw their
 //  cards with it; another reader's note offers its passage only, never an edit.
 
 import SwiftUI
@@ -71,12 +72,13 @@ struct KeptLineRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if byline != nil || highlight.byAssistant {
-                writer.padding(.bottom, 10)
+                writer.padding(.bottom, 8)
             }
 
             if let text = highlight.text?.nilIfBlank {
                 passage(text)
-                    .font(.display(22, weight: .medium))
+                    .font(.displayItalic(18))
+                    .lineSpacing(1.5)
                     .foregroundStyle(palette.ink0Color)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -87,39 +89,27 @@ struct KeptLineRow: View {
             }
 
             if let note = highlight.note?.nilIfBlank {
-                JournalBody(md: note, face: .interface, marking: marking)
+                JournalBody(md: note, face: .note, marking: marking)
                     .padding(.top, 8)
             }
 
-            HStack(spacing: Spacing.md) {
-                Text(Self.footer(chapter: chapter, createdAt: highlight.createdAt, audience: audienceTag))
-                    .font(.ui(14))
-                    .foregroundStyle(palette.ink1Color)
-                Spacer(minLength: 0)
-                if let tick {
-                    RadioMark(isOn: tick)
-                        .frame(width: 44, height: 44)
-                        .padding(.trailing, -42)
-                } else {
-                    actions
-                }
-            }
+            meta.padding(.top, 6)
         }
-        .padding(.top, 18)
-        .padding(.bottom, 6)
-        .padding(.trailing, 30)
+        .padding(.leading, 18)
+        .padding(.top, 12)
+        .padding(.trailing, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .topTrailing) {
-            RibbonShape()
+        // A background, not a sibling: a stripe that fills the card's height would make the row's own
+        // height flexible, which a lazy list can't size.
+        .background(alignment: .leading) {
+            Rectangle()
                 .fill(highlight.color.tint)
-                .frame(width: 13, height: 32)
-                .shadow(color: .black.opacity(0.45), radius: 1, x: 1, y: 2)
-                .offset(x: -2, y: -1)
+                .frame(width: 4)
                 .accessibilityLabel("\(highlight.color.label) highlight")
         }
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(palette.line.color).frame(height: 0.5)
-        }
+        .background(palette.bg1Color)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.bottom, 10)
         .alert(
             highlight.note?.nilIfBlank == nil ? "Add a note" : "Edit note",
             isPresented: $editingNote
@@ -133,6 +123,41 @@ struct KeptLineRow: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    /// The chapter and the day, who can see it, and the menu, or the tick in select mode.
+    private var meta: some View {
+        HStack(spacing: 8) {
+            // The chapter's title gives way first: the day stays whole.
+            HStack(spacing: 0) {
+                if let chapter {
+                    Text(chapter).lineLimit(1).truncationMode(.tail)
+                    Text(" \u{00B7} ").fixedSize()
+                }
+                Text(DetailFormat.shortDay(unix: highlight.createdAt)).lineLimit(1).fixedSize()
+            }
+            .font(.ui(13))
+            .foregroundStyle(palette.ink1Color)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Self.footer(chapter: chapter, createdAt: highlight.createdAt))
+            if let audienceTag {
+                Text(audienceTag)
+                    .font(.ui(11.5, weight: .medium))
+                    .foregroundStyle(palette.ink2Color)
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .overlay(Capsule().strokeBorder(palette.ink0Color.opacity(0.12), lineWidth: 1))
+                    .layoutPriority(1)
+            }
+            Spacer(minLength: 0)
+            if let tick {
+                RadioMark(isOn: tick).frame(width: 44, height: 44)
+            } else {
+                actions
+            }
+        }
+        .frame(minHeight: 44)
     }
 
     /// Who wrote it, and whether their assistant did.
@@ -178,7 +203,6 @@ struct KeptLineRow: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .padding(.trailing, -42)
         .accessibilityLabel("Highlight actions")
         .accessibilityIdentifier("highlight-actions-\(highlight.id)")
     }
@@ -218,7 +242,7 @@ struct KeptLineRow: View {
                 }
             }
         } label: {
-            Label("Color", systemImage: "paintpalette")
+            Label("Colour", systemImage: "paintpalette")
         }
         if let audienceOptions {
             AudienceMenu(options: audienceOptions, current: highlight.audienceTarget, onPick: onAudience)

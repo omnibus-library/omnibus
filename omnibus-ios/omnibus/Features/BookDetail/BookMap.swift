@@ -14,6 +14,8 @@ struct BookStructure: Equatable {
 
     var format: Format
     var chapters: [AlignmentEbookChapter]
+    /// Whether the columns are the book's own chapters, not the sections or page ranges standing in for them.
+    var chaptered = true
 }
 
 struct MapColumn: Equatable, Identifiable {
@@ -44,6 +46,8 @@ struct BookMap: Equatable {
     var pdfPages: [Highlight]
     /// Other readers' notes with no readable place, listed with `unplaced` but never counted.
     var othersUnplaced: [Highlight] = []
+    /// Whether the columns are the book's own chapters, as `BookStructure.chaptered`.
+    var chaptered = true
 
     /// The columns that hold anything to list, in book order.
     var filled: [MapColumn] { columns.filter { !$0.isEmpty } }
@@ -135,9 +139,10 @@ enum BookMapRules {
             .sorted { ($0.spineIndex, $0.ordinal) < ($1.spineIndex, $1.ordinal) }
             .map { entry(title: $0.title, spineIndex: $0.spineIndex, spineCount: list.spineCount) }
         let fallback = hasEpub ? sections(count: list.spineCount) : pageRanges(count: list.spineCount)
-        let chapters = listed.count >= minColumns ? listed : fallback
+        let chaptered = listed.count >= minColumns
+        let chapters = chaptered ? listed : fallback
         guard chapters.count >= minColumns else { return nil }
-        return BookStructure(format: hasEpub ? .epub : .pdf, chapters: chapters)
+        return BookStructure(format: hasEpub ? .epub : .pdf, chapters: chapters, chaptered: chaptered)
     }
 
     private static func entry(title: String, spineIndex: Int64, spineCount: Int64) -> AlignmentEbookChapter {
@@ -277,7 +282,7 @@ enum BookMapRules {
         let crowded = columns.contains { $0.highlights.count > dotLimit }
         return BookMap(
             columns: columns, marks: crowded ? .bars : .dots, unplaced: unplaced, pdfPages: pdfPages,
-            othersUnplaced: othersUnplaced
+            othersUnplaced: othersUnplaced, chaptered: structure.chaptered
         )
     }
 
@@ -366,6 +371,17 @@ enum BookMapRules {
         }
     }
 
+    /// The most highlights any column of `map` counts, at least 1: what a bar's height is a share of.
+    static func busiest(_ map: BookMap) -> Int {
+        max(1, map.columns.map { $0.highlights.count }.max() ?? 1)
+    }
+
+    /// The bars' label for the first column: "Ch. 1" over chapters, a bare "1" over sections or page
+    /// ranges, as the dots number them.
+    static func firstColumnLabel(_ map: BookMap) -> String {
+        map.chaptered ? "Ch. 1" : "1"
+    }
+
     /// The columns that carry their 1-based number under them; the first and last always do.
     static func numberedColumns(weights: [Double]) -> Set<Int> {
         let everyColumn = weights.count <= numberEveryColumnUpTo
@@ -376,6 +392,12 @@ enum BookMapRules {
             if edge || (everyColumn && fits) { numbered.insert(index) }
         }
         return numbered
+    }
+
+    /// A search's bar for a column holding `matches`: a small base plus a step per match, capped at the
+    /// plot, so one match is short and several are taller whatever the other columns hold.
+    static func matchBarHeight(matches: Int, plot: Double) -> Double {
+        min(plot, 8 + 6 * Double(max(matches, 0)))
     }
 
     /// What a column or a row is called to a screen reader: its title and how many highlights it holds,

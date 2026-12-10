@@ -523,6 +523,13 @@ enum ChapterLocator {
         return "Chapter \(index + 1)"
     }
 
+    /// The title of the chapter a place sits in, which a card names rather than counting from the table
+    /// of contents (front matter makes that count wrong). `nil` when the place or the title is unknown.
+    static func title(chapters: [AlignmentEbookChapter], cfi: String?) -> String? {
+        guard let cfi, let index = chapterIndex(chapters: chapters, cfi: cfi) else { return nil }
+        return chapters[index].title.nilIfBlank
+    }
+
     private static func inner(_ cfi: String) -> String? {
         let trimmed = cfi.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.hasPrefix("epubcfi("), trimmed.hasSuffix(")") else { return nil }

@@ -282,6 +282,12 @@ request, recolour and delete through the outbox one highlight at a time. The boo
 (`NoteAudienceChoice.isQuiet`) for a reader in no club, with nothing shared and no note to see: no
 audience tag, "Who can see it", select-to-share or locked count.
 
+Search works with or without a map: a book with no map (one document, no text, chapters that
+failed to load) lists its notes flat in book order with the same field, scopes and colour filter,
+through the same `HighlightList.filtered`. The page keeps its action bar under the keyboard while
+the field has focus (`ignoresSafeArea(.keyboard)`, driven by the browser's `onSearchFocus`), so the
+results above it stay in view.
+
 ## Reader
 
 **Why the reader is a WebView.** iOS ships no EPUB renderer, and epub.js already

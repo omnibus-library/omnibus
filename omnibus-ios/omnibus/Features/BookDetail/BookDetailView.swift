@@ -64,6 +64,8 @@ struct BookDetailView: View {
     @State private var scrolledPast = false
     /// Whether the tab strip has reached the top bar and is riding there.
     @State private var tabsPinned = false
+    /// Whether the Highlights search field has focus: the action bar then stays under the keyboard.
+    @State private var searchFocused = false
     @State private var showShelfPicker = false
     @State private var showAlignment = false
     @State private var showBookmarks = false
@@ -514,10 +516,13 @@ struct BookDetailView: View {
                 }
             }
             .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.immediately)
             .safeAreaInset(edge: .top, spacing: 0) {
                 Color.clear.frame(height: Self.barRow)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(book) }
+            // The bar stays put under the keyboard, so the results above it stay in view.
+            .ignoresSafeArea(searchFocused ? [.keyboard] : [], edges: .bottom)
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 let offset = geometry.contentOffset.y + geometry.contentInsets.top
                 return offset > StageCover.height + 30
@@ -587,7 +592,8 @@ struct BookDetailView: View {
                     model: model,
                     onQuote: { quote($0) },
                     onOpenInBook: { openInBook($0, book) },
-                    jumpClearance: Self.tabStrip + 16
+                    jumpClearance: Self.tabStrip + 16,
+                    onSearchFocus: { searchFocused = $0 }
                 )
             case .files:
                 BookFilesTab(book: book, model: model) { showAlignment = true }

@@ -41,6 +41,9 @@ struct HighlightFilter: Equatable {
     var query = ""
     /// Select mode's "Not shared yet": only the highlights no one else can see.
     var unsharedOnly = false
+
+    /// Whether the filter leaves out anything: a search, a colour or "Not shared yet".
+    var narrows: Bool { query.nilIfBlank != nil || color != nil || unsharedOnly }
 }
 
 /// What sorting and searching read off each highlight — the document it sits in, where in it, and its
@@ -174,6 +177,11 @@ enum HighlightList {
         let found = map.total + map.othersTotal
         let matches = found == 1 ? "1 match" : "\(found) matches"
         return "\(matches) in \(StatsFormat.counted(Int64(places), "chapter"))"
+    }
+
+    /// The line over a flat list's search, where there are no chapters to count: "12 matches".
+    static func flatSearchSummary(_ matches: Int) -> String {
+        matches == 1 ? "1 match" : "\(matches) matches"
     }
 
     // MARK: - Order

@@ -129,30 +129,35 @@ struct ChapterRowsView<Card: View>: View {
             VStack(alignment: .leading, spacing: 2) {
                 if key == readingKey {
                     Text("Reading now")
-                        .font(.ui(13, weight: .medium))
+                        .font(.ui(13))
                         .foregroundStyle(palette.bookText)
                 }
                 Text(title)
                     .font(.display(24, weight: .semibold))
                     .foregroundStyle(palette.ink0Color)
                     .multilineTextAlignment(.leading)
+                    .lineLimit(2)
             }
             Spacer(minLength: 8)
             if !people.isEmpty {
                 AvatarStack(people: people, size: 18)
             }
-            if !highlights.isEmpty {
-                colorMix(highlights)
-                Text("\(highlights.count)")
-                    .font(.ui(15))
+            HStack(spacing: 6) {
+                if !highlights.isEmpty {
+                    Text("\(highlights.count)")
+                        .font(.ui(15))
+                        .foregroundStyle(palette.ink2Color)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(palette.ink2Color)
+                    .rotationEffect(.degrees(open ? 90 : 0))
+                    .frame(width: 15)
             }
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(palette.ink2Color)
-                .rotationEffect(.degrees(open ? 90 : 0))
         }
-        .padding(.vertical, 14)
+        .padding(.top, 10)
+        .padding(.bottom, 10)
+        .frame(minHeight: 44)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
@@ -195,21 +200,6 @@ struct ChapterRowsView<Card: View>: View {
         readingColumn.map { RowKey.chapter($0) }
     }
 
-    /// A row's colours as one small bar, each as long as its share of the row's highlights.
-    private func colorMix(_ highlights: [Highlight]) -> some View {
-        let barWidth: CGFloat = 44
-        return HStack(spacing: 0) {
-            ForEach(Array(BookMapRules.colorMix(highlights).enumerated()), id: \.offset) { _, share in
-                Rectangle()
-                    .fill(share.color.tint)
-                    .frame(width: barWidth * CGFloat(share.count) / CGFloat(max(highlights.count, 1)))
-            }
-        }
-        .frame(width: barWidth, height: 4)
-        .clipShape(Capsule())
-        .accessibilityHidden(true)
-    }
-
     // MARK: - The fold
 
     private var foldRow: some View {
@@ -223,15 +213,17 @@ struct ChapterRowsView<Card: View>: View {
                     .foregroundStyle(palette.ink1Color)
                 Spacer(minLength: 8)
                 Text(browse.foldOpen ? "Hide" : "Show")
+                    .font(.ui(15, weight: .medium))
                     .foregroundStyle(palette.bookText)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(palette.bookText)
                     .rotationEffect(.degrees(browse.foldOpen ? 90 : 0))
             }
-            .font(.ui(16))
-            .frame(minHeight: 44)
+            .font(.ui(15))
+            .frame(minHeight: 54)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .top) { Rectangle().fill(palette.line.color).frame(height: 0.5) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

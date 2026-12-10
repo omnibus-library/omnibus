@@ -140,6 +140,14 @@ struct HighlightColorFilterTests {
 
         #expect(ids(found) == [1, 2, 3])
     }
+
+    @Test("narrows is set by a search, a colour or Not shared yet, never by a blank query or a scope")
+    func narrowsIsSetByASearchAColourOrUnsharedOnly() {
+        #expect(!HighlightFilter(scope: .notes, query: "  ").narrows)
+        #expect(HighlightFilter(query: "fire").narrows)
+        #expect(HighlightFilter(color: .rose).narrows)
+        #expect(HighlightFilter(unsharedOnly: true).narrows)
+    }
 }
 
 private func noted(_ id: Int64, _ note: String) -> Highlight {
@@ -303,6 +311,35 @@ struct MatchRangesTests {
         let text = "a (b) c"
 
         #expect(HighlightList.matchRanges(in: text, query: "(b)").map { String(text[$0]) } == ["(b)"])
+    }
+}
+
+@Suite("Search without a map")
+struct FlatSearchTests {
+    private let list = [
+        aHighlight(id: 1, color: .amber, text: "A fortune of ships", note: nil),
+        aHighlight(id: 2, color: .rose, text: "The sea", note: "Fortune again"),
+        aHighlight(id: 3, color: .rose, text: "Fortune favours", note: nil),
+    ]
+
+    @Test("finds passage and note matches in a plain list, narrowed by colour too")
+    func findsPassageAndNoteMatchesInAPlainListNarrowedByColourToo() {
+        let found = HighlightList.filtered(list, by: HighlightFilter(query: "fortune"))
+        #expect(ids(found) == [1, 2, 3])
+
+        var rose = HighlightFilter(query: "fortune")
+        rose.color = .rose
+        #expect(ids(HighlightList.filtered(list, by: rose)) == [2, 3])
+
+        var notes = HighlightFilter(query: "fortune")
+        notes.scope = .notes
+        #expect(ids(HighlightList.filtered(list, by: notes)) == [2])
+    }
+
+    @Test("says how many matches a plain list holds, with no chapters to count")
+    func saysHowManyMatchesAPlainListHoldsWithNoChaptersToCount() {
+        #expect(HighlightList.flatSearchSummary(1) == "1 match")
+        #expect(HighlightList.flatSearchSummary(12) == "12 matches")
     }
 }
 

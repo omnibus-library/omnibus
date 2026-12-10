@@ -8,11 +8,12 @@ struct HighlightSwatch: View {
     let color: HighlightColor
     /// The ring that marks this colour as the chosen one; `nil` when it is not.
     var ring: Color?
+    var size: CGFloat = 26
 
     var body: some View {
         Circle()
             .fill(color.tint)
-            .frame(width: 26, height: 26)
+            .frame(width: size, height: size)
             .overlay(Circle().strokeBorder(.white.opacity(0.28), lineWidth: 1))
             .overlay {
                 if let ring {

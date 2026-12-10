@@ -41,6 +41,7 @@ struct BookStructureTests {
 
         #expect(structure?.format == .epub)
         #expect(structure?.chapters.map { $0.title } == ["One", "Two"])
+        #expect(structure?.chaptered == true)
     }
 
     @Test("falls back to sections for an EPUB table of contents with one entry")
@@ -52,6 +53,7 @@ struct BookStructureTests {
         #expect(structure?.format == .epub)
         #expect(structure?.chapters.count == 8)
         #expect(structure?.chapters.first?.title == "Section 1")
+        #expect(structure?.chaptered == false)
     }
 
     @Test("falls back to page ranges for a PDF outline with one entry")
@@ -63,6 +65,7 @@ struct BookStructureTests {
         #expect(structure?.format == .pdf)
         #expect(structure?.chapters.count == 12)
         #expect(structure?.chapters.first?.title == "Pages 1\u{2013}25")
+        #expect(structure?.chaptered == false)
     }
 
     @Test("orders a PDF outline by page")
@@ -651,5 +654,36 @@ struct ChapterLabelTests {
     @Test("leaves the prefix off every other row")
     func leavesThePrefixOffEveryOtherRow() {
         #expect(BookMapRules.chapterLabel("The Burning", highlights: 9) == "The Burning, 9 highlights")
+    }
+}
+
+
+@Test func matchBarGrowsAFixedStepPerMatchAndStopsAtThePlot() {
+    #expect(BookMapRules.matchBarHeight(matches: 1, plot: 54) == 14)
+    #expect(BookMapRules.matchBarHeight(matches: 3, plot: 54) == 26)
+    #expect(BookMapRules.matchBarHeight(matches: 40, plot: 54) == 54)
+}
+
+@Suite("Bar labels and scale")
+struct BarLabelAndScaleTests {
+    @Test("firstColumnLabel says Ch. 1 over chapters and a bare 1 over sections or page ranges")
+    func firstColumnLabelSaysChapterOnlyOverChapters() throws {
+        let chapters = BookMapRules.build([], structure: epubStructure(("One", 0, 0), ("Two", 4, 50)))
+        let sections = BookMapRules.build([], structure: try #require(
+            BookMapRules.structure(toc: [], list: chapterList(spineCount: 6), hasEpub: true)
+        ))
+        let pages = BookMapRules.build([], structure: try #require(
+            BookMapRules.structure(toc: [], list: chapterList(spineCount: 60), hasEpub: false)
+        ))
+
+        #expect(BookMapRules.firstColumnLabel(chapters) == "Ch. 1")
+        #expect(BookMapRules.firstColumnLabel(sections) == "1")
+        #expect(BookMapRules.firstColumnLabel(pages) == "1")
+    }
+
+    @Test("busiest is the fullest column's count, and 1 for a map with none")
+    func busiestIsTheFullestColumnsCount() {
+        #expect(BookMapRules.busiest(aMap([0: 30, 1: 5, 2: 3])) == 30)
+        #expect(BookMapRules.busiest(aMap([:])) == 1)
     }
 }

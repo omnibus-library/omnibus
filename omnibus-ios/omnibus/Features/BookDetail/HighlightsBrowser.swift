@@ -1,9 +1,13 @@
 //  HighlightsBrowser.swift
 //  A Book Map tab's body, shared by the book page's Highlights and a club's Notes: a map of the book
 //  above its kept lines, grouped into the chapters they sit in, searchable by passage and note, with a
-//  count of the notes still ahead at the foot. What a tab lists comes in as `BookMapItems` and each
+//  count of the notes still ahead at the foot. A book with no map lists its notes flat in book order,
+//  with the same search and colour filter. What a tab lists comes in as `BookMapItems` and each
 //  card is the tab's own; the rules live in `BookMap`, `HighlightList` and `HighlightsBrowse`, and this
 //  draws what they decide. Where a tab offers select mode, its ticks follow `HighlightSelection`.
+//  The open search row pins under the page's tabs by a sticky `visualEffect` offset, as the tabs do,
+//  not a pinned lazy header, and opening search scrolls it there. By chapter / All swaps unanimated:
+//  animating the lazy list's swap scrolled the page to its top.
 
 import SwiftUI
 
@@ -50,6 +54,9 @@ struct CardContext {
     let tick: Bool?
 }
 
+/// The scroll target of the pinned search row.
+private let searchRowID = "highlights-search-row"
+
 struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
     var words = BookMapWords.highlights
     let structure: HighlightsStructure
@@ -67,6 +74,8 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
     var offersUnshared = false
     /// The ticks while selecting; `nil` outside select mode.
     @Binding var selection: HighlightSelection?
+    /// Told when the search field gains or loses focus, so the page can keep its action bar under the keyboard.
+    var onSearchFocus: (Bool) -> Void = { _ in }
     /// The tab's own buttons, in the heading before search.
     @ViewBuilder var actions: () -> Actions
     /// What stands for the heading in select mode, given the highlights its writes may act on.
@@ -80,24 +89,53 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
     /// Whether the search field has taken the heading's place.
     @State private var searchOpen = false
     @FocusState private var searchFocused: Bool
+    /// The filter of a tab with no map, which has no `HighlightsBrowse` to hold it.
+    @State private var flatFilter = HighlightFilter()
+    /// Whether the search row has met the pinned tabs and is riding under them.
+    @State private var searchPinned = false
+
+    /// Where the pinned tab strip ends, which the search row pins to.
+    private var pinOffset: CGFloat { max(jumpClearance - 16, 0) }
 
     private var selecting: Bool { selection != nil }
     /// Other readers' notes, which select mode hides: they can't be picked.
     private var beside: [Highlight] { selecting ? [] : items.beside }
+
+    /// Which list a search would be of, as `content` draws it.
+    private enum SearchHome { case unsearchable, flat, mapped }
+
+    private var searchHome: SearchHome {
+        if items.counted.isEmpty && beside.isEmpty { return .unsearchable }
+        return switch structure {
+        case .waiting: .unsearchable
+        case .failed, .unmapped: .flat
+        case .ready: .mapped
+        }
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
             VStack(alignment: .leading, spacing: 0) {
                 content(proxy)
             }
+            // Only the search row's marker gives this room back.
+            .padding(.top, searchOpen && searchHome != .unsearchable && !selecting ? -pinOffset : 0)
         }
         .onChange(of: items.counted.map(\.id) + items.beside.map(\.id)) {
             guard case .ready(let built) = structure, browse != nil else { return }
             browse?.reconcile(with: fullMap(built))
         }
+        .onChange(of: searchFocused) { onSearchFocus(searchFocused) }
+        // A search belongs to the list it was typed over: when that list goes, so does the search.
+        .onChange(of: searchHome) { closeSearch() }
+        // A tab change drops the field without its focus ever changing.
+        .onDisappear { onSearchFocus(false) }
         // "Not shared yet" is select mode's own filter, so it goes with it.
         .onChange(of: selecting) {
-            if !selecting { browse?.filter.unsharedOnly = false }
+            if !selecting {
+                browse?.filter.unsharedOnly = false
+                flatFilter.unsharedOnly = false
+            }
         }
     }
 
@@ -121,20 +159,8 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                         .foregroundStyle(palette.ink1Color)
                 }
                 .padding(.top, 12)
-            case .failed:
-                heading(searches: false, shown: items.counted)
-                noticeLine
-                Text("The chapters couldn\u{2019}t load.")
-                    .font(.ui(15))
-                    .foregroundStyle(palette.ink1Color)
-                    .padding(.top, 8)
-                bookOrderList(structure)
-                locked
-            case .unmapped:
-                heading(searches: false, shown: items.counted)
-                noticeLine
-                bookOrderList(structure)
-                locked
+            case .failed, .unmapped:
+                flat(structure, proxy)
             case .ready(let built):
                 ready(built, proxy)
             }
@@ -161,15 +187,67 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
 
     // MARK: - Without a map
 
-    private func bookOrderList(_ state: HighlightsStructure) -> some View {
+    /// A book with no map (or whose chapters couldn't load): its notes in one list in book order, with
+    /// the colour filter and the same search.
+    @ViewBuilder
+    private func flat(_ state: HighlightsStructure, _ proxy: ScrollViewProxy) -> some View {
+        let filter = flatFilter
+        let listed = HighlightList.filtered(items.counted, by: filter, index: items.index)
+        let listedBeside = HighlightList.filtered(beside, by: filter, index: items.index)
         let chapters = state.footerChapters(alignment: self.chapters)
-        // Lazy: a heavily-annotated book's list has no upper bound.
-        return LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(HighlightList.sorted(items.counted + beside, by: .book, index: items.index)) { highlight in
-                cardView(highlight, chapters: chapters)
+        let searching = filter.query.nilIfBlank != nil
+        let access = SearchAccess(
+            query: filter.query,
+            setQuery: { flatFilter.query = $0 },
+            cancel: { flatFilter.query = "" }
+        )
+
+        heading(searches: true, shown: listed, search: access, proxy: proxy)
+        noticeLine
+        if case .failed = state {
+            Text("The chapters couldn\u{2019}t load.")
+                .font(.ui(15))
+                .foregroundStyle(palette.ink1Color)
+                .padding(.top, 8)
+        }
+
+        if searchOpen { scopeSwitch(filter.scope) { flatFilter.scope = $0 } }
+
+        if !(listed.isEmpty && listedBeside.isEmpty) || searching || filter.color != nil {
+            ColorChips(selection: filter.color, idPrefix: words.idPrefix) { color in
+                flatFilter.color = color
+            }
+            .padding(.top, 14)
+        }
+
+        if searching, !(listed.isEmpty && listedBeside.isEmpty) {
+            Text(HighlightList.flatSearchSummary(listed.count + listedBeside.count))
+                .font(.ui(13))
+                .foregroundStyle(palette.ink1Color)
+                .padding(.top, 12)
+        }
+
+        Group {
+            if searching && listed.isEmpty && listedBeside.isEmpty {
+                noMatches(filter) { flatFilter.query = "" }
+            } else if let color = filter.color, listed.isEmpty && listedBeside.isEmpty {
+                noneOfColor(color) { flatFilter.color = nil }
+            } else {
+                // Lazy: a heavily-annotated book's list has no upper bound.
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(HighlightList.sorted(listed + listedBeside, by: .book, index: items.index)) { highlight in
+                        cardView(
+                            highlight, chapters: chapters, marking: searching ? filter.query : nil
+                        )
+                    }
+                }
             }
         }
+        .padding(.top, 14)
+        .onChange(of: listed.map(\.id)) { selection?.keep(only: listed) }
         .onChange(of: items.counted.map(\.id)) { selection?.keep(only: items.counted) }
+
+        locked
     }
 
     // MARK: - With a map
@@ -191,39 +269,54 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
         let chapters = HighlightsStructure.ready(built).footerChapters(alignment: self.chapters)
         let placed = map.placedColumns
 
-        heading(searches: true, shown: listed, current: current)
+        let empty = listed.isEmpty && listedBeside.isEmpty
+        let access = SearchAccess(
+            query: current.filter.query,
+            setQuery: { text in
+                update(current, animated: false) { next in
+                    let wasSearching = next.isSearching
+                    next.filter.query = text
+                    if wasSearching && text.nilIfBlank == nil { next.clearSearch() }
+                }
+            },
+            cancel: { update(current, animated: false) { $0.clearSearch() } }
+        )
+
+        heading(searches: true, shown: listed, search: access, proxy: proxy)
 
         if searchOpen {
-            PillSwitch(
-                options: HighlightScope.allCases, selection: current.filter.scope,
-                label: { $0.label }, stretches: true,
-                identifier: { "\(words.idPrefix)-scope-\($0)" }
-            ) { scope in
+            scopeSwitch(current.filter.scope) { scope in
                 update(current) { $0.filter.scope = scope }
             }
-            .padding(.top, 10)
         }
 
-        BookMapView(
-            map: map, mark: mark,
-            summary: current.isSearching && !(listed.isEmpty && listedBeside.isEmpty)
-                ? HighlightList.searchSummary(map) : nil,
-            searching: current.isSearching, jumps: !searchOpen, authors: items.shared,
-            noun: words.noun, idPrefix: words.idPrefix
-        ) { column in
-            if selecting {
-                selection?.toggle(chapter: map.columns[column].highlights)
-            } else {
-                jump(to: column, in: map, current: current, proxy: proxy)
+        // With nothing matching, the message stands in for a map that would have nothing to show.
+        if !(current.isSearching && empty) {
+            BookMapView(
+                map: map, mark: mark,
+                summary: current.isSearching ? HighlightList.searchSummary(map) : nil,
+                searching: current.isSearching,
+                ghost: current.filter.narrows ? fullMap(built) : nil,
+                jumps: !searchOpen, authors: items.shared,
+                noun: words.noun, idPrefix: words.idPrefix
+            ) { column in
+                if selecting {
+                    selection?.toggle(chapter: map.columns[column].highlights)
+                } else {
+                    jump(to: column, in: map, current: current, proxy: proxy)
+                }
             }
+            .padding(.top, 12)
         }
-        .padding(.top, 12)
-        .onAppear { if browse == nil { browse = current } }
+        Color.clear.frame(height: 0).onAppear { if browse == nil { browse = current } }
 
-        ColorChips(selection: current.filter.color, idPrefix: words.idPrefix) { color in
-            update(current) { $0.filter.color = color }
+        // The comp's search has no colour row: it stays for a colour already chosen, so it can be undone.
+        if !current.isSearching || current.filter.color != nil {
+            ColorChips(selection: current.filter.color, idPrefix: words.idPrefix) { color in
+                update(current) { $0.filter.color = color }
+            }
+            .padding(.top, 14)
         }
-        .padding(.top, 8)
 
         if !searchOpen {
             HStack(spacing: 12) {
@@ -231,7 +324,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                     options: HighlightsView.allCases, selection: current.view, label: { $0.label },
                     identifier: { "\(words.idPrefix)-view-\($0)" }
                 ) { view in
-                    update(current) { $0.view = view }
+                    update(current, animated: false) { $0.view = view }
                 }
                 Spacer(minLength: 0)
                 if current.view == .all {
@@ -241,18 +334,19 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                     .accessibilityIdentifier("\(words.idPrefix)-sort")
                 }
             }
-            .padding(.top, 8)
+            .padding(.top, 14)
         }
 
         if selecting && offersUnshared {
             unsharedToggle(current)
         }
 
+        Color.clear.frame(height: 14)
         Group {
-            if current.isSearching && listed.isEmpty && listedBeside.isEmpty {
-                noMatches(current)
-            } else if let color = current.filter.color, listed.isEmpty && listedBeside.isEmpty {
-                noneOfColor(color, current)
+            if current.isSearching && empty {
+                noMatches(current.filter) { update(current, animated: false) { $0.clearSearch() } }
+            } else if let color = current.filter.color, empty {
+                noneOfColor(color) { update(current) { $0.filter.color = nil } }
             } else if asRows {
                 ChapterRowsView(
                     map: map, readingColumn: mark?.column, browse: current, index: index,
@@ -269,7 +363,6 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                         )
                     }
                 )
-                .padding(.top, 8)
             } else {
                 // Lazy: a heavily-annotated book's list has no upper bound.
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -278,7 +371,6 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                             .jumpAnchor(JumpTarget.highlight(highlight.id), clearance: jumpClearance)
                     }
                 }
-                .padding(.top, 8)
             }
         }
         // A highlight a filter hides can't stay ticked.
@@ -295,8 +387,10 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
         marking: String? = nil
     ) -> some View {
         let context = CardContext(
-            chapter: ChapterLocator.label(chapters: chapters, cfi: highlight.epubCFIRange)
-                ?? (highlight.epubCFIRange == nil ? placed[highlight.id].map { "Chapter \($0 + 1)" } : nil)
+            chapter: ChapterLocator.title(chapters: chapters, cfi: highlight.epubCFIRange)
+                ?? (highlight.epubCFIRange == nil
+                    ? placed[highlight.id].flatMap { chapters.indices.contains($0) ? chapters[$0].title.nilIfBlank : nil }
+                    : nil)
                 ?? highlight.chapterTitle?.nilIfBlank,
             marking: marking,
             tick: selection.map { $0.isTicked(highlight) }
@@ -350,42 +444,44 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
 
     // MARK: - Heading and search
 
+    /// How the heading reads and writes the search a tab's state holds, mapped or flat.
+    struct SearchAccess {
+        var query: String
+        var setQuery: (String) -> Void
+        var cancel: () -> Void
+    }
+
     /// The heading with the tab's buttons and the way into search, the field that has taken its place,
     /// or in select mode the tab's select header. `shown` is what select mode may act on.
     @ViewBuilder
     private func heading(
-        searches: Bool, shown: [Highlight], current: HighlightsBrowse? = nil
+        searches: Bool, shown: [Highlight], search: SearchAccess? = nil, proxy: ScrollViewProxy? = nil
     ) -> some View {
         if selecting {
             selectHeader(shown)
-        } else if searchOpen, let current {
-            HStack(spacing: 12) {
-                searchField(current)
-                Button("Cancel") {
-                    searchFocused = false
-                    update(current, animated: false) { $0.clearSearch() }
-                    searchOpen = false
-                }
-                .font(.ui(16))
-                .foregroundStyle(palette.bookText)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("\(words.idPrefix)-search-cancel")
-            }
+        } else if searchOpen, let search {
+            // The scroll aims at a marker standing where the pinned tabs end, above the row: a scroll to
+            // the row itself, which pinning shifts, overshoots. The body takes its room back.
+            Color.clear.frame(height: pinOffset).id(searchRowID)
+            searchRow(search)
         } else {
             HStack(alignment: .center, spacing: 12) {
                 SectionHeading(title: words.title, count: items.counted.count)
                 Spacer(minLength: 0)
                 actions()
-                if searches {
+                if searches, let proxy {
                     Button {
                         Haptics.tap()
                         searchOpen = true
+                        revealSearch(proxy)
                     } label: {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(palette.ink0Color)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(palette.ink0Color.opacity(0.10)))
+                            .overlay(Circle().strokeBorder(palette.ink0Color.opacity(0.14), lineWidth: 1))
                             .frame(width: 44, height: 44)
-                            .background(Circle().fill(palette.bg2Color))
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
@@ -393,15 +489,86 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                     .accessibilityIdentifier("\(words.idPrefix)-search")
                 }
             }
+            .padding(.top, 8)
         }
     }
 
-    private func searchField(_ current: HighlightsBrowse) -> some View {
+    /// Puts the heading back and drops the search, in either list.
+    private func closeSearch() {
+        searchFocused = false
+        searchOpen = false
+        flatFilter.query = ""
+        if browse?.isSearching == true { browse?.clearSearch() }
+    }
+
+    /// Scrolls the page to put the search row just under the pinned tabs, once the row has replaced the
+    /// heading.
+    private func revealSearch(_ proxy: ScrollViewProxy) {
+        // Again once the keyboard has settled, which moves the page under the first aim.
+        Task { @MainActor in
+            for wait in [80, 500] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                withAnimation(reduceMotion ? nil : Motion.settle) {
+                    proxy.scrollTo(searchRowID, anchor: .top)
+                }
+            }
+        }
+    }
+
+    /// The field and Cancel, which stay pinned under the tabs while the results scroll beneath.
+    private func searchRow(_ search: SearchAccess) -> some View {
+        HStack(spacing: 12) {
+            searchField(search)
+            Button("Cancel") {
+                searchFocused = false
+                search.cancel()
+                searchOpen = false
+            }
+            .font(.ui(16))
+            .foregroundStyle(palette.bookText)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("\(words.idPrefix)-search-cancel")
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 16)
+        .background {
+            if searchPinned {
+                ZStack {
+                    Rectangle().fill(.ultraThinMaterial)
+                    palette.bg0Color.opacity(0.78)
+                }
+                .overlay(alignment: .bottom) { Hairline() }
+            }
+        }
+        .padding(.horizontal, -16)
+        .visualEffect { [pinOffset] content, row in
+            let top = row.frame(in: .scrollView(axis: .vertical)).minY
+            return content.offset(y: max(0, pinOffset - top))
+        }
+        // Layout ignores the offset above, so minY reads the unpinned position.
+        .onGeometryChange(for: Bool.self) { [pinOffset] row in
+            row.frame(in: .scrollView(axis: .vertical)).minY <= pinOffset + 1
+        } action: { searchPinned = $0 }
+        .zIndex(1)
+    }
+
+    private func scopeSwitch(_ scope: HighlightScope, onSelect: @escaping (HighlightScope) -> Void) -> some View {
+        PillSwitch(
+            options: HighlightScope.allCases, selection: scope,
+            label: { $0.label }, stretches: true,
+            identifier: { "\(words.idPrefix)-scope-\($0)" },
+            onSelect: onSelect
+        )
+        // Room enough for the pinned row's few points of drift past where the scroll aimed it.
+        .padding(.top, 12)
+    }
+
+    private func searchField(_ search: SearchAccess) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(palette.ink2Color)
-            TextField(words.search, text: queryBinding(current))
+            TextField(words.search, text: Binding(get: { search.query }, set: search.setQuery))
                 .font(.ui(16))
                 .foregroundStyle(palette.ink0Color)
                 .focused($searchFocused)
@@ -410,9 +577,9 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("\(words.idPrefix)-search-field")
-            if !current.filter.query.isEmpty {
+            if !search.query.isEmpty {
                 Button {
-                    update(current, animated: false) { $0.clearSearch() }
+                    search.setQuery("")
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 17))
@@ -429,21 +596,6 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
         .frame(height: 44)
         .background(Capsule().fill(palette.bg2Color))
         .onAppear { searchFocused = true }
-    }
-
-    /// The field's text, which clears the search outright once it is emptied: the rows return to how the
-    /// tab opened them.
-    private func queryBinding(_ current: HighlightsBrowse) -> Binding<String> {
-        Binding(
-            get: { (browse ?? current).filter.query },
-            set: { text in
-                update(current, animated: false) { next in
-                    let wasSearching = next.isSearching
-                    next.filter.query = text
-                    if wasSearching && text.nilIfBlank == nil { next.clearSearch() }
-                }
-            }
-        )
     }
 
     // MARK: - Filters
@@ -472,35 +624,31 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
     }
 
     /// A colour with nothing in it, in either view, and the way back to every colour.
-    private func noneOfColor(_ color: HighlightColor, _ current: HighlightsBrowse) -> some View {
+    private func noneOfColor(_ color: HighlightColor, showAll: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("No \(color.label.lowercased()) \(words.noun)s.")
                 .font(.ui(16))
                 .foregroundStyle(palette.ink1Color)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Show all colors") {
-                update(current) { $0.filter.color = nil }
-            }
-            .font(.ui(16, weight: .semibold))
-            .foregroundStyle(palette.bookText)
-            .frame(minHeight: 44)
+            Button("Show all colours", action: showAll)
+                .font(.ui(16, weight: .semibold))
+                .foregroundStyle(palette.bookText)
+                .frame(minHeight: 44)
         }
         .padding(.top, 16)
     }
 
-    private func noMatches(_ current: HighlightsBrowse) -> some View {
+    private func noMatches(_ filter: HighlightFilter, clear: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("No \(words.noun)s match \u{201C}\(current.filter.query.nilIfBlank ?? "")\u{201D}.")
+            Text("No \(words.noun)s match \u{201C}\(filter.query.nilIfBlank ?? "")\u{201D}.")
                 .font(.ui(16))
                 .foregroundStyle(palette.ink1Color)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Clear") {
-                update(current, animated: false) { $0.clearSearch() }
-            }
-            .font(.ui(16, weight: .semibold))
-            .foregroundStyle(palette.bookText)
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("\(words.idPrefix)-search-clear-all")
+            Button("Clear", action: clear)
+                .font(.ui(16, weight: .semibold))
+                .foregroundStyle(palette.bookText)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("\(words.idPrefix)-search-clear-all")
         }
         .padding(.top, 16)
     }
@@ -511,14 +659,14 @@ extension HighlightsBrowser where SelectHeader == EmptyView {
     init(
         words: BookMapWords, structure: HighlightsStructure, chapters: [AlignmentEbookChapter] = [],
         mark: ReaderMark?, items: BookMapItems, notice: String? = nil, lockedLine: String? = nil,
-        jumpClearance: CGFloat = 0,
+        jumpClearance: CGFloat = 0, onSearchFocus: @escaping (Bool) -> Void = { _ in },
         @ViewBuilder actions: @escaping () -> Actions,
         @ViewBuilder card: @escaping (Highlight, CardContext) -> Card
     ) {
         self.init(
             words: words, structure: structure, chapters: chapters, mark: mark, items: items, notice: notice,
             lockedLine: lockedLine, jumpClearance: jumpClearance, selection: .constant(nil),
-            actions: actions, selectHeader: { _ in EmptyView() }, card: card
+            onSearchFocus: onSearchFocus, actions: actions, selectHeader: { _ in EmptyView() }, card: card
         )
     }
 }
