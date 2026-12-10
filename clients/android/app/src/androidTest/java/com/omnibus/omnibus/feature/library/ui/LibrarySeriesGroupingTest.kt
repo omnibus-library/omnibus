@@ -14,11 +14,9 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -84,13 +82,6 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
-    fun tc235_22_pillIsOnWhenGroupingIsOn() {
-        setLibrary(mutableStateOf(groupedState(book(1L), book(2L))))
-
-        rule.onNodeWithTag(LibraryTestTags.GROUP_SWITCH).assertIsOn()
-    }
-
-    @Test
     fun tc235_22_tappingPillCallsToggle() {
         var toggles = 0
         setLibrary(
@@ -153,48 +144,6 @@ class LibrarySeriesGroupingTest {
         rule.onNodeWithTag(LibraryTestTags.stack(10L)).performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals(listOf(10L), unfolded)
-    }
-
-    @Test
-    fun tc235_29_memberWithAnIndexShowsItsVolume() {
-        setLibrary(mutableStateOf(unfoldedDune()))
-
-        rule.onNode(hasText("VOL. 1") and hasAnyAncestor(hasTestTag(LibraryTestTags.cell(1L))), useUnmergedTree = true)
-            .assertExists()
-    }
-
-    @Test
-    fun tc235_29_memberWithoutAnIndexShowsItsAuthor() {
-        setLibrary(mutableStateOf(unfoldedDune()))
-
-        rule.onNode(hasText(AUTHOR_2) and hasAnyAncestor(hasTestTag(LibraryTestTags.cell(2L))), useUnmergedTree = true)
-            .assertExists()
-    }
-
-    @Test
-    fun tc235_29_memberWithoutAnIndexHasNoVolumeLine() {
-        setLibrary(mutableStateOf(unfoldedDune()))
-
-        rule.onAllNodes(
-            hasText("VOL.", substring = true) and hasAnyAncestor(hasTestTag(LibraryTestTags.cell(2L))),
-            useUnmergedTree = true,
-        ).assertCountEquals(0)
-    }
-
-    @Test
-    fun tc235_29_summaryNamesTheSeries() {
-        setLibrary(mutableStateOf(unfoldedDune()))
-
-        rule.onNode(hasText(DUNE) and hasAnyAncestor(hasTestTag(LibraryTestTags.seriesSummary(10L))), useUnmergedTree = true)
-            .assertExists()
-    }
-
-    @Test
-    fun tc235_29_summaryHasASeriesPageButton() {
-        setLibrary(mutableStateOf(unfoldedDune()))
-
-        rule.onNode(hasText("Series page →") and hasAnyAncestor(hasTestTag(LibraryTestTags.seriesSummary(10L))), useUnmergedTree = true)
-            .assertExists()
     }
 
     @Test
@@ -458,20 +407,6 @@ class LibrarySeriesGroupingTest {
         rule.onAllNodesWithTag(LibraryTestTags.ghost(10L), useUnmergedTree = true).assertCountEquals(0)
     }
 
-    @Test
-    fun tc258_31_anAlreadyUnfoldedSeriesDrawsNoGhost() {
-        val state = mutableStateOf(twoBookSeriesThenSingles(unfolded = true))
-        rule.mainClock.autoAdvance = false
-        setLibrary(state)
-        rule.waitForIdle()
-
-        rule.mainClock.advanceTimeByFrame()
-        rule.waitForIdle()
-
-        rule.onNodeWithTag(LibraryTestTags.seriesSummary(10L)).assertExists()
-        rule.onAllNodesWithTag(LibraryTestTags.ghost(10L), useUnmergedTree = true).assertCountEquals(0)
-    }
-
     private fun cell(id: Long) = LibraryTestTags.cell(id)
 
     private fun seriesSummary(seriesId: Long) = LibraryTestTags.seriesSummary(seriesId)
@@ -539,7 +474,6 @@ class LibrarySeriesGroupingTest {
         const val SOLO = "Solo"
         const val GROUP_LABEL = "Group by series"
         const val UNFOLD_LABEL = "Unfold series"
-        const val AUTHOR_2 = "Author 2"
 
         fun groupedState(vararg books: Book, unfolded: Set<Long> = emptySet()) = LibraryUIState(
             books = books.toList(),

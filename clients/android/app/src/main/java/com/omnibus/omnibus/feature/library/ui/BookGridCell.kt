@@ -26,6 +26,7 @@ import com.omnibus.omnibus.data.cover.CoverSize
 import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.feature.bookdetail.transition.BookCoverOrigin
 import com.omnibus.omnibus.feature.bookdetail.transition.bookCoverSourceModifier
+import com.omnibus.omnibus.feature.library.memberVolume
 import com.omnibus.omnibus.ui.components.BookCover
 import com.omnibus.omnibus.ui.components.CoverIdentity
 import com.omnibus.omnibus.ui.components.coverShadow
@@ -146,7 +147,7 @@ internal fun ColumnScope.BookCellContent(
     }
 }
 
-/** The subtitle of a series member in the grid: its volume, when it has an index, else null for the author. */
+/** The subtitle of a series member in the grid: "VOL. n" for its [memberVolume], or null for the author. */
 @Composable
 internal fun memberSubtitle(book: Book): String? =
-    book.seriesIndex?.trim()?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.library_series_volume, it) }
+    memberVolume(book)?.let { stringResource(R.string.library_series_volume, it) }

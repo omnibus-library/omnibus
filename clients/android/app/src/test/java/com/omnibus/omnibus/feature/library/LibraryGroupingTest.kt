@@ -9,9 +9,11 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeTypeOf
 import io.kotest.property.Arb
+import io.kotest.property.Exhaustive
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.checkAll
+import io.kotest.property.exhaustive.of
 
 /** Books with ids equal to their positions. A code of 0 is a book with no series, and n is a book in series n. */
 private fun booksOf(codes: List<Int>): List<Book> = codes.mapIndexed { index, code ->
@@ -262,6 +264,24 @@ class LibraryGroupingTest : DescribeSpec({
                     LibraryGridItem.Stack(f.open),
                     LibraryGridItem.Stack(f.openSolo),
                 )
+            }
+        }
+    }
+
+    describe("an unfolded member's volume") {
+        context("when the book has a series index") {
+            it("#235 TC-29: is the trimmed index, with or without padding") {
+                checkAll(Exhaustive.of("1" to "1", " 2.5 " to "2.5", "\t3\n" to "3")) { (index, volume) ->
+                    memberVolume(randomBook().copy(seriesIndex = index)) shouldBe volume
+                }
+            }
+        }
+
+        context("when the book has no series index") {
+            it("#235 TC-29: is null, so the member shows its author, for a missing, empty or blank index") {
+                checkAll(Exhaustive.of(null, "", "   ")) { index ->
+                    memberVolume(randomBook().copy(seriesIndex = index)) shouldBe null
+                }
             }
         }
     }
