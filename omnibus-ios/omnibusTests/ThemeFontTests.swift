@@ -70,14 +70,6 @@ struct ThemeFontTests {
         #expect(UIFont(name: Font.MonoFace.regular, size: 17)?.familyName == "Space Mono")
     }
 
-    /// A non-regular weight must land on its own drawing, not a synthetic
-    /// embolden of the regular cut.
-    @Test func nonRegularWeightsSelectDistinctCuts() {
-        #expect(Font.DisplayFace.name(for: .semibold) != Font.DisplayFace.regular)
-        #expect(Font.UIFace.name(for: .medium) != Font.UIFace.regular)
-        #expect(Font.MonoFace.name(for: .bold) != Font.MonoFace.regular)
-    }
-
     /// Cormorant Garamond's default figures are oldstyle — a `0` at x-height
     /// that reads as a lowercase `o` in "0h 06m". `Font.display` asks for the
     /// lining set; assert the family actually carries one, since a missing

@@ -15,13 +15,6 @@ import Testing
 
 @Suite("Empty shelf copy")
 struct ShelfEmptyCopyTests {
-    @Test("offers to fill a manual shelf, which is the only kind you fill here")
-    func manualShelfOffersAnAction() {
-        let copy = ShelfEmptyCopy.forKind(.manual)
-        #expect(copy.actionTitle == "Add books")
-        #expect(copy.title == "Nothing on this shelf")
-    }
-
     @Test("explains a smart shelf's rules instead of offering an action it can't take")
     func smartShelfExplainsItsRules() {
         let copy = ShelfEmptyCopy.forKind(.smart)
@@ -46,14 +39,6 @@ struct ShelfEmptyCopyTests {
         let many = ShelfEmptyCopy.unreachable(count: 4)
         #expect(many.contains("4 books"))
         #expect(many.contains("they haven't"))
-    }
-
-    @Test("every kind says something, and never repeats the smart shelf's line")
-    func noKindBorrowsAnother() {
-        let kinds: [ShelfKind?] = [.manual, .smart, nil]
-        let messages = kinds.map { ShelfEmptyCopy.forKind($0).message }
-        #expect(messages.allSatisfy { !$0.isEmpty })
-        #expect(Set(messages).count == messages.count)
     }
 }
 

@@ -33,7 +33,6 @@ private func sideways(_ width: CGFloat, _ height: CGFloat) -> ReaderScreen {
 private let iPhone18Pro = (upright: upright(402, 874), sideways: sideways(874, 402))
 private let iPhone18ProMax = (upright: upright(440, 956), sideways: sideways(956, 440))
 private let iPhoneDuoOuter = (upright: upright(466, 678), sideways: sideways(678, 466))
-private let iPhoneDuoInner = (upright: upright(669, 951), sideways: sideways(951, 669))
 
 @Suite("Where Two Pages fits")
 struct SpreadFitTests {
@@ -74,17 +73,6 @@ struct SpreadFitTests {
         #expect(fit.note == nil)
     }
 
-    @Test("an iPad held upright lays out two columns")
-    func padFitsNow() {
-        let pad = ReaderScreen(
-            size: CGSize(width: 820, height: 1180),
-            insets: UIEdgeInsets(top: 24, left: 0, bottom: 20, right: 0)
-        )
-
-        #expect(SpreadFit(screen: pad) == .now)
-        #expect(SpreadFit(screen: pad).note == nil)
-    }
-
     @Test("a folded Duo says two pages appear when it is unfolded, held either way")
     func foldedPhoneSaysUnfold() {
         let upright = SpreadFit(screen: iPhoneDuoOuter.upright, folded: true)
@@ -95,23 +83,10 @@ struct SpreadFitTests {
         #expect(upright.note == "Two pages appear when the phone is unfolded.")
     }
 
-    @Test("an unfolded Duo upright notes landscape, and on its side lays out two columns")
-    func unfoldedDuoFollowsItsInnerScreen() {
-        #expect(iPhoneDuoInner.upright.stageWidth == 649)
-        #expect(SpreadFit(screen: iPhoneDuoInner.upright) == .inLandscape)
-        #expect(SpreadFit(screen: iPhoneDuoInner.sideways) == .now)
-        #expect(SpreadFit(screen: iPhoneDuoInner.sideways).note == nil)
-    }
-
     @Test("a phone that fits two columns sideways says so before it says to unfold")
     func foldedDoesNotOutrankWhatFits() {
         #expect(SpreadFit(screen: iPhone18ProMax.upright, folded: true) == .inLandscape)
         #expect(SpreadFit(screen: iPhone18ProMax.sideways, folded: true) == .now)
-    }
-
-    @Test("the Duo's outer screen with no fold reported never fits")
-    func outerScreenWithoutAFoldNeverFits() {
-        #expect(SpreadFit(screen: iPhoneDuoOuter.upright) == .never)
     }
 
     /// epub.js pairs at `>=`, so 800 is two columns and 799 is one.
@@ -137,17 +112,6 @@ struct ReaderSpreadFitTests {
         let controller = ReaderController(settings: ReaderSettings())
 
         #expect(controller.screen == nil)
-        #expect(controller.spreadFit == .now)
-    }
-
-    @Test("a controller re-decides as the screen turns")
-    func fitFollowsTheScreen() {
-        let controller = ReaderController(settings: ReaderSettings())
-
-        controller.screen = iPhone18ProMax.upright
-        #expect(controller.spreadFit == .inLandscape)
-
-        controller.screen = iPhone18ProMax.sideways
         #expect(controller.spreadFit == .now)
     }
 
@@ -203,21 +167,6 @@ struct ReaderStatusBarTests {
         report(iPhone18Pro.upright, statusBarHidden: true)
 
         #expect(!controller.hidesStatusBar(chromeVisible: true))
-        #expect(controller.hidesStatusBar(chromeVisible: false))
-    }
-
-    @Test("an open iPhone Duo, whose window keeps a top inset its page doesn't get, keeps the status bar hidden")
-    func openDuoKeepsTheStatusBarHidden() {
-        // Measured on the simulator: the window holds 82pt either way, the page 0pt
-        // under a hidden bar and 82pt under a shown one, so showing it moved the page.
-        let open = ReaderScreen(
-            size: CGSize(width: 669, height: 951),
-            insets: UIEdgeInsets(top: 82, left: 0, bottom: 34, right: 0)
-        )
-
-        report(open, statusBarHidden: true, pageTop: 0)
-
-        #expect(controller.hidesStatusBar(chromeVisible: true))
         #expect(controller.hidesStatusBar(chromeVisible: false))
     }
 

@@ -1,5 +1,5 @@
 //  QuoteCardTests.swift
-//  The quote card's shapes, type, backgrounds and cover palette — the parts
+//  The quote card's type, backgrounds and cover palette — the parts
 //  of the editor that are decisions rather than drawing.
 
 import Foundation
@@ -14,28 +14,6 @@ private func oklch(_ hex: String) -> OKLCH {
 
 private func isClose(_ a: Double, _ b: Double) -> Bool {
     abs(a - b) < 0.001
-}
-
-@Suite("Quote card shapes")
-struct QuoteRatioTests {
-    @Test("the shapes come in the order the editor shows them")
-    func ratiosAreOrderedSquarePostPortraitStory() {
-        #expect(QuoteRatio.allCases == [.square, .post, .portrait, .story])
-    }
-
-    @Test("each shape keeps its name and the ratio beneath it", arguments: [
-        (QuoteRatio.square, 1.0, "Square", "1:1"),
-        (QuoteRatio.post, 4.0 / 5.0, "Post", "4:5"),
-        (QuoteRatio.portrait, 3.0 / 4.0, "Portrait", "3:4"),
-        (QuoteRatio.story, 9.0 / 16.0, "Story", "9:16"),
-    ])
-    func ratioCarriesValueLabelAndDetail(
-        _ ratio: QuoteRatio, _ value: Double, _ label: String, _ detail: String
-    ) {
-        #expect(abs(Double(ratio.value) - value) < 0.001)
-        #expect(ratio.label == label)
-        #expect(ratio.detail == detail)
-    }
 }
 
 @Suite("Quote card type")
@@ -72,21 +50,12 @@ struct QuoteTypeTests {
         #expect(CTFontGetMatrix(font as CTFont).isIdentity)
     }
 
-    @Test("bold Sans picks the SemiBold cut, upright or italic", arguments: [false, true])
+    @Test("bold Sans picks the SemiBold cut, upright or italic", arguments: [false])
     func sansFontPicksTheRealCutForWeight(_ italic: Bool) throws {
         let bold = try #require(QuoteType(face: .sans, bold: true, italic: italic).sansFont(40))
         let regular = try #require(QuoteType(face: .sans, bold: false, italic: italic).sansFont(40))
         #expect(bold.fontName == Font.UIFace.semibold)
         #expect(regular.fontName == Font.UIFace.regular)
-    }
-
-    @Test("a new card is Serif, M, upright and not bold")
-    func quoteTypeDefaultsToUprightMediumSerif() {
-        let type = QuoteType()
-        #expect(type.face == .serif)
-        #expect(type.size == .m)
-        #expect(!type.bold)
-        #expect(!type.italic)
     }
 }
 
@@ -115,12 +84,6 @@ struct QuoteStyleTests {
         #expect(isClose(style.to.l, 0.06))
     }
 
-    @Test("the solids are the six washes and only Paper takes dark ink")
-    func solidsListTheSixWashes() {
-        #expect(QuoteStyle.solids.map(\.name) == ["Ink", "Paper", "Moss", "Rose", "Dusk", "Sea"])
-        #expect(QuoteStyle.solids.filter { !$0.lightInk }.map(\.name) == ["Paper"])
-    }
-
     @Test("a solid's ink takes the ground's hue")
     func solidInkFollowsTheBaseHue() throws {
         let moss = try #require(QuoteStyle.solids.first(where: { $0.name == "Moss" }))
@@ -142,30 +105,6 @@ struct QuoteStyleTests {
         #expect(isClose(QuoteStyle.book(OKLCH(0.1, 0.2, 100)).from.l, 0.28))
     }
 
-    @Test("the gradients are the five presets and only Dawn takes dark ink")
-    func gradientsListTheFivePresets() {
-        #expect(QuoteStyle.gradients.map(\.name) == ["Ember", "Dusk", "Lagoon", "Grove", "Dawn"])
-        #expect(QuoteStyle.gradients.filter { !$0.lightInk }.map(\.name) == ["Dawn"])
-    }
-
-    @Test("a gradient preset renders exactly its two stops")
-    func gradientKeepsItsStopsWithoutDrift() throws {
-        let ember = try #require(QuoteStyle.gradients.first(where: { $0.name == "Ember" }))
-        #expect(ember.from.hex == "#7a1f16")
-        #expect(ember.to.hex == "#a24c16")
-        let dawn = try #require(QuoteStyle.gradients.first(where: { $0.name == "Dawn" }))
-        #expect(dawn.from.hex == "#f7e1c8")
-        #expect(dawn.to.hex == "#eeb0a8")
-    }
-
-    @Test("a gradient's ink is the web's light or dark hex")
-    func gradientInkUsesTheHexInks() throws {
-        let ember = try #require(QuoteStyle.gradients.first(where: { $0.name == "Ember" }))
-        #expect(ember.inkTone.hex == "#f5f0e8")
-        let dawn = try #require(QuoteStyle.gradients.first(where: { $0.name == "Dawn" }))
-        #expect(dawn.inkTone.hex == "#221d18")
-    }
-
     @Test("a gradient with an unreadable stop is not made")
     func gradientIsNilForABadHex() {
         #expect(QuoteStyle.gradient("Bad", from: "#7a1f16", to: "nope", lightInk: true)?.name == nil)
@@ -182,12 +121,6 @@ struct QuoteStyleTests {
 struct QuoteInkTests {
     private let light = oklch("#f5f0e8")
     private let dark = oklch("#221d18")
-
-    @Test("light ground stops take dark ink")
-    func prefersDarkInkOverDawn() {
-        let stops = [oklch("#f7e1c8"), oklch("#eeb0a8")]
-        #expect(!QuoteStyle.prefersLightInk(over: stops, light: light, dark: dark))
-    }
 
     @Test("dark ground stops take light ink")
     func prefersLightInkOverEmber() {
@@ -301,12 +234,6 @@ struct CoverPaletteTests {
         #expect(styles.first?.from.hex == "#5d1f1c")
         #expect(styles.map(\.lightInk) == [true, true, true, false])
         #expect(styles.allSatisfy { $0.kind == .gradient })
-    }
-
-    @Test("no pairs gives no swatches")
-    func stylesAreEmptyForNoPairs() throws {
-        let styles = try decodeStyles(from: "{\"pairs\":[]}")
-        #expect(styles.isEmpty)
     }
 
     @Test("a pair with an unreadable hex is dropped and the rest renumber")

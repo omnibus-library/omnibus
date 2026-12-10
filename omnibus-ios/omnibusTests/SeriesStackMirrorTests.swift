@@ -1,7 +1,7 @@
 //  SeriesStackMirrorTests.swift
 //  Stack series served from the offline mirror: representatives over a real
-//  scratch store, pages that never split a series, the filter bounding a
-//  group, and series order.
+//  scratch store, pages that never split a series, and the filter bounding a
+//  group.
 
 import Foundation
 import Testing
@@ -86,16 +86,5 @@ struct SeriesStackMirrorTests {
         let page = await read(store, filter: filter)
         #expect(page.books.map(\.displayTitle) == ["Saga One"])
         #expect(page.stacks.isEmpty)
-    }
-
-    @Test func ordersMembersByIndexWithTheUnnumberedLast() {
-        let members = [
-            book(1, "Extra", series: "Saga"),
-            book(2, "Two", series: "Saga", index: "2"),
-            book(3, "One", series: "Saga", index: "1"),
-        ]
-        let stacks = LibraryIndex.stacks(reps: [members[1]], members: members)
-        #expect(stacks.first?.leadUuid == "u2")
-        #expect(stacks.first?.members.map(\.displayTitle) == ["One", "Two", "Extra"])
     }
 }

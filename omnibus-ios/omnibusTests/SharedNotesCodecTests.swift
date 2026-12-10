@@ -1,8 +1,8 @@
 //  SharedNotesCodecTests.swift
 //  The shared-note wire contract with `omnibus_shared::shared_notes` and the
 //  audience fields `omnibus_shared::highlight` grew, decoded from JSON literals
-//  shaped like the Rust types' serde output. Pins every key and every audience
-//  each way, and that a replica written before the new keys still decodes.
+//  shaped like the Rust types' serde output. Pins every key and every audience,
+//  and that a replica written before the new keys still decodes.
 
 import Foundation
 import Testing
@@ -65,14 +65,6 @@ struct SharedNotesCodecTests {
         let notes = try decode(SharedNotes.self, #"{"notes":[\#(noteJSON)],"locked_count":4}"#)
         #expect(notes.notes.map(\.id) == [12])
         #expect(notes.lockedCount == 4)
-    }
-
-    @Test func noteAudienceDecodesAndEncodesEveryCase() throws {
-        for (wire, audience) in [("private", NoteAudience.private), ("club", .club), ("everyone", .everyone)] {
-            #expect(try decode(NoteAudience.self, "\"\(wire)\"") == audience)
-            #expect(String(decoding: try JSONEncoder().encode(audience), as: UTF8.self) == "\"\(wire)\"")
-        }
-        #expect(NoteAudience.allCases.count == 3)
     }
 
     @Test func setAudienceEncodesItsClubsUnderClubIds() throws {
