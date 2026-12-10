@@ -1,5 +1,17 @@
-/* Who can see it: radio rows in the reader's selection popover and the club page's note menu,
-   pills under the highlights list's Share with. The checks take the accent, not the browser's blue. */
+/* Who can see it: radio rows in the reader's selection popover and a highlight's actions sheet,
+   pills under the highlights list's Share with, and the tag naming who sees a highlight today.
+   The checks take the accent, not the browser's blue. */
+
+.aud-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
 
 .aud-list {
   margin: 0;

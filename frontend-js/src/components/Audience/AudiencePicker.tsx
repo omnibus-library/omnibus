@@ -2,7 +2,12 @@ import { useId } from "react";
 import { type AudienceChoice, sameAudience } from "../../api";
 import { classes } from "../../classes";
 import { LockGlyph, PeopleGlyph } from "../Glyphs/Glyphs";
-import { type AudienceOption, UNLOCK_HINT } from "./audience";
+import {
+  type AudienceClub,
+  type AudienceOption,
+  audienceLabel,
+  UNLOCK_HINT,
+} from "./audience";
 import "./AudiencePicker.css";
 
 type PickerProps = {
@@ -81,5 +86,25 @@ export function AudienceChips({
         })}
       </div>
     </fieldset>
+  );
+}
+
+/** Who sees a highlight today: a lock for only you, people for a club or everyone. */
+export function AudienceTag({
+  choice,
+  named,
+}: {
+  choice: AudienceChoice;
+  named: readonly AudienceClub[];
+}) {
+  return (
+    <span className="aud-tag" data-testid="highlight-audience">
+      {choice.audience === "private" ? (
+        <LockGlyph size={11} />
+      ) : (
+        <PeopleGlyph size={12} />
+      )}
+      {audienceLabel(choice, named)}
+    </span>
   );
 }

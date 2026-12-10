@@ -113,10 +113,11 @@ export async function openNotes(canvas: Canvas, userEvent: User) {
 /** Each note card's author line, in the order shown. */
 export const authors = (panel: Canvas) =>
   panel
-    .getAllByTestId("club-note")
+    .queryAllByTestId("highlight-card")
     .map(
       (card: HTMLElement) =>
-        card.querySelector(".club-note-author")?.textContent,
+        card.querySelector("[data-testid=highlight-author] .bp-quote-name")
+          ?.textContent,
     );
 
 /** Waits for the map, once the chapters have loaded. */
@@ -125,3 +126,25 @@ export async function mapOf(panel: Canvas) {
   await waitFor(() => expect(map).toBeVisible());
   return map;
 }
+
+/** The chapter row titled `title`, if it is listed. */
+export const row = (panel: Canvas, title: string) =>
+  panel
+    .queryAllByTestId("chapter-row")
+    .find(
+      (r: HTMLElement) => r.querySelector(".cr-title")?.textContent === title,
+    );
+
+/** Whether the chapter row titled `title` is open. */
+export const rowOpen = (panel: Canvas, title: string) =>
+  row(panel, title)?.querySelector(".cr-toggle")?.getAttribute("aria-expanded");
+
+/** Each listed chapter row's title, in order. */
+export const rowTitles = (panel: Canvas) =>
+  panel
+    .queryAllByTestId("chapter-row")
+    .map((r: HTMLElement) => r.querySelector(".cr-title")?.textContent);
+
+/** The "N other chapters" row, if the open rule folded any. */
+export const fold = (panel: Canvas) =>
+  panel.queryByRole("button", { name: /other chapters?/ });

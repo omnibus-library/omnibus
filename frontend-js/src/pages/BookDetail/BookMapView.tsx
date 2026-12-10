@@ -1,11 +1,15 @@
-import type { Highlight } from "../../api";
+import type { ClubPerson, Highlight } from "../../api";
 import { classes } from "../../classes";
 import { ChevronDownGlyph } from "../../components/Glyphs/Glyphs";
 import { MenuButton } from "../../components/MoreMenu/MenuButton";
+import { UserAvatar } from "../../components/UserAvatar/UserAvatar";
+import { count } from "../../format";
 import {
   type BookMap,
   chapterLabel,
   colorMix,
+  columnAuthors,
+  type Noun,
   numberedColumns,
   type ReaderMark,
 } from "./bookMap";
@@ -29,22 +33,71 @@ function markerEdge(
   return share > 100 - MARKER_EDGE_SHARE ? "end" : undefined;
 }
 
+/** The most avatars a column stacks before the rest become "+N". */
+const MOST_FACES = 3;
+
+/** Other readers' avatars, overlapping, at most three and then "+N", named for how many there are. */
+export function AvatarStack({
+  people,
+  named = true,
+}: {
+  people: readonly ClubPerson[];
+  /** False inside something that already names it, or on a map that is only decoration. */
+  named?: boolean;
+}) {
+  if (people.length === 0) return null;
+  const more = people.length - MOST_FACES;
+  return (
+    <span
+      className="bm-faces"
+      data-testid="map-faces"
+      {...(named
+        ? {
+            role: "img",
+            "aria-label": `Notes from ${count(people.length, "club member")}`,
+          }
+        : { "aria-hidden": true })}
+    >
+      {people.slice(0, MOST_FACES).map((p) => (
+        <UserAvatar
+          key={p.id}
+          user={p}
+          className="bm-av"
+          photoClassName="bm-av-photo"
+        />
+      ))}
+      {more > 0 && <span className="bm-faces-more">+{more}</span>}
+    </span>
+  );
+}
+
+const NO_AUTHORS: ReadonlyMap<number, ClubPerson> = new Map();
+
 /**
- * The whole book as columns, each as wide as its share, marked with its highlights and the reader's place.
- * A column with highlights is a button that jumps to its chapter when `onJump` is given; without it they are decoration.
- * While searching, `matches` counts each column's matches: it shows the count, and dims and disables the rest.
+ * The whole book as columns, each as wide as its share, marked with its highlights and the reader's place, and
+ * with the avatars of whoever wrote the other readers' notes in it. A column with anything in it is a button
+ * that jumps to its chapter when `onJump` is given; without it they are decoration. While searching, `matches`
+ * counts each column's matches: it shows the count, and dims and disables the rest.
  */
 export function BookMapView({
   map,
   mark,
   onJump,
   matches,
+  authors = NO_AUTHORS,
+  noun = "highlight",
+  selecting = false,
 }: {
   map: BookMap;
   mark: ReaderMark | null;
   onJump?: (column: number) => void;
   /** Column index to its match count, with no entry for a column without one; `null` when not searching. */
   matches: ReadonlyMap<number, number> | null;
+  /** Other readers' notes' authors, by highlight id. */
+  authors?: ReadonlyMap<number, ClubPerson>;
+  noun?: Noun;
+  /** In select mode a column ticks its chapter's highlights rather than jumping to it. */
+  selecting?: boolean;
 }) {
   const busiest = Math.max(1, ...map.columns.map((c) => c.highlights.length));
   const numbered = numberedColumns(map.columns.map((c) => c.weight));
@@ -79,8 +132,16 @@ export function BookMapView({
               column={column}
               marks={map.marks}
               busiest={busiest}
-              named={matches ? hits : column.highlights.length}
+              name={`${selecting ? "Select " : ""}${chapterLabel(
+                column.title,
+                matches ? hits : column.highlights.length,
+                noun,
+              )}`}
               onJump={onJump && !dim ? () => onJump(column.index) : undefined}
+            />
+            <AvatarStack
+              people={columnAuthors(column, authors)}
+              named={onJump !== undefined}
             />
             {hits > 0 && (
               <span
@@ -117,18 +178,18 @@ export function BookMapView({
   );
 }
 
-/** A column's marks: a dot per highlight or a bar scaled to the busiest column; a button named for `named` highlights when `onJump` is given. */
+/** A column's marks: a dot per highlight or a bar scaled to the busiest column; a button called `name` when `onJump` is given. */
 function Plate({
   column,
   marks,
   busiest,
-  named,
+  name,
   onJump,
 }: {
   column: BookMap["columns"][number];
   marks: BookMap["marks"];
   busiest: number;
-  named: number;
+  name: string;
   onJump: (() => void) | undefined;
 }) {
   const n = column.highlights.length;
@@ -145,7 +206,8 @@ function Plate({
     ) : (
       <Bar highlights={column.highlights} share={n / busiest} />
     );
-  if (!onJump || n === 0)
+  // A chapter holding only other readers' notes still has somewhere to jump to.
+  if (!onJump || n + column.notes.length === 0)
     return (
       <span className="bm-plate" aria-hidden="true">
         {drawn}
@@ -155,7 +217,7 @@ function Plate({
     <button
       type="button"
       className="bm-plate"
-      aria-label={chapterLabel(column.title, named)}
+      aria-label={name}
       onClick={onJump}
     >
       {drawn}
@@ -214,10 +276,11 @@ export function JumpToChapter({
       wrapClass="hl-jump"
       menuLabel="Jump to chapter"
       items={map.columns
-        .filter((c) => c.highlights.length > 0)
+        .filter((c) => c.highlights.length + c.notes.length > 0)
         .map((c) => ({
           label: c.title,
-          note: String(c.highlights.length),
+          note:
+            c.highlights.length > 0 ? String(c.highlights.length) : undefined,
           testId: `jump-chapter-${c.index}`,
           onSelect: () => onJump(c.index),
         }))}

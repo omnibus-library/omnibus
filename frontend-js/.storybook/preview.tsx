@@ -16,6 +16,7 @@ import {
   coverHandlers,
   registrationHandler,
   sessionHandler,
+  sharedNotesHandler,
 } from "../src/testing/handlers";
 import "../src/styles/theme.css";
 import "../src/styles/base.css";
@@ -41,6 +42,7 @@ const preview = {
       sessionHandler(),
       registrationHandler(true),
       clubsNavHandler(),
+      sharedNotesHandler(),
       ...coverHandlers,
     );
   },

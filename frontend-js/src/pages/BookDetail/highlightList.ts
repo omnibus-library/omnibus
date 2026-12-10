@@ -13,6 +13,8 @@ export type HighlightFilter = {
   /** An empty query keeps every highlight and ignores `scope`. */
   query: string;
   hasNote: boolean;
+  /** Keeps only what no one else can see yet: select mode's "Not shared yet". */
+  notShared: boolean;
 };
 
 /** The filter that keeps every highlight. */
@@ -21,6 +23,7 @@ export const NO_FILTER: HighlightFilter = {
   scope: "both",
   query: "",
   hasNote: false,
+  notShared: false,
 };
 
 /** A spoiler as the markdown of a note the server has not rendered writes it. */
@@ -68,7 +71,7 @@ function matches(h: Highlight, query: string, scope: Scope): boolean {
   );
 }
 
-/** The highlights that pass the colour, has-a-note and search filters, in the order given. */
+/** The highlights that pass the colour, has-a-note, not-shared and search filters, in the order given. */
 export function filterHighlights(
   list: readonly Highlight[],
   filter: HighlightFilter,
@@ -78,6 +81,7 @@ export function filterHighlights(
     (h) =>
       (filter.color === null || h.color === filter.color) &&
       (!filter.hasNote || h.note !== null) &&
+      (!filter.notShared || h.audience.audience === "private") &&
       (query === "" || matches(h, query, filter.scope)),
   );
 }
@@ -86,6 +90,14 @@ export function filterHighlights(
 export function matchSummary(matches: number, chapters: number | null): string {
   const found = `${matches} ${matches === 1 ? "match" : "matches"}`;
   return chapters ? `${found} in ${count(chapters, "chapter")}` : found;
+}
+
+/** By `percentThroughBook`, which places another reader's note, unknown last. */
+function byPercent(a: Highlight, b: Highlight): number {
+  const [x, y] = [a.percentThroughBook, b.percentThroughBook];
+  if (x === y) return 0;
+  if (x === null) return 1;
+  return y === null ? -1 : x - y;
 }
 
 /** Spine document first (unplaced last); within one, where the range starts. */
@@ -97,8 +109,9 @@ function byPlace(a: Highlight, b: Highlight): number {
   }
   const at = a.anchor === null ? null : cfiDocSteps(a.anchor);
   const bt = b.anchor === null ? null : cfiDocSteps(b.anchor);
-  // An unreadable position sorts after the readable ones, so the order stays total.
-  if (at === null || bt === null) return at === bt ? 0 : at === null ? 1 : -1;
+  // An unreadable position sorts after the readable ones, so the order stays total; among those, by percent.
+  if (at === null && bt === null) return byPercent(a, b);
+  if (at === null || bt === null) return at === null ? 1 : -1;
   const aFirst = notAfter(at, bt);
   return aFirst === notAfter(bt, at) ? 0 : aFirst ? -1 : 1;
 }

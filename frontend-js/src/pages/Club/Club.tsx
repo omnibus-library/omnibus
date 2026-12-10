@@ -20,6 +20,7 @@ import {
 } from "../../components/MoreMenu/MoreMenu";
 import { PageNotFound } from "../../components/PageState/PageState";
 import { PageTitle } from "../../components/PageTitle/PageTitle";
+import { ToastProvider } from "../../components/Toast/Toast";
 import { UserAvatar } from "../../components/UserAvatar/UserAvatar";
 import { useCurrentUser } from "../../session";
 import { Backdrop } from "../BookDetail/BookDetail";
@@ -442,51 +443,53 @@ function ClubPage({ club }: { club: ClubData }) {
   const preview = club.role === "invitee" || club.role === "none";
   const accent = club.current?.book.accent;
   return (
-    <div
-      className="bp-root club-root"
-      style={accent ? { "--accent": accent } : undefined}
-      data-testid="club-page"
-    >
-      <PageTitle page={club.name} />
-      <Stage club={club} me={me} onDialog={setDialog} />
-      {preview ? (
-        <div className="bp-page">
-          <Preview club={club} me={me} />
-        </div>
-      ) : (
-        <PageTabs
-          tabs={TABS}
-          label="Club sections"
-          prefix="club"
-          tab={tab}
-          entering={entering}
-          onSelect={selectTab}
-          panels={{
-            overview: (
-              <Overview
-                club={club}
-                me={me}
-                onDialog={setDialog}
-                onShowBooks={() => void selectTab("books")}
-                onShowNotes={() => void selectTab("notes")}
-              />
-            ),
-            notes: <ClubNotes club={club} me={me} />,
-            books: <Books club={club} me={me} onDialog={setDialog} />,
+    <ToastProvider>
+      <div
+        className="bp-root club-root"
+        style={accent ? { "--accent": accent } : undefined}
+        data-testid="club-page"
+      >
+        <PageTitle page={club.name} />
+        <Stage club={club} me={me} onDialog={setDialog} />
+        {preview ? (
+          <div className="bp-page">
+            <Preview club={club} me={me} />
+          </div>
+        ) : (
+          <PageTabs
+            tabs={TABS}
+            label="Club sections"
+            prefix="club"
+            tab={tab}
+            entering={entering}
+            onSelect={selectTab}
+            panels={{
+              overview: (
+                <Overview
+                  club={club}
+                  me={me}
+                  onDialog={setDialog}
+                  onShowBooks={() => void selectTab("books")}
+                  onShowNotes={() => void selectTab("notes")}
+                />
+              ),
+              notes: <ClubNotes club={club} me={me} />,
+              books: <Books club={club} me={me} onDialog={setDialog} />,
+            }}
+          />
+        )}
+        <ClubDialogs
+          club={club}
+          dialog={dialog}
+          onOpen={setDialog}
+          onClose={() => setDialog(null)}
+          onGone={() => {
+            void invalidateClubs(client);
+            navigate("/clubs");
           }}
         />
-      )}
-      <ClubDialogs
-        club={club}
-        dialog={dialog}
-        onOpen={setDialog}
-        onClose={() => setDialog(null)}
-        onGone={() => {
-          void invalidateClubs(client);
-          navigate("/clubs");
-        }}
-      />
-    </div>
+      </div>
+    </ToastProvider>
   );
 }
 

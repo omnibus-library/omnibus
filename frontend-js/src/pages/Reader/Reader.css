@@ -686,16 +686,6 @@
   gap: 2px;
 }
 /* Who sees a passage, and select mode's rows and Share with bar. */
-.rd-hl-aud {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
 .rd-hl-pick {
   flex-direction: row;
   align-items: flex-start;
