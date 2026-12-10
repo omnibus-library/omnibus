@@ -31,7 +31,7 @@ See proposal.md for the motivation and specs/omnisync/spec.md for the behavior.
 **Non-Goals:**
 - Automatic, background or library-wide generation.
 - iOS and Android support: no controls, no status, and no offline map file. A later change can add a map download for offline switching. The stored segments already hold what it needs, and CFIs can be derived from them.
-- Word-level positions in the API, and read-along. Resume snaps to sentence starts on purpose. Every word's start time is stored from v1, though (decision 5), so read-along or word-precise seeking can come later without regenerating maps.
+- Read-along highlighting. Positions resolve to words in v1, and every word's start time is stored (decision 5), so read-along can come later without regenerating maps.
 - GPU acceleration, on-device generation, and alignment on demand at switch time.
 - Tuning knobs for users. Thresholds are constants, tuned before release.
 - More than one map per book. Version 1 maps one EPUB file to one audio source, so readers of another EPUB or another narration get today's sync. A later change can hold one map per EPUB with timings for each recording; per-file audio positions (decision 5) keep that additive.
@@ -98,11 +98,13 @@ Every parameter below is the one the prototype validated.
      - A sentence the path didn't reach starts the next window.
      - A window that commits nothing slides forward by 75 s.
      - Backpointers are `i16`, about 9 MB per window. Aligning a whole chapter at once would need about 10 GB.
-9. **Confidence and coverage.**
-   - A sentence's confidence is the mean posterior over its token frames. Below 0.5 it is dropped, never guessed.
-   - Coverage is matched narrated characters over all narrated characters. Below 70% the map is *partial*.
+9. **Confidence and coverage, per word.** Sentences stay the unit the search commits and skips, but what counts as matched is the word.
+   - **A word's confidence** is the mean posterior over its own token frames. A word the path never reached (a skipped sentence) or that scores below 0.5 is unmatched, never guessed. A single word spans few frames, so its score is noisier than a sentence's; task 0.3 re-checks the 0.5 floor at word level.
+   - **Coverage** is matched narrated words over all narrated words. Words in documents the EPUB marks as front or back matter (`epub:type` such as `copyright-page`, `acknowledgments` or `appendix`, or the landmarks nav) are aligned but left out of coverage, so unnarrated extras don't sink a good map.
+   - **Below 90% the run fails** with the share it reached, for example *only 72% of the text lined up*. Nothing from a failed run is stored or used. There is no partial state.
 10. **Output.** Segments of `(spine_index, char_start, char_end, audio_start, audio_end, confidence, words)`. The aligner works on the map's concatenated timeline; the worker converts each `audio_start` to `(audio_file_id, seconds into that file)` before storing it (decision 5).
-    - `words` lists each word of the original text in the sentence: its character offset in the sentence, and its start time.
+    - `words` lists each word of the original text in the sentence: its character offset in the sentence, and its start time, or none when the word is unmatched.
+    - A sentence with no matched word produces no segment. A segment's `audio_start` is its first matched word's start.
     - **A word's start** is the first frame of its first token on the Viterbi path. The traceback already visits every token, so this costs nothing measurable.
     - **Normalized words.** A word the normalizer expanded (`1886` → *eighteen eighty six*) takes the start of its first expanded word, mapped back through the same offset map as the sentence.
     - **No word end times.** CTC marks a word near its start, so ends are unreliable. A word ends where the next word starts, and the last word ends at the sentence's `audio_end`.
@@ -121,13 +123,13 @@ The new workspace crate `omnisync/` builds a library and an `omnisync` binary.
 ### 5. Storage
 
 A migration adds two tables:
-- `omnisync_maps`: book, `ebook_file_id` and ebook snapshot, the audio source (`all` or `file`), the ordered `audio_file_ids` it resolved to and their snapshot, `model_id`, status, coverage, progress, error, `requested_by`, `requested_at` and timestamps. Statuses are `queued | running | ready | partial | failed`.
+- `omnisync_maps`: book, `ebook_file_id` and ebook snapshot, the audio source (`all` or `file`), the ordered `audio_file_ids` it resolved to and their snapshot, `model_id`, status, coverage, progress, error, `requested_by`, `requested_at` and timestamps. Statuses are `queued | running | ready | failed`; coverage below 90% ends a run as `failed` (decision 3, step 9).
 - `omnisync_segments`: `WITHOUT ROWID`, keyed on `(map_id, spine_index, char_start)`, with an index on `(map_id, audio_file_id, audio_start)`.
   - **Audio positions are per file.** `audio_file_id` names the file the sentence starts in, and `audio_start` / `audio_end` are seconds from that file's start. `audio_end` can run past the file's end when a sentence crosses into the next file; the read path adds the file's timeline offset either way. Storing timeline seconds instead would tie every row to one file set, so a later change holding several recordings per EPUB would need a data migration.
   - A `words` BLOB column holds the sentence's word timings, packed:
     - a version byte;
     - then, per word, a `u16` character offset from `char_start` and a `u16` start in 10 ms steps from `audio_start`, little-endian;
-    - `0xFFFF` marks a word with no time.
+    - `0xFFFF` marks an unmatched word.
 
     The 40-word sentence cap and the 10 ms step keep both fields well inside `u16`.
 
@@ -135,7 +137,7 @@ A 300k-word book is about 15–25k segment rows and about 1.2 MB of packed word 
 
 *Alternative:* an `omnisync_words` table with one row per word. Rejected because it is about 20× the rows (around 300k per book, 10–15 MB with its key), and nothing needs to query a single word without its sentence. A lookup finds the sentence by index, then scans at most 40 words.
 
-- **Regenerate inserts a new row** beside the current one. The old row and its segments stay in use until the new one is ready or partial, then go in the same transaction. If the new run fails, the old map stays.
+- **Regenerate inserts a new row** beside the current one. The old row and its segments stay in use until the new one is ready, then go in the same transaction. If the new run fails, including on coverage, the old map stays.
 - **Remove deletes** the book's rows and segments, including a queued or running one, whose child is killed. Nothing re-queues on its own, so no tombstone is needed.
 - **Admin state** lives in settings: `omnisync_enabled` (boolean, off by default) and the model's id, status and error.
 - **The `omnisync_` prefix** avoids `alignment`, which already names an endpoint and `db/src/cross_format/alignment.rs`.
@@ -144,31 +146,33 @@ A 300k-word book is about 15–25k segment rows and about 1.2 MB of packed word 
 
 - **One map per book, one pair per map.** A map covers one EPUB file and one audio source. An admin picks both in the generate flow (decision 14); the server never picks a file, from the served EPUB or from anyone's link.
 - **Audio sources** are each audio file on its own, plus *all files in `ordinal` order* when the book has more than one. These are exactly the two timelines a link can produce: a narrations link plays its primary file, and a sequence link plays every file in order. Any other subset would match no reader's link, so the flow doesn't offer it and the API refuses it.
-- **Which map applies** to a user and a book: the book's map, when it is ready or partial and not stale, its `ebook_file_id` is the source position's `book_file_id`, and the link's timeline holds exactly the map's `audio_file_ids` in the same order. A sequence link matches an *all files* map; a narrations link matches a single-file map over its primary. Every other reader of the book gets the existing tiers.
+- **Which map applies** to a user and a book: the book's map, when it is ready and not stale, its `ebook_file_id` is the source position's `book_file_id`, and the link's timeline holds exactly the map's `audio_file_ids` in the same order. A sequence link matches an *all files* map; a narrations link matches a single-file map over its primary. Every other reader of the book gets the existing tiers.
 - **Staleness** covers only the map's own files. Each is fingerprinted with the same `(scan_key, wire etag)` validator links already use ([rule 09](../../../.claude/rules/09-content-validators.md)). A mismatch makes the map unusable at once, and the status reads *out of date*. Nothing re-queues the book; the sync row offers *Regenerate*.
   - A single-file map ignores changes to the book's other audio files, so adding a second narration leaves the first narration's map in use. Readers still re-confirm their links when the book's audio set changes, as today.
   - An *all files* map also goes out of date when an audio file is added to or removed from the book, because sequence links then play a different set.
 - **Regenerate** opens the same flow with the current map's pair selected. The admin can keep it or pick a different pair; either way the old map serves its pair until the new one is ready (decision 5).
 
-### 7. A new top tier, snapping to sentences
+### 7. A new top tier, snapping to words
 
-`anchor_context` checks for an applicable map first.
+`anchor_context` checks for an applicable map first. Both directions find the sentence by binary search, then scan its at most 40 packed words.
 
-- **Ebook → audio.** Binary-search the segment whose character range holds the source offset. A position between matched segments takes the next matched segment's start. That start is already `(audio_file_id, seconds into the file)`, the shape `reading_progress` stores for audio.
-- **Audio → ebook.** The source position is `(book_file_id, seconds)`. Find the segment whose span, from its start to the next segment's start in timeline order, holds that point. Its `char_start` becomes the fraction and, through `cfi_at_spine_offset` (with `derive=cfi`), the CFI.
+- **Ebook → audio.** Find the segment whose character range holds the source offset, then the last matched word starting at or before it. A position before the segment's first matched word, between segments, or on an unmatched word takes the next matched word's start. The result is `(audio_file_id, seconds into the file)`, the shape `reading_progress` stores for audio.
+- **Audio → ebook.** The source position is `(book_file_id, seconds)`. Find the segment whose span, from its start to the next segment's start in timeline order, holds that point, then the last matched word whose start is at or before it; a point in the pause before a sentence takes that sentence's first matched word. `char_start` plus the word's offset becomes the fraction and, through `cfi_at_spine_offset` (with `derive=cfi`), the CFI.
 
-Both directions snap to a sentence start instead of interpolating inside a sentence, because the spec asks for the start of the sentence. A gap longer than one chapter falls through to the existing anchors for that stretch.
+Both directions snap to a word start instead of interpolating inside a word. A gap longer than one chapter falls through to the existing anchors for that stretch.
 
-Candidates report `confidence: user_anchored` and `sentence_matched: true` (decision 8). Kobo's span derivation and kosync's xpointer path follow unchanged.
+Candidates report `confidence: user_anchored` and `word_matched: true` (decision 8). Kobo's span derivation and kosync's xpointer path follow unchanged; each lands as precisely as its position format allows (a kepub span holds several words).
 
-*Alternative:* feed every sentence into `AnchorMap` as a `(text_frac, audio_frac)` pair and reuse `interpolate`. Rejected because it interpolates inside a sentence and across unmatched gaps, and the spec forbids both.
+*Trade-off:* a reader who switches mid-sentence resumes mid-sentence. Snapping to sentence starts would give a listener the sentence's context, at the cost of up to 40 words of repeat; word-level was chosen for precision.
+
+*Alternative:* feed every word into `AnchorMap` as a `(text_frac, audio_frac)` pair and reuse `interpolate`. Rejected because it interpolates across unmatched gaps, which the spec forbids, and builds a 300k-entry map per resume.
 
 ### 8. Wire compatibility
 
 - **No new `MappingConfidence` value.** iOS decodes it as a closed enum, so a fourth value would break every shipped build's resume response.
-- **`sentence_matched`.** An optional `sentence_matched: bool` goes on `CrossFormatCandidate` and on the alignment view. The web client uses it for its copy. The mobile apps ignore it.
+- **`word_matched`.** An optional `word_matched: bool` goes on `CrossFormatCandidate` and on the alignment view. The web client uses it for its copy. The mobile apps ignore it.
 - **No permission change.** Generation is admin-only (decision 10), so `UserPermissions` and `AdminUserRow` are untouched.
-- **Android** must ignore the unknown `sentence_matched` key on `CrossFormatCandidate`, as iOS's `Codable` does (see Risks).
+- **Android** must ignore the unknown `word_matched` key on `CrossFormatCandidate`, as iOS's `Codable` does (see Risks).
 
 ### 9. The request queue
 
@@ -181,8 +185,8 @@ The queue is the `queued` rows of `omnisync_maps`, ordered by `requested_at`. It
   - Omnisync is off or its model isn't installed.
 - **What wakes the runner:** a new request, a map finishing, and boot. At boot a map left `running` returns to `queued` and runs again. That only finishes work someone asked for.
 - **Running it:** each book is one `Task::OmnisyncAlign` behind its own semaphore of 1, so at most one map is generated at a time. It does not use the scan semaphore.
-- **Turning Omnisync off** deletes the queued rows, kills the running child and deletes its row. Ready and partial maps stay in the tier.
-- **Failures** are not retried. A failed map shows its reason, and *Regenerate* is the only way to try again.
+- **Turning Omnisync off** deletes the queued rows, kills the running child and deletes its row. Ready maps stay in the tier.
+- **Failures** are not retried, including a run that ends below 90% coverage. A failed map shows its reason, and *Regenerate* is the only way to try again.
 
 ### 10. Admins only
 
@@ -206,7 +210,7 @@ Turning Omnisync on downloads it to `$OMNIBUS_DATA_DIR/omnisync/models/<id>/` an
 The `omnisync` binary has four subcommands:
 - `align`: the worker protocol.
 - `bench --manifest`: times decoding, features, inference and search, and prints realtime factors and peak RSS.
-- `eval --segments --reference`: scores segments against reference word timings. It matches words with the `similar` crate's diff and counts only runs of 3 or more matching words, as the prototype's `compare.py` did. It prints the sentence-start median, p90, the share within 1 s, and the drift slope.
+- `eval --segments --reference`: scores segments against reference word timings. It matches words with the `similar` crate's diff and counts only runs of 3 or more matching words, as the prototype's `compare.py` did. It prints sentence-start and word-start medians, p90s, the shares within 0.5 s and 1 s, the drift slope, and coverage by the decision 3 rule.
 - `decode`: a greedy transcript of a clip, for checking feature and model parity.
 
 A dev-only `omnibus-db` example builds a manifest from any EPUB and audio files, so `just omnisync-bench <epub> <audio…>` works on any book, including on a Pi.
@@ -228,21 +232,20 @@ The fixture's reference timings are static data checked into the fixture asset (
 Per DESIGN.md: quiet chrome, no new colors, and labels in Space Mono uppercase. Exact layout comes from the comps.
 
 - **Files & Details.** The existing `SyncRow` (rendered for books with both formats) gains one status line under `SyncLine`. It reads one of:
-  - *Matched sentence by sentence · Book.epub with all files*;
+  - *Matched word by word · Book.epub with all files*;
   - *Waiting to match · 2 ahead*;
-  - *Matching sentences · 38%*;
-  - *Partly matched · 61%*;
+  - *Matching · 38%*;
   - *Out of date*;
-  - *Couldn't match* with the reason;
+  - *Couldn't match* with the reason, such as *only 72% of the text lined up*;
   - *Language not supported yet*;
   - nothing, when a book has never been matched and the viewer isn't an admin.
 
-  Once a map exists, the line names its pair (the EPUB file, and *all files* or the single audio file), so a reader on another pair can see why their book isn't matched by sentence.
-  - **Controls.** Admins (decision 10) get *Generate sentence sync*, or *Regenerate* once a map exists, plus *Remove*. They are ghost small buttons, shown only while Omnisync is enabled and its model installed.
+  Once a map exists, the line names its pair (the EPUB file, and *all files* or the single audio file), so a reader on another pair can see why their book isn't matched word by word.
+  - **Controls.** Admins (decision 10) get *Generate word sync*, or *Regenerate* once a map exists, plus *Remove*. They are ghost small buttons, shown only while Omnisync is enabled and its model installed.
   - **The generate flow.** *Generate* and *Regenerate* open a dialog listing the book's files in two single-choice groups:
 
     ```
-    GENERATE SENTENCE SYNC
+    GENERATE WORD SYNC
 
     Ebook                                Audiobook
     ( ) Book.epub          · 312 KB      ( ) All files, played in order · 3 files · 11 h 02 m
@@ -331,13 +334,15 @@ These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a furthe
 
 ## Risks / Trade-offs
 
-- **[One clean, single-narrator book]** Music, accents, several narrators and abridgement are untested. → Before release, measure a commercial-style recording and a multi-narrator recording (task 0.2). Partial maps and fallback tiers bound the damage.
+- **[One clean, single-narrator book]** Music, accents, several narrators and abridgement are untested. → Before release, measure a commercial-style recording and a multi-narrator recording (task 0.2). The 90% floor fails a map that doesn't line up, and readers keep today's sync.
 - **[Pi numbers are projections]** Conformer attention may scale differently on ARM. → Benchmark on a real Pi 5 and Pi 4 (task 0.1). The release gate is at least 10× realtime on a Pi 5. Citrinet and the int8 export are the fallbacks.
 - **[Search parameters were tuned at 50 fps]** The star penalty and skip-arc cost were tuned for wav2vec2, and the Conformer run didn't use skip arcs. → Re-run the perturbation probe with the Conformer and re-tune (task 0.3).
 - **[Host load from requests]** An admin could queue dozens of books, and each takes an hour or more on a Pi. → One book at a time, under `nice`; the generate dialog states the cost; the admin switch drops the queue.
 - **[One pair per book]** Readers of another EPUB, or of another narration, get today's sync even though the book has a map. → The sync row names the mapped pair, so the reason is visible. More maps per book are a later change, and per-file audio positions (decision 5) keep it additive.
 - **[A reader's link doesn't match the pair the admin picked]** For example, the admin maps all files but readers linked the book as narrations. → The admin sees the files and picks the pair deliberately; *Regenerate* can change it.
-- **[Android decoding]** If the Android app decodes `CrossFormatCandidate` strictly, the new `sentence_matched` key breaks its resume call. → Confirm the Android decoder ignores unknown keys before release (task 6.1).
+- **[Android decoding]** If the Android app decodes `CrossFormatCandidate` strictly, the new `word_matched` key breaks its resume call. → Confirm the Android decoder ignores unknown keys before release (task 6.1).
+- **[The 90% floor fails good maps]** Commercial EPUBs carry text no narrator reads: acknowledgements, an author's note, a sample of the next book, sometimes inside body documents with no `epub:type`. Those count against coverage. → Task 0.2 measures coverage on commercial-style books. If good pairs land under 90%, widen the front- and back-matter exclusion before lowering the floor.
+- **[Mid-sentence resume]** Word-level resume drops a listener into the middle of a sentence (decision 7). → Accepted for precision; a short lead-in can be added later without changing maps.
 - **[Model hosting]** GitHub might be unreachable, or the install air-gapped. → Hash-pinned bundle and a documented manual install. Failure leaves today's sync in place.
 - **[ONNX Runtime fails to load]** → The feature reports itself unavailable on the admin card. Nothing else is affected.
 - **[Progress is stored per format, not per file]** A reader switching between two EPUBs of one book can feed the wrong file's CFI. → Map selection checks `book_file_id`, so the map only reads positions from its own EPUB. The underlying issue is out of scope.

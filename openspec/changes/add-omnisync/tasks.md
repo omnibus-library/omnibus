@@ -7,8 +7,8 @@ Prerequisites:
 ## 0. Go / no-go gate (Phase 0 prototype)
 
 - [ ] 0.1 Run `prototypes/omnisync/align.py --model conformer` on one chapter of the Jekyll & Hyde fixture on a real Raspberry Pi 5 (4 GB, active cooling) and on a Pi 4. Run the int8 export as well. Record realtime factor and peak RSS in design.md's Benchmarks, replacing the projection. Pass: the Pi 5 reaches at least 10× realtime. If it doesn't, try Citrinet-512 and int8 before reopening decision 2.
-- [ ] 0.2 Align two harder public-domain recordings with the prototype and score them with `compare.py` against Whisper references: one with music or several narrators, and one with unnarrated front matter. Record the results in Benchmarks. Pass: at least 95% of sentence starts within 1 s, and coverage that matches what is actually narrated.
-- [ ] 0.3 Re-run the perturbation probe (`--perturb`, with and without `--skip 50`) with the Conformer at 25 fps. Re-tune the star penalty and skip cost if injected sentences land worse than 99% within 1 s or the clean book loses sentences. Update decision 3's numbers.
+- [ ] 0.2 Align two harder public-domain recordings with the prototype and score them with `compare.py` against Whisper references: one with music or several narrators, and one with unnarrated front matter. Also measure word coverage, by the decision 3 rule, on two commercial-style EPUBs paired with their narrations, and on one deliberately mismatched pair (a different book). Record the results in Benchmarks. Pass: at least 95% of word starts within 0.5 s; every correctly paired book at or above 90% coverage; the mismatched pair far below it. If a correct pair lands under 90%, widen the front- and back-matter exclusion before release.
+- [ ] 0.3 Re-run the perturbation probe (`--perturb`, with and without `--skip 50`) with the Conformer at 25 fps. Re-tune the star penalty and skip cost if injected sentences land worse than 99% within 1 s or the clean book loses sentences. Then check the 0.5 confidence floor at word level: the share of correctly timed words it rejects, and of wrongly timed words it keeps, on the fixture and the mismatched pair from 0.2. Update decision 3's numbers.
 
 ## 1. Fixtures and model bundle
 
@@ -43,10 +43,13 @@ Prerequisites:
   - `search_skips_sentences_with_no_audio`
   - `search_backpointers_handle_skips_beyond_i8`
   - `search_reports_first_frame_of_each_words_first_token`
-- [ ] 2.7 Windowing, confidence and coverage (`window.rs`): 90 s windows with a 15 s margin and 1.5× slack, commit and slide rules, a 0.5 confidence floor, and coverage over narrated characters. Tests:
+- [ ] 2.7 Windowing, confidence and coverage (`window.rs`): 90 s windows with a 15 s margin and 1.5× slack, commit and slide rules, a 0.5 confidence floor per word, word coverage that leaves out front- and back-matter documents, and failure below 90%. Tests:
   - `window_commits_only_sentences_ending_before_margin`
   - `window_slides_past_audio_with_no_text`
-  - `coverage_counts_dropped_sentences_as_unmatched`
+  - `word_below_confidence_floor_is_unmatched_with_no_time`
+  - `coverage_counts_words_of_skipped_sentences_as_unmatched`
+  - `coverage_leaves_out_documents_marked_as_back_matter`
+  - `run_below_ninety_percent_coverage_reports_failure_with_share`
   - `expanded_number_takes_start_of_its_first_spoken_word`, where `1886` maps back to one original word
 - [ ] 2.8 `omnisync align` worker protocol (`cli/align.rs`):
   - reads the manifest JSON;
@@ -59,7 +62,7 @@ Prerequisites:
 
 ## 3. Tooling
 
-- [ ] 3.1 `omnisync eval` and `omnisync decode`. `eval` matches words through `similar`'s diff and counts only runs of 3 or more, then reports median, p90, share within 1 s and drift slope, for sentence starts and for word starts. Unit tests in `cli/eval/tests.rs`:
+- [ ] 3.1 `omnisync eval` and `omnisync decode`. `eval` matches words through `similar`'s diff and counts only runs of 3 or more, then reports median, p90, shares within 0.5 s and 1 s and drift slope, for sentence starts and for word starts, plus coverage. Unit tests in `cli/eval/tests.rs`:
   - `eval_ignores_matches_shorter_than_three_words`
   - `eval_reports_zero_slope_for_constant_offset`
 - [ ] 3.2 `omnisync bench --manifest`: times decoding, features, inference and search, and reports realtime factors and peak RSS. Add an `omnibus-db` example, `omnisync_manifest`, that builds a manifest from any EPUB and audio files using the real walk. Add `just omnisync-model`, `just omnisync-bench <epub> <audio…>` and `just omnisync-eval`, and document them in CLAUDE.md's quick commands. Verify that `just omnisync-bench` runs on the full fixture.
@@ -68,7 +71,7 @@ Prerequisites:
 
 ## 4. Data layer (db)
 
-- [ ] 4.1 Migration `NNNN_omnisync.sql` per rule 06: `omnisync_maps` (the pair: `ebook_file_id`, the audio source `all | file`, the resolved `audio_file_ids` and their snapshots; statuses `queued | running | ready | partial | failed`, with `requested_at`), `omnisync_segments` (`WITHOUT ROWID`, per-file `audio_file_id` and `audio_start` / `audio_end` with an index on `(map_id, audio_file_id, audio_start)`, a packed `words` BLOB per decision 5), and the settings columns `omnisync_enabled` and the model state. Run `UPDATE_MIGRATION_LOCK=1 cargo test -p omnibus-db migration_lock`. Test `migration_creates_omnisync_tables_with_cascades`, which deletes a book and checks its maps and segments are gone.
+- [ ] 4.1 Migration `NNNN_omnisync.sql` per rule 06: `omnisync_maps` (the pair: `ebook_file_id`, the audio source `all | file`, the resolved `audio_file_ids` and their snapshots; statuses `queued | running | ready | failed`, with `requested_at`), `omnisync_segments` (`WITHOUT ROWID`, per-file `audio_file_id` and `audio_start` / `audio_end` with an index on `(map_id, audio_file_id, audio_start)`, a packed `words` BLOB per decision 5), and the settings columns `omnisync_enabled` and the model state. Run `UPDATE_MIGRATION_LOCK=1 cargo test -p omnibus-db migration_lock`. Test `migration_creates_omnisync_tables_with_cascades`, which deletes a book and checks its maps and segments are gone.
 - [ ] 4.2 `db/src/omnisync/` map store: enqueue a chosen pair (idempotent while a request is queued or running), set status and progress, finish (swap the new map in and delete the old one in one transaction), remove (delete rows and segments), list for a book. The error enum wraps `sqlx` (rule 02). Tests in `omnisync/tests/store.rs`:
   - `finish_replaces_previous_map_atomically`
   - `failed_regenerate_keeps_previous_map`
@@ -97,16 +100,16 @@ Prerequisites:
 - [ ] 4.7 `Task::OmnisyncAlign` and the runner (`worker/handlers/omnisync.rs`):
   - wire `resource_key` and the semaphore of 1;
   - spawn the sibling `omnisync` binary at `nice 10` with the thread rule (debug builds honor `OMNIBUS_OMNISYNC_BIN` for tests);
-  - relay progress, convert each segment's timeline start to `(audio_file_id, seconds into file)` and store it, set `ready` / `partial` / `failed`, enforce the timeout, kill on cancel.
+  - relay progress, convert each segment's timeline start to `(audio_file_id, seconds into file)` and store it, set `ready`, or `failed` on an error or on coverage below 90%, enforce the timeout, kill on cancel.
   Tests use a stub binary that prints canned lines:
   - `align_task_stores_segments_against_the_file_they_start_in`
-  - `align_task_marks_partial_below_seventy_percent`
+  - `align_task_fails_below_ninety_percent_coverage_and_keeps_previous_map`
   - `align_task_fails_with_reason_on_nonzero_exit`
   - `align_task_kills_child_on_timeout`
 - [ ] 4.8 Request queue runner (`worker/omnisync_queue.rs`):
   - starts the oldest `queued` row when nothing is running;
   - wakes on a new request, a finished map, and boot (where `running` resets to `queued`);
-  - disabling Omnisync deletes queued rows and kills and deletes the running one, leaving ready and partial maps;
+  - disabling Omnisync deletes queued rows and kills and deletes the running one, leaving ready maps;
   - nothing else enqueues.
   Tests:
   - `queue_runs_requests_in_request_order_one_at_a_time`
@@ -119,18 +122,20 @@ Prerequisites:
 ## 5. Mapping tier
 
 - [ ] 5.1 Add the Omnisync tier to `anchor_context`, `audio_candidate` and `epub_candidate` in `db/src/cross_format/resume.rs`:
-  - snap to sentence starts in both directions;
-  - next-matched-sentence rules for unnarrated text and audio with no text;
+  - snap to word starts in both directions, through the segment then its packed words;
+  - next-matched-word rules for unnarrated text, unmatched words and audio with no text;
   - the existing anchors for gaps longer than a chapter;
-  - `confidence: user_anchored` with `sentence_matched: true`;
-  - for `derive=cfi`, the CFI built straight from `(spine_index, char_start)`.
+  - `confidence: user_anchored` with `word_matched: true`;
+  - for `derive=cfi`, the CFI built straight from `(spine_index, char_start + word offset)`.
   Tests in `cross_format/tests/omnisync.rs`:
-  - `ebook_to_audio_snaps_to_sentence_start_mid_sentence`
-  - `ebook_position_on_sentence_boundary_maps_to_that_sentence`
-  - `audio_in_pause_maps_to_following_sentence`
-  - `unnarrated_front_matter_maps_to_next_matched_sentence`
-  - `appendix_after_last_sentence_maps_to_end_of_audio`
-  - `credits_map_to_first_narrated_sentence`
+  - `ebook_to_audio_snaps_to_word_start_mid_sentence`
+  - `ebook_position_on_word_boundary_maps_to_that_word`
+  - `ebook_position_on_unmatched_word_maps_to_next_matched_word`
+  - `audio_mid_sentence_maps_to_word_being_spoken`
+  - `audio_in_pause_maps_to_first_word_of_following_sentence`
+  - `unnarrated_front_matter_maps_to_next_matched_word`
+  - `appendix_after_last_word_maps_to_end_of_audio`
+  - `credits_map_to_first_narrated_word`
   - `long_unmatched_gap_falls_back_to_chapter_tier`
   - `map_outranks_user_anchors_and_restores_them_when_stale`
   - `unlinked_book_with_map_offers_nothing`
@@ -140,17 +145,17 @@ Prerequisites:
   - `reader_linked_to_another_narration_gets_existing_tiers`
   - `audio_position_in_second_file_maps_through_per_file_segments`
 - [ ] 5.2 Kobo and KOReader follow on the new tier. Tests:
-  - in `server/src/backend/kobo/`'s suite, `follow_link_span_uses_sentence_matched_position`;
-  - in the kosync suite, `kosync_pull_returns_xpointer_of_matched_sentence`.
+  - in `server/src/backend/kobo/`'s suite, `follow_link_span_uses_word_matched_position`;
+  - in the kosync suite, `kosync_pull_returns_xpointer_of_matched_word`.
   Re-check the `kobo-validate` and `koreader-validate` skills per rule 98.
 
 ## 6. Wire types and REST API (shared, server)
 
 - [ ] 6.1 `shared/`:
-  - `sentence_matched: Option<bool>` on `CrossFormatCandidate` and on the alignment view;
+  - `word_matched: Option<bool>` on `CrossFormatCandidate` and on the alignment view;
   - new `OmnisyncStatus` (status, coverage, progress, queue position, reason, model id, and the mapped pair: ebook file and audio source), `OmnisyncPairChoices` (the book's EPUB files and audio sources for the generate dialog, with durations and the time estimate) and `OmnisyncGenerateRequest` (`ebook_file_id`, and an audio source of all files or one file id) wire types with utoipa schemas; and `OmnisyncSettings` (enabled, model state, running book, queue length).
   Serde tests in `shared/src/cross_format/tests.rs`:
-  - `candidate_without_sentence_matched_decodes`
+  - `candidate_without_word_matched_decodes`
   - `confidence_serializes_only_three_values`
   - `generate_request_round_trips_both_audio_sources`
   Confirm with the Android repo that its decoder ignores unknown keys on `CrossFormatCandidate`; file an issue there if not.
@@ -184,8 +189,8 @@ Prerequisites:
 
 ## 8. Web client (frontend-js)
 
-- [ ] 8.1 Regenerate the API client. Add an `omnisyncQuery` (polling while queued or running) and a pure `omnisyncLine(status)` copy helper. It has vitest cases for every status: ready and partial (each naming the mapped pair, with *all files* and with one file), waiting with position, matching with percent, out of date, failed, unsupported language, and never matched.
-- [ ] 8.2 In `pages/BookDetail/FilesDetails.tsx`, add the status line to `SyncRow` / `SyncLine`. Add the *Generate sentence sync* / *Regenerate* and *Remove* controls, shown only to admins while Omnisync is enabled with its model installed. *Generate* and *Regenerate* open the generate dialog (8.4). *Remove* confirms through `ConfirmDialog`, and loading follows rule 12. Storybook `play` tests in `FilesDetails.stories.tsx`:
+- [ ] 8.1 Regenerate the API client. Add an `omnisyncQuery` (polling while queued or running) and a pure `omnisyncLine(status)` copy helper. It has vitest cases for every status: ready (naming the mapped pair, with *all files* and with one file), waiting with position, matching with percent, out of date, failed with a reason and failed on coverage with its share, unsupported language, and never matched.
+- [ ] 8.2 In `pages/BookDetail/FilesDetails.tsx`, add the status line to `SyncRow` / `SyncLine`. Add the *Generate word sync* / *Regenerate* and *Remove* controls, shown only to admins while Omnisync is enabled with its model installed. *Generate* and *Regenerate* open the generate dialog (8.4). *Remove* confirms through `ConfirmDialog`, and loading follows rule 12. Storybook `play` tests in `FilesDetails.stories.tsx`:
   - each status's copy;
   - the controls open the dialog and send *Remove*;
   - the controls are absent for a user who isn't an admin, while disabled, and while the model is installing.
@@ -196,23 +201,23 @@ Prerequisites:
   - picking a single audio file sends that file's id;
   - a one-file book shows no *All files* choice;
   - *Regenerate* opens with the current pair selected.
-- [ ] 8.5 Immersive reading starts the docked audio at the mapped sentence. Extend the immersive-open path's test to assert it uses the candidate's `audio_position_seconds` when `sentence_matched`.
+- [ ] 8.5 Immersive reading starts the docked audio at the mapped word. Extend the immersive-open path's test to assert it uses the candidate's `audio_position_seconds` when `word_matched`.
 - [ ] 8.6 Playwright. Specs drive maps through the stub aligner (`OMNIBUS_OMNISYNC_BIN`):
   - a Files & Details spec: generate through the dialog (picking an EPUB and an audio source), the waiting and progress states, regenerate, remove, and absent controls for a user who isn't an admin;
   - an admin card spec: on, then off with a queued book;
-  - a cross-format spec where reading to a seeded sentence then opening the player lands on that sentence's time, and a reader linked to a different narration gets chapter-level sync.
+  - a cross-format spec where reading to a seeded word then opening the player lands on that word's time, and a reader linked to a different narration gets chapter-level sync.
   Run `just e2e-ci` on them. Update `docs/qa/agentic_exploration/flows/` for the sync row, and re-check `ui-validate` per rule 98.
 
 ## 9. iOS and Android
 
-- [ ] 9.1 No app work in version 1. Confirm on a Mac that the current iOS build, unchanged, signs in against a dev server with this change and resumes a linked, mapped book online at the matched sentence (an `ios-validate` tour). Record the result in the PR.
+- [ ] 9.1 No app work in version 1. Confirm on a Mac that the current iOS build, unchanged, signs in against a dev server with this change and resumes a linked, mapped book online at the matched word (an `ios-validate` tour). Record the result in the PR.
 
 ## 10. Integration checks
 
 - [ ] 10.1 Run `just check` and `just e2e-ci`, then a hands-on run on a dev server with the full fixture:
   - turn Omnisync on and, as an admin, generate two books from Files & Details: one over *All files*, one over a single file;
   - turn it off mid-queue and confirm the finished map stays in use;
-  - read to a sentence on the web and open the player;
+  - read to a word on the web and open the player;
   - listen and sync a mock Kobo (`kobo-validate`) and KOReader (`koreader-validate`).
   Record any sharp edges in the flow docs.
 - [ ] 10.2 Once 3.3 has passed, remove `prototypes/omnisync/`, since the Rust benchmarks are now the record.

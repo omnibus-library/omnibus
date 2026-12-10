@@ -2,53 +2,53 @@
 
 ## Purpose
 
-Lets a reader move between a book's ebook and its audiobook and land on the same sentence, using a map an admin asks the server to prepare for one of the book's ebook files and one of its audio sources. Version 1 ships on the web; the iOS and Android apps don't offer it.
+Lets a reader move between a book's ebook and its audiobook and land on the same word, using a map an admin asks the server to prepare for one of the book's ebook files and one of its audio sources. Version 1 ships on the web; the iOS and Android apps don't offer it.
 
 ## ADDED Requirements
 
-### Requirement: Reading resumes the audiobook on the same sentence
-When a reader has linked a book's formats and the book has a usable map, the position the audiobook resumes at from a newer reading position SHALL be the start of the sentence that position falls in. The audio SHALL start no later than that sentence's first spoken word and no more than 1 second before it. This binds the web client and the REST API's cross-format resume. Follow mode still decides whether the jump is applied or offered.
+### Requirement: Reading resumes the audiobook on the same word
+When a reader has linked a book's formats and the book has a usable map, the position the audiobook resumes at from a newer reading position SHALL be the start of the word that position falls in. The audio SHALL start no later than that word is spoken and no more than 1 second before it. This binds the web client and the REST API's cross-format resume. Follow mode still decides whether the jump is applied or offered.
 
 #### Scenario: Follow mode on
 - **WHEN** a reader with follow mode on reads to the middle of a sentence in chapter 12 and then opens the audiobook
-- **THEN** playback starts at the beginning of that sentence without asking
+- **THEN** playback starts at the word the reading position is on, without asking
 
 #### Scenario: Follow mode off
-- **WHEN** a reader with follow mode off reads to a sentence and then opens the audiobook
-- **THEN** the player offers to jump, and accepting starts playback at the beginning of that sentence
+- **WHEN** a reader with follow mode off reads to a word and then opens the audiobook
+- **THEN** the player offers to jump, and accepting starts playback at that word
 
-#### Scenario: Position on a sentence boundary
-- **WHEN** the reading position is the first character of a sentence
-- **THEN** playback starts at that sentence, not the one before it
+#### Scenario: Position on a word boundary
+- **WHEN** the reading position is the first character of a word
+- **THEN** playback starts at that word, not the one before it
 
-### Requirement: Listening resumes the ebook on the same sentence
-When a reader has linked a book's formats and the book has a usable map, the position the ebook resumes at from a newer listening position SHALL be the sentence being spoken at that moment. The web reader SHALL open on the page containing it. The REST API SHALL return that sentence's position, as a CFI when one is requested. Follow mode decides whether the jump is applied or offered.
+### Requirement: Listening resumes the ebook on the same word
+When a reader has linked a book's formats and the book has a usable map, the position the ebook resumes at from a newer listening position SHALL be the word being spoken at that moment. The web reader SHALL open on the page containing it. The REST API SHALL return that word's position, as a CFI when one is requested. Follow mode decides whether the jump is applied or offered.
 
 #### Scenario: Paused mid-sentence
 - **WHEN** a reader pauses the audiobook partway through a sentence and opens the ebook
-- **THEN** the reader opens on the page containing that sentence
+- **THEN** the reader opens on the page containing the word being spoken when playback paused
 
 #### Scenario: Paused in the silence between sentences
 - **WHEN** the listening position falls in the pause after one sentence and before the next
-- **THEN** the ebook resumes at the sentence that follows the pause
+- **THEN** the ebook resumes at the first word of the sentence that follows the pause
 
 ### Requirement: Synced devices follow on their next sync
-For a book whose formats are linked with follow mode on, a Kobo or KOReader device SHALL receive, on its next sync, the ebook position of the sentence a newer listening position is in. Devices SHALL need no new software, and the position SHALL use each device's existing position format.
+For a book whose formats are linked with follow mode on, a Kobo or KOReader device SHALL receive, on its next sync, the ebook position of the word a newer listening position is in, as precisely as the device's existing position format can express it. Devices SHALL need no new software.
 
 #### Scenario: Listening then picking up a Kobo
 - **WHEN** a reader listens to chapter 5 on the web player, stops mid-chapter, and syncs their Kobo
-- **THEN** the Kobo opens the book at the sentence where listening stopped
+- **THEN** the Kobo opens the book at the position holding the word where listening stopped
 
 #### Scenario: Reading on KOReader then listening
 - **WHEN** a reader's KOReader pushes a position through progress sync and the reader then opens the audiobook on the web
-- **THEN** playback resumes at the sentence KOReader reported
+- **THEN** playback resumes at the word KOReader reported
 
-### Requirement: Immersive reading starts the audio at the reader's sentence
-On the web, opening immersive reading for a book with a usable map SHALL start the audio at the sentence the reading position falls in.
+### Requirement: Immersive reading starts the audio at the reader's word
+On the web, opening immersive reading for a book with a usable map SHALL start the audio at the word the reading position falls in.
 
 #### Scenario: Opening immersive reading mid-chapter
 - **WHEN** a reader whose ebook position is mid-chapter opens immersive reading
-- **THEN** the docked audio starts at the beginning of the sentence the reader is on
+- **THEN** the docked audio starts at the word the reader is on
 
 ### Requirement: The iOS and Android apps don't support Omnisync in version 1
 The iOS and Android apps SHALL offer no Omnisync controls, no Omnisync status and no offline map in version 1, and SHALL need no change for this release. Their online cross-format resume SHALL keep calling the existing endpoint, which returns whatever position the server maps, map-backed or not. Switching formats offline on iOS SHALL behave as it does today.
@@ -59,7 +59,7 @@ The iOS and Android apps SHALL offer no Omnisync controls, no Omnisync status an
 
 #### Scenario: iOS online resume on a mapped book
 - **WHEN** a linked reader on iOS, online, opens the audiobook after reading on the web
-- **THEN** the app jumps to the position the server returns, which is the matched sentence
+- **THEN** the app jumps to the position the server returns, which is the matched word
 
 #### Scenario: iOS offline switch
 - **WHEN** a reader in airplane mode switches formats in the iOS app
@@ -77,26 +77,30 @@ When a usable map exists, it SHALL decide the mapped position, ahead of any sync
 
 #### Scenario: Map ready after the reader declared sync points
 - **WHEN** a reader declared sync points before the book's map was ready
-- **THEN** once the map is ready, positions map by sentence and the sync points are kept
+- **THEN** once the map is ready, positions map by word and the sync points are kept
 
 #### Scenario: Map removed
 - **WHEN** the book's map is removed or goes out of date
 - **THEN** positions map through the reader's declared sync points again
 
-### Requirement: Text and audio with no counterpart map to the nearest matched sentence
-Text the audiobook does not narrate, such as front matter, footnotes or appendices, SHALL map to the start of the next matched sentence. If no sentence follows, it SHALL map to the end of the audio. Audio with no text, such as credits, music or intros, SHALL map to the next matched sentence. A position SHALL never map to text or audio the map did not match.
+### Requirement: Text and audio with no counterpart map to the nearest matched word
+Text the audiobook does not narrate, such as front matter, footnotes or appendices, SHALL map to the start of the next matched word. If no word follows, it SHALL map to the end of the audio. Audio with no text, such as credits, music or intros, SHALL map to the next matched word. A word the map could not match SHALL map to the next matched word. A position SHALL never map to text or audio the map did not match.
 
 #### Scenario: Reading the copyright page
 - **WHEN** the reading position is on the copyright page, which is not narrated, and the reader opens the audiobook
-- **THEN** playback starts at the first narrated sentence after that page
+- **THEN** playback starts at the first narrated word after that page
 
 #### Scenario: Listening to the opening credits
 - **WHEN** the listening position is in the publisher's opening credits and the reader opens the ebook
-- **THEN** the ebook opens at the first sentence the audio narrates
+- **THEN** the ebook opens at the first word the audio narrates
 
 #### Scenario: Reading an unnarrated appendix
-- **WHEN** the reading position is in an appendix after the last narrated sentence
+- **WHEN** the reading position is in an appendix after the last narrated word
 - **THEN** the mapped audio position is the end of the audiobook
+
+#### Scenario: An unmatched word
+- **WHEN** the reading position is on a word the map could not match
+- **THEN** playback starts at the next matched word
 
 ### Requirement: Books without a usable map keep today's sync
 A book SHALL map positions through the existing tiers, exactly as before this change, when it has no usable map. That is the case when it has never been matched, or its map is queued, running, failed or out of date.
@@ -105,12 +109,24 @@ A book SHALL map positions through the existing tiers, exactly as before this ch
 - **WHEN** a linked reader switches formats while the book's map is being generated
 - **THEN** the position maps by matched chapters or percentage, as it did before this change
 
-### Requirement: Partly matched books use their matched stretches
-A map SHALL be used even when only part of the narrated text matched. Positions inside matched stretches SHALL map by sentence. Positions in unmatched stretches longer than one chapter SHALL map through the existing tiers for that stretch.
+### Requirement: A map below 90% coverage fails
+Coverage SHALL be the share of the ebook's narrated words that the map matched. A generation that ends with coverage below 90% SHALL fail with a reason that gives the share matched, and SHALL NOT be used. A map at 90% or above SHALL be used, and positions in an unmatched stretch longer than one chapter SHALL map through the existing tiers for that stretch.
 
-#### Scenario: Abridged middle section
-- **WHEN** a book's audio skips a long section the ebook contains, and the reader is in a matched chapter after it
-- **THEN** the position maps by sentence
+#### Scenario: Wrong pair picked
+- **WHEN** an admin generates a map for an EPUB and an audiobook of different books, and 4% of the words match
+- **THEN** the map fails, the sync row says it couldn't match and that only 4% of the text lined up, and readers keep today's sync
+
+#### Scenario: Abridged recording
+- **WHEN** a map's audio skips sections of the ebook and 84% of the words match
+- **THEN** the map fails, and readers keep today's sync
+
+#### Scenario: Short gap in a usable map
+- **WHEN** a map reaches 96% coverage and its audio skips one long chapter the ebook contains
+- **THEN** the map is used, positions in matched chapters map by word, and positions in the skipped chapter map through the existing tiers
+
+#### Scenario: Regenerating below the floor
+- **WHEN** an admin regenerates a book whose map is ready, and the new run reaches only 80% coverage
+- **THEN** the new run fails and the previous map stays in use
 
 ### Requirement: Maps are generated only when an admin asks
 A map SHALL be generated only when an admin completes the *Generate* (or *Regenerate*) flow for that book in the **Files & Details** tab of the web book page. Nothing else SHALL start generation: not a scan, a new or changed file, a link being confirmed, a server restart, a model change, or the admin turning Omnisync on.
@@ -181,7 +197,7 @@ A book SHALL have at most one map in version 1, covering one EPUB file and one a
 
 #### Scenario: Reader on the mapped pair
 - **WHEN** the map covers the first EPUB with all three audio files in order, and a reader linked in sequence reads that EPUB and opens the audiobook
-- **THEN** playback starts at the matched sentence
+- **THEN** playback starts at the matched word
 
 #### Scenario: Reader on another EPUB
 - **WHEN** the map covers the first EPUB and a linked reader reads the second EPUB, then opens the audiobook
@@ -211,11 +227,11 @@ While a book's map is being regenerated, the existing map SHALL stay in use unle
 
 #### Scenario: Regenerating a usable map
 - **WHEN** an admin regenerates a book whose map is ready
-- **THEN** positions keep mapping by sentence through the old map until the new one finishes
+- **THEN** positions keep mapping by word through the old map until the new one finishes
 
 #### Scenario: Regenerating with a different pair
 - **WHEN** an admin regenerates a book's map and picks a different audio source
-- **THEN** readers on the old pair keep the old map until the new one is ready, and from then on only readers on the new pair map by sentence
+- **THEN** readers on the old pair keep the old map until the new one is ready, and from then on only readers on the new pair map by word
 
 ### Requirement: An admin can remove a book's map
 Pressing *Remove* SHALL delete the book's map, and SHALL cancel the book's generation if it is queued or running. The book SHALL then map through the existing tiers until an admin generates a map again.
@@ -233,7 +249,7 @@ When the map's EPUB file, or any audio file the map covers, changes after the ma
 
 #### Scenario: Replacing the EPUB with a new edition
 - **WHEN** the map's EPUB file is replaced and rescanned
-- **THEN** positions stop mapping by sentence immediately, and the book is not queued until an admin presses *Regenerate*
+- **THEN** positions stop mapping by word immediately, and the book is not queued until an admin presses *Regenerate*
 
 #### Scenario: Adding a second narration to a single-file map
 - **WHEN** the map covers narration A's single file and a scan adds narration B's file
@@ -251,22 +267,22 @@ Books whose language is not English SHALL not offer *Generate*, and their sync r
 - **THEN** *Generate* isn't offered, and the sync row says the language isn't supported yet
 
 ### Requirement: Readers can see how a book is matched on the web
-For a book with both formats, the web Files & Details tab SHALL say whether its formats are matched sentence by sentence, waiting to be matched, being matched (with progress), partly matched, out of date, or failed and why. The REST API's resume and alignment responses SHALL say when a position came from a map. The UI SHALL describe this in plain words, without terms such as "alignment", "CTC" or "media overlay".
+For a book with both formats, the web Files & Details tab SHALL say whether its formats are matched word by word, waiting to be matched, being matched (with progress), out of date, or failed and why, including when too little of the text matched. The REST API's resume and alignment responses SHALL say when a position came from a map. The UI SHALL describe this in plain words, without terms such as "alignment", "CTC" or "media overlay".
 
 #### Scenario: Map ready
 - **WHEN** a reader opens the Files & Details tab of a book with a usable map
-- **THEN** the sync row says the formats are matched sentence by sentence
+- **THEN** the sync row says the formats are matched word by word
 
 #### Scenario: Map in progress
 - **WHEN** the book's map is being generated
-- **THEN** the sync row says sentences are being matched and shows how far along it is
+- **THEN** the sync row says the book is being matched and shows how far along it is
 
-#### Scenario: Partly matched
-- **WHEN** less than 70% of the book's narrated text matched
-- **THEN** the sync row says the book is partly matched, with the share that matched
+#### Scenario: Too little matched
+- **WHEN** a book's map failed because 72% of its words matched
+- **THEN** the sync row says the formats couldn't be matched and that 72% of the text lined up
 
 ### Requirement: The sync row names the mapped pair
-When a book has a map, the web Files & Details sync row SHALL name the ebook file and the audio the map covers, so a reader on another pair can see why their book isn't matched by sentence.
+When a book has a map, the web Files & Details sync row SHALL name the ebook file and the audio the map covers, so a reader on another pair can see why their book isn't matched word by word.
 
 #### Scenario: Reader on an unmapped narration
 - **WHEN** a book's map covers narration A's file and a reader of narration B opens Files & Details
@@ -285,11 +301,11 @@ An admin SHALL be able to turn Omnisync on and off from the Admin page. Turning 
 
 #### Scenario: Turning Omnisync off mid-generation
 - **WHEN** an admin turns Omnisync off while one map is generating and two are queued
-- **THEN** the running generation stops, the queue is emptied, the controls disappear, and finished maps keep mapping by sentence
+- **THEN** the running generation stops, the queue is emptied, the controls disappear, and finished maps keep mapping by word
 
 ### Requirement: Older clients keep working
-Responses SHALL keep reporting mapping confidence with the three values clients already decode. Any new information SHALL arrive in optional fields that older clients can ignore. An older client SHALL get sentence-level positions through the endpoints it already calls.
+Responses SHALL keep reporting mapping confidence with the three values clients already decode. Any new information SHALL arrive in optional fields that older clients can ignore. An older client SHALL get word-level positions through the endpoints it already calls.
 
 #### Scenario: Shipped iOS build reads a map-backed resume
 - **WHEN** an iOS build from before this change asks for a cross-format resume on a book with a usable map
-- **THEN** the response decodes, and the build jumps to the sentence-level position
+- **THEN** the response decodes, and the build jumps to the word-level position
