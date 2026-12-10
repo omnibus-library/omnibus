@@ -375,6 +375,41 @@ export function PeopleGlyph({ size = 13 }: GlyphProps) {
   );
 }
 
+/** Three people, for every reader on the server. */
+export function EveryoneGlyph({ size = 14 }: GlyphProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      {...stroked}
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="7" r="3" />
+      <path d="M6.5 20v-1.5a4 4 0 0 1 4-4h3a4 4 0 0 1 4 4V20" />
+      <circle cx="4.5" cy="9.5" r="2" />
+      <path d="M1 19v-1a3 3 0 0 1 3-3" />
+      <circle cx="19.5" cy="9.5" r="2" />
+      <path d="M23 19v-1a3 3 0 0 0-3-3" />
+    </svg>
+  );
+}
+
+/** A chevron up over one down, for a control that opens a list to choose from. */
+export function ChevronUpDownGlyph({ size = 12 }: GlyphProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      {...stroked}
+      aria-hidden="true"
+    >
+      <path d="M7 9l5-5 5 5M7 15l5 5 5-5" />
+    </svg>
+  );
+}
+
 /** An up arrow, for an ascending sort. */
 export function ArrowUpGlyph({ size = 13 }: GlyphProps) {
   return (

@@ -753,9 +753,6 @@
   margin-top: 10px;
   color: var(--bad);
 }
-.rd-selection-popover .aud-list {
-  margin-top: 8px;
-}
 .rd-note-composer {
   position: absolute;
   top: 50%;
@@ -1040,6 +1037,11 @@
   }
   .rd-scrim-clear {
     display: none;
+  }
+  /* The popover sits at the screen's foot here, so Seen by's choices open upward. */
+  .rd-selection-popover .aud-seen-more .shd-menu {
+    top: auto;
+    bottom: calc(100% + 6px);
   }
   .rd-selection-popover {
     top: auto !important;

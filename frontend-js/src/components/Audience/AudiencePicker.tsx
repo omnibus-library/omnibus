@@ -1,7 +1,13 @@
 import { useId } from "react";
 import { type AudienceChoice, sameAudience } from "../../api";
 import { classes } from "../../classes";
-import { LockGlyph, PeopleGlyph } from "../Glyphs/Glyphs";
+import {
+  ChevronUpDownGlyph,
+  EveryoneGlyph,
+  LockGlyph,
+  PeopleGlyph,
+} from "../Glyphs/Glyphs";
+import { MenuButton } from "../MoreMenu/MenuButton";
 import {
   type AudienceClub,
   type AudienceOption,
@@ -15,6 +21,51 @@ type PickerProps = {
   value: AudienceChoice;
   onChange: (choice: AudienceChoice) => void;
 };
+
+/** The mark each audience wears: a lock for only you, people for a club, a crowd for everyone. */
+export function AudienceIcon({ choice }: { choice: AudienceChoice }) {
+  if (choice.audience === "private") return <LockGlyph size={13} />;
+  if (choice.audience === "club") return <PeopleGlyph size={14} />;
+  return <EveryoneGlyph size={15} />;
+}
+
+/** Who can see it as one row: `Seen by` and the current choice, which opens the choices; the unlock line rides under the shared ones. */
+export function AudienceSeenBy({ options, value, onChange }: PickerProps) {
+  const current =
+    options.find((o) => sameAudience(o.choice, value)) ?? options[0];
+  if (!current) return null;
+  return (
+    <div className="aud-seen" data-testid="audience-seen-by">
+      <span className="aud-seen-label" aria-hidden="true">
+        Seen by
+      </span>
+      <MenuButton
+        className="aud-seen-btn"
+        wrapClass="aud-seen-more"
+        ariaLabel={`Seen by ${current.label}`}
+        menuLabel="Who can see it"
+        radio
+        checkBesideIcon
+        items={options.map(({ choice, label }) => ({
+          label,
+          testId: `audience-${choice.audience}${choice.clubId === null ? "" : `-${choice.clubId}`}`,
+          checked: sameAudience(choice, value),
+          icon: <AudienceIcon choice={choice} />,
+          description: choice.audience === "private" ? undefined : UNLOCK_HINT,
+          onSelect: () => onChange(choice),
+        }))}
+      >
+        <span className="aud-seen-icon">
+          <AudienceIcon choice={current.choice} />
+        </span>
+        <span className="aud-seen-value">{current.label}</span>
+        <span className="aud-seen-chevron">
+          <ChevronUpDownGlyph size={12} />
+        </span>
+      </MenuButton>
+    </div>
+  );
+}
 
 /** Who can see it, as a list of radio rows: a lock beside Only me, people beside a club, and the unlock line under a shared choice. */
 export function AudienceList({ options, value, onChange }: PickerProps) {
