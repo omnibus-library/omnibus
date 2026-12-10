@@ -24,8 +24,8 @@ use crate::auth::AuthUser;
 /// in `club_ids`, or `everyone`; `everyone` and `private` never combine with clubs, and
 /// any `club_ids` sent with them are dropped. Each call replaces the whole audience, so
 /// send every club it should keep. Each club must be one you're in that is reading the
-/// book or has read it; one club that fails refuses the whole request. Leaving a club
-/// takes your notes out of it, and a note it was the last club of becomes `private`.
+/// book or has read it, or one the highlight is already shared with: a note stays with
+/// a club after you leave it. One club that fails refuses the whole request.
 ///
 /// Works on any of your highlights, including ones a Kobo or KOReader made; your devices
 /// see no change. Only highlights in EPUB books can be shared. A member of any of its
@@ -38,7 +38,7 @@ use crate::auth::AuthUser;
     request_body = SetAudience,
     responses(
         (status = 204, description = "The audience is saved."),
-        (status = 400, description = "The book isn't an EPUB, a club in `club_ids` isn't reading it or you aren't in it, or a club audience names no club or more than 100."),
+        (status = 400, description = "The book isn't an EPUB, a club in `club_ids` isn't reading it or you aren't in it and the highlight isn't already shared with it, or a club audience names no club or more than 100."),
         (status = 403, description = "An admin has turned clubs off and the audience is a club; the body is `clubs_disabled`."),
         (status = 404, description = "You have no highlight with that id, or a club in `club_ids` is a private club you can't see."),
     ),
@@ -72,7 +72,7 @@ pub(super) async fn put_highlight_audience(
     request_body = BulkSetAudience,
     responses(
         (status = 204, description = "Every highlight has the audience."),
-        (status = 400, description = "No ids or more than 1,000, a book isn't an EPUB, a club in `club_ids` isn't reading it or you aren't in it, or a club audience names no club or more than 100."),
+        (status = 400, description = "No ids or more than 1,000, a book isn't an EPUB, a club in `club_ids` isn't reading it or you aren't in it and not every highlight is already shared with it, or a club audience names no club or more than 100."),
         (status = 403, description = "An admin has turned clubs off and the audience is a club; the body is `clubs_disabled`."),
         (status = 404, description = "One of the ids is not a highlight of yours, or a club in `club_ids` is a private club you can't see."),
     ),

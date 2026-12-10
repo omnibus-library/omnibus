@@ -39,7 +39,7 @@ Additive migrations from the next free number (rule 06), all forward-only:
 - `annotation_clubs` — (`annotation_id`, `club_id`) primary key, both cascading, indexed on `club_id`: the one or more clubs a `club` highlight is shared with. `private` and `everyone` highlights have no rows.
 - Settings key `clubs_enabled`, default on.
 
-Deleting a club deletes its rows by cascade and, in the same statement, resets to `private` every `club` highlight that club was the last link of. A highlight shared with other clubs too keeps them and stays a club note. Leaving or being removed from a club drops that club's links from the member's highlights, by a trigger on `club_members`, and resets to `private` any it was the last link of; their links to other clubs stay. Every club in an audience write is checked, so a club the author has left can't be named again.
+Deleting a club deletes its rows by cascade and, in the same statement, resets to `private` every `club` highlight that club was the last link of. A highlight shared with other clubs too keeps them and stays a club note. Leaving or being removed from a club leaves the member's highlights and their links alone: a note stays with the club, and its remaining members still see it. Every club in an audience write is checked for membership, except one every highlight in the write is already shared with, so an author who left a club can re-send an audience that keeps it but can't add it to another highlight.
 
 ### One access resolver, typed errors
 

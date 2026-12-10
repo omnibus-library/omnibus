@@ -48,7 +48,7 @@ The book page's highlights list SHALL let the author change the audience of any 
 - **THEN** it becomes a shared note under the same unlock rule as one made in the reader
 
 ### Requirement: A club audience must be a club reading the book
-A highlight SHALL be shareable with a club only if the author is a member and the book is that club's current book or in its history; every club in the audience SHALL meet this, or none is applied. Binds: REST API.
+A highlight SHALL be shareable with a club only if the author is a member and the book is that club's current book or in its history; every club in the audience SHALL meet this, or none is applied. A club the highlight is already shared with SHALL stay allowed after its author leaves or is removed from it, so the author can change the rest of the audience without losing it. Binds: REST API.
 
 #### Scenario: Sharing with a club that never read the book
 - **WHEN** a member shares a highlight with a club that has never had this book
@@ -56,6 +56,14 @@ A highlight SHALL be shareable with a club only if the author is a member and th
 
 #### Scenario: One club of two never read the book
 - **WHEN** a member shares a highlight with two clubs, one of which has never had this book
+- **THEN** the request is rejected and the audience is unchanged
+
+#### Scenario: Keeping a club after leaving it
+- **WHEN** an author who left one of a highlight's two clubs sends both clubs again
+- **THEN** the highlight stays shared with both
+
+#### Scenario: Adding a club after leaving it
+- **WHEN** an author shares a highlight with a club they left that it was never shared with
 - **THEN** the request is rejected and the audience is unchanged
 
 ### Requirement: Shared notes are EPUB-only
@@ -159,15 +167,15 @@ Cards on the tab SHALL carry no audience tag, since every note there is shared w
 - **THEN** there is no recolour, no delete and no "Open in book"
 
 ### Requirement: Club notes follow membership
-A note shared with a club SHALL stay visible to that club's members after the club finishes the book. A user who leaves or is removed SHALL no longer see that club's notes, and SHALL take their own notes out of it: the club is dropped from each of their highlights' audiences, and a highlight it was the last club of SHALL return to only its author. Their highlights' other clubs SHALL be unchanged. Binds: REST API.
+A note shared with a club SHALL stay visible to that club's members after the club finishes the book and after its author leaves or is removed from the club; its audience SHALL be unchanged. A user who leaves or is removed SHALL no longer see that club's notes from other members. Binds: REST API.
 
 #### Scenario: Author leaves the club
 - **WHEN** a member who shared notes with a club leaves it
-- **THEN** remaining members no longer see those notes, and each note shared with no other club is private again
+- **THEN** remaining members still see those notes
 
 #### Scenario: Author leaves one of two clubs
 - **WHEN** a member who shared a note with two clubs leaves one of them
-- **THEN** the note stays shared with the other club only
+- **THEN** the note stays shared with both clubs, and members of each still see it
 
 #### Scenario: Removed member
 - **WHEN** a member is removed from a club
