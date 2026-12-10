@@ -483,11 +483,14 @@ struct JournalBody: View {
 
     enum Face {
         case reading, interface
+        /// A note under a card's passage.
+        case note
 
         var font: Font {
             switch self {
             case .reading: .display(18)
             case .interface: .ui(16)
+            case .note: .ui(15)
             }
         }
 
@@ -495,6 +498,7 @@ struct JournalBody: View {
             switch self {
             case .reading: 6
             case .interface: 4
+            case .note: 3
             }
         }
     }

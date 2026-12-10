@@ -58,6 +58,8 @@ struct ClubDetailView: View {
     @State private var turnFrom: CGFloat = 1
     @State private var scrolledPast = false
     @State private var tabsPinned = false
+    /// Whether the Notes search field has focus: the bottom bar then stays under the keyboard.
+    @State private var searchFocused = false
     @State private var showInvite = false
     @State private var showEdit = false
     @State private var showHandOver = false
@@ -248,8 +250,10 @@ struct ClubDetailView: View {
             }
         }
         .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: BookDetailView.barRow) }
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar(club) }
+        .ignoresSafeArea(searchFocused ? [.keyboard] : [], edges: .bottom)
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top > StageCover.height * ClubStage.coverScale + 40
         } action: { _, past in
@@ -282,6 +286,7 @@ struct ClubDetailView: View {
                 ClubNotesTab(
                     notes: notes, model: model, club: club, viewer: app.user, myClubs: myClubs.clubs,
                     jumpClearance: BookDetailView.tabStrip + 16,
+                    onSearchFocus: { searchFocused = $0 },
                     onShare: { showShare = true },
                     onOpenInBook: { openInBook($0) }
                 )

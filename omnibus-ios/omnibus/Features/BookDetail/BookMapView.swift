@@ -1,7 +1,9 @@
 //  BookMapView.swift
 //  The map card on the Highlights tab: the whole book as columns, each as wide as its share and
 //  marked with its highlights, the reader's place on it, and the "Jump to chapter" menu that does
-//  the jumping on a phone — the columns themselves are too small a target for a finger. Where the
+//  the jumping on a phone — the columns themselves are too small a target for a finger. Bars stand on a
+//  dashed baseline, a column not yet reached keeping its ghost track; while searching a matching column
+//  is one bar in the match tint and the rest fall back to ghosts. Where the
 //  page is wide, each column is a button of its own. Other readers with notes in a chapter show as
 //  their faces over its column, never as marks.
 
@@ -12,9 +14,11 @@ struct BookMapView: View {
     let mark: ReaderMark?
     /// The line a search leaves in the card.
     var summary: String?
-    /// Whether a search is narrowing the map: the columns holding no match are dimmed, and the rest
-    /// carry how many they hold.
+    /// Whether a search is narrowing the map: the columns holding no match fall back to ghosts, and the
+    /// rest are one bar each in the match tint.
     var searching = false
+    /// The map before any filter, whose marks a search keeps as ghosts in the columns it empties.
+    var ghost: BookMap?
     /// Whether choosing a chapter jumps to it. Off while the search field is up, which lists rows only.
     var jumps = true
     /// Who wrote the notes that are not the reader's own, for the faces over their columns.
@@ -29,12 +33,18 @@ struct BookMapView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private static let plateHeight: CGFloat = 64
+    /// The bars' plot: the bars rise 54 from a dashed baseline 4 below them, in a frame 76 tall.
+    private static let barPlot: CGFloat = 54
+    private static let barFrame: CGFloat = 76
     /// Room above the plates for the marker's label, and the faces over a column.
     private static let labelRoom: CGFloat = 26
     private static let faceSize: CGFloat = 16
 
-    /// Room below the plates for the column numbers, or for the match counts, which may take two lines.
-    private var numberRoom: CGFloat { searching ? 30 : 18 }
+    /// Taken from the unfiltered map when there is one, so a search never turns bars into dots.
+    private var isBars: Bool { (ghost ?? map).marks == .bars }
+    private var frameHeight: CGFloat { isBars ? Self.barFrame : Self.plateHeight }
+    /// Room below the dot plates for the column numbers; the bars have only the footer line.
+    private var numberRoom: CGFloat { isBars ? 0 : 18 }
 
     /// Where the page is wide a column is a button, named for its chapter; on a phone it is decoration
     /// and the "Jump to chapter" menu does the jumping.
@@ -45,20 +55,28 @@ struct BookMapView: View {
             GeometryReader { proxy in
                 columns(width: proxy.size.width)
             }
-            .frame(height: Self.labelRoom + Self.plateHeight + numberRoom)
+            .frame(height: Self.labelRoom + frameHeight + numberRoom)
             .accessibilityHidden(!columnsAreButtons)
 
-            if summary != nil || showsJump {
-                HStack {
+            if summary != nil || showsJump || firstLabel != nil {
+                HStack(spacing: 8) {
                     if let summary {
                         Text(summary)
-                            .font(.ui(14))
+                            .font(.ui(13))
                             .foregroundStyle(palette.ink1Color)
-                            .padding(.vertical, 12)
+                    } else if let firstLabel {
+                        Text(firstLabel)
+                            .font(.monoUI(11))
+                            .foregroundStyle(palette.ink3Color)
+                            .padding(.leading, 0)
+                            .accessibilityHidden(true)
                     }
                     Spacer(minLength: 0)
                     if showsJump { jumpMenu }
                 }
+                .frame(minHeight: 25)
+                .padding(.top, isBars ? 8 : 0)
+                .padding(.bottom, 4)
             }
         }
         .padding(.horizontal, 16)
@@ -73,34 +91,34 @@ struct BookMapView: View {
         jumps && !map.filled.isEmpty
     }
 
+    /// The bars' first label, at the left of the footer: the first column's number, once the line has
+    /// no search summary in its place.
+    private var firstLabel: String? {
+        isBars && !searching && !map.columns.isEmpty ? "Ch. 1" : nil
+    }
+
     // MARK: - Columns
 
     private func columns(width: CGFloat) -> some View {
         let frames = ColumnFrames(weights: map.columns.map { $0.weight }, width: width)
         let busiest = max(1, map.columns.map { $0.highlights.count }.max() ?? 1)
+        let busiestMatch = max(1, map.columns.map { $0.highlights.count + $0.others.count }.max() ?? 1)
         let numbered = BookMapRules.numberedColumns(weights: map.columns.map { $0.weight })
-        let counts = CountLabels(map: map, frames: frames, width: width)
         let below = Self.labelRoom + Self.plateHeight + 4
         return ZStack(alignment: .topLeading) {
             ForEach(map.columns) { column in
-                control(column, width: frames.widths[column.index], busiest: busiest)
-                    .offset(x: frames.starts[column.index], y: Self.labelRoom)
+                control(
+                    column, width: frames.widths[column.index], busiest: busiest,
+                    busiestMatch: busiestMatch
+                )
+                .offset(x: frames.starts[column.index], y: Self.labelRoom)
                 faces(column, start: frames.starts[column.index], width: width)
-                if numbered.contains(column.index) && !searching {
+                if !isBars && numbered.contains(column.index) {
                     Text("\(column.index + 1)")
                         .font(.monoUI(10))
                         .foregroundStyle(palette.ink3Color)
                         .accessibilityHidden(true)
                         .offset(x: frames.starts[column.index], y: below)
-                }
-            }
-            if searching {
-                ForEach(counts.labels) { label in
-                    Text(label.text)
-                        .font(.monoUI(10, weight: .bold))
-                        .foregroundStyle(palette.ink0Color)
-                        .accessibilityHidden(true)
-                        .offset(x: label.x, y: below + CGFloat(label.line) * 12)
                 }
             }
             if let mark {
@@ -112,18 +130,29 @@ struct BookMapView: View {
 
     /// A column, which jumps to its chapter when it holds anything and the columns are buttons.
     @ViewBuilder
-    private func control(_ column: MapColumn, width: CGFloat, busiest: Int) -> some View {
+    private func control(
+        _ column: MapColumn, width: CGFloat, busiest: Int, busiestMatch: Int
+    ) -> some View {
         if columnsAreButtons, !column.isEmpty {
             Button {
                 Haptics.select()
                 onJump(column.index)
             } label: {
-                plate(column, width: width, busiest: busiest)
+                drawn(column, width: width, busiest: busiest, busiestMatch: busiestMatch)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(columnLabel(column))
         } else {
-            plate(column, width: width, busiest: busiest)
+            drawn(column, width: width, busiest: busiest, busiestMatch: busiestMatch)
+        }
+    }
+
+    @ViewBuilder
+    private func drawn(_ column: MapColumn, width: CGFloat, busiest: Int, busiestMatch: Int) -> some View {
+        if isBars {
+            barColumn(column, width: width, busiest: busiest, busiestMatch: busiestMatch)
+        } else {
+            plate(column, width: width)
         }
     }
 
@@ -148,15 +177,12 @@ struct BookMapView: View {
         }
     }
 
-    private func plate(_ column: MapColumn, width: CGFloat, busiest: Int) -> some View {
+    private func plate(_ column: MapColumn, width: CGFloat) -> some View {
         let ahead = mark.map { column.index > $0.column } ?? false
         let dimmed = ahead || (searching && column.isEmpty)
         return ZStack(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 3, style: .continuous).fill(palette.bg2Color)
-            switch map.marks {
-            case .dots: dots(column, width: width)
-            case .bars: bar(column, busiest: busiest)
-            }
+            dots(column, width: width)
         }
         .frame(width: width, height: Self.plateHeight)
         .clipped()
@@ -186,12 +212,48 @@ struct BookMapView: View {
         .padding(.bottom, CGFloat(BookMapRules.dotInset / 2))
     }
 
-    /// One bar `share` of the plate high, split by colour.
-    private func bar(_ column: MapColumn, busiest: Int) -> some View {
-        let count = column.highlights.count
-        let height = count == 0 ? 0 : max(3, Self.plateHeight * CGFloat(count) / CGFloat(busiest))
+    /// A bars column: its bar on the dashed baseline, over a ghost track while the reader has yet to
+    /// reach it. A search draws one bar in the match tint, or the column's ghosted marks if it holds none.
+    private func barColumn(
+        _ column: MapColumn, width: CGFloat, busiest: Int, busiestMatch: Int
+    ) -> some View {
+        let ahead = mark.map { column.index > $0.column } ?? false
+        let matches = column.highlights.count + column.others.count
+        let ghosts = searching && column.isEmpty ? ghost?.columns[safe: column.index] : nil
         return VStack(spacing: 0) {
-            ForEach(Array(BookMapRules.colorMix(column.highlights).enumerated()), id: \.offset) { _, share in
+            ZStack(alignment: .bottom) {
+                if ahead {
+                    Rectangle().fill(palette.ink0Color.opacity(0.035))
+                }
+                if searching {
+                    if matches > 0 {
+                        Rectangle()
+                            .fill(palette.bookText)
+                            .frame(height: Self.barPlot * (0.4 + 0.6 * CGFloat(matches) / CGFloat(busiestMatch)))
+                    } else if let ghosts {
+                        stack(ghosts.highlights, busiest: max(busiest, ghosts.highlights.count))
+                            .opacity(0.1)
+                    }
+                } else {
+                    stack(column.highlights, busiest: busiest)
+                }
+            }
+            .frame(width: width, height: Self.barPlot, alignment: .bottom)
+            Spacer(minLength: 4)
+            Rectangle()
+                .fill(palette.ink0Color.opacity(0.16))
+                .frame(width: width, height: 2)
+            Spacer(minLength: 0)
+        }
+        .frame(width: width, height: Self.barFrame)
+    }
+
+    /// One bar of `highlights`, as tall as its share of the busiest column, split by colour.
+    private func stack(_ highlights: [Highlight], busiest: Int) -> some View {
+        let count = highlights.count
+        let height = count == 0 ? 0 : max(3, Self.barPlot * CGFloat(count) / CGFloat(max(busiest, 1)))
+        return VStack(spacing: 0) {
+            ForEach(Array(BookMapRules.colorMix(highlights).enumerated()), id: \.offset) { _, share in
                 Rectangle()
                     .fill(share.color.tint)
                     .frame(height: height * CGFloat(share.count) / CGFloat(max(count, 1)))
@@ -205,23 +267,37 @@ struct BookMapView: View {
     private func marker(_ mark: ReaderMark, frames: ColumnFrames, width: CGFloat) -> some View {
         let x = frames.starts[mark.column] + frames.widths[mark.column] * CGFloat(mark.fill / 100)
         let share = width > 0 ? x / width : 0
+        let reached = frames.widths[mark.column]
+        // The bars' line reaches 6 above the plot and 8 below its baseline; the dots' plates, 10 above.
+        let lineTop: CGFloat = isBars ? 6 : 10
+        let lineHeight: CGFloat = isBars ? 68 : Self.plateHeight + 10
         return ZStack(alignment: .topLeading) {
+            if isBars {
+                // The outline round the column the reader is in, a little wider than the column.
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .strokeBorder(palette.ink0Color.opacity(0.8), lineWidth: 1)
+                    .frame(width: max(reached + 6, 11), height: 62)
+                    .offset(
+                        x: frames.starts[mark.column] + reached / 2 - max(reached + 6, 11) / 2,
+                        y: Self.labelRoom - 4
+                    )
+            }
             Rectangle()
                 .fill(palette.ink0Color)
-                .frame(width: 2, height: Self.plateHeight + 10)
-                .offset(x: x - 1, y: Self.labelRoom - 10)
+                .frame(width: 2, height: lineHeight)
+                .offset(x: x - 1, y: Self.labelRoom - lineTop)
             // The label hangs off the line, rather than centring on it, near either end of the map.
-            Text("You · \(mark.percent)%")
+            Text("You \u{00B7} \(mark.percent)%")
                 .font(.ui(11, weight: .semibold))
                 .foregroundStyle(palette.bg0Color)
-                .padding(.horizontal, 8)
-                .frame(height: 20)
+                .padding(.horizontal, 7)
+                .frame(height: 17)
                 .background(Capsule().fill(palette.ink0Color))
                 .fixedSize()
                 .alignmentGuide(.leading) { dimensions in
                     share < 0.14 ? 0 : (share > 0.86 ? dimensions.width : dimensions.width / 2)
                 }
-                .offset(x: x)
+                .offset(x: x, y: Self.labelRoom - 25)
         }
     }
 
@@ -295,40 +371,10 @@ struct MenuPillLabel: View {
             Image(systemName: "chevron.up.chevron.down")
                 .font(.system(size: 11, weight: .semibold))
         }
-        .font(.ui(15, weight: .medium))
+        .font(.ui(14, weight: .medium))
         .foregroundStyle(palette.bookText)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
-    }
-}
-
-/// Where each matching column's match count sits under it: centred, and on a second line where the
-/// first is taken by the count before it.
-private struct CountLabels {
-    struct Tally: Identifiable {
-        let index: Int
-        let text: String
-        let x: CGFloat
-        let line: Int
-
-        var id: Int { index }
-    }
-
-    let labels: [Tally]
-
-    init(map: BookMap, frames: ColumnFrames, width: CGFloat) {
-        var taken: [CGFloat] = [-.infinity, -.infinity]
-        var labels: [Tally] = []
-        for column in map.columns where !column.isEmpty {
-            let text = "\(column.highlights.count + column.others.count)"
-            let labelWidth = CGFloat(text.count) * 6 + 2
-            let centre = frames.starts[column.index] + frames.widths[column.index] / 2
-            let left = min(max(centre - labelWidth / 2, 0), max(width - labelWidth, 0))
-            let line = left >= taken[0] ? 0 : 1
-            taken[line] = left + labelWidth + 1
-            labels.append(Tally(index: column.index, text: text, x: left, line: line))
-        }
-        self.labels = labels
+        .frame(height: 34)
+        .tapReach()
     }
 }
 
@@ -377,4 +423,8 @@ private struct ColumnFrames {
         }
         return [CGFloat](repeating: count > 0 ? free / CGFloat(count) : 0, count: count)
     }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }

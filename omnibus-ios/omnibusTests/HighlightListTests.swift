@@ -306,6 +306,35 @@ struct MatchRangesTests {
     }
 }
 
+@Suite("Search without a map")
+struct FlatSearchTests {
+    private let list = [
+        aHighlight(id: 1, color: .amber, text: "A fortune of ships", note: nil),
+        aHighlight(id: 2, color: .rose, text: "The sea", note: "Fortune again"),
+        aHighlight(id: 3, color: .rose, text: "Fortune favours", note: nil),
+    ]
+
+    @Test("finds passage and note matches in a plain list, narrowed by colour too")
+    func findsPassageAndNoteMatchesInAPlainListNarrowedByColourToo() {
+        let found = HighlightList.filtered(list, by: HighlightFilter(query: "fortune"))
+        #expect(ids(found) == [1, 2, 3])
+
+        var rose = HighlightFilter(query: "fortune")
+        rose.color = .rose
+        #expect(ids(HighlightList.filtered(list, by: rose)) == [2, 3])
+
+        var notes = HighlightFilter(query: "fortune")
+        notes.scope = .notes
+        #expect(ids(HighlightList.filtered(list, by: notes)) == [2])
+    }
+
+    @Test("says how many matches a plain list holds, with no chapters to count")
+    func saysHowManyMatchesAPlainListHoldsWithNoChaptersToCount() {
+        #expect(HighlightList.flatSearchSummary(1) == "1 match")
+        #expect(HighlightList.flatSearchSummary(12) == "12 matches")
+    }
+}
+
 @Suite("Search summary")
 struct SearchSummaryTests {
     @Test("counts matches and the chapters holding them")

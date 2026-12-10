@@ -462,6 +462,16 @@ private let tocChapters = [
     #expect(ChapterLocator.label(chapters: tocChapters, cfi: "epubcfi(/6/12!/4/2)") == "Chapter 3")
 }
 
+@Test func keptLineNamesItsChapterByTitleRatherThanByItsCountInTheContents() {
+    #expect(ChapterLocator.title(chapters: tocChapters, cfi: "epubcfi(/6/6!/4/2)") == "One")
+    #expect(ChapterLocator.title(chapters: tocChapters, cfi: "epubcfi(/6/8!/4/30,/1:5,/1:9)") == "Three")
+    #expect(ChapterLocator.title(chapters: tocChapters, cfi: nil) == nil)
+    #expect(ChapterLocator.title(chapters: tocChapters, cfi: "epubcfi(/6/2!/4/2)") == nil)
+    // A blank title names nothing, so the card falls back to what the server said.
+    let blank = [AlignmentEbookChapter(title: "  ", percent: 0, spineIndex: 2)]
+    #expect(ChapterLocator.title(chapters: blank, cfi: "epubcfi(/6/6!/4/2)") == nil)
+}
+
 @Test func keptLineBeforeTheFirstChapterHasNoChapter() {
     #expect(ChapterLocator.label(chapters: tocChapters, cfi: "epubcfi(/6/2!/4/2)") == nil)
     #expect(ChapterLocator.label(chapters: tocChapters, cfi: nil) == nil)

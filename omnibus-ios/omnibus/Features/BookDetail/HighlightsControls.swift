@@ -7,6 +7,7 @@ import SwiftUI
 
 /// All and the five colours, one tap each. The colours are named only here: the map has no legend.
 struct ColorChips: View {
+    // The chips stand 32 tall; each reaches 6 above and below for a finger.
     /// `nil` is All.
     let selection: HighlightColor?
     /// Leads each chip's accessibility identifier: `<prefix>-colour-rose`.
@@ -22,15 +23,14 @@ struct ColorChips: View {
                 onSelect(nil)
             } label: {
                 Text("All")
-                    .font(.ui(15, weight: .semibold))
+                    .font(.ui(14, weight: .semibold))
                     .foregroundStyle(palette.ink0Color)
-                    .padding(.horizontal, 18)
-                    .frame(height: 36)
+                    .padding(.horizontal, 16)
+                    .frame(height: 31)
                     .background(
                         Capsule().fill(selection == nil ? palette.bg3Color : Color.clear)
                     )
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                    .tapReach()
             }
             .buttonStyle(.plain)
             .accessibilityLabel("All colors")
@@ -43,9 +43,9 @@ struct ColorChips: View {
                     Haptics.select()
                     onSelect(color)
                 } label: {
-                    HighlightSwatch(color: color, ring: selection == color ? palette.ink0Color : nil)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                    HighlightSwatch(color: color, ring: selection == color ? palette.ink0Color : nil, size: 20)
+                        .frame(width: 44, height: 32)
+                        .tapReach()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(color.label)
@@ -53,6 +53,20 @@ struct ColorChips: View {
                 .accessibilityIdentifier("\(idPrefix)-colour-\(color.rawValue)")
             }
         }
+    }
+}
+
+/// Grows a control's tap target 6 points up and down, so a slim control still meets the 44-point minimum
+/// without its row standing that tall.
+private struct TapReach: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(rect.insetBy(dx: 0, dy: -6))
+    }
+}
+
+extension View {
+    func tapReach() -> some View {
+        contentShape(TapReach())
     }
 }
 
@@ -72,12 +86,12 @@ struct PillSwitch<Option: Hashable>: View {
     var body: some View {
         Group {
             if stretches {
-                SharedSlackRow(spacing: 4) { buttons }
+                SharedSlackRow(spacing: 0) { buttons }
             } else {
-                HStack(spacing: 4) { buttons }
+                HStack(spacing: 0) { buttons }
             }
         }
-        .padding(.horizontal, 4)
+        .padding(2)
         .background(Capsule().fill(palette.bg2Color))
     }
 
@@ -88,18 +102,18 @@ struct PillSwitch<Option: Hashable>: View {
                 onSelect(option)
             } label: {
                 Text(label(option))
-                    .font(.ui(15, weight: selection == option ? .semibold : .medium))
+                    .font(.ui(13, weight: selection == option ? .semibold : .medium))
                     .foregroundStyle(selection == option ? palette.ink0Color : palette.ink2Color)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                    .padding(.horizontal, stretches ? 14 : 18)
+                    .padding(.horizontal, stretches ? 14 : 4)
+                    .frame(width: stretches ? nil : 100)
                     .frame(maxWidth: stretches ? .infinity : nil)
-                    .frame(height: 36)
+                    .frame(height: 30)
                     .background(
                         Capsule().fill(selection == option ? palette.bg3Color : Color.clear)
                     )
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                    .tapReach()
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(selection == option ? .isSelected : [])

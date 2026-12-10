@@ -176,6 +176,11 @@ enum HighlightList {
         return "\(matches) in \(StatsFormat.counted(Int64(places), "chapter"))"
     }
 
+    /// The line over a flat list's search, where there are no chapters to count: "12 matches".
+    static func flatSearchSummary(_ matches: Int) -> String {
+        matches == 1 ? "1 match" : "\(matches) matches"
+    }
+
     // MARK: - Order
 
     /// A sorted copy of the list. `index` is the one built for `list`; without it one is worked out

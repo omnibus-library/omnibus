@@ -14,6 +14,8 @@ struct BookHighlightsTab: View {
     var onOpenInBook: (Highlight) -> Void
     /// How far above a row a jump has to aim, for the row to land below the pinned tabs rather than under them.
     var jumpClearance: CGFloat = 0
+    /// Told when the search field gains or loses focus.
+    var onSearchFocus: (Bool) -> Void = { _ in }
 
     @Environment(\.palette) private var palette
     @State private var selection: HighlightSelection?
@@ -65,10 +67,13 @@ struct BookHighlightsTab: View {
             notice: model.highlights.isEmpty ? "Highlight while you read to keep passages here." : nil,
             lockedLine: quiet ? nil : NoteAudienceChoice.clubNotesAhead(model.sharedNotes?.lockedCount ?? 0),
             jumpClearance: jumpClearance, offersUnshared: !quiet, selection: $selection,
+            onSearchFocus: onSearchFocus,
             actions: { selectButton },
             selectHeader: { shown in selectHeader(shown) },
             card: { highlight, context in card(highlight, context) }
         )
+        // The panel's top margin is the other tabs'; this heading sits closer under the tabs.
+        .padding(.top, -20)
         // The table of contents is read when the tab first opens, and only for a book with text.
         .task {
             guard book.hasEbook else { return }
@@ -216,7 +221,7 @@ struct BookHighlightsTab: View {
                 Button(color.label) { Task { await recolour(picked, to: color) } }
             }
         } label: {
-            BarActionLabel(title: "Color", systemImage: "paintpalette")
+            BarActionLabel(title: "Colour", systemImage: "paintpalette")
         }
         .accessibilityIdentifier("highlights-recolour-selected")
     }
