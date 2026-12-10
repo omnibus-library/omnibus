@@ -76,7 +76,7 @@ The map and the chapter groups SHALL show a loading state until the book's struc
 - **THEN** the highlights are listed in book order with a note that the chapters couldn't load
 
 ### Requirement: Chapter rows summarise their highlights
-In the By chapter view each chapter with highlights SHALL be one row with its name, its count of the reader's own highlights, and a bar of its colour mix, which the web and Android SHALL drop in a window narrower than 720 px or dp. After the last row, a row SHALL say how many chapters (or parts) have no highlights yet. Binds: web, iOS, Android.
+In the By chapter view each chapter with highlights SHALL be one row with its name, its count of the reader's own highlights, and a bar of its colour mix, which the web and Android SHALL drop in a window 720 px or dp wide and under. After the last row, a row SHALL say how many chapters (or parts) have no highlights yet. Binds: web, iOS, Android.
 
 #### Scenario: Three parts with highlights of seven
 - **WHEN** a book has highlights in parts one to three of seven

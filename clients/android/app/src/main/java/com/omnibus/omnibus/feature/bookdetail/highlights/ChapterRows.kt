@@ -30,7 +30,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
@@ -50,13 +51,14 @@ import com.omnibus.omnibus.ui.theme.displayTextStyle
 import com.omnibus.omnibus.ui.theme.tint
 import com.omnibus.omnibus.ui.theme.uiTextStyle
 
-/** The narrowest window whose chapter rows show their colour bar; the web's phone layout hides it too. */
-private val ColorBarMinWidth = 720.dp
+/** The widest window whose chapter rows drop their colour bar: the web's phone layout hides it at 720 px and under. */
+private val NoColorBarMaxWidth = 720.dp
 
 /**
  * The By chapter list: the chapters with highlights, each a row that opens to its cards. When the open rule leaves one
  * chapter open it leads and the rest fold into one row, then come the chapters with nothing yet, and the PDF pages and
- * Unplaced groups. A jump asks one row to scroll its header into view.
+ * Unplaced groups. A jump asks one row to scroll its header into view. A header shows its colour bar only in a
+ * [windowWidth] over [NoColorBarMaxWidth]; tests and previews pass one.
  */
 @Composable
 internal fun ChapterRows(
@@ -66,11 +68,13 @@ internal fun ChapterRows(
     handlers: HighlightsHandlers,
     rowActions: @Composable RowScope.(HighlightRowModel) -> Unit,
     modifier: Modifier = Modifier,
+    windowWidth: Dp = LocalWindowInfo.current.containerDpSize.width,
 ) {
     val palette = OmnibusTheme.palette
+    val showsColorBar = windowWidth > NoColorBarMaxWidth
     @Composable
     fun row(row: ChapterRowUi) = key(row.key) {
-        ChapterRow(row, nowMillis, jump, handlers, rowActions)
+        ChapterRow(row, nowMillis, jump, handlers, showsColorBar, rowActions)
     }
     Column(modifier.fillMaxWidth().testTag(HighlightsTestTags.CHAPTER_ROWS)) {
         map.lead.forEach { row(it) }
@@ -126,6 +130,7 @@ private fun ChapterRow(
     nowMillis: Long,
     jump: JumpTarget?,
     handlers: HighlightsHandlers,
+    showsColorBar: Boolean,
     rowActions: @Composable RowScope.(HighlightRowModel) -> Unit,
 ) {
     val requester = remember { BringIntoViewRequester() }
@@ -142,14 +147,14 @@ private fun ChapterRow(
     // Only the row being jumped to reports where it is, so scrolling doesn't run a callback per row.
     val where = if (jumping) Modifier.bringIntoViewRequester(requester).onGloballyPositioned { header.value = it } else Modifier
     Column(Modifier.fillMaxWidth()) {
-        ChapterHeader(row, { handlers.onToggleChapter(row.key) }, where)
+        ChapterHeader(row, { handlers.onToggleChapter(row.key) }, showsColorBar, where)
         if (row.open) HighlightsList(row.rows, nowMillis, rowActions)
     }
 }
 
-/** A row's header: its title, a bar of its colours from [ColorBarMinWidth] up, how many highlights there are and a chevron. */
+/** A row's header: its title, a bar of its colours when [showsColorBar], how many highlights there are and a chevron. */
 @Composable
-private fun ChapterHeader(row: ChapterRowUi, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+private fun ChapterHeader(row: ChapterRowUi, onToggle: () -> Unit, showsColorBar: Boolean, modifier: Modifier = Modifier) {
     val palette = OmnibusTheme.palette
     val title = when (row.key) {
         RowKey.PdfPages -> stringResource(R.string.book_detail_highlights_pdf_pages)
@@ -159,7 +164,6 @@ private fun ChapterHeader(row: ChapterRowUi, onToggle: () -> Unit, modifier: Mod
     val named = chapterLabel(title, row.count)
     val label = if (row.reading) stringResource(R.string.book_detail_highlights_reading_label, named) else named
     val state = stateLabel(row.open)
-    val showsColorBar = LocalConfiguration.current.screenWidthDp.dp >= ColorBarMinWidth
     Row(
         modifier
             .fillMaxWidth()

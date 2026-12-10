@@ -1,12 +1,9 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
-import android.content.res.Configuration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -21,6 +18,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,24 +36,35 @@ class ChapterRowsTest {
     private var folds = 0
     private var handled = 0
 
-    /** Sets [state] as the window is, or as a window [windowWidthDp] wide when given. */
-    private fun setContent(state: HighlightsUIState, windowWidthDp: Int? = null) {
+    private fun setContent(state: HighlightsUIState) {
         rule.setContent {
-            val configuration = LocalConfiguration.current
-            val window = windowWidthDp?.let { Configuration(configuration).apply { screenWidthDp = it } } ?: configuration
-            CompositionLocalProvider(LocalConfiguration provides window) {
-                OmnibusTheme(darkTheme = true) {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        HighlightsContent(
-                            state,
-                            HighlightsHandlers(
-                                onToggleChapter = { toggled += it },
-                                onToggleFold = { folds++ },
-                                onJumpHandled = { handled++ },
-                            ),
-                        )
-                    }
+            OmnibusTheme(darkTheme = true) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    HighlightsContent(
+                        state,
+                        HighlightsHandlers(
+                            onToggleChapter = { toggled += it },
+                            onToggleFold = { folds++ },
+                            onJumpHandled = { handled++ },
+                        ),
+                    )
                 }
+            }
+        }
+    }
+
+    /** Sets the rows alone, in a window [windowWidth] wide. */
+    private fun setRows(windowWidth: Dp) {
+        rule.setContent {
+            OmnibusTheme(darkTheme = true) {
+                ChapterRows(
+                    map = testMap(lead = listOf(testChapterRow(0))),
+                    nowMillis = 0L,
+                    jump = null,
+                    handlers = HighlightsHandlers(),
+                    rowActions = {},
+                    windowWidth = windowWidth,
+                )
             }
         }
     }
@@ -101,15 +111,15 @@ class ChapterRowsTest {
     }
 
     @Test
-    fun aHeader_hasNoColourBarInAWindowNarrowerThan720Dp() {
-        setContent(mapState(testMap(lead = listOf(testChapterRow(0)))), windowWidthDp = 719)
+    fun aHeader_hasNoColourBarInA720DpWindow() {
+        setRows(720.dp)
 
         rule.onAllNodesWithTag(HighlightsTestTags.MIX, useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
-    fun aHeader_showsItsColourBarInAWindow720DpWide() {
-        setContent(mapState(testMap(lead = listOf(testChapterRow(0)))), windowWidthDp = 720)
+    fun aHeader_showsItsColourBarInA721DpWindow() {
+        setRows(721.dp)
 
         rule.onAllNodesWithTag(HighlightsTestTags.MIX, useUnmergedTree = true).assertCountEquals(1)
     }
