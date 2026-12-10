@@ -6235,7 +6235,7 @@
             "description": "Every highlight has the audience."
           },
           "400": {
-            "description": "No ids or more than 1,000, a book isn't an EPUB, a club in `club_ids` isn't reading it or you aren't in it, or a club audience names no club or more than 100."
+            "description": "No ids or more than 1,000, a book isn't an EPUB, a club in `club_ids` isn't reading it or you aren't in it and not every highlight is already shared with it, or a club audience names no club or more than 100."
           },
           "403": {
             "description": "An admin has turned clubs off and the audience is a club; the body is `clubs_disabled`."
@@ -6325,7 +6325,7 @@
           "Annotations"
         ],
         "summary": "Set who can see a highlight",
-        "description": "Shares one of your highlights with one or more clubs or with every reader, or makes\nit yours alone again. The audience is exactly one of `private`, `club` with the clubs\nin `club_ids`, or `everyone`; `everyone` and `private` never combine with clubs, and\nany `club_ids` sent with them are dropped. Each call replaces the whole audience, so\nsend every club it should keep. Each club must be one you're in that is reading the\nbook or has read it; one club that fails refuses the whole request. Leaving a club\ntakes your notes out of it, and a note it was the last club of becomes `private`.\n\nWorks on any of your highlights, including ones a Kobo or KOReader made; your devices\nsee no change. Only highlights in EPUB books can be shared. A member of any of its\nclubs sees the note once they have read past it.",
+        "description": "Shares one of your highlights with one or more clubs or with every reader, or makes\nit yours alone again. The audience is exactly one of `private`, `club` with the clubs\nin `club_ids`, or `everyone`; `everyone` and `private` never combine with clubs, and\nany `club_ids` sent with them are dropped. Each call replaces the whole audience, so\nsend every club it should keep. Each club must be one you're in that is reading the\nbook or has read it, or one the highlight is already shared with: a note stays with\na club after you leave it. One club that fails refuses the whole request.\n\nWorks on any of your highlights, including ones a Kobo or KOReader made; your devices\nsee no change. Only highlights in EPUB books can be shared. A member of any of its\nclubs sees the note once they have read past it.",
         "operationId": "put_highlight_audience",
         "parameters": [
           {
@@ -6353,7 +6353,7 @@
             "description": "The audience is saved."
           },
           "400": {
-            "description": "The book isn't an EPUB, a club in `club_ids` isn't reading it or you aren't in it, or a club audience names no club or more than 100."
+            "description": "The book isn't an EPUB, a club in `club_ids` isn't reading it or you aren't in it and the highlight isn't already shared with it, or a club audience names no club or more than 100."
           },
           "403": {
             "description": "An admin has turned clubs off and the audience is a club; the body is `clubs_disabled`."
@@ -19895,7 +19895,7 @@
               "type": "integer",
               "format": "int64"
             },
-            "description": "The clubs, when `audience` is `club`: at least one and at most 100, each one\nyou're in that is reading the book now or has read it. Repeats count once.\nIgnored, and dropped, for `private` and `everyone`, which never combine with\nclubs."
+            "description": "The clubs, when `audience` is `club`: at least one and at most 100, each one\nyou're in that is reading the book now or has read it. A club the highlight is\nalready shared with stays allowed after you leave it. Repeats count once.\nIgnored, and dropped, for `private` and `everyone`, which never combine with\nclubs."
           }
         }
       },

@@ -56,7 +56,8 @@ impl NoteAudience {
 pub struct SetAudience {
     pub audience: NoteAudience,
     /// The clubs, when `audience` is `club`: at least one and at most 100, each one
-    /// you're in that is reading the book now or has read it. Repeats count once.
+    /// you're in that is reading the book now or has read it. A club the highlight is
+    /// already shared with stays allowed after you leave it. Repeats count once.
     /// Ignored, and dropped, for `private` and `everyone`, which never combine with
     /// clubs.
     #[serde(default)]

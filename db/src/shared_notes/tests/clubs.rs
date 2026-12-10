@@ -1,6 +1,7 @@
 //! Notes shared with several clubs at once: who sees them, which club names
-//! each viewer is shown, switching to everyone or private, deleting or leaving
-//! one club of several, bulk sharing, and one bad club refusing the lot.
+//! each viewer is shown, switching to everyone or private, deleting one club of
+//! several, a note staying with a club its author left, bulk sharing, and one
+//! bad club refusing the lot.
 
 use omnibus_shared::{NoteAudience, ReadStatus, SetAudience};
 
@@ -192,7 +193,7 @@ async fn deleting_one_of_two_clubs_keeps_the_note_shared_with_the_other() {
 }
 
 #[tokio::test]
-async fn leaving_one_of_two_clubs_drops_its_link_and_keeps_the_other() {
+async fn leaving_a_club_keeps_the_authors_note_shared_with_it() {
     let t = two_clubs().await;
     let id = shared_with_both(&t).await;
     crate::clubs::leave_club(&t.f.pool, t.author, t.a)
@@ -201,44 +202,68 @@ async fn leaving_one_of_two_clubs_drops_its_link_and_keeps_the_other() {
     let (audience, links, bp, _) = stored(&t.f, id).await;
     assert_eq!(
         (audience.as_str(), links, bp),
-        ("club", vec![t.b], Some(4013))
+        ("club", vec![t.a, t.b], Some(4013))
     );
-    assert!(seen_by(&t, t.only_a).await.notes.is_empty());
+    assert_eq!(seen_by(&t, t.only_a).await.notes.len(), 1);
+    let in_a = club_shared_notes(&t.f.pool, t.only_a, t.a).await.unwrap();
+    assert_eq!(in_a.notes[0].author.name, "author");
     assert_eq!(seen_by(&t, t.only_b).await.notes.len(), 1);
 }
 
 #[tokio::test]
-async fn leaving_a_notes_last_club_makes_it_private() {
+async fn a_removed_member_no_longer_sees_that_clubs_notes_but_their_own_stay() {
     let t = two_clubs().await;
-    let id = shared_with_both(&t).await;
-    let other_author = highlight(&t.f, t.only_a, &mark_cfi(&t.f, 2).await).await;
-    set_audience(&t.f.pool, t.only_a.user_id, other_author, clubs(&[t.a]))
+    mark_status(&t.f.pool, t.author.user_id, &t.f.uuid, ReadStatus::Finished).await;
+    let own = shared_with_both(&t).await;
+    let clubmates = highlight(&t.f, t.only_a, &mark_cfi(&t.f, 2).await).await;
+    set_audience(&t.f.pool, t.only_a.user_id, clubmates, clubs(&[t.a]))
         .await
         .unwrap();
-    crate::clubs::leave_club(&t.f.pool, t.author, t.a)
+    assert_eq!(seen_by(&t, t.author).await.notes.len(), 1);
+    crate::clubs::remove_member(&t.f.pool, t.owner, t.a, t.author.user_id)
         .await
         .unwrap();
-    crate::clubs::remove_member(&t.f.pool, t.owner, t.b, t.author.user_id)
-        .await
-        .unwrap();
-    let (audience, links, bp, _) = stored(&t.f, id).await;
-    assert_eq!((audience.as_str(), links, bp), ("private", vec![], None));
-    // Another member's note in the club the author left is untouched.
-    assert_eq!(stored(&t.f, other_author).await.1, vec![t.a]);
+    let seen = seen_by(&t, t.author).await;
+    assert_eq!((seen.notes.len(), seen.locked_count), (0, 0));
+    assert_eq!(stored(&t.f, own).await.1, vec![t.a, t.b]);
+    assert_eq!(seen_by(&t, t.only_a).await.notes.len(), 1);
 }
 
 #[tokio::test]
-async fn set_audience_refuses_a_club_the_author_left() {
+async fn set_audience_keeps_a_club_the_author_left_when_the_note_is_already_shared_with_it() {
     let t = two_clubs().await;
     let id = shared_with_both(&t).await;
+    crate::clubs::leave_club(&t.f.pool, t.author, t.a)
+        .await
+        .unwrap();
+    set_audience(&t.f.pool, t.author.user_id, id, clubs(&[t.a, t.b]))
+        .await
+        .unwrap();
+    assert_eq!(stored(&t.f, id).await.1, vec![t.a, t.b]);
+    set_audience(&t.f.pool, t.author.user_id, id, clubs(&[t.b]))
+        .await
+        .unwrap();
+    assert_eq!(stored(&t.f, id).await.1, vec![t.b]);
+}
+
+#[tokio::test]
+async fn set_audience_refuses_a_club_the_author_left_that_the_note_was_never_shared_with() {
+    let t = two_clubs().await;
+    let shared = shared_with_both(&t).await;
+    let fresh = highlight(&t.f, t.author, &mark_cfi(&t.f, 0).await).await;
     crate::clubs::leave_club(&t.f.pool, t.author, t.a)
         .await
         .unwrap();
     assert!(matches!(
-        set_audience(&t.f.pool, t.author.user_id, id, clubs(&[t.a, t.b])).await,
+        set_audience(&t.f.pool, t.author.user_id, fresh, clubs(&[t.a, t.b])).await,
         Err(SharedNoteError::Invalid(_))
     ));
-    assert_eq!(stored(&t.f, id).await.1, vec![t.b]);
+    assert!(matches!(
+        set_audience_bulk(&t.f.pool, t.author.user_id, &[shared, fresh], clubs(&[t.a])).await,
+        Err(SharedNoteError::Invalid(_))
+    ));
+    assert_eq!(stored(&t.f, fresh).await.0, "private");
+    assert_eq!(stored(&t.f, shared).await.1, vec![t.a, t.b]);
 }
 
 #[tokio::test]
