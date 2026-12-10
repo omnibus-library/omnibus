@@ -7,7 +7,7 @@ Sets what a book page's Highlights tab shows and how a reader finds, filters and
 ## ADDED Requirements
 
 ### Requirement: The tab opens with a map of the whole book
-The tab SHALL show a map with one column per table-of-contents entry, each as wide as its share of the book, marked with its highlights in their colours. A highlight before the first entry SHALL count in the first column. A marker labelled "You · N%" SHALL sit at the reader's current position, in the chapter that position falls in, and SHALL be absent when the position is unknown. Binds: web.
+The tab SHALL show a map with one column per table-of-contents entry, each as wide as its share of the book, marked with its highlights in their colours. A highlight before the first entry SHALL count in the first column. A marker labelled "You · N%" SHALL sit at the reader's current position, in the chapter that position falls in, and SHALL be absent when the position is unknown. Binds: web, iOS.
 
 #### Scenario: A book with 45 entries
 - **WHEN** a reader at 62% opens a book whose table of contents has 45 entries, with highlights in 28 of them
@@ -18,14 +18,14 @@ The tab SHALL show a map with one column per table-of-contents entry, each as wi
 - **THEN** the map shows no position marker
 
 ### Requirement: Entries that share a document still get a column
-Table-of-contents entries that start in the same spine document SHALL split that document's width evenly, and every column SHALL have a minimum visible width. Binds: web.
+Table-of-contents entries that start in the same spine document SHALL split that document's width evenly, and every column SHALL have a minimum visible width. Binds: web, iOS.
 
 #### Scenario: Two entries in one document
 - **WHEN** chapters 3 and 4 both start in the same spine document
 - **THEN** each gets a visible column of half that document's width
 
 ### Requirement: The map draws dots or bars by count
-When no column holds more highlights than the dot limit, the map SHALL draw one dot per highlight. Otherwise every column SHALL be a bar scaled to the busiest column and split by colour. The choice SHALL depend only on the counts, and SHALL be the same at every viewport width. Binds: web.
+When no column holds more highlights than the dot limit, the map SHALL draw one dot per highlight. Otherwise every column SHALL be a bar scaled to the busiest column and split by colour. The choice SHALL depend only on the counts, and SHALL be the same at every viewport width. Binds: web, iOS.
 
 #### Scenario: Fifteen highlights
 - **WHEN** a book has 15 highlights spread over three chapters
@@ -36,7 +36,7 @@ When no column holds more highlights than the dot limit, the map SHALL draw one 
 - **THEN** every column is a bar, and that chapter's bar is the tallest
 
 ### Requirement: The map follows the book's structure without a table of contents
-An EPUB with no table of contents SHALL show one equal-width column per section, labelled "Section N". A PDF SHALL use its outline, else equal page ranges labelled like "Pages 1–25". A book with both an EPUB and a PDF SHALL use the EPUB's structure and list PDF-anchored highlights in a separate "PDF pages" group, off the map. Binds: web.
+An EPUB with no table of contents SHALL show one equal-width column per section, labelled "Section N". A PDF SHALL use its outline, else equal page ranges labelled like "Pages 1–25". A book with both an EPUB and a PDF SHALL use the EPUB's structure and list PDF-anchored highlights in a separate "PDF pages" group, off the map. Binds: web, iOS.
 
 #### Scenario: EPUB without a table of contents
 - **WHEN** an EPUB has no table of contents and 12 sections
@@ -51,21 +51,21 @@ An EPUB with no table of contents SHALL show one equal-width column per section,
 - **THEN** the map follows the EPUB, and the PDF highlight is listed under "PDF pages", not in an EPUB chapter
 
 ### Requirement: A single-document book shows a plain list
-A book with no chapters and only one section SHALL show no map and no By chapter / All switch, and SHALL list its highlights in book order. Binds: web.
+A book with no chapters and only one section SHALL show no map and no By chapter / All switch, and SHALL list its highlights in book order. Binds: web, iOS.
 
 #### Scenario: One undivided document
 - **WHEN** a book's text is one document with no table of contents
 - **THEN** the tab shows no map and lists every highlight in book order
 
 ### Requirement: Highlights that can't be placed stay listed
-A highlight with no readable position SHALL appear in an "Unplaced" group after the placed ones, and SHALL not appear on the map. Binds: web.
+A highlight with no readable position SHALL appear in an "Unplaced" group after the placed ones, and SHALL not appear on the map. Binds: web, iOS.
 
 #### Scenario: A Kobo highlight the server couldn't place
 - **WHEN** a highlight has no position
 - **THEN** it is listed under "Unplaced" and has no mark on the map
 
 ### Requirement: The map and the groups wait for the book's structure
-The map and the chapter groups SHALL show a loading state until the book's structure and the reader's position have loaded, and SHALL never draw provisional columns. If the structure fails to load, the tab SHALL list the highlights in book order without a map and say the chapters couldn't load. Binds: web.
+The map and the chapter groups SHALL show a loading state until the book's structure and the reader's position have loaded, and SHALL never draw provisional columns. If the structure fails to load, the tab SHALL list the highlights in book order without a map and say the chapters couldn't load. Binds: web, iOS.
 
 #### Scenario: Structure still loading
 - **WHEN** the highlights have loaded but the chapters have not
@@ -76,14 +76,14 @@ The map and the chapter groups SHALL show a loading state until the book's struc
 - **THEN** the highlights are listed in book order with a note that the chapters couldn't load
 
 ### Requirement: Chapter rows summarise their highlights
-In the By chapter view each chapter with highlights SHALL be one row with its name, its count of the reader's own highlights, and a bar of its colour mix. After the last row, a row SHALL say how many chapters (or parts) have no highlights yet. Binds: web.
+In the By chapter view each chapter with highlights SHALL be one row with its name, its count of the reader's own highlights, and a bar of its colour mix. After the last row, a row SHALL say how many chapters (or parts) have no highlights yet. Binds: web, iOS.
 
 #### Scenario: Three parts with highlights of seven
 - **WHEN** a book has highlights in parts one to three of seven
 - **THEN** three rows show names, counts and colour bars, then a row reads "4 more parts, no highlights yet"
 
 ### Requirement: Which chapters start open
-With fewer than 30 own highlights, every chapter SHALL start open. With 30 or more, only the nearest chapter with highlights at or before the reader's position SHALL start open, else the first chapter with highlights. This SHALL be applied when the tab opens and when a search is cleared. Opening or closing a chapter by hand SHALL hold while the reader types a search. Binds: web.
+With fewer than 30 own highlights, every chapter SHALL start open. With 30 or more, only the nearest chapter with highlights at or before the reader's position SHALL start open, else the first chapter with highlights. This SHALL be applied when the tab opens and when a search is cleared. Opening or closing a chapter by hand SHALL hold while the reader types a search. Binds: web, iOS.
 
 #### Scenario: Twenty-nine highlights
 - **WHEN** a book with 29 highlights is opened
@@ -98,7 +98,7 @@ With fewer than 30 own highlights, every chapter SHALL start open. With 30 or mo
 - **THEN** the open chapters return to the rule's choice
 
 ### Requirement: The open chapter comes first
-When the open-chapter rule leaves one chapter open, that chapter SHALL be listed first, open, and every other chapter with highlights SHALL fold into one "N other chapters" row that expands in place to list them in book order. No other chapter SHALL be listed above it, at any width. Binds: web.
+When the open-chapter rule leaves one chapter open, that chapter SHALL be listed first, open, and every other chapter with highlights SHALL fold into one "N other chapters" row that expands in place to list them in book order. No other chapter SHALL be listed above it, at any width. Binds: web, iOS.
 
 #### Scenario: Chapter 28 of a long book
 - **WHEN** a reader in chapter 28 opens a book with 512 highlights
@@ -113,7 +113,7 @@ When the open-chapter rule leaves one chapter open, that chapter SHALL be listed
 - **THEN** chapter 28 is listed first and open, followed by one "27 other chapters" row
 
 ### Requirement: The map jumps to a chapter
-Choosing a column SHALL bring that chapter into view and open it in the By chapter view. In the All view it SHALL switch the sort to book order and scroll to that chapter's first highlight. Each column SHALL be a button named for its chapter and count, reachable by keyboard. On a phone the map SHALL be decorative, and a labelled "Jump to chapter" control SHALL do the jumping. Binds: web.
+Choosing a column SHALL bring that chapter into view and open it in the By chapter view. In the All view it SHALL switch the sort to book order and scroll to that chapter's first highlight. Each column SHALL be a button named for its chapter and count, reachable by keyboard. On a phone the map SHALL be decorative, and a labelled "Jump to chapter" control SHALL do the jumping. Binds: web, iOS.
 
 #### Scenario: Jumping to a closed chapter
 - **WHEN** the reader chooses the "Chapter 17, 41 highlights" column while chapter 17 is closed
@@ -128,14 +128,14 @@ Choosing a column SHALL bring that chapter into view and open it in the By chapt
 - **THEN** a "Jump to chapter" control lists the chapters with highlights and opens the chosen one
 
 ### Requirement: Motion respects reduced-motion settings
-Jump scrolling and opening or closing a chapter SHALL not animate when the reader prefers reduced motion. Binds: web.
+Jump scrolling and opening or closing a chapter SHALL not animate when the reader prefers reduced motion. Binds: web, iOS.
 
 #### Scenario: Reduced motion
 - **WHEN** a reader who prefers reduced motion jumps to a chapter
 - **THEN** the chapter opens and scrolls into place without animation
 
 ### Requirement: The All view lists highlights without grouping
-A By chapter / All switch SHALL swap the chapter rows for one list of the reader's own highlights, sortable by book order, newest, oldest, colour, or notes first, with each card naming its chapter. The sort menu SHALL name the current sort, with no heading restating it. Book order SHALL follow position within a document, not creation time. The map SHALL stay above the list. Binds: web.
+A By chapter / All switch SHALL swap the chapter rows for one list of the reader's own highlights, sortable by book order, newest, oldest, colour, or notes first, with each card naming its chapter. The sort menu SHALL name the current sort, with no heading restating it. Book order SHALL follow position within a document, not creation time. The map SHALL stay above the list. Binds: web, iOS.
 
 #### Scenario: Newest first
 - **WHEN** the reader picks All and sorts by newest
@@ -146,14 +146,14 @@ A By chapter / All switch SHALL swap the chapter rows for one list of the reader
 - **THEN** book order lists the earlier passage first
 
 ### Requirement: One tap filters by colour
-The tab SHALL offer All and the five highlight colours as one-tap filters, each named for its colour to assistive technology. These filters SHALL be the only place colours are named: the map SHALL have no colour legend. With a colour chosen, the map, rows and lists SHALL show only highlights of that colour, other readers' notes included. Binds: web.
+The tab SHALL offer All and the five highlight colours as one-tap filters, each named for its colour to assistive technology. These filters SHALL be the only place colours are named: the map SHALL have no colour legend. With a colour chosen, the map, rows and lists SHALL show only highlights of that colour, other readers' notes included. Binds: web, iOS.
 
 #### Scenario: Only rose
 - **WHEN** the reader chooses rose
 - **THEN** only rose highlights show in the map and the list, and choosing All shows every highlight again
 
 ### Requirement: Search matches passages and notes as the reader sees them
-Search SHALL match, ignoring case, the passage text, the note's displayed text, or both, as the reader chooses. Link addresses and the text inside spoiler markers SHALL never be matched or marked. Matches SHALL be marked where they appear. Binds: web.
+Search SHALL match, ignoring case, the passage text, the note's displayed text, or both, as the reader chooses. Link addresses and the text inside spoiler markers SHALL never be matched or marked. Matches SHALL be marked where they appear. Binds: web, iOS.
 
 #### Scenario: A match in a note
 - **WHEN** the reader searches "fire" with both chosen and a note reads "fire imagery again"
@@ -168,7 +168,7 @@ Search SHALL match, ignoring case, the passage text, the note's displayed text, 
 - **THEN** the highlight is not listed and the spoiler stays hidden
 
 ### Requirement: Searching narrows the map and the rows
-While a search is active, the map SHALL show each matching chapter's match count and dim the columns without matches, with no caption. One line SHALL summarise the result, such as "14 matches in 7 chapters". Every chapter with a match SHALL be open and the others hidden. A search with no matches SHALL say so and offer to clear it. Binds: web.
+While a search is active, the map SHALL show each matching chapter's match count and dim the columns without matches, with no caption. One line SHALL summarise the result, such as "14 matches in 7 chapters". Every chapter with a match SHALL be open and the others hidden. A search with no matches SHALL say so and offer to clear it. Binds: web, iOS.
 
 #### Scenario: Fourteen matches in seven chapters
 - **WHEN** a search matches 14 highlights in 7 chapters

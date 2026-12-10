@@ -44,7 +44,7 @@
 
 ## Workflow follow-up
 
-- Bring the map, search and filters to iOS `BookHighlightsTab` and Android `HighlightsSections.kt` in a follow-up change.
+- iOS ships the map, search and filters on `BookHighlightsTab` in OMNI-3235; bring them to Android `HighlightsSections.kt` in a follow-up change.
 - Consider a within-document position on the highlight wire type, so single-document books can get a map.
 - Once shipped, move the Figma "Proposal 2 · Book Map" section's status to Shipped with the PR and date.
 - Archive the change after review.
