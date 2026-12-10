@@ -1,10 +1,11 @@
-//! Shared notes: a highlight's audience (only its author, one club, or every
-//! reader), the place in the book the server stores when it is shared, the one
-//! gating function every read of other readers' notes goes through, and the
-//! quote-anchored note an assistant writes. Every rounding here errs toward
-//! hiding (`.claude/rules/11-spoiler-boundary.md`): a note's place rounds up,
-//! a reader's rounds down, and an unknown place unlocks nothing. Audience
-//! writes never touch `updated_at`, so device sync never sees them.
+//! Shared notes: a highlight's audience (only its author, one or more clubs,
+//! or every reader), the place in the book the server stores when it is
+//! shared, the one gating function every read of other readers' notes goes
+//! through, and the quote-anchored note an assistant writes. Every rounding
+//! here errs toward hiding (`.claude/rules/11-spoiler-boundary.md`): a note's
+//! place rounds up, a reader's rounds down, and an unknown place unlocks
+//! nothing. Audience writes never touch `updated_at`, so device sync never
+//! sees them.
 
 use crate::books::BooksError;
 use crate::clubs::ClubError;
