@@ -8,6 +8,7 @@ import {
   getCrossFormatResume,
   getDeleteBookmarkUrl,
   getDeleteHighlightUrl,
+  getEbookChapters,
   getGetBookInsightsUrl,
   getGetProgressUrl,
   getGetReadStatusUrl,
@@ -29,6 +30,7 @@ import type {
   BookInsights as BookInsightsWire,
   Bookmark as BookmarkWire,
   BookProgress as BookProgressWire,
+  ChapterListResponse,
   CrossFormatResumeOutput as CrossFormatResume,
   Highlight as HighlightWire,
   ProgressRecord as PositionWire,
@@ -187,6 +189,25 @@ export async function fetchAlignment(uuid: BookUuid): Promise<Alignment> {
   return toAlignment(ok(await getAlignment(encodeURIComponent(uuid))));
 }
 
+/** The screen's shape of `GET /api/ebooks/{uuid}/chapters`; the entries arrive in table-of-contents order, so `ordinal` is dropped. */
+export function toChapterList(wire: ChapterListResponse) {
+  return {
+    hasText: wire.has_text,
+    spineCount: wire.spine_count,
+    chapters: wire.chapters.map((c) => ({
+      title: c.title,
+      spineIndex: c.spine_index,
+    })),
+  };
+}
+
+export type ChapterList = ReturnType<typeof toChapterList>;
+
+/** A book's table of contents (a PDF's outline) and how many spine documents, or pages, it has. */
+export async function fetchChapterList(uuid: BookUuid): Promise<ChapterList> {
+  return toChapterList(ok(await getEbookChapters(encodeURIComponent(uuid))));
+}
+
 export type ReadStatusValue = ReadState;
 
 function toReadStatus(wire: ReadStatusWire) {
@@ -252,7 +273,8 @@ export async function fetchSessionLog(
   );
 }
 
-function toHighlight(wire: HighlightWire) {
+/** The screen's shape of one saved passage; the placement fields are `null` for one the server can't place. */
+export function toHighlight(wire: HighlightWire) {
   return {
     id: wire.id,
     bookUuid: wire.book_uuid,
@@ -262,6 +284,9 @@ function toHighlight(wire: HighlightWire) {
     noteHtml: wire.note_html ?? null,
     anchor: wire.epub_cfi_range ?? null,
     createdAt: wire.created_at,
+    spineIndex: wire.spine_index ?? null,
+    chapterTitle: wire.chapter_title ?? null,
+    percentThroughBook: wire.percent_through_book ?? null,
   };
 }
 

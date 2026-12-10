@@ -5,6 +5,7 @@ import com.omnibus.omnibus.data.bookprogress.remote.AlignmentDto
 import com.omnibus.omnibus.data.bookprogress.remote.AudiobookManifestDto
 import com.omnibus.omnibus.data.bookprogress.remote.BookProgressJson
 import com.omnibus.omnibus.data.bookprogress.remote.BookProgressRecordsDto
+import com.omnibus.omnibus.data.bookprogress.remote.ChapterListDto
 import com.omnibus.omnibus.data.bookprogress.remote.SessionLogPageDto
 import com.omnibus.omnibus.data.library.ProgressRecord
 import com.omnibus.omnibus.data.network.OmnibusHttpClient
@@ -67,7 +68,13 @@ class DefaultBookProgressRepository @Inject constructor(
             is Fetch.Err -> return BookChaptersResult.Failed(answer.error)
         }
         val ebookChapters = alignment.ebook?.chapters.orEmpty().mapIndexed { index, chapter ->
-            BookChapter(index, chapter.title.ifBlank { null }, (chapter.percent / 100).toFloat())
+            BookChapter(
+                index = index,
+                title = chapter.title.ifBlank { null },
+                startFraction = (chapter.percent / 100).toFloat(),
+                spineIndex = chapter.spineIndex,
+                anchorPath = chapter.anchorPath,
+            )
         }
         val audioFiles = alignment.audioFiles
         if (audioFiles.isEmpty()) return BookChaptersResult.Success(ebookChapters, emptyList(), null, null)
@@ -97,6 +104,20 @@ class DefaultBookProgressRepository @Inject constructor(
         }
         val audioTotal = manifestTotal ?: file.durationSeconds.takeIf { it > 0 }
         return BookChaptersResult.Success(ebookChapters, audioChapters, audioFileId, audioTotal?.toLong())
+    }
+
+    override suspend fun getChapterList(bookUuid: String): BookChapterListResult {
+        if (bookUuid.isBlank()) return BookChapterListResult.Failed(BookProgressError.NotFound)
+        return when (val answer = fetch(EBOOKS_PATH, listOf(bookUuid, CHAPTERS_SEGMENT)) {
+            BookProgressJson.decodeFromString<ChapterListDto>(it)
+        }) {
+            is Fetch.Ok -> BookChapterListResult.Success(
+                hasText = answer.value.hasText,
+                spineCount = answer.value.spineCount,
+                chapters = answer.value.chapters.map { ChapterListEntry(it.title, it.spineIndex) },
+            )
+            is Fetch.Err -> BookChapterListResult.Failed(answer.error)
+        }
     }
 
     override suspend fun getSessions(bookUuid: String): ReadingSessionsResult {
@@ -169,10 +190,12 @@ class DefaultBookProgressRepository @Inject constructor(
         /** Relative, so it resolves beneath the server's base URL. */
         const val PROGRESS_PATH = "api/progress"
         const val BOOKS_PATH = "api/books"
+        const val EBOOKS_PATH = "api/ebooks"
         const val AUDIOBOOKS_PATH = "api/audiobooks"
         const val SESSIONS_PATH = "api/stats/sessions"
         const val ALIGNMENT_SEGMENT = "alignment"
         const val MANIFEST_SEGMENT = "manifest"
+        const val CHAPTERS_SEGMENT = "chapters"
 
         const val BOOK_QUERY = "book"
         const val LIMIT_QUERY = "limit"
