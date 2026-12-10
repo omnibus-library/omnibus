@@ -175,4 +175,27 @@ class ActivityGridTest : DescribeSpec({
             }
         }
     }
+
+    describe("the empty chart") {
+
+        context("when a day in the chart has activity") {
+
+            it("is not empty") {
+                val activity = randomReadingActivity().let { it.copy(secondsByDay = it.secondsByDay + (it.lastDay to 60L)) }
+
+                activityGrid(activity).isEmpty shouldBe false
+            }
+        }
+
+        context("when only days before the chart have activity") {
+
+            it("is empty, which the card says") {
+                val activity = quietActivityEnding("2026-03-15").let {
+                    it.copy(secondsByDay = mapOf(it.lastDay - 200 to 3_600L), busiestDaySeconds = 3_600L)
+                }
+
+                activityGrid(activity).isEmpty shouldBe true
+            }
+        }
+    }
 })
