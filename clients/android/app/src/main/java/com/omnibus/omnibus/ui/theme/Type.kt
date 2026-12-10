@@ -13,13 +13,14 @@ import com.omnibus.omnibus.R
 
 /**
  * Cormorant Garamond, the display face shared with the iOS and web clients. Bundles Normal, Medium, and SemiBold,
- * and a Normal italic that [FontStyle.Italic] text resolves to.
+ * and a Normal and a Medium italic that [FontStyle.Italic] text resolves to.
  */
 val DisplayFontFamily = FontFamily(
     Font(R.font.cormorant_garamond_regular, FontWeight.Normal),
     Font(R.font.cormorant_garamond_medium, FontWeight.Medium),
     Font(R.font.cormorant_garamond_semibold, FontWeight.SemiBold),
     Font(R.font.cormorant_garamond_italic, FontWeight.Normal, FontStyle.Italic),
+    Font(R.font.cormorant_garamond_medium_italic, FontWeight.Medium, FontStyle.Italic),
 )
 
 /** Instrument Sans, the UI face shared with the iOS and web clients. Bundles Normal, Medium, and SemiBold. */

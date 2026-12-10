@@ -18,6 +18,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,6 +49,22 @@ class ChapterRowsTest {
                         ),
                     )
                 }
+            }
+        }
+    }
+
+    /** Sets the rows alone, in a window [windowWidth] wide. */
+    private fun setRows(windowWidth: Dp) {
+        rule.setContent {
+            OmnibusTheme(darkTheme = true) {
+                ChapterRows(
+                    map = testMap(lead = listOf(testChapterRow(0))),
+                    nowMillis = 0L,
+                    jump = null,
+                    handlers = HighlightsHandlers(),
+                    rowActions = {},
+                    windowWidth = windowWidth,
+                )
             }
         }
     }
@@ -90,6 +108,20 @@ class ChapterRowsTest {
         header(4).performClick()
 
         assertEquals(listOf<RowKey>(RowKey.Chapter(4)), toggled)
+    }
+
+    @Test
+    fun aHeader_hasNoColourBarInA720DpWindow() {
+        setRows(720.dp)
+
+        rule.onAllNodesWithTag(HighlightsTestTags.MIX, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun aHeader_showsItsColourBarInA721DpWindow() {
+        setRows(721.dp)
+
+        rule.onAllNodesWithTag(HighlightsTestTags.MIX, useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Test

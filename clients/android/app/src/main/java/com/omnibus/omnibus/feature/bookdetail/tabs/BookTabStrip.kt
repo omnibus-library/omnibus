@@ -67,10 +67,7 @@ internal fun BookTabStrip(
     val palette = OmnibusTheme.palette
     val haptics = LocalHapticFeedback.current
     // Read only inside the layer and draw lambdas, so scrolling never recomposes the strip.
-    val pinOffset = {
-        val top = state.stripTopPx
-        if (!pins || top < 0) 0 else stripPinOffsetPx(scrollState.value, top, state.pinTopPx)
-    }
+    val pinOffset = { if (pins) state.pinOffsetPx(scrollState.value) else 0 }
 
     // Recomposes only when the boolean flips, not on every scroll pixel.
     val density = LocalDensity.current

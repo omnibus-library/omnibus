@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import com.omnibus.omnibus.data.highlights.HighlightColor
 import com.omnibus.omnibus.screenshot.Shot
@@ -163,6 +164,28 @@ fun HighlightsChapterRows() {
         groups = listOf(chapterRow(9, "", 2, open = false).copy(key = RowKey.PdfPages)),
     )
     HighlightsShot(HighlightsUIContent.Loaded(rows = (map.lead + map.folded + map.groups).flatMap { it.rows }, map = map))
+}
+
+/** A window wider than 720 dp, where the chapter rows keep their colour bar. */
+@PreviewTest
+@Preview(name = "Light", widthDp = 840)
+@Preview(name = "Dark", widthDp = 840, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun HighlightsChapterRowsWide() {
+    val map = BookMapUi(
+        columns = emptyList(),
+        marks = MapMarks.Dots,
+        mark = null,
+        numbered = emptySet(),
+        lead = listOf(chapterRow(2, "The Burning", 3, reading = true), chapterRow(0, "Chapter 1", 4, open = false)),
+        folded = emptyList(),
+        foldOpen = false,
+        emptyChapters = 1,
+        groups = emptyList(),
+    )
+    Shot {
+        ChapterRows(map, NOW_MILLIS, jump = null, handlers = HighlightsHandlers(), rowActions = {}, windowWidth = 840.dp)
+    }
 }
 
 /** The chapters couldn't load: the message, then the rows in book order with no map. */
