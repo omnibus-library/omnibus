@@ -2,8 +2,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, type UserEventObject, waitFor, within } from "storybook/test";
 import { toBookDetail } from "../../api";
 import { ToastProvider } from "../../components/Toast/Toast";
-import { found, nth } from "../../testing/dom";
-import { bookDetailHandlers } from "../../testing/handlers";
+import { aSharedNote, PEOPLE } from "../../testing/clubHandlers";
+import { expectReadingColumnClear, found, nth } from "../../testing/dom";
+import { bookDetailHandlers, sharedNotesHandler } from "../../testing/handlers";
 import {
   aWireHighlightIn,
   type HighlightBook,
@@ -156,10 +157,40 @@ const rowNames = (canvas: Canvas) =>
     .getAllByTestId("chapter-row")
     .map((row) => toggleOf(row).getAttribute("aria-label"));
 
+/** `expect`s every matching column of `map` to draw its matches as one bar, in place of its marks. */
+async function expectMatchBars(map: HTMLElement) {
+  const lit = within(map)
+    .getAllByTestId("map-column")
+    .filter((c) => !c.classList.contains("is-dim"));
+  await expect(lit.length).toBeGreaterThan(0);
+  for (const column of lit) {
+    await expect(within(column).getAllByTestId("map-hit")).toHaveLength(1);
+    await expect(within(column).queryByTestId("map-dot")).toBeNull();
+    await expect(within(column).queryByTestId("map-bar")).toBeNull();
+  }
+  await expect(within(map).getAllByTestId("map-hit")).toHaveLength(lit.length);
+}
+
+/** `expect`s the match counts written over the bars on a wide map, and none on a phone's. */
+async function expectCountsShownUnlessAPhone(map: HTMLElement) {
+  const display = window.matchMedia(PHONE_QUERY).matches ? "none" : "block";
+  for (const count of within(map).getAllByTestId("map-match")) {
+    await expect(getComputedStyle(count).display).toBe(display);
+  }
+}
+
 const playANoteMatch: Play = async ({ canvas, userEvent }) => {
   await typeSearch(canvas, userEvent, "fire");
 
   await expectListed(canvas, ["1", "2"]);
+  // Every highlight was searched, and two match.
+  await expect(canvas.getByTestId("highlights-count")).toHaveTextContent(
+    "2 matches for “fire” in 5",
+  );
+  const map = canvas.getByTestId("book-map");
+  await expect(map).toHaveAttribute("data-marks", "dots");
+  await expectMatchBars(map);
+  await expectCountsShownUnlessAPhone(map);
   const note = within(
     nth(canvas.getAllByTestId("highlight-card"), 1),
   ).getByTestId("highlight-note");
@@ -273,6 +304,12 @@ async function expectFourteenInSeven({
   const columns = within(map).getAllByTestId("map-column");
   // Chapters 5, 12, 17, 21, 25, 27 and 28 carry their match counts; the other 38 columns are dimmed.
   await expect(mapMatchTexts(map)).toEqual(["1", "1", "3", "2", "1", "2", "4"]);
+  await expect(map).toHaveAttribute("data-marks", "bars");
+  await expectMatchBars(map);
+  await expectCountsShownUnlessAPhone(map);
+  await expect(canvas.getByTestId("highlights-count")).toHaveTextContent(
+    "14 matches for “fire” in 512",
+  );
   await expect(
     columns.filter((c) => c.classList.contains("is-dim")),
   ).toHaveLength(38);
@@ -281,15 +318,15 @@ async function expectFourteenInSeven({
       .filter((c) => !c.classList.contains("is-dim"))
       .map((c) => within(c).queryByTestId("map-match") !== null),
   ).toEqual(Array(7).fill(true));
-  // Only those seven chapters are listed, every one open, with no fold row or count of empty ones.
+  // Only those seven chapters are listed, every one open and named for its matches, with no fold row or count of empty ones.
   await expect(rowNames(canvas)).toEqual([
-    "Chapter 5, 1 highlight",
-    "Chapter 12, 1 highlight",
-    "Chapter 17, 3 highlights",
-    "Chapter 21, 2 highlights",
-    "Chapter 25, 1 highlight",
-    "Chapter 27, 2 highlights",
-    "Chapter 28, 4 highlights",
+    "Chapter 5, 1 match",
+    "Chapter 12, 1 match",
+    "Chapter 17, 3 matches",
+    "Chapter 21, 2 matches",
+    "Chapter 25, 1 match",
+    "Chapter 27, 2 matches",
+    "Chapter 28, 4 matches",
   ]);
   for (const row of canvas.getAllByTestId("chapter-row")) {
     await expect(toggleOf(row)).toHaveAttribute("aria-expanded", "true");
@@ -335,6 +372,75 @@ export const FourteenMatchesInSevenChaptersNarrowTheMapOnAPhone: Story = {
   play: async (context) => {
     await expectFourteenInSeven(context);
   },
+};
+
+/** Red Rising with "fire" in the note of all nine highlights in Chapter 28, where the reader is. */
+const FIRE_WHERE_YOU_READ: HighlightBook = {
+  ...RED_RISING_512,
+  highlights: RED_RISING_512.highlights.map((h) =>
+    h.spine_index === 28
+      ? { ...h, note: "fire again", note_html: "<p>fire again</p>" }
+      : h,
+  ),
+};
+
+/** A clubmate's note about fire in Chapter 28, beside the reader's own. */
+const JORDANS_FIRE = aSharedNote({
+  id: 900,
+  book_uuid: RED_RISING_512.book.unique_identifier ?? "",
+  author: { user_id: PEOPLE.theo, name: "Jordan", has_avatar: false },
+  text: "The fire takes the mine.",
+  note: "The fire is the point.",
+  note_html: "<p>The fire is the point.</p>",
+  spine_index: 28,
+  chapter_title: "Chapter 28",
+  book_position_bp: 6250,
+});
+
+const playLabelsClear: Play = async ({ canvas, userEvent }) => {
+  const map = await canvas.findByTestId("book-map");
+  await waitFor(() =>
+    expect(within(map).getByTestId("map-faces")).toBeVisible(),
+  );
+  await expect(map).toHaveAttribute("data-marks", "bars");
+  // The row names the note for whoever shared it, not a club.
+  const row = found(
+    canvas
+      .getAllByTestId("chapter-row")
+      .find((r) => r.querySelector(".cr-title")?.textContent === "Chapter 28"),
+    "Chapter 28's row",
+  );
+  await expect(row.querySelector(".cr-club-count")?.textContent).toBe(
+    "1 shared note",
+  );
+  await expectReadingColumnClear(map);
+
+  await typeSearch(canvas, userEvent, "fire");
+
+  // Ten matches stand the bar near the top of the plate, so the count, the faces and the label stack above it.
+  await waitFor(() =>
+    expect(
+      within(map)
+        .getAllByTestId("map-match")
+        .map((m) => m.textContent),
+    ).toEqual(["10"]),
+  );
+  await expect(canvas.getByTestId("highlights-count")).toHaveTextContent(
+    "10 matches for “fire” in 513",
+  );
+  await expectReadingColumnClear(map);
+};
+
+export const TheReadersLabelClearsTheFacesAndTheCount: Story = {
+  ...atWidth(1440),
+  ...withBook(FIRE_WHERE_YOU_READ, sharedNotesHandler([JORDANS_FIRE])),
+  play: playLabelsClear,
+};
+
+export const TheReadersLabelClearsTheFacesOnAPhone: Story = {
+  ...atWidth(390),
+  ...withBook(FIRE_WHERE_YOU_READ, sharedNotesHandler([JORDANS_FIRE])),
+  play: playLabelsClear,
 };
 
 const aColourGroup = (canvas: Canvas) =>
@@ -431,7 +537,7 @@ const playOpenRule: Play = async ({ canvas, userEvent }) => {
   const chapterSeventeen = toggleOf(nth(rows, 2));
   await expect(chapterSeventeen).toHaveAttribute(
     "aria-label",
-    "Chapter 17, 3 highlights",
+    "Chapter 17, 3 matches",
   );
 
   await userEvent.click(chapterSeventeen);

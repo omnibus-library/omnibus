@@ -39,7 +39,12 @@ import {
   OPEN_ALL_BELOW,
   readerMark,
 } from "./bookMap";
-import { ChapterRows, type RowKey, type RowTicks } from "./ChapterRows";
+import {
+  ChapterRows,
+  type RowKey,
+  type RowTicks,
+  type TheirNoun,
+} from "./ChapterRows";
 import { EmptyNote } from "./EmptyNote";
 import type { Tick } from "./HighlightCard";
 import { HighlightsToolbar } from "./HighlightsToolbar";
@@ -73,6 +78,8 @@ export type ListingProps = {
   notes?: readonly Highlight[];
   /** Other readers' notes' authors, by highlight id, for the avatars. */
   authors: ReadonlyMap<number, ClubPerson>;
+  /** What a chapter row calls the other readers' notes in it: a club's, or any shared with you. */
+  theirNoun: TheirNoun;
   structure: Structure;
   card: CardFor;
   coarse: boolean;
@@ -167,6 +174,7 @@ export function Listing({
   list,
   notes = NO_NOTES,
   authors,
+  theirNoun,
   structure,
   card,
   coarse,
@@ -200,8 +208,9 @@ export function Listing({
   };
   const searching = filter.query.trim() !== "";
   const shownCount = found.length + foundNotes.length;
+  // Out of everything searched: your own and the other readers' notes beside them.
   const searchLine = searching
-    ? `${shownCount} ${shownCount === 1 ? "match" : "matches"} for “${filter.query.trim()}” in ${list.length}`
+    ? `${shownCount} ${shownCount === 1 ? "match" : "matches"} for “${filter.query.trim()}” in ${list.length + shownNotes.length}`
     : undefined;
   const toolbar = (
     <HighlightsToolbar
@@ -340,6 +349,7 @@ export function Listing({
             phone={phone}
             coarse={coarse}
             authors={authors}
+            theirNoun={theirNoun}
             selection={select ? selection : null}
           />
           {bar}
@@ -587,6 +597,7 @@ type BrowseProps = ShownProps & {
   phone: boolean;
   coarse: boolean;
   authors: ReadonlyMap<number, ClubPerson>;
+  theirNoun: TheirNoun;
   /** Select mode, on a tab that has it. */
   selection: Selection | null;
 };
@@ -613,6 +624,7 @@ function Browse({
   phone,
   coarse,
   authors,
+  theirNoun,
   selection,
 }: BrowseProps) {
   // The map's columns are too small a target for a finger, at any width.
@@ -782,6 +794,7 @@ function Browse({
             searching={searching}
             card={card}
             authors={authors}
+            theirNoun={theirNoun}
             noun={noun}
             ticks={ticks}
           />

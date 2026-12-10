@@ -1,6 +1,12 @@
 import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
 import { delay, HttpResponse, http } from "msw";
-import { expect, userEvent as user, waitFor, within } from "storybook/test";
+import {
+  expect,
+  type UserEventObject,
+  userEvent as user,
+  waitFor,
+  within,
+} from "storybook/test";
 import { toBookDetail } from "../../api";
 import type { Highlight, SharedNote } from "../../api/generated/schemas";
 import { ToastProvider } from "../../components/Toast/Toast";
@@ -9,6 +15,7 @@ import {
   aWireClubReading,
   PEOPLE,
 } from "../../testing/clubHandlers";
+import { expectReadingColumnClear } from "../../testing/dom";
 import {
   bookDetailHandlers,
   failing,
@@ -24,6 +31,7 @@ import {
 } from "../../testing/readerHandlers";
 import { withATouchScreen } from "../../testing/touch";
 import { atWidth } from "../../testing/viewport";
+import { PHONE_QUERY } from "../../useMediaQuery";
 import { Highlights } from "./Highlights";
 import "./BookDetail.css";
 import "./BookPage.css";
@@ -539,6 +547,10 @@ export const AClubmatesNoteSitsInItsChapter: Story = {
     await expect(
       within(three).getByRole("button", { name: "Part Three, 5 highlights" }),
     ).toBeVisible();
+    // Shared with you through the book, so the row doesn't call it a club's.
+    await expect(three.querySelector(".cr-club-count")).toHaveTextContent(
+      "1 shared note",
+    );
     await expect(canvas.getByTestId("highlights-count")).toHaveTextContent(
       "15",
     );
@@ -601,6 +613,18 @@ export const ClubNotesFollowTheSearchAndColour: Story = {
     await expect(canvas.getByTestId("highlights-summary")).toHaveTextContent(
       "1 match in 1 chapter",
     );
+    // Out of your fifteen and their one; the row is named for what it shows.
+    await expect(canvas.getByTestId("highlights-count")).toHaveTextContent(
+      "1 match for “lantern” in 16",
+    );
+    const three = rowNamed(canvas, "Part Three") as HTMLElement;
+    await expect(
+      within(three).getByRole("button", { name: "Part Three, 1 match" }),
+    ).toHaveTextContent("1 match");
+    // The dot map draws the match as a bar too.
+    const map = canvas.getByTestId("book-map");
+    await expect(map).toHaveAttribute("data-marks", "dots");
+    await expect(within(map).getAllByTestId("map-hit")).toHaveLength(1);
     await userEvent.clear(
       canvas.getByRole("searchbox", { name: "Search highlights" }),
     );
@@ -613,6 +637,45 @@ export const ClubNotesFollowTheSearchAndColour: Story = {
       cards(canvas).some((c: HTMLElement) => c.dataset.highlightId === "700"),
     ).toBe(true);
   },
+};
+
+const playLabelsClear = async ({
+  canvas,
+  userEvent,
+}: {
+  canvas: Canvas;
+  userEvent: UserEventObject;
+}) => {
+  const map = await canvas.findByTestId("book-map");
+  // Jordan's note is in part three, the chapter you're reading.
+  await waitFor(() =>
+    expect(within(map).getByTestId("map-faces")).toBeVisible(),
+  );
+  await expectReadingColumnClear(map);
+  if (window.matchMedia(PHONE_QUERY).matches) {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Search highlights" }),
+    );
+  }
+  await userEvent.type(
+    await canvas.findByRole("searchbox", { name: "Search highlights" }),
+    "lantern",
+  );
+  await waitFor(() =>
+    expect(within(map).getAllByTestId("map-match")).toHaveLength(1),
+  );
+  await expectReadingColumnClear(map);
+};
+
+export const TheReadersLabelClearsAClubmatesFaces: Story = {
+  beforeEach: inAClub([theirs()]),
+  play: playLabelsClear,
+};
+
+export const TheReadersLabelClearsAClubmatesFacesOnAPhone: Story = {
+  ...phone,
+  beforeEach: inAClub([theirs()]),
+  play: playLabelsClear,
 };
 
 export const TheAllViewListsOnlyYours: Story = {

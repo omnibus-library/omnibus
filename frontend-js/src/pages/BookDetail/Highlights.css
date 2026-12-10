@@ -30,27 +30,59 @@
 /* The book map: a column per chapter, as wide as its share of the book. Sizes follow the comp. */
 .bm {
   --plate: 86px;
+  --plate-y: 0px;
   --below: 24px;
+  --pad-top: 40px;
   --bm-match: color-mix(in oklch, var(--hl-amber) 62%, var(--ink-0));
   display: flex;
   gap: 3px;
   margin-bottom: 20px;
-  padding: 40px 28px 20px;
+  padding: var(--pad-top) 28px 20px;
   border-radius: 16px;
   background: var(--bg-1);
 }
 .bm[data-marks="dots"] {
   --num-x: 2px;
   --plate: 70px;
+  --plate-y: 6px;
   --below: 20px;
   gap: 6px;
   padding-bottom: 16px;
 }
+/*
+ * Above the plate, from the bottom up: the match count over its bar, the faces over that, then the reader's
+ * label over both. Each height is measured up from the plate's foot.
+ */
 .bm-col {
+  --hit-top: calc(
+    var(--plate-y) +
+    min(var(--hit, 0px), var(--plate) - 2 * var(--plate-y))
+  );
+  --count-top: calc(var(--counted, 0) * (var(--hit-top) + 16px));
+  --faces-at: max(var(--plate) + 4px, var(--count-top) + 3px);
+  --faces-top: calc(var(--has-faces, 0) * (var(--faces-at) + 16px));
   position: relative;
   flex: 1 1 0;
   min-width: 6px;
   padding-bottom: var(--below);
+}
+.bm-col:has(> .bm-match) {
+  --counted: 1;
+}
+.bm-col:has(> .bm-faces) {
+  --has-faces: 1;
+}
+/* Room for the reader's label once something in its column lifts it. */
+.bm:has(> .bm-col > .bm-faces ~ .bm-you) {
+  padding-top: calc(var(--pad-top) + 16px);
+}
+@media (min-width: 721px) {
+  .bm:has(> .bm-col > .bm-match ~ .bm-you) {
+    padding-top: calc(var(--pad-top) + 16px);
+  }
+  .bm:has(> .bm-col > .bm-faces ~ .bm-match ~ .bm-you) {
+    padding-top: calc(var(--pad-top) + 32px);
+  }
 }
 /* Too many columns for their floors to fit side by side. */
 .bm.is-dense {
@@ -79,7 +111,7 @@
   gap: 4px;
   width: 100%;
   height: var(--plate);
-  padding: 6px var(--plate-x, 6px);
+  padding: var(--plate-y) var(--plate-x, 6px);
   border: 0;
   border-radius: 4px;
   background: color-mix(in oklch, var(--ink-0) 5%, transparent);
@@ -111,17 +143,12 @@
 }
 .bm-match {
   position: absolute;
-  bottom: calc(var(--below) + min(var(--hit), var(--plate)) + 3px);
+  bottom: calc(var(--below) + var(--hit-top) + 3px);
   left: 50%;
   color: var(--bm-match);
   font: 600 13px / 1 var(--sans);
   pointer-events: none;
   translate: -50% 0;
-}
-.bm[data-marks="dots"] .bm-match {
-  top: -18px;
-  bottom: auto;
-  color: var(--ink-0);
 }
 button.bm-plate {
   cursor: pointer;
@@ -171,12 +198,17 @@ button.bm-plate:focus-visible {
 .bm[data-marks="dots"] .bm-col.is-ahead .bm-num {
   color: var(--ink-3);
 }
-/* The line stands through the plate; its label rides above, centred on it. */
+/* The line stands through the plate; its label rides above, centred on it, and over the column's count and faces. */
 .bm-you {
+  --you-at: max(
+    calc(var(--plate) + 6px),
+    calc(var(--count-top) + 3px),
+    calc(var(--faces-top) + 2px)
+  );
   position: absolute;
-  top: -6px;
+  top: calc(var(--plate) - var(--you-at));
   width: 2px;
-  height: calc(var(--plate) + 14px);
+  height: calc(var(--you-at) + 8px);
   margin-left: -1px;
   border-radius: 1px;
   background: var(--ink-0);
@@ -593,7 +625,7 @@ button.bm-plate:focus-visible {
   transform-style: preserve-3d;
   transition: transform 720ms var(--ease-out);
 }
-.bp-quote.is-flipped {
+.bp-quote:is(.is-flipped, .is-turning-back) {
   content-visibility: visible;
 }
 .bp-quote.is-flipped .bp-quote-inner {
@@ -781,8 +813,8 @@ button.bm-plate:focus-visible {
   box-shadow: inset 0 0 0 1px
     color-mix(in oklch, var(--bp-cream) 18%, transparent);
 }
-/* The quote card shares the front's grid cell, so left in flow it would size every card to its own height. */
-.bp-quote:not(.is-flipped) .bp-quote-back {
+/* The quote card shares the front's grid cell, so left in flow it would size every card to its own height; it leaves once the turn back ends. */
+.bp-quote:not(.is-flipped, .is-turning-back) .bp-quote-back {
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -826,14 +858,15 @@ button.bm-plate:focus-visible {
   .bm {
     --plate: 54px;
     --below: 26px;
+    --pad-top: 30px;
     gap: 2px;
-    padding: 30px 14px 12px;
+    padding: var(--pad-top) 14px 12px;
   }
   .bm[data-marks="dots"] {
     --plate: 44px;
     --below: 22px;
     --dot: 8px;
-    padding: 30px 14px 10px;
+    padding: var(--pad-top) 14px 10px;
   }
   .bm[data-marks="dots"]:not(.is-dense) {
     gap: 6px;
@@ -842,8 +875,11 @@ button.bm-plate:focus-visible {
     min-width: 3px;
   }
   /* A phone's columns are too narrow for numerals: the bar's height carries the count. */
-  .bm[data-marks="bars"] .bm-match {
+  .bm-match {
     display: none;
+  }
+  .bm-col:has(> .bm-match) {
+    --counted: 0;
   }
 
   /* The title and the toolbar's controls join one grid, so the controls can sit either side of the map without moving in the DOM. */
@@ -1007,7 +1043,7 @@ button.bm-plate:focus-visible {
 }
 .bm-col > .bm-faces {
   position: absolute;
-  top: -20px;
+  bottom: calc(var(--below) + var(--faces-at));
   left: 50%;
   z-index: 1;
   translate: -50% 0;

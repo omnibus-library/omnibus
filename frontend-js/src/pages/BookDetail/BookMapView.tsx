@@ -131,7 +131,12 @@ export function BookMapView({
               mark && column.index > mark.column && "is-ahead",
               dim && "is-dim",
             )}
-            style={{ flexGrow: column.weight }}
+            style={
+              {
+                flexGrow: column.weight,
+                ...(hits > 0 && { "--hit": `${matchBarHeight(hits)}px` }),
+              } as CSSProperties
+            }
             data-testid="map-column"
           >
             <Plate
@@ -155,9 +160,6 @@ export function BookMapView({
                 className="bm-match"
                 data-testid="map-match"
                 aria-hidden="true"
-                style={
-                  { "--hit": `${matchBarHeight(hits)}px` } as CSSProperties
-                }
               >
                 {hits}
               </span>
@@ -191,7 +193,10 @@ export function BookMapView({
   );
 }
 
-/** A column's marks: a dot per highlight or a bar scaled to the busiest column; a button called `name` when `onJump` is given. */
+/**
+ * A column's marks: a dot per highlight or a bar scaled to the busiest column, or while searching a bar sized by
+ * its matches; a button called `name` when `onJump` is given.
+ */
 function Plate({
   column,
   marks,
@@ -204,13 +209,13 @@ function Plate({
   marks: BookMap["marks"];
   busiest: number;
   name: string;
-  /** While searching on a bar map, the column's match count; `null` otherwise. */
+  /** While searching, the column's match count; `null` otherwise. */
   hits: number | null;
   onJump: (() => void) | undefined;
 }) {
   const n = column.highlights.length;
   const drawn =
-    hits !== null && hits > 0 && marks === "bars" ? (
+    hits !== null && hits > 0 ? (
       <span
         className="bm-hit"
         data-testid="map-hit"

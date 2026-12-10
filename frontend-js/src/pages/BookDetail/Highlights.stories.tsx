@@ -358,8 +358,15 @@ export const FlipBackReturnsToTheFront: Story = {
     msw.use(...highlightsHandlers(PASSAGES));
   },
   play: async ({ canvas, userEvent }) => {
-    const { scope, front, back } = await firstCard(canvas);
+    const { card, scope, front, back } = await firstCard(canvas);
     await userEvent.click(scope.getByRole("button", { name: "Quote card" }));
+    // Turned all the way, so the turn back takes its full 720 ms.
+    const inner = found(card.querySelector(".bp-quote-inner"), "the card");
+    await waitFor(
+      () => expect(getComputedStyle(inner).transform).toMatch(/^matrix3d\(-1,/),
+      { timeout: 3000 },
+    );
+    const turned = card.getBoundingClientRect().height;
 
     await userEvent.click(scope.getByRole("button", { name: "Flip back" }));
 
@@ -368,6 +375,33 @@ export const FlipBackReturnsToTheFront: Story = {
     await expect(
       scope.getByRole("button", { name: "Quote card" }),
     ).toHaveFocus();
+    // The quote card keeps the card its height, unclipped, while it turns away.
+    await expect(card).toHaveClass("is-turning-back");
+    await expect(getComputedStyle(back).position).not.toBe("absolute");
+    await expect(card.getBoundingClientRect().height).toBe(turned);
+    // Only once the turn ends does the card size to its front again.
+    await waitFor(() => expect(card).not.toHaveClass("is-turning-back"), {
+      timeout: 3000,
+    });
+    await expect(getComputedStyle(back).position).toBe("absolute");
+  },
+};
+
+export const FlipBackSizesToTheFrontAtOnceUnderReducedMotion: Story = {
+  args: { book: PIRANESI },
+  beforeEach: async ({ msw }) => {
+    msw.use(...highlightsHandlers(PASSAGES));
+    return await reduceMotion();
+  },
+  play: async ({ canvas, userEvent }) => {
+    const { card, scope, back } = await firstCard(canvas);
+    await userEvent.click(scope.getByRole("button", { name: "Quote card" }));
+
+    await userEvent.click(scope.getByRole("button", { name: "Flip back" }));
+
+    // No turn runs, so nothing would end one: the card is the front's height straight away.
+    await expect(card).not.toHaveClass("is-turning-back");
+    await expect(getComputedStyle(back).position).toBe("absolute");
   },
 };
 

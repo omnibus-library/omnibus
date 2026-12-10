@@ -244,6 +244,7 @@ function BookNotes({
       <Listing
         list={notes}
         authors={authors}
+        theirNoun="club note"
         structure={structure}
         card={cardWith(chapters)}
         coarse={coarse}

@@ -10,7 +10,10 @@ import {
   type MapColumn,
   type Noun,
 } from "./bookMap";
-import { sortHighlights } from "./highlightList";
+import { matchSummary, sortHighlights } from "./highlightList";
+
+/** What a row calls the other readers' notes in it: a club's on its Notes tab, any shared with you on a book's. */
+export type TheirNoun = "club note" | "shared note";
 
 /** What a row opens by: a chapter's 0-based column, or one of the groups after the chapters. */
 export type RowKey = number | "pdfPages" | "unplaced";
@@ -40,6 +43,7 @@ export function ChapterRows({
   searching,
   card,
   authors,
+  theirNoun,
   noun,
   ticks,
 }: {
@@ -59,6 +63,7 @@ export function ChapterRows({
   card: (h: Highlight) => ReactNode;
   /** Other readers' notes' authors, by highlight id. */
   authors: ReadonlyMap<number, ClubPerson>;
+  theirNoun: TheirNoun;
   noun: Noun;
   /** Set in select mode. */
   ticks?: RowTicks;
@@ -91,6 +96,7 @@ export function ChapterRows({
       onToggle={() => onToggle(key)}
       searching={searching}
       card={card}
+      theirNoun={theirNoun}
       noun={noun}
       ticks={ticks}
     />
@@ -146,6 +152,7 @@ function Row({
   onToggle,
   searching,
   card,
+  theirNoun,
   noun,
   ticks,
 }: {
@@ -165,11 +172,15 @@ function Row({
   onToggle: () => void;
   searching: boolean;
   card: (h: Highlight) => ReactNode;
+  theirNoun: TheirNoun;
   noun: Noun;
   ticks: RowTicks | undefined;
 }) {
   const cards = `${id}-cards`;
-  const matches = highlights.length + notes.length;
+  // While searching the row counts its matches, theirs among them, and is named for what it shows.
+  const shown = searching
+    ? matchSummary(highlights.length + notes.length, null)
+    : null;
   return (
     <div className="cr-row" data-testid="chapter-row" data-chapter={chapter}>
       <h3>
@@ -184,7 +195,11 @@ function Row({
         <button
           type="button"
           className="cr-toggle"
-          aria-label={chapterLabel(title, highlights.length, noun)}
+          aria-label={
+            shown
+              ? `${title}, ${shown}`
+              : chapterLabel(title, highlights.length, noun)
+          }
           aria-describedby={reading ? `${id}-now` : undefined}
           aria-expanded={open}
           aria-controls={open ? cards : undefined}
@@ -205,19 +220,13 @@ function Row({
           {people.length > 0 && (
             <span className="cr-club">
               <AvatarStack people={people} named={false} />
-              <span className="cr-club-count">
-                {count(theirs, "club note")}
-              </span>
+              <span className="cr-club-count">{count(theirs, theirNoun)}</span>
             </span>
           )}
           <span className="cr-mix" aria-hidden="true">
             <ColorSegments highlights={highlights} />
           </span>
-          <span className="cr-count">
-            {searching
-              ? `${matches} ${matches === 1 ? "match" : "matches"}`
-              : highlights.length}
-          </span>
+          <span className="cr-count">{shown ?? highlights.length}</span>
         </button>
       </h3>
       {open && (

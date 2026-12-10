@@ -7,6 +7,7 @@ import type {
   Highlight,
   HighlightColor,
 } from "../../api";
+import { classes } from "../../classes";
 import {
   AudienceList,
   AudienceTag,
@@ -133,7 +134,10 @@ export function HighlightCard({
   const date = formatShortDate(highlight.createdAt);
   const author = book.authors[0];
   const [flipped, setFlipped] = useState(false);
+  // The quote card stays in flow, holding the card's height, until the turn back to the front has finished.
+  const [turningBack, setTurningBack] = useState(false);
   const item = useRef<HTMLLIElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
   const front = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null);
   // A card that leaves holding focus, recoloured out of a colour filter say, hands it to the next card, else the section, rather than the page.
@@ -154,7 +158,16 @@ export function HighlightCard({
   // The hidden face is inert and cannot take focus until it is the live one, so focus
   // follows the card only after React has rendered the turn.
   const turn = (toBack: boolean) => {
-    flushSync(() => setFlipped(toBack));
+    // Reduced motion leaves no property to turn, and then no `transitionend` would ever clear the state.
+    const style = inner.current && getComputedStyle(inner.current);
+    const animates =
+      style !== null &&
+      style.transitionProperty !== "none" &&
+      Number.parseFloat(style.transitionDuration) > 0;
+    flushSync(() => {
+      setFlipped(toBack);
+      setTurningBack(!toBack && animates);
+    });
     (toBack ? back : front).current
       ?.querySelector<HTMLElement>("[data-flip]")
       ?.focus();
@@ -167,14 +180,32 @@ export function HighlightCard({
   return (
     <li
       ref={item}
-      className={flipped ? "bp-quote is-flipped" : "bp-quote"}
+      className={classes(
+        "bp-quote",
+        flipped && "is-flipped",
+        turningBack && "is-turning-back",
+      )}
       data-testid="highlight-card"
       data-color={color}
       data-highlight-id={highlight.id}
       // Not a tab stop: a jump from the map puts focus on the card it lands on.
       tabIndex={-1}
     >
-      <div className="bp-quote-inner">
+      <div
+        ref={inner}
+        className="bp-quote-inner"
+        onTransitionEnd={(e) => {
+          if (e.target === e.currentTarget) setTurningBack(false);
+        }}
+        // Turning again mid-way cancels the running turn but starts another; only a turn that stopped outright ends it.
+        onTransitionCancel={(e) => {
+          if (
+            e.target === e.currentTarget &&
+            e.currentTarget.getAnimations().length === 0
+          )
+            setTurningBack(false);
+        }}
+      >
         <div
           ref={front}
           className="bp-quote-face bp-quote-front"

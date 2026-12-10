@@ -240,6 +240,7 @@ function Passages({
           list={list}
           notes={notes}
           authors={authors}
+          theirNoun="shared note"
           structure={structure}
           card={card}
           coarse={coarse}
