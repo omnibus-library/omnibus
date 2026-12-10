@@ -68,25 +68,28 @@ Prerequisites:
 
 ## 4. Data layer (db)
 
-- [ ] 4.1 Migrations per rule 06:
-  - `NNNN_omnisync.sql`: `omnisync_maps` (statuses `queued | running | ready | partial | failed`, with `requested_at`), `omnisync_segments` (`WITHOUT ROWID`, index on `(map_id, audio_start)`, a packed `words` BLOB per decision 5), and the settings columns `omnisync_enabled` and the model state;
-  - `NNNN_users_can_initiate_omnisync.sql`: the column, default 0, backfilled to 1 for admins, following `0112_users_can_request.sql`.
-  Run `UPDATE_MIGRATION_LOCK=1 cargo test -p omnibus-db migration_lock`. Tests:
-  - `migration_creates_omnisync_tables_with_cascades`, which deletes a book and checks its maps and segments are gone;
-  - `migration_grants_can_initiate_omnisync_to_existing_admins_only`.
-- [ ] 4.2 `db/src/omnisync/` map store: enqueue (idempotent while a request is queued or running), set status and progress, finish (swap the new map in and delete the old one in one transaction), remove (delete rows and segments), list for a book. The error enum wraps `sqlx` (rule 02). Tests in `omnisync/tests/store.rs`:
+- [ ] 4.1 Migration `NNNN_omnisync.sql` per rule 06: `omnisync_maps` (the pair: `ebook_file_id`, the audio source `all | file`, the resolved `audio_file_ids` and their snapshots; statuses `queued | running | ready | partial | failed`, with `requested_at`), `omnisync_segments` (`WITHOUT ROWID`, per-file `audio_file_id` and `audio_start` / `audio_end` with an index on `(map_id, audio_file_id, audio_start)`, a packed `words` BLOB per decision 5), and the settings columns `omnisync_enabled` and the model state. Run `UPDATE_MIGRATION_LOCK=1 cargo test -p omnibus-db migration_lock`. Test `migration_creates_omnisync_tables_with_cascades`, which deletes a book and checks its maps and segments are gone.
+- [ ] 4.2 `db/src/omnisync/` map store: enqueue a chosen pair (idempotent while a request is queued or running), set status and progress, finish (swap the new map in and delete the old one in one transaction), remove (delete rows and segments), list for a book. The error enum wraps `sqlx` (rule 02). Tests in `omnisync/tests/store.rs`:
   - `finish_replaces_previous_map_atomically`
   - `failed_regenerate_keeps_previous_map`
   - `enqueue_returns_existing_request_when_already_queued`
   - `remove_deletes_queued_and_ready_rows_with_segments`
   - `segment_words_round_trip_through_packed_blob`, including a word with no time
   - `unpack_words_rejects_unknown_version`
-- [ ] 4.3 Default pairing, staleness and applicability (`omnisync/select.rs`): the served EPUB plus audio in timeline order; snapshots compared through the existing validator; a narrations link gets no map. Tests:
+- [ ] 4.3 Pair validation (`omnisync/pair.rs`): resolve a requested pair into the map's `ebook_file_id` and ordered `audio_file_ids`, accepting only one of the book's EPUBs and either all audio files in `ordinal` order or one of them; list the choices the generate dialog shows. The error enum separates a file that isn't on the book from a book missing a format. Tests:
+  - `resolve_pair_orders_all_files_by_ordinal`
+  - `resolve_pair_rejects_ebook_file_from_another_book`
+  - `resolve_pair_rejects_non_epub_ebook_file`
+  - `pair_choices_offer_all_files_only_with_several_audio_files`
+- [ ] 4.4 Applicability and staleness (`omnisync/select.rs`): the map applies when the source position's `book_file_id` is the map's EPUB and the link's timeline holds exactly the map's audio files in order; snapshots of the map's own files go through the existing validator, and an *all files* map also goes stale when the book's audio set changes. Tests:
   - `applicable_map_requires_matching_ebook_file_id`
-  - `map_is_stale_when_any_audio_etag_changes`
-  - `narrations_link_falls_back_to_existing_tiers`
-- [ ] 4.4 Permission plumbing in `db/src/auth/`: read and write `can_initiate_omnisync` with the other flags, admins passing every check. Test `can_initiate_omnisync_is_implied_for_admins`.
-- [ ] 4.5 Manifest builder (`omnisync/manifest.rs`): spine texts from the `epub_spine_stats` walk, skipping non-linear, navigation and footnote documents; audio paths and offsets; chapter pairs from `anchors.rs`. Test `manifest_offsets_match_spine_stats_ruler` on a fixture EPUB, and `manifest_falls_back_to_one_stream_when_chapters_do_not_pair`.
+  - `sequence_link_matches_all_files_map`
+  - `narrations_link_matches_single_file_map_over_its_primary`
+  - `narrations_link_on_another_file_gets_no_map`
+  - `single_file_map_survives_another_audio_file_being_added`
+  - `all_files_map_is_stale_when_an_audio_file_is_added`
+  - `map_is_stale_when_its_own_audio_etag_changes`
+- [ ] 4.5 Manifest builder (`omnisync/manifest.rs`): spine texts of the map's EPUB from the `epub_spine_stats` walk, skipping non-linear, navigation and footnote documents; paths and timeline offsets of the map's audio files only; chapter pairs from `anchors.rs`. Test `manifest_offsets_match_spine_stats_ruler` on a fixture EPUB, and `manifest_falls_back_to_one_stream_when_chapters_do_not_pair`.
 - [ ] 4.6 Model install (`omnisync/model.rs`): download the bundle to `$OMNIBUS_DATA_DIR/omnisync/models/<id>/`, verify sha256s pinned in code, record progress and errors in settings, and accept a bundle unpacked by hand. Tests:
   - `install_rejects_bundle_with_wrong_hash`
   - `install_accepts_preplaced_bundle`
@@ -94,8 +97,9 @@ Prerequisites:
 - [ ] 4.7 `Task::OmnisyncAlign` and the runner (`worker/handlers/omnisync.rs`):
   - wire `resource_key` and the semaphore of 1;
   - spawn the sibling `omnisync` binary at `nice 10` with the thread rule (debug builds honor `OMNIBUS_OMNISYNC_BIN` for tests);
-  - relay progress, store segments, set `ready` / `partial` / `failed`, enforce the timeout, kill on cancel.
+  - relay progress, convert each segment's timeline start to `(audio_file_id, seconds into file)` and store it, set `ready` / `partial` / `failed`, enforce the timeout, kill on cancel.
   Tests use a stub binary that prints canned lines:
+  - `align_task_stores_segments_against_the_file_they_start_in`
   - `align_task_marks_partial_below_seventy_percent`
   - `align_task_fails_with_reason_on_nonzero_exit`
   - `align_task_kills_child_on_timeout`
@@ -132,6 +136,9 @@ Prerequisites:
   - `unlinked_book_with_map_offers_nothing`
   - `ready_map_stays_in_use_while_omnisync_is_off`
   - `regenerating_map_keeps_previous_map_in_use`
+  - `reader_on_another_epub_file_gets_existing_tiers`
+  - `reader_linked_to_another_narration_gets_existing_tiers`
+  - `audio_position_in_second_file_maps_through_per_file_segments`
 - [ ] 5.2 Kobo and KOReader follow on the new tier. Tests:
   - in `server/src/backend/kobo/`'s suite, `follow_link_span_uses_sentence_matched_position`;
   - in the kosync suite, `kosync_pull_returns_xpointer_of_matched_sentence`.
@@ -141,27 +148,26 @@ Prerequisites:
 
 - [ ] 6.1 `shared/`:
   - `sentence_matched: Option<bool>` on `CrossFormatCandidate` and on the alignment view;
-  - `can_initiate_omnisync` on `UserPermissions`, `AdminUserRow` and the user create/update bodies;
-  - new `OmnisyncStatus` (status, coverage, progress, queue position, reason, model id) and `OmnisyncSettings` (enabled, model state, running book, queue length) wire types with utoipa schemas.
-  Serde tests in `shared/src/cross_format/tests.rs` and `shared/src/auth.rs`:
+  - new `OmnisyncStatus` (status, coverage, progress, queue position, reason, model id, and the mapped pair: ebook file and audio source), `OmnisyncPairChoices` (the book's EPUB files and audio sources for the generate dialog, with durations and the time estimate) and `OmnisyncGenerateRequest` (`ebook_file_id`, and an audio source of all files or one file id) wire types with utoipa schemas; and `OmnisyncSettings` (enabled, model state, running book, queue length).
+  Serde tests in `shared/src/cross_format/tests.rs`:
   - `candidate_without_sentence_matched_decodes`
   - `confidence_serializes_only_three_values`
-  - `permissions_without_can_initiate_omnisync_decode_as_false`
-  Confirm with the Android repo that its decoder ignores unknown keys on `UserPermissions` and `CrossFormatCandidate`; file an issue there if not.
+  - `generate_request_round_trips_both_audio_sources`
+  Confirm with the Android repo that its decoder ignores unknown keys on `CrossFormatCandidate`; file an issue there if not.
 - [ ] 6.2 Book routes, each with `#[utoipa::path]` and registered with `routes!`:
   - `GET /api/books/{uuid}/omnisync`: status, for anyone who can see the book;
-  - `POST /api/books/{uuid}/omnisync`: generate or regenerate, 202 (`can_initiate_omnisync`; 409 while disabled or the model isn't installed; 422 without both formats or for a non-English book);
-  - `DELETE /api/books/{uuid}/omnisync`: remove, 204, cancelling a queued or running request (`can_initiate_omnisync`).
+  - `POST /api/books/{uuid}/omnisync`: generate or regenerate the pair in the body, 202 (admin only; 409 while disabled or the model isn't installed; 422 without both formats, for a non-English book, or for a file that isn't one of the book's EPUBs or audio files);
+  - `DELETE /api/books/{uuid}/omnisync`: remove, 204, cancelling a queued or running request (admin only).
   Integration tests in `server/src/backend/omnisync/tests.rs`:
-  - 200 with each status;
-  - 403 for generate and remove without the permission, with nothing queued;
-  - 202 for an admin who doesn't hold the flag;
+  - 200 with each status, including the mapped pair;
+  - 403 for generate and remove from a user who isn't an admin, with nothing queued;
+  - 202 with each audio source;
   - 409 while disabled;
-  - 422 for a French book and for an ebook-only book;
+  - 422 for a French book, for an ebook-only book, and for an audio file from another book;
   - 404 for an unknown book;
   - 401 unauthenticated;
   - 5xx on a closed pool.
-- [ ] 6.3 Admin user routes accept and return `can_initiate_omnisync`. Extend the existing admin-users tests for create, update and list.
+- [ ] 6.3 `GET /api/books/{uuid}/omnisync/choices` (admin only): the EPUB files and audio sources the generate dialog lists, with *all files* only when the book has more than one audio file, and the time estimate. Tests: 200 for an admin on a three-file book (four audio choices), 200 on a one-file book (one audio choice), 403 for a user who isn't an admin, 404 for an unknown book.
 - [ ] 6.4 `GET` and `PUT /api/admin/omnisync` (admin only). Turning it on starts the model install. Turning it off drops the queue and keeps maps. Tests:
   - 403 for non-admins;
   - `put_enabled_starts_model_install`;
@@ -174,22 +180,27 @@ Prerequisites:
 - [ ] 7.1 `flake.nix`: add `onnxruntime` to the default shell and export `ORT_DYLIB_PATH` in the shellHook. Update rule 01's shell table. Verify that `nix develop --command cargo test -p omnisync` loads the library.
 - [ ] 7.2 Dockerfile: build `omnisync` next to `omnibus`, and install the pinned official ONNX Runtime shared library for amd64 and arm64. Verify both architectures build and that `omnisync decode` on the fixture clip works inside the image.
 - [ ] 7.3 Run `cargo deny check` against `ort`, `similar` and the FFT crate. Add `ORT_DYLIB_PATH` and the debug-only `OMNIBUS_OMNISYNC_BIN` to `docs/environment.md` and `.env.example`. Add the `omnisync/` crate and the worker-to-binary flow to `docs/architecture.md`, and link the crate from CLAUDE.md's architecture paragraph.
-- [ ] 7.4 User docs: add an Omnisync page under `site/src/docs/` through `site/docs-nav.json` and `just site-docs`. It covers what it does, turning it on, granting the permission, generating a map from Files & Details, Pi expectations, that the mobile apps don't support it yet, air-gapped model install, and the CC-BY-4.0 model attribution. Verify with `just site-docs-check`.
+- [ ] 7.4 User docs: add an Omnisync page under `site/src/docs/` through `site/docs-nav.json` and `just site-docs`. It covers what it does, turning it on, generating a map from Files & Details and choosing its ebook file and audio, which readers a map serves (those whose link plays the mapped audio), Pi expectations, that the mobile apps don't support it yet, air-gapped model install, and the CC-BY-4.0 model attribution. Verify with `just site-docs-check`.
 
 ## 8. Web client (frontend-js)
 
-- [ ] 8.1 Regenerate the API client. Add an `omnisyncQuery` (polling while queued or running) and a pure `omnisyncLine(status)` copy helper. It has vitest cases for every status: ready, partial, waiting with position, matching with percent, out of date, failed, unsupported language, and never matched.
-- [ ] 8.2 In `pages/BookDetail/FilesDetails.tsx`, add the status line to `SyncRow` / `SyncLine`. Add the *Generate sentence sync* / *Regenerate* and *Remove* controls, shown only while Omnisync is enabled with its model installed and the viewer holds `can_initiate_omnisync` (or is admin). *Remove* confirms through `ConfirmDialog`, and loading follows rule 12. Storybook `play` tests in `FilesDetails.stories.tsx`:
+- [ ] 8.1 Regenerate the API client. Add an `omnisyncQuery` (polling while queued or running) and a pure `omnisyncLine(status)` copy helper. It has vitest cases for every status: ready and partial (each naming the mapped pair, with *all files* and with one file), waiting with position, matching with percent, out of date, failed, unsupported language, and never matched.
+- [ ] 8.2 In `pages/BookDetail/FilesDetails.tsx`, add the status line to `SyncRow` / `SyncLine`. Add the *Generate sentence sync* / *Regenerate* and *Remove* controls, shown only to admins while Omnisync is enabled with its model installed. *Generate* and *Regenerate* open the generate dialog (8.4). *Remove* confirms through `ConfirmDialog`, and loading follows rule 12. Storybook `play` tests in `FilesDetails.stories.tsx`:
   - each status's copy;
-  - the controls send their requests;
-  - the controls are absent without the permission, while disabled, and while the model is installing.
+  - the controls open the dialog and send *Remove*;
+  - the controls are absent for a user who isn't an admin, while disabled, and while the model is installing.
 - [ ] 8.3 Add an `OmnisyncCard` to `pages/Admin/`: the switch, model download progress and errors, attribution, the running book and queue length, and recent failures. Use a pure `omnisync.ts` with vitest cases, and an `OmnisyncCard.stories.tsx` play test for turning it on and off.
-- [ ] 8.4 Add the *Start sentence sync* grant to `UserModals.tsx`, listed only while Omnisync is enabled, like the request grants. Extend `users.test.ts` and the `UserModals` stories.
+- [ ] 8.4 Add an `OmnisyncGenerateDialog` in `pages/BookDetail/`, laid out per design.md decision 14 and the comps: two single-choice groups (*Ebook*, *Audiobook*) loaded from the choices route, *All files, played in order* only with several audio files, the time estimate, and *Generate* disabled until one of each is picked. It opens with nothing selected for *Generate* and with the current pair for *Regenerate*. Storybook `play` tests in `OmnisyncGenerateDialog.stories.tsx`:
+  - *Generate* is disabled with nothing selected and with only one side picked;
+  - picking an EPUB and *All files* sends that pair;
+  - picking a single audio file sends that file's id;
+  - a one-file book shows no *All files* choice;
+  - *Regenerate* opens with the current pair selected.
 - [ ] 8.5 Immersive reading starts the docked audio at the mapped sentence. Extend the immersive-open path's test to assert it uses the candidate's `audio_position_seconds` when `sentence_matched`.
 - [ ] 8.6 Playwright. Specs drive maps through the stub aligner (`OMNIBUS_OMNISYNC_BIN`):
-  - a Files & Details spec: generate, the waiting and progress states, regenerate, remove, and absent controls for a user without the permission;
+  - a Files & Details spec: generate through the dialog (picking an EPUB and an audio source), the waiting and progress states, regenerate, remove, and absent controls for a user who isn't an admin;
   - an admin card spec: on, then off with a queued book;
-  - a cross-format spec where reading to a seeded sentence then opening the player lands on that sentence's time.
+  - a cross-format spec where reading to a seeded sentence then opening the player lands on that sentence's time, and a reader linked to a different narration gets chapter-level sync.
   Run `just e2e-ci` on them. Update `docs/qa/agentic_exploration/flows/` for the sync row, and re-check `ui-validate` per rule 98.
 
 ## 9. iOS and Android
@@ -199,7 +210,7 @@ Prerequisites:
 ## 10. Integration checks
 
 - [ ] 10.1 Run `just check` and `just e2e-ci`, then a hands-on run on a dev server with the full fixture:
-  - turn Omnisync on, grant a reader the permission, and generate two books from Files & Details;
+  - turn Omnisync on and, as an admin, generate two books from Files & Details: one over *All files*, one over a single file;
   - turn it off mid-queue and confirm the finished map stays in use;
   - read to a sentence on the web and open the player;
   - listen and sync a mock Kobo (`kobo-validate`) and KOReader (`koreader-validate`).

@@ -12,8 +12,8 @@ See proposal.md for the motivation and specs/omnisync/spec.md for the behavior.
   - `fraction_for_cfi` maps a CFI onto it, and `derive_candidate_cfi` / `cfi_at_spine_offset` map back.
   - A test (`derive_candidate_cfi_lands_on_the_same_ruler_as_the_walk`) already pins the walk to the CFIs epub.js produces.
 - **The audio timeline** is `audio_timeline` in `mapping.rs`: the book's audio files concatenated by `ordinal`, with `sequence` and `narrations` link modes. Audio chapter marks live in `file_chapters`.
+- **Links are per reader.** `cross_format_links` holds one row per user and book: the mode, the narrations-mode primary file, an audio snapshot, follow mode and declared sync points. A sequence link plays every audio file in order, and a narrations link plays its primary file alone. Those are the only two timelines a link can produce. The link names no ebook file; the source position's `book_file_id` does.
 - **iOS and Android** read cross-format resume from the network only (on iOS, `UserDataService.crossFormatResume`). Version 1 changes neither app, so online they receive whatever the server maps, and offline nothing changes.
-- **Permissions** are boolean columns on `users` (`can_upload`, `can_edit`, `can_download`, `can_start_requests`, …), carried in `UserPermissions`. The user editor shows the request grants only while book requests are on, which is the model for the new grant.
 - **The Files & Details tab** (`pages/BookDetail/FilesDetails.tsx`) already holds the `SyncRow` and `SyncLine` for books with both formats. The generate controls go there.
 - **The worker** (`db/src/worker/`) runs `Task` variants under keyed mutexes and per-kind semaphores. It already shells out to ffmpeg for HLS.
 - **Target hardware** is a NAS-class box with no GPU. A Raspberry Pi 5 is the floor we design for, and a Pi 4 has to work, slowly.
@@ -24,7 +24,8 @@ See proposal.md for the motivation and specs/omnisync/spec.md for the behavior.
 **Goals:**
 - One alignment engine in Rust, with no Python or PyTorch at runtime or in the image.
 - The map plugs into the existing tier chain, so the web, Kobo and KOReader gain it through the code path they already use.
-- Generation is always a person's explicit request. The host never spends CPU on a map nobody asked for.
+- Generation is always an admin's explicit request, for a pair of files the admin picked. The host never spends CPU on a map nobody asked for.
+- The map fits the existing linking UX: readers link files as they do today, and a map serves whichever readers' links match its pair.
 - Bounded resources: one book at a time, memory that doesn't grow with book length, and a child process the worker can kill.
 
 **Non-Goals:**
@@ -33,6 +34,9 @@ See proposal.md for the motivation and specs/omnisync/spec.md for the behavior.
 - Word-level positions in the API, and read-along. Resume snaps to sentence starts on purpose. Every word's start time is stored from v1, though (decision 5), so read-along or word-precise seeking can come later without regenerating maps.
 - GPU acceleration, on-device generation, and alignment on demand at switch time.
 - Tuning knobs for users. Thresholds are constants, tuned before release.
+- More than one map per book. Version 1 maps one EPUB file to one audio source, so readers of another EPUB or another narration get today's sync. A later change can hold one map per EPUB with timings for each recording; per-file audio positions (decision 5) keep that additive.
+- Book-owned links. Links stay per reader; moving the file structure (which files form a recording) onto the book is a separate change.
+- Letting users other than admins generate maps. A grantable permission can come later.
 
 ## Decisions
 
@@ -97,7 +101,7 @@ Every parameter below is the one the prototype validated.
 9. **Confidence and coverage.**
    - A sentence's confidence is the mean posterior over its token frames. Below 0.5 it is dropped, never guessed.
    - Coverage is matched narrated characters over all narrated characters. Below 70% the map is *partial*.
-10. **Output.** Segments of `(spine_index, char_start, char_end, audio_start, audio_end, confidence, words)` on the map's concatenated timeline.
+10. **Output.** Segments of `(spine_index, char_start, char_end, audio_start, audio_end, confidence, words)`. The aligner works on the map's concatenated timeline; the worker converts each `audio_start` to `(audio_file_id, seconds into that file)` before storing it (decision 5).
     - `words` lists each word of the original text in the sentence: its character offset in the sentence, and its start time.
     - **A word's start** is the first frame of its first token on the Viterbi path. The traceback already visits every token, so this costs nothing measurable.
     - **Normalized words.** A word the normalizer expanded (`1886` → *eighteen eighty six*) takes the start of its first expanded word, mapped back through the same offset map as the sentence.
@@ -117,12 +121,15 @@ The new workspace crate `omnisync/` builds a library and an `omnisync` binary.
 ### 5. Storage
 
 A migration adds two tables:
-- `omnisync_maps`: book, `ebook_file_id` and ebook snapshot, the ordered `audio_file_ids` and audio snapshot, `model_id`, status, coverage, progress, error, `requested_by`, `requested_at` and timestamps. Statuses are `queued | running | ready | partial | failed`.
-- `omnisync_segments`: `WITHOUT ROWID`, keyed on `(map_id, spine_index, char_start)`, with an index on `(map_id, audio_start)`. A `words` BLOB column holds the sentence's word timings, packed:
-  - a version byte;
-  - then, per word, a `u16` character offset from `char_start` and a `u16` start in 10 ms steps from `audio_start`, little-endian;
-  - `0xFFFF` marks a word with no time.
-  The 40-word sentence cap and the 10 ms step keep both fields well inside `u16`.
+- `omnisync_maps`: book, `ebook_file_id` and ebook snapshot, the audio source (`all` or `file`), the ordered `audio_file_ids` it resolved to and their snapshot, `model_id`, status, coverage, progress, error, `requested_by`, `requested_at` and timestamps. Statuses are `queued | running | ready | partial | failed`.
+- `omnisync_segments`: `WITHOUT ROWID`, keyed on `(map_id, spine_index, char_start)`, with an index on `(map_id, audio_file_id, audio_start)`.
+  - **Audio positions are per file.** `audio_file_id` names the file the sentence starts in, and `audio_start` / `audio_end` are seconds from that file's start. `audio_end` can run past the file's end when a sentence crosses into the next file; the read path adds the file's timeline offset either way. Storing timeline seconds instead would tie every row to one file set, so a later change holding several recordings per EPUB would need a data migration.
+  - A `words` BLOB column holds the sentence's word timings, packed:
+    - a version byte;
+    - then, per word, a `u16` character offset from `char_start` and a `u16` start in 10 ms steps from `audio_start`, little-endian;
+    - `0xFFFF` marks a word with no time.
+
+    The 40-word sentence cap and the 10 ms step keep both fields well inside `u16`.
 
 A 300k-word book is about 15–25k segment rows and about 1.2 MB of packed word timings.
 
@@ -131,21 +138,24 @@ A 300k-word book is about 15–25k segment rows and about 1.2 MB of packed word 
 - **Regenerate inserts a new row** beside the current one. The old row and its segments stay in use until the new one is ready or partial, then go in the same transaction. If the new run fails, the old map stays.
 - **Remove deletes** the book's rows and segments, including a queued or running one, whose child is killed. Nothing re-queues on its own, so no tombstone is needed.
 - **Admin state** lives in settings: `omnisync_enabled` (boolean, off by default) and the model's id, status and error.
-- **The permission** is a new `users.can_initiate_omnisync` column, default 0, backfilled to 1 for admins, following the `can_start_requests` migration. Checks let admins through, as `can_edit` does.
 - **The `omnisync_` prefix** avoids `alignment`, which already names an endpoint and `db/src/cross_format/alignment.rs`.
 
 ### 6. Pairing, identity and staleness
 
-- **The default pair** is the book's served EPUB (`book_file_with_id(.., "EPUB")`) with all its audio files in `audio_timeline` order. Version 1 generates only this pair. A link in `narrations` mode, which uses just its primary file, falls back to the existing tiers until a later change adds per-link pairs.
-- **Staleness.** Both sides are fingerprinted with the same `(scan_key, wire etag)` validator links already use ([rule 09](../../../.claude/rules/09-content-validators.md)). A mismatch makes the map unusable at once, and the status reads *out of date*. Nothing re-queues the book; the sync row offers *Regenerate*.
-- **Which map applies** to a user and a book: one that is ready or partial and not stale, whose ebook file is the source row's `book_file_id`, and whose audio list matches the link's mode.
+- **One map per book, one pair per map.** A map covers one EPUB file and one audio source. An admin picks both in the generate flow (decision 14); the server never picks a file, from the served EPUB or from anyone's link.
+- **Audio sources** are each audio file on its own, plus *all files in `ordinal` order* when the book has more than one. These are exactly the two timelines a link can produce: a narrations link plays its primary file, and a sequence link plays every file in order. Any other subset would match no reader's link, so the flow doesn't offer it and the API refuses it.
+- **Which map applies** to a user and a book: the book's map, when it is ready or partial and not stale, its `ebook_file_id` is the source position's `book_file_id`, and the link's timeline holds exactly the map's `audio_file_ids` in the same order. A sequence link matches an *all files* map; a narrations link matches a single-file map over its primary. Every other reader of the book gets the existing tiers.
+- **Staleness** covers only the map's own files. Each is fingerprinted with the same `(scan_key, wire etag)` validator links already use ([rule 09](../../../.claude/rules/09-content-validators.md)). A mismatch makes the map unusable at once, and the status reads *out of date*. Nothing re-queues the book; the sync row offers *Regenerate*.
+  - A single-file map ignores changes to the book's other audio files, so adding a second narration leaves the first narration's map in use. Readers still re-confirm their links when the book's audio set changes, as today.
+  - An *all files* map also goes out of date when an audio file is added to or removed from the book, because sequence links then play a different set.
+- **Regenerate** opens the same flow with the current map's pair selected. The admin can keep it or pick a different pair; either way the old map serves its pair until the new one is ready (decision 5).
 
 ### 7. A new top tier, snapping to sentences
 
 `anchor_context` checks for an applicable map first.
 
-- **Ebook → audio.** Binary-search the segment whose character range holds the source offset. A position between matched segments takes the next matched segment's `audio_start`.
-- **Audio → ebook.** Find the segment whose span, from its `audio_start` to the next segment's `audio_start`, holds the time. Its `char_start` becomes the fraction and, through `cfi_at_spine_offset` (with `derive=cfi`), the CFI.
+- **Ebook → audio.** Binary-search the segment whose character range holds the source offset. A position between matched segments takes the next matched segment's start. That start is already `(audio_file_id, seconds into the file)`, the shape `reading_progress` stores for audio.
+- **Audio → ebook.** The source position is `(book_file_id, seconds)`. Find the segment whose span, from its start to the next segment's start in timeline order, holds that point. Its `char_start` becomes the fraction and, through `cfi_at_spine_offset` (with `derive=cfi`), the CFI.
 
 Both directions snap to a sentence start instead of interpolating inside a sentence, because the spec asks for the start of the sentence. A gap longer than one chapter falls through to the existing anchors for that stretch.
 
@@ -157,14 +167,16 @@ Candidates report `confidence: user_anchored` and `sentence_matched: true` (deci
 
 - **No new `MappingConfidence` value.** iOS decodes it as a closed enum, so a fourth value would break every shipped build's resume response.
 - **`sentence_matched`.** An optional `sentence_matched: bool` goes on `CrossFormatCandidate` and on the alignment view. The web client uses it for its copy. The mobile apps ignore it.
-- **`can_initiate_omnisync`** is added to `UserPermissions` and `AdminUserRow`. iOS decodes these with `Codable`, which ignores unknown keys. Android must too (see Risks).
+- **No permission change.** Generation is admin-only (decision 10), so `UserPermissions` and `AdminUserRow` are untouched.
+- **Android** must ignore the unknown `sentence_matched` key on `CrossFormatCandidate`, as iOS's `Codable` does (see Risks).
 
 ### 9. The request queue
 
 The queue is the `queued` rows of `omnisync_maps`, ordered by `requested_at`. It is derived from the tables, so it survives restarts with no separate store.
 
-- **What enqueues:** only `POST /api/books/{uuid}/omnisync`, from a user with `can_initiate_omnisync`, while Omnisync is enabled and its model installed. A book that already has a queued or running map answers with the existing request rather than queueing twice. The request is refused when:
+- **What enqueues:** only `POST /api/books/{uuid}/omnisync`, from an admin, while Omnisync is enabled and its model installed. The body names the pair: an `ebook_file_id`, and an audio source of either `{"all": true}` or `{"file": <audio_file_id>}`. A book that already has a queued or running map answers with the existing request rather than queueing twice. The request is refused when:
   - the book lacks either format;
+  - the ebook file isn't one of the book's EPUBs, or the audio file isn't one of the book's audio files;
   - the book isn't in English;
   - Omnisync is off or its model isn't installed.
 - **What wakes the runner:** a new request, a map finishing, and boot. At boot a map left `running` returns to `queued` and runs again. That only finishes work someone asked for.
@@ -172,11 +184,12 @@ The queue is the `queued` rows of `omnisync_maps`, ordered by `requested_at`. It
 - **Turning Omnisync off** deletes the queued rows, kills the running child and deletes its row. Ready and partial maps stay in the tier.
 - **Failures** are not retried. A failed map shows its reason, and *Regenerate* is the only way to try again.
 
-### 10. Permission and controls
+### 10. Admins only
 
-- **Who may ask.** `can_initiate_omnisync`, or admin. The REST handlers check it for generate, regenerate and remove; reading status needs only access to the book.
-- **Why a new permission.** `can_edit` is granted for metadata work. Generating a map costs an hour or more of host CPU, so an admin grants that separately.
-- **Where it is shown.** The user editor lists the grant only while Omnisync is enabled, the way it lists the request grants only while book requests are on.
+- **Who may ask.** Admins. The REST handlers check it for generate, regenerate and remove; reading status needs only access to the book.
+- **Why no grantable permission.** A map costs an hour or more of host CPU on a Pi, and choosing the pair is a judgement about the library's files. Keeping it with admins removes a migration column, a user-editor grant, a new key on `UserPermissions` for the mobile apps to decode, and the question of capping each user's queue.
+
+*Alternative:* a `can_initiate_omnisync` grant, off by default. Deferred: it can be added later without changing maps or the queue.
 
 ### 11. The model bundle
 
@@ -215,23 +228,41 @@ The fixture's reference timings are static data checked into the fixture asset (
 Per DESIGN.md: quiet chrome, no new colors, and labels in Space Mono uppercase. Exact layout comes from the comps.
 
 - **Files & Details.** The existing `SyncRow` (rendered for books with both formats) gains one status line under `SyncLine`. It reads one of:
-  - *Matched sentence by sentence*;
+  - *Matched sentence by sentence · Book.epub with all files*;
   - *Waiting to match · 2 ahead*;
   - *Matching sentences · 38%*;
   - *Partly matched · 61%*;
   - *Out of date*;
   - *Couldn't match* with the reason;
   - *Language not supported yet*;
-  - nothing, when a book has never been matched and the viewer can't ask for a map.
-  - **Controls.** A viewer allowed to ask (decision 10) gets *Generate sentence sync*, or *Regenerate* once a map exists, plus *Remove*. They are ghost small buttons, shown only while Omnisync is enabled and its model installed.
-  - **Confirmations.** *Remove* confirms through the shared `ConfirmDialog`. *Generate* doesn't, because it can be removed while queued.
+  - nothing, when a book has never been matched and the viewer isn't an admin.
+
+  Once a map exists, the line names its pair (the EPUB file, and *all files* or the single audio file), so a reader on another pair can see why their book isn't matched by sentence.
+  - **Controls.** Admins (decision 10) get *Generate sentence sync*, or *Regenerate* once a map exists, plus *Remove*. They are ghost small buttons, shown only while Omnisync is enabled and its model installed.
+  - **The generate flow.** *Generate* and *Regenerate* open a dialog listing the book's files in two single-choice groups:
+
+    ```
+    GENERATE SENTENCE SYNC
+
+    Ebook                                Audiobook
+    ( ) Book.epub          · 312 KB      ( ) All files, played in order · 3 files · 11 h 02 m
+    ( ) Book (2nd ed).epub · 340 KB      ( ) Part 1.m4b · 4 h 00 m
+                                         ( ) Part 2.m4b · 3 h 31 m
+                                         ( ) Part 3.m4b · 3 h 31 m
+
+    Takes about an hour on this server.          [Cancel]  [Generate]
+    ```
+
+    - *Ebook* lists the book's EPUB files. *Audiobook* lists each audio file, plus *All files, played in order* when there is more than one (decision 6).
+    - For *Generate*, nothing is selected, and *Generate* stays disabled until one of each is picked. For *Regenerate*, the current map's pair starts selected.
+    - The estimate is the chosen audio's duration over this server's realtime factor from its last finished map, or a conservative 10× before any map has run.
+  - **Confirmations.** The generate dialog is its own confirmation, since it states the cost. *Remove* confirms through the shared `ConfirmDialog`.
   - **Waits** use the shared loading kit ([rule 12](../../../.claude/rules/12-loading-states.md)). The status polls while a map is queued or running.
 - **Admin page.** An `OmnisyncCard`, shaped like `PublicReviewsCard`, shows:
   - a `settings-switch` for on and off, with a note that turning it off keeps finished maps;
   - the model's download progress, status and CC-BY attribution;
   - the book being matched and the number waiting;
   - recent failures.
-- **User editor.** A *Start sentence sync* grant joins the permission list while Omnisync is enabled.
 - **iOS and Android.** Nothing.
 
 ## Benchmarks
@@ -303,19 +334,17 @@ These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a furthe
 - **[One clean, single-narrator book]** Music, accents, several narrators and abridgement are untested. → Before release, measure a commercial-style recording and a multi-narrator recording (task 0.2). Partial maps and fallback tiers bound the damage.
 - **[Pi numbers are projections]** Conformer attention may scale differently on ARM. → Benchmark on a real Pi 5 and Pi 4 (task 0.1). The release gate is at least 10× realtime on a Pi 5. Citrinet and the int8 export are the fallbacks.
 - **[Search parameters were tuned at 50 fps]** The star penalty and skip-arc cost were tuned for wav2vec2, and the Conformer run didn't use skip arcs. → Re-run the perturbation probe with the Conformer and re-tune (task 0.3).
-- **[Host load from requests]** A user with the permission could queue dozens of books, and each takes an hour or more on a Pi. Several things bound it:
-  - one book at a time, under `nice`;
-  - the permission is off by default;
-  - the admin switch drops the queue.
-  A per-user queue cap is an open question.
-- **[Android decoding]** If the Android app decodes `UserPermissions` strictly, the new flag breaks sign-in there. → Confirm the Android decoder ignores unknown keys before release (task 6.1).
+- **[Host load from requests]** An admin could queue dozens of books, and each takes an hour or more on a Pi. → One book at a time, under `nice`; the generate dialog states the cost; the admin switch drops the queue.
+- **[One pair per book]** Readers of another EPUB, or of another narration, get today's sync even though the book has a map. → The sync row names the mapped pair, so the reason is visible. More maps per book are a later change, and per-file audio positions (decision 5) keep it additive.
+- **[A reader's link doesn't match the pair the admin picked]** For example, the admin maps all files but readers linked the book as narrations. → The admin sees the files and picks the pair deliberately; *Regenerate* can change it.
+- **[Android decoding]** If the Android app decodes `CrossFormatCandidate` strictly, the new `sentence_matched` key breaks its resume call. → Confirm the Android decoder ignores unknown keys before release (task 6.1).
 - **[Model hosting]** GitHub might be unreachable, or the install air-gapped. → Hash-pinned bundle and a documented manual install. Failure leaves today's sync in place.
 - **[ONNX Runtime fails to load]** → The feature reports itself unavailable on the admin card. Nothing else is affected.
-- **[Progress is stored per format, not per file]** A reader switching between two EPUBs of one book can feed the wrong file's CFI. → Map selection checks `book_file_id`. The underlying issue is out of scope.
+- **[Progress is stored per format, not per file]** A reader switching between two EPUBs of one book can feed the wrong file's CFI. → Map selection checks `book_file_id`, so the map only reads positions from its own EPUB. The underlying issue is out of scope.
 
 ## Migration Plan
 
-1. The migrations create tables and add a permission column that only admins hold, and Omnisync is off by default. So upgrading changes nothing until an admin turns it on and someone presses *Generate*.
+1. The migration creates tables and settings, and Omnisync is off by default. So upgrading changes nothing until an admin turns it on and generates a map.
 2. Ship server, web and Kobo/KOReader support together. The iOS and Android apps don't change. Online, they receive map-backed positions through the existing endpoint.
 3. **Rollback:**
    - Removing a book's map restores its previous behavior at once.
@@ -325,6 +354,10 @@ These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a furthe
 ## Open Questions
 
 - Whether turning Omnisync off should also take finished maps out of use. It doesn't in version 1, so an admin can stop the CPU cost without losing what was paid for.
-- Whether to cap how many books one user can have queued.
-- Later releases: a library-wide or automatic generation option, and iOS and Android support with an offline map.
+- Later releases:
+  - a library-wide or automatic generation option;
+  - iOS and Android support with an offline map;
+  - one map per EPUB, holding timings for each recording, so every EPUB and narration of a book can be matched;
+  - book-owned file structure (which files form a recording), edited by admins and editors instead of declared in each reader's link;
+  - a grantable permission so users other than admins can generate maps.
 - The default thread count on 4-core hosts. This is tuned from the Pi runs and doesn't change behavior.

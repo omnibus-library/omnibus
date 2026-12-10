@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets a reader move between a book's ebook and its audiobook and land on the same sentence, using a map that someone with permission asks the server to prepare for that book. Version 1 ships on the web; the iOS and Android apps don't offer it.
+Lets a reader move between a book's ebook and its audiobook and land on the same sentence, using a map an admin asks the server to prepare for one of the book's ebook files and one of its audio sources. Version 1 ships on the web; the iOS and Android apps don't offer it.
 
 ## ADDED Requirements
 
@@ -112,35 +112,88 @@ A map SHALL be used even when only part of the narrated text matched. Positions 
 - **WHEN** a book's audio skips a long section the ebook contains, and the reader is in a matched chapter after it
 - **THEN** the position maps by sentence
 
-### Requirement: Maps are generated only when someone asks
-A map SHALL be generated only when a permitted user presses *Generate* (or *Regenerate*) for that book in the **Files & Details** tab of the web book page. Nothing else SHALL start generation: not a scan, a new or changed file, a link being confirmed, a server restart, a model change, or the admin turning Omnisync on.
+### Requirement: Maps are generated only when an admin asks
+A map SHALL be generated only when an admin completes the *Generate* (or *Regenerate*) flow for that book in the **Files & Details** tab of the web book page. Nothing else SHALL start generation: not a scan, a new or changed file, a link being confirmed, a server restart, a model change, or the admin turning Omnisync on.
 
 #### Scenario: Turning Omnisync on with an existing library
 - **WHEN** an admin turns Omnisync on for a library of 300 books, 120 of which have both formats
-- **THEN** no map is generated until someone asks for one
+- **THEN** no map is generated until an admin asks for one
 
 #### Scenario: Adding the audiobook to an existing ebook
 - **WHEN** a scan adds an audiobook to a book that already had its EPUB
-- **THEN** no map is generated, and the book's Files & Details tab offers *Generate*
+- **THEN** no map is generated, and the book's Files & Details tab offers *Generate* to admins
+
+#### Scenario: Confirming a link
+- **WHEN** a reader links a book's ebook and audiobook
+- **THEN** no map is generated
 
 #### Scenario: Generating a map
-- **WHEN** a permitted user presses *Generate* on a book with both formats
+- **WHEN** an admin completes the *Generate* flow on a book with both formats
 - **THEN** the book is queued, and its sync row shows it waiting, then its progress, then the result
 
-### Requirement: The generate controls follow the admin setting and a permission
-The Files & Details tab SHALL show *Generate*, *Regenerate* and *Remove* only while an admin has Omnisync turned on, its model is installed, the book has both an EPUB and an audiobook, and the viewer holds the `can_initiate_omnisync` permission. Admins SHALL hold it implicitly, and new users SHALL not hold it. The REST API SHALL refuse generate, regenerate and remove requests from anyone else, and nothing SHALL change.
+### Requirement: Only admins can generate or remove a map
+The Files & Details tab SHALL show *Generate*, *Regenerate* and *Remove* only to admins, and only while Omnisync is turned on, its model is installed, and the book has both an EPUB and an audiobook. The REST API SHALL refuse generate, regenerate and remove requests from anyone else, and nothing SHALL change.
 
 #### Scenario: Omnisync off
 - **WHEN** Omnisync is off and an admin opens a book's Files & Details tab
 - **THEN** no generate control is shown
 
-#### Scenario: Reader without the permission
-- **WHEN** a user without `can_initiate_omnisync` opens Files & Details while Omnisync is on
+#### Scenario: A reader who isn't an admin
+- **WHEN** a user who isn't an admin opens Files & Details while Omnisync is on
 - **THEN** no generate control is shown, and a direct REST request to generate answers 403 with nothing queued
 
-#### Scenario: Granting the permission
-- **WHEN** an admin edits a user while Omnisync is on
-- **THEN** the user's permissions include a grant for starting sentence sync, and while Omnisync is off that grant is not shown
+### Requirement: An admin picks the ebook file and audio for a map
+*Generate* SHALL open a flow listing the book's EPUB files and its audio sources, where the admin picks exactly one of each. The audio sources SHALL be each audio file on its own and, when the book has more than one audio file, *All files, played in order*. No other combination of audio files SHALL be offered, and the REST API SHALL refuse any pair outside these choices.
+
+#### Scenario: Opening the flow
+- **WHEN** an admin presses *Generate* on a book with two EPUBs and three audio files
+- **THEN** the flow lists both EPUBs and four audio choices (*All files, played in order*, and each of the three files), with nothing selected and generation unavailable
+
+#### Scenario: Choosing a pair
+- **WHEN** the admin selects one EPUB and *All files, played in order*, then confirms
+- **THEN** a map for that EPUB over the three files in order is queued
+
+#### Scenario: A book with one audio file
+- **WHEN** an admin presses *Generate* on a book with a single audio file
+- **THEN** the audio side lists that file alone, with no *All files* choice
+
+#### Scenario: A pair outside the choices
+- **WHEN** a REST request to generate names an audio file from another book
+- **THEN** the request is refused and nothing is queued
+
+### Requirement: The admin's choice is the only source of a map's files
+The generate flow SHALL open with nothing selected, and SHALL NOT start generation until one ebook file and one audio source are selected. The server SHALL NOT choose a map's files from any reader's link or from the book's served file. Before the admin confirms, the flow SHALL state roughly how long generation will take.
+
+#### Scenario: Nothing picked yet
+- **WHEN** an admin opens the generate flow and picks only an EPUB
+- **THEN** generation can't be started yet
+
+#### Scenario: Confirming shows the cost
+- **WHEN** an admin has picked an EPUB and an audio source
+- **THEN** the flow says roughly how long generation will take on this server before the admin confirms
+
+#### Scenario: Regenerating
+- **WHEN** an admin presses *Regenerate* on a book with a map
+- **THEN** the same flow opens with the current map's ebook file and audio source selected, and the admin can keep or change them before confirming
+
+### Requirement: A map serves only readers on its pair
+A book SHALL have at most one map in version 1, covering one EPUB file and one audio source. A reader's position SHALL map through it only when the position comes from the map's EPUB file and the reader's link plays exactly the map's audio: all of the book's audio files in order for a map over *All files*, or that single file for a map over one file. Every other reader of the book SHALL map through the existing tiers.
+
+#### Scenario: Reader on the mapped pair
+- **WHEN** the map covers the first EPUB with all three audio files in order, and a reader linked in sequence reads that EPUB and opens the audiobook
+- **THEN** playback starts at the matched sentence
+
+#### Scenario: Reader on another EPUB
+- **WHEN** the map covers the first EPUB and a linked reader reads the second EPUB, then opens the audiobook
+- **THEN** the position maps through the existing tiers
+
+#### Scenario: Reader on another narration
+- **WHEN** the map covers narration A's single file and a reader has linked the book with narration B as their narration
+- **THEN** the position maps through the existing tiers
+
+#### Scenario: Map over one file, reader linked in sequence
+- **WHEN** the map covers one audio file of three and a reader has linked all the files in sequence
+- **THEN** the position maps through the existing tiers
 
 ### Requirement: Generation runs one book at a time
 The server SHALL generate at most one map at a time. Further requests SHALL wait in the order they were made, so scans, transcoding and serving keep working.
@@ -157,26 +210,38 @@ The server SHALL generate at most one map at a time. Further requests SHALL wait
 While a book's map is being regenerated, the existing map SHALL stay in use unless it is out of date. The new map SHALL replace it only once it is ready.
 
 #### Scenario: Regenerating a usable map
-- **WHEN** a permitted user regenerates a book whose map is ready
+- **WHEN** an admin regenerates a book whose map is ready
 - **THEN** positions keep mapping by sentence through the old map until the new one finishes
 
-### Requirement: A permitted user can remove a book's map
-Pressing *Remove* SHALL delete the book's map, and SHALL cancel the book's generation if it is queued or running. The book SHALL then map through the existing tiers until someone generates a map again.
+#### Scenario: Regenerating with a different pair
+- **WHEN** an admin regenerates a book's map and picks a different audio source
+- **THEN** readers on the old pair keep the old map until the new one is ready, and from then on only readers on the new pair map by sentence
+
+### Requirement: An admin can remove a book's map
+Pressing *Remove* SHALL delete the book's map, and SHALL cancel the book's generation if it is queued or running. The book SHALL then map through the existing tiers until an admin generates a map again.
 
 #### Scenario: Removing a bad map
-- **WHEN** a permitted user removes a book's map
+- **WHEN** an admin removes a book's map
 - **THEN** positions map through the existing tiers, and nothing regenerates the map on its own
 
 #### Scenario: Removing a queued request
-- **WHEN** a permitted user removes a book's map while its generation is waiting in the queue
+- **WHEN** an admin removes a book's map while its generation is waiting in the queue
 - **THEN** the request leaves the queue and no map is generated
 
-### Requirement: A book whose files change stops using its map
-When a book's EPUB or any of its audio files changes after its map was made, the map SHALL stop being used at once. Nothing SHALL regenerate it automatically. The sync row SHALL say the map is out of date and offer *Regenerate* to permitted users.
+### Requirement: A map stops being used when its own files change
+When the map's EPUB file, or any audio file the map covers, changes after the map was made, the map SHALL stop being used at once. A map over *All files* SHALL also stop being used when an audio file is added to or removed from the book. A change to a file the map doesn't cover SHALL NOT affect it. Nothing SHALL regenerate a map automatically. The sync row SHALL say the map is out of date and offer *Regenerate* to admins.
 
 #### Scenario: Replacing the EPUB with a new edition
-- **WHEN** a book's EPUB file is replaced and rescanned
-- **THEN** positions stop mapping by sentence immediately, and the book is not queued until someone presses *Regenerate*
+- **WHEN** the map's EPUB file is replaced and rescanned
+- **THEN** positions stop mapping by sentence immediately, and the book is not queued until an admin presses *Regenerate*
+
+#### Scenario: Adding a second narration to a single-file map
+- **WHEN** the map covers narration A's single file and a scan adds narration B's file
+- **THEN** the map stays usable for readers whose link plays narration A
+
+#### Scenario: Adding a file to an all-files map
+- **WHEN** the map covers all of a book's audio files in order and a scan adds another audio file
+- **THEN** the map stops being used and the sync row says it is out of date
 
 ### Requirement: Only English books can be matched
 Books whose language is not English SHALL not offer *Generate*, and their sync row SHALL say the language is not supported yet. The REST API SHALL refuse to queue them. A book with no recorded language SHALL be treated as English.
@@ -199,6 +264,13 @@ For a book with both formats, the web Files & Details tab SHALL say whether its 
 #### Scenario: Partly matched
 - **WHEN** less than 70% of the book's narrated text matched
 - **THEN** the sync row says the book is partly matched, with the share that matched
+
+### Requirement: The sync row names the mapped pair
+When a book has a map, the web Files & Details sync row SHALL name the ebook file and the audio the map covers, so a reader on another pair can see why their book isn't matched by sentence.
+
+#### Scenario: Reader on an unmapped narration
+- **WHEN** a book's map covers narration A's file and a reader of narration B opens Files & Details
+- **THEN** the sync row names the mapped EPUB and narration A's file
 
 ### Requirement: Admins control Omnisync
 An admin SHALL be able to turn Omnisync on and off from the Admin page. Turning it on SHALL fetch the model before any control is offered, and SHALL show download progress and any failure. Turning it off SHALL hide every generate control, cancel queued requests and stop the one running. Maps already made SHALL stay in use while it is off. The Admin page SHALL show the book being generated and how many are waiting.
