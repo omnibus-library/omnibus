@@ -1,6 +1,7 @@
 package com.omnibus.omnibus.feature.reader.ui.curl
 
 import com.omnibus.omnibus.testing.randomInt
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
@@ -18,13 +19,13 @@ class CaptureScaleTest : DescribeSpec({
     describe("the scale of a capture") {
         context("when the capture is within the budget") {
             it("TC-318: is 1 when the capture exactly fills the budget") {
-                checkAll(Arb.int(1..5_000), Arb.int(1..5_000)) { width, height ->
+                checkAll(seeded(), Arb.int(1..5_000), Arb.int(1..5_000)) { width, height ->
                     captureScale(width, height, width * height) shouldBe 1f
                 }
             }
 
             it("TC-318: is 1 when the budget has room to spare") {
-                checkAll(Arb.int(1..5_000), Arb.int(1..5_000)) { width, height ->
+                checkAll(seeded(), Arb.int(1..5_000), Arb.int(1..5_000)) { width, height ->
                     captureScale(width, height, width * height + randomInt(1..MAX_PIXELS)) shouldBe 1f
                 }
             }
@@ -32,7 +33,7 @@ class CaptureScaleTest : DescribeSpec({
 
         context("when the capture is over the budget") {
             it("TC-318: is the scale that brings its area to the budget, within 1%") {
-                checkAll(Arb.int(2..20_000), Arb.int(2..20_000)) { width, height ->
+                checkAll(seeded(), Arb.int(2..20_000), Arb.int(2..20_000)) { width, height ->
                     val budget = randomInt(1 until width * height)
                     val exact = sqrt(budget.toDouble() / (width.toDouble() * height))
 
@@ -41,7 +42,7 @@ class CaptureScaleTest : DescribeSpec({
             }
 
             it("TC-318: keeps the floored capture within the budget") {
-                checkAll(Arb.int(2..20_000), Arb.int(2..20_000)) { width, height ->
+                checkAll(seeded(), Arb.int(2..20_000), Arb.int(2..20_000)) { width, height ->
                     val budget = randomInt(1 until width * height)
                     val scale = captureScale(width, height, budget).toDouble()
 
@@ -59,7 +60,7 @@ class CaptureScaleTest : DescribeSpec({
         }
 
         it("TC-318: is never above 1") {
-            checkAll(Arb.int(1..20_000), Arb.int(1..20_000), Arb.int(1..MAX_PIXELS)) { width, height, budget ->
+            checkAll(seeded(), Arb.int(1..20_000), Arb.int(1..20_000), Arb.int(1..MAX_PIXELS)) { width, height, budget ->
                 captureScale(width, height, budget).toDouble() shouldBeLessThanOrEqualTo 1.0
             }
         }

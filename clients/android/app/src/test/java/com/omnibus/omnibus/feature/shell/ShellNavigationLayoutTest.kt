@@ -4,6 +4,7 @@ import android.graphics.Rect
 import androidx.compose.ui.unit.dp
 import androidx.window.layout.DisplayFeature
 import androidx.window.layout.FoldingFeature
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
@@ -30,7 +31,7 @@ class ShellNavigationLayoutTest : DescribeSpec({
     describe("choosing the layout") {
         context("in tabletop posture") {
             it("TC-1: shows the bar at any width") {
-                checkAll(Arb.numericFloat(0f, 4000f)) { width ->
+                checkAll(seeded(), Arb.numericFloat(0f, 4000f)) { width ->
                     shellNavigationLayout(width.dp, isTabletop = true) shouldBe ShellNavigationLayout.Bar
                 }
             }
@@ -38,13 +39,13 @@ class ShellNavigationLayoutTest : DescribeSpec({
 
         context("not in tabletop posture") {
             it("TC-1: shows the bar at every width below 600dp") {
-                checkAll(Arb.numericFloat(0f, 599.99f)) { width ->
+                checkAll(seeded(), Arb.numericFloat(0f, 599.99f)) { width ->
                     shellNavigationLayout(width.dp, isTabletop = false) shouldBe ShellNavigationLayout.Bar
                 }
             }
 
             it("TC-1: shows the rail at every width from 600dp up") {
-                checkAll(Arb.numericFloat(600f, 4000f)) { width ->
+                checkAll(seeded(), Arb.numericFloat(600f, 4000f)) { width ->
                     shellNavigationLayout(width.dp, isTabletop = false) shouldBe ShellNavigationLayout.Rail
                 }
             }

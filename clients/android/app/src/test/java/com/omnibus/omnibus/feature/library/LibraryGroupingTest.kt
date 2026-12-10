@@ -4,6 +4,7 @@ import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.data.library.Creator
 import com.omnibus.omnibus.data.library.SeriesBooks
 import com.omnibus.omnibus.data.library.randomBook
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeTypeOf
@@ -109,7 +110,7 @@ class LibraryGroupingTest : DescribeSpec({
     describe("grouping the loaded books") {
 
         it("#235 TC-1: puts each series at its first loaded book, as one entry") {
-            checkAll(Arb.list(Arb.int(0..4), 0..20)) { codes ->
+            checkAll(seeded(), Arb.list(Arb.int(0..4), 0..20)) { codes ->
                 val books = booksOf(codes)
 
                 libraryEntries(books, emptyMap()).map { it.key() } shouldBe expectedKeys(books)
@@ -117,7 +118,7 @@ class LibraryGroupingTest : DescribeSpec({
         }
 
         it("#235 TC-1: keeps the books without a series in their relative order") {
-            checkAll(Arb.list(Arb.int(0..4), 0..20)) { codes ->
+            checkAll(seeded(), Arb.list(Arb.int(0..4), 0..20)) { codes ->
                 val books = booksOf(codes)
 
                 libraryEntries(books, emptyMap()).filterIsInstance<LibraryEntry.Single>().map { it.book.id } shouldBe
@@ -126,7 +127,7 @@ class LibraryGroupingTest : DescribeSpec({
         }
 
         it("#235 TC-1: places each series at the first of its books in the reversed list") {
-            checkAll(Arb.list(Arb.int(0..4), 0..20)) { codes ->
+            checkAll(seeded(), Arb.list(Arb.int(0..4), 0..20)) { codes ->
                 val books = booksOf(codes).reversed()
 
                 libraryEntries(books, emptyMap()).map { it.key() } shouldBe expectedKeys(books)
