@@ -30,6 +30,10 @@ import Testing
 @Test func accentedPaletteLeavesEverythingElseAlone() {
     let toned = Palette.atrium.accented(by: OKLCH(0.52, 0.16, 28))
     #expect(toned.bg0.l == Palette.atrium.bg0.l)
+    // The highlight cards fill with bg1, so a cover's tone must never reach it.
+    #expect(toned.bg1.l == Palette.atrium.bg1.l)
+    #expect(toned.bg1.c == Palette.atrium.bg1.c)
+    #expect(toned.bg1.h == Palette.atrium.bg1.h)
     #expect(toned.ink0.l == Palette.atrium.ink0.l)
     #expect(toned.ok.h == Palette.atrium.ok.h)
     #expect(toned.bad.h == Palette.atrium.bad.h)
