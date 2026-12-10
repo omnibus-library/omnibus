@@ -204,6 +204,42 @@ export const ANewSelectionStartsAtTheDefault: Story = {
   },
 };
 
+export const AdjustingTheSelectionKeepsThePick: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const menu = await choices(canvas, userEvent);
+    await userEvent.click(
+      menu.getByRole("menuitemcheckbox", { name: "Only me" }),
+    );
+    await expect(
+      await canvas.findByRole("button", { name: "Seen by Only me" }),
+    ).toBeVisible();
+    // A handle drag: the glue reports a new, longer selection while the popover stays up.
+    window.__omnibusOnSelection?.(
+      JSON.stringify({
+        cfiRange: "epubcfi(/6/8!/4/2,/1:10,/1:90)",
+        text: `${PASSAGE} And the tides keep theirs.`,
+        rect: { x: 300, y: 200, width: 180 },
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        canvas.getByRole("button", { name: "Seen by Only me" }),
+      ).toBeVisible(),
+    );
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Highlight green" }),
+    );
+    await waitFor(() =>
+      expect(created()).toMatchObject({
+        color: "green",
+        epub_cfi_range: "epubcfi(/6/8!/4/2,/1:10,/1:90)",
+      }),
+    );
+    // Only me is the server's default, so the body leaves it out.
+    await expect(created()).not.toHaveProperty("audience");
+  },
+};
+
 export const TwoClubsTickTogetherWithTheMenuOpen: Story = {
   beforeEach({ msw }) {
     msw.use(clubsReading(true));
