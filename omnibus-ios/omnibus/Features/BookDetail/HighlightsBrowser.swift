@@ -215,7 +215,8 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
         let access = SearchAccess(
             query: filter.query,
             setQuery: { flatFilter.query = $0 },
-            cancel: { flatFilter.query = "" }
+            cancel: { flatFilter.query = "" },
+            holds: !(searching && listed.isEmpty && listedBeside.isEmpty)
         )
 
         heading(searches: true, shown: listed, search: access, proxy: proxy)
@@ -295,7 +296,8 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                     if wasSearching && text.nilIfBlank == nil { next.clearSearch() }
                 }
             },
-            cancel: { update(current, animated: false) { $0.clearSearch() } }
+            cancel: { update(current, animated: false) { $0.clearSearch() } },
+            holds: !(current.isSearching && empty)
         )
 
         heading(searches: true, shown: listed, search: access, proxy: proxy)
@@ -465,6 +467,8 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
         var query: String
         var setQuery: (String) -> Void
         var cancel: () -> Void
+        /// False while nothing matches: there are no results to hold, and the map returns above them.
+        var holds: Bool
     }
 
     /// The heading with the tab's buttons and the way into search, the field that has taken its place,
@@ -540,7 +544,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                 let reading = resultsTop.reading
                 search.cancel()
                 searchOpen = false
-                if let proxy { holdResults(proxy, at: reading) }
+                if search.holds, let proxy { holdResults(proxy, at: reading) }
             }
             .font(.ui(16))
             .foregroundStyle(palette.bookText)
