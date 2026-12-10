@@ -13,7 +13,7 @@ use rmcp::handler::server::wrapper::Parameters;
 
 use omnibus_shared::{
     Club, ClubPerson, ClubRole, ClubSummary, ClubVisibility, Highlight, HighlightColor,
-    NoteAudience, SharedNotes,
+    NoteAudience, NoteClub, SharedNotes,
 };
 
 use super::super::*;
@@ -90,7 +90,7 @@ fn highlight() -> Highlight {
         chapter_title: None,
         percent_through_book: None,
         audience: NoteAudience::Everyone,
-        audience_club_id: None,
+        clubs: Vec::new(),
         by_assistant: true,
     }
 }
@@ -177,7 +177,16 @@ async fn club_stub_service() -> (OmnibusMcp, Arc<ClubStub>) {
     async fn club_highlights() -> AxumJson<Vec<Highlight>> {
         AxumJson(vec![Highlight {
             audience: NoteAudience::Club,
-            audience_club_id: Some(SHARED_WITH_CLUB),
+            clubs: vec![
+                NoteClub {
+                    id: SHARED_WITH_CLUB,
+                    name: "Alpha".into(),
+                },
+                NoteClub {
+                    id: SHARED_WITH_CLUB + 1,
+                    name: "Beta".into(),
+                },
+            ],
             by_assistant: false,
             ..highlight()
         }])
@@ -393,7 +402,7 @@ async fn remove_club_suggestion_surfaces_the_refusal_for_someone_elses_suggestio
 }
 
 #[tokio::test]
-async fn book_highlights_shows_which_club_a_highlight_is_shared_with() {
+async fn book_highlights_shows_every_club_a_highlight_is_shared_with() {
     let (service, _) = club_stub_service().await;
     let highlights = service
         .book_highlights(Parameters(BookRef {
@@ -405,7 +414,8 @@ async fn book_highlights_shows_which_club_a_highlight_is_shared_with() {
         .highlights;
     let shared = serde_json::to_value(&highlights[0]).unwrap();
     assert_eq!(shared["audience"], "club");
-    assert_eq!(shared["audience_club_id"], SHARED_WITH_CLUB);
+    assert_eq!(shared["clubs"][0]["id"], SHARED_WITH_CLUB);
+    assert_eq!(shared["clubs"][1]["name"], "Beta");
     assert_eq!(shared["by_assistant"], false);
 }
 
@@ -416,7 +426,7 @@ async fn share_highlights_refuses_without_confirm_and_sends_nothing() {
         .share_highlights(Parameters(ShareHighlightsParams {
             highlight_ids: vec![1, 2],
             audience: NoteAudience::Club,
-            club_id: Some(1),
+            club_ids: vec![1],
             confirm: false,
         }))
         .await
@@ -426,13 +436,13 @@ async fn share_highlights_refuses_without_confirm_and_sends_nothing() {
 }
 
 #[tokio::test]
-async fn share_highlights_sends_the_audience_once_confirmed() {
+async fn share_highlights_sends_every_club_once_confirmed() {
     let (service, stub) = club_stub_service().await;
     service
         .share_highlights(Parameters(ShareHighlightsParams {
             highlight_ids: vec![1, 2],
             audience: NoteAudience::Club,
-            club_id: Some(1),
+            club_ids: vec![1, 3],
             confirm: true,
         }))
         .await
@@ -442,7 +452,7 @@ async fn share_highlights_sends_the_audience_once_confirmed() {
         .share_highlights(Parameters(ShareHighlightsParams {
             highlight_ids: vec![1],
             audience: NoteAudience::Private,
-            club_id: None,
+            club_ids: vec![],
             confirm: false,
         }))
         .await
@@ -450,7 +460,7 @@ async fn share_highlights_sends_the_audience_once_confirmed() {
     let writes = stub.writes.lock().unwrap();
     let body = writes[0].1.as_ref().unwrap();
     assert_eq!(body["audience"], "club");
-    assert_eq!(body["club_id"], 1);
+    assert_eq!(body["club_ids"], serde_json::json!([1, 3]));
     assert_eq!(body["highlight_ids"], serde_json::json!([1, 2]));
 }
 
@@ -462,7 +472,7 @@ fn note(quote: &str, confirm: bool) -> WriteSharedNoteParams {
         note: "The whole book in one line".into(),
         color: None,
         audience: NoteAudience::Everyone,
-        club_id: None,
+        club_ids: vec![],
         confirm,
     }
 }
