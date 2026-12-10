@@ -26,6 +26,7 @@ import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.reviews.Review
 import com.omnibus.omnibus.feature.bookdetail.detailText
 import com.omnibus.omnibus.feature.bookdetail.reviews.stars.StarRatingInputTestTags
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -94,12 +95,25 @@ class MyReviewCardTest {
         rule.onNodeWithText(title).assertDoesNotExist()
         assertEquals(0, deleted)
 
-        // No Back press here: Espresso.pressBack waits for the dialog window to take focus, which a loaded CI
-        // emulator doesn't always grant in time. Dismissing on Back is the dialog's own behaviour.
         rule.onNodeWithTag(MyReviewTestTags.TRASH).performClick()
         rule.onNodeWithTag(MyReviewTestTags.DELETE_CONFIRM).performClick()
         rule.onNodeWithText(title).assertDoesNotExist()
         assertEquals(1, deleted)
+    }
+
+    // TC-71 (R15)
+    @Test
+    fun tc71_backDismissesTheDeleteQuestionWithoutDeleting() {
+        var deleted = 0
+        show(MyReviewModel.Known(review(rating = 4f, text = "Body")), onDelete = { deleted++ })
+        val title = detailText(R.string.book_detail_rate_delete_title)
+        rule.onNodeWithTag(MyReviewTestTags.TRASH).performClick()
+        rule.onNodeWithText(title).assertExists()
+
+        rule.pressBack()
+
+        rule.onNodeWithText(title).assertDoesNotExist()
+        assertEquals(0, deleted)
     }
 
     // TC-72 (R15)

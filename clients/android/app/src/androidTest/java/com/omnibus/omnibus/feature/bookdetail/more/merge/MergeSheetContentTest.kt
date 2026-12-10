@@ -16,7 +16,7 @@ import androidx.compose.ui.test.performTextInput
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.feature.bookdetail.detailText
-import com.omnibus.omnibus.feature.bookdetail.more.pressBackKey
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -174,12 +174,12 @@ class MergeSheetContentTest {
         }
         rule.waitForIdle()
 
-        rule.pressBackKey()
+        rule.pressBack()
         rule.onNodeWithTag(MergeTestTags.SHEET).assertExists()
         assertEquals(0, closes.value)
 
         rule.runOnIdle { merging.value = false }
-        rule.pressBackKey()
+        rule.pressBack()
         rule.waitUntil(5_000) { closes.value == 1 }
     }
 }

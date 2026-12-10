@@ -26,6 +26,7 @@ import com.omnibus.omnibus.feature.bookdetail.testDetailBook
 import com.omnibus.omnibus.feature.bookdetail.slots.BookDetailSlots
 import com.omnibus.omnibus.feature.bookdetail.testSectionContext
 import com.omnibus.omnibus.feature.bookdetail.more.shelves.ShelfSheetTestTags
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Rule
 import org.junit.Test
@@ -90,7 +91,7 @@ class BookMoreButtonTest {
         rule.onNodeWithTag(BookMoreTestTags.MORE_BUTTON).performClick()
         rule.onNodeWithText("activated=true").assertIsDisplayed()
 
-        rule.pressBackKey()
+        rule.pressBack()
         rule.onNodeWithText("activated=true").assertIsDisplayed()
     }
 

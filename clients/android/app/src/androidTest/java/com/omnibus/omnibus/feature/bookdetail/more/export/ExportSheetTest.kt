@@ -10,7 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.feature.bookdetail.detailText
-import com.omnibus.omnibus.feature.bookdetail.more.pressBackKey
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -147,13 +147,13 @@ class ExportSheetTest {
         }
 
         rule.onNodeWithTag(ExportTestTags.SHEET).assertIsDisplayed()
-        rule.pressBackKey()
+        rule.pressBack()
         rule.onNodeWithTag(ExportTestTags.SHEET).assertIsDisplayed()
         assertEquals("Back is ignored while sending", 0, taps.closes)
 
         rule.runOnIdle { sendingNow.value = false }
         rule.waitForIdle()
-        rule.pressBackKey()
+        rule.pressBack()
         // The sheet animates away on Back and reports the dismissal afterwards.
         rule.waitUntil(5_000) { taps.closes >= 1 }
         rule.waitForIdle()

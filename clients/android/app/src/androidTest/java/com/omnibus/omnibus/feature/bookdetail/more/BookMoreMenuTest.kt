@@ -18,6 +18,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.feature.bookdetail.bounds
 import com.omnibus.omnibus.feature.bookdetail.detailText
+import com.omnibus.omnibus.testing.pressBack
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -72,7 +73,7 @@ class BookMoreMenuTest {
         waitForMenuGone()
 
         openMenu()
-        rule.pressBackKey()
+        rule.pressBack()
         waitForMenuGone()
 
         openMenu()

@@ -48,8 +48,8 @@ import com.omnibus.omnibus.feature.library.ResumeTarget
 import com.omnibus.omnibus.feature.library.UnavailableBook
 import com.omnibus.omnibus.feature.library.addbooks.AddBooksOptionKind
 import com.omnibus.omnibus.feature.library.addbooks.AddBooksTestTags
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
-import androidx.test.espresso.Espresso
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -320,7 +320,7 @@ class LibraryScreenTest {
         rule.runOnIdle { uiState.value = uiState.value.copy(unavailableBook = alert) }
         rule.waitForIdle()
         rule.onNodeWithText("OK").assertIsDisplayed()
-        Espresso.pressBack()
+        rule.pressBack()
         rule.waitForIdle()
         assertEquals(2, dismissals)
     }

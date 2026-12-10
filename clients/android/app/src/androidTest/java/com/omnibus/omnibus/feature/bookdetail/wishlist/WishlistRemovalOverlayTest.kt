@@ -6,7 +6,6 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.test.espresso.Espresso
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.feature.bookdetail.BookDetailMessage
@@ -14,6 +13,7 @@ import com.omnibus.omnibus.feature.bookdetail.SectionContextRecorder
 import com.omnibus.omnibus.feature.bookdetail.detailText
 import com.omnibus.omnibus.feature.bookdetail.testDetailBook
 import com.omnibus.omnibus.feature.bookdetail.testSectionContext
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -97,7 +97,7 @@ class WishlistRemovalOverlayTest {
         rule.setOverlay({ ui.value }, { testDetailBook(formats = listOf("epub")) }, SectionContextRecorder(), reports)
         rule.onNodeWithTag(WishlistTestTags.DIALOG).assertIsDisplayed()
 
-        Espresso.pressBack()
+        rule.pressBack()
         rule.waitForIdle()
         assertEquals(1, reports.dismisses)
         assertEquals(0, reports.confirms)
