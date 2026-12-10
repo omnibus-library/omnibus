@@ -110,7 +110,7 @@ async fn book_shared_notes_hides_a_clubs_notes_from_a_removed_member() {
 }
 
 #[tokio::test]
-async fn club_shared_notes_drops_a_departed_authors_notes() {
+async fn club_shared_notes_keeps_a_departed_authors_notes() {
     let f = fixture().await;
     let owner = reader(&f.pool, "owner").await;
     let author = reader(&f.pool, "author").await;
@@ -121,7 +121,8 @@ async fn club_shared_notes_drops_a_departed_authors_notes() {
         .unwrap();
     mark_status(&f.pool, owner.user_id, &f.uuid, ReadStatus::Finished).await;
     let seen = club_shared_notes(&f.pool, owner, id_club).await.unwrap();
-    assert_eq!((seen.notes.len(), seen.locked_count), (0, 0));
+    assert_eq!(seen.notes.len(), 1);
+    assert_eq!(seen.notes[0].author.name, "author");
 }
 
 #[tokio::test]
