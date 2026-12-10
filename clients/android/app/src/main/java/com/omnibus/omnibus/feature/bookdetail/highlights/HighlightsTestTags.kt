@@ -64,5 +64,4 @@ internal object HighlightsTestTags {
     fun note(id: Long) = "book-detail-highlights-note-$id"
     fun footerRow(id: Long) = "book-detail-highlights-footer-row-$id"
     fun footer(id: Long) = "book-detail-highlights-footer-$id"
-    fun ribbon(id: Long) = "book-detail-highlights-ribbon-$id"
 }
