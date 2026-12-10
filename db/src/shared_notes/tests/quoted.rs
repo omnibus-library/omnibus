@@ -12,7 +12,7 @@ fn request(spine_index: i64, quote: &str) -> QuotedNoteRequest {
         note: "The whole book in one word".into(),
         color: None,
         audience: NoteAudience::Everyone,
-        club_id: None,
+        club_ids: vec![],
     }
 }
 

@@ -10,7 +10,8 @@ export const ownClubNotes = (
   clubId: number,
 ): Highlight[] =>
   highlights.filter(
-    (h) => h.audience.audience === "club" && h.audience.clubId === clubId,
+    (h) =>
+      h.audience.audience === "club" && h.audience.clubIds.includes(clubId),
   );
 
 /** The most recently made note, or null with none; a tie goes to the higher id, whichever arrived first. */

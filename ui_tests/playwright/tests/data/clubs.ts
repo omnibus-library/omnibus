@@ -22,5 +22,6 @@ export type ClubRef = { id: number; name: string };
 /** Who can see a highlight, as the create body and the audience routes take it. */
 export type Audience = {
   audience: "private" | "club" | "everyone";
-  club_id?: number;
+  /** The clubs, when `audience` is `club`: at least one. */
+  club_ids?: number[];
 };

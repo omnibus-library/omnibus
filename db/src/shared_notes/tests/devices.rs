@@ -25,7 +25,7 @@ async fn kobo_highlight(f: &Fixture, user: Viewer) -> i64 {
 fn everyone() -> SetAudience {
     SetAudience {
         audience: NoteAudience::Everyone,
-        club_id: None,
+        club_ids: vec![],
     }
 }
 
@@ -102,4 +102,40 @@ async fn koreader_feed_sees_no_change_after_an_audience_change() {
         .unwrap();
     assert!(next.annotations.is_empty());
     assert!(next.deleted.is_empty());
+}
+
+#[tokio::test]
+async fn sharing_with_two_clubs_changes_no_device_field() {
+    let f = fixture().await;
+    let owner = reader(&f.pool, "owner").await;
+    let author = reader(&f.pool, "author").await;
+    let first = named_club_reading(&f, "One", owner, &[author]).await;
+    let second = named_club_reading(&f, "Two", owner, &[author]).await;
+    let id = kobo_highlight(&f, author).await;
+    sqlx::query("UPDATE annotations SET updated_at = 42 WHERE id = ?")
+        .bind(id)
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    let before = served_kobo_annotations(&f.pool, author.user_id, &f.uuid)
+        .await
+        .unwrap();
+    let both = SetAudience {
+        audience: NoteAudience::Club,
+        club_ids: vec![first, second],
+    };
+    set_audience(&f.pool, author.user_id, id, both)
+        .await
+        .unwrap();
+    crate::clubs::delete_club(&f.pool, owner, first)
+        .await
+        .unwrap();
+    crate::clubs::delete_club(&f.pool, owner, second)
+        .await
+        .unwrap();
+    assert_eq!(stored(&f, id).await.3, 42);
+    let after = served_kobo_annotations(&f.pool, author.user_id, &f.uuid)
+        .await
+        .unwrap();
+    assert_eq!(before, after);
 }

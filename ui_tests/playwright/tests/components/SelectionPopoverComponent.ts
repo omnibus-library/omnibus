@@ -20,16 +20,16 @@ export class SelectionPopoverComponent extends BaseComponent {
     this.audienceMenu = page.getByRole("menu", { name: "Who can see it" });
   }
 
-  /** The Seen by choice named `name` in the open menu: Only me, a club's name, or Everyone. */
+  /** The Seen by choice named `name` in the open menu: Only me, a club's name, or Everyone; each is a checkbox. */
   audience(name: string): Locator {
-    return this.audienceMenu.getByRole("menuitemradio", { name });
+    return this.audienceMenu.getByRole("menuitemcheckbox", { name });
   }
 
   swatch(color: SwatchColor): Locator {
     return this.root.getByRole("button", { name: `Highlight ${color}` });
   }
 
-  /** Opens Seen by and picks `name`, which closes the menu. */
+  /** Opens Seen by and picks `name`; Only me and Everyone close the menu, a club leaves it open for another. */
   async chooseAudience(name: string): Promise<void> {
     await this.seenByButton.click();
     await this.audience(name).click();

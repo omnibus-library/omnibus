@@ -7,7 +7,7 @@ Lets a reader share an EPUB highlight, with or without a comment, with a club or
 ## ADDED Requirements
 
 ### Requirement: Every highlight has an audience
-Every highlight SHALL have exactly one audience: only its author, one club the author belongs to, or everyone on the server. Existing highlights, and highlights synced in from a Kobo or KOReader, SHALL start as only-author. Binds: REST API, web, iOS.
+Every highlight SHALL have exactly one audience: only its author, one or more clubs the author belongs to, or everyone on the server. Everyone and only-author SHALL NOT combine with clubs: choosing everyone SHALL clear every club. A note shared with several clubs SHALL reach the members of each, and SHALL name to another reader only the clubs that reader belongs to. Existing highlights, and highlights synced in from a Kobo or KOReader, SHALL start as only-author. Binds: REST API, web, iOS.
 
 #### Scenario: Existing highlights after the upgrade
 - **WHEN** the server upgrades with highlights already stored
@@ -17,8 +17,16 @@ Every highlight SHALL have exactly one audience: only its author, one club the a
 - **WHEN** a highlight syncs in from a Kobo or KOReader
 - **THEN** its audience starts as only-author
 
+#### Scenario: Sharing with two clubs
+- **WHEN** a member of two clubs reading the book shares a highlight with both
+- **THEN** a member of either club can see it once unlocked, a reader in neither cannot, and a member of only one sees only that club named on it
+
+#### Scenario: Picking everyone clears the clubs
+- **WHEN** the author of a highlight shared with two clubs picks everyone
+- **THEN** it is shared with everyone and with no club
+
 ### Requirement: The reader's selection menu sets the audience
-When a reader highlights a passage in the EPUB reader, the selection menu SHALL let them choose the audience. The default SHALL be the club whose current book this is when the reader belongs to exactly one such club, and only-author otherwise. When several of the reader's clubs have this book current, the menu SHALL list each and default to only-author. Binds: web, iOS.
+When a reader highlights a passage in the EPUB reader, the selection menu SHALL let them choose the audience. The default SHALL be the club whose current book this is when the reader belongs to exactly one such club, and only-author otherwise. When several of the reader's clubs have this book current, the menu SHALL list each and default to only-author. The reader SHALL be able to pick several clubs at once; picking everyone or only-author SHALL unpick every club. Binds: web, iOS.
 
 #### Scenario: Highlighting during a club read
 - **WHEN** a member of one club reading this book highlights a passage
@@ -40,10 +48,14 @@ The book page's highlights list SHALL let the author change the audience of any 
 - **THEN** it becomes a shared note under the same unlock rule as one made in the reader
 
 ### Requirement: A club audience must be a club reading the book
-A highlight SHALL be shareable with a club only if the author is a member and the book is that club's current book or in its history. Binds: REST API.
+A highlight SHALL be shareable with a club only if the author is a member and the book is that club's current book or in its history; every club in the audience SHALL meet this, or none is applied. Binds: REST API.
 
 #### Scenario: Sharing with a club that never read the book
 - **WHEN** a member shares a highlight with a club that has never had this book
+- **THEN** the request is rejected and the audience is unchanged
+
+#### Scenario: One club of two never read the book
+- **WHEN** a member shares a highlight with two clubs, one of which has never had this book
 - **THEN** the request is rejected and the audience is unchanged
 
 ### Requirement: Shared notes are EPUB-only
@@ -112,7 +124,7 @@ The book page's highlights tab SHALL show, in a shared-notes section, every unlo
 - **THEN** the book page shows both
 
 ### Requirement: The club page shows that club's notes
-The club page SHALL show the unlocked notes from other members shared with that club on its current book, alongside the locked count. Binds: REST API, web, iOS.
+The club page SHALL show the unlocked notes from other members shared with that club, whether or not also with other clubs, on its current book, alongside the locked count. Binds: REST API, web, iOS.
 
 #### Scenario: A note shared with everyone
 - **WHEN** a member has a note on the club's book shared with everyone, not with the club
@@ -147,11 +159,15 @@ Cards on the tab SHALL carry no audience tag, since every note there is shared w
 - **THEN** there is no recolour, no delete and no "Open in book"
 
 ### Requirement: Club notes follow membership
-A note shared with a club SHALL stay visible to that club's members after the club finishes the book and after its author leaves the club. A user who leaves or is removed SHALL no longer see that club's notes. Binds: REST API.
+A note shared with a club SHALL stay visible to that club's members after the club finishes the book. A user who leaves or is removed SHALL no longer see that club's notes, and SHALL take their own notes out of it: the club is dropped from each of their highlights' audiences, and a highlight it was the last club of SHALL return to only its author. Their highlights' other clubs SHALL be unchanged. Binds: REST API.
 
 #### Scenario: Author leaves the club
 - **WHEN** a member who shared notes with a club leaves it
-- **THEN** remaining members still see those notes
+- **THEN** remaining members no longer see those notes, and each note shared with no other club is private again
+
+#### Scenario: Author leaves one of two clubs
+- **WHEN** a member who shared a note with two clubs leaves one of them
+- **THEN** the note stays shared with the other club only
 
 #### Scenario: Removed member
 - **WHEN** a member is removed from a club
@@ -183,7 +199,7 @@ Shared notes SHALL be one-way: there SHALL be no replies to a note, and other re
 - **THEN** only their own highlights are drawn on the page
 
 ### Requirement: An offline highlight keeps its audience
-On iOS, a highlight made offline SHALL keep the audience chosen when it was made and take effect once it syncs. If the author is no longer in that club when it syncs, the highlight SHALL be saved as only-author. Binds: iOS, REST API.
+On iOS, a highlight made offline SHALL keep the audience chosen when it was made and take effect once it syncs. A club the author is no longer in when it syncs SHALL be dropped from its audience, and with no club left the highlight SHALL be saved as only-author. Binds: iOS, REST API.
 
 #### Scenario: Highlighting offline during a club read
 - **WHEN** a member highlights offline with the club as audience and later reconnects

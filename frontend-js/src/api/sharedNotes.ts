@@ -13,29 +13,34 @@ import type {
 } from "./generated/schemas";
 import type { Highlight } from "./reading";
 
-/** Who can see a highlight: only its author, one club, or every reader. */
+/** Who can see a highlight: only its author, some of the author's clubs, or every reader. */
 export type NoteAudience = NoteAudienceWire;
 
-/** An audience to give a highlight; `clubId` names the club when `audience` is `club`. */
-export type AudienceChoice = { audience: NoteAudience; clubId: number | null };
+/** An audience to give a highlight; `clubIds` names the clubs when `audience` is `club`, and is empty otherwise. */
+export type AudienceChoice = {
+  audience: NoteAudience;
+  clubIds: readonly number[];
+};
 
-export const ONLY_ME: AudienceChoice = { audience: "private", clubId: null };
-export const EVERYONE: AudienceChoice = { audience: "everyone", clubId: null };
+export const ONLY_ME: AudienceChoice = { audience: "private", clubIds: [] };
+export const EVERYONE: AudienceChoice = { audience: "everyone", clubIds: [] };
 
-/** A club as an audience choice. */
-export const clubAudience = (clubId: number): AudienceChoice => ({
+/** One or more clubs as an audience choice, their ids kept sorted and once each. */
+export const clubAudience = (...clubIds: number[]): AudienceChoice => ({
   audience: "club",
-  clubId,
+  clubIds: [...new Set(clubIds)].sort((a, b) => a - b),
 });
 
-/** Whether two choices name the same audience. */
+/** Whether two choices name the same audience: for clubs, the same set of them. */
 export const sameAudience = (a: AudienceChoice, b: AudienceChoice) =>
-  a.audience === b.audience && (a.audience !== "club" || a.clubId === b.clubId);
+  a.audience === b.audience &&
+  a.clubIds.length === b.clubIds.length &&
+  a.clubIds.every((id) => b.clubIds.includes(id));
 
-/** The wire body of an audience change, as `SetAudience` takes it. */
+/** The wire body of an audience change, as `SetAudience` takes it; only a club audience names clubs. */
 export const audienceBody = (choice: AudienceChoice) => ({
   audience: choice.audience,
-  ...(choice.audience === "club" ? { club_id: choice.clubId } : {}),
+  ...(choice.audience === "club" ? { club_ids: [...choice.clubIds] } : {}),
 });
 
 type SharedNoteWire = SharedNotesOutput["notes"][number];
@@ -52,7 +57,8 @@ export function toSharedNote(wire: SharedNoteWire) {
     },
     byAssistant: wire.by_assistant,
     audience: wire.audience,
-    club: wire.club ?? null,
+    /** The clubs it is shared with that you're in, by name; empty unless `audience` is `club`. */
+    clubs: wire.clubs ?? [],
     color: wire.color,
     text: wire.text ?? null,
     note: wire.note ?? null,
