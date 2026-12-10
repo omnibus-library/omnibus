@@ -148,10 +148,10 @@ export const YourOwnNoteCanChangeWhoSeesIt: Story = {
       await canvas.findByRole("menu", { name: "Who can see it" }),
     );
     await expect(
-      audiences.getByRole("menuitemradio", { name: "Sunday Readers" }),
+      audiences.getByRole("menuitemcheckbox", { name: "Sunday Readers" }),
     ).toHaveAttribute("aria-checked", "true");
     await userEvent.click(
-      audiences.getByRole("menuitemradio", { name: "Everyone" }),
+      audiences.getByRole("menuitemcheckbox", { name: "Everyone" }),
     );
     await waitFor(() =>
       expect(writes).toContainEqual({
@@ -163,6 +163,26 @@ export const YourOwnNoteCanChangeWhoSeesIt: Story = {
     // Shared with everyone, it is no longer one of the club's notes.
     await waitFor(() =>
       expect(authors(panel)).toEqual(["Maya", "Ines", "Theo"]),
+    );
+  },
+};
+
+export const YourNoteSharedWithSeveralClubsIsAmongThisOnesNotes: Story = {
+  beforeEach() {
+    withNotes();
+    story.world.highlights = [
+      anOwnNote({
+        clubs: [
+          { id: 2, name: "Hard Science" },
+          { id: 1, name: "Sunday Readers" },
+        ],
+      }),
+    ];
+  },
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    await waitFor(() =>
+      expect(authors(panel)).toEqual(["Maya", "Ines", "Theo", "You"]),
     );
   },
 };

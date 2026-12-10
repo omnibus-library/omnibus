@@ -74,11 +74,17 @@ pub struct RemoveSuggestionParams {
 pub struct ShareHighlightsParams {
     /// The user's own highlight ids, from book_highlights (up to 1,000).
     pub highlight_ids: Vec<i64>,
-    /// `private` (only the user), `club`, or `everyone` on the server.
+    /// Exactly one of `private` (only the user), `club` (the clubs in club_ids), or
+    /// `everyone` on the server. `everyone` already reaches every club member, so it
+    /// never combines with clubs.
     pub audience: NoteAudience,
-    /// Required when audience is `club`: a club the user is in that is reading or has
-    /// read the book.
-    pub club_id: Option<i64>,
+    /// The clubs, when audience is `club`: one or more (up to 100), each one the user
+    /// is in that is reading or has read the book. A club every one of the highlights
+    /// is already shared with stays allowed after the user leaves it. One that fails
+    /// refuses the whole call. This replaces the highlights' clubs, so list every
+    /// club they should keep. Leave empty for `private` and `everyone`.
+    #[serde(default)]
+    pub club_ids: Vec<i64>,
     /// Must be `true` for any audience but `private`, and only after the user approved
     /// sharing these highlights with that audience.
     #[serde(default)]
@@ -99,10 +105,13 @@ pub struct WriteSharedNoteParams {
     pub note: String,
     /// Amber when left out.
     pub color: Option<HighlightColor>,
-    /// `private`, `club`, or `everyone`.
+    /// Exactly one of `private`, `club` (the clubs in club_ids), or `everyone`, which
+    /// never combines with clubs.
     pub audience: NoteAudience,
-    /// Required when audience is `club`.
-    pub club_id: Option<i64>,
+    /// The clubs, when audience is `club`: one or more (up to 100), each one the user
+    /// is in that is reading or has read the book. Leave empty otherwise.
+    #[serde(default)]
+    pub club_ids: Vec<i64>,
     /// Must be `true` for any audience but `private`, and only after the user approved
     /// the note's exact text and audience.
     #[serde(default)]
@@ -204,7 +213,7 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "Other readers' notes on a book that the signed-in user has unlocked (shared with everyone, or with a club they're in, and placed at or before their furthest position), in book order, plus locked_count for notes still ahead of them. Never reveal or hint at what a locked note says: the count is all there is."
+        description = "Other readers' notes on a book that the signed-in user has unlocked (shared with everyone, or with any club they're in, and placed at or before their furthest position), in book order, plus locked_count for notes still ahead of them. Never reveal or hint at what a locked note says: the count is all there is."
     )]
     pub async fn book_shared_notes(
         &self,
@@ -217,7 +226,7 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "Other members' notes shared with one club on its current book, unlocked the same way as book_shared_notes, plus locked_count. Members only."
+        description = "Other members' notes shared with one club (possibly among other clubs) on its current book, unlocked the same way as book_shared_notes, plus locked_count. Each note's clubs lists only clubs the user is in. Members only."
     )]
     pub async fn club_shared_notes(
         &self,
@@ -240,7 +249,7 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "Take the user out of a club. Notes they shared with it stay, under their name. The owner can't leave; point them to the app to hand ownership on or delete the club."
+        description = "Take the user out of a club. Notes they shared with it stay, under their name, and its remaining members still see them; the user stops seeing the club's notes. The owner can't leave; point them to the app to hand ownership on or delete the club."
     )]
     pub async fn leave_club(
         &self,
@@ -291,7 +300,7 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "Set who can see some of the user's own highlights, by the ids book_highlights returns; its audience and audience_club_id show who each one is shared with now. Audiences: private (only them), a club they're in that is reading or has read the book, or everyone on the server. EPUB highlights only; highlights a Kobo or KOReader made can be shared too, and the devices see no change. Others see a shared note only once they have read past it. Requires confirm: true for any audience but private, set only after the user approved exactly which highlights go to whom."
+        description = "Set who can see some of the user's own highlights, by the ids book_highlights returns; its audience and clubs show who each one is shared with now. The audience is exactly one of: private (only them), club with one or more clubs in club_ids (several at once is fine; each must be one they're in that is reading or has read the book, and one that isn't refuses the whole call), or everyone on the server, which never combines with clubs. The call replaces each highlight's audience, so to add a club, send it with the clubs they already have. EPUB highlights only; highlights a Kobo or KOReader made can be shared too, and the devices see no change. Others see a shared note only once they have read past it. Requires confirm: true for any audience but private, set only after the user approved exactly which highlights go to whom."
     )]
     pub async fn share_highlights(
         &self,
@@ -301,7 +310,7 @@ impl OmnibusMcp {
         let body = serde_json::json!({
             "highlight_ids": p.highlight_ids,
             "audience": p.audience,
-            "club_id": p.club_id,
+            "club_ids": p.club_ids,
         });
         self.client
             .write_no_content(Method::PUT, "/api/highlights/audience", Some(&body))
@@ -311,7 +320,7 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "Write a new note for the user on a passage of an EPUB, named by quoting it: the server finds the quote in the given spine document and anchors the note there, refusing a quote it finds zero times or more than once. The note is saved as the user's highlight and labelled everywhere as written by their assistant. Draft the note and show it to the user first; requires confirm: true for any audience but private, set only after they approved its text and audience."
+        description = "Write a new note for the user on a passage of an EPUB, named by quoting it: the server finds the quote in the given spine document and anchors the note there, refusing a quote it finds zero times or more than once. The note is saved as the user's highlight and labelled everywhere as written by their assistant. It can be private, shared with one or more of the user's clubs reading or having read the book (club_ids), or shared with everyone, which never combines with clubs. Draft the note and show it to the user first; requires confirm: true for any audience but private, set only after they approved its text and audience."
     )]
     pub async fn write_shared_note(
         &self,
@@ -326,7 +335,7 @@ impl OmnibusMcp {
             "note": p.note,
             "color": p.color,
             "audience": p.audience,
-            "club_id": p.club_id,
+            "club_ids": p.club_ids,
         });
         let highlight: Highlight = self
             .client

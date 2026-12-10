@@ -70,6 +70,21 @@ export const comicPageHandler = http.get(
     }),
 );
 
+/** The fixture clubs' names, for the highlights the fakes share with them. */
+const CLUB_NAMES: Record<number, string> = {
+  1: "Sunday Readers",
+  2: "Hard Science",
+  3: "Silo Watch",
+  4: "Ash & Ink",
+  5: "Night Owls",
+};
+
+/** A highlight's `clubs` for the ids an audience write named, by name as the server sends them. */
+const clubsNamed = (ids: readonly number[] | null | undefined) =>
+  [...new Set(ids ?? [])]
+    .map((id) => ({ id, name: CLUB_NAMES[id] ?? `Club ${id}` }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
 /** One write a reader sent, for a story to read back. */
 export type RecordedWrite = { method: string; path: string; body: unknown };
 
@@ -104,7 +119,7 @@ export function annotationHandlers(
         color: body.color,
         text: body.text ?? null,
         audience: body.audience?.audience ?? "private",
-        audience_club_id: body.audience?.club_id ?? null,
+        clubs: clubsNamed(body.audience?.club_ids),
       });
       state.highlights = [...state.highlights, made];
       return HttpResponse.json(made);
@@ -115,7 +130,7 @@ export function annotationHandlers(
       for (const id of body.highlight_ids)
         change(id, {
           audience: body.audience,
-          audience_club_id: body.club_id ?? null,
+          clubs: clubsNamed(body.club_ids),
         });
       return new HttpResponse(null, { status: 204 });
     }),
@@ -124,7 +139,7 @@ export function annotationHandlers(
       record("PUT", `/api/highlights/${params.id}/audience`, body);
       change(Number(params.id), {
         audience: body.audience,
-        audience_club_id: body.club_id ?? null,
+        clubs: clubsNamed(body.club_ids),
       });
       return new HttpResponse(null, { status: 204 });
     }),

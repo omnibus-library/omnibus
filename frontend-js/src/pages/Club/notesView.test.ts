@@ -12,7 +12,7 @@ const highlight = (over: Partial<Highlight>): Highlight => ({
   noteHtml: null,
   anchor: "epubcfi(/6/8!/4/2,/1:0,/1:9)",
   createdAt: 300,
-  audience: { audience: "club", clubId: 1 },
+  audience: { audience: "club", clubIds: [1] },
   byAssistant: false,
   spineIndex: 6,
   chapterTitle: "The Other",
@@ -20,15 +20,16 @@ const highlight = (over: Partial<Highlight>): Highlight => ({
 });
 
 describe("ownClubNotes", () => {
-  it("keeps only your highlights shared with this club", () => {
+  it("keeps only your highlights shared with this club, alone or among others", () => {
     const mine = [
       highlight({ id: 1 }),
-      highlight({ id: 2, audience: { audience: "club", clubId: 7 } }),
-      highlight({ id: 3, audience: { audience: "everyone", clubId: null } }),
-      highlight({ id: 4, audience: { audience: "private", clubId: null } }),
+      highlight({ id: 2, audience: { audience: "club", clubIds: [7] } }),
+      highlight({ id: 3, audience: { audience: "everyone", clubIds: [] } }),
+      highlight({ id: 4, audience: { audience: "private", clubIds: [] } }),
+      highlight({ id: 5, audience: { audience: "club", clubIds: [7, 1] } }),
     ];
 
-    expect(ownClubNotes(mine, 1).map((h) => h.id)).toEqual([1]);
+    expect(ownClubNotes(mine, 1).map((h) => h.id)).toEqual([1, 5]);
   });
 });
 

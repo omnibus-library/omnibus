@@ -162,15 +162,18 @@ function Passages({
           }
         }
         audience={
-          author || quiet
+          quiet
             ? undefined
             : {
                 value: highlight.audience,
-                options: audienceOptionsFor(
-                  highlight.audience,
-                  clubs.reading,
-                  clubs.mine,
-                ),
+                // Another reader's note wears its tag only: whose clubs see it is theirs to change.
+                options: author
+                  ? []
+                  : audienceOptionsFor(
+                      highlight.audience,
+                      clubs.reading,
+                      clubs.mine,
+                    ),
                 named: clubs.mine,
                 tag: true,
               }

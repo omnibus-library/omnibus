@@ -22,6 +22,7 @@ import {
   annotationHandlers,
   type RecordedWrite,
 } from "../../testing/readerHandlers";
+import { withATouchScreen } from "../../testing/touch";
 import { atWidth } from "../../testing/viewport";
 import { Highlights } from "./Highlights";
 import "./BookDetail.css";
@@ -39,7 +40,9 @@ const writes: RecordedWrite[] = [];
 /** Your highlights in Piranesi, highlight 1 shared with Ash & Ink. */
 const yours = (): Highlight[] =>
   PIRANESI_15.highlights.map((h) =>
-    h.id === 1 ? { ...h, audience: "club", audience_club_id: 4 } : h,
+    h.id === 1
+      ? { ...h, audience: "club", clubs: [{ id: 4, name: "Ash & Ink" }] }
+      : h,
   );
 
 /** A clubmate's note in Piranesi's part three, unlocked. */
@@ -48,7 +51,7 @@ const theirs = (overrides: Partial<SharedNote> = {}): SharedNote =>
     id: 700,
     book_uuid: UUID,
     author: { user_id: PEOPLE.theo, name: "Jordan", has_avatar: false },
-    club: { id: 4, name: "Ash & Ink" },
+    clubs: [{ id: 4, name: "Ash & Ink" }],
     color: "blue",
     text: "The lantern in the Ninth Vestibule is never lit twice.",
     note: "Lanterns again.",
@@ -59,12 +62,20 @@ const theirs = (overrides: Partial<SharedNote> = {}): SharedNote =>
     ...overrides,
   });
 
-/** A reader in Ash & Ink, which reads Piranesi now, with `notes` unlocked and `locked` more ahead. */
+/** Night Owls, a second club reading Piranesi now. */
+const NIGHT_OWLS = () => aWireClubReading(BOOK, { id: 5, name: "Night Owls" });
+
+/** A reader in Ash & Ink, which reads Piranesi now, with `notes` unlocked and `locked` more ahead; `owls` adds Night Owls. */
 const inAClub =
-  (notes: SharedNote[] = [], locked = 0, highlights = yours()) =>
+  (notes: SharedNote[] = [], locked = 0, highlights = yours(), owls = false) =>
   ({ msw }: StoryContext) => {
     msw.use(
-      http.get("/api/clubs", () => HttpResponse.json([aWireClubReading(BOOK)])),
+      http.get("/api/clubs", () =>
+        HttpResponse.json([
+          aWireClubReading(BOOK),
+          ...(owls ? [NIGHT_OWLS()] : []),
+        ]),
+      ),
       sharedNotesHandler(notes, locked),
       ...annotationHandlers({ highlights, bookmarks: [] }, writes),
     );
@@ -224,19 +235,149 @@ export const ATagChangesOnceTheAudienceIsSaved: Story = {
     await userEvent.click(
       within(
         await canvas.findByRole("menu", { name: "Who can see it" }),
-      ).getByRole("menuitemradio", { name: "Ash & Ink" }),
+      ).getByRole("menuitemcheckbox", { name: "Ash & Ink" }),
     );
     await waitFor(() =>
       expect(writes).toContainEqual({
         method: "PUT",
         path: "/api/highlights/2/audience",
-        body: { audience: "club", club_id: 4 },
+        body: { audience: "club", club_ids: [4] },
       }),
     );
     await waitFor(() =>
       expect(
         card(canvas, 2).getByTestId("highlight-audience"),
       ).toHaveTextContent("Ash & Ink"),
+    );
+  },
+};
+
+export const TwoClubsTickTogetherOnACard: Story = {
+  beforeEach: inAClub([], 0, yours(), true),
+  play: async ({ canvas, userEvent }) => {
+    await waitFor(() =>
+      expect(
+        card(canvas, 2).getByTestId("highlight-audience"),
+      ).toHaveTextContent("Only me"),
+    );
+    await userEvent.click(
+      card(canvas, 2).getByRole("button", { name: "Highlight actions" }),
+    );
+    await userEvent.click(
+      within(canvas.getByRole("menu", { name: "Highlight actions" })).getByRole(
+        "menuitem",
+        { name: /Who can see it/ },
+      ),
+    );
+    const menu = within(
+      await canvas.findByRole("menu", { name: "Who can see it" }),
+    );
+    await userEvent.click(
+      menu.getByRole("menuitemcheckbox", { name: "Ash & Ink" }),
+    );
+    await userEvent.click(
+      menu.getByRole("menuitemcheckbox", { name: "Night Owls" }),
+    );
+    // Still open, with both ticked and Only me cleared.
+    await expect(
+      menu.getByRole("menuitemcheckbox", { name: "Only me" }),
+    ).toHaveAttribute("aria-checked", "false");
+    await expect(
+      menu.getByRole("menuitemcheckbox", { name: "Ash & Ink" }),
+    ).toHaveAttribute("aria-checked", "true");
+    await waitFor(() =>
+      expect(writes).toContainEqual({
+        method: "PUT",
+        path: "/api/highlights/2/audience",
+        body: { audience: "club", club_ids: [4, 5] },
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        card(canvas, 2).getByTestId("highlight-audience"),
+      ).toHaveTextContent("Ash & Ink, Night Owls"),
+    );
+    // Everyone clears both clubs and closes the menu.
+    await userEvent.click(
+      menu.getByRole("menuitemcheckbox", { name: "Everyone" }),
+    );
+    await waitFor(() =>
+      expect(canvas.queryByRole("menu", { name: "Who can see it" })).toBeNull(),
+    );
+    await waitFor(() =>
+      expect(writes).toContainEqual({
+        method: "PUT",
+        path: "/api/highlights/2/audience",
+        body: { audience: "everyone" },
+      }),
+    );
+  },
+};
+
+export const APhoneSheetTicksSeveralClubs: Story = {
+  ...phone,
+  beforeEach(context) {
+    inAClub([], 0, yours(), true)(context);
+    return withATouchScreen();
+  },
+  play: async ({ canvas, userEvent }) => {
+    await waitFor(() => expect(cards(canvas)).toHaveLength(15));
+    await userEvent.click(
+      card(canvas, 2).getByRole("button", { name: "Highlight actions" }),
+    );
+    const sheet = within(await canvas.findByTestId("highlight-actions-sheet"));
+    await userEvent.click(sheet.getByRole("checkbox", { name: /Ash & Ink/ }));
+    await userEvent.click(sheet.getByRole("checkbox", { name: /Night Owls/ }));
+    await expect(
+      sheet.getByRole("checkbox", { name: /Only me/ }),
+    ).not.toBeChecked();
+    await waitFor(() =>
+      expect(writes).toContainEqual({
+        method: "PUT",
+        path: "/api/highlights/2/audience",
+        body: { audience: "club", club_ids: [4, 5] },
+      }),
+    );
+    // Unticking both falls back to Only me, which closes the sheet.
+    await userEvent.click(sheet.getByRole("checkbox", { name: /Ash & Ink/ }));
+    await expect(
+      sheet.getByRole("checkbox", { name: /Night Owls/ }),
+    ).toBeChecked();
+    await userEvent.click(sheet.getByRole("checkbox", { name: /Only me/ }));
+    await waitFor(() =>
+      expect(canvas.queryByTestId("highlight-actions-sheet")).toBeNull(),
+    );
+    await waitFor(() =>
+      expect(writes.at(-1)).toEqual({
+        method: "PUT",
+        path: "/api/highlights/2/audience",
+        body: { audience: "private" },
+      }),
+    );
+  },
+};
+
+export const AClubmatesNoteNamesEachOfYourClubsItIsSharedWith: Story = {
+  beforeEach: inAClub(
+    [
+      theirs({
+        clubs: [
+          { id: 4, name: "Ash & Ink" },
+          { id: 5, name: "Night Owls" },
+        ],
+      }),
+    ],
+    0,
+    yours(),
+    true,
+  ),
+  play: async ({ canvas }) => {
+    await canvas.findByTestId("book-map");
+    const jordan = await waitFor(() => card(canvas, 700));
+    await waitFor(() =>
+      expect(jordan.getByTestId("highlight-audience")).toHaveTextContent(
+        "Ash & Ink, Night Owls",
+      ),
     );
   },
 };
@@ -274,11 +415,13 @@ export const AClubmatesNoteSitsInItsChapter: Story = {
     await expect(within(map).getAllByTestId("map-column")[2]).toContainElement(
       faces,
     );
-    // Theirs to read, not to change: no recolour, delete or audience.
+    // Theirs to read, not to change: no recolour, delete or audience, only who sees it.
     await expect(
       jordan.queryByRole("button", { name: "Highlight actions" }),
     ).toBeNull();
-    await expect(jordan.queryByTestId("highlight-audience")).toBeNull();
+    await expect(jordan.getByTestId("highlight-audience")).toHaveTextContent(
+      "Ash & Ink",
+    );
     await expect(
       jordan.queryByRole("link", { name: "Open in book" }),
     ).toBeNull();
@@ -474,8 +617,14 @@ export const SharingTwoIsOneRequest: Story = {
     await userEvent.click(bar.getByRole("button", { name: "Share with" }));
     await userEvent.click(
       within(canvas.getByRole("menu", { name: "Share with" })).getByRole(
-        "menuitem",
+        "menuitemcheckbox",
         { name: "Ash & Ink" },
+      ),
+    );
+    await userEvent.click(
+      within(canvas.getByRole("menu", { name: "Share with" })).getByRole(
+        "menuitem",
+        { name: "Share with Ash & Ink" },
       ),
     );
     await waitFor(() =>
@@ -483,7 +632,7 @@ export const SharingTwoIsOneRequest: Story = {
         {
           method: "PUT",
           path: "/api/highlights/audience",
-          body: { highlight_ids: [2, 3], audience: "club", club_id: 4 },
+          body: { highlight_ids: [2, 3], audience: "club", club_ids: [4] },
         },
       ]),
     );
@@ -493,6 +642,34 @@ export const SharingTwoIsOneRequest: Story = {
       expect(
         card(canvas, 3).getByTestId("highlight-audience"),
       ).toHaveTextContent("Ash & Ink"),
+    );
+  },
+};
+
+export const SharingWithTwoClubsIsOneRequest: Story = {
+  beforeEach: inAClub([], 0, yours(), true),
+  play: async ({ canvas, userEvent }) => {
+    const bar = await select(canvas);
+    await tick(canvas, 2);
+    await userEvent.click(bar.getByRole("button", { name: "Share with" }));
+    const menu = within(canvas.getByRole("menu", { name: "Share with" }));
+    await userEvent.click(
+      menu.getByRole("menuitemcheckbox", { name: "Ash & Ink" }),
+    );
+    await userEvent.click(
+      menu.getByRole("menuitemcheckbox", { name: "Night Owls" }),
+    );
+    await userEvent.click(
+      menu.getByRole("menuitem", { name: "Share with Ash & Ink + 1" }),
+    );
+    await waitFor(() =>
+      expect(writes.filter((w) => w.method === "PUT")).toEqual([
+        {
+          method: "PUT",
+          path: "/api/highlights/audience",
+          body: { highlight_ids: [2], audience: "club", club_ids: [4, 5] },
+        },
+      ]),
     );
   },
 };

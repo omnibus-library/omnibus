@@ -1,5 +1,5 @@
 /* Who can see it: the Seen by row in the reader's selection popover, which opens its choices as
-   a menu; radio rows in a highlight's actions sheet; pills under the highlights list's Share
+   a menu; checkbox rows in a highlight's actions sheet; pills under the highlights list's Share
    with; and the tag naming who sees a highlight today. The checks take the accent. */
 
 .aud-tag {
@@ -11,6 +11,13 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--ink-3);
+  max-width: 100%;
+  min-width: 0;
+}
+.aud-tag-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .aud-seen {

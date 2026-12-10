@@ -1,6 +1,17 @@
 import { useState } from "react";
-import type { AudienceChoice, Highlight, HighlightColor } from "../../api";
-import type { AudienceOption } from "../../components/Audience/audience";
+import {
+  type AudienceChoice,
+  type Highlight,
+  type HighlightColor,
+  ONLY_ME,
+} from "../../api";
+import {
+  type AudienceOption,
+  audienceIncludes,
+  audienceShortLabel,
+  optionClubs,
+  toggleAudience,
+} from "../../components/Audience/audience";
 import { Button } from "../../components/Button/Button";
 import { HIGHLIGHT_COLORS } from "../../components/ColorChips/ColorChips";
 import { ChevronDownGlyph } from "../../components/Glyphs/Glyphs";
@@ -64,8 +75,9 @@ const SELECT_FILTERS = [
 
 /**
  * Select mode's bar, held at the foot of the screen: how many are ticked, the filters only select mode has,
- * and what to do with the ticked ones. Sharing is one request; recolouring and deleting one per highlight,
- * so `failure` says how many of those the server refused.
+ * and what to do with the ticked ones. Share with's Only me and Everyone share at once, while its clubs tick
+ * together and its last item shares with them. Sharing is one request; recolouring and deleting one per
+ * highlight, so `failure` says how many of those the server refused.
  */
 export function SelectBar({
   ticked,
@@ -91,6 +103,12 @@ export function SelectBar({
   onDone: () => void;
 }) {
   const idle = ticked === 0 || busy;
+  // The clubs ticked in Share with, waiting for its last item to share with them all at once.
+  const [clubs, setClubs] = useState<AudienceChoice | null>(null);
+  const share = (choice: AudienceChoice) => {
+    setClubs(null);
+    onShare(choice);
+  };
   return (
     <section
       className="hl-select"
@@ -133,11 +151,35 @@ export function SelectBar({
           wrapClass="hl-select-menu"
           menuLabel="Share with"
           disabled={idle}
-          items={shareOptions.map(({ choice, label }) => ({
-            label,
-            testId: `share-with-${choice.audience}-${choice.clubId ?? "all"}`,
-            onSelect: () => onShare(choice),
-          }))}
+          items={[
+            ...shareOptions.map(({ choice, label }) =>
+              choice.audience === "club"
+                ? {
+                    label,
+                    testId: `share-with-club-${choice.clubIds.join("-")}`,
+                    checked: clubs !== null && audienceIncludes(clubs, choice),
+                    keepOpen: true,
+                    onSelect: () => {
+                      const next = toggleAudience(clubs ?? ONLY_ME, choice);
+                      setClubs(next.audience === "club" ? next : null);
+                    },
+                  }
+                : {
+                    label,
+                    testId: `share-with-${choice.audience}-all`,
+                    onSelect: () => share(choice),
+                  },
+            ),
+            ...(clubs
+              ? [
+                  {
+                    label: `Share with ${audienceShortLabel(clubs, optionClubs(shareOptions))}`,
+                    testId: "share-with-clubs",
+                    onSelect: () => share(clubs),
+                  },
+                ]
+              : []),
+          ]}
         >
           Share with
           <ChevronDownGlyph />

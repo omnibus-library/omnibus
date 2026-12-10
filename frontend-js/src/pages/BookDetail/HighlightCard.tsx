@@ -7,7 +7,6 @@ import type {
   Highlight,
   HighlightColor,
 } from "../../api";
-import { sameAudience } from "../../api";
 import {
   AudienceList,
   AudienceTag,
@@ -15,7 +14,9 @@ import {
 import {
   type AudienceClub,
   type AudienceOption,
-  audienceLabel,
+  audienceIncludes,
+  audienceShortLabel,
+  toggleAudience,
 } from "../../components/Audience/audience";
 import {
   Button,
@@ -153,6 +154,8 @@ export function HighlightCard({
   // A passage saved before the text column has none to put on a card.
   const noText = text === null;
   const [choosingAudience, setChoosingAudience] = useState(false);
+  // What the open audiences show, ahead of the server: clubs tick together with the menu open.
+  const [picked, setPicked] = useState<AudienceChoice | null>(null);
   return (
     <li
       ref={item}
@@ -275,7 +278,7 @@ export function HighlightCard({
                               {
                                 label: "Who can see it",
                                 testId: "highlight-audience-menu",
-                                note: audienceLabel(
+                                note: audienceShortLabel(
                                   audience.value,
                                   audience.named,
                                 ),
@@ -298,14 +301,24 @@ export function HighlightCard({
                     <div className="shd-more bp-quote-audience">
                       <MoreMenu
                         label="Who can see it"
-                        radio
-                        onClose={() => setChoosingAudience(false)}
-                        items={audience.options.map(({ choice, label }) => ({
-                          label,
-                          testId: `highlight-audience-${choice.audience}-${choice.clubId ?? "all"}`,
-                          checked: sameAudience(choice, audience.value),
-                          onSelect: () => actions.onAudience(highlight, choice),
-                        }))}
+                        onClose={() => {
+                          setChoosingAudience(false);
+                          setPicked(null);
+                        }}
+                        items={audience.options.map(({ choice, label }) => {
+                          const current = picked ?? audience.value;
+                          return {
+                            label,
+                            testId: `highlight-audience-${choice.audience}-${choice.clubIds.join("-") || "all"}`,
+                            checked: audienceIncludes(current, choice),
+                            keepOpen: choice.audience === "club",
+                            onSelect: () => {
+                              const next = toggleAudience(current, choice);
+                              setPicked(next);
+                              actions.onAudience(highlight, next);
+                            },
+                          };
+                        })}
                       />
                     </div>
                   )}
@@ -367,7 +380,8 @@ function Author({ byline }: { byline: Byline }) {
  * A touch screen's actions for one highlight, in a sheet over the page rather than in its card, whose
  * 3D turn would otherwise be what a fixed sheet measures itself against. Quote card and Delete go
  * through `onLeave`, which runs them once the sheet has gone, so neither fights its return of focus.
- * A recolour or a new audience closes it too, so it never shows a choice the card has moved on from.
+ * A recolour, Only me or Everyone closes it too, so it never shows a choice the card has moved on
+ * from; a club ticks with it open, so several can be picked.
  */
 export function ActionsSheet({
   sheet: { highlight, quoteCard, own, audience },
@@ -392,6 +406,8 @@ export function ActionsSheet({
   onAudience: (h: Highlight, choice: AudienceChoice) => void;
 }) {
   const noText = highlight.text === null;
+  // The sheet keeps its ticks while clubs combine; the card's own value catches up once saved.
+  const [picked, setPicked] = useState(audience?.value);
   return (
     <Sheet
       label="Highlight actions"
@@ -436,10 +452,12 @@ export function ActionsSheet({
             {audience && (
               <AudienceList
                 options={audience.options}
-                value={audience.value}
-                onChange={(choice) => {
-                  onAudience(highlight, choice);
-                  onLeave();
+                value={picked ?? audience.value}
+                onChange={(next, ticked) => {
+                  setPicked(next);
+                  onAudience(highlight, next);
+                  // A club ticks among others; Only me and Everyone are the whole answer.
+                  if (ticked.audience !== "club") onLeave();
                 }}
               />
             )}

@@ -22,7 +22,7 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 
 ## 3. Shared notes (server)
 
-- [x] 3.1 Add the migration adding `audience`, `audience_club_id`, `book_position_bp` and `by_assistant` to `annotations` (default private, 0); update `migrations.lock`; verify existing highlights read back private and not by the assistant
+- [x] 3.1 Add the migration adding `audience`, `book_position_bp` and `by_assistant` to `annotations` (default private, 0) and the `annotation_clubs` link table holding a club highlight's one or more clubs; update `migrations.lock`; verify existing highlights read back private and not by the assistant
 - [x] 3.2 Implement the position computation (kobo_position walk to the range end, ceil to basis points; chapter-end then book-end fallbacks; Kobo-only highlights via `annotation_cfis`); verify db tests with a fixture EPUB for an exact in-chapter position, a Kobo-synced highlight, the chapter-end fallback, and the book-end fallback
 - [x] 3.3 Implement setting audience (single and bulk, on any of the author's highlights whatever device made it; club must hold the book current or in history; EPUB only; writes never touch `updated_at`) and the offline-sync downgrade to private for non-members; verify db tests for each rejection, a KOReader-synced highlight shared, and the downgrade
 - [x] 3.4 Implement the quote-anchored note: find the quote once in the spine document's visible text, build the range CFI, store with `by_assistant = 1`; verify db tests for a unique match, no match, two matches, and a non-EPUB book
