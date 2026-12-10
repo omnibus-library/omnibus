@@ -20,10 +20,10 @@ enum SharedNoteLine {
         return parts.joined(separator: " \u{b7} ")
     }
 
-    /// Where a note is shared, for the book page: the club's name, or `Everyone`.
+    /// Where a note is shared, for the book page: its clubs' names, or `Everyone`.
     static func audienceWord(_ note: SharedNote) -> String? {
         switch note.audience {
-        case .club: note.club?.name
+        case .club: note.clubs.isEmpty ? nil : NoteAudienceChoice.listed(note.clubs.map(\.name).sorted())
         case .everyone: NoteAudienceChoice.everyoneLabel
         case .private: nil
         }
@@ -155,7 +155,7 @@ struct LockedNotesLine: View {
     }
 }
 
-/// "Who can see it": a submenu of every audience, the current one ticked.
+/// "Who can see it": a submenu of every audience, those in force ticked.
 struct AudienceMenu: View {
     let options: [AudienceOption]
     let current: SetAudience
@@ -164,20 +164,30 @@ struct AudienceMenu: View {
 
     var body: some View {
         Menu {
-            ForEach(options) { option in
-                Button {
-                    Haptics.select()
-                    onPick(option.target)
-                } label: {
-                    if option.target == current {
-                        Label(option.label, systemImage: "checkmark")
-                    } else {
-                        Label(option.label, systemImage: option.icon)
-                    }
-                }
-            }
+            AudienceMenuItems(options: options, current: current, onPick: onPick)
         } label: {
             Label(title, systemImage: "person.2.slash")
+        }
+    }
+}
+
+/// The rows of an audience menu, those in force ticked. Clubs combine, so
+/// ticking one leaves the menu open for the next; `toggling` keeps the rule.
+struct AudienceMenuItems: View {
+    let options: [AudienceOption]
+    let current: SetAudience
+    let onPick: (SetAudience) -> Void
+
+    var body: some View {
+        ForEach(options) { option in
+            Button {
+                Haptics.select()
+                onPick(current.toggling(option.pick))
+            } label: {
+                Label(option.label, systemImage: current.includes(option.pick) ? "checkmark" : option.icon)
+            }
+            .menuActionDismissBehavior(option.keepsMenuOpen ? .disabled : .automatic)
+            .accessibilityAddTraits(current.includes(option.pick) ? .isSelected : [])
         }
     }
 }

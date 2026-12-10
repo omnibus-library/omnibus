@@ -35,7 +35,42 @@ export const defaultAudience = (
   return only && rest.length === 0 ? clubAudience(only.id) : ONLY_ME;
 };
 
-/** Who sees a highlight today, in words: `Only me`, the club's name, or `Everyone`. */
+/** Whether `option`'s row is ticked under `value`: its club among the picked ones, or the same Only me or Everyone. */
+export const audienceIncludes = (
+  value: AudienceChoice,
+  option: AudienceChoice,
+): boolean =>
+  option.audience === "club"
+    ? value.audience === "club" &&
+      option.clubIds.every((id) => value.clubIds.includes(id))
+    : value.audience === option.audience;
+
+/**
+ * Ticking `option` under `current`: clubs combine, and ticking one clears Only me and Everyone;
+ * Only me and Everyone each clear every club; unticking the last club falls back to Only me.
+ */
+export function toggleAudience(
+  current: AudienceChoice,
+  option: AudienceChoice,
+): AudienceChoice {
+  if (option.audience !== "club") return option;
+  const held = current.audience === "club" ? current.clubIds : [];
+  const next = audienceIncludes(current, option)
+    ? held.filter((id) => !option.clubIds.includes(id))
+    : [...held, ...option.clubIds];
+  return next.length === 0 ? ONLY_ME : clubAudience(...next);
+}
+
+/** The names of the clubs `choice` is shared with, by name; a club you can't name reads as `A club`. */
+export const audienceClubNames = (
+  choice: AudienceChoice,
+  clubs: readonly AudienceClub[],
+): string[] =>
+  choice.clubIds
+    .map((id) => clubs.find((c) => c.id === id)?.name ?? "A club")
+    .sort((a, b) => a.localeCompare(b));
+
+/** Who sees a highlight today, in words: `Only me`, the clubs' names, or `Everyone`. */
 export function audienceLabel(
   choice: AudienceChoice,
   clubs: readonly AudienceClub[],
@@ -46,9 +81,41 @@ export function audienceLabel(
     case "everyone":
       return "Everyone";
     case "club":
-      return clubs.find((c) => c.id === choice.clubId)?.name ?? "A club";
+      return audienceClubNames(choice, clubs).join(", ");
   }
 }
+
+/** The same, short enough for one row: several clubs read as the first by name and `+ N`. */
+export function audienceShortLabel(
+  choice: AudienceChoice,
+  clubs: readonly AudienceClub[],
+): string {
+  const [first, ...rest] = audienceClubNames(choice, clubs);
+  if (choice.audience !== "club" || first === undefined)
+    return audienceLabel(choice, clubs);
+  return rest.length === 0 ? first : `${first} + ${rest.length}`;
+}
+
+/** The same, said in full: `Sunday Readers and Night Owls`. */
+export function audienceSpokenLabel(
+  choice: AudienceChoice,
+  clubs: readonly AudienceClub[],
+): string {
+  if (choice.audience !== "club") return audienceLabel(choice, clubs);
+  return new Intl.ListFormat("en", { type: "conjunction" }).format(
+    audienceClubNames(choice, clubs),
+  );
+}
+
+/** The clubs an option list offers, by the names their rows carry. */
+export const optionClubs = (
+  options: readonly AudienceOption[],
+): AudienceClub[] =>
+  options.flatMap(({ choice, label }) =>
+    choice.audience === "club" && choice.clubIds[0] !== undefined
+      ? [{ id: choice.clubIds[0], name: label }]
+      : [],
+  );
 
 /** Your clubs whose current book is `uuid`. */
 export const clubsReading = (

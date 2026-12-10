@@ -27,11 +27,17 @@ enum PassageAction: Hashable {
 struct AudienceRow {
     var options: [AudienceOption]
     var selected: SetAudience
+    /// Names for the selected clubs when your clubs list no longer has them.
+    var known: [NoteClub] = []
+    var clubs: [ClubSummary] = []
     /// Off while offline for a highlight already made: that change isn't queued.
     var isEnabled = true
     var onPick: (SetAudience) -> Void
 
-    var selectedOption: AudienceOption? { options.first { $0.target == selected } }
+    /// `Sunday Readers + 1`.
+    var value: String { NoteAudienceChoice.label(selected, known: known, clubs: clubs) }
+    /// Every club named, for VoiceOver.
+    var spokenValue: String { NoteAudienceChoice.fullLabel(selected, known: known, clubs: clubs) }
 }
 
 struct AnnotationMenu: View {
@@ -120,7 +126,8 @@ struct AnnotationMenu: View {
             .frame(height: 0.5)
     }
 
-    /// `SEEN BY   👥 Sunday Readers ⌃⌄`: a system menu of Only me, each club reading the book, Everyone.
+    /// `SEEN BY   👥 Sunday Readers + 1 ⌃⌄`: a system menu of Only me, each club reading the
+    /// book, Everyone. Clubs tick on and off together and keep the menu open.
     private func audienceRow(_ row: AudienceRow) -> some View {
         HStack(spacing: 8) {
             Text("SEEN BY")
@@ -129,17 +136,12 @@ struct AnnotationMenu: View {
                 .foregroundStyle(ink.opacity(0.45))
             Spacer(minLength: 8)
             Menu {
-                Picker("Seen by", selection: Binding(get: { row.selected }, set: { row.onPick($0) })) {
-                    ForEach(row.options) { option in
-                        Label(option.label, systemImage: option.icon).tag(option.target)
-                    }
-                }
-                .pickerStyle(.inline)
+                AudienceMenuItems(options: row.options, current: row.selected, onPick: row.onPick)
             } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: row.selectedOption?.icon ?? NoteAudienceChoice.icon(row.selected.audience))
+                    Image(systemName: NoteAudienceChoice.icon(row.selected.audience))
                         .font(.system(size: 14, weight: .medium))
-                    Text(row.selectedOption?.label ?? NoteAudienceChoice.onlyMeLabel)
+                    Text(row.value)
                         .font(.ui(14, weight: .medium))
                         .lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down")
@@ -152,7 +154,7 @@ struct AnnotationMenu: View {
             }
             .disabled(!row.isEnabled)
             .accessibilityLabel("Seen by")
-            .accessibilityValue(row.selectedOption?.label ?? "")
+            .accessibilityValue(row.spokenValue)
             .accessibilityIdentifier("reader-audience")
         }
         .padding(.horizontal, 16)

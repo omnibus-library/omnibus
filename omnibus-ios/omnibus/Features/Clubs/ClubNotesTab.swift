@@ -151,16 +151,18 @@ struct ClubNotesTab: View {
                 Button { onOpenInBook(highlight) } label: { Label("Open in book", systemImage: "book") }
             }
             AudienceMenu(options: options(for: highlight), current: highlight.audienceTarget) { target in
-                Task { await notes.setAudience(highlight, to: target) }
+                Task { await notes.setAudience(highlight, to: target, clubs: clubsWithThis) }
             }
         }
     }
 
+    /// Your clubs, this one among them even before the list has caught up.
+    private var clubsWithThis: [ClubSummary] {
+        myClubs.contains { $0.id == club.id } ? myClubs : myClubs + [club.summary]
+    }
+
     private func options(for highlight: Highlight) -> [AudienceOption] {
-        let clubs = myClubs.contains { $0.id == club.id } ? myClubs : myClubs + [club.summary]
-        return NoteAudienceChoice.options(
-            reading: book?.uuid ?? "", in: clubs, keeping: highlight.audienceTarget
-        )
+        NoteAudienceChoice.options(reading: book?.uuid ?? "", in: clubsWithThis, keeping: highlight.audienceClubs)
     }
 }
 

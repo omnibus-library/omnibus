@@ -4,7 +4,7 @@
 //! found zero times or more than once is refused. The row is an ordinary
 //! highlight of the user's, marked `by_assistant`.
 
-use omnibus_shared::{Highlight, HighlightColor, NoteAudience, QuotedNoteRequest, SetAudience};
+use omnibus_shared::{Highlight, HighlightColor, NoteAudience, QuotedNoteRequest};
 use sqlx::SqlitePool;
 
 use crate::annotations::get_highlight_by_id;
@@ -24,13 +24,10 @@ pub async fn write_quoted_note(
     let canonical = crate::resolve_canonical_book_uuid(pool, book_uuid)
         .await?
         .ok_or(SharedNoteError::NotFound("book"))?;
-    let target = SetAudience {
-        audience: req.audience,
-        club_id: req.club_id,
-    };
+    let target = req.target();
     // The club rule refuses before anything is written. EPUB-only holds for
     // every audience, since only an EPUB has text to quote.
-    let book_id = check_shareable(pool, user_id, &canonical, club_of(target)).await?;
+    let book_id = check_shareable(pool, user_id, &canonical, &target.clubs()).await?;
     let source = crate::book_text_source(pool, book_id)
         .await?
         .ok_or(SharedNoteError::NotFound("book"))?;
@@ -87,11 +84,4 @@ pub async fn write_quoted_note(
             crate::annotations::HighlightError::Sqlx(inner) => SharedNoteError::Sqlx(inner),
             _ => SharedNoteError::NotFound("highlight"),
         })
-}
-
-fn club_of(target: SetAudience) -> Option<i64> {
-    match target.audience {
-        NoteAudience::Club => target.club_id,
-        _ => None,
-    }
 }

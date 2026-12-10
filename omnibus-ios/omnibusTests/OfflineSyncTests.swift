@@ -1557,10 +1557,10 @@ struct OfflineAudienceTests {
     func offlineClubHighlightSyncsShared() async throws {
         let payload = CreateHighlight(
             bookUUID: "b", epubCFIRange: "epubcfi(/6/4!/4/2,/1:0,/1:9)", color: .green, text: "x",
-            audience: .club(7)
+            audience: .club(7, 9)
         )
         // The replica shows it shared at once, before the outbox has landed it.
-        #expect(payload.optimistic.audienceTarget == .club(7))
+        #expect(payload.optimistic.audienceTarget == .club(7, 9))
 
         let (store, file) = await scratchStore(filePrefix: "offline-audience")
         defer { try? FileManager.default.removeItem(atPath: file) }
@@ -1577,7 +1577,7 @@ struct OfflineAudienceTests {
         let object = try #require(JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: Any])
         let audience = try #require(object["audience"] as? [String: Any])
         #expect(audience["audience"] as? String == "club")
-        #expect((audience["club_id"] as? NSNumber)?.int64Value == 7)
+        #expect((audience["club_ids"] as? [NSNumber])?.map(\.int64Value) == [7, 9])
         #expect(object["client_id"] as? String == payload.clientID)
     }
 

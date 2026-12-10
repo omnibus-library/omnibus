@@ -85,6 +85,8 @@ final class ClubNotesModel {
 
     private let api: ClubsAPI
     private(set) var bookUUID: String?
+    /// The last audience change sent, so the next waits for it.
+    @ObservationIgnored private var audienceWrite: Task<Void, Never>?
 
     init(clubId: Int64, api: ClubsAPI = .live) {
         self.clubId = clubId
@@ -123,7 +125,7 @@ final class ClubNotesModel {
 
     /// Yours shared with this club.
     var mineShared: [Highlight] {
-        mine.filter { $0.audience == .club && $0.audienceClubId == clubId }
+        mine.filter { $0.audienceTarget.includes(.club(clubId)) }
     }
 
     /// Others' notes and yours, in book order.
@@ -131,7 +133,7 @@ final class ClubNotesModel {
 
     /// Your highlights the picker offers: those not already with this club, in book order.
     var shareable: [Highlight] {
-        mine.filter { !($0.audience == .club && $0.audienceClubId == clubId) && !AnnotationID.isPending($0.id) }
+        mine.filter { !$0.audienceTarget.includes(.club(clubId)) && !AnnotationID.isPending($0.id) }
             .sorted { Self.bookOrder($0) < Self.bookOrder($1) }
     }
 
@@ -202,11 +204,15 @@ final class ClubNotesModel {
 
     // MARK: - Sharing
 
-    /// Share these with the club. Answers whether it worked; the toast offers Undo.
+    /// Share these with the club, keeping any other clubs each is shared with.
+    /// Answers whether it worked; the toast offers Undo.
     @discardableResult
     func share(_ highlights: [Highlight]) async -> Bool {
         guard !highlights.isEmpty else { return false }
-        let ok = await write { try await $0.setAudiences(highlights, .club(self.clubId)) }
+        let groups = Dictionary(grouping: highlights) { $0.audienceTarget.adding(club: self.clubId) }
+        let ok = await write {
+            for (target, group) in groups { try await $0.setAudiences(group, target) }
+        }
         if ok {
             undo = NotesUndo(text: NoteAudienceChoice.sharedToast(highlights.count), previous: highlights)
         }
@@ -223,10 +229,26 @@ final class ClubNotesModel {
         }
     }
 
-    /// Who can see one of your notes.
-    func setAudience(_ highlight: Highlight, to target: SetAudience) async {
-        guard target != highlight.audienceTarget else { return }
-        await write { try await $0.setAudience(highlight, target) }
+    /// Who can see one of your notes. Shown at once so an open menu ticks as you go;
+    /// the writes run one after another so quick ticks land in order.
+    func setAudience(_ highlight: Highlight, to target: SetAudience, clubs: [ClubSummary] = []) async {
+        guard let index = mine.firstIndex(where: { $0.id == highlight.id }),
+              target != mine[index].audienceTarget
+        else { return }
+        mine[index].setAudience(target, clubs: clubs)
+        let previous = audienceWrite
+        let current = Task { [api] in
+            await previous?.value
+            do {
+                try await api.setAudience(highlight, target)
+            } catch {
+                writeError = ClubFailure(error).message
+            }
+        }
+        audienceWrite = current
+        await current.value
+        // The last of a burst reloads once.
+        if audienceWrite == current { await reload() }
     }
 
     @discardableResult

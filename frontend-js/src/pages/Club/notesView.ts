@@ -55,7 +55,8 @@ export const ownClubNotes = (
 ): ClubNote[] =>
   highlights
     .filter(
-      (h) => h.audience.audience === "club" && h.audience.clubId === clubId,
+      (h) =>
+        h.audience.audience === "club" && h.audience.clubIds.includes(clubId),
     )
     .map((h) => ({
       id: h.id,

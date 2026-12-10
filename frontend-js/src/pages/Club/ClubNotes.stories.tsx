@@ -172,10 +172,10 @@ export const YourOwnNoteCanChangeWhoSeesIt: Story = {
       await canvas.findByRole("menu", { name: "Who can see it" }),
     );
     await expect(
-      audiences.getByRole("menuitemradio", { name: "Sunday Readers" }),
+      audiences.getByRole("menuitemcheckbox", { name: "Sunday Readers" }),
     ).toHaveAttribute("aria-checked", "true");
     await userEvent.click(
-      audiences.getByRole("menuitemradio", { name: "Everyone" }),
+      audiences.getByRole("menuitemcheckbox", { name: "Everyone" }),
     );
     await waitFor(() =>
       expect(writes).toContainEqual({

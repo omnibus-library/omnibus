@@ -96,7 +96,7 @@ A member SHALL be able to leave a club; a removed or departed member SHALL lose 
 - **THEN** the request is rejected with a message saying to hand ownership on or delete the club
 
 ### Requirement: Deleting a club removes it entirely
-Deleting a club SHALL remove the club, its memberships, invitations, books and up-next list. Highlights shared with that club SHALL return to only their author; they are not deleted. Clients SHALL ask for confirmation first. Binds: REST API, web, iOS.
+Deleting a club SHALL remove the club, its memberships, invitations, books and up-next list. Highlights shared with that club and no other SHALL return to only their author; highlights shared with other clubs too SHALL stay shared with those. None are deleted. Clients SHALL ask for confirmation first. Binds: REST API, web, iOS.
 
 #### Scenario: Club deleted with shared notes
 - **WHEN** the owner deletes a club where a member shared highlights with it

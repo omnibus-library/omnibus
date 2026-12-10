@@ -220,7 +220,7 @@ async fn post_highlight_with_an_audience_returns_what_was_stored() {
         "book_uuid": uuid,
         "epub_cfi_range": "epubcfi(/6/2!/4/2,/1:0,/1:5)",
         "color": "amber",
-        "audience": {"audience": "club", "club_id": 77},
+        "audience": {"audience": "club", "club_ids": [77]},
     });
     let res = send(&app, "POST", "/api/highlights", &author, Some(body)).await;
     let h: Highlight = body_json(res).await;
@@ -308,5 +308,145 @@ async fn quoted_note_over_the_highlight_note_limit_answers_400_so_every_note_sta
     )
     .await;
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let _ = std::fs::remove_dir_all(tmp);
+}
+
+/// An open club of `owner`'s named `name`, reading `uuid` (when given).
+async fn club(app: &axum::Router, owner: &str, name: &str, uuid: Option<&str>) -> i64 {
+    let res = send(
+        app,
+        "POST",
+        "/api/clubs",
+        owner,
+        Some(json!({"name": name, "visibility": "open"})),
+    )
+    .await;
+    let club: omnibus_shared::Club = body_json(res).await;
+    let id = club.summary.id;
+    if let Some(uuid) = uuid {
+        let uri = format!("/api/clubs/{id}/books");
+        let res = send(app, "POST", &uri, owner, Some(json!({"book_uuid": uuid}))).await;
+        assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    }
+    id
+}
+
+/// A private note of the author's on `MARKi`; returns its id.
+async fn private_note(app: &axum::Router, author: &str, uuid: &str, spine: i64) -> i64 {
+    let body = json!({"spine_index": spine, "quote": format!("MARK{spine}"), "note": "n", "audience": "private"});
+    let res = send(
+        app,
+        "POST",
+        &format!("/api/books/{uuid}/notes/quoted"),
+        author,
+        Some(body),
+    )
+    .await;
+    let h: Highlight = body_json(res).await;
+    h.id
+}
+
+#[tokio::test]
+async fn highlight_audience_shares_with_two_clubs_and_a_clubmate_sees_only_their_club() {
+    let (app, _, pool) = fixture().await;
+    let (_, author) = reader(&pool, "author").await;
+    let (mate_id, mate) = reader(&pool, "mate").await;
+    let (uuid, tmp) = seed_book(&pool).await;
+    let beta = club(&app, &author, "Beta", Some(&uuid)).await;
+    let alpha = club(&app, &author, "Alpha", Some(&uuid)).await;
+    let res = send(
+        &app,
+        "POST",
+        &format!("/api/clubs/{alpha}/join"),
+        &mate,
+        None,
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let id = private_note(&app, &author, &uuid, 0).await;
+
+    let uri = format!("/api/highlights/{id}/audience");
+    let body = json!({"audience": "club", "club_ids": [beta, alpha, beta]});
+    let res = send(&app, "PUT", &uri, &author, Some(body)).await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+
+    let res = send(
+        &app,
+        "GET",
+        &format!("/api/highlights/book/{uuid}"),
+        &author,
+        None,
+    )
+    .await;
+    let listed: Vec<Highlight> = body_json(res).await;
+    let names: Vec<&str> = listed[0].clubs.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["Alpha", "Beta"]);
+
+    omnibus_db::test_support::mark_status(&pool, mate_id, &uuid, ReadStatus::Finished).await;
+    let res = send(
+        &app,
+        "GET",
+        &format!("/api/books/{uuid}/shared-notes"),
+        &mate,
+        None,
+    )
+    .await;
+    let seen: SharedNotes = body_json(res).await;
+    assert_eq!(seen.notes.len(), 1);
+    let ids: Vec<i64> = seen.notes[0].clubs.iter().map(|c| c.id).collect();
+    assert_eq!(ids, [alpha]);
+    let res = send(
+        &app,
+        "GET",
+        &format!("/api/clubs/{alpha}/notes"),
+        &mate,
+        None,
+    )
+    .await;
+    let in_club: SharedNotes = body_json(res).await;
+    assert_eq!(in_club.notes.len(), 1);
+    let _ = std::fs::remove_dir_all(tmp);
+}
+
+#[tokio::test]
+async fn highlight_audience_refuses_every_highlight_when_one_club_never_had_the_book() {
+    let (app, _, pool) = fixture().await;
+    let (_, author) = reader(&pool, "author").await;
+    let (uuid, tmp) = seed_book(&pool).await;
+    let reading = club(&app, &author, "Reading", Some(&uuid)).await;
+    let stray = club(&app, &author, "Stray", None).await;
+    let first = private_note(&app, &author, &uuid, 0).await;
+    let second = private_note(&app, &author, &uuid, 1).await;
+
+    let body = json!({"audience": "club", "club_ids": [reading, stray]});
+    let res = send(
+        &app,
+        "PUT",
+        &format!("/api/highlights/{first}/audience"),
+        &author,
+        Some(body),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let body =
+        json!({"highlight_ids": [first, second], "audience": "club", "club_ids": [reading, stray]});
+    let res = send(&app, "PUT", "/api/highlights/audience", &author, Some(body)).await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+
+    let body = json!({"highlight_ids": [first, second], "audience": "club", "club_ids": [reading]});
+    let res = send(&app, "PUT", "/api/highlights/audience", &author, Some(body)).await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let res = send(
+        &app,
+        "GET",
+        &format!("/api/highlights/book/{uuid}"),
+        &author,
+        None,
+    )
+    .await;
+    let listed: Vec<Highlight> = body_json(res).await;
+    assert!(listed
+        .iter()
+        .all(|h| h.audience == NoteAudience::Club && h.clubs.len() == 1));
     let _ = std::fs::remove_dir_all(tmp);
 }

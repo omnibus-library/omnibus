@@ -45,7 +45,7 @@ export function useSelectMode() {
   };
 }
 
-/** Who sees a passage today: a lock for only you, people for a club or everyone. */
+/** Who sees a passage today: a lock for only you, people for clubs or everyone; a long list of clubs trims, with the whole of it in the title. */
 export function AudienceTag({
   choice,
   named,
@@ -53,14 +53,19 @@ export function AudienceTag({
   choice: AudienceChoice;
   named: readonly AudienceClub[];
 }) {
+  const label = audienceLabel(choice, named);
   return (
-    <span className="rd-hl-aud" data-testid="highlight-audience">
+    <span
+      className="rd-hl-aud"
+      data-testid="highlight-audience"
+      title={choice.audience === "club" ? label : undefined}
+    >
       {choice.audience === "private" ? (
         <LockGlyph size={11} />
       ) : (
         <PeopleGlyph size={12} />
       )}
-      {audienceLabel(choice, named)}
+      <span className="rd-hl-aud-text">{label}</span>
     </span>
   );
 }

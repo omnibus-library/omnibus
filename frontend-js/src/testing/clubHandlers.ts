@@ -225,7 +225,7 @@ export function aSharedNote(overrides: Partial<SharedNote> = {}): SharedNote {
     author: { user_id: PEOPLE.maya, name: "Maya", has_avatar: false },
     by_assistant: false,
     audience: "club",
-    club: { id: 1, name: "Sunday Readers" },
+    clubs: [{ id: 1, name: "Sunday Readers" }],
     color: "amber",
     text: "The Beauty of the House is immeasurable; its Kindness infinite.",
     note: "This is the whole book in one sentence and we’re on page five.",
@@ -250,7 +250,7 @@ export function anOwnNote(overrides: Partial<Highlight> = {}): Highlight {
     epub_cfi_range: "epubcfi(/6/14!/4/2,/1:0,/1:40)",
     created_at: day(11, 24),
     audience: "club",
-    audience_club_id: 1,
+    clubs: [{ id: 1, name: "Sunday Readers" }],
     by_assistant: false,
     spine_index: 6,
     chapter_title: "Chapter 4",
@@ -603,7 +603,7 @@ export function clubHandlers(world: ClubWorld, writes: ClubWrite[] = []) {
     http.put("/api/highlights/:id/audience", async ({ params, request }) => {
       const body = (await request.json()) as {
         audience: "private" | "club" | "everyone";
-        club_id?: number;
+        club_ids?: number[];
       };
       writes.push({
         method: "PUT",
@@ -615,7 +615,10 @@ export function clubHandlers(world: ClubWorld, writes: ClubWrite[] = []) {
           ? {
               ...h,
               audience: body.audience,
-              audience_club_id: body.club_id ?? null,
+              clubs: world.clubs
+                .filter((c) => body.club_ids?.includes(c.id))
+                .map((c) => ({ id: c.id, name: c.name }))
+                .sort((a, b) => a.name.localeCompare(b.name)),
             }
           : h,
       );
