@@ -1,5 +1,11 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -12,11 +18,15 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.data.bookprogress.BookChapterListResult
 import com.omnibus.omnibus.data.bookprogress.BookChaptersResult
@@ -24,7 +34,11 @@ import com.omnibus.omnibus.data.bookprogress.BookProgressError
 import com.omnibus.omnibus.data.highlights.HighlightColor
 import com.omnibus.omnibus.data.library.ProgressFormat
 import com.omnibus.omnibus.data.library.ProgressRecord
+import com.omnibus.omnibus.feature.bookdetail.textLayout
+import com.omnibus.omnibus.ui.theme.OmnibusTheme
+import com.omnibus.omnibus.ui.theme.Spacing
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -382,5 +396,109 @@ class HighlightsControlsTest {
         rule.onNodeWithTag(HighlightsTestTags.VIEW_ALL).performClick()
 
         rule.onNodeWithTag(HighlightsTestTags.SORT).assertHeightIsAtLeast(48.dp).assertContentDescriptionEquals("Sort, Book order")
+    }
+
+    private val boxTag = "view-controls-box"
+
+    /** [ViewControls] alone in a 380 dp box (a 412 dp phone less the panel's sides), at [fontScale]. */
+    private fun setViewControls(view: HighlightsView, fontScale: Float) {
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                OmnibusTheme(darkTheme = true) {
+                    Box(Modifier.requiredWidth(380.dp).testTag(boxTag)) {
+                        ViewControls(view = view, sort = HighlightSort.Book, onView = {}, onSort = {})
+                    }
+                }
+            }
+        }
+    }
+
+    /** The label [text] is on one line and ends at least the segment's 12 dp end padding inside the segment tagged [segmentTag]. */
+    private fun assertLabelFits(text: String, segmentTag: String) {
+        val label = rule.onNodeWithText(text, useUnmergedTree = true)
+        val layout = label.textLayout()
+        assertEquals("\"$text\" is on one line", 1, layout.lineCount)
+        assertTrue("\"$text\" overflows its width", !layout.didOverflowWidth)
+        val room = rule.onNodeWithTag(segmentTag).getUnclippedBoundsInRoot().right - label.getUnclippedBoundsInRoot().right
+        assertTrue("\"$text\" ends $room from its segment's end, under 12 dp", room >= 11.dp)
+    }
+
+    private fun assertSortInsideTheBox() {
+        val box = rule.onNodeWithTag(boxTag).getUnclippedBoundsInRoot()
+        val sort = rule.onNodeWithTag(HighlightsTestTags.SORT).getUnclippedBoundsInRoot()
+        assertTrue("the sort control $sort leaves the box $box", sort.left >= box.left && sort.right <= box.right)
+    }
+
+    @Test
+    fun theByChapterLabel_fitsItsSegment_atTheDefaultFontScale() {
+        setViewControls(HighlightsView.Chapters, fontScale = 1f)
+
+        assertLabelFits("By chapter", HighlightsTestTags.VIEW_CHAPTERS)
+    }
+
+    @Test
+    fun theByChapterLabel_fitsItsSegment_atFontScale1_3() {
+        setViewControls(HighlightsView.Chapters, fontScale = 1.3f)
+
+        assertLabelFits("By chapter", HighlightsTestTags.VIEW_CHAPTERS)
+    }
+
+    @Test
+    fun theAllLabel_fitsItsSegment_atTheDefaultFontScale() {
+        setViewControls(HighlightsView.All, fontScale = 1f)
+
+        assertLabelFits("All", HighlightsTestTags.VIEW_ALL)
+    }
+
+    @Test
+    fun theAllLabel_fitsItsSegment_atFontScale1_3() {
+        setViewControls(HighlightsView.All, fontScale = 1.3f)
+
+        assertLabelFits("All", HighlightsTestTags.VIEW_ALL)
+    }
+
+    @Test
+    fun theSortControl_staysInsideTheBox_atTheDefaultFontScale() {
+        setViewControls(HighlightsView.All, fontScale = 1f)
+
+        assertSortInsideTheBox()
+    }
+
+    @Test
+    fun theSortControl_staysInsideTheBox_atFontScale1_3() {
+        setViewControls(HighlightsView.All, fontScale = 1.3f)
+
+        assertSortInsideTheBox()
+    }
+
+    /** The gap from the switch to the sort control, along the row when it sits beside the switch and down the page when it wraps. */
+    private fun sortGapFromTheSwitch(): Dp {
+        val switch = rule.onNodeWithTag(HighlightsTestTags.VIEW_SWITCH).getUnclippedBoundsInRoot()
+        val sort = rule.onNodeWithTag(HighlightsTestTags.SORT).getUnclippedBoundsInRoot()
+        return if (sort.top < switch.bottom) sort.left - switch.right else sort.top - switch.bottom
+    }
+
+    @Test
+    fun theSortControl_sitsOnTheSwitchsRow_atTheDefaultFontScale() {
+        setViewControls(HighlightsView.All, fontScale = 1f)
+
+        val switch = rule.onNodeWithTag(HighlightsTestTags.VIEW_SWITCH).getUnclippedBoundsInRoot()
+        val sort = rule.onNodeWithTag(HighlightsTestTags.SORT).getUnclippedBoundsInRoot()
+        assertTrue("the sort control $sort is not on the switch's row $switch", sort.top < switch.bottom)
+    }
+
+    @Test
+    fun theSortControl_isTwelveDpFromTheSwitch_atTheDefaultFontScale() {
+        setViewControls(HighlightsView.All, fontScale = 1f)
+
+        assertEquals(Spacing.md.value, sortGapFromTheSwitch().value, 1f)
+    }
+
+    @Test
+    fun theSortControl_isTwelveDpFromTheSwitch_atFontScale1_3() {
+        setViewControls(HighlightsView.All, fontScale = 1.3f)
+
+        assertEquals(Spacing.md.value, sortGapFromTheSwitch().value, 1f)
     }
 }
