@@ -79,9 +79,10 @@ pub struct ShareHighlightsParams {
     /// never combines with clubs.
     pub audience: NoteAudience,
     /// The clubs, when audience is `club`: one or more (up to 100), each one the user
-    /// is in that is reading or has read the book. One that isn't refuses the whole
-    /// call. This replaces the highlights' clubs, so list every club they should
-    /// keep. Leave empty for `private` and `everyone`.
+    /// is in that is reading or has read the book. A club every one of the highlights
+    /// is already shared with stays allowed after the user leaves it. One that fails
+    /// refuses the whole call. This replaces the highlights' clubs, so list every
+    /// club they should keep. Leave empty for `private` and `everyone`.
     #[serde(default)]
     pub club_ids: Vec<i64>,
     /// Must be `true` for any audience but `private`, and only after the user approved
@@ -248,7 +249,7 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "Take the user out of a club. Their notes leave it too: each of their highlights stops being shared with that club, and one shared with no other club becomes private. The owner can't leave; point them to the app to hand ownership on or delete the club."
+        description = "Take the user out of a club. Notes they shared with it stay, under their name, and its remaining members still see them; the user stops seeing the club's notes. The owner can't leave; point them to the app to hand ownership on or delete the club."
     )]
     pub async fn leave_club(
         &self,
