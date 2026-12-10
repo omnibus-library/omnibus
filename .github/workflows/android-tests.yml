@@ -69,8 +69,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
-      - name: Run unit tests
-        run: ./gradlew test --stacktrace
+      - name: Run debug unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Run screenshot tests
         run: ./gradlew testDebugScreenshotTestDefaultTestSuite --stacktrace
