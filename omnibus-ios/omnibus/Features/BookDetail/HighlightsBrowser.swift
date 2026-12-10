@@ -189,6 +189,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
         // A search is read as rows, whichever view the reader left off in.
         let asRows = searchOpen || current.view == .chapters
         let chapters = HighlightsStructure.ready(built).footerChapters(alignment: self.chapters)
+        let placed = map.placedColumns
 
         heading(searches: true, shown: listed, current: current)
 
@@ -263,7 +264,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                     onFold: { update(current) { $0.toggleFold() } },
                     card: { highlight in
                         cardView(
-                            highlight, chapters: chapters,
+                            highlight, chapters: chapters, placed: placed,
                             marking: current.isSearching ? current.filter.query : nil
                         )
                     }
@@ -273,7 +274,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                 // Lazy: a heavily-annotated book's list has no upper bound.
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(HighlightList.sorted(listed, by: current.sort, index: index)) { highlight in
-                        cardView(highlight, chapters: chapters)
+                        cardView(highlight, chapters: chapters, placed: placed)
                             .jumpAnchor(JumpTarget.highlight(highlight.id), clearance: jumpClearance)
                     }
                 }
@@ -286,13 +287,16 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
         locked
     }
 
-    /// A card, naming its chapter from `chapters` — the map's own when there is one — else from the
-    /// title the server filed it under, as another reader's note has no anchor to place it by.
+    /// A card, naming its chapter from `chapters` — the map's own when there is one. A note with no
+    /// anchor (another reader's) is named for the column the map filed it in, `placed`, else for the
+    /// title the server gave it.
     private func cardView(
-        _ highlight: Highlight, chapters: [AlignmentEbookChapter], marking: String? = nil
+        _ highlight: Highlight, chapters: [AlignmentEbookChapter], placed: [Int64: Int] = [:],
+        marking: String? = nil
     ) -> some View {
         let context = CardContext(
             chapter: ChapterLocator.label(chapters: chapters, cfi: highlight.epubCFIRange)
+                ?? (highlight.epubCFIRange == nil ? placed[highlight.id].map { "Chapter \($0 + 1)" } : nil)
                 ?? highlight.chapterTitle?.nilIfBlank,
             marking: marking,
             tick: selection.map { $0.isTicked(highlight) }

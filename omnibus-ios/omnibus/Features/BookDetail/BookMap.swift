@@ -53,6 +53,14 @@ struct BookMap: Equatable {
         columns.reduce(0) { $0 + $1.highlights.count } + unplaced.count + pdfPages.count
     }
 
+    /// The column each placed item sits in, by id: how a card with no anchor names its chapter.
+    var placedColumns: [Int64: Int] {
+        Dictionary(
+            columns.flatMap { column in (column.highlights + column.others).map { ($0.id, column.index) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
     /// Every other reader's note the map lists, placed or not.
     var othersTotal: Int {
         columns.reduce(0) { $0 + $1.others.count } + othersUnplaced.count

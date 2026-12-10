@@ -41,6 +41,7 @@ struct BookMapSharedPlacementTests {
 
         #expect(ids(map.columns[1].others) == [2, 3])
         #expect(ids(map.columns[2].others) == [1])
+        #expect(map.placedColumns[1] == 2)
     }
 
     @Test("files a note in the chapter it falls in when no entry opens in its document")
