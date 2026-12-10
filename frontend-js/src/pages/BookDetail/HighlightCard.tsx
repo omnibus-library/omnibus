@@ -71,7 +71,12 @@ export type CardActions = {
   onSaveImage: (h: Highlight) => void;
   onDelete: (h: Highlight) => void;
   onRecolor: (h: Highlight, color: HighlightColor) => void;
-  onAudience: (h: Highlight, choice: AudienceChoice) => void;
+  /** Saves `choice` behind any write still out; `onRefused` hears the stored audience if it fails. */
+  onAudience: (
+    h: Highlight,
+    choice: AudienceChoice,
+    onRefused: (stored: AudienceChoice) => void,
+  ) => void;
   onSheet: (sheet: SheetRequest) => void;
 };
 
@@ -315,7 +320,10 @@ export function HighlightCard({
                             onSelect: () => {
                               const next = toggleAudience(current, choice);
                               setPicked(next);
-                              actions.onAudience(highlight, next);
+                              // A refusal shows the stored audience, which the card's value now holds.
+                              actions.onAudience(highlight, next, () =>
+                                setPicked(null),
+                              );
                             },
                           };
                         })}
@@ -403,7 +411,7 @@ export function ActionsSheet({
   onLeave: (then?: () => void) => void;
   onDelete: (h: Highlight) => void;
   onRecolor: (h: Highlight, color: HighlightColor) => void;
-  onAudience: (h: Highlight, choice: AudienceChoice) => void;
+  onAudience: CardActions["onAudience"];
 }) {
   const noText = highlight.text === null;
   // The sheet keeps its ticks while clubs combine; the card's own value catches up once saved.
@@ -455,7 +463,7 @@ export function ActionsSheet({
                 value={picked ?? audience.value}
                 onChange={(next, ticked) => {
                   setPicked(next);
-                  onAudience(highlight, next);
+                  onAudience(highlight, next, setPicked);
                   // A club ticks among others; Only me and Everyone are the whole answer.
                   if (ticked.audience !== "club") onLeave();
                 }}
