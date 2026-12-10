@@ -64,13 +64,37 @@ type Story = StoryObj<typeof meta>;
 type Canvas = Parameters<NonNullable<Story["play"]>>[0]["canvas"];
 type User = Parameters<NonNullable<Story["play"]>>[0]["userEvent"];
 
-/** Waits for the book and your clubs, then selects `PASSAGE` the way the glue reports it. */
-async function select(canvas: Canvas, club = "Sunday Readers") {
+const HINT = "Shown once they’ve read this far.";
+
+/** Waits for the book, then selects `PASSAGE` the way the glue reports it and returns the popover's Seen by row. */
+async function select(canvas: Canvas) {
   await canvas.findByTestId("reader-header-chapter");
   window.__omnibusOnSelection?.(SELECTED);
-  const list = within(await canvas.findByTestId("audience-list"));
-  if (club) await list.findByRole("radio", { name: new RegExp(club) });
-  return list;
+  return within(await canvas.findByTestId("audience-seen-by"));
+}
+
+/** Opens Seen by's choices once `club` is among them, and returns the menu. */
+async function choices(canvas: Canvas, user: User, club = "Sunday Readers") {
+  const row = await select(canvas);
+  await user.click(row.getByRole("button", { name: /^Seen by/ }));
+  const menu = within(
+    await canvas.findByRole("menu", { name: "Who can see it" }),
+  );
+  if (club) await menu.findByRole("menuitemradio", { name: club });
+  return menu;
+}
+
+/** Checks the menu offers exactly `want`, in order, as `[name, checked]` pairs. */
+async function expectChoices(
+  menu: ReturnType<typeof within>,
+  want: [string, boolean][],
+) {
+  const items = menu.getAllByRole("menuitemradio");
+  await expect(items).toHaveLength(want.length);
+  for (const [i, [name, checked]] of want.entries()) {
+    await expect(items[i]).toHaveAccessibleName(name);
+    await expect(items[i]).toHaveAttribute("aria-checked", String(checked));
+  }
 }
 
 const created = () =>
@@ -80,20 +104,29 @@ const created = () =>
 
 export const TheOneClubReadingItIsTheDefault: Story = {
   play: async ({ canvas, userEvent }) => {
-    const list = await select(canvas);
-    await expect(list.getByText("Who can see it")).toBeVisible();
+    const row = await select(canvas);
     await expect(
-      list
-        .getAllByRole("radio")
-        .map((radio) => radio.closest("label")?.textContent),
-    ).toEqual([
-      "Only me",
-      "Sunday ReadersShown once they’ve read this far.",
-      "Everyone",
+      await row.findByRole("button", { name: "Seen by Sunday Readers" }),
+    ).toHaveAttribute("aria-haspopup", "menu");
+    // One row, not a list: the choices stay folded until asked for.
+    await expect(canvas.queryByRole("menu")).toBeNull();
+
+    const menu = await choices(canvas, userEvent);
+    await expectChoices(menu, [
+      ["Only me", false],
+      ["Sunday Readers", true],
+      ["Everyone", false],
     ]);
     await expect(
-      list.getByRole("radio", { name: /Sunday Readers/ }),
-    ).toBeChecked();
+      menu.getByRole("menuitemradio", { name: "Sunday Readers" }),
+    ).toHaveAccessibleDescription(HINT);
+    await expect(
+      menu.getByRole("menuitemradio", { name: "Only me" }),
+    ).not.toHaveAccessibleDescription(HINT);
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(canvas.queryByRole("menu")).toBeNull());
+    // Escape folds the choices and leaves the selection's popover up.
+    await expect(canvas.getByTestId("audience-seen-by")).toBeVisible();
 
     await userEvent.click(
       canvas.getByRole("button", { name: "Highlight green" }),
@@ -112,16 +145,17 @@ export const SeveralClubsDefaultToOnlyMe: Story = {
     msw.use(clubsReading(true));
   },
   play: async ({ canvas, userEvent }) => {
-    const list = await select(canvas, "Hard Science");
-    await expect(list.getByRole("radio", { name: "Only me" })).toBeChecked();
+    const menu = await choices(canvas, userEvent, "Hard Science");
     await expect(
-      list.getByRole("radio", { name: "Sunday Readers" }),
-    ).toBeVisible();
-    await expect(list.queryByText(/Shown once/)).toBeNull();
+      menu.getByRole("menuitemradio", { name: "Only me" }),
+    ).toHaveAttribute("aria-checked", "true");
 
-    await userEvent.click(list.getByRole("radio", { name: "Everyone" }));
+    await userEvent.click(
+      menu.getByRole("menuitemradio", { name: "Everyone" }),
+    );
+    await waitFor(() => expect(canvas.queryByRole("menu")).toBeNull());
     await expect(
-      list.getByText("Shown once they’ve read this far."),
+      canvas.getByRole("button", { name: "Seen by Everyone" }),
     ).toBeVisible();
     await userEvent.click(canvas.getByTestId("selection-note"));
     await waitFor(() =>
@@ -135,13 +169,12 @@ export const WithoutAClubItIsOnlyMeOrEveryone: Story = {
     msw.use(http.get("/api/clubs", () => HttpResponse.json([])));
   },
   play: async ({ canvas, userEvent }) => {
-    const list = await select(canvas, "");
-    await waitFor(() =>
-      expect(
-        list.getAllByRole("radio").map((r) => r.closest("label")?.textContent),
-      ).toEqual(["Only me", "Everyone"]),
-    );
-    await expect(list.getByRole("radio", { name: "Only me" })).toBeChecked();
+    const menu = await choices(canvas, userEvent, "");
+    await expectChoices(menu, [
+      ["Only me", true],
+      ["Everyone", false],
+    ]);
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(
       canvas.getByRole("button", { name: "Highlight amber" }),
     );
@@ -153,16 +186,19 @@ export const WithoutAClubItIsOnlyMeOrEveryone: Story = {
 
 export const ANewSelectionStartsAtTheDefault: Story = {
   play: async ({ canvas, userEvent }) => {
-    let list = await select(canvas);
-    await userEvent.click(list.getByRole("radio", { name: "Only me" }));
+    const menu = await choices(canvas, userEvent);
+    await userEvent.click(menu.getByRole("menuitemradio", { name: "Only me" }));
+    await expect(
+      await canvas.findByRole("button", { name: "Seen by Only me" }),
+    ).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await waitFor(() =>
-      expect(canvas.queryByTestId("audience-list")).toBeNull(),
+      expect(canvas.queryByTestId("audience-seen-by")).toBeNull(),
     );
-    list = await select(canvas);
+    const row = await select(canvas);
     await expect(
-      list.getByRole("radio", { name: /Sunday Readers/ }),
-    ).toBeChecked();
+      await row.findByRole("button", { name: "Seen by Sunday Readers" }),
+    ).toBeVisible();
   },
 };
 
@@ -176,7 +212,7 @@ export const NearTheTopTheMenuDropsBelowTheSelection: Story = {
         rect: { x: 300, y: 60, width: 120 },
       }),
     );
-    await canvas.findByTestId("audience-list");
+    await canvas.findByTestId("audience-seen-by");
     // Too tall to fit above a selection 60px down, so it sits below its first line.
     await waitFor(() =>
       expect(canvasElement.querySelector(".rd-selection-popover")).toHaveStyle({
