@@ -6,6 +6,7 @@ import { ChipListEditorComponent } from "../components/ChipListEditorComponent";
 import { DeleteFilesDialogComponent } from "../components/DeleteFilesDialogComponent";
 import { ExportMenuComponent } from "../components/ExportMenuComponent";
 import { FormatRowComponent } from "../components/FormatRowComponent";
+import { HighlightsSelectBarComponent } from "../components/HighlightsSelectBarComponent";
 import { HighlightsToolbarComponent } from "../components/HighlightsToolbarComponent";
 import { JournalSectionComponent } from "../components/JournalSectionComponent";
 import { ListenFilePickerComponent } from "../components/ListenFilePickerComponent";
@@ -54,6 +55,7 @@ export class BookDetailPage extends BasePage {
   readonly suggestions: SuggestionsStripComponent;
   readonly journal: JournalSectionComponent;
   readonly highlightsToolbar: HighlightsToolbarComponent;
+  readonly highlightsSelectBar: HighlightsSelectBarComponent;
   readonly deleteFilesDialog: DeleteFilesDialogComponent;
   readonly mergeDialog: MergeDialogComponent;
   readonly wishlist: WishlistCardComponent;
@@ -115,6 +117,7 @@ export class BookDetailPage extends BasePage {
     this.suggestions = new SuggestionsStripComponent(page);
     this.journal = new JournalSectionComponent(page);
     this.highlightsToolbar = new HighlightsToolbarComponent(page);
+    this.highlightsSelectBar = new HighlightsSelectBarComponent(page);
     this.deleteFilesDialog = new DeleteFilesDialogComponent(page);
     this.mergeDialog = new MergeDialogComponent(page);
     this.wishlist = new WishlistCardComponent(page);

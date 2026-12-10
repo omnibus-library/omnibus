@@ -1,10 +1,11 @@
 // Book clubs as the worker's reader, who owns each club, and the second reader,
-// who joins it. Sharing from the book page waits on its Highlights tab's select
-// mode, so only the reader's selection menu shares a note here.
+// who joins it. A note is shared from the reader's selection menu, or several
+// at once from the book page's Highlights tab in select mode.
 
 import { clubs } from "../contracts/clubs";
 import { highlights } from "../contracts/highlights";
 import { buildClub } from "../data/clubs";
+import { buildHighlight, MID_PARAGRAPH_RANGE } from "../data/highlights";
 import { koboPosition } from "../data/progress";
 import { FIXTURE_BOOKS } from "../fixtures/epubs";
 import { expect, test } from "../fixtures/readerFixtures";
@@ -242,6 +243,68 @@ test.describe("book clubs", () => {
       await secondReaderClubPage.openNotes();
       await expect(secondReaderClubPage.note(PASSAGE)).toBeVisible();
       await expect(secondReaderClubPage.notesAhead).toHaveCount(0);
+    });
+  });
+
+  test("select two highlights on the book page and share them with the club", async ({
+    request,
+    clubReading,
+    sweepReaderHighlights,
+    readerHighlightsRequests,
+    bookDetailPage,
+    expectMutation,
+  }) => {
+    const uuid = await fetchBookUuidByTitle(request, CLUB_BOOK.title);
+    await sweepReaderHighlights(uuid);
+    const club = await clubReading(uuid);
+    const passages = [
+      buildHighlight(uuid, { epub_cfi_range: MID_PARAGRAPH_RANGE }),
+      buildHighlight(uuid, { epub_cfi_range: MID_PARAGRAPH_RANGE }),
+    ];
+    const ids: number[] = [];
+    for (const passage of passages) {
+      const created = await readerHighlightsRequests.postHighlight(passage);
+      await expect(created, "seed the reader's highlight").toBeOK();
+      ids.push((await created.json()).id);
+    }
+    const [first, second] = passages.map((p) =>
+      bookDetailPage.savedPassageCard(p.text),
+    );
+    const bar = bookDetailPage.highlightsSelectBar;
+
+    await test.step("open the book's highlights", async () => {
+      await bookDetailPage.goto(uuid);
+      await bookDetailPage.openTab("Highlights");
+    });
+
+    await test.step("check both are seen by the reader alone", async () => {
+      await expect(first!.audienceTag).toHaveText("Only me");
+      await expect(second!.audienceTag).toHaveText("Only me");
+    });
+
+    await test.step("select both", async () => {
+      await bar.start();
+      await first!.select();
+      await second!.select();
+      await expect(bar.selectedCount).toHaveText("2 selected");
+    });
+
+    await test.step("share them with the club in one request", async () => {
+      const { request: sent } = await expectMutation(
+        highlights.shareMany(),
+        () => bar.shareWith(club.name),
+      );
+      expect(sent.postDataJSON()).toEqual({
+        highlight_ids: expect.arrayContaining(ids),
+        audience: "club",
+        club_id: club.id,
+      });
+    });
+
+    await test.step("check both now name the club", async () => {
+      await bar.done();
+      await expect(first!.audienceTag).toHaveText(club.name);
+      await expect(second!.audienceTag).toHaveText(club.name);
     });
   });
 });
