@@ -69,7 +69,9 @@ const highlightsTab = { tab: "highlights" } as const;
 export function useClubNotes(club: Club, me: UserId) {
   const member = isMember(club.role);
   const book = club.current?.book ?? null;
-  const shared = useQuery(clubNotesQuery(book && member ? club.id : null));
+  const shared = useQuery(
+    clubNotesQuery(member ? club.id : null, book?.uuid ?? null),
+  );
   const reads = member && book !== null && hasFile(book);
   const own = useQuery({
     ...highlightsQuery(book?.uuid ?? ("" as BookUuid)),
@@ -312,6 +314,7 @@ export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
         />
       ) : (
         <NotesBoard
+          key={book.uuid}
           notes={all}
           structure={structure.structure}
           book={book}
