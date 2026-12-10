@@ -408,7 +408,8 @@ struct BookDetailView: View {
     }
 
     private func content(_ book: Book) -> some View {
-        // The keyboard-down size: a note field's keyboard must not flip the page's layout.
+        // The keyboard-down size: a note field's keyboard must not flip the page's layout, nor
+        // shorten the column so a search's few results drop the pinned tabs.
         PaneGeometryReader { pane, geometry in
             let clearance = Self.cornerClearance(insets: geometry.safeAreaInsets, sideBar: sideBarEdge)
             Group {
@@ -420,7 +421,7 @@ struct BookDetailView: View {
                 ) {
                     twoPaneContent(book, split: split, height: pane.size.height - clearance)
                 } else {
-                    columnContent(book, height: geometry.size.height - clearance)
+                    columnContent(book, height: pane.size.height - clearance)
                 }
             }
             // Safe area rather than padding, so the backdrop and bar slab still reach the top edge.
