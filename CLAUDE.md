@@ -26,6 +26,7 @@ Numbered rules in [.claude/rules/](.claude/rules/), applied in order. Follow the
 - [11-spoiler-boundary.md](.claude/rules/11-spoiler-boundary.md) — what a reader may be shown: the three-valued spoiler filter, why every figure rounds conservatively, and why the boundary reads stored columns rather than resolving a position.
 - [12-loading-states.md](.claude/rules/12-loading-states.md) — every wait in the React client draws from `components/Loading/`: pick the `Loading` kind by the shape it fills, unknown is never shown as empty or forbidden, what runs before the app mounts, reduced motion for every animation.
 - [13-openapi.md](.claude/rules/13-openapi.md) — the REST contract: wire types in `shared/`, `#[utoipa::path]` on every `/api/*` handler registered with `routes!`, docs written for API callers, and `just openapi-gen` after any route or wire-type change.
+- `android-*.md` — symlinks to the Android client's path-scoped conventions in [clients/android/docs/conventions/](clients/android/docs/conventions/), so they load when an Android file is touched from the monorepo root; the index is in [clients/android/AGENTS.md](clients/android/AGENTS.md#conventions).
 - [98-keep-skills-fresh.md](.claude/rules/98-keep-skills-fresh.md) — update skills when the code they reference changes.
 - [99-end-of-session.md](.claude/rules/99-end-of-session.md) — end-of-session checklist (docs sync, fmt/clippy, coverage, line-count cap).
 

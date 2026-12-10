@@ -33,6 +33,7 @@ When adding or changing a feature, check how iOS does it first and match it unle
 ├── app/src/screenshotTest/                  # Compose preview screenshot tests
 ├── openspec/specs/                          # Specs, the source of truth for each feature
 ├── openspec/changes/                        # Proposed spec changes, not yet built
+├── docs/conventions/                        # Path-scoped conventions (see Conventions below)
 ├── docs/engineering/                        # Engineering guidelines (read these)
 ├── docs/design-system/                      # Design-system rules for UI components (read these)
 └── gradle/libs.versions.toml                # Version catalog
@@ -68,7 +69,20 @@ Follow the documents in `docs/engineering/`:
 - [Pull Requests](docs/engineering/pull-requests.md): Each PR delivers one meaningful change to the user experience. Split features by user impact, never by architecture layer. Deliver a multi-PR feature as one linear `gh stack`.
 - [Local Storage](docs/engineering/local-storage.md): Where data lives on the device. Data that belongs to a library goes in the Room database, scoped by library id; secrets, shared settings and binary caches stay outside it. Read it before storing anything new.
 - [KDocs](docs/engineering/kdocs.md): Document public APIs with KDoc. Keep descriptions concise and avoid restating what is obvious from the signature.
-- [Testing](docs/engineering/testing.md): Unit test non-Android Kotlin/KMP code with Kotest on the JUnit runner, preferring the [Describe Spec](https://kotest.io/docs/framework/testing-styles.html#describe-spec) style. Test code that needs an Android `Context` with instrumented tests in `app/src/androidTest/`. Check how a piece of UI looks with a screenshot test in `app/src/screenshotTest/`.
+
+## Conventions
+
+Conventions are short, tightly scoped guidelines in `docs/conventions/<type>/`. Each opens with frontmatter: a
+`description` and the `paths` globs it applies to. Read a convention before you touch a file its globs match. Claude
+Code loads them automatically through symlinks in `.claude/rules/` (and `android-*.md` in the monorepo's root
+`.claude/rules/`); add a symlink in both places for each new convention, and list it below.
+
+| Convention | Applies to | What it covers |
+|---|---|---|
+| [Testing principles](docs/conventions/engineering/testing/principles.md) | `**/*.kt` | Which test type to use, what makes a test worth having and reliable, deriving cases from spec scenarios, fakes over mocks, and the design smells hard-to-test code shows |
+| [Unit tests](docs/conventions/engineering/testing/unit.md) | `app/src/test/**` | Kotest DescribeSpec structure, scenario mapping, neutral `sut()` defaults, `checkAll`, Turbine, random fixtures |
+| [Instrumented tests](docs/conventions/engineering/testing/instrumented.md) | `app/src/androidTest/**` | When the runtime is needed, JUnit4 + Compose rule, scenario tags, independence from screen size |
+| [Screenshot tests](docs/conventions/engineering/testing/screenshot.md) | `app/src/screenshotTest/**` | Regression guarding only, recording and reviewing references |
 
 ## Design System
 
@@ -76,8 +90,8 @@ Follow the documents in `docs/design-system/` when building or changing UI:
 
 - [Bottom Sheets](docs/design-system/bottom-sheet.md): When to use a bottom sheet instead of a full screen, dialog, menu or snackbar, what content belongs on one, and how sheets behave, look and adapt to wide windows. Read it before adding a sheet or putting content in one.
 
-## Conventions
+## General
 
 - Add new dependencies through the version catalog (`libs.versions.toml`) rather than hard-coding coordinates in `build.gradle.kts`.
 - Build UI with Compose; put theme-related code in `ui/theme/`.
-- Add or update tests alongside behavior changes, following the testing guideline above, and make sure `./gradlew test` passes before finishing.
+- Add or update tests alongside behavior changes, following the testing conventions above, and make sure `./gradlew test` passes before finishing.
