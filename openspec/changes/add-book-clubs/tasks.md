@@ -27,7 +27,7 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 - [x] 3.3 Implement setting audience (single and bulk, on any of the author's highlights whatever device made it; club must hold the book current or in history; EPUB only; writes never touch `updated_at`) and the offline-sync downgrade to private for non-members; verify db tests for each rejection, a KOReader-synced highlight shared, and the downgrade
 - [x] 3.4 Implement the quote-anchored note: find the quote once in the spine document's visible text, build the range CFI, store with `by_assistant = 1`; verify db tests for a unique match, no match, two matches, and a non-EPUB book
 - [x] 3.5 Implement the one gating function: unlocked notes and locked count for (viewer, book) and (viewer, club), comparing floored reader percent × 100 to `book_position_bp`, finished = 10000, null position unlocks nothing, club notes hidden while `clubs_enabled` is off; verify boundary tests (45% vs 4500/4501 bp), null position, finished, removed member, author-left, clubs off
-- [ ] 3.6 Pin device isolation: Kobo `served_kobo_annotations`/`changed_book_uuids`, `downsync`, and KOReader `koreader_annotations_since` never return another user's shared highlight, and an audience change on a device-made highlight produces no device change; verify tests in `db/src/kobo/` and `db/src/annotations/` and run the `kobo-validate` and `koreader-validate` skills against the branch
+- [x] 3.6 Pin device isolation: Kobo `served_kobo_annotations`/`changed_book_uuids`, `downsync`, and KOReader `koreader_annotations_since` never return another user's shared highlight, and an audience change on a device-made highlight produces no device change; verify tests in `db/src/kobo/` and `db/src/annotations/` and run the `kobo-validate` and `koreader-validate` skills against the branch
 - [x] 3.7 Add `/api/highlights/{id}/audience`, bulk `/api/highlights/audience`, the optional audience on highlight create, `/api/books/{uuid}/shared-notes`, `/api/books/{uuid}/notes/quoted`, and club notes, with `by_assistant` on every note payload; run `just openapi-gen`; verify handler tests (200/400/403/404) and the contract test
 
 ## 4. Assistant tools (MCP)
@@ -39,29 +39,29 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 
 ## 5. Web client
 
-- [ ] 5.1 Regenerate the API client; add the Clubs top-bar link and `/clubs` (my clubs, invitations with accept/decline, browse open, create) hidden on `clubs_disabled`, with loading states from `components/Loading/`; verify Storybook `play` tests for each state and vitest for pure helpers
-- [ ] 5.2 Build the club page (stage and tabs Overview / Notes / Books, tinted by the current book's accent; members with percent/Finished/not tracked and last read; history as Past books; up next with owner ordering; owner controls; join copy stating progress sharing); verify Storybook stories with `play` assertions
-- [ ] 5.3 Add the audience control to `SelectionPopover` (club default during a club read, club picker when several, EPUB only) and multi-select sharing in `HighlightsDrawer`/`AnnotationsSheet`; verify Storybook stories
-- [ ] 5.4 Add multi-select with an audience control to `HighlightsJournal` covering device-synced highlights, the shared-notes section with locked count, and the "via assistant" mark; verify Storybook stories
-- [ ] 5.5 Add the admin clubs switch to Settings; verify a story asserting the toggle
-- [ ] 5.6 Add Playwright flows under `ui_tests/playwright/tests/flows/` (create/invite/accept, start book, share a note from the reader and from the book page and see it unlock) per rules 04/04d, plus a flow doc under `docs/qa/agentic_exploration/flows/`; verify `just e2e-ci` for the new specs and `just lint-ts`; validate with the `ui-validate` skill
+- [x] 5.1 Regenerate the API client; add the Clubs top-bar link and `/clubs` (my clubs, invitations with accept/decline, browse open, create) hidden on `clubs_disabled`, with loading states from `components/Loading/`; verify Storybook `play` tests for each state and vitest for pure helpers
+- [x] 5.2 Build the club page (stage and tabs Overview / Notes / Books, tinted by the current book's accent; members with percent/Finished/not tracked and last read; history as Past books; up next with owner ordering; owner controls; join copy stating progress sharing); verify Storybook stories with `play` assertions
+- [x] 5.3 Add the audience control to `SelectionPopover` (club default during a club read, club picker when several, EPUB only) and multi-select sharing in `HighlightsDrawer`/`AnnotationsSheet`; verify Storybook stories
+- 5.4 Moved to `highlights-book-map` (its group 6), which supersedes it: the web book page's select-and-share, shared notes, locked count and "via assistant" mark ship with the Book Map. Until then the club page's Share highlights opens the book's Highlights tab.
+- [x] 5.5 Add the admin clubs switch to Settings; verify a story asserting the toggle
+- [x] 5.6 Add Playwright flows under `ui_tests/playwright/tests/flows/` (create/invite/accept, start book, share a note from the reader and see it unlock; the book-page flow ships with `highlights-book-map`) per rules 04/04d, plus a flow doc under `docs/qa/agentic_exploration/flows/`; verify `just e2e-ci` for the new specs and `just lint-ts`; validate with the `ui-validate` skill
 
 ## 6. iOS client
 
-- [ ] 6.1 Mirror the club and shared-note wire types in `Models/`; verify codec tests in the `ScanCodecTests` style pinning keys and every enum case
-- [ ] 6.2 Add `AppTab.clubs` and the Clubs index (invitations, my clubs, browse, create), hidden on `clubs_disabled`, online-only with the instant offline state from `APIClient`'s backoff; verify unit tests for the view models and the offline path with `--uitest-offline`
-- [ ] 6.3 Build the club page (two-thirds hero, tabs, member lanes, Past books, up next, owner controls, notes); verify view-model unit tests
-- [ ] 6.4 Add the audience choice to `Reader/AnnotationMenu.swift`, and multi-select sharing, shared notes and the "via assistant" mark to `BookHighlightsTab.swift`; carry audience in `OpKind.highlight`; verify `OfflineSyncTests` covers an offline club highlight syncing shared
-- [ ] 6.5 Add DEBUG screen links for the new screens and update the `ios-validate` skill per rule 98; verify `just ios-test`, `just ios-release-guard`, and an `ios-validate` tour of every club screen
+- [x] 6.1 Mirror the club and shared-note wire types in `Models/`; verify codec tests in the `ScanCodecTests` style pinning keys and every enum case
+- [x] 6.2 Add `AppTab.clubs` and the Clubs index (invitations, my clubs, browse, create), hidden on `clubs_disabled`, online-only with the instant offline state from `APIClient`'s backoff; verify unit tests for the view models and the offline path with `--uitest-offline`
+- [x] 6.3 Build the club page (two-thirds hero, tabs, member lanes, Past books, up next, owner controls, notes); verify view-model unit tests
+- [x] 6.4 Add the audience choice to `Reader/AnnotationMenu.swift`, and multi-select sharing, shared notes and the "via assistant" mark to `BookHighlightsTab.swift`; carry audience in `OpKind.highlight`; verify `OfflineSyncTests` covers an offline club highlight syncing shared
+- [x] 6.5 Add DEBUG screen links for the new screens and update the `ios-validate` skill per rule 98; verify `just ios-test`, `just ios-release-guard`, and an `ios-validate` tour of every club screen
 
 ## 7. User docs
 
-- [ ] 7.1 Add `site/src/docs/` pages for clubs (joining, invitations, books, progress sharing) and shared notes (audiences, sharing device highlights from the book page, unlocking, devices, assistant-written notes), plus an admin note on the switch; add them to `site/docs-nav.json`; verify `just site-docs` and `just site-docs-check`
+- [x] 7.1 Add `site/src/docs/` pages for clubs (joining, invitations, books, progress sharing) and shared notes (audiences, sharing device highlights from the book page, unlocking, devices, assistant-written notes), plus an admin note on the switch; add them to `site/docs-nav.json`; verify `just site-docs` and `just site-docs-check`
 
 ## 8. Integration
 
-- [ ] 8.1 Run the two-user scenario end to end on web and iOS against one dev server (create, invite, accept, start a book, share a Kobo highlight from the book page, unlock it by reading, write a note through MCP); verify by `ui-validate` and `ios-validate` screenshots
-- [ ] 8.2 Run the rule 99 checklist (`just check`, docs sync, skill freshness, line-count cap); verify every command passes
+- [x] 8.1 Run the two-user scenario end to end on web and iOS against one dev server (create, invite, accept, start a book, share a Kobo highlight from the book page, unlock it by reading, write a note through MCP); verify by `ui-validate` and `ios-validate` screenshots
+- [x] 8.2 Run the rule 99 checklist (`just check`, docs sync, skill freshness, line-count cap); verify every command passes
 
 ## Workflow follow-up
 

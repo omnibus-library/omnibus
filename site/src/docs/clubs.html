@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Book clubs · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Book clubs · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Read a book together in Omnibus: make or join a book club, invite readers, pick the current book and what's up next, and see how far each member has read.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="clubs.html" aria-current="page">Book clubs</a></li>
+    <li><a href="shared-notes.html">Shared notes</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Reading and listening</p>
+<!-- /docs:crumbs -->
+<h1>Book clubs</h1>
+<p class="lede">A book club is a small group of readers on your server reading one book together. Members see where each other are in the book, suggest what to read next, and leave each other notes that stay hidden until each reader gets there.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone and iPad</li></ul>
+
+<h2 id="where">Where clubs live</h2>
+<ul>
+  <li><strong>On the web</strong>, <strong>Clubs</strong> in the top bar lists your invitations, your clubs and open clubs you could join.</li>
+  <li><strong>On iPhone and iPad</strong>, the <strong>Clubs</strong> tab shows the same.</li>
+  <li><strong>Each club has its own page</strong>, laid out like a book's page: the club's book on top, then <strong>Overview</strong>, <strong>Notes</strong> and <strong>Books</strong>.</li>
+</ul>
+<p>Clubs need a connection: they aren't kept for offline use, and the app says so at once when it can't reach your server. If an admin has <a href="admin-sharing.html#book-clubs">turned clubs off</a>, Clubs doesn't appear at all.</p>
+
+<h2 id="open-and-private">Open and private clubs</h2>
+<dl>
+  <div><dt>Open</dt><dd>Listed under <strong>Open clubs</strong> for everyone on the server. Anyone can join with one click.</dd></div>
+  <div><dt>Private</dt><dd>Seen only by its members, the readers they invite, and admins. Nobody else can find it, even by its address.</dd></div>
+</dl>
+<p>A club has no picture of its own: it shows its current book's cover, and takes that book's colour.</p>
+
+<h2 id="create">Make a club</h2>
+<ol class="steps">
+  <li><p>Press <strong>New club</strong> on the Clubs page (on iPhone, <strong>+</strong>).</p></li>
+  <li><p>Give it a name of up to 80 characters, and a description if you like.</p></li>
+  <li><p>Choose who can find it. A new club is private unless you choose open.</p></li>
+  <li><p>Press <strong>Create club</strong>. You're its owner and first member. Pick its first book now, or later from <strong>Books</strong>.</p></li>
+</ol>
+
+<h2 id="joining">Joining and invitations</h2>
+<p>Join an open club with <strong>Join</strong>, from the Clubs page or the club's own page. A private club takes an invitation.</p>
+<p>Your invitations sit at the top of the Clubs page, with who invited you and what the club is reading. Choose <strong>Accept</strong> to join, or <strong>Decline</strong> to remove the invitation. Until you answer, you can open the club to see its book, its members and what it's about, but not its notes.</p>
+<aside class="callout note"><p>Joining a club shares your progress on the club's current book with its members: how far you've read, whether you've finished, and when you last read it. Nothing about your other books is shared, whatever your <a href="stats-and-goals.html">household stats setting</a>. To stop sharing, leave the club.</p></aside>
+<h3 id="inviting">Inviting someone</h3>
+<p>Any member can invite another reader on the server. On the club's Overview, press <strong>Invite a reader</strong>, search by name, and press <strong>Invite</strong>. Pending invitations are listed under Members; whoever sent one, or the owner, can <strong>Cancel</strong> it.</p>
+
+<h2 id="books">The club's books</h2>
+<ul>
+  <li><strong>The current book.</strong> A club reads one book at a time. The owner starts it, and finishes it when the club is done; there are no deadlines. Finishing asks first, and says how many members are still reading.</li>
+  <li><strong>Up next.</strong> Any member can suggest books; each appears once, under the name of whoever suggested it. You can remove your own suggestions. The owner can remove any and put the list in order, and starting a book takes it off the list.</li>
+  <li><strong>Past books.</strong> Every book the club has finished, newest first. A club can read a book again later.</li>
+</ul>
+<p>A club book must be in the library, as a file, a <a href="physical-books.html">physical copy</a> or a <a href="wishlists.html">wishlist</a> entry. When the library has no file for it, the club page says so, and members read their own copies.</p>
+
+<h2 id="progress">How far everyone is</h2>
+<p>Overview lists every member with their place in the current book: a percentage, <strong>Finished</strong> once they've marked it read, or <strong>Not tracked</strong> when Omnibus doesn't know their place, such as someone reading a paper copy. The percentage comes from whichever they're further in, the ebook or the audiobook. Under it are their chapter and when they last read.</p>
+
+<h2 id="notes">Club notes</h2>
+<p>Members can share highlights and notes with the club. Each stays hidden from a member until they've read past it. <strong>Notes</strong> on the club page lists the ones you've reached, and counts the rest as notes ahead of you. See <a href="shared-notes.html">Shared notes</a>.</p>
+
+<h2 id="running">Running a club</h2>
+<p>Every club has one owner. The owner's <strong>⋯</strong> menu has:</p>
+<ul>
+  <li><strong>Edit club</strong>: its name, description and who can find it.</li>
+  <li><strong>Hand over ownership</strong> to another member. You stay a member.</li>
+  <li><strong>Finish</strong> the current book.</li>
+  <li><strong>Delete club</strong>, after a confirmation.</li>
+</ul>
+<p>The owner can also remove a member from their row. Admins can do all of this in any club, including removing members, but only a club's members see its notes and their progress.</p>
+<h3 id="leaving">Leaving and deleting</h3>
+<p>To leave, choose <strong>Leave</strong> from the <strong>⋯</strong> menu. You lose access to the club, but your suggestions and the notes you shared with it stay, under your name. The owner can't leave until they hand the club on or delete it.</p>
+<p>Deleting a club removes it, its members, invitations and books for everyone. Notes shared with it aren't deleted: they go back to being visible only to whoever wrote them.</p>
+
+<h2 id="assistant">With an assistant</h2>
+<p>An assistant connected over <a href="mcp.html">MCP</a> can read your clubs and the notes you've reached, and act as a member for you: join or leave a club, answer an invitation and suggest a book. It can't run a club.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="journal-and-reviews.html"><small>Previous</small><span>Journal, ratings and reviews</span></a>
+  <a class="next" href="shared-notes.html"><small>Next</small><span>Shared notes</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/clubs.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

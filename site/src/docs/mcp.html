@@ -60,6 +60,8 @@
     <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
     <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
     <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="clubs.html">Book clubs</a></li>
+    <li><a href="shared-notes.html">Shared notes</a></li>
     <li><a href="audiobooks.html">Listening to audiobooks</a></li>
     <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
     <li><a href="stats-and-goals.html">Stats and goals</a></li>
@@ -129,7 +131,7 @@
   <li><strong>Track physical books.</strong> Look up ISBNs, check in a copy you own, edit copy notes, and manage your wishlist.</li>
   <li><strong>Join book clubs.</strong> See your clubs and the notes you've unlocked; join, leave or answer an invitation, suggest a book or withdraw your suggestion, and share your highlights or a note you asked it to write, once you approve.</li>
 </ul>
-<p>It never changes your settings or your place in a book. It changes your highlights only to share them, or to add a note you asked for. It can't touch the server's configuration or your API tokens.</p>
+<p>It never changes your settings or your place in a book, and it can't touch the server's configuration or your API tokens. It changes your highlights only to set who can see them or to add a note it wrote, and sharing one with anyone else won't run until the assistant confirms you've agreed.</p>
 
 <h2 id="spoilers">Staying behind your place</h2>
 <p>Omnibus knows how far you've read or listened in each book, and the tools that read book text use it:</p>
@@ -219,7 +221,7 @@ cargo build --release -p omnibus-mcp</code></pre>
 <ul>
   <li><strong>Can be undone:</strong> a merge, with the undo it hands back; metadata changes, by reverting the book to its file's own details. Reverting clears every edit on that book, including ones you made yourself in Omnibus.</li>
   <li><strong>Can't be undone:</strong> deleting a shelf, and removing a physical copy. Checking in a copy also ties its ISBN to that book for future lookups.</li>
-  <li><strong>Seen by everyone:</strong> metadata changes, merges and physical copies are library-wide. Your shelves, wishlist and reading stay yours.</li>
+  <li><strong>Seen by everyone:</strong> metadata changes, merges and physical copies are library-wide. Your shelves, wishlist and reading stay yours, except highlights shared with everyone, which every reader on the server can see.</li>
 </ul>
 <aside class="callout note"><p>What the assistant reads, such as book text, your highlights or your stats, becomes part of your conversation with it, and goes wherever that conversation goes.</p></aside>
 

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Shared notes · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Shared notes · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Share highlights and notes with a book club or everyone on your Omnibus server, from the reader, and see others' notes once you've read that far.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="clubs.html">Book clubs</a></li>
+    <li><a href="shared-notes.html" aria-current="page">Shared notes</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Reading and listening</p>
+<!-- /docs:crumbs -->
+<h1>Shared notes</h1>
+<p class="lede">A highlight can be seen by only you, by a club you're in, or by everyone on the server. Shared notes are spoiler-safe: each one stays hidden from a reader until they've read past it.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone and iPad</li></ul>
+
+<h2 id="audiences">Who can see a highlight</h2>
+<dl>
+  <div><dt>Only me</dt><dd>The default for every highlight, including ones made before sharing existed and ones that sync in from a Kobo or KOReader.</dd></div>
+  <div><dt>A club</dt><dd>The members of one club you're in. The apps offer a club only while it's reading the book; an assistant can also share with a club that has read it.</dd></div>
+  <div><dt>Everyone</dt><dd>Every reader on the server.</dd></div>
+</dl>
+<p>Only highlights in EPUB books can be shared. You can change who sees a highlight at any time, and the change applies to everyone at once; making it <strong>Only me</strong> again takes it away from every other reader.</p>
+
+<h2 id="from-the-reader">Sharing as you highlight</h2>
+<p>When you select a passage in the reader, the menu has <strong>Who can see it</strong> (<strong>Seen by</strong> on iPhone and iPad) under the colours: <strong>Only me</strong>, each club reading this book, or <strong>Everyone</strong>. If exactly one of your clubs is reading the book, it's chosen for you; if several are, it starts on Only me.</p>
+<p>To share several at once in the web reader, open the highlights list, press <strong>Select</strong>, tick them, pick who should see them, and press <strong>Share</strong>. The list has every highlight in the book, including ones from a Kobo or KOReader. On iPhone and iPad, use the book page instead. There's no button to share every highlight in a book: you choose each one.</p>
+<p>On iPhone, a highlight you make offline keeps the audience you chose and is shared when it syncs. If you've left that club by then, it's saved as Only me.</p>
+
+<h2 id="from-the-book-page">Sharing from the book page</h2>
+<p>On iPhone and iPad, the book page's <strong>Highlights</strong> tab lists all of yours in the book, wherever you made them, including ones from a Kobo or KOReader. Press <strong>Select</strong>, tick the highlights, choose who should see them, and share. Each highlight's own menu also has <strong>Who can see it</strong>. On the web, the book page can't share yet: use the reader's highlights list.</p>
+<p>On iPhone and iPad, a club's page also has <strong>Share highlights</strong>. It lists your highlights in the club's book that aren't shared with the club yet; tick the ones you want and press <strong>Share</strong> to share them with that club. On the web, Share highlights opens the book's page, which can't share yet, so share from the reader's highlights list.</p>
+
+<h2 id="unlocking">When others see your notes</h2>
+<p>When you share a highlight, Omnibus notes where it ends in the book. Another reader sees it once they've read that far, measured from wherever they are furthest, in the ebook or the audiobook, or once they've marked the book read. Until then it counts as one of the notes ahead of them, with no name, text or chapter.</p>
+<p>A reader whose place Omnibus doesn't know, such as someone reading a paper copy, sees no one else's notes until they mark the book read. There's no way to reveal a note early.</p>
+
+<h2 id="where-they-appear">Where shared notes appear</h2>
+<ul>
+  <li><strong>The book page</strong>, on its Highlights tab, on iPhone and iPad: every note you've reached, from your clubs and from everyone, and how many are ahead of you. On the web, notes shared with everyone aren't listed anywhere yet.</li>
+  <li><strong>The club page</strong>, on its Notes tab: notes shared with that club on its current book. Notes shared with everyone aren't listed there.</li>
+</ul>
+<p>Other readers' notes are never drawn in the reader, and there are no replies.</p>
+<p>A note shared with a club stays with the club after it finishes the book and after its writer leaves. If you leave or are removed, you stop seeing that club's notes. If an admin turns clubs off, club notes are hidden but notes shared with everyone still show.</p>
+
+<h2 id="devices">Kobo and KOReader</h2>
+<p>Other readers' notes never reach your Kobo or KOReader, and sharing one of your own highlights changes nothing on your devices: they keep it as it was.</p>
+
+<h2 id="assistant">Notes written by an assistant</h2>
+<p>An assistant connected over <a href="mcp.html">MCP</a> can share your highlights for you, and write a new note on a passage it quotes. It asks before sharing anything beyond you. A note it writes is saved as yours, and everyone who sees it sees <strong>via assistant</strong> beside your name.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="clubs.html"><small>Previous</small><span>Book clubs</span></a>
+  <a class="next" href="audiobooks.html"><small>Next</small><span>Listening to audiobooks</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/shared-notes.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>
