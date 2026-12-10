@@ -68,6 +68,7 @@ pub mod scanner;
 pub mod series_normalize;
 pub mod series_progress;
 pub mod settings;
+pub mod shared_notes;
 pub mod shelves;
 pub mod sort_keys;
 pub mod stats;

@@ -14,6 +14,7 @@ async fn create_highlight_round_trips_fields() {
     let user = seed_user(&pool, "alice").await;
     let (_, uuid) = seed(&pool, "/lib", "Book A").await;
     let input = CreateHighlight {
+        audience: None,
         client_id: None,
         book_uuid: uuid.clone(),
         epub_cfi_range: "epubcfi(/6/4!/4/2,/1:0,/1:100)".into(),
@@ -38,6 +39,7 @@ async fn create_highlight_returns_book_not_found_for_unknown_uuid() {
     let pool = init_db("sqlite::memory:").await.unwrap();
     let user = seed_user(&pool, "alice").await;
     let input = CreateHighlight {
+        audience: None,
         client_id: None,
         book_uuid: "no-such-uuid".into(),
         epub_cfi_range: "epubcfi(/6/4)".into(),
@@ -68,6 +70,7 @@ async fn list_highlights_isolates_by_user_and_book() {
     let (_, uuid_b) = seed(&pool, "/lib-b", "Book B").await;
 
     let input_a = CreateHighlight {
+        audience: None,
         client_id: None,
         book_uuid: uuid_a.clone(),
         epub_cfi_range: "epubcfi(/6/4)".into(),
@@ -75,6 +78,7 @@ async fn list_highlights_isolates_by_user_and_book() {
         text: None,
     };
     let input_b = CreateHighlight {
+        audience: None,
         client_id: None,
         book_uuid: uuid_b.clone(),
         epub_cfi_range: "epubcfi(/6/8)".into(),
@@ -112,6 +116,7 @@ async fn update_highlight_color_changes_color() {
         &pool,
         user,
         &CreateHighlight {
+            audience: None,
             client_id: None,
             book_uuid: uuid.clone(),
             epub_cfi_range: "epubcfi(/6/4)".into(),
@@ -141,6 +146,7 @@ async fn update_highlight_color_returns_not_found_for_other_user() {
         &pool,
         alice,
         &CreateHighlight {
+            audience: None,
             client_id: None,
             book_uuid: uuid.clone(),
             epub_cfi_range: "epubcfi(/6/4)".into(),
@@ -166,6 +172,7 @@ async fn update_highlight_note_sets_and_clears() {
         &pool,
         user,
         &CreateHighlight {
+            audience: None,
             client_id: None,
             book_uuid: uuid.clone(),
             epub_cfi_range: "epubcfi(/6/4)".into(),
@@ -203,6 +210,7 @@ async fn list_highlights_renders_note_markdown_to_sanitised_html() {
         &pool,
         user,
         &CreateHighlight {
+            audience: None,
             client_id: None,
             book_uuid: uuid.clone(),
             epub_cfi_range: "epubcfi(/6/4)".into(),
@@ -236,6 +244,7 @@ async fn delete_highlight_removes_row() {
         &pool,
         user,
         &CreateHighlight {
+            audience: None,
             client_id: None,
             book_uuid: uuid.clone(),
             epub_cfi_range: "epubcfi(/6/4)".into(),
@@ -263,6 +272,7 @@ async fn delete_highlight_returns_not_found_for_other_user() {
         &pool,
         alice,
         &CreateHighlight {
+            audience: None,
             client_id: None,
             book_uuid: uuid.clone(),
             epub_cfi_range: "epubcfi(/6/4)".into(),
@@ -374,6 +384,7 @@ async fn create_highlight_propagates_db_error_when_pool_is_closed() {
         &pool,
         1,
         &CreateHighlight {
+            audience: None,
             client_id: None,
             book_uuid: "any-uuid".into(),
             epub_cfi_range: "epubcfi(/6/2!/4/2)".into(),

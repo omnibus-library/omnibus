@@ -67,6 +67,7 @@ mod search;
 mod series;
 mod settings;
 mod share;
+mod shared_notes;
 mod shelves;
 mod stats;
 mod suggestions;

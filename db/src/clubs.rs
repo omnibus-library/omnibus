@@ -18,7 +18,10 @@ mod write;
 mod tests;
 
 pub use access::{ensure_enabled, resolve, ClubAccess};
-pub use books::{finish_book, remove_suggestion, reorder_suggestions, start_book, suggest_book};
+pub use books::{
+    current_book_uuid, finish_book, remove_suggestion, reorder_suggestions, start_book,
+    suggest_book,
+};
 pub use invitations::{answer_invitation, cancel_invitation, invite, my_invitations};
 pub use progress::member_progress;
 pub use read::{get_club, invitable_users, list_my_clubs, list_open_clubs};

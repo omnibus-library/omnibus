@@ -188,6 +188,19 @@ pub async fn current_book(pool: &SqlitePool, club_id: i64) -> Result<Option<Club
     Ok(club_books(pool, club_id, true, 1).await?.pop())
 }
 
+/// The uuid of the club's current book, if it has one.
+pub async fn current_book_uuid(
+    pool: &SqlitePool,
+    club_id: i64,
+) -> Result<Option<String>, ClubError> {
+    Ok(sqlx::query_scalar(
+        "SELECT book_uuid FROM club_books WHERE club_id = ? AND finished_at IS NULL",
+    )
+    .bind(club_id)
+    .fetch_optional(pool)
+    .await?)
+}
+
 /// The club's finished books, the latest first.
 pub async fn past_books(pool: &SqlitePool, club_id: i64) -> Result<Vec<ClubBook>, ClubError> {
     club_books(pool, club_id, false, PAST_BOOKS_LIMIT).await

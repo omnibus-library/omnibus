@@ -23,6 +23,7 @@ async fn highlight_a_device_is_past(
         pool,
         user,
         &omnibus_shared::CreateHighlight {
+            audience: None,
             client_id: Some("seen".into()),
             book_uuid: book.into(),
             epub_cfi_range: "epubcfi(/6/4!/4/2,/1:0,/1:100)".into(),
@@ -171,6 +172,7 @@ async fn merge_moves_highlights_to_target() {
         &pool,
         user,
         &omnibus_shared::CreateHighlight {
+            audience: None,
             client_id: None,
             book_uuid: source.clone(),
             epub_cfi_range: "epubcfi(/6/4!/4/2,/1:0,/1:100)".into(),
@@ -210,6 +212,7 @@ async fn merge_lists_a_source_books_tombstone_under_the_target_uuid() {
         &pool,
         user,
         &omnibus_shared::CreateHighlight {
+            audience: None,
             client_id: Some("gone".into()),
             book_uuid: source.clone(),
             epub_cfi_range: "epubcfi(/6/4!/4/2,/1:0,/1:100)".into(),

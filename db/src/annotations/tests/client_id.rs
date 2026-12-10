@@ -12,6 +12,7 @@ async fn create_highlight_is_idempotent_on_client_id() {
     let user = seed_user(&pool, "alice").await;
     let (_, uuid) = seed(&pool, "/lib", "Book A").await;
     let input = CreateHighlight {
+        audience: None,
         client_id: Some("3f1b0c9e-0000-4000-8000-000000000001".into()),
         book_uuid: uuid.clone(),
         epub_cfi_range: "epubcfi(/6/4!/4/2)".into(),
@@ -42,6 +43,7 @@ async fn create_highlight_scopes_client_id_per_user() {
     let bob = seed_user(&pool, "bob").await;
     let (_, uuid) = seed(&pool, "/lib", "Book A").await;
     let input = CreateHighlight {
+        audience: None,
         client_id: Some("shared-handle".into()),
         book_uuid: uuid.clone(),
         epub_cfi_range: "epubcfi(/6/4!/4/2)".into(),
@@ -68,6 +70,7 @@ async fn highlight_id_for_client_id_resolves_only_the_owners_row() {
         &pool,
         alice,
         &CreateHighlight {
+            audience: None,
             client_id: Some("alice-handle".into()),
             book_uuid: uuid.clone(),
             epub_cfi_range: "epubcfi(/6/4!/4/2)".into(),
@@ -99,6 +102,7 @@ async fn create_highlight_without_client_id_still_allows_duplicates() {
     let user = seed_user(&pool, "alice").await;
     let (_, uuid) = seed(&pool, "/lib", "Book A").await;
     let input = CreateHighlight {
+        audience: None,
         client_id: None,
         book_uuid: uuid.clone(),
         epub_cfi_range: "epubcfi(/6/4!/4/2)".into(),
@@ -132,6 +136,7 @@ async fn highlight_id_for_client_id_propagates_db_error_when_pool_is_closed() {
 
 fn stamped_input(uuid: &str, client_id: &str) -> CreateHighlight {
     CreateHighlight {
+        audience: None,
         client_id: Some(client_id.into()),
         book_uuid: uuid.into(),
         epub_cfi_range: "epubcfi(/6/4!/4/2)".into(),
@@ -191,4 +196,40 @@ async fn create_highlight_at_returns_book_not_found_for_unknown_uuid() {
         .await
         .unwrap_err();
     assert!(matches!(err, HighlightError::BookNotFound));
+}
+
+#[tokio::test]
+async fn create_or_replay_highlight_at_says_inserted_only_for_the_first_create() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid) = seed(&pool, "/lib", "Book A").await;
+    let input = stamped_input(&uuid, "outbox");
+
+    let (first, made) = create_or_replay_highlight_at(&pool, user, &input, None)
+        .await
+        .unwrap();
+    let (again, replayed_made) = create_or_replay_highlight_at(&pool, user, &input, None)
+        .await
+        .unwrap();
+
+    assert!(made);
+    assert!(!replayed_made);
+    assert_eq!(first.id, again.id);
+}
+
+#[tokio::test]
+async fn create_or_replay_highlight_at_returns_gone_for_a_deleted_client_id() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid) = seed(&pool, "/lib", "Book A").await;
+    let input = stamped_input(&uuid, "deleted");
+    let (h, _) = create_or_replay_highlight_at(&pool, user, &input, None)
+        .await
+        .unwrap();
+    delete_highlight(&pool, user, h.id).await.unwrap();
+
+    let err = create_or_replay_highlight_at(&pool, user, &input, None)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, HighlightError::Gone));
 }

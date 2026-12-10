@@ -15,8 +15,8 @@ use super::{
     bookmarks, cleanup, clubs, cover_palette, covers, cross_format, deletion, ebooks, genres,
     highlights, journals, kindle, kobo_devices, logs, merge, metadata, notifications, overrides,
     physical, profile, progress, ratings, read_status, requests, requests_admin, reviews, scan,
-    search, series, settings, share, shelves, stats, suggestions, summary, tags, tasks, uploads,
-    users, AppState,
+    search, series, settings, share, shared_notes, shelves, stats, suggestions, summary, tags,
+    tasks, uploads, users, AppState,
 };
 
 /// Health check, settings, ebooks, and audiobook playback routes.
@@ -175,6 +175,10 @@ fn highlight_routes() -> OpenApiRouter<AppState> {
         .routes(routes!(highlights::patch_highlight_color))
         .routes(routes!(highlights::patch_highlight_note))
         .routes(routes!(highlights::delete_highlight))
+        .routes(routes!(shared_notes::put_highlights_audience))
+        .routes(routes!(shared_notes::put_highlight_audience))
+        .routes(routes!(shared_notes::get_book_shared_notes))
+        .routes(routes!(shared_notes::post_quoted_note))
 }
 
 /// Bookmarks. One model serves both the audiobook player and the reader
@@ -303,6 +307,7 @@ fn club_routes() -> OpenApiRouter<AppState> {
         .routes(routes!(clubs::suggest_book))
         .routes(routes!(clubs::reorder_suggestions))
         .routes(routes!(clubs::remove_suggestion))
+        .routes(routes!(shared_notes::get_club_notes))
         .routes(routes!(clubs::my_invitations))
         .routes(routes!(clubs::answer_invitation))
         .routes(routes!(clubs::get_clubs_setting, clubs::post_clubs_setting))
