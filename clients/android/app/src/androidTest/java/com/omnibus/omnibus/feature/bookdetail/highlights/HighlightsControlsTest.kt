@@ -39,7 +39,6 @@ import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Spacing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -401,10 +400,7 @@ class HighlightsControlsTest {
 
     private val boxTag = "view-controls-box"
 
-    /**
-     * [ViewControls] alone across the window, at [fontScale]. The layouts under test are for a phone's width, so a window
-     * under [MIN_WINDOW_WIDTH_DP] skips the test rather than measuring a layout nothing could satisfy.
-     */
+    /** [ViewControls] alone across the window, at [fontScale]. */
     private fun setViewControls(view: HighlightsView, fontScale: Float) {
         rule.setContent {
             val density = LocalDensity.current
@@ -416,8 +412,6 @@ class HighlightsControlsTest {
                 }
             }
         }
-        val window = rule.onNodeWithTag(boxTag).getUnclippedBoundsInRoot().width
-        assumeTrue("the window is $window wide, under $MIN_WINDOW_WIDTH_DP dp", window >= MIN_WINDOW_WIDTH_DP.dp)
     }
 
     /** The label [text] is on one line and ends at least the segment's 12 dp end padding inside the segment tagged [segmentTag]. */
@@ -490,10 +484,16 @@ class HighlightsControlsTest {
     }
 
     @Test
-    fun theSortControl_sitsOnTheSwitchsRow_atTheDefaultFontScale() {
+    fun theSwitchAndTheSortControl_fitOneRowOfAPhone_atTheDefaultFontScale() {
         setViewControls(HighlightsView.All, fontScale = 1f)
 
-        assertTrue("the sort control is not on the switch's row: ${switchAndSort()}", sortIsBesideTheSwitch())
+        // Their own widths, which the window doesn't change: the row wraps only in a window too narrow for them.
+        val (switch, sort) = switchAndSort()
+        val row = switch.width + Spacing.md + sort.width
+        assertTrue(
+            "the switch and the sort control need $row, over a phone's $PHONE_CONTENT_WIDTH_DP dp",
+            row <= PHONE_CONTENT_WIDTH_DP.dp,
+        )
     }
 
     @Test
@@ -511,5 +511,5 @@ class HighlightsControlsTest {
     }
 }
 
-/** The narrowest window, in dp, the switch's layout tests measure: a phone's width less the panel's sides. */
-private const val MIN_WINDOW_WIDTH_DP = 380
+/** The room, in dp, the controls get on a phone: its width less the panel's sides. */
+private const val PHONE_CONTENT_WIDTH_DP = 380

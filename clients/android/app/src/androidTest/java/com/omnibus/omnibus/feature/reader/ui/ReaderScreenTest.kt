@@ -75,7 +75,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -244,7 +243,6 @@ class ReaderScreenTest {
         if (bars.top == 0) {
             assertEquals(0, cssTop)
         } else {
-            assumeTrue(bars.top > 0)
             assertTrue(cssTop > 0)
             assertTrue(abs(cssTop * density - bars.top) <= tolerance)
         }
