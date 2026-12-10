@@ -41,7 +41,7 @@ internal object HighlightsSection : BookDetailSection {
         if (context.book.uniqueIdentifier.isNullOrBlank()) return
         val viewModel = hiltViewModel<HighlightsViewModel, HighlightsViewModel.Factory>(
             key = "highlights-${context.book.uuid}",
-            creationCallback = { it.create(context.book.uuid, context.book.hasEpub) },
+            creationCallback = { it.create(context.book.uuid, context.book.hasEpub, context.book.hasPdf) },
         )
         LaunchedEffect(context.reloadKey) { viewModel.reload(context.reloadKey) }
         val state by viewModel.uiState.collectAsState()

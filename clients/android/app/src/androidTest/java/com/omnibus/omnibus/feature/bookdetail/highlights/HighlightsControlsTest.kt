@@ -4,7 +4,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsDisplayed
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.data.bookprogress.BookChapterListResult
 import com.omnibus.omnibus.data.bookprogress.BookChaptersResult
 import com.omnibus.omnibus.data.bookprogress.BookProgressError
@@ -371,5 +374,13 @@ class HighlightsControlsTest {
 
         rule.onAllNodesWithTag(HighlightsTestTags.rowHeader(RowKey.Chapter(0))).assertCountEquals(0)
         rule.onNodeWithTag(HighlightsTestTags.SORT).assertIsDisplayed()
+    }
+
+    @Test
+    fun theSortControl_isAtLeast48dpTall_andIsNamedAsTheSortWithItsCurrentOrder() {
+        rule.setHighlightsTab(FakeHighlights(mixed))
+        rule.onNodeWithTag(HighlightsTestTags.VIEW_ALL).performClick()
+
+        rule.onNodeWithTag(HighlightsTestTags.SORT).assertHeightIsAtLeast(48.dp).assertContentDescriptionEquals("Sort, Book order")
     }
 }

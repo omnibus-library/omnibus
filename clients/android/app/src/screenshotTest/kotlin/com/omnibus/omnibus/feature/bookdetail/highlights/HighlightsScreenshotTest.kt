@@ -1,6 +1,8 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
+import android.content.res.Configuration
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import com.android.tools.screenshot.PreviewTest
 import com.omnibus.omnibus.data.highlights.HighlightColor
@@ -84,28 +86,39 @@ private fun chapterRow(index: Int, title: String, count: Int, open: Boolean = tr
 )
 
 /** Three chapters with 15 highlights: few enough that every one is a dot, with the reader in the third. */
+private fun dotsMap() = BookMapUi(
+    columns = listOf(
+        column(0, FIVE + FIVE, 40.0),
+        column(1, listOf(HighlightColor.Blue, HighlightColor.Rose, HighlightColor.Amber), 22.0),
+        column(2, FIVE.take(4), 22.0),
+        column(3, emptyList(), 8.0),
+        column(4, emptyList(), 8.0),
+    ),
+    marks = MapMarks.Dots,
+    mark = ReaderMark(column = 2, fill = 45.0, percent = 58),
+    numbered = setOf(0, 1, 2, 3, 4),
+    lead = listOf(chapterRow(0, "Part One", 10, reading = false), chapterRow(1, "Part Two", 3), chapterRow(2, "Part Three", 4, reading = true)),
+    folded = emptyList(),
+    foldOpen = false,
+    emptyChapters = 2,
+    groups = emptyList(),
+)
+
 @PreviewTest
 @PreviewLightDark
 @Composable
 fun HighlightsMapWithDots() {
-    val map = BookMapUi(
-        columns = listOf(
-            column(0, FIVE + FIVE, 40.0),
-            column(1, listOf(HighlightColor.Blue, HighlightColor.Rose, HighlightColor.Amber), 22.0),
-            column(2, FIVE.take(4), 22.0),
-            column(3, emptyList(), 8.0),
-            column(4, emptyList(), 8.0),
-        ),
-        marks = MapMarks.Dots,
-        mark = ReaderMark(column = 2, fill = 45.0, percent = 58),
-        numbered = setOf(0, 1, 2, 3, 4),
-        lead = listOf(chapterRow(0, "Part One", 10, reading = false), chapterRow(1, "Part Two", 3), chapterRow(2, "Part Three", 4, reading = true)),
-        folded = emptyList(),
-        foldOpen = false,
-        foldedHighlights = 0,
-        emptyChapters = 2,
-        groups = emptyList(),
-    )
+    val map = dotsMap()
+    HighlightsShot(HighlightsUIContent.Loaded(rows = map.lead.flatMap { it.rows }, map = map))
+}
+
+/** The largest font scale on a narrow window: the marker's pill and the column numbers grow with the text, clear of the columns. */
+@PreviewTest
+@Preview(name = "Light", widthDp = 320, fontScale = 2f)
+@Preview(name = "Dark", widthDp = 320, fontScale = 2f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun HighlightsMapLargeFont() {
+    val map = dotsMap()
     HighlightsShot(HighlightsUIContent.Loaded(rows = map.lead.flatMap { it.rows }, map = map))
 }
 
@@ -123,9 +136,9 @@ fun HighlightsMapWithBarsAndFold() {
         mark = ReaderMark(column = 27, fill = 60.0, percent = 62),
         numbered = setOf(0, 39),
         lead = listOf(chapterRow(27, "The Burning", 9, reading = true)),
-        folded = List(2) { chapterRow(it, "Chapter ${it + 1}", 4, open = false) },
+        // 27 closed chapters behind the fold, holding 503 highlights between them.
+        folded = List(27) { chapterRow(it, "Chapter ${it + 1}", if (it < 26) 19 else 9, open = false) },
         foldOpen = false,
-        foldedHighlights = 503,
         emptyChapters = 12,
         groups = emptyList(),
     )
@@ -146,7 +159,6 @@ fun HighlightsChapterRows() {
         lead = listOf(chapterRow(2, "The Burning", 3)),
         folded = folded,
         foldOpen = true,
-        foldedHighlights = 8,
         emptyChapters = 1,
         groups = listOf(chapterRow(9, "", 2, open = false).copy(key = RowKey.PdfPages)),
     )
@@ -175,6 +187,8 @@ fun HighlightsSearching() {
         .copy(textMarks = listOf(38..41))
     val matchB = row(2, text = "Every fire in the mines starts the same way.", note = "The fire again", chapterNumber = 12)
         .copy(textMarks = listOf(6..9), noteMarks = listOf(4..7))
+    // The reader's own chapter holds a match too, so its count has to stay clear of the marker's pill.
+    val matchC = row(3, text = "The fire taught us why.", chapterNumber = 28).copy(textMarks = listOf(4..7))
     fun rowOf(index: Int, title: String, match: HighlightRowModel) = ChapterRowUi(
         key = RowKey.Chapter(index),
         title = title,
@@ -186,22 +200,21 @@ fun HighlightsSearching() {
     )
     val map = BookMapUi(
         columns = List(40) { i ->
-            column(i, List((i * 7) % 6) { FIVE[(it + i) % FIVE.size] }, 2.5).copy(matches = if (i == 4 || i == 11) 1 else 0)
+            column(i, List((i * 7) % 6) { FIVE[(it + i) % FIVE.size] }, 2.5).copy(matches = if (i == 4 || i == 11 || i == 27) 1 else 0)
         },
         marks = MapMarks.Dots,
         mark = ReaderMark(column = 27, fill = 60.0, percent = 62),
         numbered = setOf(0, 39),
-        lead = listOf(rowOf(4, "Laurel", matchA), rowOf(11, "Ash", matchB)),
+        lead = listOf(rowOf(4, "Laurel", matchA), rowOf(11, "Ash", matchB), rowOf(27, "The Burning", matchC)),
         folded = emptyList(),
         foldOpen = false,
-        foldedHighlights = 0,
         emptyChapters = 0,
         groups = emptyList(),
-        summary = SearchSummary(matches = 2, chapters = 2),
+        summary = SearchSummary(matches = 3, chapters = 3),
     )
     HighlightsShot(
         HighlightsUIContent.Loaded(
-            rows = listOf(matchA, matchB),
+            rows = listOf(matchA, matchB, matchC),
             map = map,
             search = SearchUi("fire", SearchScope.Both),
             total = 512,

@@ -117,4 +117,8 @@
     <!-- Snackbars when a change to a highlight did not take. -->
     <string name="book_detail_highlights_recolor_failed">Couldn\'t change the colour.</string>
     <string name="book_detail_highlights_delete_failed">Couldn\'t delete the passage.</string>
+    <!-- What the sort control is called to a screen reader. %1$s is the current order, such as "Book order". -->
+    <string name="book_detail_highlights_sort_description">Sort, %1$s</string>
+    <!-- What a chapter's row is called when the reader is in it. %1$s is the row's name and count. -->
+    <string name="book_detail_highlights_reading_label">Reading now, %1$s</string>
 </resources>

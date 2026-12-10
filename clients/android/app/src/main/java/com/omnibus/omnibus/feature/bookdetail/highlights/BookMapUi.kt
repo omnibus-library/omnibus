@@ -42,6 +42,21 @@ data class MapColumnUi(
 /** What a search found: [matches] highlights in [chapters] chapters. */
 data class SearchSummary(val matches: Int, val chapters: Int)
 
+/** How the search summary is worded: the pieces come from the reader's language, [matchSummary] only joins them. */
+internal class SummaryWording(
+    val matches: (Int) -> String,
+    val chapters: (Int) -> String,
+    val joined: (matches: String, chapters: String) -> String,
+)
+
+/** "14 matches in 7 chapters", or just the matches when no chapter count is known or no chapter holds a match. */
+internal fun matchSummary(matches: Int, chapters: Int?, wording: SummaryWording): String =
+    if (chapters == null || chapters <= 0) {
+        wording.matches(matches)
+    } else {
+        wording.joined(wording.matches(matches), wording.chapters(chapters))
+    }
+
 /**
  * One row of the By chapter list: a chapter or a group, with its cards when [open].
  *
@@ -66,7 +81,6 @@ data class ChapterRowUi(
  * @property mark Where the reader is, or null when the position is unknown.
  * @property numbered The columns that carry their number.
  * @property lead The rows listed first; [folded] hide behind one row until [foldOpen].
- * @property foldedHighlights The highlights behind that row.
  * @property emptyChapters The chapters with no highlights, which the list ends by counting.
  * @property groups The PDF pages and Unplaced rows, listed after the chapters.
  * @property summary What the running search found, or null when none is running.
@@ -79,7 +93,6 @@ data class BookMapUi(
     val lead: List<ChapterRowUi>,
     val folded: List<ChapterRowUi>,
     val foldOpen: Boolean,
-    val foldedHighlights: Int,
     val emptyChapters: Int,
     val groups: List<ChapterRowUi>,
     val summary: SearchSummary? = null,

@@ -1,15 +1,10 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -31,7 +26,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -39,9 +33,8 @@ import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.highlights.HighlightColor
 import com.omnibus.omnibus.data.highlights.remote.formatOf
 import com.omnibus.omnibus.feature.bookdetail.more.BookMoreMenuRow
+import com.omnibus.omnibus.feature.reader.ui.HighlightMenuColorRow
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
-import com.omnibus.omnibus.ui.theme.Spacing
-import com.omnibus.omnibus.ui.theme.labelRes
 import com.omnibus.omnibus.ui.theme.tint
 
 /**
@@ -91,6 +84,8 @@ internal fun HighlightRowActions(
             containerColor = OmnibusTheme.palette.bg2,
             tonalElevation = 0.dp,
             shadowElevation = 8.dp,
+            // Wide enough that each of the five swatches is a 48 dp slot.
+            modifier = Modifier.widthIn(min = 260.dp),
         ) {
             BookMoreMenuRow(
                 label = stringResource(R.string.book_detail_highlights_open_in_book),
@@ -124,7 +119,11 @@ internal fun HighlightRowActions(
                 onClick = closing { text?.let(onShare) },
                 modifier = Modifier.testTag(HighlightsTestTags.MENU_SHARE),
             )
-            ColorRow(row.color) { color -> closing { onRecolor(color) }() }
+            HighlightMenuColorRow(
+                selected = row.color,
+                onColor = { color -> closing { onRecolor(color) }() },
+                swatchTag = HighlightsTestTags::swatch,
+            )
             BookMoreMenuRow(
                 label = stringResource(R.string.book_detail_highlights_delete),
                 icon = R.drawable.ic_book_detail_more_delete,
@@ -133,38 +132,6 @@ internal fun HighlightRowActions(
                 onClick = closing(onDelete),
                 modifier = Modifier.testTag(HighlightsTestTags.MENU_DELETE),
             )
-        }
-    }
-}
-
-/** The five colours as swatches, with a check on [current]; choosing one hands it over. */
-@Composable
-private fun ColorRow(current: HighlightColor, onChoose: (HighlightColor) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = Spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        HighlightColor.entries.forEach { color ->
-            val name = stringResource(color.labelRes)
-            Box(
-                Modifier
-                    .size(32.dp)
-                    .background(color.tint(), CircleShape)
-                    .clickable(role = Role.RadioButton) { onChoose(color) }
-                    .semantics { contentDescription = name; selected = color == current }
-                    .testTag(HighlightsTestTags.swatch(color)),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (color == current) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_check),
-                        contentDescription = null,
-                        tint = OmnibusTheme.palette.bg0,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
         }
     }
 }

@@ -12,8 +12,8 @@ internal sealed interface StructureLoad {
     /** Still being read. */
     data object Pending : StructureLoad
 
-    /** The read failed, so there are no columns to draw. */
-    data object Failed : StructureLoad
+    /** The read failed, so there are no columns to draw. [chapters] are the alignment's, if it was read, for the footers. */
+    data class Failed(val chapters: List<BookChapter>) : StructureLoad
 
     /** Read. [chapters] are the alignment's, for the footers; [structure] is null for a single-document book. */
     data class Ready(val chapters: List<BookChapter>, val structure: BookStructure?) : StructureLoad
@@ -103,7 +103,7 @@ internal fun highlightsContent(inputs: HighlightsInputs, choices: HighlightsChoi
     }
     val ready = when (val structure = inputs.structure) {
         StructureLoad.Pending -> return HighlightsUIContent.Loading
-        StructureLoad.Failed -> return plainList(highlights, emptyList(), structureFailed = true, choices)
+        is StructureLoad.Failed -> return plainList(highlights, structure.chapters, structureFailed = true, choices)
         is StructureLoad.Ready -> structure
     }
     val structure = ready.structure ?: return plainList(highlights, ready.chapters, structureFailed = false, choices)
@@ -151,7 +151,9 @@ private fun mapList(
     val mark = records?.let { readerMark(structure, it) }
     val searching = choices.query.isNotBlank()
     val matchedIds = if (searching) matching(visible, choices).map { it.id }.toSet() else null
-    val models = visible.associate { it.id to it.toRowModel(chapters, choices) }
+    // Only what the search matched becomes a row, so only that is marked.
+    val listed = if (matchedIds == null) visible else visible.filter { it.id in matchedIds }
+    val models = listed.associate { it.id to it.toRowModel(chapters, choices) }
 
     fun matched(list: List<Highlight>) = if (matchedIds == null) list else list.filter { it.id in matchedIds }
     fun row(key: RowKey, title: String, list: List<Highlight>): ChapterRowUi {
@@ -192,7 +194,6 @@ private fun mapList(
         lead = split.lead.map(::chapterRow),
         folded = split.folded.map(::chapterRow),
         foldOpen = choices.foldOpen,
-        foldedHighlights = split.folded.sumOf { it.highlights.size },
         emptyChapters = if (searching) 0 else map.columns.count { it.highlights.isEmpty() },
         groups = listOf(RowKey.PdfPages to map.pdfPages, RowKey.Unplaced to map.unplaced)
             .filter { (_, list) -> matched(list).isNotEmpty() }
@@ -200,7 +201,7 @@ private fun mapList(
         summary = matchedIds?.let { ids -> SearchSummary(ids.size, columns.count { (it.matches ?: 0) > 0 }) },
     )
     return HighlightsUIContent.Loaded(
-        rows = sortHighlights(matched(visible), choices.sort).map { models.getValue(it.id) },
+        rows = sortHighlights(listed, choices.sort).map { models.getValue(it.id) },
         map = bookMap,
         jump = choices.jump,
         view = choices.view,

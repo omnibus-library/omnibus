@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -93,6 +94,20 @@ private class GatedBookProgress(private val gate: CompletableDeferred<Unit>) : B
         ReadingSessionsResult.Success(emptyList())
 }
 
+/** A progress source whose reads answer with the [records] it holds when each read starts. */
+private class MovableProgress(var records: List<ProgressRecord>, private val chapters: BookChaptersResult) :
+    BookProgressRepository {
+
+    override fun getBookProgressFlow(bookUuid: String): Flow<BookProgressResult> =
+        flow { emit(BookProgressResult.Success(records, fromServer = true)) }
+
+    override suspend fun getChapters(bookUuid: String): BookChaptersResult = chapters
+
+    override suspend fun getChapterList(bookUuid: String): BookChapterListResult = awaitCancellation()
+
+    override suspend fun getSessions(bookUuid: String): ReadingSessionsResult = ReadingSessionsResult.Success(emptyList())
+}
+
 /** Runs [block] with [vm]'s state kept active, as a subscribed screen would. */
 private inline fun collecting(vm: HighlightsViewModel, block: HighlightsViewModel.() -> Unit) {
     val scope = CollectingScope()
@@ -123,8 +138,9 @@ class HighlightsViewModelTest : DescribeSpec({
         repository: HighlightsRepository = TestHighlightsRepository(),
         progress: BookProgressRepository = TestBookProgressRepository(),
         timeSource: TimeSource = TestTimeSource(randomLong()),
-        hasEpub: Boolean = randomBoolean(),
-    ) = HighlightsViewModel(bookUuid, hasEpub, repository, progress, timeSource)
+        hasEpub: Boolean = true,
+        hasPdf: Boolean = randomBoolean(),
+    ) = HighlightsViewModel(bookUuid, hasEpub, hasPdf, repository, progress, timeSource)
 
     describe("the list state") {
 
@@ -430,6 +446,58 @@ class HighlightsViewModelTest : DescribeSpec({
                     loaded().map shouldBe null
                 }
             }
+
+            it("keeps the chapter numbers the alignment gave") {
+                val uuid = randomString()
+                val progress = ready(uuid, chaptersOf(1)).apply {
+                    chapterListResults.addLast(BookChapterListResult.Failed(BookProgressError.Http(500)))
+                }
+
+                collecting(sut(uuid, loadedWith(uuid, listOf(placeable())), progress)) {
+                    reload(1)
+
+                    rows().single().chapterNumber shouldBe 1
+                }
+            }
+        }
+
+        context("when the book has no EPUB and no PDF") {
+            fun noText(uuid: String, chapters: BookChaptersResult) =
+                sut(uuid, loadedWith(uuid), ready(uuid, chapters), hasEpub = false, hasPdf = false)
+
+            it("reads no chapter list") {
+                val uuid = randomString()
+                val progress = ready(uuid, chaptersOf(1))
+
+                collecting(sut(uuid, loadedWith(uuid), progress, hasEpub = false, hasPdf = false)) {
+                    reload(1)
+
+                    progress.chapterListCalls shouldBe emptyList()
+                }
+            }
+
+            it("lists the highlights with no map") {
+                val uuid = randomString()
+
+                collecting(noText(uuid, chaptersOf(1))) {
+                    reload(1)
+
+                    loaded().map shouldBe null
+                    rows().size shouldBe 2
+                }
+            }
+
+            context("when the chapters read would fail") {
+                it("says nothing about chapters") {
+                    val uuid = randomString()
+
+                    collecting(noText(uuid, BookChaptersResult.Failed(BookProgressError.Unreachable))) {
+                        reload(1)
+
+                        loaded().structureFailed shouldBe false
+                    }
+                }
+            }
         }
 
         context("when the book is one document") {
@@ -475,6 +543,24 @@ class HighlightsViewModelTest : DescribeSpec({
             }
         }
 
+        context("when the reader reads on and the page reloads") {
+            it("moves the marker to where they got to") {
+                val uuid = randomString()
+                val repository = TestHighlightsRepository().apply { seed(uuid, HighlightsState.Loaded(inSpine(0, 2))) }
+                val progress = MovableProgress(listOf(readingRecord(10.0, 1, cfi = "epubcfi(/6/2!/4/2)")), chaptersOf(3))
+
+                collecting(sut(uuid, repository, progress)) {
+                    reload(1)
+                    val before = map().mark?.column
+                    progress.records = listOf(readingRecord(70.0, 2, cfi = "epubcfi(/6/6!/4/2)"))
+                    reload(2)
+
+                    before shouldBe 0
+                    map().mark?.column shouldBe 2
+                }
+            }
+        }
+
         context("when the progress read failed") {
             fun failed(uuid: String) = ready(uuid, chaptersOf(3)).apply {
                 progressFor(uuid).value = BookProgressResult.Failed(BookProgressError.Unreachable, listOf(inChapterTwo))
@@ -491,16 +577,18 @@ class HighlightsViewModelTest : DescribeSpec({
                 }
             }
 
-            it("opens the first chapter with highlights when the book has 30") {
-                val uuid = randomString()
-                val repository = TestHighlightsRepository()
-                    .apply { seed(uuid, HighlightsState.Loaded(inSpine(1, 15) + inSpine(2, 15))) }
+            context("when the book has 30 highlights") {
+                it("opens the first chapter with highlights") {
+                    val uuid = randomString()
+                    val repository = TestHighlightsRepository()
+                        .apply { seed(uuid, HighlightsState.Loaded(inSpine(1, 15) + inSpine(2, 15))) }
 
-                collecting(sut(uuid, repository, failed(uuid))) {
-                    reload(1)
+                    collecting(sut(uuid, repository, failed(uuid))) {
+                        reload(1)
 
-                    map().open(1) shouldBe true
-                    map().open(2) shouldBe false
+                        map().open(1) shouldBe true
+                        map().open(2) shouldBe false
+                    }
                 }
             }
         }
@@ -549,7 +637,7 @@ class HighlightsViewModelTest : DescribeSpec({
                 collecting(opened(uuid)) {
                     reload(1)
 
-                    map().foldedHighlights shouldBe 20
+                    map().folded.sumOf { it.count } shouldBe 20
                 }
             }
 
@@ -995,19 +1083,31 @@ class HighlightsViewModelTest : DescribeSpec({
                 }
             }
 
-            it("drops a passage-only match when searching notes") {
-                val uuid = randomString()
+            context("when searching notes") {
+                it("drops a passage-only match") {
+                    val uuid = randomString()
 
-                collecting(searched(uuid, "fire", SearchScope.Notes)) {
-                    rows().map { it.id } shouldBe listOf(2L)
+                    collecting(searched(uuid, "fire", SearchScope.Notes)) {
+                        rows().map { it.id } shouldBe listOf(2L)
+                    }
+                }
+
+                it("marks nothing in the passage") {
+                    val uuid = randomString()
+
+                    collecting(searched(uuid, "fire", SearchScope.Notes)) {
+                        rows().single().textMarks shouldBe emptyList()
+                    }
                 }
             }
 
-            it("drops a note-only match when searching passages") {
-                val uuid = randomString()
+            context("when searching passages") {
+                it("drops a note-only match") {
+                    val uuid = randomString()
 
-                collecting(searched(uuid, "fire", SearchScope.Passages)) {
-                    rows().map { it.id } shouldBe listOf(1L, 4L)
+                    collecting(searched(uuid, "fire", SearchScope.Passages)) {
+                        rows().map { it.id } shouldBe listOf(1L, 4L)
+                    }
                 }
             }
 
@@ -1075,14 +1175,6 @@ class HighlightsViewModelTest : DescribeSpec({
                 collecting(searched(uuid, "fire")) {
                     rows().first { it.id == 1L }.textMarks shouldBe listOf(4..7)
                     rows().first { it.id == 2L }.noteMarks shouldBe listOf(0..3)
-                }
-            }
-
-            it("marks nothing in the passage when searching notes") {
-                val uuid = randomString()
-
-                collecting(searched(uuid, "fire", SearchScope.Notes)) {
-                    rows().single().textMarks shouldBe emptyList()
                 }
             }
 
@@ -1198,16 +1290,18 @@ class HighlightsViewModelTest : DescribeSpec({
                 }
             }
 
-            it("happens when the field is emptied by typing") {
-                val uuid = randomString()
+            context("when the field is emptied by typing") {
+                it("lists the chapters the open rule chose again") {
+                    val uuid = randomString()
 
-                collecting(sut30(uuid)) {
-                    reload(1)
-                    openSearch()
-                    setQuery("fire")
-                    setQuery("")
+                    collecting(sut30(uuid)) {
+                        reload(1)
+                        openSearch()
+                        setQuery("fire")
+                        setQuery("")
 
-                    map().lead.map { it.key } shouldBe listOf(RowKey.Chapter(1))
+                        map().lead.map { it.key } shouldBe listOf(RowKey.Chapter(1))
+                    }
                 }
             }
 

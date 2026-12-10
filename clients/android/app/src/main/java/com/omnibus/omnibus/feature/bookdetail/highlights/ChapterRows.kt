@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -86,11 +85,12 @@ internal fun ChapterRows(
 @Composable
 private fun FoldRow(map: BookMapUi, onToggleFold: () -> Unit) {
     val palette = OmnibusTheme.palette
+    val foldedHighlights = map.folded.sumOf { it.count }
     val summary = pluralStringResource(
         R.plurals.book_detail_highlights_other_chapters,
         map.folded.size,
         map.folded.size,
-    ) + " · " + pluralStringResource(R.plurals.book_detail_highlights_count, map.foldedHighlights, map.foldedHighlights)
+    ) + " · " + pluralStringResource(R.plurals.book_detail_highlights_count, foldedHighlights, foldedHighlights)
     val state = stateLabel(map.foldOpen)
     Row(
         Modifier
@@ -145,7 +145,8 @@ private fun ChapterHeader(row: ChapterRowUi, onToggle: () -> Unit, modifier: Mod
         RowKey.Unplaced -> stringResource(R.string.book_detail_highlights_unplaced)
         is RowKey.Chapter -> row.title
     }
-    val label = chapterLabel(title, row.count)
+    val named = chapterLabel(title, row.count)
+    val label = if (row.reading) stringResource(R.string.book_detail_highlights_reading_label, named) else named
     val state = stateLabel(row.open)
     Row(
         modifier

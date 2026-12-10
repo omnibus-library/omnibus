@@ -15,6 +15,7 @@ internal object HighlightsTestTags {
     const val ROW_PREFIX = "book-detail-highlights-row-"
     const val MAP = "book-detail-highlights-map"
     const val MARKER = "book-detail-highlights-map-marker"
+    const val PLATE = "book-detail-highlights-map-plate"
     const val JUMP = "book-detail-highlights-jump"
     const val CHAPTER_ROWS = "book-detail-highlights-chapter-rows"
     const val FOLD = "book-detail-highlights-fold"
@@ -49,6 +50,7 @@ internal object HighlightsTestTags {
     fun colorChip(color: HighlightColor) = "book-detail-highlights-color-${color.token}"
     fun swatch(color: HighlightColor) = "book-detail-highlights-swatch-${color.token}"
     fun sortItem(sort: HighlightSort) = "book-detail-highlights-sort-${sort.name.lowercase()}"
+    fun mapCount(column: Int) = "book-detail-highlights-map-count-$column"
     fun jumpItem(column: Int) = "book-detail-highlights-jump-item-$column"
     fun rowHeader(key: RowKey) = "book-detail-highlights-header-" + when (key) {
         is RowKey.Chapter -> key.index.toString()

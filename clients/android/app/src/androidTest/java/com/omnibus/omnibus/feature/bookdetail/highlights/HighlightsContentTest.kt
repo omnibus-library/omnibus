@@ -67,4 +67,32 @@ class HighlightsContentTest {
             .assert(hasText("Passage 1"))
             .assert(hasContentDescription("Green highlight"))
     }
+
+    @Test
+    fun aJumpToACardThatIsNotListed_isStillHandled() {
+        val rows = List(3) { testRow(it + 1L) }
+        var handled = 0
+        rule.setContent {
+            OmnibusTheme(darkTheme = true) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    HighlightsContent(
+                        HighlightsUIState(
+                            HighlightsUIContent.Loaded(
+                                rows = rows,
+                                map = testMap(lead = listOf(testChapterRow(0))),
+                                view = HighlightsView.All,
+                                jump = JumpTarget.Card(999),
+                            ),
+                            NOW_MILLIS,
+                        ),
+                        HighlightsHandlers(onJumpHandled = { handled++ }),
+                    )
+                }
+            }
+        }
+
+        rule.waitForIdle()
+
+        assertEquals(1, handled)
+    }
 }

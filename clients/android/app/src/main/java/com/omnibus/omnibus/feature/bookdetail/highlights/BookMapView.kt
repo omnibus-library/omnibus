@@ -2,7 +2,6 @@ package com.omnibus.omnibus.feature.bookdetail.highlights
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,14 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,7 +29,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,7 +41,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.highlights.HighlightColor
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
@@ -58,11 +54,13 @@ import kotlin.math.roundToInt
 
 private val PLATE_HEIGHT = 64.dp
 private val PILL_ROOM = 26.dp
+private val PILL_SIDE_PADDING = 8.dp
+private val NUMBER_ROOM = 16.dp
 private val COLUMN_GAP = 1.dp
 private val MIN_COLUMN_WIDTH = 2.dp
 private val DOT = 5.dp
-private val DOT_GAP = 3.dp
-private val MATCH_COUNT_DIGIT = 6.dp
+private val MIN_DOT = 1.5.dp
+private val DOT_INSET = 3.dp
 
 /**
  * The whole book as columns, each as wide as its share and marked with its highlights in their colours, with the reader's
@@ -99,12 +97,16 @@ internal fun BookMapCard(map: BookMapUi, onJump: (Int) -> Unit, modifier: Modifi
 private fun BookMapPlate(map: BookMapUi, modifier: Modifier = Modifier) {
     val palette = OmnibusTheme.palette
     val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
     val percent = map.mark?.percent
     val description = if (percent == null) {
         stringResource(R.string.book_detail_highlights_map)
     } else {
         stringResource(R.string.book_detail_highlights_map_you, percent)
     }
+    val markerText = percent?.let { stringResource(R.string.book_detail_highlights_map_marker, it) }
+    val markerStyle = uiTextStyle(11, FontWeight.SemiBold, palette.bg0)
+    val countStyle = monoTextStyle(10, palette.ink0)
     BoxWithConstraints(
         modifier.fillMaxWidth().testTag(HighlightsTestTags.MAP).clearAndSetSemantics { contentDescription = description },
     ) {
@@ -113,37 +115,50 @@ private fun BookMapPlate(map: BookMapUi, modifier: Modifier = Modifier) {
         val widths = remember(map.columns, totalPx) {
             columnWidths(map.columns.map { it.weight }, totalPx.toFloat(), gap, with(density) { MIN_COLUMN_WIDTH.toPx() })
         }
-        val starts = remember(widths) { columnStarts(widths, gap) }
+        val starts = remember(widths) { columnStarts(widths, totalPx.toFloat()) }
         val markX = map.mark?.let { starts[it.column] + widths[it.column] * (it.fill / 100).toFloat() }
+        // Where the pill sits, so a match count under it can be left out.
+        val pill = if (markX != null && markerText != null) {
+            val width = measurer.measure(markerText, markerStyle).size.width + with(density) { PILL_SIDE_PADDING.roundToPx() * 2 }
+            val left = (markX - width / 2f).coerceIn(0f, max(0, totalPx - width).toFloat())
+            left..(left + width)
+        } else {
+            null
+        }
         Column {
-            Box(Modifier.fillMaxWidth().height(PLATE_HEIGHT + PILL_ROOM)) {
-                Canvas(Modifier.fillMaxWidth().height(PLATE_HEIGHT).align(Alignment.BottomStart)) {
-                    drawColumns(map, widths, starts, palette.line2, palette.ink0)
-                }
+            Box(Modifier.fillMaxWidth().heightIn(min = PILL_ROOM)) {
                 map.columns.forEachIndexed { i, column ->
                     val matches = column.matches ?: 0
-                    if (matches > 0 && widths[i] >= matches.toString().length * with(density) { MATCH_COUNT_DIGIT.toPx() }) {
+                    val width = measurer.measure(matches.toString(), countStyle).size.width
+                    val centre = starts[i] + widths[i] / 2f
+                    val clear = pill == null || !((centre - width / 2f)..(centre + width / 2f)).overlaps(pill)
+                    if (matches > 0 && widths[i] >= width && clear) {
                         Text(
                             matches.toString(),
-                            style = monoTextStyle(10, palette.ink0),
-                            modifier = Modifier.alignedAt(starts[i] + widths[i] / 2f, totalPx, centered = true),
+                            style = countStyle,
+                            modifier = Modifier
+                                .alignedAt(centre, totalPx, centered = true)
+                                .testTag(HighlightsTestTags.mapCount(i)),
                         )
                     }
                 }
-                if (markX != null && percent != null) {
+                if (markX != null && markerText != null) {
                     Text(
-                        stringResource(R.string.book_detail_highlights_map_marker, percent),
-                        style = uiTextStyle(11, FontWeight.SemiBold, palette.bg0),
+                        markerText,
+                        style = markerStyle,
                         modifier = Modifier
                             .alignedAt(markX, totalPx, centered = true)
                             .testTag(HighlightsTestTags.MARKER)
                             .clip(RoundedCornerShape(50))
                             .background(palette.ink0)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                            .padding(horizontal = PILL_SIDE_PADDING, vertical = 3.dp),
                     )
                 }
             }
-            Box(Modifier.fillMaxWidth().height(16.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(PLATE_HEIGHT).testTag(HighlightsTestTags.PLATE)) {
+                drawColumns(map, widths, starts, palette.line2, palette.ink0)
+            }
+            Box(Modifier.fillMaxWidth().heightIn(min = NUMBER_ROOM)) {
                 map.numbered.forEach { index ->
                     Text(
                         (index + 1).toString(),
@@ -155,6 +170,9 @@ private fun BookMapPlate(map: BookMapUi, modifier: Modifier = Modifier) {
         }
     }
 }
+
+private fun ClosedFloatingPointRange<Float>.overlaps(other: ClosedFloatingPointRange<Float>) =
+    start < other.endInclusive && endInclusive > other.start
 
 /** Lays out [this] at [x], centred on it or starting there, kept inside a container [containerWidth] wide. */
 private fun Modifier.alignedAt(x: Float, containerWidth: Int, centered: Boolean): Modifier =
@@ -200,15 +218,15 @@ private fun DrawScope.drawDots(
     width: Float,
     alpha: Float,
 ) {
-    val dot = DOT.toPx()
-    val step = dot + DOT_GAP.toPx()
-    val perRow = max(1, ((width + DOT_GAP.toPx()) / step).toInt())
-    val used = minOf(perRow, colors.size) * step - DOT_GAP.toPx()
-    val left = x + (width - used) / 2f
+    val inset = DOT_INSET.toPx()
+    val layout = dotLayout(colors.size, width, size.height - inset, DOT.toPx(), MIN_DOT.toPx())
+    val step = layout.dot + layout.gap
+    val across = minOf(layout.perRow, colors.size)
+    val left = x + (width - (across * step - layout.gap)) / 2f
     colors.forEachIndexed { k, color ->
-        val cx = left + (k % perRow) * step + dot / 2f
-        val cy = size.height - DOT_GAP.toPx() - dot / 2f - (k / perRow) * step
-        if (cy >= 0f) drawCircle(color.tint(), dot / 2f, Offset(cx, cy), alpha = alpha)
+        val cx = left + (k % layout.perRow) * step + layout.dot / 2f
+        val cy = size.height - inset - layout.dot / 2f - (k / layout.perRow) * step
+        if (cy - layout.dot / 2f >= 0f) drawCircle(color.tint(), layout.dot / 2f, Offset(cx, cy), alpha = alpha)
     }
 }
 
@@ -235,60 +253,40 @@ private fun DrawScope.drawBar(
 @Composable
 private fun JumpToChapter(map: BookMapUi, onJump: (Int) -> Unit, modifier: Modifier = Modifier) {
     val palette = OmnibusTheme.palette
-    var expanded by remember { mutableStateOf(false) }
     val chapters = map.columns.filter { it.colors.isNotEmpty() }
-    Box(modifier) {
-        Row(
-            Modifier
-                .heightIn(min = 44.dp)
-                .clickable(role = Role.Button) { expanded = true }
-                .padding(horizontal = Spacing.sm)
-                .testTag(HighlightsTestTags.JUMP),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.book_detail_highlights_jump),
-                style = uiTextStyle(14, FontWeight.Medium, palette.accentText),
+    MenuTrigger(
+        label = stringResource(R.string.book_detail_highlights_jump),
+        color = palette.accentText,
+        tag = HighlightsTestTags.JUMP,
+        modifier = modifier,
+    ) { close ->
+        chapters.forEach { column ->
+            val label = chapterLabel(column.title, column.colors.size)
+            DropdownMenuItem(
+                text = {
+                    Row(Modifier.widthIn(min = 200.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            column.title,
+                            style = uiTextStyle(15, FontWeight.Normal, palette.ink0),
+                            modifier = Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            column.colors.size.toString(),
+                            style = uiTextStyle(13, FontWeight.Medium, palette.ink2),
+                            modifier = Modifier.padding(start = Spacing.md),
+                        )
+                    }
+                },
+                onClick = {
+                    close()
+                    onJump(column.index)
+                },
+                modifier = Modifier
+                    .testTag(HighlightsTestTags.jumpItem(column.index))
+                    .semantics { contentDescription = label; role = Role.Button },
             )
-            Spacer(Modifier.width(Spacing.xs))
-            Text("▾", style = uiTextStyle(12, FontWeight.Medium, palette.accentText))
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = palette.bg2,
-            tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
-        ) {
-            chapters.forEach { column ->
-                val label = chapterLabel(column.title, column.colors.size)
-                DropdownMenuItem(
-                    text = {
-                        Row(Modifier.widthIn(min = 200.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                column.title,
-                                style = uiTextStyle(15, FontWeight.Normal, palette.ink0),
-                                modifier = Modifier.weight(1f, fill = false),
-                                maxLines = 1,
-                            )
-                            Spacer(Modifier.weight(1f))
-                            Text(
-                                column.colors.size.toString(),
-                                style = uiTextStyle(13, FontWeight.Medium, palette.ink2),
-                                modifier = Modifier.padding(start = Spacing.md),
-                            )
-                        }
-                    },
-                    onClick = {
-                        expanded = false
-                        onJump(column.index)
-                    },
-                    modifier = Modifier
-                        .testTag(HighlightsTestTags.jumpItem(column.index))
-                        .semantics { contentDescription = label; role = Role.Button },
-                )
-            }
         }
     }
 }
@@ -298,11 +296,16 @@ private fun JumpToChapter(map: BookMapUi, onJump: (Int) -> Unit, modifier: Modif
 internal fun chapterLabel(title: String, highlights: Int): String =
     pluralStringResource(R.plurals.book_detail_highlights_chapter_label, highlights, title, highlights)
 
-/** "14 matches in 7 chapters", or just the matches when none sit in a chapter. */
+/** The search summary line, worded from the app's plurals. */
 @Composable
 private fun searchSummary(summary: SearchSummary): String {
-    val matches = pluralStringResource(R.plurals.book_detail_highlights_matches, summary.matches, summary.matches)
-    if (summary.chapters == 0) return matches
-    val chapters = pluralStringResource(R.plurals.book_detail_highlights_chapters, summary.chapters, summary.chapters)
-    return stringResource(R.string.book_detail_highlights_summary, matches, chapters)
+    val resources = LocalResources.current
+    val wording = remember(resources) {
+        SummaryWording(
+            matches = { resources.getQuantityString(R.plurals.book_detail_highlights_matches, it, it) },
+            chapters = { resources.getQuantityString(R.plurals.book_detail_highlights_chapters, it, it) },
+            joined = { matches, chapters -> resources.getString(R.string.book_detail_highlights_summary, matches, chapters) },
+        )
+    }
+    return matchSummary(summary.matches, summary.chapters, wording)
 }

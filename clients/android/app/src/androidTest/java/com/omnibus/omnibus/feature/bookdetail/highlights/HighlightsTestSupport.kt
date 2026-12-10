@@ -66,7 +66,6 @@ internal fun testMap(
     lead = lead,
     folded = folded,
     foldOpen = foldOpen,
-    foldedHighlights = folded.sumOf { it.count },
     emptyChapters = emptyChapters,
     groups = groups,
 )

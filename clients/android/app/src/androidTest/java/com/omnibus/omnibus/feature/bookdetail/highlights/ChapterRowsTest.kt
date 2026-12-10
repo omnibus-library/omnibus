@@ -101,6 +101,13 @@ class ChapterRowsTest {
     }
 
     @Test
+    fun theReadersChapterHeader_isNamedReadingNowToo() {
+        setContent(mapState(testMap(lead = listOf(testChapterRow(1, count = 3, title = "Ash", reading = true)))))
+
+        header(1).assertContentDescriptionEquals("Reading now, Ash, 3 highlights")
+    }
+
+    @Test
     fun withTheOtherChaptersFolded_theLeadingChapterComesFirstThenTheFoldRow() {
         val lead = testChapterRow(1, count = 10)
         val folded = listOf(testChapterRow(0, count = 10, open = false), testChapterRow(2, count = 10, open = false))

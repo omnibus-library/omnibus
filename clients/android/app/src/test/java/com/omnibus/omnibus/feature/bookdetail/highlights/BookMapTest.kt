@@ -251,12 +251,16 @@ class BookMapTest : DescribeSpec({
         val structure = epub(entry("A", 0, 0), entry("B", 4, 50))
         fun crowd(n: Int) = List(n) { onSpine(it + 1L, 0) }
 
-        it("draws dots when the busiest column holds the limit") {
-            buildBookMap(crowd(DOT_LIMIT), structure).marks shouldBe MapMarks.Dots
+        context("when the busiest column holds the limit") {
+            it("draws dots") {
+                buildBookMap(crowd(DOT_LIMIT), structure).marks shouldBe MapMarks.Dots
+            }
         }
 
-        it("draws bars when the busiest column holds one more than the limit") {
-            buildBookMap(crowd(DOT_LIMIT + 1), structure).marks shouldBe MapMarks.Bars
+        context("when the busiest column holds one more than the limit") {
+            it("draws bars") {
+                buildBookMap(crowd(DOT_LIMIT + 1), structure).marks shouldBe MapMarks.Bars
+            }
         }
 
         context("when only unplaced highlights are crowded") {
@@ -285,12 +289,16 @@ class BookMapTest : DescribeSpec({
                 }
             }
 
-            it("opens the first chapter with highlights when every highlight is after the reader") {
-                initialOpenChapters(aMap(mapOf(30 to 20, 35 to 15)), reader) shouldBe setOf(30)
+            context("when every highlight is after the reader") {
+                it("opens the first chapter with highlights") {
+                    initialOpenChapters(aMap(mapOf(30 to 20, 35 to 15)), reader) shouldBe setOf(30)
+                }
             }
 
-            it("opens the first chapter with highlights when the position is unknown") {
-                initialOpenChapters(aMap(mapOf(26 to 15, 28 to 15)), null) shouldBe setOf(26)
+            context("when the position is unknown") {
+                it("opens the first chapter with highlights") {
+                    initialOpenChapters(aMap(mapOf(26 to 15, 28 to 15)), null) shouldBe setOf(26)
+                }
             }
 
             it("counts unplaced highlights toward 30") {
@@ -313,11 +321,16 @@ class BookMapTest : DescribeSpec({
             rows.folded.map { it.index } shouldBe (0..26).toList()
         }
 
-        it("lists every chapter in book order when all are open") {
+        context("when every chapter is open") {
             val rows = chapterRows(aMap(mapOf(2 to 3, 5 to 3, 9 to 3)), setOf(2, 5, 9))
 
-            rows.lead.map { it.index } shouldBe listOf(2, 5, 9)
-            rows.folded shouldBe emptyList()
+            it("lists every chapter in book order") {
+                rows.lead.map { it.index } shouldBe listOf(2, 5, 9)
+            }
+
+            it("folds nothing") {
+                rows.folded shouldBe emptyList()
+            }
         }
     }
 
@@ -383,8 +396,10 @@ class BookMapTest : DescribeSpec({
             numberedColumns(listOf(30.0, 12.0, 15.0, 11.0, 14.0, 9.0, 9.0)) shouldBe (0..6).toSet()
         }
 
-        it("leaves a column without a number when it is too narrow to hold one") {
-            numberedColumns(listOf(40.0, 2.0, 30.0, 28.0)) shouldBe setOf(0, 2, 3)
+        context("when a column is too narrow to hold its number") {
+            it("leaves it without one") {
+                numberedColumns(listOf(40.0, 2.0, 30.0, 28.0)) shouldBe setOf(0, 2, 3)
+            }
         }
 
         it("always numbers the first and last columns, however narrow") {

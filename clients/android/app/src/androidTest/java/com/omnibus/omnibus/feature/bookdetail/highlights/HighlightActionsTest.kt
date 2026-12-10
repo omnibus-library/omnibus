@@ -8,8 +8,10 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import com.omnibus.omnibus.data.highlights.HighlightColor
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
@@ -120,14 +123,20 @@ class HighlightActionsTest {
     }
 
     @Test
-    fun openInBook_isDisabledForAPdfAnchorAndForNoLocation() {
-        setContent(testRow(1, text = "A", location = "pdf:3"), testRow(2, text = "B", location = null))
+    fun openInBook_isDisabledForAPdfAnchor() {
+        setContent(testRow(1, text = "A", location = "pdf:3"))
 
-        rule.onAllNodesWithTag(HighlightsTestTags.ACTIONS)[0].performClick()
+        openMenu()
+
         rule.onNodeWithTag(HighlightsTestTags.MENU_OPEN).assertIsNotEnabled()
-        rule.waitForIdle()
-        pressBackOrSkip()
-        rule.onAllNodesWithTag(HighlightsTestTags.ACTIONS)[1].performClick()
+    }
+
+    @Test
+    fun openInBook_isDisabledForNoLocation() {
+        setContent(testRow(1, text = "A", location = null))
+
+        openMenu()
+
         rule.onNodeWithTag(HighlightsTestTags.MENU_OPEN).assertIsNotEnabled()
     }
 
@@ -151,6 +160,7 @@ class HighlightActionsTest {
 
         assertEquals(listOf("Second"), quoted)
         assertTrue(copied.isEmpty() && shared.isEmpty())
+        rule.onAllNodesWithTag(HighlightsTestTags.MENU_QUOTE).assertCountEquals(0)
     }
 
     @Test
@@ -172,6 +182,7 @@ class HighlightActionsTest {
         rule.onNodeWithTag(HighlightsTestTags.MENU_SHARE).performClick()
 
         assertEquals(listOf("First"), shared)
+        rule.onAllNodesWithTag(HighlightsTestTags.MENU_SHARE).assertCountEquals(0)
     }
 
     @Test
@@ -182,6 +193,17 @@ class HighlightActionsTest {
 
         rule.onNodeWithTag(HighlightsTestTags.swatch(HighlightColor.Green)).assertIsSelected()
         rule.onNodeWithTag(HighlightsTestTags.swatch(HighlightColor.Rose)).assertIsNotSelected()
+    }
+
+    @Test
+    fun eachColourSwatch_isAtLeast48dpSquare() {
+        setContent(testRow(1, text = "A", color = HighlightColor.Green))
+
+        openMenu()
+
+        HighlightColor.entries.forEach {
+            rule.onNodeWithTag(HighlightsTestTags.swatch(it)).assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        }
     }
 
     @Test

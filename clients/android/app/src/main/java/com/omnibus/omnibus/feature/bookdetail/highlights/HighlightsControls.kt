@@ -1,10 +1,10 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -178,20 +179,65 @@ private fun ViewSwitch(view: HighlightsView, onView: (HighlightsView) -> Unit) {
 @Composable
 private fun SortMenu(sort: HighlightSort, onSort: (HighlightSort) -> Unit) {
     val palette = OmnibusTheme.palette
+    val current = stringResource(sort.labelRes)
+    MenuTrigger(
+        label = current,
+        color = palette.ink0,
+        tag = HighlightsTestTags.SORT,
+        description = stringResource(R.string.book_detail_highlights_sort_description, current),
+        filled = true,
+    ) { close ->
+        HighlightSort.entries.forEach { option ->
+            DropdownMenuItem(
+                text = { Text(stringResource(option.labelRes), style = uiTextStyle(15, FontWeight.Normal, palette.ink0)) },
+                leadingIcon = {
+                    if (option == sort) CheckIcon() else Spacer(Modifier.size(16.dp))
+                },
+                onClick = {
+                    close()
+                    onSort(option)
+                },
+                modifier = Modifier.testTag(HighlightsTestTags.sortItem(option)).semantics { selected = option == sort },
+            )
+        }
+    }
+}
+
+/**
+ * A control that opens a menu: [label] and a chevron in [color], at least 48 dp tall, named [description] to assistive
+ * technology as one button. [menu] fills the menu and gets a function that closes it. [filled] draws a pill behind it.
+ */
+@Composable
+internal fun MenuTrigger(
+    label: String,
+    color: Color,
+    tag: String,
+    modifier: Modifier = Modifier,
+    description: String = label,
+    filled: Boolean = false,
+    menu: @Composable ColumnScope.(close: () -> Unit) -> Unit,
+) {
+    val palette = OmnibusTheme.palette
     var expanded by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         Row(
             Modifier
-                .heightIn(min = 40.dp)
-                .background(palette.bg0, RoundedCornerShape(50))
+                .heightIn(min = 48.dp)
+                .then(if (filled) Modifier.background(palette.bg0, RoundedCornerShape(50)) else Modifier)
                 .clickable(role = Role.Button) { expanded = true }
                 .padding(horizontal = Spacing.md)
-                .testTag(HighlightsTestTags.SORT),
+                .semantics(mergeDescendants = true) { contentDescription = description }
+                .testTag(tag),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(sort.labelRes), style = uiTextStyle(14, FontWeight.Medium, palette.ink0))
+            Text(label, style = uiTextStyle(14, FontWeight.Medium, color))
             Spacer(Modifier.width(Spacing.xs))
-            Text("▾", style = uiTextStyle(12, FontWeight.Medium, palette.ink2))
+            Icon(
+                painter = painterResource(R.drawable.ic_audiobook_player_chevron_down),
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(16.dp),
+            )
         }
         DropdownMenu(
             expanded = expanded,
@@ -201,19 +247,7 @@ private fun SortMenu(sort: HighlightSort, onSort: (HighlightSort) -> Unit) {
             tonalElevation = 0.dp,
             shadowElevation = 8.dp,
         ) {
-            HighlightSort.entries.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(option.labelRes), style = uiTextStyle(15, FontWeight.Normal, palette.ink0)) },
-                    leadingIcon = {
-                        if (option == sort) CheckIcon() else Spacer(Modifier.size(16.dp))
-                    },
-                    onClick = {
-                        expanded = false
-                        onSort(option)
-                    },
-                    modifier = Modifier.testTag(HighlightsTestTags.sortItem(option)).semantics { selected = option == sort },
-                )
-            }
+            menu { expanded = false }
         }
     }
 }

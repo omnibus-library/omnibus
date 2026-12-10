@@ -90,11 +90,13 @@ sealed interface HighlightsUIContent {
  *
  * @property bookUuid The book this list shows.
  * @property hasEpub Whether the book has an EPUB, which decides how a book with no table of contents is split.
+ * @property hasPdf Whether the book has a PDF. A book with neither has no text, so no chapters to read.
  */
 @HiltViewModel(assistedFactory = HighlightsViewModel.Factory::class)
 class HighlightsViewModel @AssistedInject constructor(
     @Assisted private val bookUuid: String,
-    @Assisted private val hasEpub: Boolean,
+    @Assisted("hasEpub") private val hasEpub: Boolean,
+    @Assisted("hasPdf") private val hasPdf: Boolean,
     private val highlightsRepository: HighlightsRepository,
     private val progressRepository: BookProgressRepository,
     private val timeSource: TimeSource,
@@ -103,7 +105,11 @@ class HighlightsViewModel @AssistedInject constructor(
     /** Creates a [HighlightsViewModel] for the book with [bookUuid]. */
     @AssistedFactory
     interface Factory {
-        fun create(bookUuid: String, hasEpub: Boolean): HighlightsViewModel
+        fun create(
+            bookUuid: String,
+            @Assisted("hasEpub") hasEpub: Boolean,
+            @Assisted("hasPdf") hasPdf: Boolean,
+        ): HighlightsViewModel
     }
 
     private val structure = MutableStateFlow<StructureLoad>(StructureLoad.Pending)
@@ -260,14 +266,18 @@ class HighlightsViewModel @AssistedInject constructor(
         }
     }
 
-    /** The alignment's chapters, and the chapters route's list only when the alignment gives fewer than two columns. */
+    /**
+     * The alignment's chapters, and the chapters route's list only when the alignment gives fewer than two columns. A book
+     * with neither an EPUB nor a PDF has no text, so it has no chapters to read and nothing to fail.
+     */
     private suspend fun readStructure(): StructureLoad {
+        if (!hasEpub && !hasPdf) return StructureLoad.Ready(emptyList(), null)
         val chapters = (progressRepository.getChapters(bookUuid) as? BookChaptersResult.Success)?.ebookChapters
-            ?: return StructureLoad.Failed
+            ?: return StructureLoad.Failed(emptyList())
         val toc = chapters.toMapChapters()
         val list = if ((toc?.size ?: 0) >= 2) null else when (val read = progressRepository.getChapterList(bookUuid)) {
             is BookChapterListResult.Success -> read
-            is BookChapterListResult.Failed -> return StructureLoad.Failed
+            is BookChapterListResult.Failed -> return StructureLoad.Failed(chapters)
         }
         return StructureLoad.Ready(chapters, bookStructure(toc, list, hasEpub))
     }

@@ -119,7 +119,7 @@ internal fun ComposeContentTestRule.setHighlightsTab(
     onHandlers: (HighlightsViewModel) -> HighlightsHandlers = { it.handlers() },
     rowActions: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.RowScope.(HighlightRowModel, HighlightsViewModel) -> Unit = { _, _ -> },
 ): HighlightsViewModel {
-    val viewModel = HighlightsViewModel(TAB_BOOK_UUID, true, highlights, progress, TimeSource { TAB_NOW_MILLIS })
+    val viewModel = HighlightsViewModel(TAB_BOOK_UUID, hasEpub = true, hasPdf = false, highlights, progress, TimeSource { TAB_NOW_MILLIS })
     setContent {
         OmnibusTheme(darkTheme = true) {
             LaunchedEffect(Unit) { viewModel.reload(1) }

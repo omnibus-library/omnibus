@@ -210,13 +210,16 @@ internal fun HighlightsList(
     val requester = remember { BringIntoViewRequester() }
 
     LaunchedEffect(jump) {
-        val index = rows.indexOfFirst { it.id == jump?.id }
-        if (jump == null || index < 0) return@LaunchedEffect
-        shown = maxOf(shown, index + 1)
-        // The card is composed by the next frame and laid out by the one after.
-        withFrameNanos {}
-        withFrameNanos {}
-        requester.bringIntoView()
+        if (jump == null) return@LaunchedEffect
+        val index = rows.indexOfFirst { it.id == jump.id }
+        if (index >= 0) {
+            shown = maxOf(shown, index + 1)
+            // The card is composed by the next frame and laid out by the one after.
+            withFrameNanos {}
+            withFrameNanos {}
+            requester.bringIntoView()
+        }
+        // A jump to a card that isn't listed is answered too, so the same jump can be asked for again.
         onJumpHandled()
     }
     rows.take(shown).forEach { row ->
