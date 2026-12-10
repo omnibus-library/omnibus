@@ -98,11 +98,10 @@ describe("highlightLocator", () => {
   });
 
   describe("PDF anchors", () => {
-    const outline = toc(["Cover", 0], ["Chapter I", 5], ["Chapter II", 9]);
+    it("names the page, not an EPUB chapter, for a PDF anchor", () => {
+      const epubChapters = toc(["Cover", 0], ["Chapter I", 5]);
 
-    it("names the outline entry covering the page", () => {
-      expect(highlightLocator("pdf:7", outline)).toBe("Chapter I");
-      expect(highlightLocator("pdf:9", outline)).toBe("Chapter II");
+      expect(highlightLocator("pdf:7", epubChapters)).toBe("Page 8");
     });
 
     it("names the page when no outline entry reaches it", () => {

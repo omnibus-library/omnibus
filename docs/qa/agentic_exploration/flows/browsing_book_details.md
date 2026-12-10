@@ -81,8 +81,9 @@ turn up something cosmetic that no assertion would catch.
      the open one is on the page. Open each and confirm it holds what its name
      says, with nothing clipped or doubled; the journal sits on Reviews &
      Journal, beside the reviews in a wide window and after them in a narrow
-     one, and Highlights holds only passages; the arrow keys move between tabs
-     too. Journal `ui.tab` with what each held. Settings →
+     one, and Highlights holds only passages — a map of the book, search and
+     a colour filter, and a card each with a ⋯ menu to recolour or delete it;
+     the arrow keys move between tabs too. Journal `ui.tab` with what each held. Settings →
      Preferences still carries a **Scroll stops** switch, but nothing on this
      page reads it — there is one layout, whichever way it is set, and iOS has
      no such setting — so leave it alone.
