@@ -206,8 +206,9 @@ test.describe("book clubs", () => {
     });
 
     await test.step("check the club is who sees it", async () => {
-      await expect(selection.audience(club.name)).toBeChecked();
-      await expect(selection.unlockHint).toBeVisible();
+      await expect(selection.seenByButton).toHaveAccessibleName(
+        `Seen by ${club.name}`,
+      );
     });
 
     await test.step("highlight it for the club", async () => {
