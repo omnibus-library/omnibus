@@ -286,7 +286,8 @@ Search works with or without a map: a book with no map (one document, no text, c
 failed to load) lists its notes flat in book order with the same field, scopes and colour filter,
 through the same `HighlightList.filtered`. The page keeps its action bar under the keyboard while
 the field has focus (`ignoresSafeArea(.keyboard)`, driven by the browser's `onSearchFocus`), so the
-results above it stay in view.
+results above it stay in view. Cancel swaps search's controls back for the tab's, which are a
+different height, so it scrolls the results back to where they stood (`holdResults`).
 
 ## Reader
 

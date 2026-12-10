@@ -7,7 +7,8 @@
 //  draws what they decide. Where a tab offers select mode, its ticks follow `HighlightSelection`.
 //  The open search row pins under the page's tabs by a sticky `visualEffect` offset, as the tabs do,
 //  not a pinned lazy header, and opening search scrolls it there. By chapter / All swaps unanimated:
-//  animating the lazy list's swap scrolled the page to its top.
+//  animating the lazy list's swap scrolled the page to its top. Cancel puts back the controls search
+//  hid, which are not the search's height, so it scrolls the results back to where they stood.
 
 import SwiftUI
 
@@ -56,6 +57,20 @@ struct CardContext {
 
 /// The scroll target of the pinned search row.
 private let searchRowID = "highlights-search-row"
+/// The scroll target that keeps the results in place when search closes.
+private let resultsAnchorID = "highlights-results-anchor"
+
+/// Where the results start on screen, kept outside SwiftUI's state so scrolling doesn't redraw the tab.
+private final class ResultsTop {
+    struct Reading: Equatable {
+        /// The results' top, down from the page's top.
+        var y: CGFloat = 0
+        /// The visible page's height.
+        var height: CGFloat = 0
+    }
+
+    var reading = Reading()
+}
 
 struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
     var words = BookMapWords.highlights
@@ -93,6 +108,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
     @State private var flatFilter = HighlightFilter()
     /// Whether the search row has met the pinned tabs and is riding under them.
     @State private var searchPinned = false
+    @State private var resultsTop = ResultsTop()
 
     /// Where the pinned tab strip ends, which the search row pins to.
     private var pinOffset: CGFloat { max(jumpClearance - 16, 0) }
@@ -199,7 +215,8 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
         let access = SearchAccess(
             query: filter.query,
             setQuery: { flatFilter.query = $0 },
-            cancel: { flatFilter.query = "" }
+            cancel: { flatFilter.query = "" },
+            holds: !(searching && listed.isEmpty && listedBeside.isEmpty)
         )
 
         heading(searches: true, shown: listed, search: access, proxy: proxy)
@@ -227,6 +244,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                 .padding(.top, 12)
         }
 
+        resultsMarker
         Group {
             if searching && listed.isEmpty && listedBeside.isEmpty {
                 noMatches(filter) { flatFilter.query = "" }
@@ -243,7 +261,6 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                 }
             }
         }
-        .padding(.top, 14)
         .onChange(of: listed.map(\.id)) { selection?.keep(only: listed) }
         .onChange(of: items.counted.map(\.id)) { selection?.keep(only: items.counted) }
 
@@ -279,7 +296,8 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                     if wasSearching && text.nilIfBlank == nil { next.clearSearch() }
                 }
             },
-            cancel: { update(current, animated: false) { $0.clearSearch() } }
+            cancel: { update(current, animated: false) { $0.clearSearch() } },
+            holds: !(current.isSearching && empty)
         )
 
         heading(searches: true, shown: listed, search: access, proxy: proxy)
@@ -341,7 +359,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
             unsharedToggle(current)
         }
 
-        Color.clear.frame(height: 14)
+        resultsMarker
         Group {
             if current.isSearching && empty {
                 noMatches(current.filter) { update(current, animated: false) { $0.clearSearch() } }
@@ -449,6 +467,8 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
         var query: String
         var setQuery: (String) -> Void
         var cancel: () -> Void
+        /// False while nothing matches: there are no results to hold in place.
+        var holds: Bool
     }
 
     /// The heading with the tab's buttons and the way into search, the field that has taken its place,
@@ -463,7 +483,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
             // The scroll aims at a marker standing where the pinned tabs end, above the row: a scroll to
             // the row itself, which pinning shifts, overshoots. The body takes its room back.
             Color.clear.frame(height: pinOffset).id(searchRowID)
-            searchRow(search)
+            searchRow(search, proxy: proxy)
         } else {
             HStack(alignment: .center, spacing: 12) {
                 SectionHeading(title: words.title, count: items.counted.count)
@@ -516,13 +536,15 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
     }
 
     /// The field and Cancel, which stay pinned under the tabs while the results scroll beneath.
-    private func searchRow(_ search: SearchAccess) -> some View {
+    private func searchRow(_ search: SearchAccess, proxy: ScrollViewProxy?) -> some View {
         HStack(spacing: 12) {
             searchField(search)
             Button("Cancel") {
                 searchFocused = false
+                let reading = resultsTop.reading
                 search.cancel()
                 searchOpen = false
+                if search.holds, let proxy { holdResults(proxy, at: reading) }
             }
             .font(.ui(16))
             .foregroundStyle(palette.bookText)
@@ -550,6 +572,33 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
             row.frame(in: .scrollView(axis: .vertical)).minY <= pinOffset + 1
         } action: { searchPinned = $0 }
         .zIndex(1)
+    }
+
+    /// The gap above the results, which reports where they start on screen and is what
+    /// `holdResults` scrolls back into place.
+    private var resultsMarker: some View {
+        Color.clear.frame(height: 14)
+            .background(alignment: .bottom) {
+                Color.clear.frame(height: 1).id(resultsAnchorID)
+            }
+            .onGeometryChange(for: ResultsTop.Reading.self) {
+                ResultsTop.Reading(
+                    y: $0.frame(in: .scrollView(axis: .vertical)).maxY,
+                    height: $0.bounds(of: .scrollView(axis: .vertical))?.height ?? 0
+                )
+            } action: { [resultsTop] in resultsTop.reading = $0 }
+    }
+
+    /// Scrolls the results back to where they stood before search's controls gave way to the tab's.
+    private func holdResults(_ proxy: ScrollViewProxy, at reading: ResultsTop.Reading) {
+        guard reading.height > 1 else { return }
+        // Once the tab's controls are drawn, which is what moved the results.
+        Task { @MainActor in
+            await Task.yield()
+            // A unit point of the 1pt anchor meets the same point of the visible page, so this
+            // lands the anchor's top 1pt above `y`, where the results start.
+            proxy.scrollTo(resultsAnchorID, anchor: UnitPoint(x: 0, y: (reading.y - 1) / (reading.height - 1)))
+        }
     }
 
     private func scopeSwitch(_ scope: HighlightScope, onSelect: @escaping (HighlightScope) -> Void) -> some View {
