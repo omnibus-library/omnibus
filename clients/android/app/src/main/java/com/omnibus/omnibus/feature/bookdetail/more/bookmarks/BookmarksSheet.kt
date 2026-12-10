@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,7 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -57,6 +55,7 @@ import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.bookmarks.Bookmark
 import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.feature.bookdetail.BookDetailDestination
+import com.omnibus.omnibus.feature.bookdetail.tabs.RibbonShape
 import com.omnibus.omnibus.feature.library.ui.coverIdentity
 import com.omnibus.omnibus.ui.components.StateActionButton
 import com.omnibus.omnibus.ui.theme.Oklch
@@ -77,16 +76,6 @@ private val EmptyInk = Color(0xFFDBD7D1)
 
 /** The hairline above each row, rgba(247, 244, 239, .1). */
 private val RowRule = Color(0xFFF7F4EF).copy(alpha = 0.10f)
-
-/** The design's ribbon (`M0 0H22V46L11 38L0 46Z`) scaled into its box: a notch at the bottom. */
-private val BookmarkRibbonShape: Shape = GenericShape { size, _ ->
-    moveTo(0f, 0f)
-    lineTo(size.width, 0f)
-    lineTo(size.width, size.height)
-    lineTo(size.width / 2f, size.height * 38f / 46f)
-    lineTo(0f, size.height)
-    close()
-}
 
 /**
  * The ribbon colour of a book's rows: its cover tone at lightness .62, which reads on the dark ground.
@@ -362,7 +351,7 @@ internal fun BookmarkRow(
         Box(
             Modifier
                 .size(15.dp, 26.dp)
-                .clip(BookmarkRibbonShape)
+                .clip(RibbonShape)
                 .background(ribbonColor)
                 .testTag(BookmarksTestTags.ribbon(key)),
         )
