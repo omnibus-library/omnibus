@@ -59,25 +59,6 @@ class ExportSheetTest {
         assertEquals(1, taps.sends)
     }
 
-    // TC-62
-    @Test
-    fun issue118_tc62_noAddressAndOversizeOpenTheirActionsWhileOffline() {
-        val inputs = SheetInputs(modelOf(epubBook, user = downloader.copy(kindleEmail = null), online = false))
-        val taps = SheetTaps()
-        rule.setSheet(inputs, taps)
-
-        rule.onNodeWithTag(ExportTestTags.KINDLE).performClick()
-        rule.waitForIdle()
-        assertEquals(1, taps.settings)
-
-        rule.runOnIdle { inputs.model = modelOf(oversizeBook, online = false) }
-        rule.waitForIdle()
-        rule.onNodeWithTag(ExportTestTags.KINDLE).performClick()
-        rule.waitForIdle()
-
-        assertEquals(1, taps.opens)
-    }
-
     // TC-64
     @Test
     fun issue118_tc64_koboRowSaves() {

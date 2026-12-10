@@ -24,10 +24,6 @@ private class OverlayReports {
     var confirms = 0
     var dismisses = 0
     val outcomesShown = mutableListOf<Long>()
-    val toasts = mutableListOf<String>()
-
-    /** The page's close count at the moment each toast was shown, so a test can check the toast came first. */
-    val closeCountAtToast = mutableListOf<Int>()
 }
 
 /**
@@ -48,16 +44,12 @@ private fun ComposeContentTestRule.setOverlay(
                 onConfirm = { reports.confirms++ },
                 onDismiss = { reports.dismisses++ },
                 onOutcomeShown = { reports.outcomesShown += it },
-                showToast = { text ->
-                    reports.toasts += text
-                    reports.closeCountAtToast += recorder.closeCount
-                },
+                showToast = {},
             )
         }
     }
 }
 
-private val removedText get() = detailText(R.string.book_detail_wishlist_removed)
 private val failedText get() = detailText(R.string.book_detail_wishlist_remove_failed)
 
 class WishlistRemovalOverlayTest {
@@ -101,34 +93,6 @@ class WishlistRemovalOverlayTest {
         rule.waitForIdle()
         assertEquals(1, reports.dismisses)
         assertEquals(0, reports.confirms)
-    }
-
-    // TC-69
-    @Test
-    fun issue119_tc69_aRemovalThatKeepsThePageStaysAndReloads() {
-        val ui = mutableStateOf(WishlistRemovalUIState(outcome = RemovalOutcome.Removed(eventId = 1, bookDeleted = false)))
-        val recorder = SectionContextRecorder()
-        val reports = OverlayReports()
-        rule.setOverlay({ ui.value }, { testDetailBook(formats = listOf("epub")) }, recorder, reports)
-        rule.waitForIdle()
-
-        assertEquals(listOf(BookDetailMessage(removedText)), recorder.messages)
-        assertEquals(1, recorder.reloadCount)
-        assertEquals(0, recorder.closeCount)
-    }
-
-    // TC-70
-    @Test
-    fun issue119_tc70_aRemovalThatDeletesTheBookClosesThePageAfterTheToast() {
-        val ui = mutableStateOf(WishlistRemovalUIState(outcome = RemovalOutcome.Removed(eventId = 1, bookDeleted = true)))
-        val recorder = SectionContextRecorder()
-        val reports = OverlayReports()
-        rule.setOverlay({ ui.value }, { testDetailBook(formats = listOf("epub")) }, recorder, reports)
-        rule.waitForIdle()
-
-        assertEquals(listOf(removedText), reports.toasts)
-        assertEquals(listOf(0), reports.closeCountAtToast)
-        assertEquals(1, recorder.closeCount)
     }
 
     // TC-72

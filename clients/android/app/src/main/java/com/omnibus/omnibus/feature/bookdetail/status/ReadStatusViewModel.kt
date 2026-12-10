@@ -1,7 +1,9 @@
 package com.omnibus.omnibus.feature.bookdetail.status
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.readstatus.ReadStatus
 import com.omnibus.omnibus.data.readstatus.ReadStatusError
 import com.omnibus.omnibus.data.readstatus.ReadStatusRepository
@@ -30,15 +32,43 @@ data class ReadStatusUIState(
     val finishedAtMillis: Long? = null,
     val nowMillis: Long = 0L,
     val saveFailure: ReadStatusSaveFailure? = null,
-)
+) {
+    /** The pill's label: the status, or Reading status while it is unknown. */
+    @get:StringRes
+    val pillLabel: Int get() = status?.labelRes() ?: R.string.book_detail_status_unknown
 
-/** Why a choice could not be saved, as the page words it. */
+    /** The pill's spoken name, formatted with [pillLabel]'s text: "Read status: …", or plain "Read status" unknown. */
+    @get:StringRes
+    val pillDescription: Int
+        get() = if (status != null) R.string.book_detail_status_cd else R.string.book_detail_status_cd_unknown
+
+    /** When the book was finished, for [row]'s date; null except on the Finished row of a finished book. */
+    fun finishedAtFor(row: ReadStatus): Long? =
+        finishedAtMillis?.takeIf { row == ReadStatus.Finished && status == ReadStatus.Finished }
+}
+
+/** The label's string resource for [status]. */
+internal fun ReadStatus.labelRes(): Int = when (this) {
+    ReadStatus.Unread -> R.string.book_detail_status_unread
+    ReadStatus.Reading -> R.string.book_detail_status_reading
+    ReadStatus.Finished -> R.string.book_detail_status_finished
+}
+
+/** Why a choice could not be saved, with the snackbar text the page shows for it. */
 sealed interface ReadStatusSaveFailure {
+    /** The snackbar's text. */
+    @get:StringRes
+    val message: Int
+
     /** No connection or no server, so the write never reached the server. */
-    data object Offline : ReadStatusSaveFailure
+    data object Offline : ReadStatusSaveFailure {
+        override val message: Int get() = R.string.book_detail_status_save_failed_offline
+    }
 
     /** Any other failure. */
-    data object Other : ReadStatusSaveFailure
+    data object Other : ReadStatusSaveFailure {
+        override val message: Int get() = R.string.book_detail_status_save_failed
+    }
 }
 
 /**

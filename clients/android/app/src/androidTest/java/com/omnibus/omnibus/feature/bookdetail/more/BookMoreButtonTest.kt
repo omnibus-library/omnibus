@@ -1,6 +1,7 @@
 package com.omnibus.omnibus.feature.bookdetail.more
 
 import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,13 +20,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.R
-import com.omnibus.omnibus.feature.bookdetail.BookDetailUIState
 import com.omnibus.omnibus.feature.bookdetail.detailText
-import com.omnibus.omnibus.feature.bookdetail.setDetailScreen
-import com.omnibus.omnibus.feature.bookdetail.testDetailBook
-import com.omnibus.omnibus.feature.bookdetail.slots.BookDetailSlots
 import com.omnibus.omnibus.feature.bookdetail.testSectionContext
-import com.omnibus.omnibus.feature.bookdetail.more.shelves.ShelfSheetTestTags
 import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Rule
@@ -36,10 +32,14 @@ class BookMoreButtonTest {
     @get:Rule
     val rule = createComposeRule()
 
-    // TC-1
+    // TC-1, TC-72: the registered button, with the real entries, composes without Hilt until the menu opens
     @Test
     fun issue116_tc1_moreButtonIsALabelledButton() {
-        rule.setMoreButton(listOf(TestEntry("Row")))
+        rule.setContent {
+            OmnibusTheme(darkTheme = true) {
+                BookMoreButton.Content(testSectionContext(), Modifier)
+            }
+        }
 
         rule.onNodeWithTag(BookMoreTestTags.MORE_BUTTON)
             .assert(hasContentDescription(detailText(R.string.book_detail_more)))
@@ -93,17 +93,5 @@ class BookMoreButtonTest {
 
         rule.pressBack()
         rule.onNodeWithText("activated=true").assertIsDisplayed()
-    }
-
-    // TC-72
-    @Test
-    fun issue116_tc72_registeredMoreButtonRendersWithoutHiltUntilTheMenuOpens() {
-        rule.setDetailScreen(
-            BookDetailUIState(book = testDetailBook(), isLoading = false),
-            slots = BookDetailSlots(topBarActions = listOf(BookMoreButton)),
-        )
-
-        rule.onNodeWithTag(BookMoreTestTags.MORE_BUTTON).assertIsDisplayed()
-        rule.onAllNodesWithTag(ShelfSheetTestTags.SHEET).assertCountEquals(0)
     }
 }
