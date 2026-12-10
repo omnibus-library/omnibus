@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.highlights.HighlightColor
+import com.omnibus.omnibus.ui.theme.OmnibusPalette
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.displayTextStyle
 import com.omnibus.omnibus.ui.theme.labelRes
@@ -92,11 +93,7 @@ internal fun HighlightRow(
     }
     val colorName = stringResource(row.color.labelRes)
     val rule = row.color.tint()
-    val matchStyle = SpanStyle(
-        color = palette.accentText,
-        background = palette.accent.copy(alpha = 0.18f),
-        textDecoration = TextDecoration.Underline,
-    )
+    val matchStyle = searchMatchStyle(palette)
 
     Column(
         Modifier
@@ -156,6 +153,14 @@ internal fun HighlightRow(
         Box(Modifier.semantics { contentDescription = colorName })
     }
 }
+
+/** How a search match reads on a card: accent text, underlined, on a wash of the accent over the card. */
+internal fun searchMatchStyle(palette: OmnibusPalette) = SpanStyle(
+    color = palette.accentText,
+    // The strongest wash that keeps the light theme's text at 4.5:1 once the fill is drawn in 8 bits.
+    background = palette.accent.copy(alpha = 0.14f),
+    textDecoration = TextDecoration.Underline,
+)
 
 /** [text] with [style] over each of [marks], the ranges a search matched. */
 internal fun marked(text: String, marks: List<IntRange>, style: SpanStyle): AnnotatedString = AnnotatedString(
