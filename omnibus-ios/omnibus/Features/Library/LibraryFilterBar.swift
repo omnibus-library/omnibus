@@ -213,7 +213,7 @@ extension LibraryModel {
 
     var tabState: LibraryTabState {
         Self.tabState(
-            hasBooks: !books.isEmpty, isLoading: isLoading || !hasAnswered, error: error,
+            hasBooks: hasBooks, isLoading: isLoading || !hasAnswered, error: error,
             keepsContent: hasFilterClauses || isApplyingFilters
         )
     }
