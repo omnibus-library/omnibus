@@ -41,13 +41,22 @@ import com.omnibus.omnibus.feature.bookdetail.testDetailBook
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailTestTags
 import com.omnibus.omnibus.feature.bookdetail.ui.PaneSplit
 import com.omnibus.omnibus.feature.bookdetail.ui.bookDetailPaneSplit
-import org.junit.Assert.assertArrayEquals
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 private const val PROBE = "pinning-probe"
+
+/**
+ * How far a chrome pixel may shift when the panel under it changes colour. An unclipped panel shows through the
+ * bars' 92 % fill by about 20 levels from red to blue; the GPU's clip edge can bleed a level or two into the strip's
+ * last row.
+ */
+private const val CLIP_EDGE_LEVELS = 4
 
 /** The strip pinned under the top bar on the full page, with a real scroll. */
 class BookTabPinningTest {
@@ -125,7 +134,19 @@ class BookTabPinningTest {
         rule.runOnIdle { color.value = Color.Blue }
         rule.waitForIdle()
 
-        assertArrayEquals(overRed, rule.chromePixels())
+        val difference = maxChannelDifference(overRed, rule.chromePixels())
+        assertTrue(
+            "the chrome changed by $difference levels when the panel under it did",
+            difference <= CLIP_EDGE_LEVELS,
+        )
+    }
+
+    /** The most any colour channel differs by between [a] and [b], pixel for pixel. */
+    private fun maxChannelDifference(a: IntArray, b: IntArray): Int {
+        assertEquals(a.size, b.size)
+        return a.indices.maxOf { i ->
+            (0 until 32 step 8).maxOf { shift -> abs((a[i] shr shift and 0xFF) - (b[i] shr shift and 0xFF)) }
+        }
     }
 
     /** The colour on screen [x] px in from the left of the window, at [y] px from its top. */
@@ -139,8 +160,8 @@ class BookTabPinningTest {
         rule.tapTab(BookDetailTab.Highlights)
         rule.scrollTo(scroll)
 
-        // Clear of the selected tab, whose ribbon hangs below the strip.
-        val belowTheStrip = rule.pixelAt(x = 80, y = rule.onNodeWithTag(BookDetailTabsTestTags.STRIP).bounds().bottom + 1)
+        val stripBottom = rule.onNodeWithTag(BookDetailTabsTestTags.STRIP).bounds().bottom
+        val belowTheStrip = rule.pixelAt(x = rule.clearOfTheRibbonX(), y = stripBottom + 1)
         assertEquals(Color.Red.toArgb(), belowTheStrip)
     }
 
@@ -149,10 +170,20 @@ class BookTabPinningTest {
         val scroll = ScrollState(0)
         rule.screen(scroll, probeSlots(mutableStateOf(Color.Red)), paneSplit = forcedColumn)
         rule.tapTab(BookDetailTab.Highlights)
+        // Scrolls the strip to a strip's height under the bar, short of pinning, so the panel's top is near the top of
+        // the window, clear of the action bar at the bottom however short the window is.
+        val strip = rule.onNodeWithTag(BookDetailTabsTestTags.STRIP).bounds()
+        val restingTop = rule.onNodeWithTag(BookDetailTestTags.TOP_BAR).bounds().bottom + strip.height
+        rule.scrollTo(scroll, (strip.top - restingTop).roundToInt())
+        assertEquals("the strip moved up to rest a strip's height under the bar", restingTop, rule.stripTop(), 1f)
 
-        val topRow = rule.pixelAt(x = 80, y = rule.onNodeWithTag(PROBE).bounds().top + 1)
+        val topRow = rule.pixelAt(x = rule.clearOfTheRibbonX(), y = rule.onNodeWithTag(PROBE).bounds().top + 1)
         assertEquals(Color.Red.toArgb(), topRow)
     }
+
+    /** A column under the Overview tab: clear of the Highlights tab's ribbon, which hangs below the strip. */
+    private fun ComposeContentTestRule.clearOfTheRibbonX(): Int =
+        tabNode(BookDetailTab.Overview).bounds().center.x.roundToInt()
 
     @Test
     fun clippingAboveTheStrip_leavesWhatOverhangsTheOtherSidesDrawn() {
