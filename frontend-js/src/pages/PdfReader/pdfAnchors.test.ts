@@ -118,6 +118,9 @@ const highlight = (
   noteHtml: null,
   anchor,
   createdAt: 0,
+  spineIndex: null,
+  chapterTitle: null,
+  percentThroughBook: null,
 });
 
 describe("paintList", () => {

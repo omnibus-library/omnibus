@@ -36,6 +36,19 @@ extension HighlightColor {
     }
 }
 
+extension View {
+    /// Makes this view the scroll target `id`, aimed `clearance` above where it sits, so a jump to it
+    /// lands it below the pinned tabs rather than under them.
+    func jumpAnchor<ID: Hashable>(_ id: ID, clearance: CGFloat) -> some View {
+        background(alignment: .top) {
+            Color.clear
+                .frame(height: clearance)
+                .alignmentGuide(.top) { $0[.bottom] }
+                .id(id)
+        }
+    }
+}
+
 /// A bookmark's silhouette, with the notch at its foot.
 struct RibbonShape: Shape {
     func path(in rect: CGRect) -> Path {

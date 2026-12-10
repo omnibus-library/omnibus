@@ -168,6 +168,14 @@ internal class BookDetailTabState(
         }
     }
 
+    override fun scrollToElement(element: LayoutCoordinates) {
+        val top = topInHost(element) ?: return
+        pending?.cancel()
+        pending = scope.launch {
+            activeScroller().scrollTo(anchorScrollTarget(stripTopPx + top, pinTopPx, stripHeightPx, clearancePx, activeMaxScroll()))
+        }
+    }
+
     override fun register(anchor: BookDetailAnchor, coordinates: LayoutCoordinates) {
         anchors[anchor] = coordinates
     }
@@ -195,10 +203,13 @@ internal class BookDetailTabState(
 
     private fun activeMaxScroll(): Int = if (twoPane) paneMaxScroll() else maxScroll()
 
-    private fun registryTop(anchor: BookDetailAnchor): Int? {
+    private fun registryTop(anchor: BookDetailAnchor): Int? = topInHost(anchors[anchor])
+
+    /** [target]'s top in the host, which does not change with scroll, or null while it or the host isn't placed. */
+    private fun topInHost(target: LayoutCoordinates?): Int? {
         val host = hostCoordinates?.takeIf { it.isAttached } ?: return null
-        val target = anchors[anchor]?.takeIf { it.isAttached } ?: return null
-        return host.localPositionOf(target, Offset.Zero).y.roundToInt()
+        val placed = target?.takeIf { it.isAttached } ?: return null
+        return host.localPositionOf(placed, Offset.Zero).y.roundToInt()
     }
 }
 
