@@ -1,7 +1,7 @@
 //  ClubsCodecTests.swift
 //  The club routes' wire contract with `omnibus_shared::clubs`, decoded from JSON
 //  literals shaped like the Rust types' serde output, so drift fails here rather
-//  than as a blank Clubs tab. Pins every key, both flattened types, and every
+//  than as a blank Clubs screen. Pins every key, both flattened types, and every
 //  enum case each way.
 
 import Foundation

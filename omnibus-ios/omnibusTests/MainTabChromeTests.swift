@@ -16,6 +16,7 @@ import Testing
     #expect(!Destination.author(id: 1).hidesTabBar)
     #expect(!Destination.shelves.hidesTabBar)
     #expect(!Destination.settings.hidesTabBar)
+    #expect(!Destination.clubs.hidesTabBar)
 }
 
 @Test func aStackYieldsTheBottomEdgeUntilTheDetailItselfPops() {
@@ -37,7 +38,6 @@ import Testing
     var paths = TabPaths()
     paths.library = [.book(uuid: "library")]
     paths.search = [.author(id: 1)]
-    paths.clubs = [.club(id: 1)]
     paths.stats = [.readingGoals]
     paths.you = [.settings]
 
@@ -45,7 +45,6 @@ import Testing
     // simply answer for the wrong tab, so each pairing is pinned by hand.
     #expect(paths[.library] == [.book(uuid: "library")])
     #expect(paths[.search] == [.author(id: 1)])
-    #expect(paths[.clubs] == [.club(id: 1)])
     #expect(paths[.stats] == [.readingGoals])
     #expect(paths[.you] == [.settings])
 }
@@ -54,13 +53,11 @@ import Testing
     var paths = TabPaths()
     paths[.library] = [.book(uuid: "library")]
     paths[.search] = [.author(id: 1)]
-    paths[.clubs] = [.club(id: 1)]
     paths[.stats] = [.readingGoals]
     paths[.you] = [.settings]
 
     #expect(paths.library == [.book(uuid: "library")])
     #expect(paths.search == [.author(id: 1)])
-    #expect(paths.clubs == [.club(id: 1)])
     #expect(paths.stats == [.readingGoals])
     #expect(paths.you == [.settings])
 }
@@ -73,7 +70,6 @@ import Testing
     // — that is the whole reason the answer is scoped to the selection.
     #expect(paths[.library].hidesTabBar)
     #expect(!paths[.search].hidesTabBar)
-    #expect(!paths[.clubs].hidesTabBar)
     #expect(!paths[.stats].hidesTabBar)
     #expect(!paths[.you].hidesTabBar)
 }
@@ -84,4 +80,13 @@ import Testing
         #expect(paths[tab].isEmpty)
         #expect(!paths[tab].hidesTabBar)
     }
+}
+
+// MARK: - What closes when clubs are turned off
+
+@Test func onlyTheClubsScreensCloseWhenClubsAreTurnedOff() {
+    #expect(Destination.clubs.isClubScreen)
+    #expect(Destination.club(id: 1).isClubScreen)
+    #expect(!Destination.book(uuid: "u").isClubScreen)
+    #expect(!Destination.wishlists.isClubScreen)
 }

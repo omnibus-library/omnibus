@@ -40,6 +40,9 @@ struct ClubsAPI: Sendable {
     /// A book's chapters, in order: where each starts, for the lanes' divisions, and the
     /// spine document it opens in, for filing notes under it. Book data, not club data.
     var chapters: @Sendable (String) async throws -> [AlignmentEbookChapter]
+    /// A book's own table of contents and how many documents it has, which the Notes map falls back
+    /// on for a book whose chapters above are too few. Book data, not club data.
+    var chapterList: @Sendable (String) async throws -> ChapterList
     /// Other members' notes on the club's current book.
     var clubNotes: @Sendable (Int64) async throws -> SharedNotes
     /// Every note others shared on a book that you may see.
@@ -113,6 +116,7 @@ struct ClubsAPI: Sendable {
             let alignment: AlignmentView = try await APIClient.shared.get("/api/books/\(uuid)/alignment")
             return alignment.ebook?.chapters ?? []
         },
+        chapterList: { try await APIClient.shared.get("/api/ebooks/\(ClubsAPI.pathSegment($0))/chapters") },
         clubNotes: { try await APIClient.shared.get("/api/clubs/\($0)/notes") },
         bookNotes: { try await APIClient.shared.get("/api/books/\(ClubsAPI.pathSegment($0))/shared-notes") },
         myHighlights: { try await APIClient.shared.get("/api/highlights/book/\(ClubsAPI.pathSegment($0))") },
@@ -130,7 +134,7 @@ struct ClubsAPI: Sendable {
 enum ClubFailure: Equatable {
     /// The server can't be reached; the screen shows its offline state.
     case offline
-    /// An admin turned clubs off; the tab goes away.
+    /// An admin turned clubs off; Clubs go away.
     case disabled
     /// The club is gone, or private to someone else.
     case notFound
@@ -168,7 +172,7 @@ enum ClubFailure: Equatable {
 
 /// Whether this server has clubs on, as the last club answer said.
 ///
-/// Remembered across launches so the tab doesn't appear and then vanish on a
+/// Remembered across launches so Clubs don't appear and then vanish on a
 /// server with clubs off. Only the admin switch's own answer, or a probe of a
 /// server from before clubs, turns it off, and any successful club read turns it
 /// back on; an offline launch keeps the last
@@ -186,7 +190,7 @@ final class ClubsAvailability {
         isAvailable = defaults.object(forKey: Self.defaultsKey) as? Bool ?? true
     }
 
-    /// Record a failed club call: only `clubs_disabled` turns the tab off.
+    /// Record a failed club call: only `clubs_disabled` turns Clubs off.
     func noteFailure(_ failure: ClubFailure) {
         if failure == .disabled { set(false) }
     }

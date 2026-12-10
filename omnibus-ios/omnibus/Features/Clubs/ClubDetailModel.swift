@@ -90,6 +90,11 @@ final class ClubDetailModel {
     private(set) var club: Club?
     /// The current book's chapters; empty until read, or without an EPUB.
     private(set) var chapters: [AlignmentEbookChapter] = []
+    /// Whether `chapters` being empty means anything yet.
+    private(set) var chaptersAnswer = ReadAnswer.waiting
+    /// The current book's own table of contents, for a Notes map whose `chapters` are too few.
+    private(set) var chapterList: ChapterList?
+    private(set) var chapterListAnswer = ReadAnswer.waiting
     /// Where each chapter starts, in percent.
     var chapterStarts: [Double] { chapters.map(\.percent) }
     /// Who invited you, for an invitee's preview: the club read carries no invitations for them.
@@ -139,21 +144,29 @@ final class ClubDetailModel {
         }
     }
 
-    /// Chapters are a nicety for the lanes: without them a lane is one undivided bar.
+    /// Chapters are a nicety for the lanes, where without them a lane is one undivided bar, and the
+    /// columns of the Notes map, which waits for them. A failed read is asked again on the next load.
     private func loadChapters(for book: Book?) async {
         guard let book, book.hasEpub else {
             chapters = []
+            chapterList = nil
             chaptersFor = nil
+            chaptersAnswer = .known
+            chapterListAnswer = .known
             return
         }
         guard chaptersFor != book.uuid else { return }
-        do {
-            chapters = try await api.chapters(book.uuid)
-            chaptersFor = book.uuid
-        } catch {
-            chapters = []
-            chaptersFor = nil
-        }
+        chaptersAnswer = .waiting
+        chapterListAnswer = .waiting
+        async let alignment = api.chapters(book.uuid)
+        async let list = api.chapterList(book.uuid)
+        let readChapters = try? await alignment
+        let readList = try? await list
+        chapters = readChapters ?? []
+        chapterList = readList
+        chaptersAnswer = readChapters == nil ? .failed : .known
+        chapterListAnswer = readList == nil ? .failed : .known
+        chaptersFor = readChapters != nil && readList != nil ? book.uuid : nil
     }
 
     // MARK: - Who you are here

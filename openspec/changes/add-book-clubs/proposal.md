@@ -11,7 +11,7 @@ Omnibus is built for households, but reading together has no home in it: there i
 - **Club progress.** Joining a club shares your progress on its book with its members — percent read, finished, not tracked, and when you last read — regardless of the household stats setting.
 - **Shared notes.** A highlight can be shared with only you, one or more of your clubs, or everyone on the server: from the EPUB reader's selection menu when it is made, or later from the book page, which also covers highlights synced in from a Kobo or KOReader. Each shared note is hidden from a reader until their own progress passes its stored place in the book. Shared notes appear on the book page and on the club page; they never reach another reader's Kobo or KOReader.
 - **Assistant (MCP).** Read tools over clubs, member progress and unlocked notes, with the signed-in reader's exact view. The assistant can also act as a member on the user's behalf: join and leave clubs, answer invitations, suggest up-next books, share the user's highlights, and write a new shared note on a passage it quotes. A note the assistant writes is labelled as written by the assistant.
-- **Clients and docs.** Web (a Clubs nav item) and iOS (a fourth Clubs tab) ship together; v1 is not done until both do. Clubs are online-only. User docs cover clubs, shared notes and the admin switch.
+- **Clients and docs.** Web (a Clubs nav item) and iOS (a Clubs row under You, while in beta) ship together; v1 is not done until both do. Clubs are online-only. User docs cover clubs, shared notes and the admin switch.
 - **Deferred.** Club chat and polls are planned as the follow-up changes `add-club-chat` and `add-club-polls`, which build on this one.
 
 ## Capabilities
@@ -31,6 +31,6 @@ None — `openspec/specs/` holds no capabilities yet.
 - **shared/:** new wire types for clubs and shared notes.
 - **mcp/:** new read tools and member-level write tools.
 - **frontend-js/:** Clubs pages, the reader's selection popover and highlights list, the book page's Highlights & Journal tab, an admin settings control.
-- **omnibus-ios/:** a fourth tab, club screens, `AnnotationMenu`, the highlights list, `BookHighlightsTab`, and the offline highlight outbox carrying audience.
+- **omnibus-ios/:** a Clubs row under You, club screens, `AnnotationMenu`, the highlights list, `BookHighlightsTab`, and the offline highlight outbox carrying audience.
 - **site/:** new user docs pages and nav entries.
 - Tracked by epic #3188 (#3189 server, #3190 MCP, #3191 web, #3192 iOS, #3193 docs).

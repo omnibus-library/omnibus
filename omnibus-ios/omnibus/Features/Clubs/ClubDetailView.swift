@@ -280,8 +280,8 @@ struct ClubDetailView: View {
                 )
             case .notes:
                 ClubNotesTab(
-                    notes: notes, club: club, viewer: app.user, chapters: model.chapters,
-                    myClubs: myClubs.clubs,
+                    notes: notes, model: model, club: club, viewer: app.user, myClubs: myClubs.clubs,
+                    jumpClearance: BookDetailView.tabStrip + 16,
                     onShare: { showShare = true },
                     onOpenInBook: { openInBook($0) }
                 )

@@ -3,7 +3,7 @@
 //  screen, so a scripted screenshot tour reaches a page without tapping its
 //  way there. The tab comes first, then the screens to push, in order:
 //  `…/screen/you`, `…/screen/library/shelves/shelf/3`, `…/screen/search/author/12`.
-//  A club may name the tab its page opens on: `…/screen/clubs/club/3/notes`.
+//  A club may name the tab its page opens on: `…/screen/you/clubs/club/3/notes`.
 //  Consumed in `RootView` before the deep-link router, like `DebugOffline`,
 //  and applied by `MainTabView` once it is on screen.
 
@@ -111,6 +111,7 @@ final class DebugScreenLink {
         case "book": return rest.popFirst().map { .book(uuid: $0) }
         case "author": return rest.popFirst().flatMap(Int64.init).map { .author(id: $0) }
         case "shelf": return rest.popFirst().flatMap(Int64.init).map { .shelf(id: $0) }
+        case "clubs": return .clubs
         case "club": return rest.popFirst().flatMap(Int64.init).map { .club(id: $0) }
         case "tag": return rest.popFirst().map { .tag(name: $0) }
         case "genre": return rest.popFirst().map { .genre(name: $0) }

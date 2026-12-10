@@ -2,6 +2,8 @@
 //  The Highlights tab's book map as pure rules: the columns a book's structure gives, the column
 //  each highlight sits in, dots or bars, which chapters start open, and where the reader's
 //  marker goes. Ported from the web client's `bookMap.ts`, so both place a passage in one chapter.
+//  Other readers' notes ride along in each column beside the highlights it counts: listed and
+//  searched with them, never counted, so a club's notes never change the reader's own map.
 
 import Foundation
 
@@ -20,10 +22,15 @@ struct MapColumn: Equatable, Identifiable {
     var title: String
     /// This column's share of the map; every column's weight sums to 100.
     var weight: Double
-    /// In book order.
+    /// In book order: what the column counts — its marks, its row's count, the open rule.
     var highlights: [Highlight]
+    /// Other readers' notes in this chapter, in book order: listed beside `highlights`, never counted.
+    var others: [Highlight] = []
 
     var id: Int { index }
+
+    /// Whether the chapter has anything to list.
+    var isEmpty: Bool { highlights.isEmpty && others.isEmpty }
 }
 
 struct BookMap: Equatable {
@@ -35,13 +42,28 @@ struct BookMap: Equatable {
     var unplaced: [Highlight]
     /// A PDF-anchored highlight in a book whose map is the EPUB's, in book order.
     var pdfPages: [Highlight]
+    /// Other readers' notes with no readable place, listed with `unplaced` but never counted.
+    var othersUnplaced: [Highlight] = []
 
-    /// The columns that hold highlights, in book order.
-    var filled: [MapColumn] { columns.filter { !$0.highlights.isEmpty } }
+    /// The columns that hold anything to list, in book order.
+    var filled: [MapColumn] { columns.filter { !$0.isEmpty } }
 
-    /// Every highlight the map holds, placed or not.
+    /// Every highlight the map counts, placed or not.
     var total: Int {
         columns.reduce(0) { $0 + $1.highlights.count } + unplaced.count + pdfPages.count
+    }
+
+    /// The column each placed item sits in, by id: how a card with no anchor names its chapter.
+    var placedColumns: [Int64: Int] {
+        Dictionary(
+            columns.flatMap { column in (column.highlights + column.others).map { ($0.id, column.index) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
+    /// Every other reader's note the map lists, placed or not.
+    var othersTotal: Int {
+        columns.reduce(0) { $0 + $1.others.count } + othersUnplaced.count
     }
 }
 
@@ -189,9 +211,10 @@ enum BookMapRules {
         case unplaced
     }
 
-    /// Where an anchor sits: a column, the PDF pages group for a PDF anchor in an EPUB's map, or nowhere.
-    private static func place(_ anchor: String?, in structure: BookStructure) -> Place {
-        guard let anchor else { return .unplaced }
+    /// Where a highlight sits: a column, the PDF pages group for a PDF anchor in an EPUB's map, or
+    /// nowhere. One with no anchor of its own — another reader's note — sits where the server filed it.
+    private static func place(_ highlight: Highlight, in structure: BookStructure) -> Place {
+        guard let anchor = highlight.epubCFIRange else { return filed(highlight, in: structure) }
         let page = PDFAnchor.page(of: anchor)
         switch structure.format {
         case .pdf:
@@ -205,9 +228,22 @@ enum BookMapRules {
         }
     }
 
-    /// Puts each highlight in its column, or in unplaced or PDF pages, and picks the marks.
+    /// The column of an EPUB passage known only by its spine document: the entry opening in that
+    /// document whose title the server gave it, else the first opening there, else the entry it falls in.
+    private static func filed(_ highlight: Highlight, in structure: BookStructure) -> Place {
+        guard structure.format == .epub, let spine = highlight.spineIndex else { return .unplaced }
+        let chapters = structure.chapters
+        let sharing = chapters.indices.filter { chapters[$0].spineIndex == spine }
+        let title = highlight.chapterTitle?.nilIfBlank
+        if let title, let named = sharing.first(where: { chapters[$0].title == title }) { return .column(named) }
+        return .column(sharing.first ?? chapters.lastIndex { ($0.spineIndex ?? .max) < spine } ?? 0)
+    }
+
+    /// Puts each highlight in its column, or in unplaced or PDF pages, and picks the marks. `others`
+    /// are other readers' notes, placed the same way beside them but never counted.
     static func build(
-        _ highlights: [Highlight], structure: BookStructure, index: HighlightIndex? = nil
+        _ highlights: [Highlight], others: [Highlight] = [], structure: BookStructure,
+        index: HighlightIndex? = nil
     ) -> BookMap {
         let weights = columnWeights(structure.chapters)
         var columns = structure.chapters.enumerated().map { index, chapter in
@@ -219,8 +255,10 @@ enum BookMapRules {
         }
         var unplaced: [Highlight] = []
         var pdfPages: [Highlight] = []
+        var othersUnplaced: [Highlight] = []
+        let index = index ?? HighlightIndex(highlights + others)
         for highlight in HighlightList.sorted(highlights, by: .book, index: index) {
-            switch place(highlight.epubCFIRange, in: structure) {
+            switch place(highlight, in: structure) {
             case .column(let index) where columns.indices.contains(index):
                 columns[index].highlights.append(highlight)
             case .pdfPages:
@@ -229,18 +267,30 @@ enum BookMapRules {
                 unplaced.append(highlight)
             }
         }
+        for note in HighlightList.sorted(others, by: .book, index: index) {
+            if case .column(let index) = place(note, in: structure), columns.indices.contains(index) {
+                columns[index].others.append(note)
+            } else {
+                othersUnplaced.append(note)
+            }
+        }
         let crowded = columns.contains { $0.highlights.count > dotLimit }
-        return BookMap(columns: columns, marks: crowded ? .bars : .dots, unplaced: unplaced, pdfPages: pdfPages)
+        return BookMap(
+            columns: columns, marks: crowded ? .bars : .dots, unplaced: unplaced, pdfPages: pdfPages,
+            othersUnplaced: othersUnplaced
+        )
     }
 
     // MARK: - Open rows
 
     /// The chapters that start open; `position` is the reader's 0-based column, or `nil` when unknown.
+    /// Only what the map counts picks the one chapter: other readers' notes never lead.
     static func initialOpen(_ map: BookMap, position: Int?) -> Set<Int> {
         let filled = map.filled
         if map.total < openAllBelow { return Set(filled.map { $0.index }) }
-        let before = position.flatMap { position in filled.lastIndex { $0.index <= position } }
-        guard let start = before.map({ filled[$0] }) ?? filled.first else { return [] }
+        let counted = filled.filter { !$0.highlights.isEmpty }
+        let before = position.flatMap { position in counted.lastIndex { $0.index <= position } }
+        guard let start = before.map({ counted[$0] }) ?? counted.first ?? filled.first else { return [] }
         return [start.index]
     }
 
@@ -329,9 +379,33 @@ enum BookMapRules {
     }
 
     /// What a column or a row is called to a screen reader: its title and how many highlights it holds,
-    /// led by where the reader is when it is theirs.
-    static func chapterLabel(_ title: String, highlights: Int, reading: Bool = false) -> String {
-        let label = "\(title), \(StatsFormat.counted(Int64(highlights), "highlight"))"
+    /// led by where the reader is when it is theirs. `noun` names what the tab lists.
+    static func chapterLabel(
+        _ title: String, highlights: Int, reading: Bool = false, noun: String = "highlight"
+    ) -> String {
+        let label = "\(title), \(StatsFormat.counted(Int64(highlights), noun))"
         return reading ? "Reading now, \(label)" : label
+    }
+
+    // MARK: - Words
+
+    /// The row the open rule folds the other chapters into: "27 other chapters · 480 highlights", the
+    /// count left off when the chapters hold only other readers' notes.
+    static func foldLine(chapters: Int, items: Int, noun: String = "highlight") -> String {
+        let folded = StatsFormat.counted(Int64(chapters), "other chapter")
+        return items == 0 ? folded : "\(folded) · \(StatsFormat.counted(Int64(items), noun))"
+    }
+
+    /// The row after the last chapter: "4 more chapters, no highlights yet".
+    static func emptyChaptersLine(_ count: Int, noun: String = "highlight") -> String {
+        "\(count) more chapter\(count == 1 ? "" : "s"), no \(noun)s yet"
+    }
+
+    /// The most other readers' faces a column or a row shows before "+N".
+    static let avatarLimit = 3
+
+    /// What a column's or a row's faces are called: "Notes from 5 club members".
+    static func avatarsLabel(_ people: Int) -> String {
+        "Notes from \(StatsFormat.counted(Int64(people), "club member"))"
     }
 }

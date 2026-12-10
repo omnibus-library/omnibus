@@ -4,8 +4,13 @@
 //  may do once its write answers — whether a later tick was made since (then
 //  that one settles what is shown), and, for the reader, which has no list to
 //  read back, what the server last stored for each highlight.
+//
+//  A screen that does read its list back keeps its ticks as drafts over it,
+//  and clears them only after a reload no tick was made during: a fetch can
+//  answer before a later write lands, and adopting it would undo that tick.
 
 import Foundation
+import Observation
 
 @MainActor
 final class AudienceWriteChain {
@@ -60,5 +65,42 @@ final class StoredAudiences<Value> {
         guard inFlight[id] == 0 else { return nil }
         inFlight[id] = nil
         return stored.removeValue(forKey: id)
+    }
+}
+
+/// Audiences ticked but not yet read back, shown over a list the screen reloads once a burst of writes answers.
+@Observable @MainActor
+final class AudienceDrafts {
+    private(set) var drafts: [Int64: Highlight] = [:]
+    @ObservationIgnored private let chain = AudienceWriteChain()
+
+    /// `highlight` with the audience last ticked for it.
+    func shown(_ highlight: Highlight) -> Highlight {
+        guard let draft = drafts[highlight.id] else { return highlight }
+        var shown = highlight
+        shown.audience = draft.audience
+        shown.audienceClubs = draft.audienceClubs
+        return shown
+    }
+
+    /// Show `target` on `highlights` at once, then `send` it after every earlier write. The last of a
+    /// burst `reload`s, and the drafts clear only if no tick was made meanwhile — that tick's reload will.
+    @discardableResult
+    func change(
+        _ highlights: [Highlight], to target: SetAudience, clubs: [ClubSummary],
+        send: @escaping @MainActor () async -> Void,
+        reload: @escaping @MainActor () async -> Void
+    ) -> Task<Void, Never> {
+        for highlight in highlights {
+            var draft = shown(highlight)
+            draft.setAudience(target, clubs: clubs)
+            drafts[highlight.id] = draft
+        }
+        return Task { @MainActor in
+            guard await chain.send(send) else { return }
+            let mark = chain.generation
+            await reload()
+            if chain.isCurrent(mark) { drafts = [:] }
+        }
     }
 }

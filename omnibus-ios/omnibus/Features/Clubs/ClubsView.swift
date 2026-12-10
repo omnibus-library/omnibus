@@ -1,7 +1,7 @@
 //  ClubsView.swift
-//  The Clubs tab: the masthead, then invitations on a plate with the consent
-//  line, your clubs on grounds tinted by the book each is reading, and the open
-//  clubs you could join. + starts a new club.
+//  Clubs, pushed from You while clubs are in beta: invitations on a plate with
+//  the consent line, your clubs on grounds tinted by the book each is reading,
+//  and the open clubs you could join. + starts a new club.
 //
 //  Online-only: offline it is the app's empty state at once, never a spinner
 //  waiting out a timeout, and never a stale list.
@@ -9,51 +9,43 @@
 import SwiftUI
 
 struct ClubsView: View {
-    @Binding var path: [Destination]
-
     @Environment(\.palette) private var palette
     @Environment(AppState.self) private var app
-    @Environment(TabReselect.self) private var reselect
+    @Environment(\.openDestination) private var openDestination
     @State private var model = ClubsIndexModel()
     @State private var showCreate = false
+    /// Set after the first load, so coming back from a club page reloads and the first appearance doesn't twice.
+    @State private var loadedOnce = false
     private var connectivity = Connectivity.shared
 
-    init(path: Binding<[Destination]>) {
-        _path = path
-    }
-
     var body: some View {
-        NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Masthead(title: "Clubs") { addButton }
-                    content
-                }
+        ScrollView {
+            content
                 .padding(.bottom, 40)
-            }
-            .scrollIndicators(.hidden)
-            .background(ScreenBackground())
-            .toolbar(.hidden, for: .navigationBar)
-            .topEdgeScrim()
-            .refreshTask { await model.load() }
-            .withDestinations()
         }
-        .task { await model.load() }
-        // Back at the root after a club page: joining, leaving or deleting there changes this list.
-        .onChange(of: path.isEmpty) { _, atRoot in
-            if atRoot { Task { await model.load() } }
+        .scrollIndicators(.hidden)
+        .background(ScreenBackground())
+        .navigationTitle("Clubs")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { addButton }
+        }
+        .refreshTask { await model.load() }
+        .task {
+            await model.load()
+            loadedOnce = true
+        }
+        // Back from a club page: joining, leaving or deleting there changes this list.
+        .onAppear {
+            if loadedOnce { Task { await model.load() } }
         }
         .onChange(of: connectivity.isOnline) { _, online in
             if online, model.phase == .offline { Task { await model.load() } }
         }
-        .onChange(of: reselect.token) { _, _ in
-            guard reselect.tab == .clubs, !path.isEmpty else { return }
-            path.removeAll()
-        }
         .sheet(isPresented: $showCreate) {
             ClubFormSheet(mode: .create) { form in
                 let club = try await model.create(form.createRequest)
-                path.append(.club(id: club.id))
+                openDestination(.club(id: club.id))
             }
         }
         .alert(
@@ -108,7 +100,7 @@ struct ClubsView: View {
                     onAnswer: { accept in
                         Task {
                             if let id = await model.answer(invitation, accept: accept) {
-                                path.append(.club(id: id))
+                                openDestination(.club(id: id))
                             }
                         }
                     }
@@ -148,13 +140,7 @@ struct ClubsView: View {
             showCreate = true
         } label: {
             Image(systemName: "plus")
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(palette.accentColor)
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(palette.bg2Color))
-                .overlay(Circle().strokeBorder(palette.line2.color, lineWidth: 0.5))
         }
-        .buttonStyle(PressableStyle())
         .accessibilityLabel("New club")
         .accessibilityIdentifier("clubs-new")
     }

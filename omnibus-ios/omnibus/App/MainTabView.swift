@@ -1,5 +1,5 @@
 //  MainTabView.swift
-//  The signed-in shell: five native tabs, one NavigationStack each (so every
+//  The signed-in shell: four native tabs, one NavigationStack each (so every
 //  push gets interactive swipe-back for free). On a compact iPhone the system
 //  tab bar is hidden and replaced by `OmnibusTabBar` in a bottom safe-area
 //  inset, with the audiobook mini player stacked directly above it; where the
@@ -40,6 +40,8 @@ enum Destination: Hashable {
     case searchResults(query: String)
     /// Every household review of one book, full width: the row's "See all".
     case householdReviews(uuid: String)
+    /// Your clubs, invitations and open clubs, pushed from You while clubs are in beta.
+    case clubs
     case club(id: Int64)
 
     /// Whether this screen draws its own bottom-edge chrome, so the tab bar
@@ -47,6 +49,14 @@ enum Destination: Hashable {
     var hidesTabBar: Bool {
         switch self {
         case .book, .club: true
+        default: false
+        }
+    }
+
+    /// A clubs screen, which goes away when an admin turns clubs off.
+    var isClubScreen: Bool {
+        switch self {
+        case .clubs, .club: true
         default: false
         }
     }
@@ -68,7 +78,7 @@ extension [Destination] {
     }
 }
 
-/// The five tabs' navigation stacks, held together so the tab → stack mapping
+/// The four tabs' navigation stacks, held together so the tab → stack mapping
 /// is one nameable thing rather than a `switch` buried in a view.
 ///
 /// Worth a type of its own because a transposed case in the subscript type
@@ -78,7 +88,6 @@ extension [Destination] {
 struct TabPaths: Equatable {
     var library: [Destination] = []
     var search: [Destination] = []
-    var clubs: [Destination] = []
     var stats: [Destination] = []
     var you: [Destination] = []
 
@@ -87,7 +96,6 @@ struct TabPaths: Equatable {
             switch tab {
             case .library: library
             case .search: search
-            case .clubs: clubs
             case .stats: stats
             case .you: you
             }
@@ -96,7 +104,6 @@ struct TabPaths: Equatable {
             switch tab {
             case .library: library = newValue
             case .search: search = newValue
-            case .clubs: clubs = newValue
             case .stats: stats = newValue
             case .you: you = newValue
             }
@@ -171,12 +178,6 @@ struct MainTabView: View {
             Tab(AppTab.search.label, systemImage: AppTab.search.icon, value: AppTab.search) {
                 tabRoot(.search, SearchTab(path: $paths.search))
             }
-            // Gone while an admin has clubs off; the server's `clubs_disabled` answer decides it.
-            if clubs.isAvailable {
-                Tab(AppTab.clubs.label, systemImage: AppTab.clubs.icon, value: AppTab.clubs) {
-                    tabRoot(.clubs, ClubsView(path: $paths.clubs))
-                }
-            }
             Tab(AppTab.stats.label, systemImage: AppTab.stats.icon, value: AppTab.stats) {
                 tabRoot(.stats, StatsView(path: $paths.stats))
             }
@@ -207,10 +208,7 @@ struct MainTabView: View {
                         MiniPlayerBar()
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    OmnibusTabBar(
-                        selection: $selection,
-                        tabs: AppTab.visible(clubsAvailable: clubs.isAvailable)
-                    ) { tab in
+                    OmnibusTabBar(selection: $selection) { tab in
                         reselect.fire(tab)
                     }
                 }
@@ -254,14 +252,16 @@ struct MainTabView: View {
             )
         }
         // Whether clubs are on is the server's to say; asked on launch and whenever it comes back.
+        // You's Clubs row follows the answer, and a club screen left open is closed.
         .task { await clubs.probe() }
         .onChange(of: connectivity.isOnline) { _, online in
             if online { Task { await clubs.probe() } }
         }
         .onChange(of: clubs.isAvailable) { _, available in
             guard !available else { return }
-            paths.clubs = []
-            if selection == .clubs { selection = .library }
+            for tab in AppTab.allCases {
+                if let first = paths[tab].firstIndex(where: \.isClubScreen) { paths[tab].removeSubrange(first...) }
+            }
         }
         .onChange(of: Presentation.shared.requestedTab) { _, tab in
             guard let tab else { return }
@@ -476,6 +476,8 @@ struct DestinationRouter: ViewModifier {
                 SearchResultsView(query: query, title: "“\(query)”")
             case let .householdReviews(uuid):
                 HouseholdReviewsView(uuid: uuid)
+            case .clubs:
+                ClubsView()
             case let .club(id):
                 ClubDetailView(id: id)
                     .id(id)

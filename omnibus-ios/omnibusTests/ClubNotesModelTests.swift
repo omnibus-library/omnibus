@@ -1,7 +1,7 @@
 //  ClubNotesModelTests.swift
 //  The club's Notes tab against a fake `ClubsAPI`: what it reads, which state
-//  it shows, the order notes come in, which highlights the picker offers, and
-//  sharing with its Undo.
+//  it shows, the notes it hands the Book Map and their order, which highlights
+//  the picker offers, and sharing with its Undo.
 
 import Foundation
 import Testing
@@ -21,7 +21,7 @@ private func highlight(
     _ id: Int64, spine: Int64? = 1, made: Int64 = 1, audience: SetAudience = .onlyMe
 ) -> Highlight {
     var row = Highlight(
-        id: id, bookUUID: "u-p", epubCFIRange: "epubcfi(/6/4)", color: .amber, note: nil,
+        id: id, bookUUID: "u-p", epubCFIRange: spine.map { "epubcfi(/6/\(($0 + 1) * 2)!/4/2,/1:0,/1:5)" }, color: .amber, note: nil,
         text: "mine \(id)", clientID: nil, createdAt: made, spineIndex: spine
     )
     row.setAudience(audience, clubs: [])
@@ -52,7 +52,7 @@ struct ClubNotesModelTests {
         await model.load(bookUUID: "u-p")
         #expect(model.phase == .loaded)
         #expect(model.shared.lockedCount == 4)
-        #expect(model.items.map(\.id) == ["h-5", "n-9"])
+        #expect(model.notes.map(\.id) == [5, 9])
         #expect(model.state(hasBook: true, tracked: true) == .notes)
     }
 
@@ -83,12 +83,21 @@ struct ClubNotesModelTests {
         #expect(model.state(hasBook: true, tracked: true) == .empty)
     }
 
-    @Test func orderedPutsNotesInBookOrderWithYoursAfterOthersInTheirDocument() {
-        let items = ClubNotesModel.ordered(
-            theirs: [note(1, spine: 3, bp: 6000), note(2, spine: 1, bp: 1500), note(3, spine: nil, bp: 9000)],
-            mine: [highlight(7, spine: 1, made: 9), highlight(8, spine: 1, made: 2), highlight(9, spine: 2)]
+    @Test func notesAreYoursSharedWithTheClubAndOthersInBookOrderByTheirIndex() async {
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                clubNotes: { _ in
+                    SharedNotes(notes: [note(1, spine: 3, bp: 6000), note(2, spine: 1, bp: 1500), note(3, spine: 1, bp: 900)], lockedCount: 0)
+                },
+                myHighlights: { _ in [highlight(7, spine: 1, audience: .club(1)), highlight(8, spine: 2)] }
+            )
         )
-        #expect(items.map(\.id) == ["n-2", "h-8", "h-7", "h-9", "n-1", "n-3"])
+        await model.load(bookUUID: "u-p")
+        #expect(Set(model.notes.map(\.id)) == [7, 1, 2, 3])
+        // Yours carry their place in the document; others' are kept in passage order after them.
+        #expect(HighlightList.sorted(model.notes, by: .book, index: model.index).map(\.id) == [7, 3, 2, 1])
+        #expect(model.sharedIndex.author(of: model.notes.first { $0.id == 2 }!)?.name == "Maya Lin")
     }
 
     @Test func shareableLeavesOutWhatIsAlreadyWithThisClub() async {
@@ -195,67 +204,60 @@ struct ClubNotesModelTests {
         #expect(Set(await log.writes) == ["6→club:1+2", "7→club:1"])
     }
 
-    // MARK: - Chapters
-
-    private func chapter(_ title: String, spine: Int64?) -> AlignmentEbookChapter {
-        AlignmentEbookChapter(title: title, percent: 0, spineIndex: spine)
-    }
-
-    @Test func groupedFilesEachNoteUnderTheChapterItsSpineDocumentBelongsTo() {
-        let items: [ClubNoteItem] = [
-            .theirs(note(1, spine: 2, bp: 100)), .mine(highlight(2, spine: 3)), .theirs(note(3, spine: 5, bp: 900))
-        ]
-        let groups = ClubNotesModel.grouped(
-            items, chapters: [chapter("Down the Hole", spine: 2), chapter("  ", spine: 5)]
+    @Test func setAudienceKeepsATickMadeWhileTheReloadRunsSoTheNextTickBuildsOnIt() async {
+        let server = FakeAudienceServer()
+        let readHeld = Gate()
+        let secondHeld = Gate()
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                myHighlights: { _ in
+                    let (read, call) = await server.read()
+                    // The reload after the first tick answers late, with what it read before B landed.
+                    if call == 2 { await readHeld.wait() }
+                    return [highlight(5, audience: read)]
+                },
+                setAudience: { _, target in
+                    if target == .club(1, 2) { await secondHeld.wait() }
+                    await server.write(target)
+                }
+            )
         )
-        #expect(groups.map(\.id) == ["c1", "c2"])
-        #expect(groups.map(\.number) == [1, 2])
-        #expect(groups.map(\.title) == ["Down the Hole", nil])
-        #expect(groups.map { $0.items.map(\.id) } == [["n-1", "h-2"], ["n-3"]])
+        await model.load(bookUUID: "u-p")
+
+        let tickA = Task { await model.setAudience(model.mine[0], to: .club(1)) }
+        #expect(await eventually { server.reads == 2 })
+        let tickB = Task { await model.setAudience(model.mine[0], to: .club(1, 2)) }
+        #expect(await eventually { model.mine.first?.audienceTarget == .club(1, 2) })
+        await readHeld.open()
+        await tickA.value
+        #expect(model.mine.first?.audienceTarget == .club(1, 2))
+
+        let pickC = model.mine[0].audienceTarget.toggling(.club(3))
+        let tickC = Task { await model.setAudience(model.mine[0], to: pickC) }
+        await secondHeld.open()
+        await tickB.value
+        await tickC.value
+        #expect(server.writes == [.club(1), .club(1, 2), .club(1, 2, 3)])
+        #expect(server.audience == .club(1, 2, 3))
+        #expect(model.mine.first?.audienceTarget == .club(1, 2, 3))
+    }
+}
+
+/// One highlight's audience as a fake server holds it, and the reads and writes it took.
+@MainActor
+private final class FakeAudienceServer {
+    var audience = SetAudience.onlyMe
+    var reads = 0
+    var writes: [SetAudience] = []
+
+    func read() -> (SetAudience, Int) {
+        reads += 1
+        return (audience, reads)
     }
 
-    @Test func groupedPicksAmongChaptersSharingADocumentByTheNotesTitleAndKeepsBookOrder() {
-        var third = note(1, spine: 2, bp: 100)
-        third.chapterTitle = "III"
-        var fourth = note(2, spine: 2, bp: 300)
-        fourth.chapterTitle = "IV"
-        var mine = highlight(3, spine: 2)
-        mine.chapterTitle = "III"
-        let groups = ClubNotesModel.grouped(
-            [.theirs(third), .theirs(fourth), .mine(mine), .theirs(note(4, spine: 1, bp: 50))],
-            chapters: [chapter("I", spine: 1), chapter("III", spine: 2), chapter("IV", spine: 2)]
-        )
-        #expect(groups.map(\.id) == ["c1", "c2", "c3"])
-        #expect(groups.map { $0.items.map(\.id) } == [["n-4"], ["n-1", "h-3"], ["n-2"]])
-    }
-
-    @Test func groupedFallsBackToTheServersTitleThenToNoChapter() {
-        var titled = note(1, spine: nil, bp: 100)
-        titled.chapterTitle = "Prologue"
-        let groups = ClubNotesModel.grouped(
-            [.theirs(titled), .theirs(note(2, spine: 0, bp: 200))], chapters: [chapter("One", spine: 1)]
-        )
-        #expect(groups.map(\.id) == ["t-Prologue", "none"])
-        #expect(groups.map(\.number) == [nil, nil])
-        #expect(groups.map(\.title) == ["Prologue", nil])
-    }
-
-    @Test func aChapterRowNamesItsTitleItsNumberOrNeither() {
-        let both = ClubNoteGroup(id: "c2", number: 2, title: "The Pool", items: [])
-        let numbered = ClubNoteGroup(id: "c3", number: 3, title: nil, items: [])
-        let neither = ClubNoteGroup(id: "none", number: nil, title: nil, items: [])
-        #expect(ClubChapterRow.title(both) == "The Pool")
-        #expect(ClubChapterRow.eyebrow(both) == "Ch. 2")
-        #expect(ClubChapterRow.title(numbered) == "Chapter 3")
-        #expect(ClubChapterRow.eyebrow(numbered) == nil)
-        #expect(ClubChapterRow.title(neither) == "No chapter")
-        #expect(ClubChapterRow.eyebrow(neither) == nil)
-    }
-
-    @Test func aCardsFooterLeadsWithItsChapterWhenItHasOne() {
-        let made: Int64 = 1_796_817_600
-        let day = DetailFormat.shortDay(unix: made)
-        #expect(ClubNoteLine.footer(chapter: 2, createdAt: made) == "Ch. 2 \u{b7} \(day)")
-        #expect(ClubNoteLine.footer(chapter: nil, createdAt: made) == day)
+    func write(_ target: SetAudience) {
+        writes.append(target)
+        audience = target
     }
 }

@@ -1,7 +1,7 @@
 //  ClubsFlowTests.swift
 //  What the club screens say: the cards' lines, the invitation's kicker, dates,
 //  the finish sheet's count, a lane's chapter — and the form's request bodies
-//  and the answers that hide the tab.
+//  and the answers that hide Clubs.
 
 import Foundation
 import Testing
@@ -184,7 +184,7 @@ struct ClubsAvailabilityTests {
         #expect(!ClubsAvailability(defaults: defaults).isAvailable)
     }
 
-    @Test func probeHidesTheTabWhenTheServerHasClubsOff() async {
+    @Test func probeHidesClubsWhenTheServerHasClubsOff() async {
         let availability = clubsAvailability()
         await availability.probe(api: fakeClubsAPI(invitations: {
             throw APIError.http(status: 403, message: "clubs_disabled")
@@ -192,20 +192,15 @@ struct ClubsAvailabilityTests {
         #expect(!availability.isAvailable)
     }
 
-    @Test func probeHidesTheTabOnAServerFromBeforeClubs() async {
+    @Test func probeHidesClubsOnAServerFromBeforeClubs() async {
         let availability = clubsAvailability()
         await availability.probe(api: fakeClubsAPI(invitations: { throw APIError.http(status: 404, message: "") }))
         #expect(!availability.isAvailable)
     }
 
-    @Test func probeKeepsTheTabOfflineSoItsOfflineStateStaysReachable() async {
+    @Test func probeKeepsClubsShownOfflineSoTheirOfflineStateStaysReachable() async {
         let availability = clubsAvailability()
         await availability.probe(api: fakeClubsAPI(invitations: { throw APIError.offline }))
         #expect(availability.isAvailable)
-    }
-
-    @Test func clubsTabIsLeftOutOfTheBarWhileClubsAreOff() {
-        #expect(AppTab.visible(clubsAvailable: true) == [.library, .search, .clubs, .stats, .you])
-        #expect(AppTab.visible(clubsAvailable: false) == [.library, .search, .stats, .you])
     }
 }

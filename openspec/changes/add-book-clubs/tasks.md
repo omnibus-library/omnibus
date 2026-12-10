@@ -49,7 +49,7 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 ## 6. iOS client
 
 - [x] 6.1 Mirror the club and shared-note wire types in `Models/`; verify codec tests in the `ScanCodecTests` style pinning keys and every enum case
-- [x] 6.2 Add `AppTab.clubs` and the Clubs index (invitations, my clubs, browse, create), hidden on `clubs_disabled`, online-only with the instant offline state from `APIClient`'s backoff; verify unit tests for the view models and the offline path with `--uitest-offline`
+- [x] 6.2 Add the Clubs index under You › Library (a row, not a tab, while clubs are in beta) (invitations, my clubs, browse, create), hidden on `clubs_disabled`, online-only with the instant offline state from `APIClient`'s backoff; verify unit tests for the view models and the offline path with `--uitest-offline`
 - [x] 6.3 Build the club page (two-thirds hero, tabs, member lanes, Past books, up next, owner controls, notes); verify view-model unit tests
 - [x] 6.4 Add the audience choice to `Reader/AnnotationMenu.swift`, and multi-select sharing, shared notes and the "via assistant" mark to `BookHighlightsTab.swift`; carry audience in `OpKind.highlight`; verify `OfflineSyncTests` covers an offline club highlight syncing shared
 - [x] 6.5 Add DEBUG screen links for the new screens and update the `ios-validate` skill per rule 98; verify `just ios-test`, `just ios-release-guard`, and an `ios-validate` tour of every club screen
@@ -66,8 +66,8 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 ## 9. Club Notes tab on the Book Map
 
 - [x] 9.1 Web: lay the club Notes tab out with the Book Map's map, chapter rows, open rule, By chapter / All with sorts, colour filters, search with marking, and card actions, without the audience tag or select mode; verify vitest for the pure modules and Storybook `play` stories at 1440px and 390px. Now built on the Book Map `highlights-book-map` shipped in `pages/BookDetail/` (`HighlightsBrowse`, `HighlightCard`, `bookMap`, `highlightList`), generalized for other readers' notes, rather than a copy of it
-- [ ] 9.2 iOS: lay `ClubNotesTab` out the same way in SwiftUI from the Book Map's phone design (map with "Jump to chapter", search with scope and summary, colour filters, By chapter / All with sorts, chapter rows, card menu), touching nothing under `Features/BookDetail/`; verify unit tests for the pure grouping, filtering and map maths, `just ios-test`, and an `ios-validate` tour
-- [ ] 9.3 Update the club Notes comps in Figma for both platforms, the shared-notes user docs, and the `ios-validate` skill's identifiers; verify `just site-docs-check`
+- [x] 9.2 iOS: lay `ClubNotesTab` out the same way in SwiftUI from the Book Map's phone design (map with "Jump to chapter", search with scope and summary, colour filters, By chapter / All with sorts, chapter rows, card menu); verify unit tests for the pure grouping, filtering and map maths, `just ios-test`, and an `ios-validate` tour. Now built on the Book Map `highlights-book-map` shipped in `Features/BookDetail/` (`HighlightsBrowser`, `BookMap`, `HighlightList`, `KeptLineRow`), generalized for other readers' notes, rather than a copy of it
+- [x] 9.3 Update the club Notes comps in Figma for both platforms, the shared-notes user docs, and the `ios-validate` skill's identifiers; verify `just site-docs-check`
 
 ## Workflow follow-up
 

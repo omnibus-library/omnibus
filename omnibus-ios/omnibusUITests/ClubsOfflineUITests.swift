@@ -1,7 +1,7 @@
 //  ClubsOfflineUITests.swift
-//  The Clubs tab with the server out of reach: launched into the signed-in
-//  shell in simulated airplane mode (`--uitest-offline`), the tab shows its
-//  offline state as soon as it opens — `APIClient` refuses without dialling —
+//  Clubs with the server out of reach: launched into the signed-in shell in
+//  simulated airplane mode (`--uitest-offline`), Clubs (under You while clubs
+//  are in beta) shows its offline state as soon as it opens — `APIClient` refuses without dialling —
 //  rather than a spinner that waits out a request timeout. Hermetic: nothing
 //  here reaches a server.
 
@@ -12,14 +12,18 @@ final class ClubsOfflineUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testClubsTabShowsTheOfflineStateAtOnce() throws {
+    func testClubsShowsTheOfflineStateAtOnce() throws {
         let app = XCUIApplication()
         app.launchArguments += ["--uitest-reset", "--uitest-shell", "--uitest-offline"]
         app.launch()
 
-        let tab = app.buttons["Clubs"].firstMatch
-        XCTAssertTrue(tab.waitForExistence(timeout: 20), "the shell should show a Clubs tab")
-        tab.tap()
+        let you = app.buttons["You"].firstMatch
+        XCTAssertTrue(you.waitForExistence(timeout: 20), "the shell should show a You tab")
+        you.tap()
+        let row = app.buttons["you-clubs"].firstMatch
+        for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
+        XCTAssertTrue(row.exists, "You should list Clubs")
+        row.tap()
 
         // Well inside the client's 10 s request timeout: the state comes from
         // the back-off, not from waiting a request out.

@@ -103,7 +103,7 @@ Deleting a club SHALL remove the club, its memberships, invitations, books and u
 - **THEN** the club is gone and those highlights remain, visible only to their author
 
 ### Requirement: An admin switch turns clubs on or off
-A server setting SHALL turn clubs on or off, on by default, changeable only by admins. While off, every club route SHALL answer that the feature is unavailable, clients SHALL hide the Clubs navigation item and tab, club-shared notes SHALL be hidden, and no club data SHALL be deleted. Binds: REST API, web, iOS, MCP.
+A server setting SHALL turn clubs on or off, on by default, changeable only by admins. While off, every club route SHALL answer that the feature is unavailable, clients SHALL hide the Clubs navigation item on the web and the Clubs row under You on iOS, club-shared notes SHALL be hidden, and no club data SHALL be deleted. Binds: REST API, web, iOS, MCP.
 
 #### Scenario: Turning clubs off and on again
 - **WHEN** an admin turns clubs off and later back on

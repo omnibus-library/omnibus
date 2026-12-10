@@ -1,5 +1,5 @@
 //  ClubsIndexModel.swift
-//  The Clubs tab's state: your invitations, your clubs and the open ones, read
+//  The Clubs screen's state: your invitations, your clubs and the open ones, read
 //  together, and the answers a reader gives from the page.
 //
 //  Online-only. A read that fails offline shows the offline state at once —

@@ -131,6 +131,31 @@ enum NoteAudienceChoice {
         return count == 1 ? "1 note ahead of you" : "\(count) notes ahead of you"
     }
 
+    /// `13 club notes ahead`: the book page's count of notes still locked, or nil when none are.
+    static func clubNotesAhead(_ count: Int64) -> String? {
+        guard count > 0 else { return nil }
+        return count == 1 ? "1 club note ahead" : "\(count) club notes ahead"
+    }
+
+    /// Where another reader's note is shared, for its card on the book page: its clubs' names
+    /// (`Sunday Readers, Night Owls`, the third on counted), or `Everyone`.
+    static func audienceWord(_ note: SharedNote) -> String? {
+        switch note.audience {
+        case .club: note.clubs.isEmpty ? nil : listed(note.clubs.map(\.name).sorted())
+        case .everyone: everyoneLabel
+        case .private: nil
+        }
+    }
+
+    /// Whether the book page says nothing about sharing: you are in no club, have shared none of your
+    /// highlights in the book, and can see no note from anyone on it, unlocked or still ahead.
+    static func isQuiet(clubs: [ClubSummary], highlights: [Highlight], shared: SharedNotes?) -> Bool {
+        clubs.isEmpty
+            && highlights.allSatisfy { $0.audience == .private }
+            && (shared?.notes.isEmpty ?? true)
+            && (shared?.lockedCount ?? 0) == 0
+    }
+
     /// `3 highlights shared.`
     static func sharedToast(_ count: Int) -> String {
         count == 1 ? "1 highlight shared." : "\(count) highlights shared."

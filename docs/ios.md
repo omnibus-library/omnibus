@@ -269,6 +269,19 @@ first draws, so opening a chapter never reorders the rows under the reader's han
 sort and search reads off a highlight (its document, its place in it, its note's text) is
 indexed once when the highlights arrive (`HighlightIndex`), not on every redraw.
 
+The same map lists other readers' notes, and a club's Notes tab is the same map. The tab's body is
+`HighlightsBrowser`, fed a `BookMapItems`: what it counts (marks, row counts, the open rule, the All
+view) and what it lists beside them uncounted. The book page counts the reader's own highlights
+and lists clubmates' unlocked notes beside them; a club's Notes counts every note on the tab. A
+shared note becomes a highlight-shaped item with no anchor (`SharedNote.asHighlight`), placed by
+the spine document and chapter title the server filed it under, its passage order kept by
+`HighlightIndex` positions; `SharedNoteIndex` looks up its writer by id for the card's byline and
+the faces over its column. The book page's select mode (`HighlightSelection`) ticks only what the
+filters show and drops what a filter hides; sharing goes through the bulk audience route in one
+request, recolour and delete through the outbox one highlight at a time. The book page stays quiet
+(`NoteAudienceChoice.isQuiet`) for a reader in no club, with nothing shared and no note to see: no
+audience tag, "Who can see it", select-to-share or locked count.
+
 ## Reader
 
 **Why the reader is a WebView.** iOS ships no EPUB renderer, and epub.js already
@@ -500,12 +513,14 @@ worktree's own; the recipe is the
 [ios-validate skill](../.claude/skills/ios-validate/SKILL.md). The release guard
 covers this hook too.
 
-**Clubs are online-only.** The Clubs tab and club pages (`Features/Clubs/`)
+**Clubs are online-only.** Clubs (a row under You › Library while clubs are in
+beta, not a tab) and club pages (`Features/Clubs/`)
 read and write through `ClubsAPI`, straight to `APIClient` with no `Cache.live`
 and nothing in the outbox, so offline they show the empty state the moment the
 client's back-off throws `APIError.offline`. `ClubsAvailability` remembers the
 server's last answer: a 403 with the body `clubs_disabled` (the admin switch)
-hides the tab, any club read that answers brings it back, and an offline launch
+hides the row and closes any club screen left open, any club read that answers
+brings it back, and an offline launch
 keeps the last answer so the offline state stays reachable.
 
 **Shared notes ride the highlight, not the outbox.** Who sees a highlight is
@@ -522,9 +537,9 @@ passage menu, and the book page's select-several — goes straight to
 `PUT /api/highlights/{id}/audience` or the bulk route and is off while offline.
 Other readers' notes are read online-only (`ClubNotesModel` for the club,
 `BookDetailModel.sharedNotes` for the book) and are never drawn in the reader.
-The club's Notes tab files them under the book's chapters
-(`ClubNotesModel.grouped`); where several chapters share one spine document,
-the chapter title the server gave the note picks among them.
+Both tabs lay them out on the Book Map (see The book page above); the
+club's Notes reads its columns from `ClubDetailModel`'s chapters and table of
+contents, and waits on them as the book page does.
 
 **Offline writes** follow [rule 08](../.claude/rules/08-offline-writes.md): the
 `OpKind` outbox in `Offline/SyncEngine.swift` carries per-user content state

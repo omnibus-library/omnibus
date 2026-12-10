@@ -52,7 +52,7 @@ struct ClubDetailModelTests {
         #expect(model.phase == .notFound)
     }
 
-    @Test func loadHidesTheTabWhenClubsAreOff() async {
+    @Test func loadHidesClubsWhenClubsAreOff() async {
         let availability = clubsAvailability()
         let model = ClubDetailModel(
             id: 1, api: fakeClubsAPI(club: { _ in throw APIError.http(status: 403, message: "clubs_disabled") }),
@@ -72,8 +72,36 @@ struct ClubDetailModelTests {
         let model = ClubDetailModel(id: 1, api: api, availability: clubsAvailability())
         await model.load()
         #expect(model.chapterStarts.isEmpty)
+        #expect(model.chaptersAnswer == .failed)
         await model.load()
         #expect(model.chapterStarts == [0, 50])
+        #expect(model.chaptersAnswer == .known)
+    }
+
+    @Test func loadReadsTheBooksOwnTableOfContentsForTheNotesMap() async {
+        var api = fakeClubsAPI(club: { _ in club() })
+        api.chapterList = { uuid in
+            ChapterList(hasText: uuid == "u-p", spineCount: 12, chapters: [])
+        }
+        let model = ClubDetailModel(id: 1, api: api, availability: clubsAvailability())
+        #expect(model.chapterListAnswer == .waiting)
+        await model.load()
+        #expect(model.chapterListAnswer == .known)
+        #expect(model.chapterList?.spineCount == 12)
+    }
+
+    @Test func aFailedTableOfContentsReadSaysSoAndIsAskedAgain() async {
+        let calls = CallCounter()
+        var api = fakeClubsAPI(club: { _ in club() })
+        api.chapterList = { _ in
+            if await calls.next() == 1 { throw APIError.offline }
+            return ChapterList(hasText: true, spineCount: 3, chapters: [])
+        }
+        let model = ClubDetailModel(id: 1, api: api, availability: clubsAvailability())
+        await model.load()
+        #expect(model.chapterListAnswer == .failed)
+        await model.load()
+        #expect(model.chapterListAnswer == .known)
     }
 
     @Test func aBookWhoseChaptersFailedIsAskedAgainWhenTheClubReturnsToIt() async {
@@ -96,7 +124,7 @@ struct ClubDetailModelTests {
         #expect(model.chapterStarts == [0, 50])
     }
 
-    @Test func aMissingClubLeavesTheTabUp() async {
+    @Test func aMissingClubLeavesClubsShown() async {
         let availability = clubsAvailability()
         let model = ClubDetailModel(
             id: 1, api: fakeClubsAPI(club: { _ in throw APIError.http(status: 404, message: "club not found") }),
