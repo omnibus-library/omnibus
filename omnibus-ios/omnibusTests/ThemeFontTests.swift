@@ -28,8 +28,24 @@ struct ThemeFontTests {
         }
     }
 
-    @Test func cormorantGaramondItalicResolvesByPostScriptName() {
-        #expect(UIFont(name: Font.DisplayFace.italic, size: 17) != nil)
+    @Test func cormorantGaramondItalicResolvesForEveryDisplayWeight() {
+        for weight in Self.weights {
+            let name = Font.DisplayFace.italicName(for: weight)
+            #expect(UIFont(name: name, size: 17) != nil, "italic weight \(weight) -> \(name)")
+        }
+    }
+
+    /// The highlight card asks for `.medium`, the quote card for the default.
+    @Test func displayItalicPicksTheMediumCutForMediumAndTheRegularCutByDefault() {
+        #expect(Font.DisplayFace.italicName(for: .medium) == Font.DisplayFace.mediumItalic)
+        #expect(Font.DisplayFace.italicName(for: .regular) == Font.DisplayFace.italic)
+    }
+
+    /// `UIFont(name:size:)` returns nil for an unknown name, so what this pins is that the
+    /// bundled file reports the PostScript name `DisplayFace.mediumItalic` references.
+    @Test func cormorantGaramondMediumItalicResolvesByPostScriptName() throws {
+        let medium = try #require(UIFont(name: Font.DisplayFace.mediumItalic, size: 17))
+        #expect(medium.fontName == "CormorantGaramond-MediumItalic")
     }
 
     @Test func instrumentSansResolvesForEveryUIWeight() {
