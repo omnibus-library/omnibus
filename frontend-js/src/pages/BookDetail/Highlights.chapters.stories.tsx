@@ -677,6 +677,17 @@ export const CardsNameTheChapterTheRowsDo: Story = {
 
 export const AJumpFarDownTheAllListLandsOnItsChapter: Story = {
   ...atWidth(1440),
+  // Compact cards leave the chapter within two tall windows, so the window is shorter.
+  parameters: {
+    viewport: {
+      options: {
+        window: {
+          name: "Window",
+          styles: { width: "1440px", height: "640px" },
+        },
+      },
+    },
+  },
   ...withBook(SIX_CHAPTERS_72),
   play: async ({ canvas, userEvent }) => {
     const map = within(await canvas.findByTestId("book-map"));

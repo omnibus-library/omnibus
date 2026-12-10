@@ -82,6 +82,10 @@ export const FewNotesDrawDotsAndOpenEveryChapter: Story = {
     await expect(
       panel.getByTestId("chapters-without-highlights"),
     ).toHaveTextContent("3 more chapters, no notes yet");
+    // Each row counts its clubmates' notes as the club's.
+    await expect(
+      row(panel, "Chapter 1")?.querySelector(".cr-club-count"),
+    ).toHaveTextContent("2 club notes");
   },
 };
 
@@ -249,7 +253,19 @@ export const SearchingCountsMarksAndDims: Story = {
     await expect(panel.getByTestId("highlights-summary")).toHaveTextContent(
       "2 matches in 2 chapters",
     );
+    await expect(panel.getByTestId("club-notes-count")).toHaveTextContent(
+      "2 matches for “house” in 3",
+    );
     await expect(column(panel, "Chapter 1, 1 note")).toBeEnabled();
+    // The row is named for the matches it shows.
+    await expect(
+      panel.getByRole("button", { name: "Chapter 1, 1 match", expanded: true }),
+    ).toHaveTextContent("1 match");
+    // A dot map draws each matching chapter's matches as a bar, as a bar map does.
+    await expect(map).toHaveAttribute("data-marks", "dots");
+    await expect(within(map).getAllByTestId("map-hit")).toHaveLength(2);
+    for (const c of columns(map).filter((c) => !c.classList.contains("is-dim")))
+      await expect(within(c).queryByTestId("map-dot")).toBeNull();
     await expect(columns(map)[2]).toHaveClass("is-dim");
     await expect(authors(panel)).toEqual(["Maya", "Theo"]);
     // Matches are marked in place, the text untouched.

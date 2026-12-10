@@ -17,7 +17,12 @@ import { classes } from "../../classes";
 import type { AudienceOption } from "../../components/Audience/audience";
 import { Button } from "../../components/Button/Button";
 import { ConfirmDialog } from "../../components/ConfirmModal/ConfirmModal";
-import { ChevronDownGlyph } from "../../components/Glyphs/Glyphs";
+import {
+  ChaptersGlyph,
+  CheckGlyph,
+  ChevronDownGlyph,
+  ListGlyph,
+} from "../../components/Glyphs/Glyphs";
 import { Loading } from "../../components/Loading/Loading";
 import { MenuButton } from "../../components/MoreMenu/MenuButton";
 import { count } from "../../format";
@@ -34,7 +39,12 @@ import {
   OPEN_ALL_BELOW,
   readerMark,
 } from "./bookMap";
-import { ChapterRows, type RowKey, type RowTicks } from "./ChapterRows";
+import {
+  ChapterRows,
+  type RowKey,
+  type RowTicks,
+  type TheirNoun,
+} from "./ChapterRows";
 import { EmptyNote } from "./EmptyNote";
 import type { Tick } from "./HighlightCard";
 import { HighlightsToolbar } from "./HighlightsToolbar";
@@ -68,12 +78,14 @@ export type ListingProps = {
   notes?: readonly Highlight[];
   /** Other readers' notes' authors, by highlight id, for the avatars. */
   authors: ReadonlyMap<number, ClubPerson>;
+  /** What a chapter row calls the other readers' notes in it: a club's, or any shared with you. */
+  theirNoun: TheirNoun;
   structure: Structure;
   card: CardFor;
   coarse: boolean;
   noun: Noun;
-  /** The section's heading, around the tools it is given. */
-  head: (tools?: ReactNode) => ReactNode;
+  /** The section's heading, around the tools it is given; `searchLine` is what a search says of itself, for its count. */
+  head: (tools?: ReactNode, searchLine?: string) => ReactNode;
   /** Said once after the last chapter, such as how many notes are still ahead. */
   footer?: ReactNode;
   select?: SelectWrites;
@@ -162,6 +174,7 @@ export function Listing({
   list,
   notes = NO_NOTES,
   authors,
+  theirNoun,
   structure,
   card,
   coarse,
@@ -193,6 +206,12 @@ export function Listing({
     setFilter(NO_FILTER);
     (field.current ?? body?.closest("section"))?.focus();
   };
+  const searching = filter.query.trim() !== "";
+  const shownCount = found.length + foundNotes.length;
+  // Out of everything searched: your own and the other readers' notes beside them.
+  const searchLine = searching
+    ? `${shownCount} ${shownCount === 1 ? "match" : "matches"} for “${filter.query.trim()}” in ${list.length + shownNotes.length}`
+    : undefined;
   const toolbar = (
     <HighlightsToolbar
       filter={filter}
@@ -209,6 +228,7 @@ export function Listing({
       data-testid="highlights-select"
       onClick={selection.start}
     >
+      <CheckGlyph size={14} />
       Select
     </button>
   );
@@ -297,10 +317,11 @@ export function Listing({
       return (
         <>
           {head(
-            <div className="hl-toolbar">
+            <div className="hl-toolbar" data-searching={searching || undefined}>
               {toolbar}
               {selectToggle && <div className="hl-views">{selectToggle}</div>}
             </div>,
+            searchLine,
           )}
           {structure.kind === "failed" && (
             <p className="hl-note" data-testid="highlights-structure-error">
@@ -321,12 +342,14 @@ export function Listing({
             structure={structure.structure}
             progress={structure.progress}
             head={head}
+            searchLine={searchLine}
             toolbar={toolbar}
             selectToggle={selectToggle}
             body={body}
             phone={phone}
             coarse={coarse}
             authors={authors}
+            theirNoun={theirNoun}
             selection={select ? selection : null}
           />
           {bar}
@@ -408,9 +431,9 @@ function startOpen(ruleOpen: ReadonlySet<number>, total: number) {
 type View = "chapters" | "all";
 
 const VIEWS = [
-  ["chapters", "By chapter"],
-  ["all", "All"],
-] as const satisfies readonly (readonly [View, string])[];
+  ["chapters", "By chapter", <ChaptersGlyph key="chapters" size={15} />],
+  ["all", "All", <ListGlyph key="all" size={15} />],
+] as const satisfies readonly (readonly [View, string, ReactNode])[];
 
 const SORT_LABELS: Record<HighlightSort, string> = {
   book: "Book order",
@@ -440,7 +463,7 @@ function ViewSwitch({
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset brings a border and min-width the au-sort rules never reset
     <div className="au-sort" role="group" aria-label={`${capital(noun)}s view`}>
-      {VIEWS.map(([key, label]) => (
+      {VIEWS.map(([key, label, icon]) => (
         <button
           key={key}
           type="button"
@@ -448,6 +471,7 @@ function ViewSwitch({
           aria-pressed={key === view}
           onClick={() => onView(key)}
         >
+          {icon}
           {label}
         </button>
       ))}
@@ -564,7 +588,8 @@ type BrowseProps = ShownProps & {
   everyNote: readonly Highlight[];
   structure: BookStructure;
   progress: Progress | null;
-  head: (tools?: ReactNode) => ReactNode;
+  head: (tools?: ReactNode, searchLine?: string) => ReactNode;
+  searchLine: string | undefined;
   toolbar: ReactNode;
   selectToggle: ReactNode;
   /** The element the cards are in, which a jump looks inside. */
@@ -572,6 +597,7 @@ type BrowseProps = ShownProps & {
   phone: boolean;
   coarse: boolean;
   authors: ReadonlyMap<number, ClubPerson>;
+  theirNoun: TheirNoun;
   /** Select mode, on a tab that has it. */
   selection: Selection | null;
 };
@@ -591,12 +617,14 @@ function Browse({
   structure,
   progress,
   head,
+  searchLine,
   toolbar,
   selectToggle,
   body,
   phone,
   coarse,
   authors,
+  theirNoun,
   selection,
 }: BrowseProps) {
   // The map's columns are too small a target for a finger, at any width.
@@ -717,7 +745,7 @@ function Browse({
   return (
     <>
       {head(
-        <div className="hl-toolbar">
+        <div className="hl-toolbar" data-searching={searching || undefined}>
           {toolbar}
           <div className="hl-views">
             <ViewSwitch view={view} onView={setView} noun={noun} />
@@ -728,6 +756,7 @@ function Browse({
             {selectToggle}
           </div>
         </div>,
+        searchLine,
       )}
       <BookMapView
         map={colourMap}
@@ -762,8 +791,10 @@ function Browse({
             foldOpen={rows.foldOpen}
             onFold={() => rows.setFoldOpen(!rows.foldOpen)}
             filtered={filtering}
+            searching={searching}
             card={card}
             authors={authors}
+            theirNoun={theirNoun}
             noun={noun}
             ticks={ticks}
           />

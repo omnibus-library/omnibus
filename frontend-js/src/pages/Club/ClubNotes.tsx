@@ -178,11 +178,14 @@ function Head({
   club,
   book,
   total,
+  searchLine,
   children,
 }: {
   club: Club;
   book: BookDetail | null;
   total: number;
+  /** What a search says of itself, in place of the count. */
+  searchLine?: string;
   children?: ReactNode;
 }) {
   return (
@@ -191,7 +194,7 @@ function Head({
         Notes{" "}
         {total > 0 && (
           <span className="bp-count" data-testid="club-notes-count">
-            {total}
+            {searchLine ?? total}
           </span>
         )}
       </h2>
@@ -241,12 +244,18 @@ function BookNotes({
       <Listing
         list={notes}
         authors={authors}
+        theirNoun="club note"
         structure={structure}
         card={cardWith(chapters)}
         coarse={coarse}
         noun="note"
-        head={(tools) => (
-          <Head club={club} book={book} total={notes.length}>
+        head={(tools, searchLine) => (
+          <Head
+            club={club}
+            book={book}
+            total={notes.length}
+            searchLine={searchLine}
+          >
             {tools}
           </Head>
         )}
