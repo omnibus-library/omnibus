@@ -16,6 +16,8 @@ html:has(.sheet-scrim) {
   outline: none;
 }
 .sheet-scrim.is-closing {
+  /* Leaving: a second tap on what is fading would answer a sheet that has already answered. */
+  pointer-events: none;
   animation: sheet-dim 160ms ease-in reverse forwards;
 }
 .sheet {
