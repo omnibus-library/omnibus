@@ -5,7 +5,7 @@
  * writes on many highlights at once come from here too.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   type AudienceChoice,
   type BookDetail,
@@ -22,6 +22,7 @@ import {
 } from "../../components/ConfirmModal/ConfirmModal";
 import { QuoteCard } from "../../components/QuoteCard/QuoteCard";
 import { useToast } from "../../components/Toast/Toast";
+import { type AudienceIo, audienceWriter } from "./audienceWrites";
 import {
   ActionsSheet,
   type CardActions,
@@ -97,17 +98,22 @@ export function useHighlightActions(book: BookDetail): {
     onError: (error) =>
       toast(`Couldn’t recolour the passage: ${error.message}`),
   });
-  const audience = useMutation({
-    mutationFn: ({ id, choice }: { id: number; choice: AudienceChoice }) =>
-      setHighlightAudience(id, choice),
-    // The tag changes once the server has the new audience.
-    onSuccess: (_done, { id, choice }) =>
+  // The tag changes once the server has the last of a run of ticks; the writer outlives renders.
+  const settled = useRef<AudienceIo["settled"]>(() => {});
+  useEffect(() => {
+    settled.current = (id, stored, error) => {
       patch((list) =>
-        list.map((h) => (h.id === id ? { ...h, audience: choice } : h)),
-      ),
-    onError: (error) =>
-      toast(`Couldn’t change who can see it: ${error.message}`),
+        list.map((h) => (h.id === id ? { ...h, audience: stored } : h)),
+      );
+      if (error) toast(`Couldn’t change who can see it: ${error.message}`);
+    };
   });
+  const [wantAudience] = useState(() =>
+    audienceWriter({
+      send: setHighlightAudience,
+      settled: (...args) => settled.current(...args),
+    }),
+  );
   const askToDelete = (highlight: Highlight) => {
     remove.reset();
     setDeleting(highlight);
@@ -120,8 +126,8 @@ export function useHighlightActions(book: BookDetail): {
       if (color !== highlight.color)
         recolor.mutate({ id: highlight.id, color });
     },
-    onAudience: (highlight, choice) =>
-      audience.mutate({ id: highlight.id, choice }),
+    onAudience: (highlight, choice, onRefused) =>
+      wantAudience(highlight.id, highlight.audience, choice, onRefused),
     onSheet: (request) => setSheet({ ...request, closing: false }),
   };
   const bulk: BulkWrites = {

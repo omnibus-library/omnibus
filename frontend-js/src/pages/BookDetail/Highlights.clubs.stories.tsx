@@ -314,6 +314,140 @@ export const TwoClubsTickTogetherOnACard: Story = {
   },
 };
 
+/** Holds each `PUT /api/highlights/:id/audience` until the test answers it, noting the bodies in arrival order. */
+function heldAudienceWrites() {
+  const arrived: unknown[] = [];
+  const answers: ((status: number) => void)[] = [];
+  let out = 0;
+  let mostOut = 0;
+  const handler = http.put(
+    "/api/highlights/:id/audience",
+    async ({ request }) => {
+      arrived.push(await request.json());
+      out += 1;
+      mostOut = Math.max(mostOut, out);
+      const status = await new Promise<number>((answer) =>
+        answers.push(answer),
+      );
+      out -= 1;
+      return status === 204
+        ? new HttpResponse(null, { status })
+        : new HttpResponse("the server is down", { status });
+    },
+  );
+  return {
+    handler,
+    arrived,
+    mostOut: () => mostOut,
+    /** Answers the `i`th write once it has arrived. */
+    answer: async (i: number, status = 204) => {
+      await waitFor(() => expect(answers[i]).toBeDefined());
+      answers[i]?.(status);
+    },
+  };
+}
+
+/** Opens card `id`'s Who can see it menu and returns it. */
+async function audienceMenu(canvas: Canvas, id: number) {
+  await user.click(
+    card(canvas, id).getByRole("button", { name: "Highlight actions" }),
+  );
+  await user.click(
+    within(canvas.getByRole("menu", { name: "Highlight actions" })).getByRole(
+      "menuitem",
+      { name: /Who can see it/ },
+    ),
+  );
+  return within(await canvas.findByRole("menu", { name: "Who can see it" }));
+}
+
+let held = heldAudienceWrites();
+
+export const QuickTicksSaveInOrder: Story = {
+  beforeEach(context) {
+    inAClub(
+      [],
+      0,
+      yours().map((h) =>
+        h.id === 1
+          ? {
+              ...h,
+              clubs: [
+                { id: 4, name: "Ash & Ink" },
+                { id: 5, name: "Night Owls" },
+              ],
+            }
+          : h,
+      ),
+      true,
+    )(context);
+    held = heldAudienceWrites();
+    context.msw.use(held.handler);
+  },
+  play: async ({ canvas }) => {
+    await waitFor(() =>
+      expect(
+        card(canvas, 1).getByTestId("highlight-audience"),
+      ).toHaveTextContent("Ash & Ink, Night Owls"),
+    );
+    const menu = await audienceMenu(canvas, 1);
+    await user.click(
+      menu.getByRole("menuitemcheckbox", { name: "Night Owls" }),
+    );
+    await user.click(menu.getByRole("menuitemcheckbox", { name: "Ash & Ink" }));
+    // The second tick waits for the first to land rather than racing it.
+    await waitFor(() => expect(held.arrived).toHaveLength(1));
+    await expect(held.arrived).toEqual([{ audience: "club", club_ids: [4] }]);
+    await held.answer(0);
+    await waitFor(() => expect(held.arrived).toHaveLength(2));
+    await expect(held.arrived[1]).toEqual({ audience: "private" });
+    await held.answer(1);
+    await waitFor(() =>
+      expect(
+        card(canvas, 1).getByTestId("highlight-audience"),
+      ).toHaveTextContent("Only me"),
+    );
+    await expect(held.mostOut()).toBe(1);
+  },
+};
+
+export const ARefusedTickShowsWhatIsStored: Story = {
+  beforeEach(context) {
+    inAClub([], 0, yours(), true)(context);
+    held = heldAudienceWrites();
+    context.msw.use(held.handler);
+  },
+  play: async ({ canvas }) => {
+    await waitFor(() =>
+      expect(
+        card(canvas, 2).getByTestId("highlight-audience"),
+      ).toHaveTextContent("Only me"),
+    );
+    const menu = await audienceMenu(canvas, 2);
+    await user.click(menu.getByRole("menuitemcheckbox", { name: "Ash & Ink" }));
+    await user.click(
+      menu.getByRole("menuitemcheckbox", { name: "Night Owls" }),
+    );
+    await held.answer(0, 500);
+    await expect(
+      await canvas.findByText(/Couldn’t change who can see it/),
+    ).toBeInTheDocument();
+    // The ticks go back to what the server holds, and the tick that built on the refused one is dropped.
+    await waitFor(() =>
+      expect(
+        menu.getByRole("menuitemcheckbox", { name: "Only me" }),
+      ).toHaveAttribute("aria-checked", "true"),
+    );
+    await expect(
+      menu.getByRole("menuitemcheckbox", { name: "Night Owls" }),
+    ).toHaveAttribute("aria-checked", "false");
+    await expect(
+      card(canvas, 2).getByTestId("highlight-audience"),
+    ).toHaveTextContent("Only me");
+    await expect(held.arrived).toHaveLength(1);
+  },
+};
+
 export const APhoneSheetTicksSeveralClubs: Story = {
   ...phone,
   beforeEach(context) {
