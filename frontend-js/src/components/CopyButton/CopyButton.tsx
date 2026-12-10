@@ -50,6 +50,7 @@ type CopyButtonProps = {
   variant?: ButtonVariant;
   /** Defaults to small for ghost, medium otherwise. */
   size?: ButtonSize;
+  disabled?: boolean;
 };
 
 /** A button that copies `text`, then a live region saying whether it landed. */
@@ -60,6 +61,7 @@ export function CopyButton({
   ariaLabel,
   variant = "ghost",
   size = variant === "ghost" ? "sm" : "md",
+  disabled,
 }: CopyButtonProps) {
   const [outcome, setOutcome] = useState<CopyOutcome | null>(null);
   return (
@@ -69,6 +71,7 @@ export function CopyButton({
         size={size}
         data-testid={testId}
         aria-label={ariaLabel}
+        disabled={disabled}
         onClick={async () =>
           setOutcome((await copyText(text)) ? "copied" : "failed")
         }

@@ -5,24 +5,22 @@ import {
   type BookDetail,
   deleteHighlight,
   type Highlight,
+  type HighlightColor,
   type Progress,
+  recolorHighlight,
 } from "../../api";
-import { Button, ButtonLink } from "../../components/Button/Button";
+import { classes } from "../../classes";
+import { Button } from "../../components/Button/Button";
 import {
   ConfirmDialog,
   ConfirmModal,
 } from "../../components/ConfirmModal/ConfirmModal";
-import {
-  ChevronDownGlyph,
-  DownloadGlyph,
-  RotateGlyph,
-  TrashGlyph,
-} from "../../components/Glyphs/Glyphs";
+import { ChevronDownGlyph } from "../../components/Glyphs/Glyphs";
 import { Loading } from "../../components/Loading/Loading";
 import "../../components/Browse/Browse.css";
-import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
+import { MenuButton } from "../../components/MoreMenu/MenuButton";
 import { QuoteCard } from "../../components/QuoteCard/QuoteCard";
-import { formatLongDate } from "../../format";
+import { useToast } from "../../components/Toast/Toast";
 import { prefersReducedMotion } from "../../motion";
 import {
   COARSE_POINTER_QUERY,
@@ -41,8 +39,16 @@ import {
 } from "./bookMap";
 import { ChapterRows, type RowKey } from "./ChapterRows";
 import { EmptyNote } from "./EmptyNote";
-import { highlightLocator, readerDeepLink } from "./highlightAnchors";
-import { type HighlightSort, sortHighlights } from "./highlightList";
+import { ActionsSheet, HighlightCard } from "./HighlightCard";
+import { HighlightsToolbar } from "./HighlightsToolbar";
+import {
+  filterHighlights,
+  type HighlightFilter,
+  type HighlightSort,
+  matchSummary,
+  NO_FILTER,
+  sortHighlights,
+} from "./highlightList";
 import {
   alignmentQuery,
   chaptersQuery,
@@ -50,159 +56,10 @@ import {
   progressQuery,
   useWish,
 } from "./queries";
-import { RenderedMarkdown } from "./RenderedMarkdown";
-import type { Chapter } from "./readout";
+import { useSearchMarks } from "./searchMarks";
 import "./Highlights.css";
 
-function CopyAction({ text }: { text: string | null }) {
-  const [label, setLabel] = useState("Copy");
-  // One timer: a second press restarts the wait, and leaving the card ends it.
-  const reset = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(reset.current), []);
-  const copy = async () => {
-    if (text === null) return;
-    setLabel(
-      await navigator.clipboard.writeText(text).then(
-        () => "Copied",
-        () => "Couldn’t copy",
-      ),
-    );
-    clearTimeout(reset.current);
-    reset.current = setTimeout(() => setLabel("Copy"), 1500);
-  };
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      data-testid="highlight-copy"
-      disabled={text === null}
-      onClick={copy}
-    >
-      {label}
-    </Button>
-  );
-}
-
-type CardProps = {
-  book: BookDetail;
-  highlight: Highlight;
-  chapters: readonly Chapter[];
-  onSaveImage: (h: Highlight) => void;
-  onDelete: (h: Highlight) => void;
-};
-
-/** A passage on a card that turns over to its shareable face, where "Save image…" opens the quote card editor. */
-function HighlightCard({
-  book,
-  highlight,
-  chapters,
-  onSaveImage,
-  onDelete,
-}: CardProps) {
-  const { anchor, color, note, noteHtml, text } = highlight;
-  const locator = anchor && highlightLocator(anchor, chapters);
-  const date = formatLongDate(highlight.createdAt);
-  const author = book.authors[0];
-  const [flipped, setFlipped] = useState(false);
-  const front = useRef<HTMLDivElement>(null);
-  const back = useRef<HTMLDivElement>(null);
-  // The hidden face is inert and cannot take focus until it is the live one, so focus
-  // follows the card only after React has rendered the turn.
-  const turn = (toBack: boolean) => {
-    flushSync(() => setFlipped(toBack));
-    (toBack ? back : front).current
-      ?.querySelector<HTMLElement>("[data-flip]")
-      ?.focus();
-  };
-  return (
-    <li
-      className={flipped ? "bp-quote is-flipped" : "bp-quote"}
-      data-testid="highlight-card"
-      data-color={color}
-      data-highlight-id={highlight.id}
-      // Not a tab stop: a jump from the map puts focus on the card it lands on.
-      tabIndex={-1}
-    >
-      <div className="bp-quote-inner">
-        <div
-          ref={front}
-          className="bp-quote-face bp-quote-front"
-          data-testid="highlight-front"
-          inert={flipped}
-        >
-          <blockquote>{text ?? "(highlighted passage)"}</blockquote>
-          {note && (
-            <div className="bp-quote-note" data-testid="highlight-note">
-              <RenderedMarkdown html={noteHtml} md={note} />
-            </div>
-          )}
-          <p className="bp-quote-meta" data-testid="highlight-meta">
-            {locator ? `${locator} · ${date}` : date}
-          </p>
-          <div className="bp-quote-actions">
-            {anchor && (
-              <ButtonLink
-                to={readerDeepLink(highlight.bookUuid, anchor)}
-                variant="ghost"
-                size="sm"
-                data-testid="highlight-open"
-              >
-                Open in book
-              </ButtonLink>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              data-flip
-              data-testid="highlight-quote"
-              // A passage saved before the text column has none to put on a card.
-              disabled={text === null}
-              onClick={() => turn(true)}
-            >
-              Make quote card
-            </Button>
-            <CopyAction text={text} />
-            <Button
-              variant="ghost"
-              size="sm"
-              className="bp-quote-delete"
-              aria-label="Delete highlight"
-              title="Delete highlight"
-              data-testid="highlight-delete"
-              onClick={() => onDelete(highlight)}
-            >
-              <TrashGlyph />
-            </Button>
-          </div>
-        </div>
-        <div
-          ref={back}
-          className="bp-quote-face bp-quote-back"
-          data-testid="highlight-back"
-          inert={!flipped}
-        >
-          <p className="bp-qc-text">{text}</p>
-          <p className="bp-qc-cite">
-            <strong>{book.title}</strong>
-            {author && ` · ${author}`}
-          </p>
-          <div className="bp-qc-actions">
-            <Button size="sm" onClick={() => onSaveImage(highlight)}>
-              <DownloadGlyph />
-              Save image…
-            </Button>
-            <Button size="sm" data-flip onClick={() => turn(false)}>
-              <RotateGlyph />
-              Flip back
-            </Button>
-          </div>
-        </div>
-      </div>
-    </li>
-  );
-}
-
-/** The passages the reader saved, as cards that turn into quote cards, with open, copy and delete on each. */
+/** The passages the reader saved, as cards that turn into quote cards, with open, copy, recolour and delete on each. */
 export function Highlights({ book }: { book: BookDetail }) {
   return useWish(book) ? (
     <section className="bp-highlights" aria-labelledby={TITLE_ID}>
@@ -297,8 +154,26 @@ function Passages({ book }: { book: BookDetail }) {
   const { queryKey } = highlightsQuery(book.uuid);
   const highlights = useQuery(highlightsQuery(book.uuid));
   const { structure, toc } = useStructure(book);
+  const toast = useToast();
+  // Computed once for every card, which each would otherwise subscribe on its own.
+  const coarse = useMediaQuery(COARSE_POINTER_QUERY);
   const [deleting, setDeleting] = useState<Highlight | null>(null);
   const [quoting, setQuoting] = useState<Highlight | null>(null);
+  const [sheet, setSheet] = useState<{
+    highlight: Highlight;
+    quoteCard: () => void;
+    closing: boolean;
+  } | null>(null);
+  // What the sheet's choice does once it has left, so its return of focus has finished first.
+  const afterSheet = useRef<(() => void) | undefined>(undefined);
+  const leaving = useRef(false);
+  // The first choice stands: a second one while the sheet fades has been answered already.
+  const leaveSheet = (then?: () => void) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    afterSheet.current = then;
+    setSheet((was) => was && { ...was, closing: true });
+  };
   const remove = useMutation({
     mutationFn: (highlight: Highlight) => deleteHighlight(highlight.id),
     // The row leaves only once the server has confirmed it.
@@ -309,6 +184,24 @@ function Passages({ book }: { book: BookDetail }) {
       setDeleting(null);
     },
   });
+  const recolor = useMutation({
+    mutationFn: ({ id, color }: { id: number; color: HighlightColor }) =>
+      recolorHighlight(id, color),
+    // The card repaints only once the server has the new colour.
+    onSuccess: (_done, { id, color }) =>
+      client.setQueryData<Highlight[]>(queryKey, (old) =>
+        old?.map((h) => (h.id === id ? { ...h, color } : h)),
+      ),
+    onError: (error) =>
+      toast(`Couldn’t recolour the passage: ${error.message}`),
+  });
+  const askToDelete = (highlight: Highlight) => {
+    remove.reset();
+    setDeleting(highlight);
+  };
+  const changeColor = (highlight: Highlight, color: HighlightColor) => {
+    if (color !== highlight.color) recolor.mutate({ id: highlight.id, color });
+  };
   const list = highlights.data;
   // The cards name chapters as the map and rows do, so from the same structure.
   const chapters =
@@ -319,11 +212,14 @@ function Passages({ book }: { book: BookDetail }) {
       book={book}
       highlight={highlight}
       chapters={chapters}
+      coarse={coarse}
+      recoloring={recolor.isPending}
       onSaveImage={setQuoting}
-      onDelete={(h) => {
-        remove.reset();
-        setDeleting(h);
-      }}
+      onDelete={askToDelete}
+      onRecolor={changeColor}
+      onActions={(highlight, quoteCard) =>
+        setSheet({ highlight, quoteCard, closing: false })
+      }
     />
   );
   return (
@@ -331,6 +227,8 @@ function Passages({ book }: { book: BookDetail }) {
       className="bp-highlights"
       data-testid="highlights-section"
       aria-labelledby={TITLE_ID}
+      // Where focus lands when the card it was on leaves with nothing beside it.
+      tabIndex={-1}
     >
       {list === undefined ? (
         <>
@@ -364,7 +262,29 @@ function Passages({ book }: { book: BookDetail }) {
           </EmptyNote>
         </>
       ) : (
-        <Listing list={list} structure={structure} card={card} />
+        <Listing
+          list={list}
+          structure={structure}
+          card={card}
+          coarse={coarse}
+        />
+      )}
+      {sheet && (
+        <ActionsSheet
+          highlight={sheet.highlight}
+          recoloring={recolor.isPending}
+          closing={sheet.closing}
+          onDismiss={() => leaveSheet()}
+          onClosed={() => {
+            leaving.current = false;
+            setSheet(null);
+            afterSheet.current?.();
+          }}
+          onLeave={leaveSheet}
+          onQuoteCard={sheet.quoteCard}
+          onDelete={askToDelete}
+          onRecolor={changeColor}
+        />
       )}
       {quoting && (
         <ConfirmModal
@@ -427,16 +347,119 @@ function CardList({
   );
 }
 
+/** What a search's results say of themselves, in a live region that is there before the first result. */
+function Summary({
+  line,
+  screenReaderOnly,
+}: {
+  line: string;
+  screenReaderOnly: boolean;
+}) {
+  return (
+    <p
+      role="status"
+      // Never display: none, which would take the live region out of the tree before its first result.
+      className={classes(
+        "hl-summary",
+        (screenReaderOnly || line === "") && "sr-only",
+      )}
+      data-testid="highlights-summary"
+    >
+      {line}
+    </p>
+  );
+}
+
+/** Said when a colour or a search leaves nothing, with the way back. */
+function NoMatch({ onClear }: { onClear: () => void }) {
+  return (
+    <EmptyNote
+      heading="h3"
+      title="No highlights match"
+      testId="highlights-no-match"
+      action={
+        <Button size="sm" onClick={onClear}>
+          Clear filters
+        </Button>
+      }
+    >
+      Try another word or colour.
+    </EmptyNote>
+  );
+}
+
+/** The passages as a flat list in book order, for a book with no chapters to place them in, narrowed by the filter. */
+function PlainList({
+  list,
+  filter,
+  onClear,
+  toolbar,
+  note,
+  card,
+  bodyRef,
+}: {
+  list: readonly Highlight[];
+  filter: HighlightFilter;
+  onClear: () => void;
+  toolbar: ReactNode;
+  note?: ReactNode;
+  card: (h: Highlight) => ReactNode;
+  bodyRef: (el: HTMLDivElement | null) => void;
+}) {
+  const found = useMemo(() => filterHighlights(list, filter), [list, filter]);
+  const searching = filter.query.trim() !== "";
+  return (
+    <>
+      <Head count={list.length}>
+        <div className="hl-toolbar">{toolbar}</div>
+      </Head>
+      {note}
+      <Summary
+        line={searching ? matchSummary(found.length, null) : ""}
+        screenReaderOnly={found.length === 0}
+      />
+      <div ref={bodyRef} className="hl-body">
+        {found.length === 0 ? (
+          <NoMatch onClear={onClear} />
+        ) : (
+          <CardList list={sortHighlights(found, "book")} card={card} />
+        )}
+      </div>
+    </>
+  );
+}
+
 /** The saved passages once there are some: the map and the list when the book's structure is known, else the list alone. */
 function Listing({
   list,
   structure,
   card,
+  coarse,
 }: {
   list: readonly Highlight[];
   structure: Structure;
   card: (h: Highlight) => ReactNode;
+  coarse: boolean;
 }) {
+  const [filter, setFilter] = useState<HighlightFilter>(NO_FILTER);
+  const phone = useMediaQuery(PHONE_QUERY);
+  // State, not a ref, so the marks follow the body when another list swaps in under it.
+  const [body, setBody] = useState<HTMLDivElement | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  useSearchMarks(body, filter.query, filter.scope);
+  // The message and its button leave with the filters, so focus goes to the field, else the section.
+  const clearFilters = () => {
+    setFilter(NO_FILTER);
+    (field.current ?? body?.closest("section"))?.focus();
+  };
+  const toolbar = (
+    <HighlightsToolbar
+      filter={filter}
+      onFilter={setFilter}
+      phone={phone}
+      fieldRef={field}
+    />
+  );
   switch (structure.kind) {
     case "waiting":
       return (
@@ -451,20 +474,30 @@ function Listing({
       );
     case "failed":
       return (
-        <>
-          <Head count={list.length} />
-          <p className="hl-note" data-testid="highlights-structure-error">
-            The chapters couldn’t load.
-          </p>
-          <CardList list={sortHighlights(list, "book")} card={card} />
-        </>
+        <PlainList
+          list={list}
+          filter={filter}
+          onClear={clearFilters}
+          toolbar={toolbar}
+          note={
+            <p className="hl-note" data-testid="highlights-structure-error">
+              The chapters couldn’t load.
+            </p>
+          }
+          card={card}
+          bodyRef={setBody}
+        />
       );
     case "none":
       return (
-        <>
-          <Head count={list.length} />
-          <CardList list={sortHighlights(list, "book")} card={card} />
-        </>
+        <PlainList
+          list={list}
+          filter={filter}
+          onClear={clearFilters}
+          toolbar={toolbar}
+          card={card}
+          bodyRef={setBody}
+        />
       );
     case "ready":
       return (
@@ -473,6 +506,13 @@ function Listing({
           structure={structure.structure}
           progress={structure.progress}
           card={card}
+          filter={filter}
+          onClear={clearFilters}
+          toolbar={toolbar}
+          body={body}
+          bodyRef={setBody}
+          phone={phone}
+          coarse={coarse}
         />
       );
     default: {
@@ -557,35 +597,33 @@ function SortMenu({
   sort: HighlightSort;
   onSort: (sort: HighlightSort) => void;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <div className="shd-more hl-sort">
-      <button
-        type="button"
-        className="hl-pill"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {SORT_LABELS[sort]}
-        <ChevronDownGlyph />
-      </button>
-      {open && (
-        <MoreMenu
-          radio
-          label="Sort highlights"
-          onClose={() => setOpen(false)}
-          items={SORTS.map((key) => ({
-            label: SORT_LABELS[key],
-            testId: `sort-${key}`,
-            checked: key === sort,
-            onSelect: () => onSort(key),
-          }))}
-        />
-      )}
-    </div>
+    <MenuButton
+      className="hl-pill"
+      wrapClass="hl-sort"
+      menuLabel="Sort highlights"
+      radio
+      items={SORTS.map((key) => ({
+        label: SORT_LABELS[key],
+        testId: `sort-${key}`,
+        checked: key === sort,
+        onSelect: () => onSort(key),
+      }))}
+    >
+      {SORT_LABELS[sort]}
+      <ChevronDownGlyph />
+    </MenuButton>
   );
 }
+
+/** `keys` with `key` taken out if it is in, else put in. */
+function toggled<T>(keys: ReadonlySet<T>, key: T) {
+  const next = new Set(keys);
+  if (!next.delete(key)) next.add(key);
+  return next;
+}
+
+const NO_CHAPTERS: ReadonlySet<number> = new Set();
 
 /** The map above the chapter rows, which the reader opens and closes and the map jumps between. */
 function Browse({
@@ -593,50 +631,128 @@ function Browse({
   structure,
   progress,
   card,
+  filter,
+  onClear,
+  toolbar,
+  body,
+  bodyRef,
+  phone,
+  coarse,
 }: {
   list: readonly Highlight[];
   structure: BookStructure;
   progress: Progress | null;
   card: (h: Highlight) => ReactNode;
+  filter: HighlightFilter;
+  onClear: () => void;
+  toolbar: ReactNode;
+  /** The element the cards are in, which a jump looks inside. */
+  body: HTMLDivElement | null;
+  bodyRef: (el: HTMLDivElement | null) => void;
+  phone: boolean;
+  coarse: boolean;
 }) {
-  const phone = useMediaQuery(PHONE_QUERY);
-  const coarse = useMediaQuery(COARSE_POINTER_QUERY);
   // The map's columns are too small a target for a finger, at any width.
   const touch = phone || coarse;
-  const map = useMemo(() => buildBookMap(list, structure), [list, structure]);
+  const searching = filter.query.trim() !== "";
+  const filtering = searching || filter.color !== null;
+  const { color } = filter;
+  // What the open rule reads, so a filter never changes which chapters start open.
+  const fullMap = useMemo(
+    () => buildBookMap(list, structure),
+    [list, structure],
+  );
+  // What the rows, the All list, the jump menu and the counts show.
+  const found = useMemo(
+    () => (filtering ? filterHighlights(list, filter) : list),
+    [filtering, list, filter],
+  );
+  const foundMap = useMemo(
+    () => (filtering ? buildBookMap(found, structure) : fullMap),
+    [filtering, found, structure, fullMap],
+  );
+  // What the map draws: every highlight of the chosen colour, matched or not.
+  const colourMap = useMemo(() => {
+    if (!searching) return foundMap;
+    if (color === null) return fullMap;
+    return buildBookMap(
+      filterHighlights(list, { ...NO_FILTER, color }),
+      structure,
+    );
+  }, [searching, foundMap, fullMap, list, structure, color]);
+  const matches = useMemo(
+    () =>
+      searching
+        ? new Map(
+            foundMap.columns
+              .filter((c) => c.highlights.length > 0)
+              .map((c) => [c.index, c.highlights.length]),
+          )
+        : null,
+    [searching, foundMap],
+  );
   const mark = useMemo(
     () => progress && readerMark(structure, progress),
     [progress, structure],
   );
-  // Taken once, so opening a chapter never reorders the rows under the reader's hand.
-  const [ruleOpen] = useState(() =>
-    initialOpenChapters(map, mark?.column ?? null),
+  // Taken afresh only when a search ends, so opening a chapter never reorders the rows under the reader's hand.
+  const [ruleOpen, setRuleOpen] = useState(() =>
+    initialOpenChapters(fullMap, mark?.column ?? null),
   );
   const [open, setOpen] = useState(() => startOpen(ruleOpen, list.length));
   const [foldOpen, setFoldOpen] = useState(false);
+  // While searching every found row is open but those the reader closed since typing began.
+  const [closedInSearch, setClosedInSearch] = useState<ReadonlySet<RowKey>>(
+    new Set(),
+  );
+  const [wasSearching, setWasSearching] = useState(searching);
+  if (wasSearching !== searching) {
+    setWasSearching(searching);
+    if (!searching) {
+      const rule = initialOpenChapters(fullMap, mark?.column ?? null);
+      setRuleOpen(rule);
+      setOpen(startOpen(rule, list.length));
+      setFoldOpen(false);
+      setClosedInSearch(new Set());
+    }
+  }
   const [view, setView] = useState<View>("chapters");
   const [sort, setSort] = useState<HighlightSort>("book");
-  const rows = chapterRows(map, ruleOpen);
-  const body = useRef<HTMLDivElement>(null);
+  const rows = chapterRows(foundMap, searching ? NO_CHAPTERS : ruleOpen);
+  const openRows = searching
+    ? new Set<RowKey>(
+        [
+          ...rows.lead.map((c) => c.index),
+          ...(foundMap.pdfPages.length > 0 ? ["pdfPages" as const] : []),
+          ...(foundMap.unplaced.length > 0 ? ["unplaced" as const] : []),
+        ].filter((key) => !closedInSearch.has(key)),
+      )
+    : open;
   const toggle = (key: RowKey) =>
-    setOpen((was) => {
-      const next = new Set(was);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
+    searching
+      ? setClosedInSearch((was) => toggled(was, key))
+      : setOpen((was) => toggled(was, key));
   const jump = (column: number) => {
     const inAll = view === "all";
     // The first highlight in book order is the first card once the sort is book order.
-    const firstId = map.columns[column]?.highlights[0]?.id;
+    const firstId = foundMap.columns[column]?.highlights[0]?.id;
     flushSync(() => {
       if (inAll) {
         setSort("book");
         return;
       }
+      if (searching) {
+        setClosedInSearch((was) => {
+          const next = new Set(was);
+          next.delete(column);
+          return next;
+        });
+        return;
+      }
       setOpen((was) => new Set(was).add(column));
       if (!rows.lead.some((c) => c.index === column)) setFoldOpen(true);
     });
-    const landing = body.current?.querySelector<HTMLElement>(
+    const landing = body?.querySelector<HTMLElement>(
       inAll ? `[data-highlight-id="${firstId}"]` : `[data-chapter="${column}"]`,
     );
     if (!landing) return;
@@ -650,29 +766,44 @@ function Browse({
     <>
       <Head count={list.length}>
         <div className="hl-toolbar">
-          <ViewSwitch view={view} onView={setView} />
-          {view === "all" && <SortMenu sort={sort} onSort={setSort} />}
-          {touch && <JumpToChapter map={map} onJump={jump} />}
+          {toolbar}
+          <div className="hl-views">
+            <ViewSwitch view={view} onView={setView} />
+            {view === "all" && <SortMenu sort={sort} onSort={setSort} />}
+            {touch && <JumpToChapter map={foundMap} onJump={jump} />}
+          </div>
         </div>
       </Head>
-      <BookMapView map={map} mark={mark} onJump={touch ? undefined : jump} />
-      <div ref={body} className="hl-body">
-        {view === "all" ? (
+      <BookMapView
+        map={colourMap}
+        mark={mark}
+        onJump={touch ? undefined : jump}
+        matches={matches}
+      />
+      <Summary
+        line={matches ? matchSummary(found.length, matches.size) : ""}
+        screenReaderOnly={found.length === 0}
+      />
+      <div ref={bodyRef} className="hl-body">
+        {filtering && found.length === 0 ? (
+          <NoMatch onClear={onClear} />
+        ) : view === "all" ? (
           <ul
             className="bp-quote-list cr-cards cr-all"
             data-testid="highlights-list"
           >
-            {sortHighlights(list, sort).map(card)}
+            {sortHighlights(found, sort).map(card)}
           </ul>
         ) : (
           <ChapterRows
-            map={map}
+            map={foundMap}
             rows={rows}
             readingColumn={mark?.column ?? null}
-            open={open}
+            open={openRows}
             onToggle={toggle}
             foldOpen={foldOpen}
             onFold={() => setFoldOpen(!foldOpen)}
+            filtered={filtering}
             card={card}
           />
         )}

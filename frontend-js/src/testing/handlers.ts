@@ -75,6 +75,7 @@ import {
   type TagWeight,
   UndoMergeRequest,
   UpdateCopyNoteRequest,
+  UpdateHighlightColor,
   UpdateJournalEntry,
   UpdateShelfRequest,
   type WishlistEntry,
@@ -805,14 +806,22 @@ export function reviewShareHandlers(
   ];
 }
 
-/** The passages `GET` lists and `DELETE` removes, starting at `initial`; each deleted id lands in `deleted`. */
+/** The passages `GET` lists, `PATCH` recolours and `DELETE` removes, starting at `initial`; each deleted id lands in `deleted` and each recolour in `recolored`. */
 export function highlightsHandlers(
   initial: Highlight[],
   deleted: number[] = [],
+  recolored: { id: number; color: string }[] = [],
 ) {
   let current = initial;
   return [
     http.get("/api/highlights/book/:uuid", () => HttpResponse.json(current)),
+    http.patch("/api/highlights/:id/color", async ({ params, request }) => {
+      const id = Number(params.id);
+      const { color } = UpdateHighlightColor.parse(await request.json());
+      recolored.push({ id, color });
+      current = current.map((h) => (h.id === id ? { ...h, color } : h));
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.delete("/api/highlights/:id", ({ params }) => {
       const id = Number(params.id);
       deleted.push(id);

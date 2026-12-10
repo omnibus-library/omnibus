@@ -9,8 +9,8 @@ import type {
   HighlightColor,
   Progress,
 } from "../../api";
+import { HIGHLIGHT_COLORS } from "../../components/ColorChips/ColorChips";
 import { count } from "../../format";
-import { HIGHLIGHT_COLORS } from "../Reader/annotations";
 import { pdfAnchorPage } from "./highlightAnchors";
 import { sortHighlights } from "./highlightList";
 import {

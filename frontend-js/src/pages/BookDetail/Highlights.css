@@ -16,6 +16,11 @@
   --hl: var(--hl-violet);
 }
 
+/* Focus lands on the section only when the card it was on has gone; the page is no less visible for it. */
+.bp-highlights:focus {
+  outline: none;
+}
+
 .hl-note {
   margin-bottom: 16px;
   color: var(--ink-2);
@@ -64,6 +69,18 @@
 }
 .bm-col.is-ahead .bm-plate {
   opacity: 0.55;
+}
+.bm-col.is-dim .bm-plate {
+  opacity: 0.3;
+}
+.bm-match {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  color: var(--ink-0);
+  font: 600 13px / 1 var(--mono);
+  pointer-events: none;
+  translate: -50% 0;
 }
 button.bm-plate {
   cursor: pointer;
@@ -138,6 +155,13 @@ button.bm-plate:focus-visible {
   left: auto;
   transform: none;
 }
+/* The match counts take the row above the columns, so the marker and its label ride higher. */
+.bm.is-searching {
+  padding-top: 52px;
+}
+.bm.is-searching .bm-you {
+  top: -24px;
+}
 .bp-quote-list {
   display: grid;
   gap: 12px;
@@ -192,6 +216,95 @@ button.bm-plate:focus-visible {
 }
 .hl-toolbar .au-sort-btn {
   min-height: 36px;
+}
+.hl-views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The search field, its clear button, and the colour toggle that shares the scope's pill. */
+.hl-search {
+  width: 300px;
+}
+.hl-search input {
+  padding-right: 44px;
+}
+.hl-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.hl-clear,
+.hl-search-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.hl-clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.hl-search-btn {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+}
+@media (hover: hover) {
+  .hl-clear:hover,
+  .hl-search-btn:hover {
+    color: var(--ink-0);
+  }
+}
+.hl-clear:focus-visible,
+.hl-search-btn:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: 2px;
+}
+.hl-search input:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: 2px;
+}
+.hl-colours {
+  align-items: center;
+}
+.hl-colours .rd-chip {
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+@media (hover: hover) {
+  .hl-colours .rd-chip:hover:not(:disabled) {
+    background: var(--bg-2);
+  }
+}
+.hl-colours .rd-chip.on {
+  background: var(--bg-3);
+}
+.hl-summary {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.bm:has(+ .hl-summary:not(.sr-only)) {
+  margin-bottom: 12px;
+}
+
+/* A search's matches, drawn over the card text by the Custom Highlight API. */
+::highlight(hl-search) {
+  background-color: color-mix(in oklch, var(--hl-amber) 40%, transparent);
+  text-decoration: underline;
 }
 
 /* The chapter rows: one bordered list of headers, each opening to its cards. */
@@ -419,11 +532,48 @@ button.bm-plate:focus-visible {
   font: 500 15px / 1 var(--sans);
   text-decoration: none;
 }
-.bp-quote-actions .bp-quote-delete.btn.sm {
+.bp-quote-actions .bp-quote-more.btn.sm {
   width: 44px;
-  margin-left: auto;
   justify-content: center;
   padding: 0;
+}
+/* The tools wait at opacity 0, never visibility or display, so the keyboard still reaches them. */
+.bp-quote-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  opacity: 0;
+}
+.bp-quote:focus-within .bp-quote-tools {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .bp-quote:hover .bp-quote-tools {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bp-quote-tools {
+    transition: opacity 120ms var(--ease-out);
+  }
+}
+/* A touch screen's ⋯ button has no tools around it to push it to the right. */
+.bp-quote-actions > .bp-quote-more {
+  margin-left: auto;
+}
+/* An open menu hangs below its card: out of the card's paint containment, its 3D turn, and the cards below it. */
+.bp-quote:has(.shd-menu) {
+  z-index: 3;
+  perspective: none;
+  content-visibility: visible;
+}
+.bp-quote:has(.shd-menu) .bp-quote-inner {
+  transform-style: flat;
+}
+.bp-quote-actions .copy-feedback:not(:empty) {
+  margin-left: 0;
+  padding-inline: 4px;
 }
 .bp-quote-actions .btn:focus-visible {
   outline: 2px solid var(--ink-0);
@@ -512,27 +662,64 @@ button.bm-plate:focus-visible {
     height: 72px;
     padding: 4px 0;
   }
+  /* The title and the toolbar's controls join one grid, so the controls can sit either side of the map without moving in the DOM. */
   .bp-highlights:has(.hl-toolbar) {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: 16px;
   }
-  /* The head's children join the column, so the toolbar can sit under the map without moving in the DOM. */
-  .bp-highlights:has(.hl-toolbar) .bp-section-head {
+  .bp-highlights:has(.hl-toolbar) .bp-section-head,
+  .hl-toolbar {
     display: contents;
   }
+  .bp-highlights:has(.hl-toolbar) > *,
+  .hl-toolbar > * {
+    grid-column: 1 / -1;
+  }
+  .bp-highlights .bp-section-head h2 {
+    grid-column: 1;
+  }
+  .hl-toolbar .hl-search-btn {
+    grid-column: 2;
+  }
+  .hl-search {
+    width: auto;
+  }
   .bp-highlights:has(.hl-toolbar) .bm {
+    order: 1;
     margin-bottom: 0;
   }
-  .hl-toolbar {
+  .hl-summary {
     order: 1;
-    margin-left: 0;
+    margin: 0;
   }
-  .hl-body {
+  .hl-colours,
+  .hl-views {
     order: 2;
   }
-  .hl-toolbar .au-sort-btn {
+  .hl-body {
+    order: 3;
+  }
+  .hl-toolbar .au-sort-btn,
+  .hl-colours .rd-chip {
+    min-width: 44px;
     min-height: 44px;
+  }
+  .hl-colours,
+  .hl-scope {
+    display: flex;
+  }
+  .hl-colours > * {
+    flex: 1;
+  }
+  .hl-scope > * {
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
+  .hl-colours .rd-chip {
+    width: auto;
+    height: 44px;
   }
   .hl-sort .shd-menu {
     left: 0;
@@ -576,6 +763,42 @@ button.bm-plate:focus-visible {
   .bp-qc-actions .btn.sm {
     min-height: 44px;
   }
+}
+
+/* The touch actions sheet: each action a full-width row, the colours as one row of 44px chips. */
+.hl-sheet {
+  display: grid;
+  gap: 4px;
+  padding: 16px 16px 24px;
+}
+.hl-sheet .btn,
+.hl-sheet .btn.sm {
+  justify-content: flex-start;
+  height: auto;
+  min-height: 48px;
+  padding: 0 12px;
+  font: 500 16px / 1 var(--sans);
+}
+.hl-sheet .btn:focus-visible {
+  outline: 2px solid var(--ink-0);
+  outline-offset: 2px;
+}
+.hl-sheet .copy-feedback:not(:empty) {
+  margin: 0;
+  padding: 0 12px;
+}
+.hl-sheet .copy-feedback:empty {
+  display: none;
+}
+.hl-sheet-colours {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+}
+.hl-sheet-colours .rd-chip {
+  flex: 1;
+  justify-content: center;
+  height: 44px;
 }
 
 @media (prefers-reduced-motion: reduce) {

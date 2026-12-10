@@ -5,10 +5,12 @@ import {
   getGetAlignmentMockHandler200,
   getGetBookHouseholdMockHandler200,
   getGetBookInsightsMockHandler200,
+  getGetEbookChaptersMockHandler200,
   getGetProgressMockHandler200,
   getGetSuggestionsMockHandler200,
 } from "../../api/generated/omnibus.msw";
 import { nowSecs } from "../../format";
+import { found, nth } from "../../testing/dom";
 import {
   bookDetailHandlers,
   highlightsHandlers,
@@ -17,6 +19,9 @@ import {
   readStatusHandlers,
   reviewHandlers,
 } from "../../testing/handlers";
+import { PIRANESI_15 } from "../../testing/highlightBooks";
+import { withATouchScreen } from "../../testing/touch";
+import { atWidth } from "../../testing/viewport";
 import {
   aWireAlignment,
   aWireBook,
@@ -422,7 +427,7 @@ export const QuoteBackActionsRingInCream: Story = {
   play: async ({ canvas, userEvent }) => {
     const journal = await openTab(canvas, userEvent, "Highlights");
     const make = await journal.findByRole("button", {
-      name: "Make quote card",
+      name: "Quote card",
     });
     make.focus();
 
@@ -477,8 +482,82 @@ export const SuggestionsScrollWithAThinBarOnAFinePointer: Story = {
   },
 };
 
+/** Piranesi's seven parts and fifteen highlights in the book these stories draw, whose alignment (sync link and audio) stays. */
+const piranesiHighlights = () => [
+  getGetEbookChaptersMockHandler200(PIRANESI_15.chapters),
+  ...highlightsHandlers(PIRANESI_15.highlights),
+];
+
+/** Opens the Highlights tab of the Piranesi fixture: its map, view switch, colour toggle, search and cards. */
+async function openHighlights(canvas: Canvas, userEvent: User) {
+  const tab = await openTab(canvas, userEvent, "Highlights");
+  await tab.findByTestId("book-map");
+  return tab;
+}
+
+/** What a control is called in a failure message: its label, else its words, else its class. */
+const nameOfControl = (control: Element) =>
+  control.getAttribute("aria-label") ||
+  control.textContent ||
+  control.className;
+
+const buttonsIn = (tab: Canvas, group: string) =>
+  within(tab.getByRole("group", { name: group })).getAllByRole("button");
+
+/** Every control the Highlights tab adds to a phone, each reaching 44px on its smaller side. */
+async function expectHighlightsTargetsOnAPhone(
+  tab: Canvas,
+  userEvent: User & { type: (el: Element, text: string) => Promise<void> },
+) {
+  const buttons = [
+    tab.getByRole("button", { name: "Jump to chapter" }),
+    ...buttonsIn(tab, "Highlights view"),
+    ...buttonsIn(tab, "Colour"),
+    tab.getByRole("button", { name: "Search highlights" }),
+    ...tab.getAllByRole("button", { name: "Highlight actions" }),
+  ];
+  // The view switch's two buttons, "All" and five colours, and every card's ⋯.
+  await expect(buttons.length).toBeGreaterThanOrEqual(1 + 2 + 6 + 1 + 15);
+  for (const button of buttons) {
+    // A card off the screen is skipped until it is near, so its button has no box to measure.
+    button.scrollIntoView({ block: "center" });
+    await expect(reach(button), nameOfControl(button)).toBeGreaterThanOrEqual(
+      44,
+    );
+  }
+
+  await userEvent.click(tab.getByRole("button", { name: "Search highlights" }));
+  const field = tab.getByRole("searchbox", { name: "Search highlights" });
+  await userEvent.type(field, "the");
+  // The field fills its row as the scope switch under it does.
+  const row = (el: Element, group: string) =>
+    found(el.closest(group), group).getBoundingClientRect().width;
+  await expect(
+    Math.abs(
+      row(field, ".hl-search") -
+        row(nth(buttonsIn(tab, "Search in"), 0), ".hl-scope"),
+    ),
+  ).toBeLessThan(1);
+  const typed = [
+    field,
+    tab.getByRole("button", { name: "Clear search" }),
+    ...buttonsIn(tab, "Search in"),
+  ];
+  await expect(typed).toHaveLength(5);
+  for (const control of typed) {
+    await expect(reach(control), nameOfControl(control)).toBeGreaterThanOrEqual(
+      44,
+    );
+  }
+}
+
 export const TouchTargetsAtPhoneWidth: Story = {
   ...phone,
+  beforeEach({ msw }) {
+    msw.use(...piranesiHighlights());
+    // The cards' ⋯ buttons are a touch screen's; a mouse gets the hover tools.
+    return withATouchScreen();
+  },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const go = await canvas.findByRole("button", { name: "3 reviews" });
     await expect(
@@ -504,6 +583,11 @@ export const TouchTargetsAtPhoneWidth: Story = {
       await expect(sizeOf(action).height).toBeGreaterThanOrEqual(44);
     }
 
+    await expectHighlightsTargetsOnAPhone(
+      await openHighlights(canvas, userEvent),
+      userEvent,
+    );
+
     const files = await openTab(canvas, userEvent, "Files & Details");
     const add = await files.findByRole("link", { name: "Add publisher" });
     await expect(sizeOf(add).height).toBeGreaterThanOrEqual(44);
@@ -515,6 +599,59 @@ export const TouchTargetsAtPhoneWidth: Story = {
     for (const link of synclinks) {
       await expect(sizeOf(link).height).toBeGreaterThanOrEqual(44);
     }
+  },
+};
+
+export const HighlightsControlsShowARing: Story = {
+  ...atWidth(1440),
+  beforeEach({ msw }) {
+    msw.use(...piranesiHighlights());
+  },
+  play: async ({ canvas, userEvent }) => {
+    const tab = await openHighlights(canvas, userEvent);
+    const first = nth(await tab.findAllByTestId("highlight-card"), 0);
+    const card = within(first);
+    const tools = found(
+      first.querySelector<HTMLElement>(".bp-quote-tools"),
+      "the card's tools",
+    );
+    const map = within(tab.getByTestId("book-map"));
+
+    // The tools are hidden until the card is reached, and taking focus brings them out with a ring.
+    await expect(getComputedStyle(tools).opacity).toBe("0");
+    const rung = [
+      nth(map.getAllByRole("button"), 0),
+      nth(buttonsIn(tab, "Highlights view"), 0),
+      nth(buttonsIn(tab, "Colour"), 1),
+      tab.getByRole("searchbox", { name: "Search highlights" }),
+      card.getByRole("button", { name: "Quote card" }),
+      card.getByRole("button", { name: "Highlight actions" }),
+    ];
+    for (const control of rung) {
+      await expectRing(control);
+    }
+    await waitFor(() => expect(getComputedStyle(tools).opacity).toBe("1"));
+  },
+};
+
+export const HighlightsControlsShowARingOnAPhone: Story = {
+  ...phone,
+  beforeEach({ msw }) {
+    msw.use(...piranesiHighlights());
+  },
+  play: async ({ canvas, userEvent }) => {
+    const tab = await openHighlights(canvas, userEvent);
+
+    await expectRing(tab.getByRole("button", { name: "Jump to chapter" }));
+    const open = tab.getByRole("button", { name: "Search highlights" });
+    await expectRing(open);
+    await userEvent.click(open);
+    await userEvent.type(
+      tab.getByRole("searchbox", { name: "Search highlights" }),
+      "the",
+    );
+    await expectRing(tab.getByRole("button", { name: "Clear search" }));
+    await expectRing(nth(buttonsIn(tab, "Search in"), 1));
   },
 };
 

@@ -1,8 +1,7 @@
-import { useState } from "react";
 import type { Highlight } from "../../api";
 import { classes } from "../../classes";
 import { ChevronDownGlyph } from "../../components/Glyphs/Glyphs";
-import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
+import { MenuButton } from "../../components/MoreMenu/MenuButton";
 import {
   type BookMap,
   chapterLabel,
@@ -33,15 +32,19 @@ function markerEdge(
 /**
  * The whole book as columns, each as wide as its share, marked with its highlights and the reader's place.
  * A column with highlights is a button that jumps to its chapter when `onJump` is given; without it they are decoration.
+ * While searching, `matches` counts each column's matches: it shows the count, and dims and disables the rest.
  */
 export function BookMapView({
   map,
   mark,
   onJump,
+  matches,
 }: {
   map: BookMap;
   mark: ReaderMark | null;
   onJump?: (column: number) => void;
+  /** Column index to its match count, with no entry for a column without one; `null` when not searching. */
+  matches: ReadonlyMap<number, number> | null;
 }) {
   const busiest = Math.max(1, ...map.columns.map((c) => c.highlights.length));
   const numbered = numberedColumns(map.columns.map((c) => c.weight));
@@ -51,63 +54,81 @@ export function BookMapView({
       className={classes(
         "bm",
         map.columns.length > DENSE_FROM_COLUMNS && "is-dense",
+        matches && "is-searching",
       )}
       role="group"
       aria-label="Book map"
       data-testid="book-map"
       data-marks={map.marks}
     >
-      {map.columns.map((column) => (
-        <div
-          key={column.index}
-          className={classes(
-            "bm-col",
-            mark && column.index > mark.column && "is-ahead",
-          )}
-          style={{ flexGrow: column.weight }}
-          data-testid="map-column"
-        >
-          <Plate
-            column={column}
-            marks={map.marks}
-            busiest={busiest}
-            onJump={onJump && (() => onJump(column.index))}
-          />
-          {numbered.has(column.index) && (
-            <span
-              className="bm-num"
-              data-testid="map-number"
-              aria-hidden="true"
-            >
-              {column.index + 1}
-            </span>
-          )}
-          {mark?.column === column.index && (
-            <span
-              className="bm-you"
-              data-testid="map-marker"
-              data-edge={markerEdge(map, mark)}
-              style={{ left: `${mark.fill}%` }}
-            >
-              <span className="bm-you-label">You · {mark.percent}%</span>
-            </span>
-          )}
-        </div>
-      ))}
+      {map.columns.map((column) => {
+        const hits = matches?.get(column.index) ?? 0;
+        const dim = matches !== null && hits === 0;
+        return (
+          <div
+            key={column.index}
+            className={classes(
+              "bm-col",
+              mark && column.index > mark.column && "is-ahead",
+              dim && "is-dim",
+            )}
+            style={{ flexGrow: column.weight }}
+            data-testid="map-column"
+          >
+            <Plate
+              column={column}
+              marks={map.marks}
+              busiest={busiest}
+              named={matches ? hits : column.highlights.length}
+              onJump={onJump && !dim ? () => onJump(column.index) : undefined}
+            />
+            {hits > 0 && (
+              <span
+                className="bm-match"
+                data-testid="map-match"
+                aria-hidden="true"
+              >
+                {hits}
+              </span>
+            )}
+            {numbered.has(column.index) && (
+              <span
+                className="bm-num"
+                data-testid="map-number"
+                aria-hidden="true"
+              >
+                {column.index + 1}
+              </span>
+            )}
+            {mark?.column === column.index && (
+              <span
+                className="bm-you"
+                data-testid="map-marker"
+                data-edge={markerEdge(map, mark)}
+                style={{ left: `${mark.fill}%` }}
+              >
+                <span className="bm-you-label">You · {mark.percent}%</span>
+              </span>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-/** A column's marks: a dot per highlight or a bar scaled to the busiest column; a button when `onJump` is given. */
+/** A column's marks: a dot per highlight or a bar scaled to the busiest column; a button named for `named` highlights when `onJump` is given. */
 function Plate({
   column,
   marks,
   busiest,
+  named,
   onJump,
 }: {
   column: BookMap["columns"][number];
   marks: BookMap["marks"];
   busiest: number;
+  named: number;
   onJump: (() => void) | undefined;
 }) {
   const n = column.highlights.length;
@@ -134,7 +155,7 @@ function Plate({
     <button
       type="button"
       className="bm-plate"
-      aria-label={chapterLabel(column.title, n)}
+      aria-label={chapterLabel(column.title, named)}
       onClick={onJump}
     >
       {drawn}
@@ -187,33 +208,22 @@ export function JumpToChapter({
   map: BookMap;
   onJump: (column: number) => void;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <div className="shd-more hl-jump">
-      <button
-        type="button"
-        className="hl-pill"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        Jump to chapter
-        <ChevronDownGlyph />
-      </button>
-      {open && (
-        <MoreMenu
-          label="Jump to chapter"
-          onClose={() => setOpen(false)}
-          items={map.columns
-            .filter((c) => c.highlights.length > 0)
-            .map((c) => ({
-              label: c.title,
-              note: String(c.highlights.length),
-              testId: `jump-chapter-${c.index}`,
-              onSelect: () => onJump(c.index),
-            }))}
-        />
-      )}
-    </div>
+    <MenuButton
+      className="hl-pill"
+      wrapClass="hl-jump"
+      menuLabel="Jump to chapter"
+      items={map.columns
+        .filter((c) => c.highlights.length > 0)
+        .map((c) => ({
+          label: c.title,
+          note: String(c.highlights.length),
+          testId: `jump-chapter-${c.index}`,
+          onSelect: () => onJump(c.index),
+        }))}
+    >
+      Jump to chapter
+      <ChevronDownGlyph />
+    </MenuButton>
   );
 }
