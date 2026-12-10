@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -129,7 +130,8 @@ private fun chipBorder(selected: Boolean) = FilterChipDefaults.filterChipBorder(
     selectedBorderColor = OmnibusTheme.palette.ink3,
 )
 
-/** The By chapter / All switch, and beside the All list the sort menu. */
+/** The By chapter / All switch, and beside the All list the sort menu, which wraps under the switch when it can't fit. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ViewControls(
     view: HighlightsView,
@@ -138,12 +140,14 @@ internal fun ViewControls(
     onSort: (HighlightSort) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         ViewSwitch(view, onView)
-        if (view == HighlightsView.All) {
-            Spacer(Modifier.width(Spacing.md))
-            SortMenu(sort, onSort)
-        }
+        if (view == HighlightsView.All) SortMenu(sort, onSort)
     }
 }
 
@@ -169,7 +173,12 @@ private fun ViewSwitch(view: HighlightsView, onView: (HighlightsView) -> Unit) {
                 ),
                 modifier = Modifier.testTag(tag),
             ) {
-                Text(stringResource(label), style = uiTextStyle(14, FontWeight.Medium, palette.ink0))
+                // The row sizes both segments by their min intrinsic width, a text's of which is its longest word.
+                Text(
+                    stringResource(label),
+                    style = uiTextStyle(14, FontWeight.Medium, palette.ink0),
+                    modifier = Modifier.width(IntrinsicSize.Max),
+                )
             }
         }
     }

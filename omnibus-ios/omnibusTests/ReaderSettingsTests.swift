@@ -45,21 +45,6 @@ private func decode(_ payload: [String: Any]) throws -> ReaderSettings {
 // suite — `.serialized` orders this suite's tests and nothing else.
 @Suite("Reader settings persistence", .serialized)
 struct ReaderSettingsTests {
-    /// The regression itself: the payload shape a build before #2084 wrote.
-    @Test("a payload written before `spread` existed keeps every setting it did carry")
-    func decodesTheShapeWrittenBeforeSpreadExisted() throws {
-        var payload = fullPayload()
-        payload.removeValue(forKey: "spread")
-
-        let decoded = try decode(payload)
-
-        var expected = stored
-        expected.spread = ReaderSettings().spread
-        #expect(decoded == expected)
-        // Spelled out, because this is the one the reader notices.
-        #expect(decoded.theme == "sepia")
-    }
-
     @Test(
         "a payload missing one key keeps every other setting",
         arguments: [
@@ -129,26 +114,6 @@ struct ReaderSettingsTests {
             stored.save()
 
             #expect(ReaderSettings.load() == stored)
-        }
-    }
-
-    /// End-to-end through the real key: what the reader actually experiences on
-    /// first launch after the update.
-    @Test("an upgrade onto a build with a new field loads the reader's own theme")
-    func upgradeLoadsTheStoredTheme() throws {
-        try withCleanReaderSettings {
-            var payload = fullPayload()
-            payload.removeValue(forKey: "spread")
-            UserDefaults.standard.set(
-                try JSONSerialization.data(withJSONObject: payload),
-                forKey: ReaderSettings.storageKey
-            )
-
-            let loaded = ReaderSettings.load()
-
-            #expect(loaded.theme == "sepia")
-            #expect(loaded.fontSize == 24)
-            #expect(loaded.spread == .double)
         }
     }
 

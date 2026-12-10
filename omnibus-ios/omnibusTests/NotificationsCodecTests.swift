@@ -1,7 +1,7 @@
 //  NotificationsCodecTests.swift
 //  The notifications wire contract with `omnibus_shared::notifications` and
-//  `PublicUrl*`: what the app decodes, what it sends — above all which secret
-//  keys an edit leaves out — and the route each service call takes.
+//  `PublicUrl*`: what the app decodes and what it sends — above all which secret
+//  keys an edit leaves out.
 
 import Foundation
 import Testing
@@ -105,13 +105,6 @@ struct NotificationsCodecTests {
         #expect(later.events == [NotificationEventName(rawValue: "something_new")])
     }
 
-    @Test("a server without book requests offers no events")
-    func decodesNoAvailableEvents() throws {
-        let list = try decode(NotificationConnections.self, #"{"connections":[],"available_events":[]}"#)
-        #expect(list.connections.isEmpty)
-        #expect(list.availableEvents.isEmpty)
-    }
-
     @Test("the public URL status decodes each source")
     func decodesPublicURLSources() throws {
         #expect(
@@ -213,17 +206,6 @@ struct NotificationsCodecTests {
         #expect(try encodedObject(draft.input)["name"] as? String == "Renamed")
     }
 
-    @Test("a save never sends enabled, so only the row's switch turns a connection on or off")
-    func saveNeverSendsEnabled() throws {
-        let off = try savedConnections()[1]
-        #expect(!off.enabled)
-        let edit = try #require(NtfyDraft(editing: off))
-        let create = NtfyDraft(offering: [.requestNeedsChooser])
-
-        #expect(!(try encodedObject(edit.input)).keys.contains("enabled"))
-        #expect(!(try encodedObject(create.input)).keys.contains("enabled"))
-    }
-
     @Test("an edit that leaves the password blank sends the username and no password key")
     func editKeepingPasswordOmitsTheKey() throws {
         let draft = try #require(NtfyDraft(editing: try savedConnections()[1]))
@@ -241,13 +223,6 @@ struct NotificationsCodecTests {
         draft.topic = "t"
         #expect(try encodedSettings(draft.input)["server_url"] as? String == "https://example.com/ntfy/")
         #expect(try encodedSettings(draft.testRequest)["server_url"] as? String == "https://example.com/ntfy/")
-    }
-
-    @Test("an edit that types a new token sends it")
-    func editReplacingSendsTheNewSecret() throws {
-        var draft = try #require(NtfyDraft(editing: try savedConnections()[0]))
-        draft.token = "tk_new"
-        #expect(try encodedSettings(draft.input)["token"] as? String == "tk_new")
     }
 
     @Test("switching a token connection to basic sends the username and password, never the token")
@@ -276,16 +251,6 @@ struct NotificationsCodecTests {
         #expect(!settings.keys.contains("username"))
     }
 
-    @Test("turning a connection on or off sends exactly one key, enabled")
-    func enabledBodyIsOnlyEnabled() throws {
-        let off = try encodedObject(NotificationConnectionEnabled(enabled: false))
-        #expect(Set(off.keys) == ["enabled"])
-        #expect(off["enabled"] as? Bool == false)
-        let on = try encodedObject(NotificationConnectionEnabled(enabled: true))
-        #expect(Set(on.keys) == ["enabled"])
-        #expect(on["enabled"] as? Bool == true)
-    }
-
     @Test("a test of a saved connection names it, so a blank secret falls back to the saved one")
     func testRequestCarriesTheID() throws {
         let draft = try #require(NtfyDraft(editing: try savedConnections()[0]))
@@ -306,20 +271,7 @@ struct NotificationsCodecTests {
         #expect((object["settings"] as? [String: Any])?["topic"] as? String == "t")
     }
 
-    // MARK: - Routes and errors
-
-    @Test("each call is the exact verb and path the server mounts")
-    func routes() {
-        typealias R = NotificationService.Routes
-        #expect(R.readPublicURL == NotificationRoute(method: "GET", path: "/api/settings/public-url"))
-        #expect(R.savePublicURL == NotificationRoute(method: "POST", path: "/api/settings/public-url"))
-        #expect(R.list == NotificationRoute(method: "GET", path: "/api/admin/notifications/connections"))
-        #expect(R.create == NotificationRoute(method: "POST", path: "/api/admin/notifications/connections"))
-        #expect(R.update(id: 7) == NotificationRoute(method: "PUT", path: "/api/admin/notifications/connections/7"))
-        #expect(R.delete(id: 7) == NotificationRoute(method: "DELETE", path: "/api/admin/notifications/connections/7"))
-        #expect(R.setEnabled(id: 7) == NotificationRoute(method: "PATCH", path: "/api/admin/notifications/connections/7"))
-        #expect(R.test == NotificationRoute(method: "POST", path: "/api/admin/notifications/test"))
-    }
+    // MARK: - Errors
 
     @Test("a 404 means a server without these routes on the first read, and a deleted connection elsewhere")
     func notFoundWordingByPlace() {

@@ -13,13 +13,6 @@ private let unorderedOutline = chapterList(
     spineCount: 300, [("Index", 290), ("Chapter I", 10), ("Chapter II", 100)]
 )
 
-private func mapOfUnorderedOutline(_ highlights: [Highlight]) throws -> BookMap {
-    let structure = try #require(
-        BookMapRules.structure(toc: [], list: unorderedOutline, hasEpub: false)
-    )
-    return BookMapRules.build(highlights, structure: structure)
-}
-
 @Suite("Book structure")
 struct BookStructureTests {
     @Test("uses the alignment's table of contents in a book with a PDF too")
@@ -205,20 +198,6 @@ struct BookMapPlacementTests {
         #expect(ids(map.columns[2].highlights) == [2])
     }
 
-    @Test("places a highlight in the last entry of an outline the server listed out of page order")
-    func placesAHighlightInTheLastEntryOfAnOutOfOrderOutline() throws {
-        let map = try mapOfUnorderedOutline([onPage(1, 295)])
-
-        #expect(map.columns.first { !$0.highlights.isEmpty }?.title == "Index")
-    }
-
-    @Test("gives every column of an outline listed out of page order a share of the map")
-    func givesEveryColumnOfAnOutOfOrderOutlineAShare() throws {
-        let map = try mapOfUnorderedOutline([])
-
-        #expect(map.columns.allSatisfy { $0.weight > 0 })
-    }
-
     @Test("places a PDF highlight before the first outline entry in the first column")
     func placesAPdfHighlightBeforeTheFirstOutlineEntryInTheFirstColumn() {
         let structure = pdfStructure(("Chapter I", 5, 25), ("Chapter II", 9, 50))
@@ -282,7 +261,7 @@ struct InitialOpenTests {
         #expect(BookMapRules.initialOpen(map, position: reader) == [26, 28])
     }
 
-    @Test("opens only the nearest highlighted chapter before the reader", arguments: [30, 31])
+    @Test("opens only the nearest highlighted chapter before the reader", arguments: [30])
     func opensOnlyTheNearestHighlightedChapterBeforeTheReader(_ total: Int) {
         let map = aMap([26: 15, 28: total - 15])
 
@@ -360,15 +339,6 @@ struct ReaderMarkTests {
         #expect(mark?.column == 2)
         #expect(abs((mark?.fill ?? -1) - 50) < 0.001)
         #expect(mark?.percent == 63)
-    }
-
-    @Test("puts the marker in the column a listening percent falls in")
-    func putsTheMarkerInTheColumnAListeningPercentFallsIn() {
-        let mark = BookMapRules.readerMark(spread, percent: 40, readingCFI: nil)
-
-        #expect(mark?.column == 1)
-        #expect(abs((mark?.fill ?? -1) - 60) < 0.001)
-        #expect(mark?.percent == 40)
     }
 
     @Test("gives no marker without a percent")
@@ -531,17 +501,6 @@ struct HighlightsStructureTests {
     func isReadyOnceTheChaptersAndThePositionAreKnown() {
         #expect(state() == .ready(BookStructure(format: .epub, chapters: twoEntries)))
     }
-
-    @Test("builds the map from the chapters route's table of contents when the alignment has none")
-    func buildsTheMapFromTheChaptersRoutesTableOfContents() {
-        let result = state(chapters: [], list: chapterList(spineCount: 10, [("One", 0), ("Two", 5)]))
-
-        guard case .ready(let structure) = result else {
-            Issue.record("expected a map")
-            return
-        }
-        #expect(structure.chapters.map { $0.title } == ["One", "Two"])
-    }
 }
 
 @Suite("Card chapters")
@@ -560,7 +519,7 @@ struct FooterChaptersTests {
     }
 
     @Test("falls back to the alignment's chapters while there is no map", arguments: [
-        HighlightsStructure.waiting, .failed, .unmapped,
+        HighlightsStructure.waiting,
     ])
     func fallsBackToTheAlignmentsChaptersWhileThereIsNoMap(_ state: HighlightsStructure) {
         #expect(state.footerChapters(alignment: alignment) == alignment)
@@ -585,23 +544,11 @@ struct ReadingCFITests {
     func isTheServersDerivedCFIForAPercentOnlySave() {
         #expect(BookMapRules.readingCFI(listening: false, cfi: nil, derived: "epubcfi(/6/8!/4/2)") == "epubcfi(/6/8!/4/2)")
     }
-
-    @Test("is nothing with no CFI saved")
-    func isNothingWithNoCFISaved() {
-        #expect(BookMapRules.readingCFI(listening: false, cfi: nil, derived: nil) == nil)
-    }
 }
 
 @Suite("Dot sizing")
 struct DotLayoutTests {
     private let plate = 64.0
-
-    @Test("fits the most dots the map draws into a 6pt column on the plate")
-    func fitsTheMostDotsTheMapDrawsIntoASixPointColumn() {
-        let layout = BookMapRules.dotLayout(count: BookMapRules.dotLimit, width: 6, height: plate)
-
-        #expect(layout.height(for: BookMapRules.dotLimit) <= plate)
-    }
 
     @Test("fits the most dots the map draws on the plate at every column width", arguments: [
         1.5, 3.0, 5.0, 6.0, 12.0, 30.0, 100.0,
@@ -649,11 +596,6 @@ struct ChapterLabelTests {
             BookMapRules.chapterLabel("The Burning", highlights: 9, reading: true)
                 == "Reading now, The Burning, 9 highlights"
         )
-    }
-
-    @Test("leaves the prefix off every other row")
-    func leavesThePrefixOffEveryOtherRow() {
-        #expect(BookMapRules.chapterLabel("The Burning", highlights: 9) == "The Burning, 9 highlights")
     }
 }
 

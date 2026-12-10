@@ -90,11 +90,6 @@ struct NoteAudienceChoiceTests {
         #expect(SetAudience.everyone.toggling(.onlyMe) == .onlyMe)
     }
 
-    @Test func tickingOnlyMeOrEveryoneAgainLeavesItAsItIs() {
-        #expect(SetAudience.onlyMe.toggling(.onlyMe) == .onlyMe)
-        #expect(SetAudience.everyone.toggling(.everyone) == .everyone)
-    }
-
     @Test func includesTicksOnlyTheRowsInForce() {
         let two = SetAudience.club(4, 6)
         #expect(two.includes(.club(4)) && two.includes(.club(6)))

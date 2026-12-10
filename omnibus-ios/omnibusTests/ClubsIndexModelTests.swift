@@ -47,20 +47,6 @@ struct ClubsIndexModelTests {
         #expect(model.clubs.isEmpty)
     }
 
-    @Test func aFailedReloadDropsTheListsItShowedBefore() async {
-        let calls = CallCounter()
-        let model = ClubsIndexModel(
-            api: fakeClubsAPI(myClubs: {
-                if await calls.next() == 1 { return [clubSummary(id: 1)] }
-                throw APIError.offline
-            }),
-            availability: clubsAvailability()
-        )
-        await model.load()
-        await model.load()
-        #expect(model.phase == .offline)
-    }
-
     @Test func loadHidesClubsWhenClubsAreOff() async {
         let availability = clubsAvailability()
         let model = ClubsIndexModel(

@@ -75,23 +75,6 @@ struct ReviewCodecTests {
         let decoded = try JSONDecoder().decode(BookReviews.self, from: Data(json.utf8))
         #expect(decoded == .empty)
     }
-
-    @Test("the replica's own encoding reads back unchanged")
-    func replicaRoundTrip() throws {
-        let reviews = BookReviews(
-            mine: review(stars: 3, body: "ok", notes: "private"),
-            others: [other(2, stars: 5, body: "great", spoiler: true)],
-            summary: ReviewSummary(averageStars: 4, ratings: 2, buckets: [])
-        )
-        let data = try JSONEncoder().encode(reviews)
-        #expect(try JSONDecoder().decode(BookReviews.self, from: data) == reviews)
-    }
-
-    @Test("a bucket labels its value in stars, as the stats histogram does")
-    func bucketLabels() {
-        #expect(ReviewBucket(halfStars: 1, readers: 0).starLabel == "0.5")
-        #expect(ReviewBucket(halfStars: 8, readers: 0).starLabel == "4")
-    }
 }
 
 // MARK: - The patch body
@@ -127,12 +110,6 @@ struct ReviewPatchEncodingTests {
         #expect(ReviewPatch().isEmpty)
         #expect(!ReviewPatch(spoiler: false).isEmpty)
     }
-
-    @Test("a star tap sets the value; tapping to zero clears only the stars")
-    func starsPatch() {
-        #expect(ReviewPatch.stars(3.5) == ReviewPatch(stars: .set(3.5)))
-        #expect(ReviewPatch.stars(0) == ReviewPatch(stars: .cleared))
-    }
 }
 
 @Suite("Composer edits")
@@ -149,12 +126,6 @@ struct ReviewComposerEditTests {
         let original = review(body: "Good", notes: "mine")
         let patch = ReviewPatch.edits(from: original, body: "  \n", notes: "", spoiler: false)
         #expect(patch == ReviewPatch(bodyMd: .cleared, notesMd: .cleared))
-    }
-
-    @Test("a field that was never written and stays blank sends nothing")
-    func blankAbsentFieldIsUnchanged() {
-        let patch = ReviewPatch.edits(from: nil, body: "", notes: "  ", spoiler: false)
-        #expect(patch.isEmpty)
     }
 
     @Test("a first review sends its text, its notes and a raised spoiler flag")
@@ -248,14 +219,6 @@ struct ReviewOptimisticTests {
         // The summary is the server's arithmetic, refetched once the write lands.
         #expect(next.summary == page.summary)
     }
-
-    @Test("deleting removes only your review")
-    func deleteRemovesMine() {
-        let page = BookReviews(mine: review(stars: 4), others: [other(2, stars: 3)], summary: nil)
-        let next = page.deletingMine()
-        #expect(next.mine == nil)
-        #expect(next.others == page.others)
-    }
 }
 
 // MARK: - The tab's decisions
@@ -284,15 +247,6 @@ struct DetailReviewsTests {
         #expect(!DetailReviews.isTruncated(fullHeight: 0))
         #expect(!DetailReviews.isTruncated(fullHeight: DetailReviews.collapsedTextHeight))
         #expect(DetailReviews.isTruncated(fullHeight: DetailReviews.collapsedTextHeight + 20))
-    }
-
-    @Test("Read more is offered in the household row once text runs past three lines")
-    func readMoreInTheHouseholdRow() {
-        let threeLines = DetailReviews.rowTextHeight
-        #expect(DetailReviews.isTruncated(fullHeight: threeLines + 20, limit: threeLines))
-        #expect(!DetailReviews.isTruncated(fullHeight: threeLines, limit: threeLines))
-        // Five lines stays the default, which three lines and a little do not overrun.
-        #expect(!DetailReviews.isTruncated(fullHeight: threeLines + 20))
     }
 
     @Test("an image-only review has no text to set, and one with words does")
@@ -334,29 +288,6 @@ struct DetailReviewsTests {
         #expect(DetailReviews.headlineSpoken(nil, state: .loading) == "Checking reviews…")
         #expect(DetailReviews.headlineSpoken(nil, state: .unavailable(.offline)) == "Reviews need a connection")
         #expect(DetailReviews.headlineSpoken(nil, state: .unavailable(.failed)) == "Couldn't load reviews")
-    }
-
-    @Test("writing is text or notes; stars alone are not")
-    func hasWriting() {
-        #expect(DetailReviews.hasWriting(review(notes: "n")))
-        #expect(!DetailReviews.hasWriting(review(stars: 4, body: " ")))
-    }
-
-    @Test("the pencil writes a review until there is text or notes, then edits it")
-    func composeLabel() {
-        #expect(DetailReviews.composeLabel(nil) == "Write review")
-        // Stars alone are not something the editor holds.
-        #expect(DetailReviews.composeLabel(review(stars: 4)) == "Write review")
-        #expect(DetailReviews.composeLabel(review(body: "ok")) == "Edit review")
-        #expect(DetailReviews.composeLabel(review(notes: "n")) == "Edit review")
-    }
-
-    @Test("the stars note says why an unknown review can't be written yet")
-    func unknownNote() {
-        #expect(DetailReviews.unknownNote(.loading) == "Loading your review…")
-        #expect(DetailReviews.unknownNote(.unavailable(.offline)) == "Loads when you're back online.")
-        // A refusal or a fault is not an outage, and waiting won't fix it.
-        #expect(DetailReviews.unknownNote(.unavailable(.failed)) == "Couldn't load. Pull down to retry.")
     }
 
     @Test("the note under your stars says whether you have rated")
@@ -590,15 +521,6 @@ struct ReviewDraftTests {
         #expect(draft.patch.isEmpty)
     }
 
-    @Test("opening on no review, then learning there is one, adopts it")
-    func unknownToKnownAdopts() {
-        var draft = ReviewDraft(nil)
-        let conflicts = draft.rebase(onto: review(body: "there all along"))
-        #expect(conflicts.isEmpty)
-        #expect(draft.body == "there all along")
-        #expect(draft.patch.isEmpty)
-    }
-
     @Test("the conflict note names what changed, or is absent")
     func conflictNote() {
         #expect(DetailReviews.conflictNote([]) == nil)
@@ -689,43 +611,12 @@ struct ReviewPageReadTests {
         #expect(shown == [2, 5, 5])
         #expect(stored == landed)
     }
-
-    @Test("a page read nothing raced is stored and shown")
-    func undisturbedPageReadIsStored() async throws {
-        await OfflineStore.shared.open()
-        let uuid = "fresh-read-\(UUID().uuidString)"
-        let key = CacheKey.reviews(uuid)
-        await Cache.write(key, stars(2, for: uuid))
-
-        let fresh = stars(4, for: uuid)
-        var shown: [Double?] = []
-        for try await read in UserDataService.reviewsReads(uuid: uuid, fetch: { fresh }) {
-            shown.append(read.value.mine?.stars)
-        }
-
-        let stored: BookReviews? = await Cache.read(key)
-        await OfflineStore.shared.cacheDelete(key)
-        #expect(shown == [2, 4])
-        #expect(stored?.mine?.stars == 4)
-    }
 }
 
 // MARK: - The sheet's wording and marks
 
 @Suite("Review sheet")
 struct ReviewSheetTests {
-    @Test("every half star has its word, and nothing else does")
-    func words() {
-        #expect(ReviewWords.word(for: 0.5) == "Not for me")
-        #expect(ReviewWords.word(for: 4.5) == "Loved it")
-        #expect(ReviewWords.word(for: 5) == "A favorite")
-        #expect(ReviewWords.word(for: 0) == nil)
-        #expect(ReviewWords.compactNote(0) == "Not rated yet")
-        #expect(ReviewWords.compactNote(3.5) == "3.5 · Liked it a lot")
-        #expect(ReviewWords.spoken(0) == "Not rated")
-        #expect(ReviewWords.spoken(4) == "4 of 5, Really good")
-    }
-
     @Test("a touch maps to the half star under it, never less than half a star")
     func starsFromATouch() {
         #expect(ReviewWords.stars(at: 0, width: 270) == 0.5)

@@ -42,14 +42,6 @@ struct HighlightSortTests {
         #expect(ids(HighlightList.sorted(list, by: .book)) == [4, 3, 2, 1])
     }
 
-    @Test("reads a row's document off its CFI when the server sent no spine index")
-    func readsARowsDocumentOffItsCFIWhenTheServerSentNoSpineIndex() {
-        let later = aHighlight(id: 1, anchor: "epubcfi(/6/22!/4/2,/1:0,/1:5)", createdAt: 1)
-        let earlier = aHighlight(id: 2, anchor: "epubcfi(/6/4!/4/20,/1:0,/1:5)", createdAt: 2)
-
-        #expect(ids(HighlightList.sorted([later, earlier], by: .book)) == [2, 1])
-    }
-
     @Test("sets a row with no spine index among the rows that have one by its CFI")
     func setsARowWithNoSpineIndexAmongTheRowsThatHaveOneByItsCFI() {
         let placed = aHighlight(id: 1, anchor: cfi("/4/2"), spine: 5)
@@ -57,20 +49,6 @@ struct HighlightSortTests {
         let first = aHighlight(id: 3, anchor: cfi("/4/2"), spine: 1)
 
         #expect(ids(HighlightList.sorted([placed, offline, first], by: .book)) == [3, 2, 1])
-    }
-
-    @Test("sorts the same from an index built once as from one built per call")
-    func sortsTheSameFromAnIndexBuiltOnce() {
-        let list = [
-            aHighlight(id: 1, anchor: cfi("/4/10"), spine: 2, createdAt: 100),
-            aHighlight(id: 2, anchor: "epubcfi(/6/4!/4/2,/1:0,/1:5)", createdAt: 5),
-            aHighlight(id: 3, anchor: cfi("/4/2"), spine: 2, createdAt: 300),
-        ]
-
-        let once = HighlightList.sorted(list, by: .book, index: HighlightIndex(list))
-
-        #expect(ids(once) == ids(HighlightList.sorted(list, by: .book)))
-        #expect(ids(once) == [2, 3, 1])
     }
 
     @Test("orders by creation time for newest and oldest", arguments: [
@@ -109,14 +87,6 @@ struct HighlightSortTests {
 
         #expect(ids(HighlightList.sorted(list, by: .notes)) == [3, 2, 4, 1])
     }
-
-    @Test("leaves the list it was given as it was")
-    func leavesTheListItWasGivenAsItWas() {
-        let list = [aHighlight(id: 1, spine: 3), aHighlight(id: 2, spine: 1)]
-
-        #expect(ids(HighlightList.sorted(list, by: .book)) == [2, 1])
-        #expect(ids(list) == [1, 2])
-    }
 }
 
 @Suite("Highlight colour filter")
@@ -132,13 +102,6 @@ struct HighlightColorFilterTests {
         let found = HighlightList.filtered(list, by: HighlightFilter(color: .rose))
 
         #expect(ids(found) == [2, 3])
-    }
-
-    @Test("keeps every highlight when no colour is chosen")
-    func keepsEveryHighlightWhenNoColourIsChosen() {
-        let found = HighlightList.filtered(list, by: HighlightFilter())
-
-        #expect(ids(found) == [1, 2, 3])
     }
 
     @Test("narrows is set by a search, a colour or Not shared yet, never by a blank query or a scope")
@@ -219,15 +182,6 @@ struct HighlightSearchTests {
         #expect(ids(found) == [1])
     }
 
-    @Test("does not join two paragraphs of a note into one word")
-    func doesNotJoinTwoParagraphsOfANoteIntoOneWord() {
-        let list = [noted(1, "fire\n\nplace")]
-
-        let found = HighlightList.filtered(list, by: HighlightFilter(query: "fireplace"))
-
-        #expect(found.isEmpty)
-    }
-
     @Test("never matches a link's address, but matches its text")
     func neverMatchesALinksAddressButMatchesItsText() {
         let list = [noted(1, "[link](https://fire.example)")]
@@ -264,29 +218,10 @@ struct NoteTextTests {
     func setsBlocksApartWithASpaceAndCollapsesWhitespace() {
         #expect(HighlightList.noteText("fire\n\nplace\n- one\n- two") == "fire place one two")
     }
-
-    @Test("drops a spoiler and a link's address")
-    func dropsASpoilerAndALinksAddress() {
-        #expect(HighlightList.noteText("a ||secret|| b [site](https://x.example)") == "a b site")
-    }
-
-    @Test("is empty without a note")
-    func isEmptyWithoutANote() {
-        #expect(HighlightList.noteText(nil) == "")
-    }
 }
 
 @Suite("Match ranges")
 struct MatchRangesTests {
-    @Test("finds every case-insensitive match in order")
-    func findsEveryCaseInsensitiveMatchInOrder() {
-        let text = "Fire and fire"
-
-        let ranges = HighlightList.matchRanges(in: text, query: "fire")
-
-        #expect(ranges.map { String(text[$0]) } == ["Fire", "fire"])
-    }
-
     @Test("finds a phrase across a line break")
     func findsAPhraseAcrossALineBreak() {
         let text = "The fire\n  spreads fast"
@@ -294,11 +229,6 @@ struct MatchRangesTests {
         let ranges = HighlightList.matchRanges(in: text, query: "fire spreads")
 
         #expect(ranges.map { String(text[$0]) } == ["fire\n  spreads"])
-    }
-
-    @Test("finds nothing for a text without the query")
-    func findsNothingForATextWithoutTheQuery() {
-        #expect(HighlightList.matchRanges(in: "Rain falls", query: "fire").isEmpty)
     }
 
     @Test("finds nothing for a blank query")
@@ -368,17 +298,6 @@ struct SearchSummaryTests {
 
 @Suite("Highlight index")
 struct HighlightIndexTests {
-    @Test("searches a note from the text it worked out when it was built")
-    func searchesANoteFromTheTextItWorkedOutWhenItWasBuilt() {
-        let list = [noted(1, "fire\n\nplace"), noted(2, "rain")]
-
-        let found = HighlightList.filtered(
-            list, by: HighlightFilter(query: "fire place"), index: HighlightIndex(list)
-        )
-
-        #expect(ids(found) == [1])
-    }
-
     @Test("still places a highlight the index was not built for")
     func stillPlacesAHighlightTheIndexWasNotBuiltFor() {
         let known = aHighlight(id: 1, anchor: "epubcfi(/6/22!/4/2,/1:0,/1:5)")

@@ -77,8 +77,9 @@ struct KeptLineRow: View {
 
             if let text = highlight.text?.nilIfBlank {
                 passage(text)
-                    .font(.displayItalic(18))
-                    .lineSpacing(1.5)
+                    .font(.displayItalic(18, weight: .medium))
+                    // The italic's line box is 21.8pt at 18pt; 1.2 more lands the comps' 23pt line.
+                    .lineSpacing(1.2)
                     .foregroundStyle(palette.ink0Color)
                     .fixedSize(horizontal: false, vertical: true)
             } else {

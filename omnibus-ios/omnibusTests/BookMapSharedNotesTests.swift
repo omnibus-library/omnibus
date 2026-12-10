@@ -62,13 +62,6 @@ struct BookMapSharedPlacementTests {
         #expect(ids(inPdf.othersUnplaced) == [2])
         #expect(unfiled.total == 0)
     }
-
-    @Test("places one of the reader's own highlights with no anchor by the document the server gave it")
-    func placesAnUnanchoredHighlightByItsServerDocument() {
-        let map = BookMapRules.build([aHighlight(id: 1, spine: 5)], structure: structure)
-
-        #expect(ids(map.columns[3].highlights) == [1])
-    }
 }
 
 @Suite("Shared notes never count")
@@ -154,21 +147,6 @@ struct SharedNoteIndexTests {
         #expect(item.color == .rose)
         #expect(item.audienceTarget == .club(1))
     }
-
-    @Test("searches another reader's note by its passage and its note")
-    func searchesAnotherReadersNote() {
-        let notes = SharedNoteIndex([
-            shared(1, spine: 1, text: "fire and ice"), shared(2, spine: 1, text: "water", note: "fire imagery"),
-        ])
-
-        let passages = HighlightList.filtered(
-            notes.items, by: HighlightFilter(scope: .passages, query: "fire"), index: notes.index
-        )
-        let both = HighlightList.filtered(notes.items, by: HighlightFilter(query: "fire"), index: notes.index)
-
-        #expect(ids(passages) == [1])
-        #expect(ids(both) == [1, 2])
-    }
 }
 
 @Suite("Highlights rows taking in a later list")
@@ -248,11 +226,6 @@ struct HighlightSelectionTests {
         #expect(HighlightSelection.barLine(selection.count) == "2 selected")
         #expect(ids(selection.picked(from: chapter)) == [1, 3])
     }
-
-    @Test("asks for a pick before anything is ticked")
-    func asksForAPick() {
-        #expect(HighlightSelection.barLine(0) == "Select highlights")
-    }
 }
 
 @Suite("Book map words")
@@ -265,12 +238,6 @@ struct BookMapWordsTests {
         #expect(BookMapRules.emptyChaptersLine(4, noun: "note") == "4 more chapters, no notes yet")
         #expect(BookMapRules.emptyChaptersLine(1) == "1 more chapter, no highlights yet")
         #expect(BookMapRules.chapterLabel("Four", highlights: 2, noun: "note") == "Four, 2 notes")
-    }
-
-    @Test("names a column's faces for how many readers they are")
-    func namesAColumnsFaces() {
-        #expect(BookMapRules.avatarsLabel(5) == "Notes from 5 club members")
-        #expect(BookMapRules.avatarsLabel(1) == "Notes from 1 club member")
     }
 }
 

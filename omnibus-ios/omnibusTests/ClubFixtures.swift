@@ -97,11 +97,9 @@ func club(
         ClubMember(person: person(2, "Ben"), isOwner: false, joinedAt: 2),
         ClubMember(person: person(3, "Cy"), isOwner: false, joinedAt: 3),
     ],
-    invitations: [ClubPendingInvitation] = [],
-    pastBooks: [ClubBook] = [],
-    upNext: [ClubSuggestion] = []
+    invitations: [ClubPendingInvitation] = []
 ) -> Club {
-    Club(summary: summary, members: members, invitations: invitations, pastBooks: pastBooks, upNext: upNext)
+    Club(summary: summary, members: members, invitations: invitations, pastBooks: [], upNext: [])
 }
 
 func progress(_ user: Int64, _ state: ClubReadingState, _ percent: Int64? = nil, at: Int64? = nil) -> ClubMemberProgress {

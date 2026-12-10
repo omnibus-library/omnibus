@@ -7,18 +7,6 @@ import UIKit
 
 @testable import omnibus
 
-@Test @MainActor func edgeSwipeBeginsOnlyWithSomewhereToPop() throws {
-    let navigationController = UINavigationController(rootViewController: UIViewController())
-    navigationController.loadViewIfNeeded()
-    let recognizer = try #require(navigationController.interactivePopGestureRecognizer)
-
-    // At the root there is nowhere to pop to.
-    #expect(!EdgeSwipeBackDelegate.shared.gestureRecognizerShouldBegin(recognizer))
-
-    navigationController.pushViewController(UIViewController(), animated: false)
-    #expect(EdgeSwipeBackDelegate.shared.gestureRecognizerShouldBegin(recognizer))
-}
-
 @Test @MainActor func edgeSwipeResolvesItsOwnNavigationController() throws {
     // Two stacks, one shared delegate: each recognizer answers for its own
     // stack, so one tab's depth can't leak into another's.

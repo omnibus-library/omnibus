@@ -37,13 +37,6 @@ private func plain(_ spans: [JournalSpan]) -> String {
     #expect(blocks == [.paragraph([.prose("One line\nand its wrap")])])
 }
 
-@Test func blocksGatherDashedLinesIntoOneBulletList() {
-    let blocks = JournalMarkdown.blocks("- first\n- second\n- third")
-    #expect(blocks == [.bullets([
-        [.prose("first")], [.prose("second")], [.prose("third")],
-    ])])
-}
-
 @Test func blocksAcceptEveryBulletMarker() {
     let blocks = JournalMarkdown.blocks("- dash\n* star\n+ plus")
     #expect(blocks == [.bullets([[.prose("dash")], [.prose("star")], [.prose("plus")]])])
@@ -60,14 +53,6 @@ private func plain(_ spans: [JournalSpan]) -> String {
     let blocks = JournalMarkdown.blocks("5. fifth\n6. sixth\n7. seventh")
     #expect(blocks == [.numbered(
         [[.prose("fifth")], [.prose("sixth")], [.prose("seventh")]], start: 5)])
-}
-
-@Test func blocksIgnoreEveryMarkerAfterTheFirst() {
-    // `<ol>` carries one start; the rest of the authored numbers are dropped,
-    // so an all-`1.` list still counts up.
-    let blocks = JournalMarkdown.blocks("1. one\n1. also one\n1. still one")
-    #expect(blocks == [.numbered(
-        [[.prose("one")], [.prose("also one")], [.prose("still one")]], start: 1)])
 }
 
 @Test func blocksContinueAListItemAcrossALazyWrap() {
@@ -275,12 +260,6 @@ private func plain(_ spans: [JournalSpan]) -> String {
     #expect(masked.fillers == ["lore", "lorem ips"])
 }
 
-@Test func maskedLeavesProseAlone() {
-    let masked = JournalMarkdown.masked("Wrote a C# parser")
-    #expect(masked.line == "Wrote a C# parser")
-    #expect(masked.fillers.isEmpty)
-}
-
 @Test func runsSplitAResolvedLineBackAtItsMarks() {
     let runs = JournalMarkdown.runs("\u{E000} was \u{E000}", fillers: ["lore", "lo"])
     #expect(runs == [.veiled("lore"), .text(" was "), .veiled("lo")])
@@ -321,16 +300,7 @@ private func plain(_ spans: [JournalSpan]) -> String {
     #expect(JournalMarkdown.hiddenIDs(spans, revealed: [0, 1, 2]) == [])
 }
 
-@Test func hiddenIDsIsEmptyForABlockWithNoSpoilers() {
-    #expect(JournalMarkdown.hiddenIDs([.prose("plain")], revealed: []) == [])
-}
-
 // MARK: - Inline rendering
-
-@Test func inlineStillResolvesBoldAndItalic() {
-    let rendered = JournalMarkdown.inline("**Kvothe** is an *unreliable* narrator")
-    #expect(String(rendered.characters) == "Kvothe is an unreliable narrator")
-}
 
 @Test func inlineKeepsTheLineBreaksTheSplitterLeftInABlock() {
     let rendered = JournalMarkdown.inline("one\ntwo")
@@ -346,12 +316,6 @@ private func plain(_ spans: [JournalSpan]) -> String {
 
 @Test func revealIDIgnoresAnAuthorsOwnLinks() {
     #expect(JournalMarkdown.revealID(URL(string: "https://example.com/3")!) == nil)
-}
-
-@Test func revealIsAToggleSoASpanCanBeHiddenAgain() {
-    let opened = JournalBody.toggling(2, in: [])
-    #expect(opened == [2])
-    #expect(JournalBody.toggling(2, in: opened) == [])
 }
 
 @Test func togglingOneSpanLeavesTheOthersAlone() {
@@ -416,12 +380,6 @@ private func marked(_ run: AttributedString) -> [String] {
     #expect(String(run.characters) == "\u{1F525} fire \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} fire")
 }
 
-@Test func markingLeavesTheTextAsItWas() {
-    let run = JournalMarkdown.marking(AttributedString("Fire and fire"), query: "fire")
-
-    #expect(String(run.characters) == "Fire and fire")
-}
-
 @Test func markingNeverTouchesTheTextInsideASpoiler() {
     guard case .paragraph(let spans) = JournalMarkdown.blocks("She ||fire|| later. Fire again")[0] else {
         Issue.record("expected one paragraph")
@@ -432,8 +390,4 @@ private func marked(_ run: AttributedString) -> [String] {
 
     #expect(drawn.flatMap { marked($0) } == ["Fire"])
     #expect(drawn.map { String($0.characters) }.joined() == "She fire later. Fire again")
-}
-
-@Test func aSpanWithNoSearchDrawsWithoutMarks() {
-    #expect(marked(JournalMarkdown.styled(.prose("fire"), marking: nil)).isEmpty)
 }

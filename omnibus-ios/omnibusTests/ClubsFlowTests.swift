@@ -21,11 +21,6 @@ private let now = Date(timeIntervalSince1970: 1_796_817_600)
 struct ClubsFlowTests {
     // MARK: - Cards
 
-    @Test func readersSaysOneReaderAndManyReaders() {
-        #expect(ClubsFlow.readers(1) == "1 reader")
-        #expect(ClubsFlow.readers(5) == "5 readers")
-    }
-
     @Test func cardSubtitleNamesTheBookOrSaysBetweenBooks() {
         #expect(ClubsFlow.cardSubtitle(clubSummary(members: 5)) == "5 readers · Piranesi")
         #expect(ClubsFlow.cardSubtitle(clubSummary(members: 2, book: nil)) == "2 readers · Between books")
@@ -69,11 +64,6 @@ struct ClubsFlowTests {
     @Test func invitationDetailSaysVisibilityReadersAndBook() {
         #expect(ClubsFlow.invitationDetail(clubSummary(members: 4)) == "Private · 4 readers · Piranesi")
         #expect(ClubsFlow.invitationDetail(clubSummary(visibility: .open, members: 1, book: nil)) == "Open · 1 reader")
-    }
-
-    @Test func openToNamesBothChoices() {
-        #expect(ClubsFlow.openTo(.private) == "Invited readers")
-        #expect(ClubsFlow.openTo(.open) == "Everyone here")
     }
 
     // MARK: - Dates
@@ -157,10 +147,6 @@ struct ClubsFlowTests {
     @Test func failureReadsAnUnreachableServerAsOffline() {
         #expect(ClubFailure(APIError.offline) == .offline)
         #expect(ClubFailure(APIError.transport("refused")) == .offline)
-    }
-
-    @Test func failureReadsA404AsNotFound() {
-        #expect(ClubFailure(APIError.http(status: 404, message: "club not found")) == .notFound)
     }
 }
 

@@ -252,10 +252,9 @@ struct QuoteType: Equatable {
     var bold = false
     var italic = false
 
-    /// The passage face at `size` points. Only Cormorant's Regular, SemiBold
-    /// and Italic cuts and Instrument Sans's Regular and SemiBold are bundled,
-    /// so the rest are synthesised. Sans italic is skewed inside the font: no
-    /// Instrument Sans italic is bundled, so `Font.italic()` has no cut to pick.
+    /// The passage face at `size` points. Only the cuts in `Font.DisplayFace` and
+    /// `Font.UIFace` are bundled, so the rest are synthesised. Sans italic is skewed
+    /// inside the font: no Instrument Sans italic is bundled, so `Font.italic()` has no cut to pick.
     func font(_ size: CGFloat) -> Font {
         switch face {
         case .serif:

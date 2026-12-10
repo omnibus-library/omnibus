@@ -11,8 +11,6 @@ import Foundation
 struct TestPDF {
     /// One entry per page; `\n` separates that page's lines.
     var pages: [String] = []
-    var title: String?
-    var author: String?
     var outline: [(title: String, page: Int)] = []
     var rotate: Int?
 
@@ -70,8 +68,6 @@ struct TestPDF {
             ))
         }
         var info = "<<"
-        if let title { info += " /Title \(utf16String(title))" }
-        if let author { info += " /Author \(utf16String(author))" }
         info += " /Producer (omnibus test_support) >>"
         objects.append((infoObj, info))
         if !outline.isEmpty {
@@ -110,12 +106,5 @@ struct TestPDF {
             + "startxref\n\(xrefAt)\n%%EOF\n"
         out.append(contentsOf: Array(trailer.utf8))
         return out
-    }
-
-    /// Write the bytes somewhere PDFKit can open them by URL.
-    func write(named name: String = UUID().uuidString) throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).pdf")
-        try build().write(to: url)
-        return url
     }
 }

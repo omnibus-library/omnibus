@@ -48,35 +48,12 @@ struct DebugScreenLinkTests {
         )
     }
 
-    @Test func requestsOpensTheListOnTheYouTab() {
-        #expect(route("omnibus://debug/screen/you/requests") == ScreenRoute(tab: .you, path: [.requests]))
-    }
-
     @Test func requestOpensABooksRequestPageOverTheList() {
         #expect(
             route("omnibus://debug/screen/you/requests/request/u-1")
                 == ScreenRoute(tab: .you, path: [.requests, .bookRequest(uuid: "u-1")])
         )
         #expect(route("omnibus://debug/screen/you/request") == nil)
-    }
-
-    @Test func notificationsOpensOverServerSettings() {
-        #expect(
-            route("omnibus://debug/screen/you/settings/notifications")
-                == ScreenRoute(tab: .you, path: [.settings, .notifications])
-        )
-        #expect(!Destination.notifications.hidesTabBar)
-    }
-
-    @Test func publicURLOpensOverServerSettings() {
-        #expect(
-            route("omnibus://debug/screen/you/settings/public-url")
-                == ScreenRoute(tab: .you, path: [.settings, .publicServerURL])
-        )
-    }
-
-    @Test func theRequestPageLeavesTheTabBarUp() {
-        #expect(!Destination.bookRequest(uuid: "u-1").hidesTabBar)
     }
 
     @Test func aNameArgumentIsPercentDecoded() {

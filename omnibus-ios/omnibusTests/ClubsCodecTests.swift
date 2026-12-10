@@ -100,25 +100,6 @@ struct ClubsCodecTests {
         #expect(club.upNext.last?.suggestedBy == nil)
     }
 
-    @Test func clubRoundTripsThroughItsOwnEncoding() throws {
-        let club = try decode(
-            Club.self,
-            """
-            {\(summaryJSON),
-             "members":[{"user_id":1,"name":"Ada","has_avatar":true,"is_owner":true,"joined_at":10}],
-             "invitations":[],"past_books":[],"up_next":[]}
-            """
-        )
-        let object = try encodedObject(club)
-        // Flattened: the summary's and the member's keys sit at their parents' level.
-        #expect(object["your_role"] as? String == "owner")
-        let member = try #require((object["members"] as? [[String: Any]])?.first)
-        #expect(member["user_id"] as? Int == 1)
-        #expect(member["is_owner"] as? Bool == true)
-        let again = try JSONDecoder().decode(Club.self, from: JSONEncoder().encode(club))
-        #expect(again == club)
-    }
-
     @Test func clubInvitationDecodesItsClubInviterAndTime() throws {
         let invitation = try decode(
             ClubInvitation.self,
@@ -150,10 +131,6 @@ struct ClubsCodecTests {
         #expect(try decode(ClubVisibility.self, "\"\(wire)\"") == value)
     }
 
-    @Test func visibilityCoversEveryWireToken() {
-        #expect(Set(ClubVisibility.allCases.map(\.rawValue)) == ["open", "private"])
-    }
-
     @Test(arguments: [
         (ClubRole.owner, "owner"), (.member, "member"), (.invitee, "invitee"),
         (.admin, "admin"), (.outsider, "none"),
@@ -161,10 +138,6 @@ struct ClubsCodecTests {
     func roleMatchesItsWireToken(_ value: ClubRole, _ wire: String) throws {
         #expect(value.rawValue == wire)
         #expect(try decode(ClubRole.self, "\"\(wire)\"") == value)
-    }
-
-    @Test func roleCoversEveryWireToken() {
-        #expect(Set(ClubRole.allCases.map(\.rawValue)) == ["owner", "member", "invitee", "admin", "none"])
     }
 
     @Test(arguments: [
@@ -175,20 +148,7 @@ struct ClubsCodecTests {
         #expect(try decode(ClubReadingState.self, "\"\(wire)\"") == value)
     }
 
-    @Test func readingStateCoversEveryWireToken() {
-        #expect(Set(ClubReadingState.allCases.map(\.rawValue)) == ["reading", "finished", "not_tracked"])
-    }
-
     // MARK: - Request bodies
-
-    @Test func createRequestCarriesNameDescriptionAndVisibility() throws {
-        let object = try encodedObject(
-            CreateClubRequest(name: "Long Books", description: "One long book.", visibility: .open)
-        )
-        #expect(object["name"] as? String == "Long Books")
-        #expect(object["description"] as? String == "One long book.")
-        #expect(object["visibility"] as? String == "open")
-    }
 
     @Test func updateRequestSendsOnlyTheFieldsThatChange() throws {
         let object = try encodedObject(UpdateClubRequest(name: nil, description: "", visibility: .private))

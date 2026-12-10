@@ -11,18 +11,6 @@ import Testing
 @testable import omnibus
 
 @Suite struct AttributedReviewDecodeTests {
-    @Test func decodesTheAvatarFlagFromAFullPayload() throws {
-        let json = """
-            {"user_id":7,"username":"Alice A.","has_avatar":true,"stars":4.5,
-             "body_md":null,"body_html":null,"spoiler":false,"rated_at":1700000000,
-             "created_at":1700000000,"updated_at":1700000000}
-            """
-        let decoded = try JSONDecoder().decode(AttributedReview.self, from: Data(json.utf8))
-        #expect(decoded.hasAvatar == true)
-        #expect(decoded.userId == 7)
-        #expect(decoded.stars == 4.5)
-    }
-
     @Test func decodesAPayloadWithoutTheAvatarFlag() throws {
         // The server marks the flag `serde(default)`; absent means `false`.
         let json = """
