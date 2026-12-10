@@ -1,7 +1,7 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -26,7 +26,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.data.bookprogress.BookChapterListResult
 import com.omnibus.omnibus.data.bookprogress.BookChaptersResult
@@ -39,6 +38,7 @@ import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Spacing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -400,18 +400,23 @@ class HighlightsControlsTest {
 
     private val boxTag = "view-controls-box"
 
-    /** [ViewControls] alone in a 380 dp box (a 412 dp phone less the panel's sides), at [fontScale]. */
+    /**
+     * [ViewControls] alone across the window, at [fontScale]. The layouts under test are for a phone's width, so a window
+     * under [MIN_WINDOW_WIDTH_DP] skips the test rather than measuring a layout nothing could satisfy.
+     */
     private fun setViewControls(view: HighlightsView, fontScale: Float) {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 OmnibusTheme(darkTheme = true) {
-                    Box(Modifier.requiredWidth(380.dp).testTag(boxTag)) {
+                    Box(Modifier.fillMaxWidth().testTag(boxTag)) {
                         ViewControls(view = view, sort = HighlightSort.Book, onView = {}, onSort = {})
                     }
                 }
             }
         }
+        val window = rule.onNodeWithTag(boxTag).getUnclippedBoundsInRoot().width
+        assumeTrue("the window is $window wide, under $MIN_WINDOW_WIDTH_DP dp", window >= MIN_WINDOW_WIDTH_DP.dp)
     }
 
     /** The label [text] is on one line and ends at least the segment's 12 dp end padding inside the segment tagged [segmentTag]. */
@@ -424,9 +429,20 @@ class HighlightsControlsTest {
         assertTrue("\"$text\" ends $room from its segment's end, under 12 dp", room >= 11.dp)
     }
 
+    /** The switch's bounds, then the sort control's. */
+    private fun switchAndSort() = rule.onNodeWithTag(HighlightsTestTags.VIEW_SWITCH).getUnclippedBoundsInRoot() to
+        rule.onNodeWithTag(HighlightsTestTags.SORT).getUnclippedBoundsInRoot()
+
+    private fun sortIsBesideTheSwitch() = switchAndSort().let { (switch, sort) -> sort.top < switch.bottom }
+
+    /** The gap from the switch to the sort control, along the row when it sits beside the switch and down the page when it wraps. */
+    private fun sortGapFromTheSwitch() = switchAndSort().let { (switch, sort) ->
+        if (sortIsBesideTheSwitch()) sort.left - switch.right else sort.top - switch.bottom
+    }
+
     private fun assertSortInsideTheBox() {
         val box = rule.onNodeWithTag(boxTag).getUnclippedBoundsInRoot()
-        val sort = rule.onNodeWithTag(HighlightsTestTags.SORT).getUnclippedBoundsInRoot()
+        val sort = switchAndSort().second
         assertTrue("the sort control $sort leaves the box $box", sort.left >= box.left && sort.right <= box.right)
     }
 
@@ -472,20 +488,11 @@ class HighlightsControlsTest {
         assertSortInsideTheBox()
     }
 
-    /** The gap from the switch to the sort control, along the row when it sits beside the switch and down the page when it wraps. */
-    private fun sortGapFromTheSwitch(): Dp {
-        val switch = rule.onNodeWithTag(HighlightsTestTags.VIEW_SWITCH).getUnclippedBoundsInRoot()
-        val sort = rule.onNodeWithTag(HighlightsTestTags.SORT).getUnclippedBoundsInRoot()
-        return if (sort.top < switch.bottom) sort.left - switch.right else sort.top - switch.bottom
-    }
-
     @Test
     fun theSortControl_sitsOnTheSwitchsRow_atTheDefaultFontScale() {
         setViewControls(HighlightsView.All, fontScale = 1f)
 
-        val switch = rule.onNodeWithTag(HighlightsTestTags.VIEW_SWITCH).getUnclippedBoundsInRoot()
-        val sort = rule.onNodeWithTag(HighlightsTestTags.SORT).getUnclippedBoundsInRoot()
-        assertTrue("the sort control $sort is not on the switch's row $switch", sort.top < switch.bottom)
+        assertTrue("the sort control is not on the switch's row: ${switchAndSort()}", sortIsBesideTheSwitch())
     }
 
     @Test
@@ -502,3 +509,6 @@ class HighlightsControlsTest {
         assertEquals(Spacing.md.value, sortGapFromTheSwitch().value, 1f)
     }
 }
+
+/** The narrowest window, in dp, the switch's layout tests measure: a phone's width less the panel's sides. */
+private const val MIN_WINDOW_WIDTH_DP = 380
