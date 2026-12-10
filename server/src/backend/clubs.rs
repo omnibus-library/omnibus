@@ -1,6 +1,7 @@
-//! Book club REST handlers: `/api/clubs*` (clubs, members, ownership and the
-//! invitations a club sends), `/api/club-invitations*` (the caller's own) and
-//! the admin switch at `/api/settings/clubs`. Every rule lives in `db::clubs`,
+//! Book club REST handlers: `/api/clubs*` (clubs, members, ownership, the
+//! invitations a club sends, its books and up-next list),
+//! `/api/club-invitations*` (the caller's own) and the admin switch at
+//! `/api/settings/clubs`. Every rule lives in `db::clubs`,
 //! which resolves the caller's access once per call; these handlers only map
 //! its typed errors, with `clubs_disabled` beside a 403 while the switch is off.
 
@@ -12,8 +13,9 @@ use axum::{
 };
 use omnibus_db::{self as db, clubs::ClubError, Viewer};
 use omnibus_shared::{
-    Club, ClubInvitation, ClubInvitationAnswer, ClubPerson, ClubSummary, ClubUserRequest,
-    ClubsStatus, CreateClubRequest, InvitableQuery, UpdateClubRequest, CLUBS_DISABLED,
+    Club, ClubBookRequest, ClubInvitation, ClubInvitationAnswer, ClubPerson, ClubSummary,
+    ClubUserRequest, ClubsStatus, CreateClubRequest, InvitableQuery, ReorderSuggestionsRequest,
+    UpdateClubRequest, BOOK_UUID_MAX_LEN, CLUBS_DISABLED,
 };
 
 use super::{internal, AppState};
@@ -386,6 +388,148 @@ pub(super) async fn answer_invitation(
     no_content(db::clubs::answer_invitation(&state.pool, viewer(&user), id, answer.accept).await)
 }
 
+/// Start a book
+///
+/// Makes the book the club's current book and takes it off up next. The library must
+/// hold the book as a file, a physical copy or a wishlist entry. A club reads one book
+/// at a time, so finish the current one first. Only the club's owner or an admin can.
+#[utoipa::path(
+    post,
+    path = "/api/clubs/{id}/books",
+    tag = "Clubs",
+    params(("id" = i64, Path, description = "The club's id.")),
+    request_body = ClubBookRequest,
+    responses(
+        (status = 204, description = "It is the club's current book."),
+        (status = 400, description = "The club already has a current book, or the uuid is too long."),
+        (status = 403, description = "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."),
+        (status = 404, description = "No club has that id, it is private and you can't see it, or the library holds no such book."),
+    ),
+)]
+pub(super) async fn start_book(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(req): Json<ClubBookRequest>,
+) -> Response {
+    if let Some(resp) = uuid_too_long(&req.book_uuid) {
+        return resp;
+    }
+    no_content(db::clubs::start_book(&state.pool, viewer(&user), id, &req.book_uuid).await)
+}
+
+/// Finish the current book
+///
+/// Moves the club's current book to its past books. The club has no current book until
+/// the next is started. Only the club's owner or an admin can.
+#[utoipa::path(
+    post,
+    path = "/api/clubs/{id}/books/finish",
+    tag = "Clubs",
+    params(("id" = i64, Path, description = "The club's id.")),
+    responses(
+        (status = 204, description = "The book is in the club's past books."),
+        (status = 403, description = "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."),
+        (status = 404, description = "No club has that id, it is private and you can't see it, or it has no current book."),
+    ),
+)]
+pub(super) async fn finish_book(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Response {
+    no_content(db::clubs::finish_book(&state.pool, viewer(&user), id).await)
+}
+
+/// Suggest a book
+///
+/// Adds a book the library holds to the end of the club's up-next list, under your
+/// name. A book is on the list at most once. Any member can suggest.
+#[utoipa::path(
+    post,
+    path = "/api/clubs/{id}/suggestions",
+    tag = "Clubs",
+    params(("id" = i64, Path, description = "The club's id.")),
+    request_body = ClubBookRequest,
+    responses(
+        (status = 204, description = "The book is on up next."),
+        (status = 400, description = "It is already on up next, the club is reading it now, or the uuid is too long."),
+        (status = 403, description = "You aren't a member, or clubs are off (the body is then `clubs_disabled`)."),
+        (status = 404, description = "No club has that id, it is private and you can't see it, or the library holds no such book."),
+    ),
+)]
+pub(super) async fn suggest_book(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(req): Json<ClubBookRequest>,
+) -> Response {
+    if let Some(resp) = uuid_too_long(&req.book_uuid) {
+        return resp;
+    }
+    no_content(db::clubs::suggest_book(&state.pool, viewer(&user), id, &req.book_uuid).await)
+}
+
+/// Remove a suggestion
+///
+/// Takes a book off up next. A member can remove their own suggestions; the club's
+/// owner or an admin can remove any.
+#[utoipa::path(
+    delete,
+    path = "/api/clubs/{id}/suggestions/{uuid}",
+    tag = "Clubs",
+    params(
+        ("id" = i64, Path, description = "The club's id."),
+        ("uuid" = String, Path, description = "The book's uuid."),
+    ),
+    responses(
+        (status = 204, description = "The book is off up next."),
+        (status = 403, description = "Someone else suggested it and you don't own the club, or clubs are off (the body is then `clubs_disabled`)."),
+        (status = 404, description = "No club has that id, it is private and you can't see it, or the book isn't on up next."),
+    ),
+)]
+pub(super) async fn remove_suggestion(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path((id, uuid)): Path<(i64, String)>,
+) -> Response {
+    if let Some(resp) = uuid_too_long(&uuid) {
+        return resp;
+    }
+    no_content(db::clubs::remove_suggestion(&state.pool, viewer(&user), id, &uuid).await)
+}
+
+/// Reorder up next
+///
+/// Puts the up-next list in the order given, which must name every book on it exactly
+/// once. Only the club's owner or an admin can.
+#[utoipa::path(
+    put,
+    path = "/api/clubs/{id}/suggestions/order",
+    tag = "Clubs",
+    params(("id" = i64, Path, description = "The club's id.")),
+    request_body = ReorderSuggestionsRequest,
+    responses(
+        (status = 204, description = "Up next is in the new order."),
+        (status = 400, description = "The order leaves out a book on up next, names one twice or names one not on it."),
+        (status = 403, description = "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."),
+        (status = 404, description = "No club has that id, it is private and you can't see it, or a uuid matches no book."),
+    ),
+)]
+pub(super) async fn reorder_suggestions(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(req): Json<ReorderSuggestionsRequest>,
+) -> Response {
+    if let Err(msg) = req.validate() {
+        return (StatusCode::BAD_REQUEST, msg).into_response();
+    }
+    no_content(
+        db::clubs::reorder_suggestions(&state.pool, viewer(&user), id, &req.book_uuids).await,
+    )
+}
+
 /// Check whether clubs are on
 ///
 /// Whether readers may use book clubs. Needs an admin account.
@@ -439,6 +583,12 @@ fn viewer(user: &AuthUser) -> Viewer {
         user_id: user.id,
         is_admin: user.is_admin,
     }
+}
+
+/// A 400 for a uuid no book could carry, before it reaches a lookup.
+fn uuid_too_long(uuid: &str) -> Option<Response> {
+    (uuid.len() > BOOK_UUID_MAX_LEN)
+        .then(|| (StatusCode::BAD_REQUEST, "book uuid is too long").into_response())
 }
 
 fn no_content(result: Result<(), ClubError>) -> Response {

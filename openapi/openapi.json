@@ -4069,6 +4069,85 @@
         }
       }
     },
+    "/api/clubs/{id}/books": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Start a book",
+        "description": "Makes the book the club's current book and takes it off up next. The library must\nhold the book as a file, a physical copy or a wishlist entry. A club reads one book\nat a time, so finish the current one first. Only the club's owner or an admin can.",
+        "operationId": "start_book",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubBookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "It is the club's current book."
+          },
+          "400": {
+            "description": "The club already has a current book, or the uuid is too long."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or the library holds no such book."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/books/finish": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Finish the current book",
+        "description": "Moves the club's current book to its past books. The club has no current book until\nthe next is started. Only the club's owner or an admin can.",
+        "operationId": "finish_book",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The book is in the club's past books."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or it has no current book."
+          }
+        }
+      }
+    },
     "/api/clubs/{id}/invitable": {
       "get": {
         "tags": [
@@ -4370,6 +4449,140 @@
           },
           "404": {
             "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/suggestions": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Suggest a book",
+        "description": "Adds a book the library holds to the end of the club's up-next list, under your\nname. A book is on the list at most once. Any member can suggest.",
+        "operationId": "suggest_book",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubBookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The book is on up next."
+          },
+          "400": {
+            "description": "It is already on up next, the club is reading it now, or the uuid is too long."
+          },
+          "403": {
+            "description": "You aren't a member, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or the library holds no such book."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/suggestions/order": {
+      "put": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Reorder up next",
+        "description": "Puts the up-next list in the order given, which must name every book on it exactly\nonce. Only the club's owner or an admin can.",
+        "operationId": "reorder_suggestions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderSuggestionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Up next is in the new order."
+          },
+          "400": {
+            "description": "The order leaves out a book on up next, names one twice or names one not on it."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or a uuid matches no book."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/suggestions/{uuid}": {
+      "delete": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Remove a suggestion",
+        "description": "Takes a book off up next. A member can remove their own suggestions; the club's\nowner or an admin can remove any.",
+        "operationId": "remove_suggestion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The book is off up next."
+          },
+          "403": {
+            "description": "Someone else suggested it and you don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or the book isn't on up next."
           }
         }
       }
@@ -13175,7 +13388,9 @@
             "type": "object",
             "required": [
               "members",
-              "invitations"
+              "invitations",
+              "past_books",
+              "up_next"
             ],
             "properties": {
               "invitations": {
@@ -13191,11 +13406,65 @@
                   "$ref": "#/components/schemas/ClubMember"
                 },
                 "description": "Every member, the owner first, then in the order they joined."
+              },
+              "past_books": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClubBook"
+                },
+                "description": "The books the club has finished, the latest first."
+              },
+              "up_next": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClubSuggestion"
+                },
+                "description": "The up-next list, in the owner's order."
               }
             }
           }
         ],
         "description": "One club in full: what the Clubs page lists, its members, and, for its members\nand admins, the invitations still waiting for an answer."
+      },
+      "ClubBook": {
+        "type": "object",
+        "description": "A book a club is reading or has read.",
+        "required": [
+          "book",
+          "started_at"
+        ],
+        "properties": {
+          "book": {
+            "$ref": "#/components/schemas/EbookMetadata",
+            "description": "The book, without its description or `book_files`. A book with no files, which\nthe library knows from a physical copy or a wishlist, has empty `formats`."
+          },
+          "finished_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the club finished it, in Unix seconds. Null for the current book."
+          },
+          "started_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the club started it, in Unix seconds."
+          }
+        }
+      },
+      "ClubBookRequest": {
+        "type": "object",
+        "description": "Names one book: the one to start, or to suggest for up next.",
+        "required": [
+          "book_uuid"
+        ],
+        "properties": {
+          "book_uuid": {
+            "type": "string",
+            "description": "The book's uuid."
+          }
+        }
       },
       "ClubInvitation": {
         "type": "object",
@@ -13264,6 +13533,39 @@
         ],
         "description": "One member of a club."
       },
+      "ClubMemberProgress": {
+        "type": "object",
+        "description": "One member's place in the club's current book.",
+        "required": [
+          "user_id",
+          "state"
+        ],
+        "properties": {
+          "last_read_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When they last moved their place in this book, in Unix seconds. Null when no\nposition is known."
+          },
+          "percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How far they are, as a whole-book percent from 0 to 100, from whichever format\nthey are furthest in, rounded down. Null when no position is known."
+          },
+          "state": {
+            "$ref": "#/components/schemas/ClubReadingState"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "ClubPendingInvitation": {
         "allOf": [
           {
@@ -13316,6 +13618,15 @@
           }
         }
       },
+      "ClubReadingState": {
+        "type": "string",
+        "description": "Where a member is in the club's current book.",
+        "enum": [
+          "reading",
+          "finished",
+          "not_tracked"
+        ]
+      },
       "ClubRole": {
         "type": "string",
         "description": "Your relation to a club. `admin` means you are a server admin outside the club,\nwhich gives you its owner's powers; `none` means an open club you haven't joined.",
@@ -13326,6 +13637,30 @@
           "admin",
           "none"
         ]
+      },
+      "ClubSuggestion": {
+        "type": "object",
+        "description": "A book on a club's up-next list.",
+        "required": [
+          "book"
+        ],
+        "properties": {
+          "book": {
+            "$ref": "#/components/schemas/EbookMetadata",
+            "description": "The book, without its description or `book_files`."
+          },
+          "suggested_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClubPerson",
+                "description": "Who suggested it. Null once that reader's account is gone."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "ClubSummary": {
         "type": "object",
@@ -13338,13 +13673,31 @@
           "owner",
           "member_count",
           "your_role",
-          "created_at"
+          "created_at",
+          "books_read",
+          "progress"
         ],
         "properties": {
+          "books_read": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many books the club has finished."
+          },
           "created_at": {
             "type": "integer",
             "format": "int64",
             "description": "When the club was made, in Unix seconds."
+          },
+          "current_book": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClubBook",
+                "description": "The book the club is reading. Null between books. Its cover stands for the\nclub; a club has no picture of its own."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "description": {
             "type": "string",
@@ -13363,6 +13716,13 @@
           },
           "owner": {
             "$ref": "#/components/schemas/ClubPerson"
+          },
+          "progress": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubMemberProgress"
+            },
+            "description": "Where each member is in the current book. Empty unless you are a member and\nthe club has a current book."
           },
           "visibility": {
             "$ref": "#/components/schemas/ClubVisibility"
@@ -17809,6 +18169,22 @@
         "properties": {
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "ReorderSuggestionsRequest": {
+        "type": "object",
+        "description": "The body of `PUT /api/clubs/{id}/suggestions/order`.",
+        "required": [
+          "book_uuids"
+        ],
+        "properties": {
+          "book_uuids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every book on the up-next list, by uuid, in the new order."
           }
         }
       },

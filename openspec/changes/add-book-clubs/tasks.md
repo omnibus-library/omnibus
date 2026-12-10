@@ -14,11 +14,11 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 
 ## 2. Club books and progress (server)
 
-- [ ] 2.1 Add migrations for `club_books` (partial unique index for one current book) and `club_suggestions`; update `migrations.lock`; verify a db test that a second current book is refused by the index
-- [ ] 2.2 Implement start book (owner/admin, library record required via `resolve_book_id_by_uuid`, removes it from up next), finish book, history; verify db tests for wishlist-only and physical-only books, an unknown uuid, and a member-forbidden case
-- [ ] 2.3 Implement up-next: suggest (unique), remove own, owner remove any, owner reorder; verify db tests for each permission branch
-- [ ] 2.4 Implement member progress for the current book (furthest floored percent via `reader_position_percent`, finished from `book_read_status`, last-read time), bypassing `share_stats` and exposing no other book; verify db tests for audio-ahead-of-ebook, no position → not tracked, share_stats off still visible
-- [ ] 2.5 Add the REST routes and wire types for books, suggestions and members' progress; run `just openapi-gen`; verify handler tests for 200/403/404 and the contract test
+- [x] 2.1 Add migrations for `club_books` (partial unique index for one current book) and `club_suggestions`; update `migrations.lock`; verify a db test that a second current book is refused by the index
+- [x] 2.2 Implement start book (owner/admin, library record required via `resolve_book_id_by_uuid`, removes it from up next), finish book, history; verify db tests for wishlist-only and physical-only books, an unknown uuid, and a member-forbidden case
+- [x] 2.3 Implement up-next: suggest (unique), remove own, owner remove any, owner reorder; verify db tests for each permission branch
+- [x] 2.4 Implement member progress for the current book (furthest floored percent via `reader_position_percent`, finished from `book_read_status`, last-read time), bypassing `share_stats` and exposing no other book; verify db tests for audio-ahead-of-ebook, no position → not tracked, share_stats off still visible
+- [x] 2.5 Add the REST routes and wire types for books, suggestions and members' progress; run `just openapi-gen`; verify handler tests for 200/403/404 and the contract test
 
 ## 3. Shared notes (server)
 

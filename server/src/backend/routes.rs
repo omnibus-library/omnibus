@@ -279,8 +279,9 @@ fn shelf_routes() -> OpenApiRouter<AppState> {
         .routes(routes!(shelves::remove_shelf_book))
 }
 
-/// Book clubs, the caller's invitations and the admin switch. `/browse` is
-/// registered before the `{id}` param route so it can't shadow it.
+/// Book clubs, their books and up next, the caller's invitations and the admin
+/// switch. `/browse` and `/suggestions/order` are registered before the param
+/// routes beside them so those can't shadow them.
 fn club_routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(clubs::list_my_clubs, clubs::create_club))
@@ -297,6 +298,11 @@ fn club_routes() -> OpenApiRouter<AppState> {
         .routes(routes!(clubs::invite))
         .routes(routes!(clubs::cancel_invitation))
         .routes(routes!(clubs::invitable_users))
+        .routes(routes!(clubs::start_book))
+        .routes(routes!(clubs::finish_book))
+        .routes(routes!(clubs::suggest_book))
+        .routes(routes!(clubs::reorder_suggestions))
+        .routes(routes!(clubs::remove_suggestion))
         .routes(routes!(clubs::my_invitations))
         .routes(routes!(clubs::answer_invitation))
         .routes(routes!(clubs::get_clubs_setting, clubs::post_clubs_setting))
