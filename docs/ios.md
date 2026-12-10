@@ -442,7 +442,8 @@ builds the app unchanged and every answer is "none".
   they govern. The book page and both spreads pick one pane or two from the
   keyboard-down size (`PaneGeometryReader`): read live, a field's keyboard flipped an
   upright iPad to two panes, which rebuilt the field, dropped its focus and flipped it
-  back. The player's arrangement, `CoverGrid` and `onFoldSpanChange` still measure live.
+  back. On a Duo opened on its side the keyboard shortens even that size, so a size that
+  only got shorter keeps the last one (`PaneGeometry.settle`). The player's arrangement, `CoverGrid` and `onFoldSpanChange` still measure live.
 - **Full-screen surfaces.** The reader and the player, which no tab bar shows on,
   take the side column back: the system reports what really occludes it as
   `ReservedRegion`s of kind `.occlusion` (the status bar's housing, and the camera

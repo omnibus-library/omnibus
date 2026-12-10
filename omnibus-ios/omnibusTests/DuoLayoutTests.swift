@@ -309,3 +309,32 @@ private let laptopFold = Fold(frame: CGRect(x: 0, y: 463, width: 669, height: 25
     #expect(SideBarRailEnd.fadingEnd(sideBar: .trailing, meetsColumn: false) == nil)
     #expect(SideBarRailEnd.fadingEnd(sideBar: nil, meetsColumn: true) == nil)
 }
+
+/// The open Duo on its side, as the page measures it with the keyboard down and up.
+private let sideways = PaneGeometry(size: CGSize(width: 669, height: 835))
+private let sidewaysUnderKeyboard = PaneGeometry(size: CGSize(width: 669, height: 519))
+
+@Test func paneGeometrySettleKeepsTheHeightAKeyboardTakes() {
+    let settled = PaneGeometry.settle(sideways, measured: sidewaysUnderKeyboard)
+    #expect(settled == sideways)
+    // Held, the page stays one column instead of flipping to two panes.
+    #expect(PaneSplit.resolve(size: settled.size, fold: nil, share: 0.42, minimumWidth: 560) == nil)
+}
+
+@Test func paneGeometrySettleTakesAGrowingHeight() {
+    #expect(PaneGeometry.settle(sidewaysUnderKeyboard, measured: sideways) == sideways)
+}
+
+@Test func paneGeometrySettleTakesANewWidth() {
+    let turned = PaneGeometry(size: CGSize(width: 951, height: 400))
+    #expect(PaneGeometry.settle(sideways, measured: turned) == turned)
+}
+
+@Test func paneGeometrySettleTakesANewFold() {
+    let folded = PaneGeometry(size: CGSize(width: 669, height: 519), fold: laptopFold)
+    #expect(PaneGeometry.settle(sideways, measured: folded) == folded)
+}
+
+@Test func paneGeometrySettleTakesTheFirstMeasure() {
+    #expect(PaneGeometry.settle(nil, measured: sidewaysUnderKeyboard) == sidewaysUnderKeyboard)
+}
