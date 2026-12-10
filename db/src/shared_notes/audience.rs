@@ -1,11 +1,12 @@
 //! Setting who can see a highlight, on any of the author's highlights whatever
 //! device made it. Sharing beyond the author needs an EPUB book and, for clubs,
 //! one or more clubs the author is in that are reading or have read the book;
-//! the server then stores the note's place. Writes touch only the audience
-//! columns and `annotation_clubs`, never `updated_at`, so no Kobo or KOReader
-//! sees an audience change.
+//! a club the highlight is already shared with stays allowed after the author
+//! leaves it. The server then stores the note's place. Writes touch only the
+//! audience columns and `annotation_clubs`, never `updated_at`, so no Kobo or
+//! KOReader sees an audience change.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use omnibus_shared::{NoteAudience, SetAudience};
 use sqlx::SqlitePool;
@@ -36,7 +37,8 @@ pub async fn set_audience(
 
 /// Give several of `user_id`'s highlights one audience. All or nothing: any
 /// highlight that isn't theirs, or can't take the audience, or any club that
-/// can't take one of them, refuses the lot.
+/// can't take one of them, refuses the lot. A club every one of them is already
+/// shared with is kept without the membership check.
 pub async fn set_audience_bulk(
     pool: &SqlitePool,
     user_id: i64,
@@ -73,7 +75,13 @@ pub async fn set_audience_bulk(
     }
     let mut placed = Vec::with_capacity(rows.len());
     for (book_uuid, book_rows) in by_book {
-        let book_id = check_shareable(pool, user_id, book_uuid, &club_ids).await?;
+        let kept = kept_by_all(pool, &book_rows).await?;
+        let to_check: Vec<i64> = club_ids
+            .iter()
+            .copied()
+            .filter(|id| !kept.contains(id))
+            .collect();
+        let book_id = check_shareable(pool, user_id, book_uuid, &to_check).await?;
         let anchors = book_rows
             .iter()
             .map(|r| NoteAnchor {
@@ -157,6 +165,32 @@ async fn still_open(
         }
     }
     Ok(open)
+}
+
+/// The clubs every one of `rows` is already shared with. A note stays with a
+/// club after its author leaves, so re-sending its audience may keep it.
+async fn kept_by_all(pool: &SqlitePool, rows: &[&Row]) -> Result<HashSet<i64>, SharedNoteError> {
+    let mut kept: Option<HashSet<i64>> = None;
+    for row in rows {
+        let linked: HashSet<i64> = sqlx::query_scalar(
+            "SELECT ac.club_id FROM annotation_clubs ac
+             JOIN annotations a ON a.id = ac.annotation_id
+             WHERE ac.annotation_id = ? AND a.audience = 'club'",
+        )
+        .bind(row.id)
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .collect();
+        kept = Some(match kept {
+            None => linked,
+            Some(k) => k.intersection(&linked).copied().collect(),
+        });
+        if kept.as_ref().is_some_and(HashSet::is_empty) {
+            break;
+        }
+    }
+    Ok(kept.unwrap_or_default())
 }
 
 async fn load_rows(

@@ -18,7 +18,7 @@ ALTER TABLE annotations ADD COLUMN book_position_bp INTEGER;
 ALTER TABLE annotations ADD COLUMN by_assistant INTEGER NOT NULL DEFAULT 0;
 
 -- The clubs a `club` highlight is shared with. Deleting the highlight or the
--- club deletes the link.
+-- club deletes the link; its author leaving the club does not.
 CREATE TABLE annotation_clubs (
     annotation_id INTEGER NOT NULL REFERENCES annotations(id) ON DELETE CASCADE,
     club_id       INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
@@ -40,20 +40,4 @@ BEGIN
       AND id IN (SELECT annotation_id FROM annotation_clubs WHERE club_id = OLD.id)
       AND NOT EXISTS (SELECT 1 FROM annotation_clubs o
                       WHERE o.annotation_id = annotations.id AND o.club_id <> OLD.id);
-END;
-
--- A member who leaves or is removed takes their notes out of that club: its
--- links on their highlights go, and a note it was the last club of goes back
--- to being only theirs.
-CREATE TRIGGER club_members_deleted_unshare_notes AFTER DELETE ON club_members
-BEGIN
-    UPDATE annotations
-    SET audience = 'private', book_position_bp = NULL
-    WHERE user_id = OLD.user_id AND audience = 'club'
-      AND id IN (SELECT annotation_id FROM annotation_clubs WHERE club_id = OLD.club_id)
-      AND NOT EXISTS (SELECT 1 FROM annotation_clubs o
-                      WHERE o.annotation_id = annotations.id AND o.club_id <> OLD.club_id);
-    DELETE FROM annotation_clubs
-    WHERE club_id = OLD.club_id
-      AND annotation_id IN (SELECT id FROM annotations WHERE user_id = OLD.user_id);
 END;
