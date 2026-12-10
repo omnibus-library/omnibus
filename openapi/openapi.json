@@ -11293,7 +11293,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AlignmentEbookChapter"
-            }
+            },
+            "description": "In reading order, so `percent` never falls from one chapter to the next."
           },
           "total_chars": {
             "type": "integer",
@@ -13057,7 +13058,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ChapterListEntry"
-            }
+            },
+            "description": "In reading order: by spine document, in table-of-contents order inside one. A table\nof contents can list an entry out of that order, which `ordinal` keeps."
           },
           "has_text": {
             "type": "boolean"

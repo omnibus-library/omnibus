@@ -22,8 +22,6 @@ import {
   chapterSegments,
   lastIndexWhere,
   newestPercent,
-  notAfter,
-  steps,
 } from "./readout";
 
 /** The map draws dots until a column holds more highlights than this, then bars. */
@@ -56,22 +54,6 @@ const entry = ({
   spineIndex,
   anchorPath: null,
 });
-
-/**
- * A table of contents in reading order: by spine document, then by place inside it, else as listed.
- * A book may list an entry out of order, such as a Contents page kept at the back of the file.
- */
-function readingOrder(toc: readonly Chapter[]): Chapter[] {
-  // An entry with no readable anchor opens its document, as `chapterIndexForCfi` reads it.
-  const anchor = (c: Chapter) =>
-    (c.anchorPath ? steps(c.anchorPath) : null) ?? [];
-  const byAnchor = (a: number[], b: number[]) =>
-    notAfter(a, b) ? (notAfter(b, a) ? 0 : -1) : 1;
-  // `sort` is stable, so entries tied on both keep their listed order.
-  return [...toc].sort(
-    (a, b) => a.spineIndex - b.spineIndex || byAnchor(anchor(a), anchor(b)),
-  );
-}
 
 const sections = (count: number) =>
   Array.from({ length: count }, (_, i) =>
@@ -109,7 +91,7 @@ export function bookStructure({
   hasEbook: boolean;
 }): BookStructure | null {
   if (toc && toc.length >= MIN_COLUMNS)
-    return { format: "epub", chapters: readingOrder(toc) };
+    return { format: "epub", chapters: toc };
   if (!list.hasText) return null;
   // The server prefers the EPUB, so a book with one has the EPUB's list; an outline may arrive out of page order.
   const listed = [...list.chapters]

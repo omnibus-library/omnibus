@@ -216,6 +216,7 @@ pub struct AlignmentLink {
 pub struct AlignmentEbook {
     /// The ebook's length in visible characters.
     pub total_chars: i64,
+    /// In reading order, so `percent` never falls from one chapter to the next.
     pub chapters: Vec<AlignmentEbookChapter>,
 }
 

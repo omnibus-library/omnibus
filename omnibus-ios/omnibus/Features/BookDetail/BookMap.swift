@@ -132,7 +132,7 @@ enum BookMapRules {
     static func structure(
         toc: [AlignmentEbookChapter], list: ChapterList, hasEpub: Bool
     ) -> BookStructure? {
-        if toc.count >= minColumns { return BookStructure(format: .epub, chapters: readingOrder(toc)) }
+        if toc.count >= minColumns { return BookStructure(format: .epub, chapters: toc) }
         guard list.hasText else { return nil }
         // An outline may arrive out of page order.
         let listed = list.chapters
@@ -143,23 +143,6 @@ enum BookMapRules {
         let chapters = chaptered ? listed : fallback
         guard chapters.count >= minColumns else { return nil }
         return BookStructure(format: hasEpub ? .epub : .pdf, chapters: chapters, chaptered: chaptered)
-    }
-
-    /// A table of contents in reading order: by spine document, then by place inside it, else as listed.
-    /// A book may list an entry out of order, such as a Contents page kept at the back of the file.
-    private static func readingOrder(_ toc: [AlignmentEbookChapter]) -> [AlignmentEbookChapter] {
-        // A payload from a server predating spine indexes has nothing to order by.
-        guard toc.allSatisfy({ $0.spineIndex != nil }) else { return toc }
-        // An entry with no readable anchor opens its document, as `ChapterLocator.chapterIndex` reads it.
-        let keyed = toc.enumerated().map { offset, chapter in
-            (chapter: chapter, spine: chapter.spineIndex ?? 0,
-             anchor: chapter.anchorPath.flatMap(ChapterLocator.steps) ?? [], listed: offset)
-        }
-        return keyed.sorted { a, b in
-            if a.spine != b.spine { return a.spine < b.spine }
-            if a.anchor != b.anchor { return a.anchor.lexicographicallyPrecedes(b.anchor) }
-            return a.listed < b.listed
-        }.map(\.chapter)
     }
 
     private static func entry(title: String, spineIndex: Int64, spineCount: Int64) -> AlignmentEbookChapter {

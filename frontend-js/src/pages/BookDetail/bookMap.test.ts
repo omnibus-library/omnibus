@@ -115,50 +115,7 @@ function aMap(counts: Record<number, number>, unplaced = 0): BookMap {
   };
 }
 
-/** A table of contents listing Contents, the last spine document, between the front matter and Book One. */
-const contentsListedEarly = toc(
-  ["Dedication", 5, 0],
-  ["Contents", 68, 99.5],
-  ["Book One", 6, 1],
-  ["Book Two", 29, 36.5],
-);
-
 describe("bookStructure", () => {
-  it("orders an alignment entry listed out of reading order by its spine document", () => {
-    const structure = bookStructure({
-      toc: contentsListedEarly,
-      list: noOutline(69),
-      hasEbook: true,
-    });
-
-    expect(structure?.chapters.map((c) => c.title)).toEqual([
-      "Dedication",
-      "Book One",
-      "Book Two",
-      "Contents",
-    ]);
-  });
-
-  it("orders entries sharing a spine document by their anchors, an unanchored one opening it", () => {
-    const chapters: Chapter[] = [
-      { title: "Late", percent: 30, spineIndex: 6, anchorPath: "/4/10" },
-      { title: "Opening", percent: 10, spineIndex: 6, anchorPath: null },
-      { title: "Early", percent: 20, spineIndex: 6, anchorPath: "/4/2" },
-    ];
-
-    const structure = bookStructure({
-      toc: chapters,
-      list: noOutline(9),
-      hasEbook: true,
-    });
-
-    expect(structure?.chapters.map((c) => c.title)).toEqual([
-      "Opening",
-      "Early",
-      "Late",
-    ]);
-  });
-
   it("uses the EPUB table of contents in a book with a PDF too", () => {
     const chapters = toc(["One", 0, 0], ["Two", 4, 50]);
 
@@ -624,28 +581,6 @@ describe("readerMark", () => {
       column: 2,
       fill: 50,
       percent: 63,
-    });
-  });
-
-  it("puts the marker at the reader's percent when an entry is listed out of reading order", () => {
-    const structure = bookStructure({
-      toc: contentsListedEarly,
-      list: noOutline(69),
-      hasEbook: true,
-    });
-    if (!structure) throw new Error("expected a structure");
-    const progress: Progress = {
-      reading: at({ cfi: "epubcfi(/6/32!/4/2)", percent: 12 }),
-      listening: null,
-    };
-
-    expect(buildBookMap([], structure).columns.map((c) => c.weight)).toEqual([
-      1, 35.5, 63, 0.5,
-    ]);
-    expect(readerMark(structure, progress)).toEqual({
-      column: 1,
-      fill: (11 / 35.5) * 100,
-      percent: 12,
     });
   });
 

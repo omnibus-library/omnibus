@@ -13,35 +13,8 @@ private let unorderedOutline = chapterList(
     spineCount: 300, [("Index", 290), ("Chapter I", 10), ("Chapter II", 100)]
 )
 
-/// A table of contents listing Contents, the last spine document, between the front matter and Book One.
-private let contentsListedEarly = toc(
-    ("Dedication", 5, 0), ("Contents", 68, 99.5), ("Book One", 6, 1), ("Book Two", 29, 36.5)
-)
-
 @Suite("Book structure")
 struct BookStructureTests {
-    @Test("orders an alignment entry listed out of reading order by its spine document")
-    func ordersAnAlignmentEntryListedOutOfReadingOrder() {
-        let structure = BookMapRules.structure(
-            toc: contentsListedEarly, list: chapterList(spineCount: 69), hasEpub: true
-        )
-
-        #expect(structure?.chapters.map(\.title) == ["Dedication", "Book One", "Book Two", "Contents"])
-    }
-
-    @Test("orders entries sharing a spine document by their anchors, an unanchored one opening it")
-    func ordersEntriesSharingASpineDocumentByTheirAnchors() {
-        let chapters = [
-            AlignmentEbookChapter(title: "Late", percent: 30, spineIndex: 6, anchorPath: "/4/10"),
-            AlignmentEbookChapter(title: "Opening", percent: 10, spineIndex: 6, anchorPath: nil),
-            AlignmentEbookChapter(title: "Early", percent: 20, spineIndex: 6, anchorPath: "/4/2"),
-        ]
-
-        let structure = BookMapRules.structure(toc: chapters, list: chapterList(spineCount: 9), hasEpub: true)
-
-        #expect(structure?.chapters.map(\.title) == ["Opening", "Early", "Late"])
-    }
-
     @Test("uses the alignment's table of contents in a book with a PDF too")
     func usesTheAlignmentTocInABookWithAPdfToo() {
         let chapters = toc(("One", 0, 0), ("Two", 4, 50))
@@ -366,20 +339,6 @@ struct ReaderMarkTests {
         #expect(mark?.column == 2)
         #expect(abs((mark?.fill ?? -1) - 50) < 0.001)
         #expect(mark?.percent == 63)
-    }
-
-    @Test("puts the marker at the reader's percent when an entry is listed out of reading order")
-    func putsTheMarkerAtTheReadersPercentWhenAnEntryIsListedOutOfOrder() throws {
-        let structure = try #require(BookMapRules.structure(
-            toc: contentsListedEarly, list: chapterList(spineCount: 69), hasEpub: true
-        ))
-
-        let map = BookMapRules.build([], structure: structure)
-        let mark = BookMapRules.readerMark(structure, percent: 12, readingCFI: "epubcfi(/6/32!/4/2)")
-
-        #expect(map.columns.map(\.weight) == [1, 35.5, 63, 0.5])
-        #expect(mark?.column == 1)
-        #expect(abs((mark?.fill ?? -1) - 11 / 35.5 * 100) < 0.001)
     }
 
     @Test("gives no marker without a percent")
