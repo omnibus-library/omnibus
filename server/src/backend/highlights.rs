@@ -27,7 +27,7 @@ use crate::auth::AuthUser;
     request_body = ClientStamped<CreateHighlight>,
     responses(
         (status = 200, description = "The highlight.", body = Highlight),
-        (status = 400, description = "`book_uuid` or `epub_cfi_range` is blank, a field is too long, `client_id` is blank, `client_created_at` is negative, or a club `audience` has no `club_id`."),
+        (status = 400, description = "`book_uuid` or `epub_cfi_range` is blank, a field is too long, `client_id` is blank, `client_created_at` is negative, or a club `audience` names no club in `club_ids`, or more than 100."),
         (status = 404, description = "No book has that `book_uuid`."),
         (status = 410, description = "That `client_id` was deleted; a delete is final, so repeating the create can never succeed."),
     ),

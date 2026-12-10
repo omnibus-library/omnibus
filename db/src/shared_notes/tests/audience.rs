@@ -9,14 +9,18 @@ use super::*;
 fn everyone() -> SetAudience {
     SetAudience {
         audience: NoteAudience::Everyone,
-        club_id: None,
+        club_ids: vec![],
     }
 }
 
 fn club(id: i64) -> SetAudience {
+    clubs(&[id])
+}
+
+fn clubs(ids: &[i64]) -> SetAudience {
     SetAudience {
         audience: NoteAudience::Club,
-        club_id: Some(id),
+        club_ids: ids.to_vec(),
     }
 }
 
@@ -35,13 +39,13 @@ async fn set_audience_shares_with_everyone_and_stores_the_place_without_touching
         .unwrap();
     assert_eq!(
         stored(&f, id).await,
-        ("everyone".into(), None, Some(6513), 42)
+        ("everyone".into(), vec![], Some(6513), 42)
     );
 
     set_audience(&f.pool, author.user_id, id, SetAudience::default())
         .await
         .unwrap();
-    assert_eq!(stored(&f, id).await, ("private".into(), None, None, 42));
+    assert_eq!(stored(&f, id).await, ("private".into(), vec![], None, 42));
 }
 
 #[tokio::test]
@@ -54,7 +58,7 @@ async fn set_audience_shares_with_a_club_reading_the_book() {
         .await
         .unwrap();
     assert_eq!(stored(&f, id).await.0, "club");
-    assert_eq!(stored(&f, id).await.1, Some(id_club));
+    assert_eq!(stored(&f, id).await.1, vec![id_club]);
 }
 
 #[tokio::test]
@@ -244,8 +248,8 @@ async fn deleting_a_club_returns_its_notes_to_their_authors() {
     crate::clubs::delete_club(&f.pool, owner, id_club)
         .await
         .unwrap();
-    let (audience, club_id, bp, _) = stored(&f, id).await;
-    assert_eq!((audience.as_str(), club_id, bp), ("private", None, None));
+    let (audience, clubs, bp, _) = stored(&f, id).await;
+    assert_eq!((audience.as_str(), clubs, bp), ("private", vec![], None));
 }
 
 #[tokio::test]

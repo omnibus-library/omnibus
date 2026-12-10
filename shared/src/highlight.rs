@@ -99,9 +99,10 @@ pub struct Highlight {
     /// Who can see it besides you. Highlights start as `private`.
     #[serde(default)]
     pub audience: crate::NoteAudience,
-    /// The club it is shared with, when `audience` is `club`.
+    /// The clubs it is shared with, by name, when `audience` is `club`; empty
+    /// otherwise.
     #[serde(default)]
-    pub audience_club_id: Option<i64>,
+    pub clubs: Vec<crate::NoteClub>,
     /// Whether your assistant wrote it for you.
     #[serde(default)]
     pub by_assistant: bool,
@@ -167,7 +168,7 @@ impl CreateHighlight {
                 return Err(format!("text exceeds {} characters", Self::TEXT_MAX_LEN));
             }
         }
-        if let Some(audience) = self.audience {
+        if let Some(audience) = &self.audience {
             audience.validate()?;
         }
         if let Some(ref client_id) = self.client_id {

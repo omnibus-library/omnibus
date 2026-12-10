@@ -1,7 +1,11 @@
-//! The one gate on other readers' shared notes. A note unlocks for a viewer
-//! whose furthest place in the book, floored to a whole percent, reaches the
-//! note's stored place (rounded up), or who marked the book read. An unknown
-//! place unlocks nothing, and a locked note is only counted, never described.
+//! The one gate on other readers' shared notes. A club note reaches a viewer
+//! in any of its clubs, and names only the clubs the viewer is in. A note
+//! unlocks for a viewer whose furthest place in the book, floored to a whole
+//! percent, reaches the note's stored place (rounded up), or who marked the
+//! book read. An unknown place unlocks nothing, and a locked note is only
+//! counted, never described.
+
+use std::collections::HashMap;
 
 use omnibus_shared::{ClubPerson, HighlightColor, NoteAudience, NoteClub, SharedNote, SharedNotes};
 use sqlx::{Row, SqlitePool};
@@ -23,9 +27,9 @@ const NOTES_LIMIT: i64 = 2_000;
 /// Which shared notes a read gathers.
 #[derive(Clone, Copy)]
 enum Scope {
-    /// Every note on the book shared with everyone, or with a club the viewer is in.
+    /// Every note on the book shared with everyone, or with any club the viewer is in.
     Book,
-    /// Only notes shared with this club.
+    /// Only notes whose clubs include this one.
     Club(i64),
 }
 
@@ -74,17 +78,19 @@ async fn gate(
     let rows = sqlx::query(
         "SELECT a.id, a.user_id, COALESCE(u.display_name, u.username) AS author_name,
                 EXISTS(SELECT 1 FROM user_avatars av WHERE av.user_id = u.id) AS has_avatar,
-                a.by_assistant, a.audience, a.audience_club_id, c.name AS club_name,
+                a.by_assistant, a.audience,
                 a.color, a.text, a.note, a.epub_cfi_range, a.book_position_bp, a.created_at
          FROM annotations a
          JOIN users u ON u.id = a.user_id
-         LEFT JOIN clubs c ON c.id = a.audience_club_id
          WHERE a.book_uuid = ?1 AND a.user_id <> ?2
            AND ((?3 AND a.audience = 'everyone')
                 OR (a.audience = 'club' AND ?4
-                    AND (?5 IS NULL OR a.audience_club_id = ?5)
-                    AND EXISTS(SELECT 1 FROM club_members m
-                               WHERE m.club_id = a.audience_club_id AND m.user_id = ?2)))
+                    AND (?5 IS NULL
+                         OR EXISTS(SELECT 1 FROM annotation_clubs ac
+                                   WHERE ac.annotation_id = a.id AND ac.club_id = ?5))
+                    AND EXISTS(SELECT 1 FROM annotation_clubs ac
+                               JOIN club_members m ON m.club_id = ac.club_id
+                               WHERE ac.annotation_id = a.id AND m.user_id = ?2)))
          ORDER BY a.book_position_bp IS NULL, a.book_position_bp, a.created_at, a.id
          LIMIT ?6",
     )
@@ -97,6 +103,7 @@ async fn gate(
     .fetch_all(pool)
     .await?;
 
+    let mut clubs = viewer_clubs_by_note(pool, viewer_id, canonical).await?;
     let reached = viewer_reach_bp(pool, viewer_id, canonical).await?;
     let index = AnchorIndex::load_canonical(pool, canonical)
         .await
@@ -115,12 +122,11 @@ async fn gate(
             out.locked_count += 1;
             continue;
         }
-        out.notes.push(note_from_row(
-            r,
-            canonical,
-            bp.unwrap_or(BOOK_END_BP),
-            &index,
-        )?);
+        let mut note = note_from_row(r, canonical, bp.unwrap_or(BOOK_END_BP), &index)?;
+        if note.audience == NoteAudience::Club {
+            note.clubs = clubs.remove(&note.id).unwrap_or_default();
+        }
+        out.notes.push(note);
     }
     Ok(out)
 }
@@ -163,6 +169,37 @@ async fn place_pending(pool: &SqlitePool, canonical: &str) -> Result<(), SharedN
     Ok(())
 }
 
+/// For each club note on the book, the clubs it is shared with that the viewer
+/// is in, by name then id. Never a club the viewer isn't in: a private club's
+/// name stays with its members.
+async fn viewer_clubs_by_note(
+    pool: &SqlitePool,
+    viewer_id: i64,
+    canonical: &str,
+) -> Result<HashMap<i64, Vec<NoteClub>>, SharedNoteError> {
+    let rows: Vec<(i64, i64, String)> = sqlx::query_as(
+        "SELECT ac.annotation_id, c.id, c.name
+         FROM annotation_clubs ac
+         JOIN annotations a ON a.id = ac.annotation_id
+         JOIN clubs c ON c.id = ac.club_id
+         JOIN club_members m ON m.club_id = ac.club_id AND m.user_id = ?
+         WHERE a.book_uuid = ? AND a.audience = 'club'
+         ORDER BY c.name COLLATE NOCASE, c.id",
+    )
+    .bind(viewer_id)
+    .bind(canonical)
+    .fetch_all(pool)
+    .await?;
+    let mut by_note: HashMap<i64, Vec<NoteClub>> = HashMap::new();
+    for (note_id, id, name) in rows {
+        by_note
+            .entry(note_id)
+            .or_default()
+            .push(NoteClub { id, name });
+    }
+    Ok(by_note)
+}
+
 /// How far the viewer has reached, in basis points: 10000 once they marked the
 /// book read, else their furthest floored percent × 100; `None` when unknown.
 async fn viewer_reach_bp(
@@ -195,15 +232,6 @@ fn note_from_row(
     index: &AnchorIndex,
 ) -> Result<SharedNote, SharedNoteError> {
     let audience = NoteAudience::from_db(&r.try_get::<String, _>("audience")?);
-    let club = match (r.try_get::<Option<i64>, _>("audience_club_id")?, audience) {
-        (Some(id), NoteAudience::Club) => Some(NoteClub {
-            id,
-            name: r
-                .try_get::<Option<String>, _>("club_name")?
-                .unwrap_or_default(),
-        }),
-        _ => None,
-    };
     let placed = r
         .try_get::<Option<String>, _>("epub_cfi_range")?
         .map(|cfi| index.locate(&cfi))
@@ -219,7 +247,8 @@ fn note_from_row(
         },
         by_assistant: r.try_get::<i64, _>("by_assistant")? != 0,
         audience,
-        club,
+        // The viewer's share of its clubs, filled by the caller.
+        clubs: Vec::new(),
         color: HighlightColor::parse(&r.try_get::<String, _>("color")?)
             .unwrap_or(HighlightColor::Amber),
         text: r.try_get("text")?,

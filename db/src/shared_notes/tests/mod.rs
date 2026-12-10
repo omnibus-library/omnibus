@@ -4,6 +4,7 @@
 //! stats, so every expected place is plain arithmetic.
 
 mod audience;
+mod clubs;
 mod devices;
 mod gating;
 mod position;
@@ -117,11 +118,16 @@ async fn highlight(f: &Fixture, user: Viewer, cfi: &str) -> i64 {
 
 /// A club owned by `owner`, with `members` in it, reading the fixture book.
 async fn club_reading(f: &Fixture, owner: Viewer, members: &[Viewer]) -> i64 {
+    named_club_reading(f, "Club", owner, members).await
+}
+
+/// [`club_reading`] under a name of the test's choosing.
+async fn named_club_reading(f: &Fixture, name: &str, owner: Viewer, members: &[Viewer]) -> i64 {
     let club = crate::clubs::create_club(
         &f.pool,
         owner,
         &CreateClubRequest {
-            name: "Club".into(),
+            name: name.into(),
             description: None,
             visibility: ClubVisibility::Open,
         },
@@ -138,30 +144,48 @@ async fn club_reading(f: &Fixture, owner: Viewer, members: &[Viewer]) -> i64 {
     id
 }
 
-/// A shared note of `author`'s written straight to the table at `bp`.
-async fn note_at(f: &Fixture, author: Viewer, audience: &str, club: Option<i64>, bp: i64) -> i64 {
-    sqlx::query_scalar(
-        "INSERT INTO annotations (user_id, book_uuid, epub_cfi_range, text, audience, audience_club_id, book_position_bp)
-         VALUES (?, ?, 'epubcfi(/6/2!/4/2,/1:0,/1:4)', 'passage', ?, ?, ?) RETURNING id",
+/// A shared note of `author`'s written straight to the tables at `bp`.
+async fn note_at(f: &Fixture, author: Viewer, audience: &str, clubs: &[i64], bp: i64) -> i64 {
+    let id = sqlx::query_scalar(
+        "INSERT INTO annotations (user_id, book_uuid, epub_cfi_range, text, audience, book_position_bp)
+         VALUES (?, ?, 'epubcfi(/6/2!/4/2,/1:0,/1:4)', 'passage', ?, ?) RETURNING id",
     )
     .bind(author.user_id)
     .bind(&f.uuid)
     .bind(audience)
-    .bind(club)
     .bind(bp)
     .fetch_one(&f.pool)
     .await
-    .unwrap()
+    .unwrap();
+    for club in clubs {
+        sqlx::query("INSERT INTO annotation_clubs (annotation_id, club_id) VALUES (?, ?)")
+            .bind(id)
+            .bind(club)
+            .execute(&f.pool)
+            .await
+            .unwrap();
+    }
+    id
 }
 
-async fn stored(f: &Fixture, id: i64) -> (String, Option<i64>, Option<i64>, i64) {
-    sqlx::query_as(
-        "SELECT audience, audience_club_id, book_position_bp, updated_at FROM annotations WHERE id = ?",
+/// A highlight's stored audience, its club links in id order, its place and
+/// its `updated_at`.
+async fn stored(f: &Fixture, id: i64) -> (String, Vec<i64>, Option<i64>, i64) {
+    let (audience, bp, updated_at): (String, Option<i64>, i64) = sqlx::query_as(
+        "SELECT audience, book_position_bp, updated_at FROM annotations WHERE id = ?",
     )
     .bind(id)
     .fetch_one(&f.pool)
     .await
-    .unwrap()
+    .unwrap();
+    let clubs = sqlx::query_scalar(
+        "SELECT club_id FROM annotation_clubs WHERE annotation_id = ? ORDER BY club_id",
+    )
+    .bind(id)
+    .fetch_all(&f.pool)
+    .await
+    .unwrap();
+    (audience, clubs, bp, updated_at)
 }
 
 /// Take the fixture's spine stats away, as before a fresh scan's backfill
