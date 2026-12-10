@@ -131,6 +131,11 @@ struct NoteAudienceChoiceTests {
     @Test func audienceWordNamesWhereAnotherReadersNoteIsShared() {
         var note = sharedNote(audience: .club)
         #expect(NoteAudienceChoice.audienceWord(note) == "Sunday Readers")
+        note.clubs = [
+            NoteClub(id: 1, name: "Sunday Readers"), NoteClub(id: 2, name: "Night Owls"), NoteClub(id: 3, name: "Attic"),
+        ]
+        #expect(NoteAudienceChoice.audienceWord(note) == "Attic, Night Owls + 1")
+        note.clubs = []
         note.audience = .everyone
         #expect(NoteAudienceChoice.audienceWord(note) == "Everyone")
     }
@@ -157,7 +162,7 @@ struct NoteAudienceChoiceTests {
     private func sharedNote(audience: NoteAudience) -> SharedNote {
         SharedNote(
             id: 9, bookUUID: "u", author: person(2, "Maya Lin"), byAssistant: false, audience: audience,
-            club: audience == .club ? NoteClub(id: 1, name: "Sunday Readers") : nil, color: .rose,
+            clubs: audience == .club ? [NoteClub(id: 1, name: "Sunday Readers")] : [], color: .rose,
             text: "p", note: nil, noteHtml: nil, spineIndex: 1, chapterTitle: nil, bookPositionBp: 10,
             createdAt: 1
         )

@@ -17,7 +17,7 @@ private func shared(
 ) -> SharedNote {
     SharedNote(
         id: id, bookUUID: "book", author: person(author, "Reader \(author)"), byAssistant: false,
-        audience: .club, club: NoteClub(id: 1, name: "Sunday Readers"), color: color, text: text, note: note,
+        audience: .club, clubs: [NoteClub(id: 1, name: "Sunday Readers")], color: color, text: text, note: note,
         noteHtml: nil, spineIndex: spine, chapterTitle: title, bookPositionBp: bp, createdAt: id
     )
 }

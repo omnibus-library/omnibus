@@ -137,10 +137,11 @@ enum NoteAudienceChoice {
         return count == 1 ? "1 club note ahead" : "\(count) club notes ahead"
     }
 
-    /// Where another reader's note is shared, for its card on the book page: the club's name, or `Everyone`.
+    /// Where another reader's note is shared, for its card on the book page: its clubs' names
+    /// (`Sunday Readers, Night Owls`, the third on counted), or `Everyone`.
     static func audienceWord(_ note: SharedNote) -> String? {
         switch note.audience {
-        case .club: note.club?.name
+        case .club: note.clubs.isEmpty ? nil : listed(note.clubs.map(\.name).sorted())
         case .everyone: everyoneLabel
         case .private: nil
         }

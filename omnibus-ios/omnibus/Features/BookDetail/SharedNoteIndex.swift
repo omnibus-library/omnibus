@@ -12,7 +12,7 @@ extension SharedNote {
         Highlight(
             id: id, bookUUID: bookUUID, epubCFIRange: nil, color: color, note: note, text: text,
             clientID: nil, createdAt: createdAt, spineIndex: spineIndex, chapterTitle: chapterTitle,
-            audience: audience, audienceClubId: club?.id, byAssistant: byAssistant
+            audience: audience, audienceClubs: clubs, byAssistant: byAssistant
         )
     }
 }

@@ -19,6 +19,10 @@ struct BookHighlightsTab: View {
     @State private var selection: HighlightSelection?
     @State private var writeError: String?
     @State private var confirmingDelete = false
+    /// Audiences chosen but not yet read back, so an open menu ticks as you go.
+    @State private var audienceDrafts: [Int64: SetAudience] = [:]
+    /// The last audience change sent, so the next waits for it.
+    @State private var audienceWrite: Task<Void, Never>?
 
     private var myClubs: MyClubs { .shared }
     private var connectivity: Connectivity { .shared }
@@ -107,20 +111,23 @@ struct BookHighlightsTab: View {
                 audienceTag: NoteAudienceChoice.audienceWord(note)
             )
         } else {
+            let shown = drafted(highlight)
             KeptLineRow(
-                highlight: highlight, chapter: context.chapter,
+                highlight: shown, chapter: context.chapter,
                 opensInBook: DetailRead.opensInBook(hasEpub: book.hasEpub, anchor: highlight.epubCFIRange),
                 onQuote: { onQuote(highlight) },
                 onOpenInBook: { onOpenInBook(highlight) },
                 onChange: { Task { await model.load(uuid: book.uuid) } },
                 marking: context.marking,
-                audienceTag: quiet ? nil : NoteAudienceChoice.label(highlight.audienceTarget, clubs: myClubs.clubs),
+                audienceTag: quiet ? nil : NoteAudienceChoice.fullLabel(
+                    shown.audienceTarget, known: shown.audienceClubs, clubs: myClubs.clubs, showing: 2
+                ),
                 audienceOptions: canShare && !AnnotationID.isPending(highlight.id)
                     ? NoteAudienceChoice.options(
-                        reading: book.uuid, in: myClubs.clubs, keeping: highlight.audienceTarget
+                        reading: book.uuid, in: myClubs.clubs, keeping: shown.audienceClubs
                     )
                     : nil,
-                onAudience: { target in Task { await setAudience([highlight], to: target) } },
+                onAudience: { target in setAudience([highlight], to: target) },
                 tick: context.tick
             )
         }
@@ -184,14 +191,20 @@ struct BookHighlightsTab: View {
         }
     }
 
+    /// Ticks what every picked highlight shares, or nothing when they differ; each tick
+    /// applies to them all. Clubs keep the menu open; Only me and Everyone finish the selection.
     private func shareMenu(_ picked: [Highlight]) -> some View {
-        Menu {
-            ForEach(NoteAudienceChoice.options(reading: book.uuid, in: myClubs.clubs)) { option in
-                Button {
-                    Task { await setAudience(picked, to: option.target) }
-                } label: {
-                    Label(option.label, systemImage: option.icon)
-                }
+        let shown = picked.map(drafted)
+        let audiences = Set(shown.map(\.audienceTarget))
+        let kept = shown.flatMap(\.audienceClubs).reduce(into: [NoteClub]()) { list, club in
+            if !list.contains(where: { $0.id == club.id }) { list.append(club) }
+        }
+        return Menu {
+            AudienceMenuItems(
+                options: NoteAudienceChoice.options(reading: book.uuid, in: myClubs.clubs, keeping: kept),
+                current: audiences.count == 1 ? audiences.first : nil
+            ) { target in
+                setAudience(picked, to: target, finishing: target.audience != .club)
             }
         } label: {
             BarActionLabel(title: "Share", systemImage: "person.2")
@@ -212,21 +225,42 @@ struct BookHighlightsTab: View {
 
     // MARK: - Writes
 
+    /// A highlight as last chosen, before the server's answer is read back.
+    private func drafted(_ highlight: Highlight) -> Highlight {
+        guard let draft = audienceDrafts[highlight.id] else { return highlight }
+        var shown = highlight
+        shown.setAudience(draft, clubs: myClubs.clubs)
+        return shown
+    }
+
     /// One request for every highlight, all or nothing: a refusal leaves them ticked and says why.
-    private func setAudience(_ highlights: [Highlight], to target: SetAudience) async {
-        let changing = highlights.filter { $0.audienceTarget != target }
+    /// Shown at once; the writes run one after another so quick ticks land in order, and the
+    /// list is read back once the last has answered. `finishing` leaves select mode on success.
+    private func setAudience(_ highlights: [Highlight], to target: SetAudience, finishing: Bool = false) {
+        let changing = highlights.filter { drafted($0).audienceTarget != target }
         guard !changing.isEmpty else { return }
-        do {
-            if changing.count == 1, let one = changing.first {
-                try await UserDataService.setHighlightAudience(one, to: target)
-            } else {
-                try await UserDataService.setHighlightsAudience(changing, to: target)
+        for highlight in changing { audienceDrafts[highlight.id] = target }
+        let previous = audienceWrite
+        let write = Task {
+            await previous?.value
+            do {
+                if changing.count == 1, let one = changing.first {
+                    try await UserDataService.setHighlightAudience(one, to: target)
+                } else {
+                    try await UserDataService.setHighlightsAudience(changing, to: target)
+                }
+                Haptics.success()
+                if finishing, selection != nil { selection = nil }
+            } catch {
+                writeError = ClubFailure(error).message
             }
-            Haptics.success()
-            if selection != nil { selection = nil }
+        }
+        audienceWrite = write
+        Task {
+            await write.value
+            guard audienceWrite == write else { return }
             await model.load(uuid: book.uuid)
-        } catch {
-            writeError = ClubFailure(error).message
+            audienceDrafts = [:]
         }
     }
 
