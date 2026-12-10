@@ -2716,11 +2716,31 @@ struct AlignmentEbookChapter: Codable, Hashable, Sendable {
 
 struct AlignmentEbook: Codable, Hashable, Sendable {
     var totalChars: Int64
+    /// In reading order, whatever order the server sent.
     var chapters: [AlignmentEbookChapter]
 
     enum CodingKeys: String, CodingKey {
         case totalChars = "total_chars"
         case chapters
+    }
+}
+
+extension AlignmentEbook {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        totalChars = try container.decode(Int64.self, forKey: .totalChars)
+        // An older server sends the table of contents' own order, which can list an entry out of
+        // reading order — a Contents page at the back of the file listed first.
+        chapters = Self.readingOrder(try container.decode([AlignmentEbookChapter].self, forKey: .chapters))
+    }
+
+    /// The chapters by spine document, keeping their listed order inside one; as sent when any
+    /// lacks a spine index, since a payload predating them has nothing to order by.
+    static func readingOrder(_ chapters: [AlignmentEbookChapter]) -> [AlignmentEbookChapter] {
+        guard chapters.allSatisfy({ $0.spineIndex != nil }) else { return chapters }
+        return chapters.enumerated()
+            .sorted { ($0.element.spineIndex ?? 0, $0.offset) < ($1.element.spineIndex ?? 0, $1.offset) }
+            .map(\.element)
     }
 }
 

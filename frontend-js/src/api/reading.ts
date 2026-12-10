@@ -190,7 +190,7 @@ export async function fetchAlignment(uuid: BookUuid): Promise<Alignment> {
   return toAlignment(ok(await getAlignment(encodeURIComponent(uuid))));
 }
 
-/** The screen's shape of `GET /api/ebooks/{uuid}/chapters`; the entries arrive in table-of-contents order, so `ordinal` is dropped. */
+/** The screen's shape of `GET /api/ebooks/{uuid}/chapters`; the entries arrive in reading order (by spine document, table-of-contents order inside one), so the table-of-contents `ordinal` is dropped. */
 export function toChapterList(wire: ChapterListResponse) {
   return {
     hasText: wire.has_text,
