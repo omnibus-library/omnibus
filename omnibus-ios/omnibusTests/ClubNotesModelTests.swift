@@ -203,4 +203,61 @@ struct ClubNotesModelTests {
         #expect(await model.share(model.shareable))
         #expect(Set(await log.writes) == ["6→club:1+2", "7→club:1"])
     }
+
+    @Test func setAudienceKeepsATickMadeWhileTheReloadRunsSoTheNextTickBuildsOnIt() async {
+        let server = FakeAudienceServer()
+        let readHeld = Gate()
+        let secondHeld = Gate()
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                myHighlights: { _ in
+                    let (read, call) = await server.read()
+                    // The reload after the first tick answers late, with what it read before B landed.
+                    if call == 2 { await readHeld.wait() }
+                    return [highlight(5, audience: read)]
+                },
+                setAudience: { _, target in
+                    if target == .club(1, 2) { await secondHeld.wait() }
+                    await server.write(target)
+                }
+            )
+        )
+        await model.load(bookUUID: "u-p")
+
+        let tickA = Task { await model.setAudience(model.mine[0], to: .club(1)) }
+        #expect(await eventually { server.reads == 2 })
+        let tickB = Task { await model.setAudience(model.mine[0], to: .club(1, 2)) }
+        #expect(await eventually { model.mine.first?.audienceTarget == .club(1, 2) })
+        await readHeld.open()
+        await tickA.value
+        #expect(model.mine.first?.audienceTarget == .club(1, 2))
+
+        let pickC = model.mine[0].audienceTarget.toggling(.club(3))
+        let tickC = Task { await model.setAudience(model.mine[0], to: pickC) }
+        await secondHeld.open()
+        await tickB.value
+        await tickC.value
+        #expect(server.writes == [.club(1), .club(1, 2), .club(1, 2, 3)])
+        #expect(server.audience == .club(1, 2, 3))
+        #expect(model.mine.first?.audienceTarget == .club(1, 2, 3))
+    }
+}
+
+/// One highlight's audience as a fake server holds it, and the reads and writes it took.
+@MainActor
+private final class FakeAudienceServer {
+    var audience = SetAudience.onlyMe
+    var reads = 0
+    var writes: [SetAudience] = []
+
+    func read() -> (SetAudience, Int) {
+        reads += 1
+        return (audience, reads)
+    }
+
+    func write(_ target: SetAudience) {
+        writes.append(target)
+        audience = target
+    }
 }

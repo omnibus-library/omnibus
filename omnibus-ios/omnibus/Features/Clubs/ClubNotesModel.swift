@@ -38,8 +38,10 @@ final class ClubNotesModel {
     private(set) var shared: SharedNotes = .none
     /// `shared` as the map holds it, worked out when it arrives.
     private(set) var sharedIndex = SharedNoteIndex.none
-    /// Every highlight of yours in the current book.
-    private(set) var mine: [Highlight] = []
+    /// Every highlight of yours in the current book, with the audiences ticked but not yet read back.
+    var mine: [Highlight] { fetched.map(audienceDrafts.shown) }
+    /// Your highlights as the server last answered.
+    private var fetched: [Highlight] = []
     /// What the sorts and the search read off every note on the tab, worked out when they arrive.
     private(set) var index = HighlightIndex([])
     private(set) var isBusy = false
@@ -49,8 +51,8 @@ final class ClubNotesModel {
 
     private let api: ClubsAPI
     private(set) var bookUUID: String?
-    /// The last audience change sent, so the next waits for it.
-    @ObservationIgnored private var audienceWrite: Task<Void, Never>?
+    /// Audience changes in flight, shown over `fetched` until a reload settles them.
+    @ObservationIgnored private let audienceDrafts = AudienceDrafts()
 
     init(clubId: Int64, api: ClubsAPI = .live) {
         self.clubId = clubId
@@ -86,7 +88,7 @@ final class ClubNotesModel {
     private func adopt(_ notes: SharedNotes, mine highlights: [Highlight]) {
         shared = notes
         sharedIndex = SharedNoteIndex(notes.notes)
-        mine = highlights
+        fetched = highlights
         index = HighlightIndex(highlights).merging(sharedIndex.index)
     }
 
@@ -152,23 +154,21 @@ final class ClubNotesModel {
     /// Who can see one of your notes. Shown at once so an open menu ticks as you go;
     /// the writes run one after another so quick ticks land in order.
     func setAudience(_ highlight: Highlight, to target: SetAudience, clubs: [ClubSummary] = []) async {
-        guard let row = mine.firstIndex(where: { $0.id == highlight.id }),
-              target != mine[row].audienceTarget
-        else { return }
-        mine[row].setAudience(target, clubs: clubs)
-        let previous = audienceWrite
-        let current = Task { [api] in
-            await previous?.value
-            do {
-                try await api.setAudience(highlight, target)
-            } catch {
-                writeError = ClubFailure(error).message
-            }
+        guard let shown = mine.first(where: { $0.id == highlight.id }), target != shown.audienceTarget else {
+            return
         }
-        audienceWrite = current
-        await current.value
-        // The last of a burst reloads once.
-        if audienceWrite == current { await reload() }
+        await audienceDrafts.change(
+            [shown], to: target, clubs: clubs,
+            send: { [api] in
+                do {
+                    try await api.setAudience(highlight, target)
+                } catch {
+                    self.writeError = ClubFailure(error).message
+                }
+            },
+            // The last of a burst reloads once.
+            reload: { await self.reload() }
+        ).value
     }
 
     @discardableResult

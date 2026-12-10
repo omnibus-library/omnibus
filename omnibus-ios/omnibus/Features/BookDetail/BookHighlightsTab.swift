@@ -20,9 +20,7 @@ struct BookHighlightsTab: View {
     @State private var writeError: String?
     @State private var confirmingDelete = false
     /// Audiences chosen but not yet read back, so an open menu ticks as you go.
-    @State private var audienceDrafts: [Int64: SetAudience] = [:]
-    /// The last audience change sent, so the next waits for it.
-    @State private var audienceWrite: Task<Void, Never>?
+    @State private var audienceDrafts = AudienceDrafts()
 
     private var myClubs: MyClubs { .shared }
     private var connectivity: Connectivity { .shared }
@@ -227,10 +225,7 @@ struct BookHighlightsTab: View {
 
     /// A highlight as last chosen, before the server's answer is read back.
     private func drafted(_ highlight: Highlight) -> Highlight {
-        guard let draft = audienceDrafts[highlight.id] else { return highlight }
-        var shown = highlight
-        shown.setAudience(draft, clubs: myClubs.clubs)
-        return shown
+        audienceDrafts.shown(highlight)
     }
 
     /// One request for every highlight, all or nothing: a refusal leaves them ticked and says why.
@@ -239,29 +234,23 @@ struct BookHighlightsTab: View {
     private func setAudience(_ highlights: [Highlight], to target: SetAudience, finishing: Bool = false) {
         let changing = highlights.filter { drafted($0).audienceTarget != target }
         guard !changing.isEmpty else { return }
-        for highlight in changing { audienceDrafts[highlight.id] = target }
-        let previous = audienceWrite
-        let write = Task {
-            await previous?.value
-            do {
-                if changing.count == 1, let one = changing.first {
-                    try await UserDataService.setHighlightAudience(one, to: target)
-                } else {
-                    try await UserDataService.setHighlightsAudience(changing, to: target)
+        audienceDrafts.change(
+            changing, to: target, clubs: myClubs.clubs,
+            send: {
+                do {
+                    if changing.count == 1, let one = changing.first {
+                        try await UserDataService.setHighlightAudience(one, to: target)
+                    } else {
+                        try await UserDataService.setHighlightsAudience(changing, to: target)
+                    }
+                    Haptics.success()
+                    if finishing, selection != nil { selection = nil }
+                } catch {
+                    writeError = ClubFailure(error).message
                 }
-                Haptics.success()
-                if finishing, selection != nil { selection = nil }
-            } catch {
-                writeError = ClubFailure(error).message
-            }
-        }
-        audienceWrite = write
-        Task {
-            await write.value
-            guard audienceWrite == write else { return }
-            await model.load(uuid: book.uuid)
-            audienceDrafts = [:]
-        }
+            },
+            reload: { await model.load(uuid: book.uuid) }
+        )
     }
 
     /// Queued one by one, as any highlight edit is: each lands now, or once the connection is back.
