@@ -46,7 +46,7 @@ import {
   NO_FILTER,
   sortHighlights,
 } from "./highlightList";
-import { SelectBar } from "./SelectBar";
+import { SelectBar, type Selection, useSelection } from "./SelectBar";
 import { useSearchMarks } from "./searchMarks";
 import type { Structure } from "./useBookStructure";
 import type { BulkWrites } from "./useHighlightActions";
@@ -156,55 +156,6 @@ function NoMatch({
     </EmptyNote>
   );
 }
-
-/** What a select-mode write left behind: the ids that failed, which stay ticked. */
-type Outcome = { failed: number[]; verb: string };
-
-/** Select mode's state: whether it is on, the ticks, and what the last write left. */
-function useSelection(visible: readonly Highlight[], first: boolean) {
-  const [selecting, setSelecting] = useState(first);
-  const [ticks, setTicks] = useState<ReadonlySet<number>>(new Set());
-  const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  // A filter that hides a ticked highlight unticks it, so nothing hidden is ever acted on.
-  const shown = new Set(visible.map((h) => h.id));
-  const kept = [...ticks].filter((id) => shown.has(id));
-  if (kept.length !== ticks.size) setTicks(new Set(kept));
-  const run = async (verb: string, write: () => Promise<number[]>) => {
-    setBusy(true);
-    const failed = await write();
-    setBusy(false);
-    setTicks(new Set(failed));
-    setOutcome({ failed, verb });
-  };
-  return {
-    selecting,
-    ticks,
-    busy,
-    failure:
-      outcome && outcome.failed.length > 0
-        ? `${outcome.failed.length} couldn’t be ${outcome.verb}`
-        : null,
-    start: () => setSelecting(true),
-    stop: () => {
-      setSelecting(false);
-      setTicks(new Set());
-      setOutcome(null);
-    },
-    tick: (ids: readonly number[], on: boolean) =>
-      setTicks((was) => {
-        const next = new Set(was);
-        for (const id of ids) {
-          if (on) next.add(id);
-          else next.delete(id);
-        }
-        return next;
-      }),
-    run,
-  };
-}
-
-type Selection = ReturnType<typeof useSelection>;
 
 /** The saved passages once there are some: the map and the list when the book's structure is known, else the list alone. */
 export function Listing({
