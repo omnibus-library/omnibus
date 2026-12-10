@@ -50,23 +50,6 @@
     border-color: var(--line-2);
   }
 }
-.rd-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  cursor: pointer;
-  background: var(--bg-2);
-  border: 1px solid var(--line-2);
-  color: var(--ink-2);
-  font-size: 12px;
-}
-.rd-chip.on {
-  border-color: var(--accent);
-  color: var(--ink-0);
-}
 /* Doubled: the reader's lazy `.rd-drawer` loads after this file and would win the width. */
 .rd-drawer.rd-quote-drawer {
   width: 432px;

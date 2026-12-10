@@ -1,5 +1,6 @@
 import type { Highlight, HighlightColor } from "../../api";
-import { HIGHLIGHT_COLORS } from "../Reader/annotations";
+import { HIGHLIGHT_COLORS } from "../../components/ColorChips/ColorChips";
+import { count } from "../../format";
 import { cfiDocSteps, notAfter } from "./readout";
 
 export type Scope = "both" | "passages" | "notes";
@@ -13,6 +14,17 @@ export type HighlightFilter = {
   query: string;
   hasNote: boolean;
 };
+
+/** The filter that keeps every highlight. */
+export const NO_FILTER: HighlightFilter = {
+  color: null,
+  scope: "both",
+  query: "",
+  hasNote: false,
+};
+
+/** A spoiler as the markdown of a note the server has not rendered writes it. */
+export const RAW_SPOILER = /\|\|.*?\|\|/gs;
 
 const BLOCKS = "br, p, li, blockquote, pre, h1, h2, h3, h4, h5, h6";
 
@@ -36,7 +48,7 @@ function noteText(h: Highlight): string {
   if (text === undefined) {
     text = collapse(
       h.noteHtml === null
-        ? (h.note ?? "").replace(/\|\|.*?\|\|/gs, "")
+        ? (h.note ?? "").replace(RAW_SPOILER, "")
         : renderedText(h.noteHtml),
     );
     noteTexts.set(h, text);
@@ -68,6 +80,12 @@ export function filterHighlights(
       (!filter.hasNote || h.note !== null) &&
       (query === "" || matches(h, query, filter.scope)),
   );
+}
+
+/** The one line over a search's results: "14 matches in 7 chapters", or just the matches when no chapter holds one. */
+export function matchSummary(matches: number, chapters: number | null): string {
+  const found = `${matches} ${matches === 1 ? "match" : "matches"}`;
+  return chapters ? `${found} in ${count(chapters, "chapter")}` : found;
 }
 
 /** Spine document first (unplaced last); within one, where the range starts. */

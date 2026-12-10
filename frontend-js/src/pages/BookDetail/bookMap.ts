@@ -3,15 +3,24 @@
  * they draw as dots or bars, and which chapters start open. A shared spine document's span splits
  * evenly; the minimum visible column width is CSS, since a percentage floor can't promise a pixel at 390px.
  */
-import type { ChapterList, Highlight } from "../../api";
+import type {
+  ChapterList,
+  Highlight,
+  HighlightColor,
+  Progress,
+} from "../../api";
+import { HIGHLIGHT_COLORS } from "../../components/ColorChips/ColorChips";
+import { count } from "../../format";
 import { pdfAnchorPage } from "./highlightAnchors";
 import { sortHighlights } from "./highlightList";
 import {
   type Chapter,
   cfiSpineOrdinal,
   chapterIndexForCfi,
+  chapterNow,
   chapterSegments,
   lastIndexWhere,
+  newestPercent,
 } from "./readout";
 
 /** The map draws dots until a column holds more highlights than this, then bars. */
@@ -215,3 +224,68 @@ export function chapterRows(
   if (!only) return { lead: filled, folded: [] };
   return { lead: [only], folded: filled.filter((c) => c !== only) };
 }
+
+export type ReaderMark = {
+  /** 0-based: the column the reading position is in, else the one the newest percent falls in. */
+  column: number;
+  /** How far through that column the marker sits, 0 to 100. */
+  fill: number;
+  /** The whole-book percent, rounded for "You · N%". */
+  percent: number;
+};
+
+/** Where the reader's marker sits on the map; `null` when no position has a percent. */
+export function readerMark(
+  { chapters }: BookStructure,
+  progress: Progress,
+): ReaderMark | null {
+  const percent = newestPercent(progress);
+  if (percent === null) return null;
+  // A CFI places the reader only while reading is the position the percent came from.
+  const now =
+    progress.reading?.percent === percent
+      ? chapterNow(chapters, progress.reading)
+      : null;
+  const column = now
+    ? now.n - 1
+    : Math.max(
+        lastIndexWhere(chapters, (c) => c.percent <= percent),
+        0,
+      );
+  return {
+    column,
+    fill: chapterSegments(chapters, percent)[column]?.fill ?? 0,
+    percent: Math.round(percent),
+  };
+}
+
+/** How many highlights each colour has, in the palette's order, without the colours with none. */
+export function colorMix(
+  highlights: readonly Highlight[],
+): { color: HighlightColor; count: number }[] {
+  return HIGHLIGHT_COLORS.map((color) => ({
+    color,
+    count: highlights.filter((h) => h.color === color).length,
+  })).filter(({ count }) => count > 0);
+}
+
+/** Up to this many columns each is numbered where its number fits; past it only the first and last are. */
+const NUMBER_EVERY_COLUMN_UP_TO = 12;
+/** How much of the map, in percent, each digit of a column's number needs under it. */
+const WEIGHT_PER_DIGIT = 4;
+
+/** The columns that carry their 1-based number under them; the first and last always do. */
+export function numberedColumns(weights: readonly number[]): Set<number> {
+  const everyColumn = weights.length <= NUMBER_EVERY_COLUMN_UP_TO;
+  return new Set(
+    weights.flatMap((weight, index) => {
+      const fits = weight >= String(index + 1).length * WEIGHT_PER_DIGIT;
+      const edge = index === 0 || index === weights.length - 1;
+      return edge || (everyColumn && fits) ? [index] : [];
+    }),
+  );
+}
+
+/** What a column or a row is called to a screen reader: its title and how many highlights it holds. */
+export const chapterLabel = (title: string, highlights: number) =>
+  `${title}, ${count(highlights, "highlight")}`;
