@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
@@ -48,6 +49,9 @@ import com.omnibus.omnibus.ui.theme.Spacing
 import com.omnibus.omnibus.ui.theme.displayTextStyle
 import com.omnibus.omnibus.ui.theme.tint
 import com.omnibus.omnibus.ui.theme.uiTextStyle
+
+/** The narrowest window whose chapter rows show their colour bar; the web's phone layout hides it too. */
+private val ColorBarMinWidth = 720.dp
 
 /**
  * The By chapter list: the chapters with highlights, each a row that opens to its cards. When the open rule leaves one
@@ -143,7 +147,7 @@ private fun ChapterRow(
     }
 }
 
-/** A row's header: its title, the colours of its highlights, how many there are and a chevron. */
+/** A row's header: its title, a bar of its colours from [ColorBarMinWidth] up, how many highlights there are and a chevron. */
 @Composable
 private fun ChapterHeader(row: ChapterRowUi, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val palette = OmnibusTheme.palette
@@ -155,6 +159,7 @@ private fun ChapterHeader(row: ChapterRowUi, onToggle: () -> Unit, modifier: Mod
     val named = chapterLabel(title, row.count)
     val label = if (row.reading) stringResource(R.string.book_detail_highlights_reading_label, named) else named
     val state = stateLabel(row.open)
+    val showsColorBar = LocalConfiguration.current.screenWidthDp.dp >= ColorBarMinWidth
     Row(
         modifier
             .fillMaxWidth()
@@ -180,8 +185,12 @@ private fun ChapterHeader(row: ChapterRowUi, onToggle: () -> Unit, modifier: Mod
                 modifier = Modifier.semantics { heading() },
             )
         }
-        ColorMixBar(row.mix, Modifier.padding(horizontal = Spacing.md))
-        Text(row.count.toString(), style = uiTextStyle(15, FontWeight.Medium, palette.ink2))
+        if (showsColorBar) ColorMixBar(row.mix, Modifier.padding(start = Spacing.md))
+        Text(
+            row.count.toString(),
+            style = uiTextStyle(15, FontWeight.Medium, palette.ink2),
+            modifier = Modifier.padding(start = Spacing.md),
+        )
         Icon(
             painter = painterResource(R.drawable.ic_audiobook_player_chevron_down),
             contentDescription = null,

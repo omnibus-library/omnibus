@@ -76,11 +76,11 @@ The map and the chapter groups SHALL show a loading state until the book's struc
 - **THEN** the highlights are listed in book order with a note that the chapters couldn't load
 
 ### Requirement: Chapter rows summarise their highlights
-In the By chapter view each chapter with highlights SHALL be one row with its name, its count of the reader's own highlights, and a bar of its colour mix. After the last row, a row SHALL say how many chapters (or parts) have no highlights yet. Binds: web, iOS, Android.
+In the By chapter view each chapter with highlights SHALL be one row with its name, its count of the reader's own highlights, and a bar of its colour mix, which the web and Android SHALL drop in a window narrower than 720 px or dp. After the last row, a row SHALL say how many chapters (or parts) have no highlights yet. Binds: web, iOS, Android.
 
 #### Scenario: Three parts with highlights of seven
 - **WHEN** a book has highlights in parts one to three of seven
-- **THEN** three rows show names, counts and colour bars, then a row reads "4 more parts, no highlights yet"
+- **THEN** three rows show names and counts, with colour bars where the window is wide enough, then a row reads "4 more parts, no highlights yet"
 
 ### Requirement: Which chapters start open
 With fewer than 30 own highlights, every chapter SHALL start open. With 30 or more, only the nearest chapter with highlights at or before the reader's position SHALL start open, else the first chapter with highlights. This SHALL be applied when the tab opens and when a search is cleared. Opening or closing a chapter by hand SHALL hold while the reader types a search. Binds: web, iOS, Android.
