@@ -13,6 +13,7 @@ import type { IndexedBook } from "../data/authors";
 import { isAudioFormat } from "../data/bookDetail";
 import type { SeededBookmark } from "../data/bookmarks";
 import { prowlarrUpdate, type RequestsConnections } from "../data/bookRequests";
+import { buildClub, type ClubRef } from "../data/clubs";
 import type { EbookDetail, LibraryBook, UploadedEbook } from "../data/ebooks";
 import {
   buildHighlight,
@@ -149,6 +150,10 @@ type DataFixtures = {
   dualFormatUuid: string;
   createdShelfIds: Set<number>;
   createdReaderShelfIds: Set<number>;
+  createdClubIds: Set<number>;
+  ownClub: (label?: string) => Promise<ClubRef>;
+  clubReading: (bookUuid: string) => Promise<ClubRef>;
+  sweepReaderHighlights: (bookUuid: string) => Promise<void>;
   ownShelf: (
     label: string,
     shelf?: Partial<NewShelf>,
@@ -601,6 +606,69 @@ export const test = base.extend<DataFixtures>({
       (id: number) => readerShelvesRequests.deleteShelf(id),
       (id) => `delete the reader's shelf ${id}`,
     ),
+
+  createdClubIds: async ({ readerClubsRequests }, use) =>
+    cleanupSet(
+      use,
+      (id: number) => readerClubsRequests.deleteClub(id),
+      (id) => `delete the reader's club ${id}`,
+    ),
+
+  // A club the worker's reader owns, deleted after the test.
+  ownClub: async ({ readerClubsRequests, createdClubIds }, use) => {
+    await use(async (label) => {
+      const club = buildClub(label);
+      const created = await readerClubsRequests.postClub(club);
+      await expect(created, `create club ${club.name}`).toBeOK();
+      const { id } = await created.json();
+      createdClubIds.add(id);
+      return { id, name: club.name };
+    });
+  },
+
+  // The reader's club with the second reader in it, reading `bookUuid`.
+  clubReading: async (
+    {
+      ownClub,
+      readerClubsRequests,
+      secondReaderClubsRequests,
+      secondReaderAccount,
+    },
+    use,
+  ) => {
+    await use(async (bookUuid) => {
+      const club = await ownClub("Club reading");
+      const invited = await readerClubsRequests.postInvitation(
+        club.id,
+        secondReaderAccount.id,
+      );
+      await expect(invited, "invite the second reader").toBeOK();
+      const joined = await secondReaderClubsRequests.postAnswer(club.id, true);
+      await expect(joined, "the second reader accepts").toBeOK();
+      const started = await readerClubsRequests.postBook(club.id, bookUuid);
+      await expect(started, "start the club's book").toBeOK();
+      return club;
+    });
+  },
+
+  // Deletes the reader's highlights on a book now, and again after the test.
+  sweepReaderHighlights: async ({ readerHighlightsRequests }, use) => {
+    const swept = new Set<string>();
+    const sweep = async (bookUuid: string) => {
+      const listed = await readerHighlightsRequests.getHighlights(bookUuid);
+      await expect(listed, "list the reader's highlights").toBeOK();
+      const stray: SeededHighlight[] = await listed.json();
+      for (const { id } of stray) {
+        const deleted = await readerHighlightsRequests.deleteHighlight(id);
+        await expect(deleted, `delete highlight ${id}`).toBeOK();
+      }
+    };
+    await use(async (bookUuid) => {
+      swept.add(bookUuid);
+      await sweep(bookUuid);
+    });
+    for (const bookUuid of swept) await sweep(bookUuid);
+  },
 
   ownShelf: async (
     {

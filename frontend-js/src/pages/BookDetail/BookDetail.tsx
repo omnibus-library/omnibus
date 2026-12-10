@@ -13,7 +13,14 @@ import { PageTitle } from "../../components/PageTitle/PageTitle";
 import { ToastProvider } from "../../components/Toast/Toast";
 import { prefersReducedMotion } from "../../motion";
 import { type BookDialog, BookDialogs } from "./BookDialogs";
-import { BookTabs, indexOf, panelId, tabId, useBookTabs } from "./BookTabs";
+import {
+  BookTabs,
+  indexOf,
+  isTabId,
+  panelId,
+  tabId,
+  useBookTabs,
+} from "./BookTabs";
 import { FilesDetails } from "./FilesDetails";
 import { Hero } from "./Hero";
 import { Highlights } from "./Highlights";
@@ -49,7 +56,7 @@ function useOffscreen(target: RefObject<HTMLElement | null>) {
 }
 
 /** The cover, blurred and tinted behind the hero; a book with none gets its accent instead. */
-function Backdrop({ book }: { book: Detail }) {
+export function Backdrop({ book }: { book: Detail }) {
   return (
     <div className="bp-backdrop" aria-hidden="true">
       <div className="bp-cam">
@@ -65,7 +72,11 @@ function Backdrop({ book }: { book: Detail }) {
 }
 
 function Page({ book }: { book: Detail }) {
-  const { tab, entering, selectTab, stillOn } = useBookTabs();
+  // A link may open the page on a tab, such as the club page's Share highlights.
+  const asked = (useLocation().state as { tab?: unknown } | null)?.tab;
+  const { tab, entering, selectTab, stillOn } = useBookTabs(
+    isTabId(asked) ? asked : "overview",
+  );
   // One queue for every write to your review, whichever control makes it.
   const rating = useMyRating(book.uuid);
   const [dialog, setDialog] = useState<BookDialog | null>(null);

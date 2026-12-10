@@ -45,6 +45,7 @@ import {
   BookProgress as BookProgressSchema,
   ReadStatusRecord as ReadStatusRecordSchema,
 } from "./generated/schemas";
+import { type AudienceChoice, audienceBody } from "./sharedNotes";
 
 /** The screen's shape of one `GET /api/progress/recent` entry. */
 export function toResumePoint({
@@ -275,6 +276,10 @@ export async function fetchSessionLog(
 
 /** The screen's shape of one saved passage; the placement fields are `null` for one the server can't place. */
 export function toHighlight(wire: HighlightWire) {
+  const audience: AudienceChoice = {
+    audience: wire.audience ?? "private",
+    clubIds: (wire.clubs ?? []).map((c) => c.id),
+  };
   return {
     id: wire.id,
     bookUuid: wire.book_uuid,
@@ -284,6 +289,9 @@ export function toHighlight(wire: HighlightWire) {
     noteHtml: wire.note_html ?? null,
     anchor: wire.epub_cfi_range ?? null,
     createdAt: wire.created_at,
+    /** Who can see it besides you, as it stands now. */
+    audience,
+    byAssistant: wire.by_assistant ?? false,
     spineIndex: wire.spine_index ?? null,
     chapterTitle: wire.chapter_title ?? null,
     percentThroughBook: wire.percent_through_book ?? null,
@@ -298,11 +306,20 @@ export async function fetchHighlights(uuid: BookUuid): Promise<Highlight[]> {
   return ok(await getHighlights(encodeURIComponent(uuid))).map(toHighlight);
 }
 
-/** Saves a passage the reader marked; `anchor` is an EPUB range CFI or a PDF `pdf:` anchor. */
+/** Saves a passage the reader marked; `anchor` is an EPUB range CFI or a PDF `pdf:` anchor. Only-me is left out of the body, as the server's default. */
 export async function createHighlight(
   uuid: BookUuid,
-  passage: { anchor: string; color: HighlightColor; text: string },
+  passage: {
+    anchor: string;
+    color: HighlightColor;
+    text: string;
+    audience?: AudienceChoice;
+  },
 ): Promise<Highlight> {
+  const shared =
+    passage.audience && passage.audience.audience !== "private"
+      ? { audience: audienceBody(passage.audience) }
+      : {};
   return toHighlight(
     ok(
       await postHighlight({
@@ -310,6 +327,7 @@ export async function createHighlight(
         epub_cfi_range: passage.anchor,
         color: passage.color,
         text: passage.text === "" ? null : passage.text,
+        ...shared,
       }),
     ),
   );

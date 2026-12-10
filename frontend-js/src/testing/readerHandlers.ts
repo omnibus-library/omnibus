@@ -1,6 +1,7 @@
 import { HttpResponse, http } from "msw";
 import {
   type Bookmark,
+  BulkSetAudience,
   ClientStampedCreateBookmark,
   ClientStampedCreateHighlight,
   type CrossFormatResume,
@@ -68,6 +69,19 @@ export const comicPageHandler = http.get(
     }),
 );
 
+/** The fixture clubs' names, for the highlights the fakes share with them. */
+const CLUB_NAMES: Record<number, string> = {
+  1: "Sunday Readers",
+  2: "Hard Science",
+  3: "Silo Watch",
+};
+
+/** A highlight's `clubs` for the ids an audience write named, by name as the server sends them. */
+const clubsNamed = (ids: readonly number[] | null | undefined) =>
+  [...new Set(ids ?? [])]
+    .map((id) => ({ id, name: CLUB_NAMES[id] ?? `Club ${id}` }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
 /** One write a reader sent, for a story to read back. */
 export type RecordedWrite = { method: string; path: string; body: unknown };
 
@@ -101,9 +115,21 @@ export function annotationHandlers(
         epub_cfi_range: body.epub_cfi_range,
         color: body.color,
         text: body.text ?? null,
+        audience: body.audience?.audience ?? "private",
+        clubs: clubsNamed(body.audience?.club_ids),
       });
       state.highlights = [...state.highlights, made];
       return HttpResponse.json(made);
+    }),
+    http.put("/api/highlights/audience", async ({ request }) => {
+      const body = BulkSetAudience.parse(await request.json());
+      record("PUT", "/api/highlights/audience", body);
+      for (const id of body.highlight_ids)
+        change(id, {
+          audience: body.audience,
+          clubs: clubsNamed(body.club_ids),
+        });
+      return new HttpResponse(null, { status: 204 });
     }),
     http.patch("/api/highlights/:id/color", async ({ params, request }) => {
       const body = UpdateHighlightColor.parse(await request.json());

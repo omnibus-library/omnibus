@@ -17,6 +17,7 @@ import {
   type BackgroundTaskRecord,
   CleanupDecisionRequest,
   type CleanupKindCounts,
+  ClubsStatus,
   CreateUserRequest,
   type DeviceView,
   type EbookConvertStatus,
@@ -756,6 +757,22 @@ export function reviewLinksHandlers(
   ];
 }
 
+/** The book clubs switch: `GET`/`POST /api/settings/clubs`; each saved value lands in `saved`. */
+export function clubsSettingHandlers(
+  initial = true,
+  { saved = [] }: { saved?: boolean[] } = {},
+) {
+  let enabled = initial;
+  return [
+    http.get("/api/settings/clubs", () => HttpResponse.json({ enabled })),
+    http.post("/api/settings/clubs", async ({ request }) => {
+      enabled = ClubsStatus.parse(await request.json()).enabled;
+      saved.push(enabled);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ];
+}
+
 /** What `GET /api/settings/public-url` reports for a URL saved through the API. */
 export function aWirePublicUrl(
   overrides: Partial<PublicUrlStatus> = {},
@@ -1086,6 +1103,7 @@ export function adminHandlers() {
     ...ebookConvertHandlers(aWireEbookConvert()),
     ...mcpHandlers(false),
     ...publicUrlHandlers(aWirePublicUrl()),
+    ...clubsSettingHandlers(),
     ...reviewLinksHandlers({ enabled: true, shared: [aWireSharedReview()] }),
     ...notificationHandlers([aWireNotificationConnection()]),
     getGetAdminHealthMockHandler200(() => aWireAdminHealth()),

@@ -16,6 +16,7 @@ import {
   sectionHref,
 } from "../../settingsIndex";
 import { CleanupCard } from "./CleanupCard";
+import { ClubsCard } from "./ClubsCard";
 import { EbookConvertCard } from "./EbookConvertCard";
 import { HealthSection } from "./HealthSection";
 import { LogsSection } from "./LogsSection";
@@ -84,6 +85,15 @@ function Notifications() {
   );
 }
 
+function Sharing() {
+  return (
+    <>
+      <ClubsCard />
+      <PublicReviewsCard />
+    </>
+  );
+}
+
 // A Record, so a section added to the slugs cannot be left without a body.
 const BODIES: Record<AdminSlug, ComponentType> = {
   sources: SourcesCard,
@@ -92,7 +102,7 @@ const BODIES: Record<AdminSlug, ComponentType> = {
   cleanup: CleanupCard,
   general: PublicUrlCard,
   people: People,
-  sharing: PublicReviewsCard,
+  sharing: Sharing,
   integrations: Integrations,
   notifications: Notifications,
   health: HealthSection,

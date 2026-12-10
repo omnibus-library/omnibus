@@ -118,6 +118,8 @@ const highlight = (
   noteHtml: null,
   anchor,
   createdAt: 0,
+  audience: { audience: "private", clubIds: [] },
+  byAssistant: false,
   spineIndex: null,
   chapterTitle: null,
   percentThroughBook: null,

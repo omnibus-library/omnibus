@@ -15,6 +15,8 @@ import { Authors, AuthorsIndexPane } from "./pages/Authors/Authors";
 import { BookDetail } from "./pages/BookDetail/BookDetail";
 import { BookEdit } from "./pages/BookEdit/BookEdit";
 import { CheckIn } from "./pages/CheckIn/CheckIn";
+import { Club } from "./pages/Club/Club";
+import { Clubs } from "./pages/Clubs/Clubs";
 import { Library } from "./pages/Library/Library";
 import { Listen } from "./pages/Listen/Listen";
 import { Login } from "./pages/Login/Login";
@@ -130,6 +132,8 @@ export const routes: RouteObject[] = [
                     ],
                   },
                   { path: "/stats", element: <Stats /> },
+                  { path: "/clubs", element: <Clubs /> },
+                  { path: "/clubs/:id", element: <Club /> },
                   { path: "/stats/chart", element: <StatsChart /> },
                   { path: "/wishlists", element: <Wishlists /> },
                   { path: "/requests", element: <Requests /> },

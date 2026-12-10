@@ -1193,6 +1193,15 @@ export function paletteHandler(
 }
 
 /** `GET /api/auth/registration`: whether self-registration is open. */
+/** The top bar's read of your clubs: none, so the Clubs link shows; `disabled` answers as the server does with clubs off. */
+export function clubsNavHandler(disabled = false) {
+  return http.get("/api/clubs", () =>
+    disabled
+      ? new HttpResponse("clubs_disabled", { status: 403 })
+      : HttpResponse.json([]),
+  );
+}
+
 export function registrationHandler(enabled: boolean) {
   return getGetRegistrationMockHandler200({ enabled });
 }
