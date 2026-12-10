@@ -495,9 +495,9 @@ enum ChapterLocator {
         return raw / 2 - 1
     }
 
-    /// Index of the chapter a CFI sits in; `chapters` are in TOC order. By
-    /// spine document first, then by place inside it when several chapters
-    /// share one. `nil` when the CFI has no readable step or falls before the
+    /// Index of the chapter a CFI sits in; `chapters` are in reading order (by
+    /// spine document, TOC order inside one). By spine document first, then by
+    /// place inside it when several chapters share one. `nil` when the CFI has no readable step or falls before the
     /// first chapter.
     static func chapterIndex(chapters: [AlignmentEbookChapter], cfi: String) -> Int? {
         guard let spine = spineIndex(cfi: cfi) else { return nil }

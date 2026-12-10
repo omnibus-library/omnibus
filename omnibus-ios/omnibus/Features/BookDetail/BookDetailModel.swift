@@ -210,7 +210,8 @@ final class BookDetailModel {
             group.addTask { @MainActor in
                 if self.chaptersAnswer == .failed { self.chaptersAnswer = .waiting }
                 for await marks in LibraryService.chapters(uuid: uuid).values() {
-                    self.chapters = marks
+                    // The cache holds the bare array, so one written before the server sorted stays unsorted.
+                    self.chapters = AlignmentEbook.readingOrder(marks)
                     self.chaptersAnswer = .known
                 }
                 if self.chaptersAnswer != .known, !Task.isCancelled { self.chaptersAnswer = .failed }
