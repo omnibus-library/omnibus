@@ -129,15 +129,13 @@ function EpubPage({
     rowActions,
   } = useHighlights(uuid, epubBridge);
   const bookClubs = useBookClubs(uuid);
-  // A pick belongs to the selection it was made on, so each new selection starts at the default.
-  const [picked, setPicked] = useState<{
-    on: PassageSelection;
-    choice: AudienceChoice;
-  } | null>(null);
-  const audience =
-    picked && picked.on === selection
-      ? picked.choice
-      : defaultAudience(bookClubs.reading);
+  // A pick lasts while the popover is up, through handle drags; each dismiss drops it.
+  const [picked, setPicked] = useState<AudienceChoice | null>(null);
+  const audience = picked ?? defaultAudience(bookClubs.reading);
+  const dismissSelection = () => {
+    setSelection(null);
+    setPicked(null);
+  };
   // Retry re-runs the whole open: the fetch, the runtime load and the init.
   const [attempt, setAttempt] = useState(0);
 
@@ -199,7 +197,10 @@ function EpubPage({
         if (picked) setSelection(picked);
       },
       // The only dismiss on phones, where the popover has no scrim to tap.
-      __omnibusOnSelectionCleared: () => setSelection(null),
+      __omnibusOnSelectionCleared: () => {
+        setSelection(null);
+        setPicked(null);
+      },
       __omnibusOnToggleChrome: () => setChromeHidden((hidden) => !hidden),
     } satisfies Record<(typeof HOOKS)[number], (json: string) => void>;
     for (const name of HOOKS) window[name] = hooks[name];
@@ -265,7 +266,7 @@ function EpubPage({
 
   const back = () => navigate(`/books/${uuid}`, { replace: true });
   const turn = (direction: "prev" | "next") => {
-    setSelection(null);
+    dismissSelection();
     withReader((glue) => glue[direction]());
   };
   // Opening a tool closes whatever else is open.
@@ -289,7 +290,7 @@ function EpubPage({
     color: HighlightColor,
     after: "note" | "quote" | null,
   ) => {
-    setSelection(null);
+    dismissSelection();
     create(
       { anchor: chosen.cfiRange, color, text: chosen.text, audience },
       after,
@@ -323,7 +324,7 @@ function EpubPage({
           e.target instanceof HTMLElement &&
           e.target.closest("input, textarea");
         if (e.key === "Escape") {
-          if (selection) setSelection(null);
+          if (selection) dismissSelection();
           else if (target) setTarget(null);
           else if (panel) setPanel(null);
           else back();
@@ -372,22 +373,22 @@ function EpubPage({
       {selection && (
         <SelectionPopover
           rect={selection.rect}
-          onDismiss={() => setSelection(null)}
+          onDismiss={dismissSelection}
           onHighlight={(color) => highlightSelection(selection, color, null)}
           onNote={() => highlightSelection(selection, "amber", "note")}
           onQuote={() => highlightSelection(selection, "amber", "quote")}
           onCopy={() => {
             epubBridge.copy(selection.text);
-            setSelection(null);
+            dismissSelection();
           }}
           onShare={() => {
             withReader((glue) => glue.shareText(selection.text));
-            setSelection(null);
+            dismissSelection();
           }}
           audience={{
             options: audienceOptions(bookClubs.reading),
             value: audience,
-            onChange: (choice) => setPicked({ on: selection, choice }),
+            onChange: setPicked,
           }}
         />
       )}
