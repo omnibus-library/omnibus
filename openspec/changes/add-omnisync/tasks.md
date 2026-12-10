@@ -190,7 +190,7 @@ Prerequisites:
 ## 8. Web client (frontend-js)
 
 - [ ] 8.1 Regenerate the API client. Add an `omnisyncQuery` (polling while queued or running) and a pure `omnisyncLine(status)` copy helper. It has vitest cases for every status: ready (naming the mapped pair, with *all files* and with one file), waiting with position, matching with percent, out of date, failed with a reason and failed on coverage with its share, unsupported language, and never matched.
-- [ ] 8.2 In `pages/BookDetail/FilesDetails.tsx`, add the status line to `SyncRow` / `SyncLine`. Add the *Generate word sync* / *Regenerate* and *Remove* controls, shown only to admins while Omnisync is enabled with its model installed. *Generate* and *Regenerate* open the generate dialog (8.4). *Remove* confirms through `ConfirmDialog`, and loading follows rule 12. Storybook `play` tests in `FilesDetails.stories.tsx`:
+- [ ] 8.2 In `pages/BookDetail/FilesDetails.tsx`, add the status line to `SyncRow` / `SyncLine`. Add the *Generate Omnisync Map* / *Regenerate* and *Remove* controls, shown only to admins while Omnisync is enabled with its model installed. *Generate* and *Regenerate* open the generate dialog (8.4). *Remove* confirms through `ConfirmDialog`, and loading follows rule 12. Storybook `play` tests in `FilesDetails.stories.tsx`:
   - each status's copy;
   - the controls open the dialog and send *Remove*;
   - the controls are absent for a user who isn't an admin, while disabled, and while the model is installing.

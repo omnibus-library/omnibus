@@ -241,11 +241,11 @@ Per DESIGN.md: quiet chrome, no new colors, and labels in Space Mono uppercase. 
   - nothing, when a book has never been matched and the viewer isn't an admin.
 
   Once a map exists, the line names its pair (the EPUB file, and *all files* or the single audio file), so a reader on another pair can see why their book isn't matched word by word.
-  - **Controls.** Admins (decision 10) get *Generate word sync*, or *Regenerate* once a map exists, plus *Remove*. They are ghost small buttons, shown only while Omnisync is enabled and its model installed.
+  - **Controls.** Admins (decision 10) get *Generate Omnisync Map*, or *Regenerate* once a map exists, plus *Remove*. They are ghost small buttons, shown only while Omnisync is enabled and its model installed.
   - **The generate flow.** *Generate* and *Regenerate* open a dialog listing the book's files in two single-choice groups:
 
     ```
-    GENERATE WORD SYNC
+    GENERATE OMNISYNC MAP
 
     Ebook                                Audiobook
     ( ) Book.epub          · 312 KB      ( ) All files, played in order · 3 files · 11 h 02 m
