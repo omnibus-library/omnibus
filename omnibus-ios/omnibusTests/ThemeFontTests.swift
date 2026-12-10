@@ -35,8 +35,9 @@ struct ThemeFontTests {
         }
     }
 
-    /// The quote card asks for `displayItalic` with no weight and must stay on the 400 cut.
-    @Test func displayItalicDefaultsToTheRegularItalicCut() {
+    /// The highlight card asks for `.medium`, the quote card for the default.
+    @Test func displayItalicPicksTheMediumCutForMediumAndTheRegularCutByDefault() {
+        #expect(Font.DisplayFace.italicName(for: .medium) == Font.DisplayFace.mediumItalic)
         #expect(Font.DisplayFace.italicName(for: .regular) == Font.DisplayFace.italic)
     }
 
