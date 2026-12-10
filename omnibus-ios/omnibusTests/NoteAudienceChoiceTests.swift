@@ -38,21 +38,82 @@ struct NoteAudienceChoiceTests {
         ]
         let options = NoteAudienceChoice.options(reading: "u-p", in: clubs)
         #expect(options.map(\.label) == ["Only me", "Sunday Readers", "Night Owls", "Everyone"])
-        #expect(options.map(\.target) == [.onlyMe, .club(4), .club(6), .everyone])
+        #expect(options.map(\.pick) == [.onlyMe, .club(4), .club(6), .everyone])
     }
 
-    @Test func optionsKeepAClubAHighlightAlreadyHasThoughItHasMovedOn() {
-        let clubs = [clubSummary(id: 5, name: "Elsewhere", book: other)]
-        let options = NoteAudienceChoice.options(reading: "u-p", in: clubs, keeping: .club(5))
-        #expect(options.map(\.label) == ["Only me", "Elsewhere", "Everyone"])
+    @Test func optionsKeepTheClubsAHighlightAlreadyHasThoughTheyHaveMovedOn() {
+        let clubs = [clubSummary(id: 5, name: "Elsewhere", book: other), clubSummary(id: 4, book: piranesi)]
+        let kept = [NoteClub(id: 4, name: "Sunday Readers"), NoteClub(id: 5, name: ""), NoteClub(id: 8, name: "Gone")]
+        let options = NoteAudienceChoice.options(reading: "u-p", in: clubs, keeping: kept)
+        #expect(options.map(\.pick) == [.onlyMe, .club(4), .club(5), .club(8), .everyone])
+        #expect(options.map(\.label) == ["Only me", "Sunday Readers", "Elsewhere", "Gone", "Everyone"])
+        #expect(options.map(\.keepsMenuOpen) == [false, true, true, true, false])
     }
 
-    @Test func labelNamesTheAudience() {
-        let clubs = [clubSummary(id: 4, name: "Sunday Readers")]
+    @Test func labelNamesTheAudienceAndCountsClubsPastTheFirst() {
+        let clubs = [
+            clubSummary(id: 4, name: "Sunday Readers"), clubSummary(id: 5, name: "Night Owls"),
+            clubSummary(id: 6, name: "Tuesday Book Club"),
+        ]
         #expect(NoteAudienceChoice.label(.onlyMe, clubs: clubs) == "Only me")
         #expect(NoteAudienceChoice.label(.club(4), clubs: clubs) == "Sunday Readers")
+        #expect(NoteAudienceChoice.label(.club(4, 5), clubs: clubs) == "Night Owls + 1")
         #expect(NoteAudienceChoice.label(.club(9), clubs: clubs) == "Club")
+        #expect(NoteAudienceChoice.label(.club(9), known: [NoteClub(id: 9, name: "Old")], clubs: clubs) == "Old")
         #expect(NoteAudienceChoice.label(.everyone, clubs: clubs) == "Everyone")
+        #expect(NoteAudienceChoice.fullLabel(.club(4, 5, 6), clubs: clubs) == "Night Owls, Sunday Readers, Tuesday Book Club")
+        #expect(NoteAudienceChoice.fullLabel(.club(4, 5, 6), clubs: clubs, showing: 2) == "Night Owls, Sunday Readers + 1")
+        #expect(NoteAudienceChoice.fullLabel(.everyone, clubs: clubs) == "Everyone")
+    }
+
+    // MARK: - Ticking
+
+    @Test func tickingAClubFromOnlyMeOrEveryoneSharesWithThatClubAlone() {
+        #expect(SetAudience.onlyMe.toggling(.club(4)) == .club(4))
+        #expect(SetAudience.everyone.toggling(.club(4)) == .club(4))
+    }
+
+    @Test func tickingAnotherClubAddsItToTheClubsAlreadyTicked() {
+        #expect(SetAudience.club(4).toggling(.club(6)) == .club(4, 6))
+        #expect(SetAudience.club(4, 6).toggling(.club(5)) == .club(4, 5, 6))
+    }
+
+    @Test func untickingAClubDropsItAndTheLastFallsBackToOnlyMe() {
+        #expect(SetAudience.club(4, 6).toggling(.club(4)) == .club(6))
+        #expect(SetAudience.club(6).toggling(.club(6)) == .onlyMe)
+    }
+
+    @Test func tickingEveryoneOrOnlyMeClearsEveryClub() {
+        #expect(SetAudience.club(4, 6).toggling(.everyone) == .everyone)
+        #expect(SetAudience.club(4, 6).toggling(.onlyMe) == .onlyMe)
+        #expect(SetAudience.onlyMe.toggling(.everyone) == .everyone)
+        #expect(SetAudience.everyone.toggling(.onlyMe) == .onlyMe)
+    }
+
+    @Test func tickingOnlyMeOrEveryoneAgainLeavesItAsItIs() {
+        #expect(SetAudience.onlyMe.toggling(.onlyMe) == .onlyMe)
+        #expect(SetAudience.everyone.toggling(.everyone) == .everyone)
+    }
+
+    @Test func includesTicksOnlyTheRowsInForce() {
+        let two = SetAudience.club(4, 6)
+        #expect(two.includes(.club(4)) && two.includes(.club(6)))
+        #expect(!two.includes(.club(5)) && !two.includes(.onlyMe) && !two.includes(.everyone))
+        #expect(SetAudience.onlyMe.includes(.onlyMe) && !SetAudience.onlyMe.includes(.everyone))
+    }
+
+    @Test func audiencesNamingTheSameClubsAreEqualWhateverTheOrder() {
+        #expect(SetAudience.club(6, 4) == .club(4, 6))
+        #expect(SetAudience.club(4, 4) == .club(4))
+        #expect(SetAudience(audience: .club, clubIds: []) == .onlyMe)
+        #expect(SetAudience(audience: .everyone, clubIds: [4]) == .everyone)
+        #expect(Set([SetAudience.club(6, 4), .club(4, 6)]).count == 1)
+    }
+
+    @Test func addingAClubKeepsTheOthersAndLeavesOneAlreadyThere() {
+        #expect(SetAudience.club(2).adding(club: 1) == .club(1, 2))
+        #expect(SetAudience.club(1, 2).adding(club: 1) == .club(1, 2))
+        #expect(SetAudience.everyone.adding(club: 1) == .club(1))
     }
 
     @Test func lockedLineCountsNotesAheadAndSaysNothingForNone() {

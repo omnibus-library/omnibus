@@ -527,9 +527,11 @@ keeps the last answer so the offline state stays reachable.
 part of it, like its colour: the reader's passage menu has a Seen by row
 (`AnnotationMenu`, EPUB only), and the choice travels in the queued
 `CreateHighlight` as `audience`, so one made offline shares when it lands (the
-server keeps it private if you've left the club by then). The default and the
-options come from `NoteAudienceChoice`, fed by `MyClubs`, the last
-`GET /api/clubs` answer held in memory only. Changing an existing highlight's
+server drops any club you've left by then). A highlight can go to several clubs
+at once: `SetAudience` carries a club id list and `toggling` is the one rule
+every picker follows — clubs combine, Only me and Everyone clear them. The
+default and the options come from `NoteAudienceChoice`, fed by `MyClubs`, the
+last `GET /api/clubs` answer held in memory only. Changing an existing highlight's
 audience — "Who can see it" on the book page, the club's Notes tab or the
 passage menu, and the book page's select-several — goes straight to
 `PUT /api/highlights/{id}/audience` or the bulk route and is off while offline.

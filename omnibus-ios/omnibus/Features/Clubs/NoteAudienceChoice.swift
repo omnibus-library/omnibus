@@ -13,16 +13,23 @@ import Observation
 
 /// One row of an audience picker.
 struct AudienceOption: Hashable, Identifiable {
-    let target: SetAudience
+    let pick: AudiencePick
     let label: String
     let icon: String
 
-    var id: String { "\(target.audience.rawValue)-\(target.clubId ?? 0)" }
+    var id: AudiencePick { pick }
+
+    /// Clubs combine, so ticking one keeps the menu open; Only me and Everyone settle it.
+    var keepsMenuOpen: Bool {
+        if case .club = pick { true } else { false }
+    }
 }
 
 enum NoteAudienceChoice {
     static let onlyMeLabel = "Only me"
     static let everyoneLabel = "Everyone"
+    /// A club this device has no name for yet.
+    static let unnamedClub = "Club"
 
     /// Your clubs whose current book is `uuid`, in the order the server listed them.
     static func clubsReading(_ uuid: String, in clubs: [ClubSummary]) -> [ClubSummary] {
@@ -39,32 +46,74 @@ enum NoteAudienceChoice {
     }
 
     /// Only me, each club reading `uuid`, then Everyone. `keeping` adds the
-    /// club a highlight already has when that club has since moved on, so the
-    /// picker still shows where it is.
+    /// clubs a highlight already has that have since moved on, so the picker
+    /// still shows where it is.
     static func options(
-        reading uuid: String, in clubs: [ClubSummary], keeping current: SetAudience? = nil
+        reading uuid: String, in clubs: [ClubSummary], keeping current: [NoteClub] = []
     ) -> [AudienceOption] {
-        var options = [AudienceOption(target: .onlyMe, label: onlyMeLabel, icon: "lock")]
+        var options = [AudienceOption(pick: .onlyMe, label: onlyMeLabel, icon: "lock")]
         var listed = Set<Int64>()
         for club in clubsReading(uuid, in: clubs) {
-            options.append(AudienceOption(target: .club(club.id), label: club.name, icon: "person.2"))
+            options.append(AudienceOption(pick: .club(club.id), label: club.name, icon: "person.2"))
             listed.insert(club.id)
         }
-        if let current, current.audience == .club, let id = current.clubId, !listed.contains(id) {
-            let name = clubs.first { $0.id == id }?.name ?? "Club"
-            options.append(AudienceOption(target: .club(id), label: name, icon: "person.2"))
+        for kept in current where !listed.contains(kept.id) {
+            let name = clubName(kept, in: clubs)
+            options.append(AudienceOption(pick: .club(kept.id), label: name, icon: "person.2"))
+            listed.insert(kept.id)
         }
-        options.append(AudienceOption(target: .everyone, label: everyoneLabel, icon: "person.3"))
+        options.append(AudienceOption(pick: .everyone, label: everyoneLabel, icon: "person.3"))
         return options
     }
 
-    /// The word for an audience: `Only me`, the club's name, `Everyone`.
-    static func label(_ target: SetAudience, clubs: [ClubSummary]) -> String {
-        switch target.audience {
-        case .private: onlyMeLabel
-        case .everyone: everyoneLabel
-        case .club: clubs.first { $0.id == target.clubId }?.name ?? "Club"
+    /// A club's name: as your clubs list has it, else as the highlight carried it.
+    static func clubName(_ club: NoteClub, in clubs: [ClubSummary]) -> String {
+        clubs.first { $0.id == club.id }?.name ?? club.name.nilIfBlank ?? unnamedClub
+    }
+
+    /// The clubs an audience reaches, named and sorted by name as the server sends a
+    /// highlight's. `known` supplies names for clubs no longer in your list.
+    static func noteClubs(_ target: SetAudience, known: [NoteClub] = [], clubs: [ClubSummary]) -> [NoteClub] {
+        target.clubIds.map { id in
+            NoteClub(id: id, name: clubName(known.first { $0.id == id } ?? NoteClub(id: id, name: ""), in: clubs))
         }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// The names of the clubs an audience reaches, sorted.
+    static func clubNames(_ target: SetAudience, known: [NoteClub] = [], clubs: [ClubSummary]) -> [String] {
+        noteClubs(target, known: known, clubs: clubs).map(\.name)
+    }
+
+    /// The word for an audience, short enough for a row's value: `Only me`,
+    /// the club's name, `Sunday Readers + 1`, `Everyone`.
+    static func label(_ target: SetAudience, known: [NoteClub] = [], clubs: [ClubSummary]) -> String {
+        switch target.audience {
+        case .private: return onlyMeLabel
+        case .everyone: return everyoneLabel
+        case .club:
+            let names = clubNames(target, known: known, clubs: clubs)
+            guard let first = names.first else { return onlyMeLabel }
+            return names.count == 1 ? first : "\(first) + \(names.count - 1)"
+        }
+    }
+
+    /// The clubs an audience reaches, for a tag or for VoiceOver: `Sunday Readers, Night Owls`;
+    /// past `limit` names the rest are counted.
+    static func fullLabel(
+        _ target: SetAudience, known: [NoteClub] = [], clubs: [ClubSummary], showing limit: Int = .max
+    ) -> String {
+        switch target.audience {
+        case .club: listed(clubNames(target, known: known, clubs: clubs), showing: limit)
+        default: label(target, clubs: clubs)
+        }
+    }
+
+    /// Names joined with commas, the third and later folded into a count:
+    /// `A, B` or `A, B + 2`.
+    static func listed(_ names: [String], showing limit: Int = 2) -> String {
+        guard names.count > limit else { return names.joined(separator: ", ") }
+        return names.prefix(limit).joined(separator: ", ") + " + \(names.count - limit)"
     }
 
     /// The symbol beside an audience.
@@ -109,6 +158,14 @@ enum NoteAudienceChoice {
     /// `3 highlights shared.`
     static func sharedToast(_ count: Int) -> String {
         count == 1 ? "1 highlight shared." : "\(count) highlights shared."
+    }
+}
+
+extension Highlight {
+    /// Give it `target`, naming its clubs from `clubs` or the names it already carries.
+    mutating func setAudience(_ target: SetAudience, clubs: [ClubSummary]) {
+        audienceClubs = NoteAudienceChoice.noteClubs(target, known: audienceClubs, clubs: clubs)
+        audience = target.audience
     }
 }
 

@@ -168,9 +168,9 @@ struct ClubNotesTab: View {
                 marking: context.marking,
                 byline: you,
                 audienceOptions: NoteAudienceChoice.options(
-                    reading: book.uuid, in: clubs, keeping: highlight.audienceTarget
+                    reading: book.uuid, in: clubs, keeping: highlight.audienceClubs
                 ),
-                onAudience: { target in Task { await notes.setAudience(highlight, to: target) } }
+                onAudience: { target in Task { await notes.setAudience(highlight, to: target, clubs: clubs) } }
             )
         }
     }

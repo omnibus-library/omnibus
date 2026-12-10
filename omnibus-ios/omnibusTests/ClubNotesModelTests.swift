@@ -11,7 +11,7 @@ import Testing
 private func note(_ id: Int64, spine: Int64?, bp: Int64, author: Int64 = 2) -> SharedNote {
     SharedNote(
         id: id, bookUUID: "u-p", author: person(author, "Maya Lin"), byAssistant: false,
-        audience: .club, club: NoteClub(id: 1, name: "Sunday Readers"), color: .amber,
+        audience: .club, clubs: [NoteClub(id: 1, name: "Sunday Readers")], color: .amber,
         text: "passage \(id)", note: nil, noteHtml: nil, spineIndex: spine, chapterTitle: nil,
         bookPositionBp: bp, createdAt: 1
     )
@@ -24,8 +24,7 @@ private func highlight(
         id: id, bookUUID: "u-p", epubCFIRange: spine.map { "epubcfi(/6/\(($0 + 1) * 2)!/4/2,/1:0,/1:5)" }, color: .amber, note: nil,
         text: "mine \(id)", clientID: nil, createdAt: made, spineIndex: spine
     )
-    row.audience = audience.audience
-    row.audienceClubId = audience.clubId
+    row.setAudience(audience, clubs: [])
     return row
 }
 
@@ -35,7 +34,8 @@ private actor AudienceLog {
 
     func record(_ highlights: [Highlight], _ target: SetAudience) {
         let ids = highlights.map { String($0.id) }.sorted().joined(separator: ",")
-        writes.append("\(ids)→\(target.audience.rawValue)\(target.clubId.map { ":\($0)" } ?? "")")
+        let clubs = target.clubIds.map(String.init).joined(separator: "+")
+        writes.append("\(ids)→\(target.audience.rawValue)\(clubs.isEmpty ? "" : ":\(clubs)")")
     }
 }
 
@@ -151,10 +151,56 @@ struct ClubNotesModelTests {
         let mine = highlight(5, audience: .club(1))
         let model = ClubNotesModel(
             clubId: 1,
-            api: fakeClubsAPI(setAudience: { await log.record([$0], $1) })
+            api: fakeClubsAPI(myHighlights: { _ in [mine] }, setAudience: { await log.record([$0], $1) })
         )
+        await model.load(bookUUID: "u-p")
         await model.setAudience(mine, to: .club(1))
         await model.setAudience(mine, to: .onlyMe)
         #expect(await log.writes == ["5→private"])
+    }
+
+    @Test func setAudienceShowsTheChangeBeforeTheServerAnswers() async {
+        let gate = AsyncStream<Void>.makeStream()
+        let mine = highlight(5, audience: .club(1))
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                myHighlights: { _ in [mine] },
+                setAudience: { _, _ in for await _ in gate.stream { break } }
+            )
+        )
+        await model.load(bookUUID: "u-p")
+        let write = Task { await model.setAudience(mine, to: .club(1, 2)) }
+        await Task.yield()
+        #expect(model.mine.first?.audienceTarget == .club(1, 2))
+        gate.continuation.yield()
+        await write.value
+    }
+
+    @Test func aNoteSharedWithSeveralClubsCountsAsSharedWithThisOne() async {
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                clubNotes: { _ in .none },
+                myHighlights: { _ in [highlight(5, audience: .club(1, 2)), highlight(6, audience: .club(2))] }
+            )
+        )
+        await model.load(bookUUID: "u-p")
+        #expect(model.mineShared.map(\.id) == [5])
+        #expect(model.shareable.map(\.id) == [6])
+    }
+
+    @Test func shareAddsThisClubAndKeepsTheOthersEachHighlightHas() async {
+        let log = AudienceLog()
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                myHighlights: { _ in [highlight(6, audience: .club(2)), highlight(7)] },
+                setAudiences: { await log.record($0, $1) }
+            )
+        )
+        await model.load(bookUUID: "u-p")
+        #expect(await model.share(model.shareable))
+        #expect(Set(await log.writes) == ["6→club:1+2", "7→club:1"])
     }
 }

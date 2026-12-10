@@ -590,10 +590,10 @@ enum UserDataService {
     }
 
     private static func patchLocalAudience(_ uuid: String, ids: Set<Int64>, to target: SetAudience) async {
+        let clubs = await MainActor.run { MyClubs.shared.clubs }
         await mutateLocalHighlights(uuid) { list in
             for index in list.indices where ids.contains(list[index].id) {
-                list[index].audience = target.audience
-                list[index].audienceClubId = target.audience == .club ? target.clubId : nil
+                list[index].setAudience(target, clubs: clubs)
             }
         }
     }

@@ -98,6 +98,8 @@ struct ReaderView: View {
     @State private var audiencePick: SetAudience?
     /// Why changing a highlight's audience failed, for an alert.
     @State private var audienceError: String?
+    /// The last audience change sent, so the next waits for it.
+    @State private var audienceWrite: Task<Void, Never>?
 
     /// How long a single stretch of reading may run before it is reported as
     /// its own session rather than held until the book closes.
@@ -453,18 +455,20 @@ struct ReaderView: View {
     private func audienceRow(_ stored: Highlight?) -> AudienceRow {
         let clubs = myClubs.clubs
         if let stored {
-            let current = stored.audienceTarget
             return AudienceRow(
-                options: NoteAudienceChoice.options(reading: book.uuid, in: clubs, keeping: current),
-                selected: current,
+                options: NoteAudienceChoice.options(reading: book.uuid, in: clubs, keeping: stored.audienceClubs),
+                selected: stored.audienceTarget,
+                known: stored.audienceClubs,
+                clubs: clubs,
                 // Changing it is direct, so it waits for a connection and for the create to land.
                 isEnabled: Connectivity.shared.isOnline && !AnnotationID.isPending(stored.id),
-                onPick: { target in Task { await changeAudience(stored, to: target) } }
+                onPick: { target in changeAudience(stored, to: target) }
             )
         }
         return AudienceRow(
             options: NoteAudienceChoice.options(reading: book.uuid, in: clubs),
             selected: audiencePick ?? defaultAudience,
+            clubs: clubs,
             onPick: { audiencePick = $0 }
         )
     }
@@ -473,17 +477,26 @@ struct ReaderView: View {
         NoteAudienceChoice.defaultTarget(reading: book.uuid, in: myClubs.clubs)
     }
 
-    private func changeAudience(_ highlight: Highlight, to target: SetAudience) async {
-        guard target != highlight.audienceTarget else { return }
-        do {
-            try await UserDataService.setHighlightAudience(highlight, to: target)
-            Haptics.success()
-            update(highlight) {
-                $0.audience = target.audience
-                $0.audienceClubId = target.audience == .club ? target.clubId : nil
+    /// Shown at once so the open menu ticks as you go; the writes run one after
+    /// another so quick ticks land in order, and a refusal puts the last answer back.
+    private func changeAudience(_ highlight: Highlight, to target: SetAudience) {
+        guard let before = highlights.first(where: { $0.id == highlight.id }), target != before.audienceTarget else {
+            return
+        }
+        update(highlight) { $0.setAudience(target, clubs: myClubs.clubs) }
+        let previous = audienceWrite
+        audienceWrite = Task {
+            await previous?.value
+            do {
+                try await UserDataService.setHighlightAudience(highlight, to: target)
+                Haptics.success()
+            } catch {
+                update(highlight) {
+                    $0.audience = before.audience
+                    $0.audienceClubs = before.audienceClubs
+                }
+                audienceError = ClubFailure(error).message
             }
-        } catch {
-            audienceError = ClubFailure(error).message
         }
     }
 
