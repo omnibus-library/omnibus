@@ -62,6 +62,8 @@
   );
   --count-top: calc(var(--counted, 0) * (var(--hit-top) + 16px));
   --faces-at: max(var(--plate) + 4px, var(--count-top) + 3px);
+  /* The plate's tint, read by the plate and by the count's backing over it. */
+  --plate-bg: color-mix(in oklch, var(--ink-0) 5%, transparent);
   position: relative;
   flex: 1 1 0;
   min-width: 6px;
@@ -100,11 +102,11 @@
   padding: var(--plate-y) var(--plate-x, 6px);
   border: 0;
   border-radius: 4px;
-  background: color-mix(in oklch, var(--ink-0) 5%, transparent);
+  background: var(--plate-bg);
   overflow: hidden;
 }
-.bm-col.is-ahead .bm-plate {
-  background: color-mix(in oklch, var(--ink-0) 3%, transparent);
+.bm-col.is-ahead {
+  --plate-bg: color-mix(in oklch, var(--ink-0) 3%, transparent);
 }
 /* Only the columns the reader hasn't reached get the full-height track. */
 .bm[data-marks="bars"] .bm-plate {
@@ -112,10 +114,12 @@
   flex-wrap: nowrap;
   padding: 0;
   border-radius: 0;
-  background: none;
 }
-.bm[data-marks="bars"] .bm-col.is-ahead .bm-plate {
-  background: color-mix(in oklch, var(--ink-0) 4%, transparent);
+.bm[data-marks="bars"] .bm-col {
+  --plate-bg: transparent;
+}
+.bm[data-marks="bars"] .bm-col.is-ahead {
+  --plate-bg: color-mix(in oklch, var(--ink-0) 4%, transparent);
 }
 .bm-col.is-dim :is(.bm-bar, .bm-dot) {
   opacity: 0.15;
@@ -136,10 +140,18 @@
   pointer-events: none;
   translate: -50% 0;
 }
-/* The reader's line rises through its own column's count, so the numeral sits over it on the map's ground. */
+/*
+ * The reader's line rises through its own column's count, so the numeral sits over it on what lies behind: the
+ * map's ground, under the plate's tint as far up as the plate reaches.
+ */
 .bm-col:has(> .bm-you) > .bm-match {
   z-index: 1;
-  background: var(--bg-1);
+  background: linear-gradient(
+      to top,
+      var(--plate-bg) calc(var(--plate) - var(--hit-top) - 3px),
+      transparent 0
+    )
+    var(--bg-1);
 }
 button.bm-plate {
   cursor: pointer;
@@ -149,8 +161,8 @@ button.bm-plate:focus-visible {
   outline-offset: 1px;
 }
 @media (hover: hover) {
-  button.bm-plate:hover {
-    background: color-mix(in oklch, var(--ink-0) 9%, transparent);
+  .bm[data-marks="dots"] .bm-col:not(.is-ahead):has(> button.bm-plate:hover) {
+    --plate-bg: color-mix(in oklch, var(--ink-0) 9%, transparent);
   }
 }
 .bm-dot {

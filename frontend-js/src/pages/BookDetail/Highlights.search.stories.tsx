@@ -472,6 +472,85 @@ export const TheCountReadsOverTheReadersLine: Story = {
   },
 };
 
+/** The sRGB colour painted at each of `points` (viewport coordinates), read from a screenshot of `el`. */
+async function paintedAt(el: HTMLElement, points: [number, number][]) {
+  const { page } = await import("vitest/browser");
+  const box = el.getBoundingClientRect();
+  const png = await page.screenshot({ element: el, save: false });
+  const bitmap = await createImageBitmap(
+    new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], {
+      type: "image/png",
+    }),
+  );
+  const scale = bitmap.width / box.width;
+  const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+  if (!ctx) throw new Error("a 2D context is missing");
+  ctx.drawImage(bitmap, 0, 0);
+  return points.map(([x, y]) => [
+    ...ctx
+      .getImageData(
+        Math.floor((x - box.left) * scale),
+        Math.floor((y - box.top) * scale),
+        1,
+        1,
+      )
+      .data.slice(0, 3),
+  ]);
+}
+
+/** `expect`s the count's backing to paint the same colour as the plate beside it, so it leaves no patch. */
+async function expectCountBackingMatchesThePlate(column: HTMLElement) {
+  const count = within(column).getByTestId("map-match");
+  const plate = found(
+    column.querySelector<HTMLElement>(".bm-plate"),
+    "the column's plate",
+  );
+  const box = count.getBoundingClientRect();
+  const y = box.top + box.height / 2;
+  const onCount = Math.ceil(box.left) + 0.5;
+  const onPlate = box.left - 3;
+  const p = plate.getBoundingClientRect();
+  await expect(onPlate > p.left && y > p.top && y < p.bottom).toBe(true);
+  // The numeral's own strokes aren't the backing.
+  count.style.color = "transparent";
+  const [inside = [], beside = []] = await paintedAt(column, [
+    [onCount, y],
+    [onPlate, y],
+  ]);
+  count.style.color = "";
+  // A gradient and a flat fill of one colour can round a channel apart; a hole in the tint is a dozen levels.
+  const apart = beside.map((c, i) => Math.abs(c - (inside[i] ?? -255)));
+  await expect(Math.max(...apart)).toBeLessThanOrEqual(1);
+}
+
+export const TheCountsBackingCarriesTheDotMapsPlateTint: Story = {
+  ...atWidth(1440),
+  // Halfway through Part One, whose two matches put the count inside the plate under the reader's line.
+  ...withBook({ ...SEARCHABLE, progress: aWireReadingIn(0, 17) }),
+  play: async ({ canvas, userEvent }) => {
+    const map = await canvas.findByTestId("book-map");
+    await expect(map).toHaveAttribute("data-marks", "dots");
+    await typeSearch(canvas, userEvent, "fire");
+    const count = await waitFor(() => within(map).getByTestId("map-match"));
+    await expect(count).toHaveTextContent("2");
+    await expectCountOverTheLine(map);
+    const column = found(
+      count.closest<HTMLElement>('[data-testid="map-column"]'),
+      "the count's column",
+    );
+    await expectCountBackingMatchesThePlate(column);
+
+    // A pointer over the plate deepens its tint, and the count's backing with it.
+    const plate = within(column).getByRole("button");
+    const atRest = getComputedStyle(plate).backgroundColor;
+    await (await realPointer()).hover(plate);
+    await waitFor(() =>
+      expect(getComputedStyle(plate).backgroundColor).not.toBe(atRest),
+    );
+    await expectCountBackingMatchesThePlate(column);
+  },
+};
+
 /** Jordan's note in Chapter 29, the column after the one the reader is in. */
 const JORDAN_NEXT_DOOR = aSharedNote({
   ...JORDANS_FIRE,
