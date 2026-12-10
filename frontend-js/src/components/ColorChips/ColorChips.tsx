@@ -2,7 +2,7 @@ import type { HighlightColor } from "../../api";
 import { classes } from "../../classes";
 import "./ColorChips.css";
 
-/** The five highlight colours, in the order every picker and filter lists them. */
+/** The highlight palette, in the order every chooser and sort lists it. */
 export const HIGHLIGHT_COLORS = [
   "amber",
   "green",
@@ -11,29 +11,27 @@ export const HIGHLIGHT_COLORS = [
   "violet",
 ] as const satisfies readonly HighlightColor[];
 
-/** One chip per highlight colour, pressed on `active`; `verb` names what a chip does, as in "Filter amber". */
+/** One toggle chip per highlight colour, `aria-pressed` on the active one. */
 export function ColorChips({
   active,
   onPick,
-  verb = "Filter",
-  chipClass = "rd-chip",
-  disabled = false,
+  name = (color) => `Filter ${color}`,
+  disabled,
 }: {
   active: HighlightColor | null;
   onPick: (color: HighlightColor) => void;
-  verb?: string;
-  chipClass?: string;
+  /** The chip's accessible name; "Filter amber" by default. */
+  name?: (color: HighlightColor) => string;
   disabled?: boolean;
 }) {
   return HIGHLIGHT_COLORS.map((color) => (
     <button
       key={color}
       type="button"
-      className={classes(chipClass, active === color && "on")}
-      aria-label={`${verb} ${color}`}
+      className={classes("rd-chip", active === color && "on")}
+      aria-label={name(color)}
       aria-pressed={active === color}
       disabled={disabled}
-      data-testid={`color-chip-${color}`}
       onClick={() => onPick(color)}
     >
       <span className="rd-chip-dot" data-color={color} />

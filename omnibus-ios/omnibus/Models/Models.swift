@@ -1026,10 +1026,16 @@ struct Highlight: Codable, Hashable, Sendable, Identifiable {
     /// anything this app created; `nil` for rows the web client wrote.
     var clientID: String?
     var createdAt: Int64
-    /// The spine document it is in, when the server could read its CFI.
+    /// The 0-based spine document the server placed the highlight in. `nil`
+    /// when it has no readable CFI, against an older server, and for a row
+    /// the replica stored before the field existed.
     var spineIndex: Int64? = nil
-    /// Its chapter, from the book's table of contents.
+    /// The title of the chapter the server filed it under, when it knows the
+    /// book's chapters.
     var chapterTitle: String? = nil
+    /// The start of its spine document as a percent of the book, 0...100 — not
+    /// of the highlight itself.
+    var percentThroughBook: Double? = nil
     /// Who can see it besides you.
     var audience: NoteAudience = .private
     /// The club it is shared with, when `audience` is `club`.
@@ -1057,6 +1063,7 @@ struct Highlight: Codable, Hashable, Sendable, Identifiable {
         case chapterTitle = "chapter_title"
         case audienceClubId = "audience_club_id"
         case byAssistant = "by_assistant"
+        case percentThroughBook = "percent_through_book"
     }
 }
 
@@ -1078,6 +1085,34 @@ extension Highlight {
         audience = try c.decodeIfPresent(NoteAudience.self, forKey: .audience) ?? .private
         audienceClubId = try c.decodeIfPresent(Int64.self, forKey: .audienceClubId)
         byAssistant = try c.decodeIfPresent(Bool.self, forKey: .byAssistant) ?? false
+        percentThroughBook = try c.decodeIfPresent(Double.self, forKey: .percentThroughBook)
+    }
+}
+
+/// A book's table of contents from `GET /api/ebooks/{uuid}/chapters`: the
+/// EPUB's, or a PDF's outline, with how many spine documents (pages, for a
+/// PDF) the text has.
+struct ChapterList: Codable, Hashable, Sendable {
+    /// `false` for a book with no text to read, such as a comic.
+    var hasText: Bool
+    var spineCount: Int64
+    var chapters: [ChapterListEntry]
+
+    enum CodingKeys: String, CodingKey {
+        case hasText = "has_text"
+        case spineCount = "spine_count"
+        case chapters
+    }
+}
+
+struct ChapterListEntry: Codable, Hashable, Sendable {
+    var ordinal: Int64
+    var title: String
+    var spineIndex: Int64
+
+    enum CodingKeys: String, CodingKey {
+        case ordinal, title
+        case spineIndex = "spine_index"
     }
 }
 

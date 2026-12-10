@@ -1004,3 +1004,36 @@ private func bookmark(position: String, title: String? = nil) -> Bookmark {
     #expect(BookTab.tabsPinned(stripTop: 1))
     #expect(!BookTab.tabsPinned(stripTop: 2))
 }
+
+// MARK: - The reader's position
+
+private func settledPosition(
+    epubSettled: Bool = true, audioSettled: Bool = true, epubStarted: Bool = false,
+    audioSeconds: Double? = nil, lengthKnown: Bool = false, lengthSettled: Bool = false
+) -> ReadAnswer {
+    DetailRead.positionAnswer(
+        epubSettled: epubSettled, audioSettled: audioSettled, epubStarted: epubStarted,
+        audioSeconds: audioSeconds, lengthKnown: lengthKnown, lengthSettled: lengthSettled
+    )
+}
+
+@Test func thePositionWaitsForBothSavedPositionsToBeRead() {
+    #expect(settledPosition(epubSettled: false) == .waiting)
+    #expect(settledPosition(audioSettled: false) == .waiting)
+    #expect(settledPosition(epubSettled: false, audioSettled: false) == .waiting)
+}
+
+@Test func aBookNobodyHasOpenedHasAPositionOnceBothReadsAnswer() {
+    #expect(settledPosition() == .known)
+}
+
+@Test func aListeningPositionWaitsForTheAudioLengthItIsMeasuredBy() {
+    #expect(settledPosition(audioSeconds: 600) == .waiting)
+    #expect(settledPosition(audioSeconds: 600, lengthKnown: true) == .known)
+    // A manifest that failed to load is an answer: the fraction stays unknown.
+    #expect(settledPosition(audioSeconds: 600, lengthSettled: true) == .known)
+}
+
+@Test func readingSpeaksForTheBookWithoutTheAudioLength() {
+    #expect(settledPosition(epubStarted: true, audioSeconds: 600) == .known)
+}

@@ -565,6 +565,15 @@ enum LibraryService {
         }
     }
 
+    /// The chapters route's table of contents — an EPUB's, or a PDF's outline —
+    /// with how many spine documents the text has. It places highlights in a
+    /// book the alignment has no chapters for.
+    static func chapterList(uuid: String) -> AsyncThrowingStream<CacheRead<ChapterList>, Error> {
+        Cache.live(CacheKey.chapterList(uuid)) {
+            try await APIClient.shared.get("/api/ebooks/\(uuid)/chapters")
+        }
+    }
+
     // MARK: - Covers
 
     static func coverURL(for book: Book, size: ThumbSize = .md) async -> URL? {

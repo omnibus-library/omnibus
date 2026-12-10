@@ -43,6 +43,7 @@ const CHAPTERS: Chapter[] = [
 
 const highlight = (over: Partial<Highlight>): Highlight => ({
   id: 9,
+  percentThroughBook: null,
   bookUuid: "b",
   color: "green",
   text: "I am the Beloved Child of the House.",

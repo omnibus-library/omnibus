@@ -194,6 +194,19 @@ enum DetailRead {
         return min(1, max(0, audioSeconds / audioDuration))
     }
 
+    /// Whether the reader's place in the book can be read yet: both formats' saved positions have been
+    /// read, and a listening position that is all there is has the audio length it is measured against —
+    /// or the read for it has run its course.
+    static func positionAnswer(
+        epubSettled: Bool, audioSettled: Bool, epubStarted: Bool, audioSeconds: Double?,
+        lengthKnown: Bool, lengthSettled: Bool
+    ) -> ReadAnswer {
+        guard epubSettled, audioSettled else { return .waiting }
+        // Only a listening position with nothing read stands in for the percent, and needs a length.
+        let measuring = !epubStarted && audioSeconds != nil && !lengthKnown
+        return measuring && !lengthSettled ? .waiting : .known
+    }
+
     /// A row shows for its chips, or for the "+" that would add the first.
     static func showsChipRow(values: [String], canEdit: Bool) -> Bool {
         !values.isEmpty || canEdit
@@ -517,7 +530,7 @@ enum ChapterLocator {
     }
 
     /// A CFI's in-document steps, after the `!`, to the start of a range.
-    private static func documentSteps(cfi: String) -> [Int]? {
+    static func documentSteps(cfi: String) -> [Int]? {
         guard let inner = inner(cfi) else { return nil }
         let bare = strippingAssertions(inner)
         guard let bang = bare.firstIndex(of: "!") else { return nil }
