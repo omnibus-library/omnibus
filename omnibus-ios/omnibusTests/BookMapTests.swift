@@ -653,3 +653,10 @@ struct ChapterLabelTests {
         #expect(BookMapRules.chapterLabel("The Burning", highlights: 9) == "The Burning, 9 highlights")
     }
 }
+
+
+@Test func matchBarGrowsAFixedStepPerMatchAndStopsAtThePlot() {
+    #expect(BookMapRules.matchBarHeight(matches: 1, plot: 54) == 14)
+    #expect(BookMapRules.matchBarHeight(matches: 3, plot: 54) == 26)
+    #expect(BookMapRules.matchBarHeight(matches: 40, plot: 54) == 54)
+}

@@ -102,23 +102,22 @@ struct BookMapView: View {
     private func columns(width: CGFloat) -> some View {
         let frames = ColumnFrames(weights: map.columns.map { $0.weight }, width: width)
         let busiest = max(1, map.columns.map { $0.highlights.count }.max() ?? 1)
-        let busiestMatch = max(1, map.columns.map { $0.highlights.count + $0.others.count }.max() ?? 1)
-        let numbered = BookMapRules.numberedColumns(weights: map.columns.map { $0.weight })
+                let numbered = BookMapRules.numberedColumns(weights: map.columns.map { $0.weight })
         let below = Self.labelRoom + Self.plateHeight + 4
         return ZStack(alignment: .topLeading) {
             ForEach(map.columns) { column in
-                control(
-                    column, width: frames.widths[column.index], busiest: busiest,
-                    busiestMatch: busiestMatch
-                )
+                control(column, width: frames.widths[column.index], busiest: busiest)
                 .offset(x: frames.starts[column.index], y: Self.labelRoom)
                 faces(column, start: frames.starts[column.index], width: width)
                 if !isBars && numbered.contains(column.index) {
+                    // The last label ends at the plot's edge however many digits it has.
+                    let last = column.index == map.columns.count - 1 && column.index > 0
                     Text("\(column.index + 1)")
                         .font(.monoUI(10))
                         .foregroundStyle(palette.ink3Color)
                         .accessibilityHidden(true)
-                        .offset(x: frames.starts[column.index], y: below)
+                        .frame(width: 60, alignment: last ? .trailing : .leading)
+                        .offset(x: last ? width - 60 : frames.starts[column.index], y: below)
                 }
             }
             if let mark {
@@ -131,26 +130,26 @@ struct BookMapView: View {
     /// A column, which jumps to its chapter when it holds anything and the columns are buttons.
     @ViewBuilder
     private func control(
-        _ column: MapColumn, width: CGFloat, busiest: Int, busiestMatch: Int
+        _ column: MapColumn, width: CGFloat, busiest: Int
     ) -> some View {
         if columnsAreButtons, !column.isEmpty {
             Button {
                 Haptics.select()
                 onJump(column.index)
             } label: {
-                drawn(column, width: width, busiest: busiest, busiestMatch: busiestMatch)
+                drawn(column, width: width, busiest: busiest)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(columnLabel(column))
         } else {
-            drawn(column, width: width, busiest: busiest, busiestMatch: busiestMatch)
+            drawn(column, width: width, busiest: busiest)
         }
     }
 
     @ViewBuilder
-    private func drawn(_ column: MapColumn, width: CGFloat, busiest: Int, busiestMatch: Int) -> some View {
+    private func drawn(_ column: MapColumn, width: CGFloat, busiest: Int) -> some View {
         if isBars {
-            barColumn(column, width: width, busiest: busiest, busiestMatch: busiestMatch)
+            barColumn(column, width: width, busiest: busiest)
         } else {
             plate(column, width: width)
         }
@@ -215,7 +214,7 @@ struct BookMapView: View {
     /// A bars column: its bar on the dashed baseline, over a ghost track while the reader has yet to
     /// reach it. A search draws one bar in the match tint, or the column's ghosted marks if it holds none.
     private func barColumn(
-        _ column: MapColumn, width: CGFloat, busiest: Int, busiestMatch: Int
+        _ column: MapColumn, width: CGFloat, busiest: Int
     ) -> some View {
         let ahead = mark.map { column.index > $0.column } ?? false
         let matches = column.highlights.count + column.others.count
@@ -229,7 +228,7 @@ struct BookMapView: View {
                     if matches > 0 {
                         Rectangle()
                             .fill(palette.bookText)
-                            .frame(height: Self.barPlot * (0.4 + 0.6 * CGFloat(matches) / CGFloat(busiestMatch)))
+                            .frame(height: CGFloat(BookMapRules.matchBarHeight(matches: matches, plot: Double(Self.barPlot))))
                     } else if let ghosts {
                         stack(ghosts.highlights, busiest: max(busiest, ghosts.highlights.count))
                             .opacity(0.1)

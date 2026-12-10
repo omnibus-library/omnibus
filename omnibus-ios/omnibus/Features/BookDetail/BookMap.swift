@@ -378,6 +378,12 @@ enum BookMapRules {
         return numbered
     }
 
+    /// A search's bar for a column holding `matches`: a small base plus a step per match, capped at the
+    /// plot, so one match is short and several are taller whatever the other columns hold.
+    static func matchBarHeight(matches: Int, plot: Double) -> Double {
+        min(plot, 8 + 6 * Double(max(matches, 0)))
+    }
+
     /// What a column or a row is called to a screen reader: its title and how many highlights it holds,
     /// led by where the reader is when it is theirs. `noun` names what the tab lists.
     static func chapterLabel(
