@@ -841,6 +841,10 @@ button.bm-plate:focus-visible {
   .bm-col {
     min-width: 3px;
   }
+  /* A phone's columns are too narrow for numerals: the bar's height carries the count. */
+  .bm[data-marks="bars"] .bm-match {
+    display: none;
+  }
 
   /* The title and the toolbar's controls join one grid, so the controls can sit either side of the map without moving in the DOM. */
   .bp-highlights:has(.hl-toolbar) {

@@ -168,18 +168,22 @@ Search SHALL match, ignoring case, the passage text, the note's displayed text, 
 - **THEN** the highlight is not listed and the spoiler stays hidden
 
 ### Requirement: Searching narrows the map and the rows
-While a search is active, the map SHALL show each matching chapter's match count and dim the columns without matches, with no caption. One line SHALL summarise the result, such as "14 matches in 7 chapters". Every chapter with a match SHALL be open and the others hidden. A search with no matches SHALL say so and offer to clear it. Binds: web, iOS, Android.
+While a search is active, the map SHALL draw each matching chapter's matches as a bar sized by their count and dim the columns without matches, with no caption. One line SHALL summarise the result, such as "14 matches in 7 chapters". Every chapter with a match SHALL be open and the others hidden. A search with no matches SHALL say so and offer to clear it. Binds: web, iOS, Android.
 
 #### Scenario: Fourteen matches in seven chapters
 - **WHEN** a search matches 14 highlights in 7 chapters
-- **THEN** those 7 columns show their counts, the rest are dimmed, the summary reads "14 matches in 7 chapters", and only those 7 chapters are listed, open
+- **THEN** those 7 columns draw their matches with the count above each on the desktop web, the rest are dimmed, the summary reads "14 matches in 7 chapters", and only those 7 chapters are listed, open
+
+#### Scenario: Counts on a phone
+- **WHEN** a search matches on a phone, where a column is too narrow for a numeral
+- **THEN** each matching column's bar carries its count by height alone, and no number is written above it
 
 #### Scenario: No matches
 - **WHEN** a search matches nothing
 - **THEN** the tab says no highlights match and offers to clear the search
 
 ### Requirement: Each highlight offers its actions
-Actions SHALL sit at the trailing end of the card's meta line and SHALL never add a row or change the card's height. On a pointer device, "Open in book" SHALL be visible at rest as a quiet text link, and Quote card, Copy and a menu SHALL show beside it on hover or keyboard focus without moving anything. On a coarse pointer the card SHALL show only a menu button, visually small with a hit target of at least 44px, and its sheet SHALL lead with "Open in book" before the other actions. The rest of the card SHALL keep its own links and spoilers working. Recolour and delete SHALL appear only on the reader's own highlights. Binds: web.
+Actions SHALL sit at the end of the card's meta line and never add a row. On a pointer device, "Open in book" SHALL be visible at rest, and Quote card, Copy and a menu SHALL show beside it on hover or keyboard focus. On a coarse pointer the card SHALL show only a menu button, whose sheet SHALL lead with "Open in book". The rest of the card SHALL keep its own links and spoilers working. Recolour and delete SHALL appear only on the reader's own highlights. Binds: web.
 
 #### Scenario: Keyboard focus on desktop
 - **WHEN** a keyboard user tabs onto a highlight
