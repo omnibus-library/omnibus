@@ -1,6 +1,7 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -110,7 +111,7 @@ internal fun HighlightRow(
                 drawRect(rule, topLeft = Offset(left, 0f), size = Size(width, size.height))
             }
             .testTag(HighlightsTestTags.row(row.id))
-            .semantics(mergeDescendants = true) { contentDescription = colorName }
+            .semantics(mergeDescendants = true) {}
             .padding(start = RuleWidth + 14.dp, top = 14.dp, end = 4.dp),
     ) {
         val text = row.text
@@ -150,6 +151,9 @@ internal fun HighlightRow(
             }
             actions()
         }
+        // Last, so the merged reading is the passage, note and footer, then the colour. On the card itself the
+        // description would replace all of them.
+        Box(Modifier.semantics { contentDescription = colorName })
     }
 }
 

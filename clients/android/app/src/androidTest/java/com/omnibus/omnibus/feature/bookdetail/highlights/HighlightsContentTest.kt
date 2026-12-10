@@ -83,6 +83,18 @@ class HighlightsContentTest {
     }
 
     @Test
+    fun aRowsColourName_isOnAChildSoItDoesNotReplaceTheRowsText() {
+        val row = testRow(1, text = "Passage 1", color = HighlightColor.Rose)
+        setContent(HighlightsUIContent.Loaded(listOf(row)))
+
+        rule.onNodeWithTag(HighlightsTestTags.row(row.id), useUnmergedTree = true)
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+        rule.onNodeWithTag(HighlightsTestTags.row(row.id))
+            .assert(hasText("Passage 1"))
+            .assert(hasContentDescription("Rose highlight"))
+    }
+
+    @Test
     fun aJumpToACardThatIsNotListed_isStillHandled() {
         val rows = List(3) { testRow(it + 1L) }
         var handled = 0
