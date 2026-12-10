@@ -31,6 +31,7 @@ import { CopyButton } from "../../components/CopyButton/CopyButton";
 import {
   DownloadGlyph,
   MoreGlyph,
+  NoteGlyph,
   RotateGlyph,
   SparkleGlyph,
 } from "../../components/Glyphs/Glyphs";
@@ -38,8 +39,9 @@ import { MenuButton } from "../../components/MoreMenu/MenuButton";
 import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
 import { Sheet } from "../../components/Sheet/Sheet";
 import { UserAvatar } from "../../components/UserAvatar/UserAvatar";
-import { capitalize, formatLongDate } from "../../format";
+import { capitalize, formatShortDate } from "../../format";
 import { highlightLocator, readerDeepLink } from "./highlightAnchors";
+import { memberTint } from "./memberTint";
 import { RenderedMarkdown } from "./RenderedMarkdown";
 import type { Chapter } from "./readout";
 
@@ -107,9 +109,10 @@ const opening = (text: string | null) =>
 
 /**
  * A passage on a card that turns over to its shareable face, where "Save image…" opens the quote card editor.
- * "Open in book" is always shown; Quote card, Copy and a menu of recolour, who can see it and delete come out
- * on hover or focus. Another reader's note names them and has Quote card and Copy alone; in select mode a
- * tick stands in for every action.
+ * With a fine pointer "Open in book" waits at the end of the meta line, and Quote card, Copy and a menu of
+ * recolour, who can see it and delete come out beside it on hover or focus; a touch screen has one ⋯ there,
+ * whose sheet leads with "Open in book". Another reader's note names them and has Quote card and Copy alone;
+ * in select mode a tick stands in for every action.
  */
 export function HighlightCard({
   book,
@@ -127,7 +130,7 @@ export function HighlightCard({
   const locator = anchor
     ? highlightLocator(anchor, chapters)
     : highlight.chapterTitle;
-  const date = formatLongDate(highlight.createdAt);
+  const date = formatShortDate(highlight.createdAt);
   const author = book.authors[0];
   const [flipped, setFlipped] = useState(false);
   const item = useRef<HTMLLIElement>(null);
@@ -193,147 +196,158 @@ export function HighlightCard({
           </blockquote>
           {note && (
             <div className="bp-quote-note" data-testid="highlight-note">
-              {/* Unrendered markdown shows its spoilers as typed, which a search must not mark. */}
-              <RenderedMarkdown
-                html={noteHtml}
-                md={note}
-                className={noteHtml === null ? "bp-note-raw" : undefined}
-              />
+              <NoteGlyph size={14} />
+              <div className="bp-quote-note-body">
+                {/* Unrendered markdown shows its spoilers as typed, which a search must not mark. */}
+                <RenderedMarkdown
+                  html={noteHtml}
+                  md={note}
+                  className={noteHtml === null ? "bp-note-raw" : undefined}
+                />
+              </div>
             </div>
           )}
-          <p className="bp-quote-meta" data-testid="highlight-meta">
-            {locator ? `${locator} · ${date}` : date}
-            {audience?.tag && (
-              <AudienceTag choice={audience.value} named={audience.named} />
-            )}
-          </p>
-          {!tick && (
-            <div className="bp-quote-actions">
-              {anchor && (
-                <ButtonLink
-                  to={readerDeepLink(highlight.bookUuid, anchor)}
-                  variant="ghost"
-                  size="sm"
-                  data-testid="highlight-open"
-                >
-                  Open in book
-                </ButtonLink>
+          <div className="bp-quote-foot">
+            <p className="bp-quote-meta" data-testid="highlight-meta">
+              {locator ? `${locator} · ${date}` : date}
+              {audience?.tag && (
+                <AudienceTag choice={audience.value} named={audience.named} />
               )}
-              {coarse ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="bp-quote-more"
-                  data-flip
-                  aria-label="Highlight actions"
-                  aria-haspopup="dialog"
-                  onClick={() =>
-                    actions.onSheet({
-                      highlight,
-                      quoteCard: () => turn(true),
-                      own,
-                      audience,
-                    })
-                  }
-                >
-                  <MoreGlyph />
-                </Button>
-              ) : (
-                <div className="bp-quote-tools">
+            </p>
+            {!tick && (
+              <div className="bp-quote-actions">
+                {coarse ? (
                   <Button
                     variant="ghost"
                     size="sm"
+                    className="bp-quote-more"
                     data-flip
-                    data-testid="highlight-quote"
-                    disabled={noText}
-                    onClick={() => turn(true)}
+                    aria-label="Highlight actions"
+                    aria-haspopup="dialog"
+                    onClick={() =>
+                      actions.onSheet({
+                        highlight,
+                        quoteCard: () => turn(true),
+                        own,
+                        audience,
+                      })
+                    }
                   >
-                    Quote card
+                    <MoreGlyph />
                   </Button>
-                  <CopyButton
-                    text={text ?? ""}
-                    label="Copy"
-                    testId="highlight-copy"
-                    disabled={noText}
-                  />
-                  {own && (
-                    <MenuButton
-                      className={buttonClass({
-                        variant: "ghost",
-                        size: "sm",
-                        className: "bp-quote-more",
-                      })}
-                      ariaLabel="Highlight actions"
-                      menuLabel="Highlight actions"
-                      radio
-                      checkBesideIcon
-                      items={[
-                        ...HIGHLIGHT_COLORS.map((swatch) => ({
-                          label: capitalize(swatch),
-                          testId: `highlight-recolor-${swatch}`,
-                          checked: swatch === color,
-                          disabled: actions.recoloring,
-                          icon: (
-                            <span className="rd-chip-dot" data-color={swatch} />
-                          ),
-                          onSelect: () => actions.onRecolor(highlight, swatch),
-                        })),
-                        ...(audience
-                          ? [
-                              {
-                                label: "Who can see it",
-                                testId: "highlight-audience-menu",
-                                note: audienceShortLabel(
-                                  audience.value,
-                                  audience.named,
-                                ),
-                                onSelect: () => setChoosingAudience(true),
-                              },
-                            ]
-                          : []),
-                        {
-                          label: "Delete",
-                          testId: "highlight-delete",
-                          danger: true,
-                          onSelect: () => actions.onDelete(highlight),
-                        },
-                      ]}
-                    >
-                      <MoreGlyph />
-                    </MenuButton>
-                  )}
-                  {audience && choosingAudience && (
-                    <div className="shd-more bp-quote-audience">
-                      <MoreMenu
-                        label="Who can see it"
-                        onClose={() => {
-                          setChoosingAudience(false);
-                          setPicked(null);
-                        }}
-                        items={audience.options.map(({ choice, label }) => {
-                          const current = picked ?? audience.value;
-                          return {
-                            label,
-                            testId: `highlight-audience-${choice.audience}-${choice.clubIds.join("-") || "all"}`,
-                            checked: audienceIncludes(current, choice),
-                            keepOpen: choice.audience === "club",
-                            onSelect: () => {
-                              const next = toggleAudience(current, choice);
-                              setPicked(next);
-                              // A refusal shows the stored audience, which the card's value now holds.
-                              actions.onAudience(highlight, next, () =>
-                                setPicked(null),
-                              );
-                            },
-                          };
-                        })}
+                ) : (
+                  <>
+                    <div className="bp-quote-tools">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        data-flip
+                        data-testid="highlight-quote"
+                        disabled={noText}
+                        onClick={() => turn(true)}
+                      >
+                        Quote card
+                      </Button>
+                      <CopyButton
+                        text={text ?? ""}
+                        label="Copy"
+                        testId="highlight-copy"
+                        disabled={noText}
                       />
+                      {own && (
+                        <MenuButton
+                          className={buttonClass({
+                            variant: "ghost",
+                            size: "sm",
+                            className: "bp-quote-more",
+                          })}
+                          ariaLabel="Highlight actions"
+                          menuLabel="Highlight actions"
+                          radio
+                          checkBesideIcon
+                          items={[
+                            ...HIGHLIGHT_COLORS.map((swatch) => ({
+                              label: capitalize(swatch),
+                              testId: `highlight-recolor-${swatch}`,
+                              checked: swatch === color,
+                              disabled: actions.recoloring,
+                              icon: (
+                                <span
+                                  className="rd-chip-dot"
+                                  data-color={swatch}
+                                />
+                              ),
+                              onSelect: () =>
+                                actions.onRecolor(highlight, swatch),
+                            })),
+                            ...(audience
+                              ? [
+                                  {
+                                    label: "Who can see it",
+                                    testId: "highlight-audience-menu",
+                                    note: audienceShortLabel(
+                                      audience.value,
+                                      audience.named,
+                                    ),
+                                    onSelect: () => setChoosingAudience(true),
+                                  },
+                                ]
+                              : []),
+                            {
+                              label: "Delete",
+                              testId: "highlight-delete",
+                              danger: true,
+                              onSelect: () => actions.onDelete(highlight),
+                            },
+                          ]}
+                        >
+                          <MoreGlyph />
+                        </MenuButton>
+                      )}
+                      {audience && choosingAudience && (
+                        <div className="shd-more bp-quote-audience">
+                          <MoreMenu
+                            label="Who can see it"
+                            onClose={() => {
+                              setChoosingAudience(false);
+                              setPicked(null);
+                            }}
+                            items={audience.options.map(({ choice, label }) => {
+                              const current = picked ?? audience.value;
+                              return {
+                                label,
+                                testId: `highlight-audience-${choice.audience}-${choice.clubIds.join("-") || "all"}`,
+                                checked: audienceIncludes(current, choice),
+                                keepOpen: choice.audience === "club",
+                                onSelect: () => {
+                                  const next = toggleAudience(current, choice);
+                                  setPicked(next);
+                                  // A refusal shows the stored audience, which the card's value now holds.
+                                  actions.onAudience(highlight, next, () =>
+                                    setPicked(null),
+                                  );
+                                },
+                              };
+                            })}
+                          />
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+                    {anchor && (
+                      <ButtonLink
+                        to={readerDeepLink(highlight.bookUuid, anchor)}
+                        variant="ghost"
+                        size="sm"
+                        data-testid="highlight-open"
+                      >
+                        Open in book
+                      </ButtonLink>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
         <div
           ref={back}
@@ -370,6 +384,7 @@ function Author({ byline }: { byline: Byline }) {
         user={byline.person}
         className="bp-quote-av"
         photoClassName="bp-quote-av-photo"
+        style={memberTint(byline.person)}
       />
       <span className="bp-quote-name">
         {byline.you ? "You" : byline.person.name}
@@ -385,7 +400,7 @@ function Author({ byline }: { byline: Byline }) {
 }
 
 /**
- * A touch screen's actions for one highlight, in a sheet over the page rather than in its card, whose
+ * A touch screen's actions for one highlight, led by Open in book, in a sheet over the page rather than in its card, whose
  * 3D turn would otherwise be what a fixed sheet measures itself against. Quote card and Delete go
  * through `onLeave`, which runs them once the sheet has gone, so neither fights its return of focus.
  * A recolour, Only me or Everyone closes it too, so it never shows a choice the card has moved on
@@ -426,6 +441,15 @@ export function ActionsSheet({
       onClosed={onClosed}
     >
       <div className="hl-sheet">
+        {highlight.anchor && (
+          <ButtonLink
+            to={readerDeepLink(highlight.bookUuid, highlight.anchor)}
+            variant="ghost"
+            data-testid="highlight-sheet-open"
+          >
+            Open in book
+          </ButtonLink>
+        )}
         <Button
           variant="ghost"
           disabled={noText}

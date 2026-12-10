@@ -264,6 +264,23 @@ export function formatLongDate(unixSecs: number, timeZone?: string): string {
   });
 }
 
+/** A unix-seconds time as a short day, "Oct 19", with the year ("Oct 19, 2025") only when it isn't `now`'s. */
+export function formatShortDate(
+  unixSecs: number,
+  timeZone?: string,
+  now: Date = new Date(),
+): string {
+  const at = new Date(unixSecs * 1000);
+  const year = (d: Date) =>
+    d.toLocaleDateString("en-US", { timeZone, year: "numeric" });
+  return at.toLocaleDateString("en-US", {
+    timeZone,
+    month: "short",
+    day: "numeric",
+    ...(year(at) === year(now) ? {} : { year: "numeric" }),
+  });
+}
+
 /** A sitting's start, "Nov 14, 2023 · 22:13", on the calendar and clock of `timeZone` (the reader's by default). */
 export function formatStarted(unixSecs: number, timeZone?: string): string {
   const parts = new Intl.DateTimeFormat("en-US", {

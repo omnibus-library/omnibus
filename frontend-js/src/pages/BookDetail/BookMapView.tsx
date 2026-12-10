@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { ClubPerson, Highlight } from "../../api";
 import { classes } from "../../classes";
 import { ChevronDownGlyph } from "../../components/Glyphs/Glyphs";
@@ -13,9 +14,13 @@ import {
   numberedColumns,
   type ReaderMark,
 } from "./bookMap";
+import { memberTint } from "./memberTint";
 
 /** Past this many columns the map drops its columns' minimum width, since they could no longer all fit. */
 const DENSE_FROM_COLUMNS = 40;
+/** A match bar's height in px: a step per match, up to the plate. */
+const matchBarHeight = (hits: number) => Math.min(86, 8 + 7 * hits);
+
 /** The marker's label hangs off its line, rather than centring on it, this close to either end of the map. */
 const MARKER_EDGE_SHARE = 14;
 
@@ -64,6 +69,7 @@ export function AvatarStack({
           user={p}
           className="bm-av"
           photoClassName="bm-av-photo"
+          style={memberTint(p)}
         />
       ))}
       {more > 0 && <span className="bm-faces-more">+{more}</span>}
@@ -137,6 +143,7 @@ export function BookMapView({
                 matches ? hits : column.highlights.length,
                 noun,
               )}`}
+              hits={matches ? hits : null}
               onJump={onJump && !dim ? () => onJump(column.index) : undefined}
             />
             <AvatarStack
@@ -148,6 +155,9 @@ export function BookMapView({
                 className="bm-match"
                 data-testid="map-match"
                 aria-hidden="true"
+                style={
+                  { "--hit": `${matchBarHeight(hits)}px` } as CSSProperties
+                }
               >
                 {hits}
               </span>
@@ -160,6 +170,9 @@ export function BookMapView({
               >
                 {column.index + 1}
               </span>
+            )}
+            {mark?.column === column.index && (
+              <span className="bm-here" aria-hidden="true" />
             )}
             {mark?.column === column.index && (
               <span
@@ -184,17 +197,26 @@ function Plate({
   marks,
   busiest,
   name,
+  hits,
   onJump,
 }: {
   column: BookMap["columns"][number];
   marks: BookMap["marks"];
   busiest: number;
   name: string;
+  /** While searching on a bar map, the column's match count; `null` otherwise. */
+  hits: number | null;
   onJump: (() => void) | undefined;
 }) {
   const n = column.highlights.length;
   const drawn =
-    marks === "dots" ? (
+    hits !== null && hits > 0 && marks === "bars" ? (
+      <span
+        className="bm-hit"
+        data-testid="map-hit"
+        style={{ height: matchBarHeight(hits) }}
+      />
+    ) : marks === "dots" ? (
       column.highlights.map((h) => (
         <span
           key={h.id}

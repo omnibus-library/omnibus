@@ -37,6 +37,7 @@ export function ChapterRows({
   foldOpen,
   onFold,
   filtered,
+  searching,
   card,
   authors,
   noun,
@@ -53,6 +54,8 @@ export function ChapterRows({
   onFold: () => void;
   /** A colour or a search narrows the list, so a chapter without highlights may only be one the filter hides. */
   filtered: boolean;
+  /** A search is in force, so each row counts its matches rather than its highlights. */
+  searching: boolean;
   card: (h: Highlight) => ReactNode;
   /** Other readers' notes' authors, by highlight id. */
   authors: ReadonlyMap<number, ClubPerson>;
@@ -76,9 +79,17 @@ export function ChapterRows({
       highlights={highlights}
       notes={column?.notes ?? []}
       people={column ? columnAuthors(column, authors) : []}
+      theirs={
+        column
+          ? [...column.highlights, ...column.notes].filter((h) =>
+              authors.has(h.id),
+            ).length
+          : 0
+      }
       open={open.has(key)}
       reading={key === readingColumn}
       onToggle={() => onToggle(key)}
+      searching={searching}
       card={card}
       noun={noun}
       ticks={ticks}
@@ -129,9 +140,11 @@ function Row({
   highlights,
   notes,
   people,
+  theirs,
   open,
   reading,
   onToggle,
+  searching,
   card,
   noun,
   ticks,
@@ -145,14 +158,18 @@ function Row({
   /** Other readers' notes here, listed with the highlights but in no count. */
   notes: readonly Highlight[];
   people: readonly ClubPerson[];
+  /** How many of the row's cards another reader wrote. */
+  theirs: number;
   open: boolean;
   reading: boolean;
   onToggle: () => void;
+  searching: boolean;
   card: (h: Highlight) => ReactNode;
   noun: Noun;
   ticks: RowTicks | undefined;
 }) {
   const cards = `${id}-cards`;
+  const matches = highlights.length + notes.length;
   return (
     <div className="cr-row" data-testid="chapter-row" data-chapter={chapter}>
       <h3>
@@ -176,17 +193,31 @@ function Row({
           <span className="cr-chevron" aria-hidden="true">
             <ChevronRightGlyph />
           </span>
-          <span className="cr-title">{title}</span>
-          {reading && (
-            <span className="cr-now" id={`${id}-now`}>
-              Reading now
+          {/* The pill sits after the title in the DOM, and above it on a phone. */}
+          <span className="cr-name">
+            <span className="cr-title">{title}</span>
+            {reading && (
+              <span className="cr-now" id={`${id}-now`}>
+                Reading now
+              </span>
+            )}
+          </span>
+          {people.length > 0 && (
+            <span className="cr-club">
+              <AvatarStack people={people} named={false} />
+              <span className="cr-club-count">
+                {count(theirs, "club note")}
+              </span>
             </span>
           )}
-          <AvatarStack people={people} named={false} />
           <span className="cr-mix" aria-hidden="true">
             <ColorSegments highlights={highlights} />
           </span>
-          <span className="cr-count">{highlights.length}</span>
+          <span className="cr-count">
+            {searching
+              ? `${matches} ${matches === 1 ? "match" : "matches"}`
+              : highlights.length}
+          </span>
         </button>
       </h3>
       {open && (

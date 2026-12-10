@@ -11,6 +11,7 @@ import {
   formatHm,
   formatInstantShort,
   formatLongDate,
+  formatShortDate,
   formatUtcDay,
   formatUtcTimestamp,
   formatYear,
@@ -383,5 +384,17 @@ describe("fixed", () => {
     [-0.2500001, 1, "-0.3"],
   ])("writes %d to %d places as %s", (value, digits, written) => {
     expect(fixed(value, digits)).toBe(written);
+  });
+});
+
+describe("formatShortDate", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+
+  it("leaves the year off a day in the current year", () => {
+    expect(formatShortDate(1_786_586_400, "UTC", now)).toBe("Aug 13");
+  });
+
+  it("adds the year to a day in another year", () => {
+    expect(formatShortDate(1_760_875_200, "UTC", now)).toBe("Oct 19, 2025");
   });
 });

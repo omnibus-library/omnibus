@@ -623,7 +623,7 @@ export const TabbingOntoACardRevealsItsActionsInOrder: Story = {
     const tools = toolsOf(card);
     await expect(opacityOf(tools)).toBe("0");
 
-    scope.getByRole("link", { name: "Open in book" }).focus();
+    card.focus();
     await userEvent.tab();
 
     // Hidden tools still take focus, and focus brings the group out.
@@ -636,6 +636,11 @@ export const TabbingOntoACardRevealsItsActionsInOrder: Story = {
     await userEvent.tab();
     await expect(
       scope.getByRole("button", { name: "Highlight actions" }),
+    ).toHaveFocus();
+    // Open in book closes the line, after the tools that float over it.
+    await userEvent.tab();
+    await expect(
+      scope.getByRole("link", { name: "Open in book" }),
     ).toHaveFocus();
   },
 };
@@ -786,8 +791,11 @@ export const ATouchScreenGetsAnActionsButtonNotTheTools: Story = {
   play: async ({ canvas, userEvent }) => {
     const { card, scope } = await firstCard(canvas);
 
-    // The button is always there to tap; the hover tools are not drawn at all.
+    // The button is always there to tap; the hover tools are not drawn at all, nor is Open in book.
     await expect(card.querySelector(".bp-quote-tools")).toBeNull();
+    await expect(
+      scope.queryByRole("link", { name: "Open in book" }),
+    ).not.toBeInTheDocument();
     await expect(
       scope.getByRole("button", { name: "Highlight actions" }),
     ).toBeVisible();
@@ -800,6 +808,15 @@ export const ATouchScreenGetsAnActionsButtonNotTheTools: Story = {
 
     // Only the button opens the actions, which are the tools and the rest of the menu's.
     const sheet = await openTheSheet(canvas, userEvent);
+    // Open in book leads the sheet, since the card has no room for it.
+    const open = sheet.getByRole("link", { name: "Open in book" });
+    await expect(open).toHaveAttribute(
+      "href",
+      expect.stringContaining("/read/"),
+    );
+    await expect(
+      found(open.parentElement?.firstElementChild, "the sheet's first action"),
+    ).toBe(open);
     await expect(
       sheet.getByRole("button", { name: "Quote card" }),
     ).toBeEnabled();

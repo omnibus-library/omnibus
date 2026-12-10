@@ -27,60 +27,101 @@
   font-size: 14px;
 }
 
-/* The book map: a column per chapter, as wide as its share of the book. */
+/* The book map: a column per chapter, as wide as its share of the book. Sizes follow the comp. */
 .bm {
+  --plate: 86px;
+  --below: 24px;
+  --bm-match: color-mix(in oklch, var(--hl-amber) 62%, var(--ink-0));
   display: flex;
-  gap: 2px;
+  gap: 3px;
   margin-bottom: 20px;
-  padding: 34px 28px 12px;
-  border-radius: var(--bp-radius);
+  padding: 40px 28px 20px;
+  border-radius: 16px;
   background: var(--bg-1);
+}
+.bm[data-marks="dots"] {
+  --num-x: 2px;
+  --plate: 70px;
+  --below: 20px;
+  gap: 6px;
+  padding-bottom: 16px;
 }
 .bm-col {
   position: relative;
   flex: 1 1 0;
   min-width: 6px;
-  padding-bottom: 22px;
+  padding-bottom: var(--below);
 }
 /* Too many columns for their floors to fit side by side. */
 .bm.is-dense {
+  --plate-x: 0px;
   gap: 1px;
 }
 .bm.is-dense .bm-col {
   min-width: 0;
 }
+
+/* A short baseline under every bar column, bright where the reader has been. */
+.bm[data-marks="bars"] .bm-col::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--plate) + 4px) 0 auto;
+  height: 2px;
+  background: var(--ink-3);
+}
+.bm[data-marks="bars"] .bm-col.is-ahead::before {
+  background: color-mix(in oklch, var(--ink-0) 16%, transparent);
+}
 .bm-plate {
   display: flex;
   flex-wrap: wrap;
   align-content: flex-end;
-  gap: 2px;
+  gap: 4px;
   width: 100%;
-  height: 92px;
-  padding: 4px 3px;
+  height: var(--plate);
+  padding: 6px var(--plate-x, 6px);
   border: 0;
-  border-radius: 5px;
-  background: var(--bg-2);
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--ink-0) 5%, transparent);
   overflow: hidden;
 }
+.bm-col.is-ahead .bm-plate {
+  background: color-mix(in oklch, var(--ink-0) 3%, transparent);
+}
+/* Only the columns the reader hasn't reached get the full-height track. */
 .bm[data-marks="bars"] .bm-plate {
   align-items: flex-end;
   flex-wrap: nowrap;
   padding: 0;
+  border-radius: 0;
+  background: none;
 }
-.bm-col.is-ahead .bm-plate {
-  opacity: 0.55;
+.bm[data-marks="bars"] .bm-col.is-ahead .bm-plate {
+  background: color-mix(in oklch, var(--ink-0) 4%, transparent);
 }
-.bm-col.is-dim .bm-plate {
-  opacity: 0.3;
+.bm-col.is-dim :is(.bm-bar, .bm-dot) {
+  opacity: 0.15;
+}
+/* While searching, a column's matches are one bar in the match tint, a step taller per match. */
+.bm-hit {
+  width: 100%;
+  max-height: 100%;
+  border-radius: 2px;
+  background: var(--bm-match);
 }
 .bm-match {
   position: absolute;
-  top: -18px;
+  bottom: calc(var(--below) + min(var(--hit), var(--plate)) + 3px);
   left: 50%;
-  color: var(--ink-0);
-  font: 600 13px / 1 var(--mono);
+  color: var(--bm-match);
+  font: 600 13px / 1 var(--sans);
   pointer-events: none;
   translate: -50% 0;
+}
+.bm[data-marks="dots"] .bm-match {
+  top: -18px;
+  bottom: auto;
+  color: var(--ink-0);
 }
 button.bm-plate {
   cursor: pointer;
@@ -91,12 +132,13 @@ button.bm-plate:focus-visible {
 }
 @media (hover: hover) {
   button.bm-plate:hover {
-    background: var(--bg-3);
+    background: color-mix(in oklch, var(--ink-0) 9%, transparent);
   }
 }
 .bm-dot {
-  width: 5px;
-  height: 5px;
+  flex: 0 1 var(--dot, 10px);
+  min-width: 4.5px;
+  height: var(--dot, 10px);
   border-radius: 50%;
   background: var(--hl);
 }
@@ -105,7 +147,7 @@ button.bm-plate:focus-visible {
   flex-direction: column-reverse;
   width: 100%;
   overflow: hidden;
-  border-radius: 3px 3px 0 0;
+  opacity: 0.9;
 }
 .hl-seg {
   flex: 1 1 0;
@@ -114,21 +156,27 @@ button.bm-plate:focus-visible {
 .bm-num {
   position: absolute;
   bottom: 0;
-  left: 0;
+  left: var(--num-x, 0);
   color: var(--ink-3);
-  font: 400 13px / 1 var(--mono);
+  font: 400 13px / 1 var(--sans);
   white-space: nowrap;
 }
 .bm-col:last-child .bm-num {
   right: 0;
   left: auto;
 }
+.bm[data-marks="dots"] .bm-num {
+  color: var(--ink-2);
+}
+.bm[data-marks="dots"] .bm-col.is-ahead .bm-num {
+  color: var(--ink-3);
+}
 /* The line stands through the plate; its label rides above, centred on it. */
 .bm-you {
   position: absolute;
   top: -6px;
-  bottom: 22px;
   width: 2px;
+  height: calc(var(--plate) + 14px);
   margin-left: -1px;
   border-radius: 1px;
   background: var(--ink-0);
@@ -138,11 +186,11 @@ button.bm-plate:focus-visible {
   position: absolute;
   bottom: 100%;
   left: 50%;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: var(--ink-0);
   color: var(--bg-0);
-  font: 600 13px / 1.4 var(--sans);
+  font: 600 13px / 1.3 var(--sans);
   white-space: nowrap;
   transform: translateX(-50%);
 }
@@ -155,12 +203,20 @@ button.bm-plate:focus-visible {
   left: auto;
   transform: none;
 }
-/* The match counts take the row above the columns, so the marker and its label ride higher. */
-.bm.is-searching {
-  padding-top: 52px;
+/* The outline round the column the reader is in; a dot map marks them with the line alone. */
+.bm-here {
+  display: none;
 }
-.bm.is-searching .bm-you {
-  top: -24px;
+.bm[data-marks="bars"] .bm-here {
+  display: block;
+  position: absolute;
+  top: -4px;
+  right: -3px;
+  left: -3px;
+  height: calc(var(--plate) + 8px);
+  border: 1px solid color-mix(in oklch, var(--ink-0) 80%, transparent);
+  border-radius: 3px;
+  pointer-events: none;
 }
 .bp-quote-list {
   display: grid;
@@ -180,6 +236,15 @@ button.bm-plate:focus-visible {
   align-items: center;
   gap: 10px;
   margin-left: auto;
+}
+/* While searching they take their own row under the heading, the field leading it. */
+.hl-toolbar[data-searching] {
+  flex: 1 0 100%;
+  margin-left: 0;
+}
+.bp-highlights .bp-count {
+  color: var(--ink-3);
+  font-size: 16px;
 }
 .hl-pill {
   display: inline-flex;
@@ -214,22 +279,41 @@ button.bm-plate:focus-visible {
   flex-wrap: wrap;
   row-gap: 12px;
 }
-.hl-toolbar .au-sort-btn {
-  min-height: 36px;
-}
 .hl-views {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
+.hl-views .hl-pill {
+  min-height: 34px;
+  padding: 0 12px;
+  border-color: var(--line);
+  font-size: 14px;
+}
+.hl-sort .hl-pill {
+  gap: 6px;
+  font-size: 13px;
+}
 
 /* The search field, its clear button, and the colour toggle that shares the scope's pill. */
 .hl-search {
-  width: 300px;
+  flex: none;
+  width: 260px;
+}
+.hl-toolbar[data-searching] .hl-search {
+  flex: 1 1 200px;
+  width: auto;
 }
 .hl-search input {
-  padding-right: 44px;
+  height: 40px;
+  padding: 0 44px 0 40px;
+  border-color: var(--line);
+  border-radius: 999px;
+  font-size: 14px;
+}
+.hl-search input:not(:placeholder-shown) {
+  border-color: var(--ink-3);
 }
 .hl-search input::-webkit-search-cancel-button {
   display: none;
@@ -248,9 +332,9 @@ button.bm-plate:focus-visible {
   position: absolute;
   top: 0;
   right: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
 }
 .hl-search-btn {
   width: 44px;
@@ -273,16 +357,44 @@ button.bm-plate:focus-visible {
   outline: 2px solid var(--ink-0);
   outline-offset: 2px;
 }
-.hl-colours {
+.hl-toolbar .au-sort {
+  padding: 4px;
+}
+.hl-toolbar .au-sort-btn {
+  display: inline-flex;
   align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  font: 500 13px / 1 var(--sans);
+}
+.hl-colours,
+.hl-scope {
+  align-items: center;
+  border-color: var(--line);
+  background: none;
+}
+.hl-scope .au-sort-btn {
+  font-size: 12px;
+}
+.hl-views .au-sort-btn {
+  height: 34px;
+  color: var(--ink-1);
+}
+.hl-views .au-sort-btn[aria-pressed="true"] {
+  color: var(--ink-0);
 }
 .hl-colours .rd-chip {
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border-color: transparent;
   background: none;
+}
+.hl-colours .rd-chip-dot {
+  width: 12px;
+  height: 12px;
 }
 @media (hover: hover) {
   .hl-colours .rd-chip:hover:not(:disabled) {
@@ -292,25 +404,30 @@ button.bm-plate:focus-visible {
 .hl-colours .rd-chip.on {
   background: var(--bg-3);
 }
-.hl-summary {
-  margin: 0 0 12px;
+.bp-highlights .hl-summary {
+  margin: 0 0 16px;
   color: var(--ink-2);
-  font-size: 14px;
+  font: 500 14px / 1.3 var(--sans);
 }
 .bm:has(+ .hl-summary:not(.sr-only)) {
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 
-/* A search's matches, drawn over the card text by the Custom Highlight API. */
+/* A search's matches, drawn over the card text by the Custom Highlight API: tinted and underlined, no fill. */
 ::highlight(hl-search) {
-  background-color: color-mix(in oklch, var(--hl-amber) 40%, transparent);
+  background-color: transparent;
+  color: color-mix(in oklch, var(--hl-amber) 55%, var(--ink-0));
   text-decoration: underline;
+  text-decoration-color: var(--hl-amber);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
-/* The chapter rows: one bordered list of headers, each opening to its cards. */
+/* The chapter rows: a panel of headers, each opening to its cards. */
 .cr {
   border: 1px solid var(--line-2);
-  border-radius: var(--bp-radius);
+  border-radius: 14px;
+  background: var(--bg-0);
 }
 .cr > * + * {
   border-top: 1px solid var(--line-2);
@@ -320,17 +437,27 @@ button.bm-plate:focus-visible {
   scroll-margin-top: calc(var(--topbar-h, 0px) + 8px);
 }
 .cr-row > h3 {
+  background: var(--bg-1);
   font: inherit;
+}
+/* The headers are lifted off the panel, so the panel's curve is theirs where they meet it. */
+.cr > :first-child > h3 {
+  border-top-left-radius: 13px;
+  border-top-right-radius: 13px;
+}
+.cr > :last-child > :last-child {
+  border-bottom-left-radius: 13px;
+  border-bottom-right-radius: 13px;
 }
 .cr-toggle {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
-  min-height: 56px;
+  min-height: 54px;
   padding: 0 20px;
   border: 0;
-  border-radius: var(--bp-radius);
+  border-radius: inherit;
   background: none;
   color: var(--ink-0);
   text-align: left;
@@ -358,33 +485,47 @@ button.bm-plate:focus-visible {
     transition: transform 160ms var(--ease-out);
   }
 }
+.cr-name {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  margin-right: auto;
+}
 .cr-title {
   min-width: 0;
-  font: 600 22px / 1.2 var(--serif);
+  font: 600 20px / 1.2 var(--serif);
   font-variant-numeric: lining-nums;
 }
 .cr-now {
   flex: none;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   background: color-mix(in oklch, var(--accent) 20%, transparent);
   color: var(--bp-accent-text);
-  font: 500 13px / 1.3 var(--sans);
+  font: 600 11px / 1.2 var(--sans);
+}
+.cr-club {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font: 400 12px / 1 var(--sans);
 }
 .cr-mix {
   display: flex;
   flex: none;
   width: 120px;
-  height: 4px;
-  margin-left: auto;
+  height: 6px;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: 3px;
 }
 .cr-count {
   flex: none;
-  min-width: 2ch;
+  min-width: 24px;
   color: var(--ink-2);
-  font: 500 15px / 1 var(--sans);
+  font: 500 13px / 1 var(--sans);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -393,12 +534,11 @@ button.bm-plate:focus-visible {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-height: 48px;
-  padding: 0 20px;
+  padding: 12px 20px 12px 50px;
   border: 0;
   background: none;
-  color: var(--ink-2);
-  font: 400 14px / 1.3 var(--sans);
+  color: var(--ink-3);
+  font: 500 13px / 1.3 var(--sans);
   text-align: left;
   cursor: pointer;
 }
@@ -412,14 +552,14 @@ button.bm-plate:focus-visible {
   outline-offset: -2px;
 }
 .cr-fold-action {
-  color: var(--ink-1);
+  color: var(--ink-2);
 }
 .cr-more {
-  padding: 14px 20px;
-  color: var(--ink-2);
-  font-size: 14px;
+  padding: 12px 20px 12px 50px;
+  color: var(--ink-3);
+  font: 500 13px / 1.3 var(--sans);
 }
-/* Cards sit in a row-aligned grid: two across a chapter on a wide window, one on a narrow one. */
+/* Cards sit in a grid, each its own height: two across a chapter on a wide window, one on a narrow one. */
 .cr-cards {
   --card-min: 420px;
   grid-template-columns: repeat(
@@ -427,12 +567,16 @@ button.bm-plate:focus-visible {
       minmax(min(100%, var(--card-min)), 1fr)
     );
   align-items: start;
-  padding: 4px 20px 20px 52px;
+  padding: 4px 20px 22px 78px;
+  border-top: 1px solid var(--line-2);
+  background: var(--bg-1);
 }
 /* The All list has no row around it, and three cards fit across where a chapter's two do. */
 .cr-all {
   --card-min: 320px;
   padding: 0;
+  border-top: 0;
+  background: none;
 }
 
 /* A passage: the card that turns over to the quote card behind it. */
@@ -441,9 +585,10 @@ button.bm-plate:focus-visible {
   perspective: 1600px;
   min-width: 0;
   content-visibility: auto;
-  contain-intrinsic-size: auto 220px;
+  contain-intrinsic-size: auto 96px;
 }
 .bp-quote-inner {
+  position: relative;
   display: grid;
   transform-style: preserve-3d;
   transition: transform 720ms var(--ease-out);
@@ -457,46 +602,47 @@ button.bm-plate:focus-visible {
 .bp-quote:focus-visible {
   outline: 2px solid var(--ink-0);
   outline-offset: -2px;
-  border-radius: var(--bp-radius);
+  border-radius: 12px;
 }
 .bp-quote-face {
   grid-area: 1 / 1;
   min-width: 0;
-  border-radius: var(--bp-radius);
+  border-radius: 12px;
   backface-visibility: hidden;
 }
 .bp-quote-front {
   position: relative;
-  padding: 22px 24px 22px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px 14px 22px;
   /* The colour stripe down the card's left edge, following its curve. */
   box-shadow: inset 4px 0 0 var(--hl, transparent);
-  background:
-    linear-gradient(
-      160deg,
-      color-mix(in oklch, var(--accent) 14%, transparent),
-      color-mix(in oklch, var(--accent) 4%, transparent) 60%
-    ),
-    var(--bg-1);
-}
-.bp-quote-front::before {
-  content: "\201C" / "";
-  position: absolute;
-  top: 8px;
-  left: 18px;
-  color: var(--accent);
-  font: 600 96px / 1 var(--serif);
+  background: var(--bg-2);
 }
 .bp-quote-front > blockquote {
-  --lh: 1.38;
+  --lh: 1.32;
   max-width: 62ch;
-  font: italic 500 24px / var(--lh) var(--serif);
+  color: var(--ink-0);
+  font: italic 500 19px / var(--lh) var(--serif);
 }
 .bp-quote-note {
+  position: relative;
+  box-sizing: border-box;
   max-width: 62ch;
-  margin-top: 8px;
+  padding-left: 22px;
   color: var(--ink-1);
-  font-size: 15px;
+  font: 400 14px / 20px var(--sans);
   overflow-wrap: anywhere;
+}
+.bp-quote-note > svg {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  color: var(--ink-3);
+}
+.bp-quote-note-body {
+  min-width: 0;
 }
 .bp-quote-note .bd-journal-entry-body {
   font: inherit;
@@ -512,37 +658,65 @@ button.bm-plate:focus-visible {
   max-width: 100%;
   height: auto;
 }
-.bp-quote-meta {
-  margin-top: 8px;
-  color: var(--ink-2);
-  font-size: 14px;
-}
-.bp-quote-actions {
+/* The meta line carries the card's actions at its trailing end, so the card never grows a row for them. */
+.bp-quote-foot {
   display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bp-quote-meta {
+  display: flex;
+  flex: 1;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  margin: 8px -12px -10px;
+  gap: 4px 10px;
+  min-width: 0;
+  color: var(--ink-3);
+  font: 400 13px / 18px var(--sans);
+}
+.bp-quote-actions {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
 }
 .bp-quote-actions .btn.sm {
   height: auto;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
-  font: 500 15px / 1 var(--sans);
+  min-height: 0;
+  padding: 1px 7px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font: 500 13px / 18px var(--sans);
   text-decoration: none;
 }
+@media (hover: hover) {
+  .bp-quote-actions .btn.sm:hover {
+    color: var(--ink-0);
+  }
+}
 .bp-quote-actions .bp-quote-more.btn.sm {
-  width: 44px;
+  width: 24px;
   justify-content: center;
   padding: 0;
 }
+.bp-quote-more svg {
+  width: 16px;
+  height: 16px;
+}
 /* The tools wait at opacity 0, never visibility or display, so the keyboard still reaches them. */
+/* They float over the meta line's end rather than take room from it, so showing them moves nothing. */
 .bp-quote-tools {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-left: auto;
+  gap: 2px;
+  padding-left: 28px;
+  background: linear-gradient(90deg, transparent, var(--bg-2) 28px);
+  white-space: nowrap;
   opacity: 0;
 }
 .bp-quote:focus-within .bp-quote-tools {
@@ -558,9 +732,13 @@ button.bm-plate:focus-visible {
     transition: opacity 120ms var(--ease-out);
   }
 }
-/* A touch screen's ⋯ button has no tools around it to push it to the right. */
-.bp-quote-actions > .bp-quote-more {
-  margin-left: auto;
+/* A touch screen's lone ⋯ is drawn small but keeps a 44px target, which the card's padding absorbs. */
+.bp-quote-actions > .bp-quote-more.btn.sm {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: -13px -14px -13px 0;
+  border-radius: 999px;
 }
 /* An open menu hangs below its card: out of the card's paint containment, its 3D turn, and the cards below it. */
 .bp-quote:has(.shd-menu) {
@@ -603,6 +781,12 @@ button.bm-plate:focus-visible {
   box-shadow: inset 0 0 0 1px
     color-mix(in oklch, var(--bp-cream) 18%, transparent);
 }
+/* The quote card shares the front's grid cell, so left in flow it would size every card to its own height. */
+.bp-quote:not(.is-flipped) .bp-quote-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
 .bp-qc-text {
   --lh: 1.32;
   color: var(--bp-cream);
@@ -638,30 +822,26 @@ button.bm-plate:focus-visible {
   }
 }
 
-/* In the grid the cards are compact: no quotation mark, a smaller passage. */
-.cr-cards .bp-quote-front {
-  padding: 18px 20px 14px 24px;
-}
-.cr-cards .bp-quote-front::before {
-  display: none;
-}
-.cr-cards .bp-quote-front > blockquote {
-  max-width: none;
-  font-size: 20px;
-}
-
 @media (max-width: 720px) {
   .bm {
-    padding-inline: 16px;
+    --plate: 54px;
+    --below: 26px;
+    gap: 2px;
+    padding: 30px 14px 12px;
+  }
+  .bm[data-marks="dots"] {
+    --plate: 44px;
+    --below: 22px;
+    --dot: 8px;
+    padding: 30px 14px 10px;
+  }
+  .bm[data-marks="dots"]:not(.is-dense) {
+    gap: 6px;
   }
   .bm-col {
     min-width: 3px;
   }
-  .bm-plate {
-    justify-content: center;
-    height: 72px;
-    padding: 4px 0;
-  }
+
   /* The title and the toolbar's controls join one grid, so the controls can sit either side of the map without moving in the DOM. */
   .bp-highlights:has(.hl-toolbar) {
     display: grid;
@@ -683,14 +863,22 @@ button.bm-plate:focus-visible {
   .hl-toolbar .hl-search-btn {
     grid-column: 2;
   }
-  .hl-search {
+  .hl-search,
+  .hl-toolbar[data-searching] .hl-search {
     width: auto;
+  }
+  .hl-search input,
+  .hl-clear {
+    height: 44px;
+  }
+  .hl-clear {
+    width: 44px;
   }
   .bp-highlights:has(.hl-toolbar) .bm {
     order: 1;
     margin-bottom: 0;
   }
-  .hl-summary {
+  .bp-highlights .hl-summary {
     order: 1;
     margin: 0;
   }
@@ -702,7 +890,8 @@ button.bm-plate:focus-visible {
     order: 3;
   }
   .hl-toolbar .au-sort-btn,
-  .hl-colours .rd-chip {
+  .hl-colours .rd-chip,
+  .hl-views .hl-pill {
     min-width: 44px;
     min-height: 44px;
   }
@@ -721,26 +910,49 @@ button.bm-plate:focus-visible {
     width: auto;
     height: 44px;
   }
+  /* The pill is as wide as its menu and the menu hangs from its right edge, so neither leaves the screen. */
+  .hl-sort .hl-pill {
+    justify-content: space-between;
+    min-width: 200px;
+  }
   .hl-sort .shd-menu {
-    left: 0;
-    right: auto;
+    right: 0;
+    left: auto;
   }
   .cr-toggle {
-    gap: 8px;
-    padding: 0 12px;
+    gap: 10px;
+    min-height: 44px;
+    padding: 14px;
+  }
+  /* On a phone "Reading now" is a small line over the title, and the colour strip and club faces are dropped. */
+  .cr-name {
+    flex: 1;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 2px;
   }
   .cr-title {
-    font-size: 20px;
+    font-size: 19px;
   }
-  .cr-mix {
-    width: 64px;
+  .cr-now {
+    padding: 0;
+    background: none;
+    font-weight: 500;
+  }
+  .cr-mix,
+  .cr-club {
+    display: none;
   }
   .cr-fold,
   .cr-more {
-    padding-inline: 12px;
+    padding-inline: 14px;
+  }
+  .cr-fold {
+    min-height: 44px;
   }
   .cr-cards {
-    padding: 4px 12px 16px;
+    gap: 10px;
+    padding: 2px 12px 14px;
   }
   .cr-all {
     padding: 0;
@@ -752,10 +964,6 @@ button.bm-plate:focus-visible {
   .hl-select-actions {
     margin-left: 0;
   }
-  /* A row's title has no room beside the faces on a phone; the map still shows them. */
-  .cr-toggle .bm-faces {
-    display: none;
-  }
   /* The bar's menus sit at the screen's left on a phone, so they open rightwards from their button. */
   .hl-select .shd-menu {
     left: 0;
@@ -765,30 +973,29 @@ button.bm-plate:focus-visible {
 
 @media (max-width: 720px) {
   .bp-quote-front {
-    padding: 18px 16px 18px 56px;
-  }
-  .bp-quote-front::before {
-    top: 4px;
-    left: 12px;
-    font-size: 80px;
-  }
-  .bp-quote-tick {
-    top: 20px;
-    left: 16px;
-  }
-  .bp-root .bp-quote:has(.bp-quote-tick) .bp-quote-front {
-    padding-left: 48px;
+    padding: 12px 14px 12px 18px;
   }
   .bp-quote-front > blockquote {
-    font-size: 22px;
+    --lh: 1.28;
+    font-size: 18px;
   }
-  .bp-quote-actions .btn.sm,
+  .bp-quote-note {
+    font-size: 13px;
+    line-height: 19px;
+  }
+  .bp-quote-tick {
+    top: 14px;
+    left: 14px;
+  }
+  .bp-quote:has(.bp-quote-tick) .bp-quote-front {
+    padding-left: 46px;
+  }
   .bp-qc-actions .btn.sm {
     min-height: 44px;
   }
 }
 
-/* Other readers' notes: their avatars at the top of a column and in a row, at most three, then +N. */
+/* Other readers' notes: their avatars at the top of a column and in a row, at most three, then +N. Each wears its reader's own colour. */
 .bm-faces {
   display: inline-flex;
   align-items: center;
@@ -796,7 +1003,7 @@ button.bm-plate:focus-visible {
 }
 .bm-col > .bm-faces {
   position: absolute;
-  top: 6px;
+  top: -20px;
   left: 50%;
   z-index: 1;
   translate: -50% 0;
@@ -806,14 +1013,14 @@ button.bm-plate:focus-visible {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   overflow: hidden;
   border: 1.5px solid var(--bg-1);
   border-radius: 50%;
-  background: var(--bg-3);
-  color: var(--ink-1);
-  font: 400 8px / 1 var(--mono);
+  background: var(--av, var(--bg-3));
+  color: white;
+  font: 600 7px / 1 var(--sans);
 }
 .bm-av + .bm-av {
   margin-left: -6px;
@@ -823,31 +1030,42 @@ button.bm-plate:focus-visible {
   height: 100%;
   object-fit: cover;
 }
+.cr-club .bm-av {
+  width: 18px;
+  height: 18px;
+  border-color: var(--bg-1);
+  font-size: 8px;
+}
 .bm-faces-more {
   margin-left: 4px;
-  color: var(--ink-1);
-  font: 600 11px / 1 var(--mono);
+  color: var(--ink-3);
+  font: 400 12px / 1 var(--sans);
 }
 
-/* A note's author at the head of its card. */
+/* A note's author at the head of its card, which wears the comp's outline. */
+.bp-quote:has(.bp-quote-by) .bp-quote-front {
+  box-shadow:
+    inset 4px 0 0 var(--hl, transparent),
+    inset 0 0 0 1px var(--line);
+}
 .bp-quote-by {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
-  font: 600 14px / 1.2 var(--sans);
+  color: var(--ink-0);
+  font: 600 13px / 1.2 var(--sans);
 }
 .bp-quote-av {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   overflow: hidden;
   border-radius: 50%;
-  background: var(--bg-3);
-  color: var(--ink-1);
-  font: 400 9px / 1 var(--mono);
+  background: var(--av, var(--bg-3));
+  color: white;
+  font: 600 9px / 1 var(--sans);
 }
 .bp-quote-av-photo {
   width: 100%;
@@ -859,16 +1077,23 @@ button.bm-plate:focus-visible {
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border: 1px solid var(--line-2);
   border-radius: 999px;
+  background: var(--bg-3);
   color: var(--ink-2);
   font: 500 12px / 1.3 var(--sans);
 }
 .bp-quote-meta .aud-tag {
-  margin-left: 12px;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-3);
+  color: var(--ink-2);
+  font: 500 12px / 1.2 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
 }
 
-/* Select mode: a tick where the card's quote mark was, a box before each chapter, and the bar at the foot. */
+/* Select mode: a tick at the card's left, a box before each chapter, and the bar at the foot. */
 .bp-quote-tick,
 .cr-tick {
   flex: none;
@@ -880,15 +1105,12 @@ button.bm-plate:focus-visible {
 }
 .bp-quote-tick {
   position: absolute;
-  top: 22px;
-  left: 20px;
+  top: 14px;
+  left: 18px;
 }
-/* The tick takes the quote mark's place, and the text moves over for it wherever the card sits. */
-.bp-quote:has(.bp-quote-tick) .bp-quote-front::before {
-  content: none;
-}
-.bp-root .bp-quote:has(.bp-quote-tick) .bp-quote-front {
-  padding-left: 56px;
+/* The text moves over for the tick wherever the card sits. */
+.bp-quote:has(.bp-quote-tick) .bp-quote-front {
+  padding-left: 50px;
 }
 .cr-row > h3:has(.cr-tick) {
   display: flex;
@@ -948,8 +1170,25 @@ button.bm-plate:focus-visible {
   align-items: center;
   gap: 10px;
   margin-top: 16px;
-  color: var(--ink-1);
-  font-size: 15px;
+  color: var(--ink-2);
+  font: 500 14px / 1.3 var(--sans);
+}
+/* Under the chapter rows it is the panel's last row. */
+.bp-highlights .cr + .hl-ahead {
+  margin-top: 0;
+  padding: 12px 20px 12px 50px;
+  border: 1px solid var(--line-2);
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  background: var(--bg-0);
+}
+.cr:has(+ .hl-ahead) {
+  border-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.cr:has(+ .hl-ahead) > :last-child > :last-child {
+  border-radius: 0;
 }
 
 /* The touch actions sheet: each action a full-width row, the colours as one row of 44px chips. */

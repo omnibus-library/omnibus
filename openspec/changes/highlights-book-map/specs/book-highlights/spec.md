@@ -179,7 +179,7 @@ While a search is active, the map SHALL show each matching chapter's match count
 - **THEN** the tab says no highlights match and offers to clear the search
 
 ### Requirement: Each highlight offers its actions
-"Open in book" SHALL be visible at rest. On a pointer device, Quote card, Copy and a menu SHALL show on hover or keyboard focus. On a coarse pointer, an explicit menu button SHALL open them in a sheet, and the rest of the card SHALL keep its own links and spoilers working. Recolour and delete SHALL appear only on the reader's own highlights. Binds: web.
+Actions SHALL sit at the trailing end of the card's meta line and SHALL never add a row or change the card's height. On a pointer device, "Open in book" SHALL be visible at rest as a quiet text link, and Quote card, Copy and a menu SHALL show beside it on hover or keyboard focus without moving anything. On a coarse pointer the card SHALL show only a menu button, visually small with a hit target of at least 44px, and its sheet SHALL lead with "Open in book" before the other actions. The rest of the card SHALL keep its own links and spoilers working. Recolour and delete SHALL appear only on the reader's own highlights. Binds: web.
 
 #### Scenario: Keyboard focus on desktop
 - **WHEN** a keyboard user tabs onto a highlight
@@ -188,6 +188,10 @@ While a search is active, the map SHALL show each matching chapter's match count
 #### Scenario: Phone
 - **WHEN** a reader taps a spoiler in a note on a phone, then taps the card's menu button
 - **THEN** the spoiler is revealed, and only the menu button opens the actions sheet
+
+#### Scenario: Open in book on a phone
+- **WHEN** a reader on a coarse pointer opens a highlight's menu
+- **THEN** the card shows no "Open in book" link of its own, and the sheet's first action is "Open in book"
 
 #### Scenario: A clubmate's note
 - **WHEN** the reader opens the actions of another reader's note

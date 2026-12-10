@@ -58,14 +58,23 @@ export function Highlights({
 
 const TITLE_ID = "bp-highlights-title";
 
-function Head({ count, children }: { count: number; children?: ReactNode }) {
+function Head({
+  count,
+  searchLine,
+  children,
+}: {
+  count: number;
+  /** What a search says of itself, in place of the count. */
+  searchLine?: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="bp-section-head">
       <h2 id={TITLE_ID}>
         Highlights{" "}
         {count > 0 && (
           <span className="bp-count" data-testid="highlights-count">
-            {count}
+            {searchLine ?? count}
           </span>
         )}
       </h2>
@@ -235,7 +244,11 @@ function Passages({
           card={card}
           coarse={coarse}
           noun="highlight"
-          head={(tools) => <Head count={list.length}>{tools}</Head>}
+          head={(tools, searchLine) => (
+            <Head count={list.length} searchLine={searchLine}>
+              {tools}
+            </Head>
+          )}
           footer={ahead}
           select={
             quiet
