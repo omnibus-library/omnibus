@@ -69,7 +69,7 @@ describe("sharedNoteAsHighlight", () => {
       spineIndex: 4,
       chapterTitle: "Ch 3",
       percentThroughBook: 61.5,
-      audience: { audience: "club", clubId: 1 },
+      audience: { audience: "club", clubIds: [1] },
     });
   });
 });

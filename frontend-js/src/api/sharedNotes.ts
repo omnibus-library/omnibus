@@ -85,7 +85,7 @@ export const sharedNoteAsHighlight = (note: SharedNote): Highlight => ({
   noteHtml: note.noteHtml,
   anchor: null,
   createdAt: note.createdAt,
-  audience: { audience: note.audience, clubId: note.club?.id ?? null },
+  audience: { audience: note.audience, clubIds: note.clubs.map((c) => c.id) },
   byAssistant: note.byAssistant,
   spineIndex: note.spineIndex,
   chapterTitle: note.chapterTitle,

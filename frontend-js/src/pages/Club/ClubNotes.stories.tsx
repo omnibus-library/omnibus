@@ -167,6 +167,26 @@ export const YourOwnNoteCanChangeWhoSeesIt: Story = {
   },
 };
 
+export const YourNoteSharedWithSeveralClubsIsAmongThisOnesNotes: Story = {
+  beforeEach() {
+    withNotes();
+    story.world.highlights = [
+      anOwnNote({
+        clubs: [
+          { id: 2, name: "Hard Science" },
+          { id: 1, name: "Sunday Readers" },
+        ],
+      }),
+    ];
+  },
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    await waitFor(() =>
+      expect(authors(panel)).toEqual(["Maya", "Ines", "Theo", "You"]),
+    );
+  },
+};
+
 export const OpenInBookGoesToThePassage: Story = {
   beforeEach() {
     story.world.highlights = [anOwnNote()];

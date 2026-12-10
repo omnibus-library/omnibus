@@ -75,6 +75,8 @@ const CLUB_NAMES: Record<number, string> = {
   1: "Sunday Readers",
   2: "Hard Science",
   3: "Silo Watch",
+  4: "Ash & Ink",
+  5: "Night Owls",
 };
 
 /** A highlight's `clubs` for the ids an audience write named, by name as the server sends them. */
@@ -137,7 +139,7 @@ export function annotationHandlers(
       record("PUT", `/api/highlights/${params.id}/audience`, body);
       change(Number(params.id), {
         audience: body.audience,
-        audience_club_id: body.club_id ?? null,
+        clubs: clubsNamed(body.club_ids),
       });
       return new HttpResponse(null, { status: 204 });
     }),

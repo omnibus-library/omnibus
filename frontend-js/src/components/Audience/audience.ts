@@ -27,16 +27,16 @@ export const audienceOptions = (
   { choice: EVERYONE, label: "Everyone" },
 ];
 
-/** The choices one highlight offers: the clubs reading the book, and the club it is shared with now if that one isn't. */
+/** The choices one highlight offers: the clubs reading the book, and the clubs it is shared with now that aren't. */
 export function audienceOptionsFor(
   current: AudienceChoice,
   reading: readonly AudienceClub[],
   mine: readonly AudienceClub[],
 ): AudienceOption[] {
-  const shared = current.audience === "club" ? current.clubId : null;
-  const kept = reading.some((c) => c.id === shared)
-    ? []
-    : mine.filter((c) => c.id === shared);
+  const kept = mine.filter(
+    (c) =>
+      current.clubIds.includes(c.id) && !reading.some((r) => r.id === c.id),
+  );
   return audienceOptions([...reading, ...kept]);
 }
 

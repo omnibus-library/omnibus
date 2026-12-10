@@ -25,11 +25,25 @@ export class HighlightsSelectBarComponent extends BaseComponent {
     await this.selectButton.click();
   }
 
-  /** Shares every ticked highlight with `audience`, a club's name, "Only me" or "Everyone", in one request. */
-  async shareWith(audience: string): Promise<void> {
+  /**
+   * Shares every ticked highlight in one request: with "Only me" or "Everyone", picked at once, or with
+   * each club named, ticked together and then shared by the menu's last item.
+   */
+  async shareWith(...audiences: string[]): Promise<void> {
     await this.shareButton.click();
+    const [only] = audiences;
+    if (audiences.length === 1 && (only === "Only me" || only === "Everyone")) {
+      await this.shareMenu
+        .getByRole("menuitem", { name: only, exact: true })
+        .click();
+      return;
+    }
+    for (const club of audiences)
+      await this.shareMenu
+        .getByRole("menuitemcheckbox", { name: club, exact: true })
+        .click();
     await this.shareMenu
-      .getByRole("menuitem", { name: audience, exact: true })
+      .getByRole("menuitem", { name: /^Share with / })
       .click();
   }
 

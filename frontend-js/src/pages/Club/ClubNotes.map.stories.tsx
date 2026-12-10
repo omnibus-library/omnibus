@@ -629,7 +629,7 @@ export const TheSheetClosesWhenYourNoteLeavesTheClub: Story = {
   play: async ({ canvas, userEvent }) => {
     const panel = await openNotes(canvas, userEvent);
     const sheet = await yourSheet(canvas, panel);
-    await userEvent.click(sheet.getByRole("radio", { name: "Only me" }));
+    await userEvent.click(sheet.getByRole("checkbox", { name: "Only me" }));
     await waitFor(() => expect(authors(panel)).toHaveLength(3));
     await waitFor(() =>
       expect(

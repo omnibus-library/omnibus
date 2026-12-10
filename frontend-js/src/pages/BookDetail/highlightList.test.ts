@@ -217,8 +217,8 @@ describe("filterHighlights' not-shared filter", () => {
   it("keeps only highlights no one else can see yet", () => {
     const list = [
       aHighlight({ id: 1 }),
-      aHighlight({ id: 2, audience: { audience: "club", clubId: 4 } }),
-      aHighlight({ id: 3, audience: { audience: "everyone", clubId: null } }),
+      aHighlight({ id: 2, audience: { audience: "club", clubIds: [4] } }),
+      aHighlight({ id: 3, audience: { audience: "everyone", clubIds: [] } }),
     ];
 
     expect(
