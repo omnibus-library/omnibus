@@ -5,6 +5,9 @@
 //  with the same search and colour filter. What a tab lists comes in as `BookMapItems` and each
 //  card is the tab's own; the rules live in `BookMap`, `HighlightList` and `HighlightsBrowse`, and this
 //  draws what they decide. Where a tab offers select mode, its ticks follow `HighlightSelection`.
+//  The open search row pins under the page's tabs by a sticky `visualEffect` offset, as the tabs do,
+//  not a pinned lazy header, and opening search scrolls it there. By chapter / All swaps unanimated:
+//  animating the lazy list's swap scrolled the page to its top.
 
 import SwiftUI
 
@@ -98,18 +101,35 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
     /// Other readers' notes, which select mode hides: they can't be picked.
     private var beside: [Highlight] { selecting ? [] : items.beside }
 
+    /// Which list a search would be of, as `content` draws it.
+    private enum SearchHome { case unsearchable, flat, mapped }
+
+    private var searchHome: SearchHome {
+        if items.counted.isEmpty && beside.isEmpty { return .unsearchable }
+        return switch structure {
+        case .waiting: .unsearchable
+        case .failed, .unmapped: .flat
+        case .ready: .mapped
+        }
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             VStack(alignment: .leading, spacing: 0) {
                 content(proxy)
             }
-            .padding(.top, searchOpen && !selecting ? -pinOffset : 0)
+            // Only the search row's marker gives this room back.
+            .padding(.top, searchOpen && searchHome != .unsearchable && !selecting ? -pinOffset : 0)
         }
         .onChange(of: items.counted.map(\.id) + items.beside.map(\.id)) {
             guard case .ready(let built) = structure, browse != nil else { return }
             browse?.reconcile(with: fullMap(built))
         }
         .onChange(of: searchFocused) { onSearchFocus(searchFocused) }
+        // A search belongs to the list it was typed over: when that list goes, so does the search.
+        .onChange(of: searchHome) { closeSearch() }
+        // A tab change drops the field without its focus ever changing.
+        .onDisappear { onSearchFocus(false) }
         // "Not shared yet" is select mode's own filter, so it goes with it.
         .onChange(of: selecting) {
             if !selecting {
@@ -276,7 +296,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                 map: map, mark: mark,
                 summary: current.isSearching ? HighlightList.searchSummary(map) : nil,
                 searching: current.isSearching,
-                ghost: current.isSearching || current.filter.color != nil ? fullMap(built) : nil,
+                ghost: current.filter.narrows ? fullMap(built) : nil,
                 jumps: !searchOpen, authors: items.shared,
                 noun: words.noun, idPrefix: words.idPrefix
             ) { column in
@@ -471,6 +491,14 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
             }
             .padding(.top, 8)
         }
+    }
+
+    /// Puts the heading back and drops the search, in either list.
+    private func closeSearch() {
+        searchFocused = false
+        searchOpen = false
+        flatFilter.query = ""
+        if browse?.isSearching == true { browse?.clearSearch() }
     }
 
     /// Scrolls the page to put the search row just under the pinned tabs, once the row has replaced the

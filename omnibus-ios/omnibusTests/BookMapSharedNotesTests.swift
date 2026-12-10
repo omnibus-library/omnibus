@@ -309,6 +309,18 @@ struct HighlightsControlsTests {
         #expect(narrow.reduce(0, +) + 4 <= 280.001)
     }
 
+    @Test("tapReach grows a slim control to 44 tall and leaves a tall one alone", arguments: [
+        (30.0, 44.0), (31.0, 44.0), (34.0, 44.0), (50.0, 50.0),
+    ])
+    func tapReachGrowsASlimControlTo44(_ height: Double, _ reach: Double) {
+        let rect = CGRect(x: 0, y: 10, width: 100, height: height)
+        let shape = TapReach().path(in: rect).boundingRect
+
+        // A path keeps its points as floats.
+        #expect(abs(shape.height - reach) < 0.001)
+        #expect(abs(shape.midY - rect.midY) < 0.001)
+    }
+
     @MainActor @Test("fits the search's scope pill on a narrow phone")
     func fitsTheScopePillOnANarrowPhone() {
         let pill = PillSwitch(

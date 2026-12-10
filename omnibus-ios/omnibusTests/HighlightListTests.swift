@@ -140,6 +140,14 @@ struct HighlightColorFilterTests {
 
         #expect(ids(found) == [1, 2, 3])
     }
+
+    @Test("narrows is set by a search, a colour or Not shared yet, never by a blank query or a scope")
+    func narrowsIsSetByASearchAColourOrUnsharedOnly() {
+        #expect(!HighlightFilter(scope: .notes, query: "  ").narrows)
+        #expect(HighlightFilter(query: "fire").narrows)
+        #expect(HighlightFilter(color: .rose).narrows)
+        #expect(HighlightFilter(unsharedOnly: true).narrows)
+    }
 }
 
 private func noted(_ id: Int64, _ note: String) -> Highlight {

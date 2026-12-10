@@ -41,6 +41,9 @@ struct HighlightFilter: Equatable {
     var query = ""
     /// Select mode's "Not shared yet": only the highlights no one else can see.
     var unsharedOnly = false
+
+    /// Whether the filter leaves out anything: a search, a colour or "Not shared yet".
+    var narrows: Bool { query.nilIfBlank != nil || color != nil || unsharedOnly }
 }
 
 /// What sorting and searching read off each highlight — the document it sits in, where in it, and its

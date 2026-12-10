@@ -7,7 +7,7 @@ import SwiftUI
 
 /// All and the five colours, one tap each. The colours are named only here: the map has no legend.
 struct ColorChips: View {
-    // The chips stand 32 tall; each reaches 6 above and below for a finger.
+    // The chips stand 31 and 32 tall; each reaches above and below to 44 for a finger.
     /// `nil` is All.
     let selection: HighlightColor?
     /// Leads each chip's accessibility identifier: `<prefix>-colour-rose`.
@@ -33,7 +33,7 @@ struct ColorChips: View {
                     .tapReach()
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("All colors")
+            .accessibilityLabel("All colours")
             .accessibilityAddTraits(selection == nil ? .isSelected : [])
             .accessibilityIdentifier("\(idPrefix)-colour-all")
 
@@ -56,11 +56,13 @@ struct ColorChips: View {
     }
 }
 
-/// Grows a control's tap target 6 points up and down, so a slim control still meets the 44-point minimum
-/// without its row standing that tall.
-private struct TapReach: Shape {
+/// Grows a control's tap target evenly up and down to the 44-point minimum, without its row standing
+/// that tall.
+struct TapReach: Shape {
+    static let minimum: CGFloat = 44
+
     func path(in rect: CGRect) -> Path {
-        Path(rect.insetBy(dx: 0, dy: -6))
+        Path(rect.insetBy(dx: 0, dy: -max(0, (Self.minimum - rect.height) / 2)))
     }
 }
 

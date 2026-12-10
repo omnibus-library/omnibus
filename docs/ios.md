@@ -284,12 +284,9 @@ audience tag, "Who can see it", select-to-share or locked count.
 
 Search works with or without a map: a book with no map (one document, no text, chapters that
 failed to load) lists its notes flat in book order with the same field, scopes and colour filter,
-through the same `HighlightList.filtered`. While a search is open its field-and-Cancel row pins
-under the page's tab strip the way the strip pins (a sticky `visualEffect` offset, not a pinned
-lazy header), opening search scrolls the page to put it there, and the page's action bar stays
-under the keyboard while the field has focus (`ignoresSafeArea(.keyboard)`, driven by
-`onSearchFocus`) so the results above it stay in view. Swapping By chapter for All is not animated:
-the animated swap of the lazy list scrolled the page to its top.
+through the same `HighlightList.filtered`. The page keeps its action bar under the keyboard while
+the field has focus (`ignoresSafeArea(.keyboard)`, driven by the browser's `onSearchFocus`), so the
+results above it stay in view.
 
 ## Reader
 
