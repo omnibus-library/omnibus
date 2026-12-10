@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { AudienceChoice, HighlightColor } from "../../api";
-import { AudienceList } from "../../components/Audience/AudiencePicker";
+import { AudienceSeenBy } from "../../components/Audience/AudiencePicker";
 import type { AudienceOption } from "../../components/Audience/audience";
 import { HIGHLIGHT_COLORS } from "../../components/ColorChips/ColorChips";
 import { Scrim } from "./DrawerShell";
@@ -77,7 +77,7 @@ export function SelectionPopover({
   audience,
 }: SelectionPopoverProps) {
   const popover = useRef<HTMLDivElement>(null);
-  // The swatch row alone is 44px tall; Who can see it makes it much taller.
+  // The swatch row alone is 44px tall; the Seen by row adds about as much again.
   const [height, setHeight] = useState(44);
   useLayoutEffect(() => {
     if (popover.current) setHeight(popover.current.offsetHeight);
@@ -124,7 +124,7 @@ export function SelectionPopover({
             <path d="M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
           </Act>
         </div>
-        {audience && <AudienceList {...audience} />}
+        {audience && <AudienceSeenBy {...audience} />}
       </div>
     </>
   );

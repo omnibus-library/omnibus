@@ -1,5 +1,82 @@
-/* Who can see it: radio rows in the reader's selection popover and the club page's note menu,
-   pills under the highlights list's Share with. The checks take the accent, not the browser's blue. */
+/* Who can see it: the Seen by row in the reader's selection popover, which opens its choices as
+   a menu; radio rows in a highlight's actions sheet; pills under the highlights list's Share
+   with; and the tag naming who sees a highlight today. The checks take the accent. */
+
+.aud-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.aud-seen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 6px 0 0 2px;
+  border-top: 1px solid var(--line-2);
+}
+.aud-seen-label {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.aud-seen-more {
+  position: relative;
+  min-width: 0;
+}
+.aud-seen-more .shd-menu {
+  min-width: 284px;
+}
+.aud-seen-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink-0);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .aud-seen-btn:hover {
+    background: var(--bg-2);
+  }
+}
+@media (pointer: coarse) {
+  .aud-seen-btn {
+    min-height: 44px;
+  }
+}
+.aud-seen-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.aud-seen-icon,
+.aud-seen-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--ink-2);
+}
+.aud-seen-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .aud-list {
   margin: 0;

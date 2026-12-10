@@ -4,7 +4,7 @@
 |---|---|
 | **Runs** | on its own |
 | **Owner-only** | no; a club is yours once you create it |
-| **Surfaces** | web (create, invite, pick a book, share a note, change who sees it) |
+| **Surfaces** | web (create, invite, pick a book, share a note from the reader and from the book page, change who sees it) |
 | **Actions** | `club.create`, `club.invite`, `club.start`, `highlight.share`, `highlight.audience`, `nav.club` |
 
 Start a club, invite another reader, give it a book, then share a passage of
@@ -27,9 +27,9 @@ as a missing note. Your own notes always show.
 the EPUB reader's selection menu and nowhere in the PDF or comic readers.
 Pick a book with an EPUB file.
 
-**Sharing from the book page is not built yet.** The club's **Share
-highlights** link opens the book's page on its **Highlights & Journal** tab,
-which has no way to share there yet. Do not report that as a broken link.
+**Share highlights opens the book's page, not a list of its own.** The club's
+**Share highlights** link opens the book's **Highlights** tab already in
+select mode; sharing happens there.
 
 ## Steps
 
@@ -54,12 +54,18 @@ which has no way to share there yet. Do not report that as a broken link.
    just made names your club. Click **Select**, tick one other highlight if you
    have one, pick your club under **Share with**, and click **Share**. Journal
    `highlight.share` for each.
-7. Go back to the club's page and open **Notes**. Your passage is there under
-   its chapter, marked **You**, with the colour you chose on its stripe.
-8. On your note, open **⋯**, then **Who can see it**, and choose **Only me**.
-   The note leaves the club's Notes tab. Journal `highlight.audience` with the
-   passage, `club` before and `private` after.
-9. Reload the club's page and confirm steps 3, 4 and 8 held.
+7. Go back to the club's page, open **Notes** and click **Share highlights**.
+   The book's **Highlights** tab opens with a bar of **0 selected**. Each card
+   says who can see it. Tick one highlight that reads **Only me** (press
+   **Not shared yet** to see only those), choose **Share with** and your club;
+   it now names your club. Journal `highlight.share` with the passage. Press
+   **Done**.
+8. Go back to the club's page and open **Notes**. Your passages are there under
+   their chapters, marked **You**, with the colours you chose on their stripes.
+9. On one of your notes, open **⋯**, then **Who can see it**, and choose
+   **Only me**. The note leaves the club's Notes tab. Journal
+   `highlight.audience` with the passage, `club` before and `private` after.
+10. Reload the club's page and confirm steps 3, 4 and 9 held.
 
 ## Journal
 
@@ -77,8 +83,9 @@ audience. `highlight.audience` with the passage, before and after.
   while it is the only club of yours reading the book.
 - A highlight made for the club shows on the club's Notes tab as yours, and
   leaves it once you choose **Only me**.
-- Each row in the reader's highlights list names who sees it, and Share
-  changes every ticked row and no other.
+- Each row in the reader's highlights list, and each card on the book's
+  Highlights tab, names who sees it, and Share changes every ticked one and
+  no other.
 
 ## Fail
 
@@ -88,7 +95,8 @@ audience. `highlight.audience` with the passage, before and after.
 - The selection menu defaults to **Only me** while exactly one of your clubs
   is reading the book, or to a club while none is.
 - A shared highlight shows on the Notes tab of a club it was not shared with.
-- Share changes a highlight you did not tick.
+- Share changes a highlight you did not tick, or one a filter hid after you
+  ticked it.
 - The club, the invitation or the book is gone after a reload.
 
 ## Sharp edges

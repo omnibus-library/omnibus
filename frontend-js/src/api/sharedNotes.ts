@@ -11,6 +11,7 @@ import type {
   NoteAudience as NoteAudienceWire,
   SharedNotesOutput,
 } from "./generated/schemas";
+import type { Highlight } from "./reading";
 
 /** Who can see a highlight: only its author, one club, or every reader. */
 export type NoteAudience = NoteAudienceWire;
@@ -65,10 +66,31 @@ export function toSharedNote(wire: SharedNoteWire) {
 
 export type SharedNote = ReturnType<typeof toSharedNote>;
 
-/** The notes you can read, and how many are still ahead of you. */
+/**
+ * Another reader's note in a highlight's shape, for the lists and the book map: no range to open, and its
+ * own place in the book as `percentThroughBook`, finer than a highlight's, which is its document's start.
+ */
+export const sharedNoteAsHighlight = (note: SharedNote): Highlight => ({
+  id: note.id,
+  bookUuid: note.bookUuid,
+  color: note.color,
+  text: note.text,
+  note: note.note,
+  noteHtml: note.noteHtml,
+  anchor: null,
+  createdAt: note.createdAt,
+  audience: { audience: note.audience, clubId: note.club?.id ?? null },
+  byAssistant: note.byAssistant,
+  spineIndex: note.spineIndex,
+  chapterTitle: note.chapterTitle,
+  percentThroughBook: note.positionBp / 100,
+});
+
+/** The notes you can read, and how many are still ahead of you: of the locked ones, only their count. */
 export type SharedNotes = { notes: SharedNote[]; lockedCount: number };
 
-const toSharedNotes = (wire: SharedNotesOutput): SharedNotes => ({
+/** Parses a shared-notes read, keeping nothing of a locked note but the count. */
+export const toSharedNotes = (wire: SharedNotesOutput): SharedNotes => ({
   notes: wire.notes.map(toSharedNote),
   lockedCount: wire.locked_count,
 });

@@ -27,7 +27,10 @@ must never affect what you see.
    nothing, and notes live in that panel alone. The detail page's Highlights
    tab shows each passage's colour, and its card's ⋯ menu (**Highlight
    actions**) recolours and deletes, so colour is checkable there too; search
-   and the colour filter should list yours.
+   and the colour filter should list yours. If your account is in a club, the
+   tab may also list clubmates' notes in their chapters, under their names
+   (see Fail), and each of your cards says who can see it — a new highlight
+   reads "Only me" unless you shared it as you made it.
 6. Change the colour and confirm it sticks.
 7. **Delete a highlight only if you have made more than one in this run**, and
    never the last one standing. Every highlight you leave behind is evidence the
@@ -70,9 +73,15 @@ highlights changed.
   range.
 - It disappears after a reload.
 - A note attaches to the wrong highlight, or comes back empty or truncated.
-- You see a highlight you did not create. **Report this at high severity** —
-  highlights are per-user and cross-user leakage is the most serious thing this
-  flow can find.
+- You see a highlight you did not create, shown as yours. **Report this at high
+  severity** — highlights are per-user and cross-user leakage is the most
+  serious thing this flow can find. A note on the detail page's Highlights tab
+  that names another reader, with their avatar (and "via assistant" when their
+  assistant wrote it), is expected: it is a clubmate's note, or one shared with
+  everyone, that you have read past. Its card offers only Quote card and Copy,
+  and it counts toward nothing of yours. One that names another reader but sits
+  ahead of your place in the book is a leak — notes still ahead show only as
+  the "N club notes ahead" line.
 - The saved-passages list disagrees with the reader about what exists.
 
 ## Sharp edges

@@ -41,7 +41,8 @@ export class ClubPage extends BasePage {
     this.pickDialog = page.getByTestId("pick-book");
     this.librarySearch = this.pickDialog.getByLabel("Search the library");
     this.notesPanel = page.getByRole("tabpanel", { name: "Notes" });
-    this.notes = this.notesPanel.getByTestId("club-note");
+    // The tab lists the club's notes on the book page's highlight cards.
+    this.notes = this.notesPanel.getByTestId("highlight-card");
     this.notesAhead = this.notesPanel.getByTestId("club-notes-ahead");
     this.noNotes = this.notesPanel.getByText(
       "Highlights shared with the club show here.",

@@ -18,8 +18,11 @@ import { MEMBERS_ONLY, NO_NOTES, NOT_TRACKED } from "./ClubNotes";
 import { clubMeta, opened, story, writes } from "./clubStoryMeta";
 import {
   authors,
+  fold,
   notesIn,
   openNotes,
+  rowOpen,
+  rowTitles,
   seedNotes,
   windowOf,
   withNotes,
@@ -39,36 +42,39 @@ export const NotesSitUnderTheirChapterInBookOrder: Story = {
   play: async ({ canvas, userEvent }) => {
     const panel = await openNotes(canvas, userEvent);
     await waitFor(() =>
-      expect(panel.getAllByTestId("club-note-part")).toHaveLength(2),
+      expect(rowTitles(panel)).toEqual(["Chapter 1", "Chapter 2"]),
     );
-    const [first, second] = panel.getAllByTestId("club-note-part");
-    await expect(first).toHaveTextContent(/Ch\. 1Chapter 1.*2/);
-    await expect(second).toHaveTextContent(/Ch\. 2Chapter 2.*1/);
+    await expect(
+      panel.getByRole("button", { name: "Chapter 1, 2 notes", expanded: true }),
+    ).toBeVisible();
     await expect(authors(panel)).toEqual(["Maya", "Ines", "Theo"]);
     await expect(
       panel.getByRole("heading", { name: /Notes/ }),
     ).toHaveTextContent("Notes 3");
 
-    const [maya, ines] = panel.getAllByTestId("club-note");
+    const [maya, ines] = panel.getAllByTestId("highlight-card");
+    if (!maya || !ines) throw new Error("no cards");
     await expect(maya).toHaveTextContent(
       "The Beauty of the House is immeasurable; its Kindness infinite.",
     );
-    await expect(maya).toHaveTextContent("Ch. 1 · 14 Nov");
+    // Another reader's note names the chapter it carries, having no range of its own.
+    await expect(within(maya).getByTestId("highlight-meta")).toHaveTextContent(
+      /^Chapter 1 · /,
+    );
     await expect(maya).not.toHaveTextContent("via assistant");
     await expect(ines).toHaveTextContent("via assistant");
     // The stripe takes the highlight's colour.
-    await expect(ines?.style.getPropertyValue("--stripe")).toBe(
-      "var(--hl-blue)",
-    );
+    await expect(ines).toHaveAttribute("data-color", "blue");
 
     // Locked notes are only counted: none of their text reaches the page.
     await expect(panel.getByTestId("club-notes-ahead")).toHaveTextContent(
       "4 notes ahead of you",
     );
-    // Others' notes have no menu of their own.
+    // Others' notes have no menu, and the club's tab has no select mode: Share highlights shares.
     await expect(
-      panel.queryByRole("button", { name: "More for your note" }),
+      within(maya).queryByRole("button", { name: "Highlight actions" }),
     ).toBeNull();
+    await expect(panel.queryByTestId("highlights-select")).toBeNull();
   },
 };
 
@@ -77,13 +83,15 @@ export const SearchNarrowsTheNotes: Story = {
   play: async ({ canvas, userEvent }) => {
     const panel = await openNotes(canvas, userEvent);
     const search = await panel.findByRole("searchbox", {
-      name: "Search passages and notes",
+      name: "Search notes",
     });
     await userEvent.type(search, "albatross");
     await expect(authors(panel)).toEqual(["Ines"]);
     await userEvent.clear(search);
     await userEvent.type(search, "nowhere in any note");
-    await expect(panel.getByText("No notes match.")).toBeVisible();
+    await expect(panel.getByTestId("highlights-no-match")).toHaveTextContent(
+      "No notes match",
+    );
     // The count ahead stays: it isn't about what matches.
     await expect(panel.getByTestId("club-notes-ahead")).toBeVisible();
   },
@@ -93,7 +101,10 @@ export const AChapterFoldsAway: Story = {
   beforeEach: withNotes,
   play: async ({ canvas, userEvent }) => {
     const panel = await openNotes(canvas, userEvent);
-    const head = await panel.findByRole("button", { name: /Ch\. 1/ });
+    const head = await panel.findByRole("button", {
+      name: "Chapter 1, 2 notes",
+      expanded: true,
+    });
     await expect(head).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(head);
     await expect(head).toHaveAttribute("aria-expanded", "false");
@@ -111,21 +122,27 @@ export const YourOwnNoteCanChangeWhoSeesIt: Story = {
     await waitFor(() =>
       expect(authors(panel)).toEqual(["Maya", "Ines", "Theo", "You"]),
     );
-    // Open in book is there at rest; the rest is in the ⋯ menu.
+    const yours = within(
+      panel
+        .getAllByTestId("highlight-card")
+        .find((c) => c.dataset.highlightId === "801") as HTMLElement,
+    );
+    // Open in book is there at rest; every note here is the club's, so none wears a tag.
     await expect(
-      panel.getByRole("link", { name: "Open in book" }),
+      yours.getByRole("link", { name: "Open in book" }),
     ).toBeVisible();
+    await expect(panel.queryByTestId("highlight-audience")).toBeNull();
     await userEvent.click(
-      panel.getByRole("button", { name: "More for your note" }),
+      yours.getByRole("button", { name: "Highlight actions" }),
     );
     const actions = within(
-      canvas.getByRole("menu", { name: "More for your note" }),
+      canvas.getByRole("menu", { name: "Highlight actions" }),
     );
     await expect(
       actions.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["Recolour", "Who can see it", "Delete"]);
+    ).toEqual(["Who can see itSunday Readers", "Delete"]);
     await userEvent.click(
-      actions.getByRole("menuitem", { name: "Who can see it" }),
+      actions.getByRole("menuitem", { name: /Who can see it/ }),
     );
     const audiences = within(
       await canvas.findByRole("menu", { name: "Who can see it" }),
@@ -175,7 +192,7 @@ export const NoNotesYet: Story = {
     await expect(await panel.findByText(NO_NOTES)).toBeVisible();
     await expect(panel.queryByTestId("club-notes-ahead")).toBeNull();
     await expect(
-      panel.queryByRole("searchbox", { name: "Search passages and notes" }),
+      panel.queryByRole("searchbox", { name: "Search notes" }),
     ).toBeNull();
     // Share highlights opens the book page, which shows its Highlights tab.
     await expect(
@@ -241,9 +258,12 @@ export const OverviewShowsTheLatestNote: Story = {
     const card = within(
       await canvas.findByRole("region", { name: "Latest note" }),
     );
-    // Theo's, made last.
-    await expect(card.getByTestId("club-note")).toHaveTextContent(
+    // Theo's, made last, on the same card as the Notes tab's.
+    await expect(await card.findByTestId("highlight-card")).toHaveTextContent(
       "I am the Beloved Child of the House.",
+    );
+    await expect(card.getByTestId("highlight-author")).toHaveTextContent(
+      "Theo",
     );
     await userEvent.click(card.getByRole("button", { name: /All 3/ }));
     await expect(
@@ -265,6 +285,24 @@ export const OverviewHasNoLatestNoteWithoutNotes: Story = {
   },
 };
 
+/** Finishes Piranesi from the club's menu, so Babel, first up next, starts. */
+async function finishPiranesi(
+  canvas: ReturnType<typeof within>,
+  userEvent: { click: (e: Element) => Promise<void> },
+) {
+  await userEvent.click(canvas.getByRole("button", { name: "Club actions" }));
+  await userEvent.click(
+    canvas.getByRole("menuitem", { name: "Finish Piranesi…" }),
+  );
+  const dialog = within(
+    canvas.getByRole("dialog", { name: "Finish Piranesi?" }),
+  );
+  await userEvent.click(dialog.getByRole("button", { name: "Finish" }));
+  await waitFor(() =>
+    expect(canvas.getByText(/^Reading/)).toHaveTextContent("Reading Babel"),
+  );
+}
+
 export const StartingTheNextBookShowsItsNotes: Story = {
   beforeEach: withNotes,
   play: async ({ canvas, userEvent }) => {
@@ -272,36 +310,19 @@ export const StartingTheNextBookShowsItsNotes: Story = {
     await waitFor(() =>
       expect(authors(panel)).toEqual(["Maya", "Ines", "Theo"]),
     );
-    const [club] = story.world.clubs;
-    if (club)
-      club.notes = {
-        notes: [
-          aSharedNote({
-            id: 601,
-            book_uuid: CLUB_BOOKS.babel.uuid,
-            text: "That is just what translation is.",
-            note: null,
-            note_html: null,
-          }),
-        ],
-        locked: 0,
-      };
-
-    await userEvent.click(canvas.getByRole("button", { name: "Club actions" }));
-    await userEvent.click(
-      canvas.getByRole("menuitem", { name: "Finish Piranesi…" }),
+    seedNotes([
+      aSharedNote({
+        id: 601,
+        book_uuid: CLUB_BOOKS.babel.uuid,
+        text: "That is just what translation is.",
+        note: null,
+        note_html: null,
+      }),
+    ]);
+    await finishPiranesi(canvas, userEvent);
+    await expect(await panel.findByRole("blockquote")).toHaveTextContent(
+      "That is just what translation is.",
     );
-    const dialog = within(
-      canvas.getByRole("dialog", { name: "Finish Piranesi?" }),
-    );
-    await userEvent.click(dialog.getByRole("button", { name: "Finish" }));
-
-    await waitFor(() =>
-      expect(canvas.getByText(/^Reading/)).toHaveTextContent("Reading Babel"),
-    );
-    await expect(
-      await panel.findByText("That is just what translation is."),
-    ).toBeVisible();
     await expect(panel.queryByText(/The Beauty of the House/)).toBeNull();
   },
 };
@@ -334,38 +355,22 @@ export const TheNextBookStartsItsNotesFresh: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     const panel = await openNotes(canvas, userEvent);
-    await waitFor(() =>
-      expect(panel.getByTestId("club-notes-fold")).toBeVisible(),
-    );
+    await waitFor(() => expect(fold(panel)).toBeVisible());
     // Babel's one note sits in Chapter 2, where Piranesi had none.
-    seedNotes(
-      [
-        aSharedNote({
-          id: 601,
-          book_uuid: CLUB_BOOKS.babel.uuid,
-          text: "That is just what translation is.",
-          note: null,
-          note_html: null,
-          spine_index: 2,
-          chapter_title: "Chapter 2",
-          book_position_bp: 2000,
-        }),
-      ],
-      0,
-    );
+    seedNotes([
+      aSharedNote({
+        id: 601,
+        book_uuid: CLUB_BOOKS.babel.uuid,
+        text: "That is just what translation is.",
+        note: null,
+        note_html: null,
+        spine_index: 2,
+        chapter_title: "Chapter 2",
+        book_position_bp: 2000,
+      }),
+    ]);
     hold();
-
-    await userEvent.click(canvas.getByRole("button", { name: "Club actions" }));
-    await userEvent.click(
-      canvas.getByRole("menuitem", { name: "Finish Piranesi…" }),
-    );
-    const dialog = within(
-      canvas.getByRole("dialog", { name: "Finish Piranesi?" }),
-    );
-    await userEvent.click(dialog.getByRole("button", { name: "Finish" }));
-    await waitFor(() =>
-      expect(canvas.getByText(/^Reading/)).toHaveTextContent("Reading Babel"),
-    );
+    await finishPiranesi(canvas, userEvent);
     await waitFor(() =>
       expect(
         storyClient().getQueryState(
@@ -376,16 +381,15 @@ export const TheNextBookStartsItsNotesFresh: Story = {
     // Piranesi's notes never show under Babel.
     await expect(panel.queryByTestId("club-notes-count")).toBeNull();
     await expect(panel.queryByTestId("club-notes-ahead")).toBeNull();
+    await expect(panel.queryByTestId("highlight-card")).toBeNull();
 
     notesGate.release();
-    await expect(
-      await panel.findByText("That is just what translation is."),
-    ).toBeVisible();
+    await expect(await panel.findByRole("blockquote")).toHaveTextContent(
+      "That is just what translation is.",
+    );
     // One note opens every chapter, as on a fresh look.
-    await expect(panel.queryByTestId("club-notes-fold")).toBeNull();
-    await expect(
-      panel.getByTestId("club-note-part").querySelector("button"),
-    ).toHaveAttribute("aria-expanded", "true");
+    await expect(fold(panel)).toBeNull();
+    await expect(rowOpen(panel, "Chapter 2")).toBe("true");
   },
 };
 

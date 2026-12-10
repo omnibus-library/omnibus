@@ -70,6 +70,7 @@ import {
   type SeriesSummary,
   type SessionLogEntry,
   SetStackSeries,
+  type SharedNote,
   type Shelf,
   type ShelfSummary,
   type TagWeight,
@@ -1192,7 +1193,13 @@ export function paletteHandler(
   });
 }
 
-/** `GET /api/auth/registration`: whether self-registration is open. */
+/** `GET /api/books/{uuid}/shared-notes`: other readers' unlocked `notes` on any book, and `locked` more ahead; none by default. */
+export function sharedNotesHandler(notes: SharedNote[] = [], locked = 0) {
+  return http.get("/api/books/:uuid/shared-notes", () =>
+    HttpResponse.json({ notes, locked_count: locked }),
+  );
+}
+
 /** The top bar's read of your clubs: none, so the Clubs link shows; `disabled` answers as the server does with clubs off. */
 export function clubsNavHandler(disabled = false) {
   return http.get("/api/clubs", () =>
@@ -1202,6 +1209,7 @@ export function clubsNavHandler(disabled = false) {
   );
 }
 
+/** `GET /api/auth/registration`: whether self-registration is open. */
 export function registrationHandler(enabled: boolean) {
   return getGetRegistrationMockHandler200({ enabled });
 }
