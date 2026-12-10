@@ -33,11 +33,13 @@
   --plate-y: 0px;
   --below: 24px;
   --pad-top: 40px;
+  /* How far the reader's label rises from its resting place to clear the stacks under it (`--clear-at`, measured). */
+  --lift: max(0px, var(--clear-at, 0px) + 3px - var(--plate) - 6px);
   --bm-match: color-mix(in oklch, var(--hl-amber) 62%, var(--ink-0));
   display: flex;
   gap: 3px;
   margin-bottom: 20px;
-  padding: var(--pad-top) 28px 20px;
+  padding: calc(var(--pad-top) + var(--lift)) 28px 20px;
   border-radius: 16px;
   background: var(--bg-1);
 }
@@ -50,8 +52,8 @@
   padding-bottom: 16px;
 }
 /*
- * Above the plate, from the bottom up: the match count over its bar, the faces over that, then the reader's
- * label over both. Each height is measured up from the plate's foot.
+ * Above the plate, from the bottom up: the match count over its bar, then the faces over that. Each height is
+ * measured up from the plate's foot. The reader's label clears every stack under it, its neighbours' too.
  */
 .bm-col {
   --hit-top: calc(
@@ -60,7 +62,6 @@
   );
   --count-top: calc(var(--counted, 0) * (var(--hit-top) + 16px));
   --faces-at: max(var(--plate) + 4px, var(--count-top) + 3px);
-  --faces-top: calc(var(--has-faces, 0) * (var(--faces-at) + 16px));
   position: relative;
   flex: 1 1 0;
   min-width: 6px;
@@ -68,21 +69,6 @@
 }
 .bm-col:has(> .bm-match) {
   --counted: 1;
-}
-.bm-col:has(> .bm-faces) {
-  --has-faces: 1;
-}
-/* Room for the reader's label once something in its column lifts it. */
-.bm:has(> .bm-col > .bm-faces ~ .bm-you) {
-  padding-top: calc(var(--pad-top) + 16px);
-}
-@media (min-width: 721px) {
-  .bm:has(> .bm-col > .bm-match ~ .bm-you) {
-    padding-top: calc(var(--pad-top) + 16px);
-  }
-  .bm:has(> .bm-col > .bm-faces ~ .bm-match ~ .bm-you) {
-    padding-top: calc(var(--pad-top) + 32px);
-  }
 }
 /* Too many columns for their floors to fit side by side. */
 .bm.is-dense {
@@ -150,6 +136,11 @@
   pointer-events: none;
   translate: -50% 0;
 }
+/* The reader's line rises through its own column's count, so the numeral sits over it on the map's ground. */
+.bm-col:has(> .bm-you) > .bm-match {
+  z-index: 1;
+  background: var(--bg-1);
+}
 button.bm-plate {
   cursor: pointer;
 }
@@ -198,13 +189,9 @@ button.bm-plate:focus-visible {
 .bm[data-marks="dots"] .bm-col.is-ahead .bm-num {
   color: var(--ink-3);
 }
-/* The line stands through the plate; its label rides above, centred on it, and over the column's count and faces. */
+/* The line stands through the plate; its label rides above, centred on it, and over any count or faces under it. */
 .bm-you {
-  --you-at: max(
-    calc(var(--plate) + 6px),
-    calc(var(--count-top) + 3px),
-    calc(var(--faces-top) + 2px)
-  );
+  --you-at: calc(var(--plate) + 6px + var(--lift));
   position: absolute;
   top: calc(var(--plate) - var(--you-at));
   width: 2px;
@@ -860,13 +847,13 @@ button.bm-plate:focus-visible {
     --below: 26px;
     --pad-top: 30px;
     gap: 2px;
-    padding: var(--pad-top) 14px 12px;
+    padding: calc(var(--pad-top) + var(--lift)) 14px 12px;
   }
   .bm[data-marks="dots"] {
     --plate: 44px;
     --below: 22px;
     --dot: 8px;
-    padding: var(--pad-top) 14px 10px;
+    padding: calc(var(--pad-top) + var(--lift)) 14px 10px;
   }
   .bm[data-marks="dots"]:not(.is-dense) {
     gap: 6px;

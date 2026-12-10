@@ -67,7 +67,14 @@ export async function expectApartInside(
   }
 }
 
-/** The reading column's faces, match count and You label: none over another, or outside the map. */
+/** Whether `a` and `b` share any horizontal span on screen. */
+const sideBySide = (a: DOMRect, b: DOMRect) =>
+  a.left < b.right && b.left < a.right;
+
+/**
+ * The reading column's faces, match count and You label: none over another, or outside the map. The label is
+ * wider than a narrow column, so any other column's faces or count under it must clear it too.
+ */
 export async function expectReadingColumnClear(map: HTMLElement) {
   const column = found(
     within(map)
@@ -75,10 +82,56 @@ export async function expectReadingColumnClear(map: HTMLElement) {
       .closest<HTMLElement>('[data-testid="map-column"]'),
     "the reading column",
   );
+  const label = found(
+    column.querySelector<HTMLElement>(".bm-you-label"),
+    "the You label",
+  );
   const labels = [
-    within(column).getByTestId("map-faces"),
+    within(column).queryByTestId("map-faces"),
     within(column).queryByTestId("map-match"),
-    column.querySelector(".bm-you-label"),
+    label,
   ].filter((el): el is HTMLElement => el !== null);
   await expectApartInside(labels, map);
+  const pill = label.getBoundingClientRect();
+  for (const other of within(map).getAllByTestId("map-column")) {
+    if (other === column || !sideBySide(other.getBoundingClientRect(), pill))
+      continue;
+    for (const near of [
+      within(other).queryByTestId("map-faces"),
+      within(other).queryByTestId("map-match"),
+    ]) {
+      if (near) await expectApartInside([label, near], map);
+    }
+  }
+}
+
+/**
+ * Where the reader's line crosses the reading column's match count, the count is drawn over it on an opaque
+ * backing, so the numeral stays whole. A count not drawn, or clear of the line, passes.
+ */
+export async function expectCountOverTheLine(map: HTMLElement) {
+  const line = within(map).getByTestId("map-marker");
+  const count = line
+    .closest('[data-testid="map-column"]')
+    ?.querySelector<HTMLElement>('[data-testid="map-match"]');
+  if (!count) return;
+  const a = line.getBoundingClientRect();
+  const b = count.getBoundingClientRect();
+  if (
+    b.width === 0 ||
+    !sideBySide(a, b) ||
+    a.bottom <= b.top ||
+    b.bottom <= a.top
+  )
+    return;
+  const x = (Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2;
+  const y = (Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) / 2;
+  // Both ignore the pointer, so hit testing would look through them to the plate; it reads paint order once they don't.
+  for (const el of [line, count]) el.style.pointerEvents = "auto";
+  const top = document.elementFromPoint(x, y);
+  for (const el of [line, count]) el.style.pointerEvents = "";
+  await expect(top !== null && count.contains(top)).toBe(true);
+  await expect(getComputedStyle(count).backgroundColor).not.toMatch(
+    /^(transparent|rgba\(.*,\s*0\))$/,
+  );
 }

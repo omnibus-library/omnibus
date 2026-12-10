@@ -3,10 +3,16 @@ import { expect, type UserEventObject, waitFor, within } from "storybook/test";
 import { toBookDetail } from "../../api";
 import { ToastProvider } from "../../components/Toast/Toast";
 import { aSharedNote, PEOPLE } from "../../testing/clubHandlers";
-import { expectReadingColumnClear, found, nth } from "../../testing/dom";
+import {
+  expectCountOverTheLine,
+  expectReadingColumnClear,
+  found,
+  nth,
+} from "../../testing/dom";
 import { bookDetailHandlers, sharedNotesHandler } from "../../testing/handlers";
 import {
   aWireHighlightIn,
+  aWireReadingIn,
   type HighlightBook,
   highlightBookHandlers,
   PIRANESI_15,
@@ -429,6 +435,7 @@ const playLabelsClear: Play = async ({ canvas, userEvent }) => {
     "10 matches for “fire” in 513",
   );
   await expectReadingColumnClear(map);
+  await expectCountOverTheLine(map);
 };
 
 export const TheReadersLabelClearsTheFacesAndTheCount: Story = {
@@ -441,6 +448,86 @@ export const TheReadersLabelClearsTheFacesOnAPhone: Story = {
   ...atWidth(390),
   ...withBook(FIRE_WHERE_YOU_READ, sharedNotesHandler([JORDANS_FIRE])),
   play: playLabelsClear,
+};
+
+export const TheCountReadsOverTheReadersLine: Story = {
+  ...atWidth(1440),
+  // Halfway through Chapter 28, so the line stands at the column's centre, where its count is.
+  ...withBook(
+    { ...FIRE_WHERE_YOU_READ, progress: aWireReadingIn(28, 61) },
+    sharedNotesHandler([JORDANS_FIRE]),
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const map = await canvas.findByTestId("book-map");
+    await typeSearch(canvas, userEvent, "fire");
+    const count = await waitFor(() => within(map).getByTestId("map-match"));
+    await expect(count).toHaveTextContent("10");
+    // The line rises through the count's height, at its middle.
+    const line = within(map).getByTestId("map-marker").getBoundingClientRect();
+    const numeral = count.getBoundingClientRect();
+    await expect(line.left).toBeGreaterThan(numeral.left);
+    await expect(line.right).toBeLessThan(numeral.right);
+    await expect(line.top).toBeLessThan(numeral.top);
+    await expectCountOverTheLine(map);
+  },
+};
+
+/** Jordan's note in Chapter 29, the column after the one the reader is in. */
+const JORDAN_NEXT_DOOR = aSharedNote({
+  ...JORDANS_FIRE,
+  spine_index: 29,
+  chapter_title: "Chapter 29",
+  book_position_bp: 6300,
+});
+
+const playNeighboursFacesClear: Play = async ({ canvas }) => {
+  const map = await canvas.findByTestId("book-map");
+  await waitFor(() =>
+    expect(within(map).getByTestId("map-faces")).toBeVisible(),
+  );
+  await expect(
+    within(map).getByTestId("map-marker").closest('[data-testid="map-column"]'),
+  ).not.toContainElement(within(map).getByTestId("map-faces"));
+  await expectReadingColumnClear(map);
+};
+
+export const TheReadersLabelClearsTheNextChaptersFaces: Story = {
+  ...atWidth(1440),
+  ...withBook(RED_RISING_512, sharedNotesHandler([JORDAN_NEXT_DOOR])),
+  play: playNeighboursFacesClear,
+};
+
+export const TheReadersLabelClearsTheNextChaptersFacesOnAPhone: Story = {
+  ...atWidth(390),
+  ...withBook(RED_RISING_512, sharedNotesHandler([JORDAN_NEXT_DOOR])),
+  play: playNeighboursFacesClear,
+};
+
+/** Red Rising with "fire" in the note of all 37 highlights in Chapter 27, the chapter before the reader's. */
+const FIRE_THE_CHAPTER_BEFORE: HighlightBook = {
+  ...RED_RISING_512,
+  highlights: RED_RISING_512.highlights.map((h) =>
+    h.spine_index === 27
+      ? { ...h, note: "fire again", note_html: "<p>fire again</p>" }
+      : h,
+  ),
+};
+
+export const TheReadersLabelClearsTheChapterBeforesCount: Story = {
+  ...atWidth(1440),
+  ...withBook(FIRE_THE_CHAPTER_BEFORE),
+  play: async ({ canvas, userEvent }) => {
+    const map = await canvas.findByTestId("book-map");
+    await typeSearch(canvas, userEvent, "fire");
+    await waitFor(() =>
+      expect(
+        within(map)
+          .getAllByTestId("map-match")
+          .map((m) => m.textContent),
+      ).toEqual(["37"]),
+    );
+    await expectReadingColumnClear(map);
+  },
 };
 
 const aColourGroup = (canvas: Canvas) =>
