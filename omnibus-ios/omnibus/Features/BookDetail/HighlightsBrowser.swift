@@ -467,7 +467,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
         var query: String
         var setQuery: (String) -> Void
         var cancel: () -> Void
-        /// False while nothing matches: there are no results to hold, and the map returns above them.
+        /// False while nothing matches: there are no results to hold in place.
         var holds: Bool
     }
 
