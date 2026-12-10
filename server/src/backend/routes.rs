@@ -12,11 +12,11 @@ use crate::rate_limit::{rate_limit_by_ip, RateLimiter, RateLimits};
 
 use super::{
     account, account_kosync, admin_health, admin_sessions, audiobooks, author_photos, authors,
-    bookmarks, cleanup, cover_palette, covers, cross_format, deletion, ebooks, genres, highlights,
-    journals, kindle, kobo_devices, logs, merge, metadata, notifications, overrides, physical,
-    profile, progress, ratings, read_status, requests, requests_admin, reviews, scan, search,
-    series, settings, share, shelves, stats, suggestions, summary, tags, tasks, uploads, users,
-    AppState,
+    bookmarks, cleanup, clubs, cover_palette, covers, cross_format, deletion, ebooks, genres,
+    highlights, journals, kindle, kobo_devices, logs, merge, metadata, notifications, overrides,
+    physical, profile, progress, ratings, read_status, requests, requests_admin, reviews, scan,
+    search, series, settings, share, shelves, stats, suggestions, summary, tags, tasks, uploads,
+    users, AppState,
 };
 
 /// Health check, settings, ebooks, and audiobook playback routes.
@@ -103,6 +103,7 @@ pub(super) fn data_routes(
         .merge(check_in_routes())
         .merge(physical_collection_routes())
         .merge(shelf_routes())
+        .merge(club_routes())
         .merge(journal_routes())
         .merge(upload_router(limits))
         .merge(search_router(search_limiter))
@@ -276,6 +277,29 @@ fn shelf_routes() -> OpenApiRouter<AppState> {
         .routes(routes!(shelves::favorite_shelf, shelves::unfavorite_shelf))
         .routes(routes!(shelves::add_shelf_books))
         .routes(routes!(shelves::remove_shelf_book))
+}
+
+/// Book clubs, the caller's invitations and the admin switch. `/browse` is
+/// registered before the `{id}` param route so it can't shadow it.
+fn club_routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(clubs::list_my_clubs, clubs::create_club))
+        .routes(routes!(clubs::browse_clubs))
+        .routes(routes!(
+            clubs::get_club,
+            clubs::update_club,
+            clubs::delete_club
+        ))
+        .routes(routes!(clubs::join_club))
+        .routes(routes!(clubs::leave_club))
+        .routes(routes!(clubs::remove_member))
+        .routes(routes!(clubs::transfer_ownership))
+        .routes(routes!(clubs::invite))
+        .routes(routes!(clubs::cancel_invitation))
+        .routes(routes!(clubs::invitable_users))
+        .routes(routes!(clubs::my_invitations))
+        .routes(routes!(clubs::answer_invitation))
+        .routes(routes!(clubs::get_clubs_setting, clubs::post_clubs_setting))
 }
 
 /// Public journal entries. Embedded-image reads are media-gated like

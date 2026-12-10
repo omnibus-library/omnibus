@@ -27,6 +27,7 @@ mod author_photos;
 mod authors;
 mod bookmarks;
 mod cleanup;
+mod clubs;
 mod conditional;
 mod cover_palette;
 mod covers;

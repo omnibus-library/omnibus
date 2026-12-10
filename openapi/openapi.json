@@ -3784,6 +3784,596 @@
         }
       }
     },
+    "/api/club-invitations": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "List your invitations",
+        "description": "The club invitations waiting for your answer, newest first.",
+        "operationId": "my_invitations",
+        "responses": {
+          "200": {
+            "description": "Your pending invitations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClubInvitation"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          }
+        }
+      }
+    },
+    "/api/club-invitations/{id}": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Answer an invitation",
+        "description": "Accepting makes you a member, and members see how far you are in the club's\ncurrent book. Declining removes the invitation. Either way it is gone after.",
+        "operationId": "answer_invitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubInvitationAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Your answer is saved."
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "You have no invitation to that club."
+          }
+        }
+      }
+    },
+    "/api/clubs": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "List your clubs",
+        "description": "The clubs you belong to, by name.",
+        "operationId": "list_my_clubs",
+        "responses": {
+          "200": {
+            "description": "Your clubs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClubSummary"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Create a club",
+        "description": "Creates a club you own and are the first member of. A club is private unless\n`visibility` says `open`.",
+        "operationId": "create_club",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateClubRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new club.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Club"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name is blank or too long, or the description is too long."
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          }
+        }
+      }
+    },
+    "/api/clubs/browse": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Browse open clubs",
+        "description": "Open clubs you aren't in, the busiest first. Private clubs are never listed.",
+        "operationId": "browse_clubs",
+        "responses": {
+          "200": {
+            "description": "Open clubs you could join.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClubSummary"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Get a club",
+        "description": "One club with its members. Members and admins also see the invitations still\nwaiting for an answer. A reader invited to a private club, or anyone looking at\nan open club, sees it without them.",
+        "operationId": "get_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The club.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Club"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Delete a club",
+        "description": "Deletes the club with its members and invitations. Only the club's owner or an\nadmin can.",
+        "operationId": "delete_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The club is deleted."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Update a club",
+        "description": "Changes the name, description or visibility you send and leaves the rest. Only\nthe club's owner or an admin can.",
+        "operationId": "update_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateClubRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated club.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Club"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name is blank or too long, or the description is too long."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/invitable": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Find readers to invite",
+        "description": "Readers on the server who aren't in the club or invited to it, matching `q` on\ntheir name or username. Up to 20. Any member can search.",
+        "operationId": "invitable_users",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Part of a reader's name or username, ignoring case. Leave it out to list\neveryone.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Readers you could invite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClubPerson"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't a member, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/invitations": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Invite a reader",
+        "description": "Invites another reader on the server to the club. They join only if they accept.\nAny member can invite.",
+        "operationId": "invite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "They are invited."
+          },
+          "400": {
+            "description": "They are already in the club or already invited."
+          },
+          "403": {
+            "description": "You aren't a member, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or no reader has that id."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/invitations/{user_id}": {
+      "delete": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Cancel an invitation",
+        "description": "Withdraws an invitation the reader hasn't answered. Whoever sent it, the club's\nowner or an admin can.",
+        "operationId": "cancel_invitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "The invited reader's user id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The invitation is withdrawn."
+          },
+          "403": {
+            "description": "You didn't send it and don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or that reader has no invitation."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/join": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Join an open club",
+        "description": "Makes you a member of an open club. Members see how far you are in the club's\ncurrent book. Joining a club you're already in changes nothing.",
+        "operationId": "join_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "You are a member."
+          },
+          "400": {
+            "description": "The club is private: accept an invitation to it instead."
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/leave": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Leave a club",
+        "description": "Takes you out of the club. What you shared with it stays, under your name. The\nowner can't leave until they hand the club to another member or delete it.",
+        "operationId": "leave_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "You are no longer a member."
+          },
+          "400": {
+            "description": "You own the club."
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "No club has that id, you aren't in it, or it is private and you can't see it."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/members/{user_id}": {
+      "delete": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Remove a member",
+        "description": "Takes another reader out of the club. Only the club's owner or an admin can, and\nthe owner can't be removed.",
+        "operationId": "remove_member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "The member's user id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "They are no longer a member."
+          },
+          "400": {
+            "description": "They own the club."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or they aren't a member."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/owner": {
+      "put": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Hand over ownership",
+        "description": "Makes another member the club's owner. The former owner stays a member. Only the\nclub's owner or an admin can.",
+        "operationId": "transfer_ownership",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "They own the club."
+          },
+          "400": {
+            "description": "They aren't a member."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      }
+    },
     "/api/covers/{uuid}": {
       "get": {
         "tags": [
@@ -8118,6 +8708,57 @@
           },
           "422": {
             "description": "A library path is over 4096 bytes, or `scan_interval_hours` is below 1."
+          }
+        }
+      }
+    },
+    "/api/settings/clubs": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Check whether clubs are on",
+        "description": "Whether readers may use book clubs. Needs an admin account.",
+        "operationId": "get_clubs_setting",
+        "responses": {
+          "200": {
+            "description": "Whether clubs are on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubsStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't an admin."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Turn clubs on or off",
+        "description": "On is the default. Off hides clubs from every reader and every client and deletes\nnothing, so turning them back on restores every club as it was. Needs an admin\naccount.",
+        "operationId": "post_clubs_setting",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubsStatus"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The setting is saved."
+          },
+          "403": {
+            "description": "You aren't an admin."
           }
         }
       }
@@ -12525,6 +13166,246 @@
         ],
         "description": "A create body plus the time the device made the item: the wrapped body's fields and\n`client_created_at`, side by side in one JSON object. Highlight, bookmark and journal\ncreates take this shape, so an offline client that sends a create later keeps the time\nof the gesture."
       },
+      "Club": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClubSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "members",
+              "invitations"
+            ],
+            "properties": {
+              "invitations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClubPendingInvitation"
+                },
+                "description": "Empty unless you are a member or an admin."
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClubMember"
+                },
+                "description": "Every member, the owner first, then in the order they joined."
+              }
+            }
+          }
+        ],
+        "description": "One club in full: what the Clubs page lists, its members, and, for its members\nand admins, the invitations still waiting for an answer."
+      },
+      "ClubInvitation": {
+        "type": "object",
+        "description": "An invitation waiting for your answer.",
+        "required": [
+          "club",
+          "invited_at"
+        ],
+        "properties": {
+          "club": {
+            "$ref": "#/components/schemas/ClubSummary"
+          },
+          "invited_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When you were invited, in Unix seconds."
+          },
+          "invited_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClubPerson",
+                "description": "Who invited you. Null once that reader's account is gone."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ClubInvitationAnswer": {
+        "type": "object",
+        "description": "Your answer to an invitation.",
+        "required": [
+          "accept"
+        ],
+        "properties": {
+          "accept": {
+            "type": "boolean",
+            "description": "True joins the club; false declines and removes the invitation."
+          }
+        }
+      },
+      "ClubMember": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClubPerson"
+          },
+          {
+            "type": "object",
+            "required": [
+              "is_owner",
+              "joined_at"
+            ],
+            "properties": {
+              "is_owner": {
+                "type": "boolean"
+              },
+              "joined_at": {
+                "type": "integer",
+                "format": "int64",
+                "description": "When they joined, in Unix seconds."
+              }
+            }
+          }
+        ],
+        "description": "One member of a club."
+      },
+      "ClubPendingInvitation": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClubPerson"
+          },
+          {
+            "type": "object",
+            "required": [
+              "invited_at"
+            ],
+            "properties": {
+              "invited_at": {
+                "type": "integer",
+                "format": "int64",
+                "description": "When they were invited, in Unix seconds."
+              },
+              "invited_by": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Who invited them. Null once that reader's account is gone."
+              }
+            }
+          }
+        ],
+        "description": "A reader invited to a club who hasn't answered yet."
+      },
+      "ClubPerson": {
+        "type": "object",
+        "description": "A reader as clubs show one.",
+        "required": [
+          "user_id",
+          "name",
+          "has_avatar"
+        ],
+        "properties": {
+          "has_avatar": {
+            "type": "boolean",
+            "description": "Whether `GET /api/users/{user_id}/avatar` has an image to serve."
+          },
+          "name": {
+            "type": "string",
+            "description": "Their display name, or their username when they have none."
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ClubRole": {
+        "type": "string",
+        "description": "Your relation to a club. `admin` means you are a server admin outside the club,\nwhich gives you its owner's powers; `none` means an open club you haven't joined.",
+        "enum": [
+          "owner",
+          "member",
+          "invitee",
+          "admin",
+          "none"
+        ]
+      },
+      "ClubSummary": {
+        "type": "object",
+        "description": "A club as the Clubs page lists it.",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "visibility",
+          "owner",
+          "member_count",
+          "your_role",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the club was made, in Unix seconds."
+          },
+          "description": {
+            "type": "string",
+            "description": "Empty when the club has none."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "member_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/ClubPerson"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/ClubVisibility"
+          },
+          "your_role": {
+            "$ref": "#/components/schemas/ClubRole",
+            "description": "Your relation to the club."
+          }
+        }
+      },
+      "ClubUserRequest": {
+        "type": "object",
+        "description": "Names one reader: who to invite, or who takes over the club.",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ClubVisibility": {
+        "type": "string",
+        "description": "Who can find a club. `open` clubs are listed to everyone and joined directly;\n`private` clubs are seen only by their members, the readers invited to them and\nadmins.",
+        "enum": [
+          "open",
+          "private"
+        ]
+      },
+      "ClubsStatus": {
+        "type": "object",
+        "description": "Whether book clubs are on. `GET /api/settings/clubs` returns it and\n`POST /api/settings/clubs` takes it.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "CompositionDimension": {
         "type": "object",
         "description": "One way of dividing up the library, such as by format: its buckets and the coverage\nbehind them. `coverage.total` is the sum of every bucket's `books`, and\n`coverage.books` is how many different books the dimension describes. The two differ\nwhen a book falls in more than one bucket. Zero `coverage.books` means no book has\nthis property.",
@@ -12933,6 +13814,30 @@
               "null"
             ],
             "description": "The bookmark's name or note, up to 512 characters."
+          }
+        }
+      },
+      "CreateClubRequest": {
+        "type": "object",
+        "description": "The body of `POST /api/clubs`.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 1000 characters."
+          },
+          "name": {
+            "type": "string",
+            "description": "Up to 80 characters, not blank."
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/ClubVisibility",
+            "description": "Private when left out."
           }
         }
       },
@@ -19536,6 +20441,35 @@
           }
         }
       },
+      "UpdateClubRequest": {
+        "type": "object",
+        "description": "The body of `PATCH /api/clubs/{id}`: only the fields sent change.",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An empty string clears it."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "visibility": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClubVisibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "UpdateCopyNoteRequest": {
         "type": "object",
         "description": "A new note for a physical copy, up to 4096 characters. Null, left out or blank clears\nthe note.",
@@ -20299,6 +21233,10 @@
     {
       "name": "Shelves",
       "description": "Shelves you fill by hand, and smart shelves that fill themselves from a rule."
+    },
+    {
+      "name": "Clubs",
+      "description": "Book clubs: small groups reading one book together, their members and invitations."
     },
     {
       "name": "Physical books",
