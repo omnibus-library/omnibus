@@ -95,8 +95,8 @@ React effect; each saves its position as pages turn and records reading
 sessions and read status. The EPUB and PDF readers carry highlights, notes,
 quotes and bookmarks, and the EPUB reader adds contents, search, the Aa panel and
 cross-format follow; with follow off, it and the player offer the jump instead.
-Only the EPUB reader shares: its selection popover asks Who can see it (Only me, each club
-reading the book, Everyone; the one such club by default), and its highlights list shows who
+Only the EPUB reader shares: its selection popover asks Who can see it (Only me, any of the clubs
+reading the book together, or Everyone; the one such club by default), and its highlights list shows who
 sees each passage and shares several picked at once.
 The audiobook mini dock on `/read` waits for the player.
 Administration shares `/settings`' frame, `SettingsShell`, which takes its

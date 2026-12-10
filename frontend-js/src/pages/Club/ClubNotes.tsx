@@ -7,13 +7,15 @@ import {
   type Club,
   clubNotesQuery,
   hasFile,
-  sameAudience,
+  ONLY_ME,
   setHighlightAudience,
   type UserId,
 } from "../../api";
 import { classes } from "../../classes";
 import {
+  audienceIncludes,
   audienceOptions,
+  toggleAudience,
   useBookClubs,
 } from "../../components/Audience/audience";
 import { Button, ButtonLink } from "../../components/Button/Button";
@@ -105,6 +107,8 @@ export function useClubNotes(club: Club, me: UserId) {
 /** Your own note's ⋯: Open in book, and Who can see it as a second menu of audiences. */
 function OwnNoteMenu({ note, uuid }: { note: ClubNote; uuid: BookUuid }) {
   const [menu, setMenu] = useState<"actions" | "audience" | null>(null);
+  // What the open audiences show, ahead of the server: clubs tick together with the menu open.
+  const [picked, setPicked] = useState<AudienceChoice | null>(null);
   const navigate = useNavigate();
   const client = useQueryClient();
   const { reading, mine } = useBookClubs(uuid);
@@ -117,11 +121,15 @@ function OwnNoteMenu({ note, uuid }: { note: ClubNote; uuid: BookUuid }) {
         client.invalidateQueries({ queryKey: ["clubs"] }),
       ]),
   });
-  // A club the note is shared with that isn't reading the book now still has its row.
-  const shown = note.audience?.clubId;
-  const clubs = reading.some((c) => c.id === shown)
-    ? reading
-    : [...reading, ...mine.filter((c) => c.id === shown)];
+  // Clubs the note is shared with that aren't reading the book now still have their rows.
+  const current = picked ?? note.audience ?? ONLY_ME;
+  const clubs = [
+    ...reading,
+    ...mine.filter(
+      (c) =>
+        current.clubIds.includes(c.id) && !reading.some((r) => r.id === c.id),
+    ),
+  ];
   const label = "More for your note";
   return (
     <span className="shd-more club-note-more">
@@ -159,15 +167,20 @@ function OwnNoteMenu({ note, uuid }: { note: ClubNote; uuid: BookUuid }) {
       {menu === "audience" && (
         <MoreMenu
           label="Who can see it"
-          radio
-          onClose={() => setMenu(null)}
+          onClose={() => {
+            setMenu(null);
+            setPicked(null);
+          }}
           items={audienceOptions(clubs).map(({ choice, label }) => ({
             label,
-            testId: `club-note-audience-${choice.audience}`,
-            checked: note.audience
-              ? sameAudience(choice, note.audience)
-              : false,
-            onSelect: () => change.mutate(choice),
+            testId: `club-note-audience-${choice.audience}${choice.audience === "club" ? `-${choice.clubIds.join("-")}` : ""}`,
+            checked: audienceIncludes(current, choice),
+            keepOpen: choice.audience === "club",
+            onSelect: () => {
+              const next = toggleAudience(current, choice);
+              setPicked(next);
+              change.mutate(next);
+            },
           }))}
         />
       )}
