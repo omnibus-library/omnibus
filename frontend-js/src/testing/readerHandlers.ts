@@ -9,6 +9,7 @@ import {
   type Highlight,
   type ProgressRecord,
   ProgressUpdate,
+  SetAudience,
   UpdateHighlightColor,
   UpdateHighlightNote,
 } from "../api/generated/schemas";
@@ -74,6 +75,8 @@ const CLUB_NAMES: Record<number, string> = {
   1: "Sunday Readers",
   2: "Hard Science",
   3: "Silo Watch",
+  4: "Ash & Ink",
+  5: "Night Owls",
 };
 
 /** A highlight's `clubs` for the ids an audience write named, by name as the server sends them. */
@@ -129,6 +132,15 @@ export function annotationHandlers(
           audience: body.audience,
           clubs: clubsNamed(body.club_ids),
         });
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.put("/api/highlights/:id/audience", async ({ params, request }) => {
+      const body = SetAudience.parse(await request.json());
+      record("PUT", `/api/highlights/${params.id}/audience`, body);
+      change(Number(params.id), {
+        audience: body.audience,
+        clubs: clubsNamed(body.club_ids),
+      });
       return new HttpResponse(null, { status: 204 });
     }),
     http.patch("/api/highlights/:id/color", async ({ params, request }) => {

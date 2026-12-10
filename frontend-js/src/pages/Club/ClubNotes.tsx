@@ -1,54 +1,34 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { type ReactNode, useMemo } from "react";
 import {
-  type AudienceChoice,
+  type BookDetail,
   type BookUuid,
   type Club,
+  type ClubPerson,
   clubNotesQuery,
+  type Highlight,
   hasFile,
-  ONLY_ME,
-  setHighlightAudience,
+  sharedNoteAsHighlight,
   type UserId,
 } from "../../api";
-import { classes } from "../../classes";
 import {
-  audienceIncludes,
-  audienceOptions,
-  toggleAudience,
+  audienceOptionsFor,
   useBookClubs,
 } from "../../components/Audience/audience";
 import { Button, ButtonLink } from "../../components/Button/Button";
-import {
-  ChevronDownGlyph,
-  LockGlyph,
-  MoreGlyph,
-  NoteGlyph,
-  PlusGlyph,
-  SearchGlyph,
-  SparkleGlyph,
-} from "../../components/Glyphs/Glyphs";
+import { LockGlyph, PlusGlyph } from "../../components/Glyphs/Glyphs";
 import { Loading } from "../../components/Loading/Loading";
-import { MoreMenu } from "../../components/MoreMenu/MoreMenu";
-import { UserAvatar } from "../../components/UserAvatar/UserAvatar";
-import { nowSecs, plural } from "../../format";
-import { readerDeepLink } from "../BookDetail/highlightAnchors";
+import { count } from "../../format";
+import { COARSE_POINTER_QUERY, useMediaQuery } from "../../useMediaQuery";
+import { HighlightCard } from "../BookDetail/HighlightCard";
+import { type CardFor, Listing } from "../BookDetail/HighlightsBrowse";
 import { highlightsQuery } from "../BookDetail/queries";
-import { RenderedMarkdown } from "../BookDetail/RenderedMarkdown";
 import type { Chapter } from "../BookDetail/readout";
+import { useBookStructure } from "../BookDetail/useBookStructure";
+import { useHighlightActions } from "../BookDetail/useHighlightActions";
 import { isMember } from "../Clubs/clubsView";
-import { dayLabel } from "./clubView";
-import {
-  authorsOf,
-  type ClubNote,
-  fromShared,
-  matchesNote,
-  type NotePart,
-  noteParts,
-  ownClubNotes,
-  placeLabel,
-} from "./notesView";
-import { useChapters } from "./useChapters";
+import { ownClubNotes } from "./notesView";
+import "../BookDetail/Highlights.css";
 import "./ClubNotes.css";
 
 /** The empty Notes tab's line. */
@@ -60,326 +40,283 @@ export const NOT_TRACKED =
 /** Said to a server admin who isn't a member: the club's notes are its members' alone. */
 export const MEMBERS_ONLY = "Only members see the club’s notes.";
 
-/** Where the book's Highlights tab is, for Share highlights. */
-const highlightsTab = { tab: "highlights" } as const;
+/** Where Share highlights lands: the book's Highlights tab, in select mode. */
+const shareHighlights = { tab: "highlights", select: true } as const;
+
+const NO_AUTHORS: ReadonlyMap<number, ClubPerson> = new Map();
 
 /**
- * The club's notes on its current book: other members' unlocked ones and your own shared with
- * the club, which the club's route leaves out. Between books there are none to ask for, and a
- * server admin outside the club may not read them.
+ * The club's notes on its current book, in a highlight's shape: other members' unlocked ones and your own
+ * shared with the club, which the club's route leaves out, with the others' authors by note id. Between books
+ * there are none to ask for, and a server admin outside the club may not read them.
  */
-export function useClubNotes(club: Club, me: UserId) {
+export function useClubNotes(club: Club) {
   const member = isMember(club.role);
   const book = club.current?.book ?? null;
-  const shared = useQuery(clubNotesQuery(book && member ? club.id : null));
+  const shared = useQuery(
+    clubNotesQuery(member ? club.id : null, book?.uuid ?? null),
+  );
   const reads = member && book !== null && hasFile(book);
   const own = useQuery({
     ...highlightsQuery(book?.uuid ?? ("" as BookUuid)),
     enabled: reads,
   });
-  const self = club.members.find((m) => m.id === me);
-  const person = {
-    id: me,
-    name: self?.name ?? "You",
-    hasAvatar: self?.hasAvatar ?? false,
-  };
+  const notes = useMemo(
+    () => [
+      ...(shared.data?.notes.map(sharedNoteAsHighlight) ?? []),
+      ...ownClubNotes(own.data ?? [], club.id),
+    ],
+    [shared.data, own.data, club.id],
+  );
+  const authors = useMemo(
+    () =>
+      new Map<number, ClubPerson>(
+        shared.data?.notes.map((n) => [n.id, n.author]) ?? [],
+      ),
+    [shared.data],
+  );
   const retry = () => {
     void shared.refetch();
     if (reads) void own.refetch();
   };
   if (!member) return { status: "members-only" as const, retry };
   if (book === null)
-    return { status: "success" as const, notes: [], lockedCount: 0, retry };
+    return {
+      status: "success" as const,
+      notes: [],
+      authors: NO_AUTHORS,
+      lockedCount: 0,
+      retry,
+    };
   if (shared.isError || own.isError) return { status: "error" as const, retry };
   if (shared.isPending || (reads && own.isPending))
     return { status: "pending" as const, retry };
   return {
     status: "success" as const,
-    notes: [
-      ...fromShared(shared.data.notes),
-      ...ownClubNotes(own.data ?? [], club.id, person),
-    ],
+    notes,
+    authors,
     lockedCount: shared.data.lockedCount,
     retry,
   };
 }
 
-/** Your own note's ⋯: Open in book, and Who can see it as a second menu of audiences. */
-function OwnNoteMenu({ note, uuid }: { note: ClubNote; uuid: BookUuid }) {
-  const [menu, setMenu] = useState<"actions" | "audience" | null>(null);
-  // What the open audiences show, ahead of the server: clubs tick together with the menu open.
-  const [picked, setPicked] = useState<AudienceChoice | null>(null);
-  const navigate = useNavigate();
-  const client = useQueryClient();
-  const { reading, mine } = useBookClubs(uuid);
-  const change = useMutation({
-    mutationFn: (choice: AudienceChoice) =>
-      setHighlightAudience(note.id, choice),
-    onSuccess: () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: highlightsQuery(uuid).queryKey }),
-        client.invalidateQueries({ queryKey: ["clubs"] }),
-      ]),
-  });
-  // Clubs the note is shared with that aren't reading the book now still have their rows.
-  const current = picked ?? note.audience ?? ONLY_ME;
-  const clubs = [
-    ...reading,
-    ...mine.filter(
-      (c) =>
-        current.clubIds.includes(c.id) && !reading.some((r) => r.id === c.id),
-    ),
-  ];
-  const label = "More for your note";
-  return (
-    <span className="shd-more club-note-more">
-      <button
-        type="button"
-        className="club-icon-btn"
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={menu !== null}
-        onClick={() => setMenu(menu ? null : "actions")}
-      >
-        <MoreGlyph size={16} />
-      </button>
-      {menu === "actions" && (
-        <MoreMenu
-          label={label}
-          onClose={() => setMenu(null)}
-          items={[
-            {
-              label: "Open in book",
-              testId: "club-note-open",
-              disabled: note.anchor === null,
-              onSelect: () =>
-                note.anchor && navigate(readerDeepLink(uuid, note.anchor)),
-            },
-            {
-              label: "Who can see it",
-              testId: "club-note-audience",
-              // MoreMenu closes itself first; the audiences open after.
-              onSelect: () => setTimeout(() => setMenu("audience")),
-            },
-          ]}
-        />
-      )}
-      {menu === "audience" && (
-        <MoreMenu
-          label="Who can see it"
-          onClose={() => {
-            setMenu(null);
-            setPicked(null);
+/**
+ * The cards for a club's notes, each naming its author, and the dialogs their actions open. Your own carry
+ * your recolour, delete and who can see it, without the tag: every note here is the club's.
+ */
+export function useClubNoteCards(
+  book: BookDetail,
+  club: Club,
+  me: UserId,
+  authors: ReadonlyMap<number, ClubPerson>,
+) {
+  const { actions, dialogs } = useHighlightActions(book);
+  const clubs = useBookClubs(book.uuid);
+  const coarse = useMediaQuery(COARSE_POINTER_QUERY);
+  const self = club.members.find((m) => m.id === me);
+  const you: ClubPerson = {
+    id: me,
+    name: self?.name ?? "You",
+    hasAvatar: self?.hasAvatar ?? false,
+  };
+  const cardWith =
+    (chapters: readonly Chapter[]): CardFor =>
+    (highlight: Highlight) => {
+      const author = authors.get(highlight.id);
+      return (
+        <HighlightCard
+          key={highlight.id}
+          book={book}
+          highlight={highlight}
+          chapters={chapters}
+          coarse={coarse}
+          actions={actions}
+          byline={{
+            person: author ?? you,
+            you: author === undefined,
+            byAssistant: highlight.byAssistant,
           }}
-          items={audienceOptions(clubs).map(({ choice, label }) => ({
-            label,
-            testId: `club-note-audience-${choice.audience}${choice.audience === "club" ? `-${choice.clubIds.join("-")}` : ""}`,
-            checked: audienceIncludes(current, choice),
-            keepOpen: choice.audience === "club",
-            onSelect: () => {
-              const next = toggleAudience(current, choice);
-              setPicked(next);
-              change.mutate(next);
-            },
-          }))}
+          audience={
+            author
+              ? undefined
+              : {
+                  value: highlight.audience,
+                  options: audienceOptionsFor(
+                    highlight.audience,
+                    clubs.reading,
+                    clubs.mine,
+                  ),
+                  named: clubs.mine,
+                  tag: false,
+                }
+          }
         />
-      )}
-      {change.isError && (
-        <span role="alert" className="club-dialog-error">
-          {change.error.message}
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** A note: who wrote it, the passage, their note, and where in the book, on its colour's stripe. */
-export function NoteCard({
-  note,
-  chapters,
-  uuid,
-}: {
-  note: ClubNote;
-  chapters: readonly Chapter[] | null;
-  uuid: BookUuid;
-}) {
-  const place = placeLabel(note, chapters);
-  const when = dayLabel(note.createdAt, nowSecs());
-  return (
-    <article
-      className="club-note"
-      style={{ "--stripe": `var(--hl-${note.color})` }}
-      data-testid="club-note"
-    >
-      <header className="club-note-head">
-        <UserAvatar
-          user={note.author}
-          className="club-av club-av-sm"
-          photoClassName="club-av-photo"
-        />
-        <span className="club-note-author">
-          {note.mine ? "You" : note.author.name}
-        </span>
-        {note.byAssistant && (
-          <span className="club-note-via">
-            <SparkleGlyph size={10} />
-            via assistant
-          </span>
-        )}
-        {note.mine && <OwnNoteMenu note={note} uuid={uuid} />}
-      </header>
-      {note.text && (
-        <blockquote className="club-note-passage">{note.text}</blockquote>
-      )}
-      {note.note !== null && (
-        <div className="club-note-body">
-          <NoteGlyph />
-          <RenderedMarkdown html={note.noteHtml} md={note.note} />
-        </div>
-      )}
-      <p className="club-note-meta">{place ? `${place} · ${when}` : when}</p>
-    </article>
-  );
-}
-
-/** One chapter's notes under a header that folds them away, with who wrote them and how many. */
-function PartRow({
-  part,
-  chapters,
-  uuid,
-}: {
-  part: NotePart;
-  chapters: readonly Chapter[] | null;
-  uuid: BookUuid;
-}) {
-  const [open, setOpen] = useState(true);
-  const authors = authorsOf(part.notes);
-  return (
-    <div className="club-part" data-testid="club-note-part">
-      <button
-        type="button"
-        className={classes("club-part-head", open && "is-open")}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <ChevronDownGlyph size={12} />
-        {part.ordinal !== null && (
-          <span className="club-part-num">Ch. {part.ordinal}</span>
-        )}
-        <span className="club-part-title">{part.title ?? "Elsewhere"}</span>
-        <span className="club-faces club-part-faces" aria-hidden="true">
-          {authors.slice(0, 4).map((a) => (
-            <UserAvatar
-              key={a.id}
-              user={a}
-              className="club-av club-av-xs"
-              photoClassName="club-av-photo"
-            />
-          ))}
-        </span>
-        <span className="club-part-count">{part.notes.length}</span>
-      </button>
-      {open && (
-        <div className="club-part-notes">
-          {part.notes.map((n) => (
-            <NoteCard key={n.id} note={n} chapters={chapters} uuid={uuid} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
+      );
+    };
+  return { cardWith, coarse, dialogs };
 }
 
 /** The line at the foot of the list: how many notes lie ahead, or why none can open. */
-function Ahead({ count, notTracked }: { count: number; notTracked: boolean }) {
-  if (!notTracked && count === 0) return null;
+function Ahead({
+  count: ahead,
+  notTracked,
+}: {
+  count: number;
+  notTracked: boolean;
+}) {
+  if (!notTracked && ahead === 0) return null;
   return (
-    <p className="club-notes-ahead" data-testid="club-notes-ahead">
+    <p className="hl-ahead" data-testid="club-notes-ahead">
       <LockGlyph size={14} />
-      {notTracked ? NOT_TRACKED : `${count} note${plural(count)} ahead of you`}
+      {notTracked ? NOT_TRACKED : `${count(ahead, "note")} ahead of you`}
     </p>
   );
 }
 
-/** Notes: the club's notes on its book by chapter, in book order, with the count still ahead of you. */
+/** The Notes heading, its count and Share highlights, around the tools the list gives it. */
+function Head({
+  club,
+  book,
+  total,
+  children,
+}: {
+  club: Club;
+  book: BookDetail | null;
+  total: number;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="bp-section-head club-notes-head">
+      <h2 id="club-notes-title">
+        Notes{" "}
+        {total > 0 && (
+          <span className="bp-count" data-testid="club-notes-count">
+            {total}
+          </span>
+        )}
+      </h2>
+      {book && hasFile(book) && isMember(club.role) && (
+        <ButtonLink
+          to={`/books/${book.uuid}`}
+          state={shareHighlights}
+          size="sm"
+          data-testid="club-share-highlights"
+        >
+          <PlusGlyph />
+          Share highlights
+        </ButtonLink>
+      )}
+      {children}
+    </div>
+  );
+}
+
+/** The club's notes on one book, laid out by the Book Map: keyed by the book, so the next one starts afresh. */
+function BookNotes({
+  club,
+  me,
+  book,
+  notes,
+  authors,
+  ahead,
+}: {
+  club: Club;
+  me: UserId;
+  book: BookDetail;
+  notes: readonly Highlight[];
+  authors: ReadonlyMap<number, ClubPerson>;
+  ahead: ReactNode;
+}) {
+  const { structure, toc } = useBookStructure(book);
+  const { cardWith, coarse, dialogs } = useClubNoteCards(
+    book,
+    club,
+    me,
+    authors,
+  );
+  const chapters =
+    structure.kind === "ready" ? structure.structure.chapters : toc;
+  return (
+    <>
+      <Listing
+        list={notes}
+        authors={authors}
+        structure={structure}
+        card={cardWith(chapters)}
+        coarse={coarse}
+        noun="note"
+        head={(tools) => (
+          <Head club={club} book={book} total={notes.length}>
+            {tools}
+          </Head>
+        )}
+        footer={ahead}
+      />
+      {dialogs}
+    </>
+  );
+}
+
+/** Notes: the club's notes on its book laid out like the Book Map, with the count still ahead of you. */
 export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
   const book = club.current?.book ?? null;
-  const notes = useClubNotes(club, me);
-  const chapters = useChapters(book);
-  const [query, setQuery] = useState("");
-  const notTracked =
-    club.progress.find((p) => p.userId === me)?.state === "not_tracked";
-  const all = notes.status === "success" ? notes.notes : [];
-  const parts = noteParts(
-    all.filter((n) => matchesNote(n, query)),
-    chapters,
+  const notes = useClubNotes(club);
+  const mine = club.progress.find((p) => p.userId === me);
+  const notTracked = mine?.state === "not_tracked";
+  const settled = notes.status === "success" ? notes : null;
+  const ahead = (
+    <Ahead count={settled?.lockedCount ?? 0} notTracked={notTracked} />
   );
   return (
-    <section className="club-notes" aria-labelledby="club-notes-title">
-      <div className="club-notes-head">
-        <h2 id="club-notes-title" className="club-card-title">
-          Notes{" "}
-          {all.length > 0 && <span className="clubs-count">{all.length}</span>}
-        </h2>
-        {all.length > 0 && (
-          <label className="club-notes-search">
-            <SearchGlyph size={14} />
-            <input
-              type="search"
-              placeholder="Search notes"
-              aria-label="Search notes"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-        )}
-        {book && hasFile(book) && isMember(club.role) && (
-          <ButtonLink
-            to={`/books/${book.uuid}`}
-            state={highlightsTab}
-            data-testid="club-share-highlights"
-          >
-            <PlusGlyph />
-            Share highlights
-          </ButtonLink>
-        )}
-      </div>
+    <section
+      className="bp-highlights club-notes"
+      aria-labelledby="club-notes-title"
+      tabIndex={-1}
+    >
       {notes.status === "members-only" ? (
-        <p className="club-notes-empty">{MEMBERS_ONLY}</p>
+        <>
+          <Head club={club} book={book} total={0} />
+          <p className="club-notes-empty">{MEMBERS_ONLY}</p>
+        </>
       ) : notes.status === "pending" ? (
-        <Loading label="Gathering the notes" />
+        <>
+          <Head club={club} book={book} total={0} />
+          <Loading
+            kind="section"
+            className="start"
+            label="Gathering the notes"
+          />
+        </>
       ) : notes.status === "error" ? (
-        <div role="alert" className="club-notes-empty">
-          The notes couldn’t be loaded.{" "}
-          <Button size="sm" onClick={notes.retry}>
-            Try again
-          </Button>
-        </div>
-      ) : book === null || all.length === 0 ? (
-        <div className="club-notes-none">
+        <>
+          <Head club={club} book={book} total={0} />
+          <div role="alert" className="club-notes-empty">
+            The notes couldn’t be loaded.{" "}
+            <Button size="sm" onClick={notes.retry}>
+              Try again
+            </Button>
+          </div>
+        </>
+      ) : book === null || notes.notes.length === 0 ? (
+        <>
+          <Head club={club} book={book} total={0} />
           <p className="club-notes-empty">
             {notTracked && notes.lockedCount > 0 ? NOT_TRACKED : NO_NOTES}
           </p>
           {!notTracked && (
             <Ahead count={notes.lockedCount} notTracked={false} />
           )}
-        </div>
+        </>
       ) : (
-        <div className="card club-notes-list">
-          {parts.length === 0 ? (
-            <p className="club-notes-empty">No notes match.</p>
-          ) : (
-            parts.map((part) => (
-              <PartRow
-                key={part.key}
-                part={part}
-                chapters={chapters}
-                uuid={book.uuid}
-              />
-            ))
-          )}
-          <Ahead count={notes.lockedCount} notTracked={notTracked} />
-        </div>
+        <BookNotes
+          key={book.uuid}
+          club={club}
+          me={me}
+          book={book}
+          notes={notes.notes}
+          authors={notes.authors}
+          ahead={ahead}
+        />
       )}
     </section>
   );

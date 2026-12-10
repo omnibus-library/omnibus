@@ -12,6 +12,7 @@ export function MenuButton({
   items,
   radio,
   checkBesideIcon,
+  disabled,
 }: {
   /** The trigger's content: text and a chevron, or a glyph alone. */
   children: ReactNode;
@@ -24,6 +25,7 @@ export function MenuButton({
   items: MoreMenuItem[];
   radio?: boolean;
   checkBesideIcon?: boolean;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -34,6 +36,7 @@ export function MenuButton({
         aria-label={ariaLabel}
         aria-haspopup="menu"
         aria-expanded={open}
+        disabled={disabled}
         onClick={() => setOpen(!open)}
       >
         {children}

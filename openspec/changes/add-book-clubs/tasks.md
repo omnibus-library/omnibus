@@ -42,7 +42,7 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 - [x] 5.1 Regenerate the API client; add the Clubs top-bar link and `/clubs` (my clubs, invitations with accept/decline, browse open, create) hidden on `clubs_disabled`, with loading states from `components/Loading/`; verify Storybook `play` tests for each state and vitest for pure helpers
 - [x] 5.2 Build the club page (stage and tabs Overview / Notes / Books, tinted by the current book's accent; members with percent/Finished/not tracked and last read; history as Past books; up next with owner ordering; owner controls; join copy stating progress sharing); verify Storybook stories with `play` assertions
 - [x] 5.3 Add the audience control to `SelectionPopover` (club default during a club read, club picker when several, EPUB only) and multi-select sharing in `HighlightsDrawer`/`AnnotationsSheet`; verify Storybook stories
-- 5.4 Moved to `highlights-book-map` (its group 6), which supersedes it: the web book page's select-and-share, shared notes, locked count and "via assistant" mark ship with the Book Map. Until then the club page's Share highlights opens the book's Highlights tab.
+- [x] 5.4 Moved to `highlights-book-map` (its group 6), which supersedes it, and done by its 6.4: the web book page's select-and-share, shared notes, locked count and "via assistant" mark ship with the Book Map, and the club page's Share highlights opens the book's Highlights tab in select mode.
 - [x] 5.5 Add the admin clubs switch to Settings; verify a story asserting the toggle
 - [x] 5.6 Add Playwright flows under `ui_tests/playwright/tests/flows/` (create/invite/accept, start book, share a note from the reader and see it unlock; the book-page flow ships with `highlights-book-map`) per rules 04/04d, plus a flow doc under `docs/qa/agentic_exploration/flows/`; verify `just e2e-ci` for the new specs and `just lint-ts`; validate with the `ui-validate` skill
 
@@ -62,6 +62,12 @@ Each numbered group is one branch in the PR stack (`OMNI-3188/book-clubs-1` … 
 
 - [x] 8.1 Run the two-user scenario end to end on web and iOS against one dev server (create, invite, accept, start a book, share a Kobo highlight from the book page, unlock it by reading, write a note through MCP); verify by `ui-validate` and `ios-validate` screenshots
 - [x] 8.2 Run the rule 99 checklist (`just check`, docs sync, skill freshness, line-count cap); verify every command passes
+
+## 9. Club Notes tab on the Book Map
+
+- [x] 9.1 Web: lay the club Notes tab out with the Book Map's map, chapter rows, open rule, By chapter / All with sorts, colour filters, search with marking, and card actions, without the audience tag or select mode; verify vitest for the pure modules and Storybook `play` stories at 1440px and 390px. Now built on the Book Map `highlights-book-map` shipped in `pages/BookDetail/` (`HighlightsBrowse`, `HighlightCard`, `bookMap`, `highlightList`), generalized for other readers' notes, rather than a copy of it
+- [ ] 9.2 iOS: lay `ClubNotesTab` out the same way in SwiftUI from the Book Map's phone design (map with "Jump to chapter", search with scope and summary, colour filters, By chapter / All with sorts, chapter rows, card menu), touching nothing under `Features/BookDetail/`; verify unit tests for the pure grouping, filtering and map maths, `just ios-test`, and an `ios-validate` tour
+- [ ] 9.3 Update the club Notes comps in Figma for both platforms, the shared-notes user docs, and the `ios-validate` skill's identifiers; verify `just site-docs-check`
 
 ## Workflow follow-up
 

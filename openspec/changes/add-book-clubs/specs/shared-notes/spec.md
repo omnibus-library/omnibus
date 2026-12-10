@@ -138,6 +138,34 @@ The club page SHALL show the unlocked notes from other members shared with that 
 - **WHEN** a member has a note on the club's book shared with everyone, not with the club
 - **THEN** it does not appear on the club page
 
+### Requirement: The club's Notes tab maps the club's notes
+The club page's Notes tab SHALL open with the Book Map's map of the book: each chapter's unlocked notes in their colours, up to three member avatars on a column then "+N", and "You · N%" at the reader's place. On a phone the map SHALL be decorative, with a "Jump to chapter" control. Locked notes SHALL never appear on the map. Binds: web, iOS.
+
+#### Scenario: Notes ahead stay off the map
+- **WHEN** three of the club's notes lie past the member's place
+- **THEN** the map and the chapter rows show none of them, and one line at the list's foot reads "3 notes ahead of you"
+
+### Requirement: The club's notes group by chapter like the Book Map
+The tab SHALL list notes in the Book Map's chapter rows, with a count, a colour-mix bar, avatars and "Reading now", and SHALL apply the Book Map's open-chapter rule counting every note on the tab. A By chapter / All switch SHALL offer one list of every note on the tab, with the Book Map's sorts. Binds: web, iOS.
+
+#### Scenario: Newest first
+- **WHEN** a member picks All and sorts by newest
+- **THEN** every note on the tab, theirs and other members', is in one list, newest first
+
+### Requirement: The club's notes filter by colour and search like the Book Map
+The tab SHALL offer the Book Map's one-tap colour filters and its search over passages, notes or both, with matches marked, counted on the map, and summed up in one line. Binds: web, iOS.
+
+#### Scenario: Searching a club's notes
+- **WHEN** a member searches "fire" and it matches four notes in two chapters
+- **THEN** only those two chapters show, open, the map counts the matches in their columns and dims the rest, and one line reads "4 matches in 2 chapters"
+
+### Requirement: Club note cards keep only the actions that apply
+Cards on the tab SHALL carry no audience tag, since every note there is shared with that club, and the tab SHALL have no select mode, since sharing starts from Share highlights. Recolour and delete SHALL appear only on the reader's own notes, and "Open in book" only where the reader holds the note's anchor. Binds: web, iOS.
+
+#### Scenario: A clubmate's note
+- **WHEN** a member opens the actions of another member's note
+- **THEN** there is no recolour, no delete and no "Open in book"
+
 ### Requirement: Club notes follow membership
 A note shared with a club SHALL stay visible to that club's members after the club finishes the book and after its author leaves or is removed from the club; its audience SHALL be unchanged. A user who leaves or is removed SHALL no longer see that club's notes from other members. Binds: REST API.
 

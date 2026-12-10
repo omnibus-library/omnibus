@@ -27,6 +27,19 @@ export const audienceOptions = (
   { choice: EVERYONE, label: "Everyone" },
 ];
 
+/** The choices one highlight offers: the clubs reading the book, and the clubs it is shared with now that aren't. */
+export function audienceOptionsFor(
+  current: AudienceChoice,
+  reading: readonly AudienceClub[],
+  mine: readonly AudienceClub[],
+): AudienceOption[] {
+  const kept = mine.filter(
+    (c) =>
+      current.clubIds.includes(c.id) && !reading.some((r) => r.id === c.id),
+  );
+  return audienceOptions([...reading, ...kept]);
+}
+
 /** A new highlight's audience: the club when exactly one of yours is reading the book, else only you. */
 export const defaultAudience = (
   clubs: readonly AudienceClub[],

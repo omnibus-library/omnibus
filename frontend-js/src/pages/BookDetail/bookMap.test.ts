@@ -107,6 +107,7 @@ function aMap(counts: Record<number, number>, unplaced = 0): BookMap {
       title: `Chapter ${index + 1}`,
       weight: 2.5,
       highlights: some(counts[index] ?? 0, index * 1000),
+      notes: [],
     })),
     marks: "dots",
     unplaced: some(unplaced, 99_000),
@@ -404,6 +405,77 @@ describe("buildBookMap", () => {
   });
 });
 
+describe("buildBookMap with other readers' notes", () => {
+  /** Another reader's note, as `sharedNoteAsHighlight` gives one: no range, its document, title and percent. */
+  const theirs = (
+    id: number,
+    spineIndex: number | null,
+    chapterTitle: string | null,
+    percent: number,
+  ) =>
+    aHighlight({
+      id,
+      spineIndex,
+      chapterTitle,
+      percentThroughBook: percent,
+    });
+
+  it("places a note by the entry its chapter title names among those opening in its document", () => {
+    const structure = epub(["One", 0, 0], ["Two", 2, 40], ["Three", 2, 40]);
+
+    const map = buildBookMap([], structure, [
+      theirs(1, 2, "Three", 45),
+      theirs(2, 2, "Two", 41),
+    ]);
+
+    expect(map.columns.map((c) => ids(c.notes))).toEqual([[], [2], [1]]);
+  });
+
+  it("places a note in a document no entry opens in the entry before it", () => {
+    const structure = epub(["One", 0, 0], ["Two", 4, 50]);
+
+    const map = buildBookMap([], structure, [theirs(1, 2, null, 30)]);
+
+    expect(ids(map.columns[0]?.notes ?? [])).toEqual([1]);
+  });
+
+  it("places a note with no document by its percent", () => {
+    const structure = epub(["One", 0, 0], ["Two", 4, 50]);
+
+    const map = buildBookMap([], structure, [theirs(1, null, null, 62)]);
+
+    expect(ids(map.columns[1]?.notes ?? [])).toEqual([1]);
+  });
+
+  it("keeps notes out of the highlights, the marks and the threshold", () => {
+    const structure = epub(["One", 0, 0], ["Two", 2, 50]);
+    const many = Array.from({ length: 40 }, (_, i) =>
+      theirs(100 + i, 2, "Two", 60),
+    );
+
+    const map = buildBookMap([onSpine(1, 0)], structure, many);
+
+    expect(map.columns[1]?.highlights).toEqual([]);
+    expect(map.columns[1]?.notes).toHaveLength(40);
+    expect(map.marks).toBe("dots");
+    // One highlight is under the threshold, so every chapter with anything in it opens, the notes' too.
+    expect(initialOpenChapters(map, null)).toEqual(new Set([0, 1]));
+  });
+
+  it("picks the open chapter past the threshold from the highlights alone", () => {
+    const structure = epub(["One", 0, 0], ["Two", 2, 40], ["Three", 4, 80]);
+    const thirty = Array.from({ length: 30 }, (_, i) => onSpine(i + 1, 0));
+
+    const map = buildBookMap(thirty, structure, [theirs(99, 2, "Two", 50)]);
+
+    expect(initialOpenChapters(map, 2)).toEqual(new Set([0]));
+    expect(chapterRows(map, new Set([0]))).toMatchObject({
+      lead: [{ index: 0 }],
+      folded: [{ index: 1 }],
+    });
+  });
+});
+
 describe("initialOpenChapters", () => {
   // The reader is in chapter 28, column 27; highlights sit in chapters 27 and 29.
   const reader = 27;
@@ -461,6 +533,15 @@ describe("chapterRows", () => {
       0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
       21, 22, 23, 24, 25, 26,
     ]);
+  });
+
+  it("lists every chapter when the open one has nothing shown", () => {
+    const map = aMap({ 2: 3, 5: 3 });
+
+    const rows = chapterRows(map, new Set([9]));
+
+    expect(indexes(rows.lead)).toEqual([2, 5]);
+    expect(rows.folded).toEqual([]);
   });
 
   it("lists every chapter in book order when all are open", () => {

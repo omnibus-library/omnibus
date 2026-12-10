@@ -5,6 +5,7 @@ import {
   type HighlightFilter,
   type HighlightSort,
   matchSummary,
+  NO_FILTER,
   sortHighlights,
 } from "./highlightList";
 
@@ -38,6 +39,7 @@ const everything: HighlightFilter = {
   scope: "both",
   query: "",
   hasNote: false,
+  notShared: false,
 };
 
 const cfi = (docSteps: string) => `epubcfi(/6/6!${docSteps},/1:0,/1:5)`;
@@ -211,6 +213,20 @@ describe("filterHighlights", () => {
   });
 });
 
+describe("filterHighlights' not-shared filter", () => {
+  it("keeps only highlights no one else can see yet", () => {
+    const list = [
+      aHighlight({ id: 1 }),
+      aHighlight({ id: 2, audience: { audience: "club", clubIds: [4] } }),
+      aHighlight({ id: 3, audience: { audience: "everyone", clubIds: [] } }),
+    ];
+
+    expect(
+      ids(filterHighlights(list, { ...NO_FILTER, notShared: true })),
+    ).toEqual([1]);
+  });
+});
+
 describe("sortHighlights", () => {
   it("orders two highlights in one document by position not creation time", () => {
     const later = aHighlight({
@@ -250,6 +266,60 @@ describe("sortHighlights", () => {
     });
 
     expect(ids(sortHighlights([a, pdf, c], "book"))).toEqual([3, 1, 2]);
+  });
+
+  it("orders other readers' notes in one document by their percent, after the ones with a range", () => {
+    const list = [
+      aHighlight({
+        id: 1,
+        spineIndex: 2,
+        percentThroughBook: 31,
+        createdAt: 1,
+      }),
+      aHighlight({ id: 2, spineIndex: 2, anchor: cfi("/4/8"), createdAt: 2 }),
+      aHighlight({
+        id: 3,
+        spineIndex: 2,
+        percentThroughBook: 24,
+        createdAt: 3,
+      }),
+      aHighlight({
+        id: 4,
+        spineIndex: 1,
+        percentThroughBook: 12,
+        createdAt: 4,
+      }),
+    ];
+
+    expect(ids(sortHighlights(list, "book"))).toEqual([4, 2, 3, 1]);
+  });
+
+  it("gives one book order however the notes arrive", () => {
+    const list = [
+      aHighlight({ id: 1, spineIndex: 2, percentThroughBook: 31 }),
+      aHighlight({ id: 2, spineIndex: 2, anchor: cfi("/4/8") }),
+      aHighlight({ id: 3, spineIndex: 2, percentThroughBook: 24 }),
+      aHighlight({ id: 4, spineIndex: 2, anchor: cfi("/4/2") }),
+      aHighlight({ id: 5, spineIndex: 2 }),
+    ];
+    const orders = [
+      list,
+      [...list].reverse(),
+      [list[2], list[4], list[0], list[3], list[1]],
+    ].map((arrival) =>
+      ids(
+        sortHighlights(
+          arrival.filter((h) => h !== undefined),
+          "book",
+        ),
+      ),
+    );
+
+    expect(orders).toEqual([
+      [4, 2, 3, 1, 5],
+      [4, 2, 3, 1, 5],
+      [4, 2, 3, 1, 5],
+    ]);
   });
 
   it("puts highlights without a spine index last in book order", () => {

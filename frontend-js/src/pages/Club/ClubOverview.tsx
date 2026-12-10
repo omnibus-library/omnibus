@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { type Club, type ClubMember, hasFile, type UserId } from "../../api";
+import {
+  type BookDetail,
+  type Club,
+  type ClubMember,
+  type ClubPerson,
+  type Highlight,
+  hasFile,
+  type UserId,
+} from "../../api";
 import { Button } from "../../components/Button/Button";
 import {
   ChevronRightGlyph,
@@ -16,7 +24,7 @@ import { CONSENT } from "../Clubs/Clubs";
 import { openToLabel } from "../Clubs/clubsView";
 import type { ClubDialogKind } from "./ClubDialogs";
 import { useCancelInvitation } from "./ClubDialogs";
-import { NoteCard, useClubNotes } from "./ClubNotes";
+import { useClubNoteCards, useClubNotes } from "./ClubNotes";
 import { canCancel, dayLabel, type Lane, lanes, monthYear } from "./clubView";
 import { latestNote } from "./notesView";
 import { useChapters } from "./useChapters";
@@ -101,24 +109,59 @@ function LatestNoteCard({
   me: UserId;
   onShowNotes: () => void;
 }) {
-  const notes = useClubNotes(club, me);
+  const notes = useClubNotes(club);
   const book = club.current?.book ?? null;
-  const chapters = useChapters(book);
-  const all = notes.status === "success" ? notes.notes : [];
-  const latest = latestNote(all);
-  if (!book || !latest) return null;
+  if (!book || notes.status !== "success") return null;
+  const latest = latestNote(notes.notes);
+  if (!latest) return null;
   return (
-    <section className="card club-card" aria-labelledby="club-latest-note">
+    <LatestNote
+      club={club}
+      me={me}
+      book={book}
+      latest={latest}
+      total={notes.notes.length}
+      authors={notes.authors}
+      onShowNotes={onShowNotes}
+    />
+  );
+}
+
+function LatestNote({
+  club,
+  me,
+  book,
+  latest,
+  total,
+  authors,
+  onShowNotes,
+}: {
+  club: Club;
+  me: UserId;
+  book: BookDetail;
+  latest: Highlight;
+  total: number;
+  authors: ReadonlyMap<number, ClubPerson>;
+  onShowNotes: () => void;
+}) {
+  const chapters = useChapters(book);
+  const { cardWith, dialogs } = useClubNoteCards(book, club, me, authors);
+  return (
+    <section
+      className="card club-card bp-highlights"
+      aria-labelledby="club-latest-note"
+    >
       <div className="club-card-head">
         <h2 id="club-latest-note" className="club-card-title">
           Latest note
         </h2>
         <button type="button" className="club-all" onClick={onShowNotes}>
-          All {all.length}
+          All {total}
           <ChevronRightGlyph size={14} />
         </button>
       </div>
-      <NoteCard note={latest} chapters={chapters} uuid={book.uuid} />
+      <ul className="bp-quote-list">{cardWith(chapters ?? [])(latest)}</ul>
+      {dialogs}
     </section>
   );
 }

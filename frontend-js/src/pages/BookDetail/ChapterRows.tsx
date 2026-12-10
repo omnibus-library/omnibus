@@ -1,16 +1,32 @@
 import { type ReactNode, useId } from "react";
-import type { Highlight } from "../../api";
+import type { ClubPerson, Highlight } from "../../api";
 import { ChevronRightGlyph } from "../../components/Glyphs/Glyphs";
 import { count, plural } from "../../format";
-import { ColorSegments } from "./BookMapView";
-import { type BookMap, chapterLabel, type MapColumn } from "./bookMap";
+import { AvatarStack, ColorSegments } from "./BookMapView";
+import {
+  type BookMap,
+  chapterLabel,
+  columnAuthors,
+  type MapColumn,
+  type Noun,
+} from "./bookMap";
+import { sortHighlights } from "./highlightList";
 
 /** What a row opens by: a chapter's 0-based column, or one of the groups after the chapters. */
 export type RowKey = number | "pdfPages" | "unplaced";
 
+/** Select mode's ticks, which a row's box reads and sets for every highlight it shows. */
+export type RowTicks = {
+  ticked: ReadonlySet<number>;
+  onTick: (ids: readonly number[], on: boolean) => void;
+  /** Each row's highlights before any filter, so a box shows part-ticked while a filter hides some. */
+  totals: ReadonlyMap<RowKey, number>;
+};
+
 /**
- * The By chapter list: the chapters with highlights, each a row that opens to its cards. When the open
- * rule leaves one chapter open it leads and the rest fold into one row, then come the chapters with nothing yet.
+ * The By chapter list: the chapters with highlights or other readers' notes, each a row that opens to its
+ * cards. When the open rule leaves one chapter open it leads and the rest fold into one row, then come the
+ * chapters with nothing yet.
  */
 export function ChapterRows({
   map,
@@ -22,6 +38,9 @@ export function ChapterRows({
   onFold,
   filtered,
   card,
+  authors,
+  noun,
+  ticks,
 }: {
   map: BookMap;
   /** `chapterRows`' answer for the open rule's choice. */
@@ -35,33 +54,47 @@ export function ChapterRows({
   /** A colour or a search narrows the list, so a chapter without highlights may only be one the filter hides. */
   filtered: boolean;
   card: (h: Highlight) => ReactNode;
+  /** Other readers' notes' authors, by highlight id. */
+  authors: ReadonlyMap<number, ClubPerson>;
+  noun: Noun;
+  /** Set in select mode. */
+  ticks?: RowTicks;
 }) {
   const id = useId();
   const row = (
     key: RowKey,
     title: string,
     highlights: readonly Highlight[],
+    column?: MapColumn,
   ) => (
     <Row
       key={key}
       id={`${id}-${key}`}
+      rowKey={key}
       chapter={typeof key === "number" ? key : undefined}
       title={title}
       highlights={highlights}
+      notes={column?.notes ?? []}
+      people={column ? columnAuthors(column, authors) : []}
       open={open.has(key)}
       reading={key === readingColumn}
       onToggle={() => onToggle(key)}
       card={card}
+      noun={noun}
+      ticks={ticks}
     />
   );
+  const column = (c: MapColumn) => row(c.index, c.title, c.highlights, c);
   const foldedHighlights = rows.folded.reduce(
     (sum, c) => sum + c.highlights.length,
     0,
   );
-  const empty = map.columns.filter((c) => c.highlights.length === 0).length;
+  const empty = map.columns.filter(
+    (c) => c.highlights.length + c.notes.length === 0,
+  ).length;
   return (
     <div className="cr" data-testid="highlights-list">
-      {rows.lead.map((c) => row(c.index, c.title, c.highlights))}
+      {rows.lead.map(column)}
       {rows.folded.length > 0 && (
         <button
           type="button"
@@ -71,15 +104,15 @@ export function ChapterRows({
         >
           <span>
             {count(rows.folded.length, "other chapter")} ·{" "}
-            {count(foldedHighlights, "highlight")}
+            {count(foldedHighlights, noun)}
           </span>
           <span className="cr-fold-action">{foldOpen ? "Hide" : "Show"}</span>
         </button>
       )}
-      {foldOpen && rows.folded.map((c) => row(c.index, c.title, c.highlights))}
+      {foldOpen && rows.folded.map(column)}
       {empty > 0 && !filtered && (
         <p className="cr-more" data-testid="chapters-without-highlights">
-          {empty} more chapter{plural(empty)}, no highlights yet
+          {empty} more chapter{plural(empty)}, no {noun}s yet
         </p>
       )}
       {map.pdfPages.length > 0 && row("pdfPages", "PDF pages", map.pdfPages)}
@@ -90,32 +123,51 @@ export function ChapterRows({
 
 function Row({
   id,
+  rowKey,
   chapter,
   title,
   highlights,
+  notes,
+  people,
   open,
   reading,
   onToggle,
   card,
+  noun,
+  ticks,
 }: {
   id: string;
+  rowKey: RowKey;
   /** The column this row is, which a jump from the map finds it by. */
   chapter: number | undefined;
   title: string;
   highlights: readonly Highlight[];
+  /** Other readers' notes here, listed with the highlights but in no count. */
+  notes: readonly Highlight[];
+  people: readonly ClubPerson[];
   open: boolean;
   reading: boolean;
   onToggle: () => void;
   card: (h: Highlight) => ReactNode;
+  noun: Noun;
+  ticks: RowTicks | undefined;
 }) {
   const cards = `${id}-cards`;
   return (
     <div className="cr-row" data-testid="chapter-row" data-chapter={chapter}>
       <h3>
+        {ticks && highlights.length > 0 && (
+          <RowBox
+            title={title}
+            highlights={highlights}
+            total={ticks.totals.get(rowKey) ?? highlights.length}
+            ticks={ticks}
+          />
+        )}
         <button
           type="button"
           className="cr-toggle"
-          aria-label={chapterLabel(title, highlights.length)}
+          aria-label={chapterLabel(title, highlights.length, noun)}
           aria-describedby={reading ? `${id}-now` : undefined}
           aria-expanded={open}
           aria-controls={open ? cards : undefined}
@@ -130,6 +182,7 @@ function Row({
               Reading now
             </span>
           )}
+          <AvatarStack people={people} named={false} />
           <span className="cr-mix" aria-hidden="true">
             <ColorSegments highlights={highlights} />
           </span>
@@ -138,9 +191,45 @@ function Row({
       </h3>
       {open && (
         <ul id={cards} className="bp-quote-list cr-cards">
-          {highlights.map(card)}
+          {(notes.length > 0
+            ? sortHighlights([...highlights, ...notes], "book")
+            : highlights
+          ).map(card)}
         </ul>
       )}
     </div>
+  );
+}
+
+/**
+ * A chapter's select box: ticked when every one of its highlights is, part-ticked when some are, as when a
+ * filter hides the rest. It ticks the shown ones, or unticks them once they all are.
+ */
+function RowBox({
+  title,
+  highlights,
+  total,
+  ticks: { ticked, onTick },
+}: {
+  title: string;
+  highlights: readonly Highlight[];
+  total: number;
+  ticks: RowTicks;
+}) {
+  const ids = highlights.map((h) => h.id);
+  const some = ids.filter((i) => ticked.has(i)).length;
+  const shownAll = some === ids.length;
+  return (
+    <input
+      type="checkbox"
+      className="cr-tick"
+      aria-label={`Select ${title}`}
+      data-testid="chapter-tick"
+      checked={some === total}
+      ref={(box) => {
+        if (box) box.indeterminate = some > 0 && some < total;
+      }}
+      onChange={() => onTick(ids, !shownAll)}
+    />
   );
 }

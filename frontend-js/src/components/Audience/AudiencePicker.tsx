@@ -8,8 +8,10 @@ import {
 } from "../Glyphs/Glyphs";
 import { MenuButton } from "../MoreMenu/MenuButton";
 import {
+  type AudienceClub,
   type AudienceOption,
   audienceIncludes,
+  audienceLabel,
   audienceShortLabel,
   audienceSpokenLabel,
   optionClubs,
@@ -21,7 +23,8 @@ import "./AudiencePicker.css";
 type PickerProps = {
   options: readonly AudienceOption[];
   value: AudienceChoice;
-  onChange: (choice: AudienceChoice) => void;
+  /** The audience after a tick, and the row ticked. */
+  onChange: (next: AudienceChoice, ticked: AudienceChoice) => void;
 };
 
 /** The mark each audience wears: a lock for only you, people for a club, a crowd for everyone. */
@@ -56,7 +59,7 @@ export function AudienceSeenBy({ options, value, onChange }: PickerProps) {
           keepOpen: choice.audience === "club",
           icon: <AudienceIcon choice={choice} />,
           description: choice.audience === "private" ? undefined : UNLOCK_HINT,
-          onSelect: () => onChange(toggleAudience(value, choice)),
+          onSelect: () => onChange(toggleAudience(value, choice), choice),
         }))}
       >
         <span className="aud-seen-icon">
@@ -70,6 +73,43 @@ export function AudienceSeenBy({ options, value, onChange }: PickerProps) {
         </span>
       </MenuButton>
     </div>
+  );
+}
+
+/** Who can see it, as a list of checkbox rows: clubs tick together, Only me and Everyone stand alone; a lock beside Only me, people beside a club, and the unlock line under a shared choice. */
+export function AudienceList({ options, value, onChange }: PickerProps) {
+  return (
+    <fieldset className="aud-list" data-testid="audience-list">
+      <legend className="aud-legend">Who can see it</legend>
+      {options.map(({ choice, label }) => {
+        const on = audienceIncludes(value, choice);
+        return (
+          <label
+            key={`${choice.audience}-${choice.clubIds.join("-")}`}
+            className={classes("aud-row", on && "on")}
+          >
+            <input
+              type="checkbox"
+              checked={on}
+              onChange={() => onChange(toggleAudience(value, choice), choice)}
+            />
+            <span className="aud-text">
+              <span className="aud-label">{label}</span>
+              {on && choice.audience !== "private" && (
+                <span className="aud-hint">{UNLOCK_HINT}</span>
+              )}
+            </span>
+            <span className="aud-icon" aria-hidden="true">
+              {choice.audience === "private" ? (
+                <LockGlyph size={13} />
+              ) : choice.audience === "club" ? (
+                <PeopleGlyph size={14} />
+              ) : null}
+            </span>
+          </label>
+        );
+      })}
+    </fieldset>
   );
 }
 
@@ -94,7 +134,7 @@ export function AudienceChips({
               <input
                 type="checkbox"
                 checked={on}
-                onChange={() => onChange(toggleAudience(value, choice))}
+                onChange={() => onChange(toggleAudience(value, choice), choice)}
               />
               {label}
             </label>
@@ -102,5 +142,30 @@ export function AudienceChips({
         })}
       </div>
     </fieldset>
+  );
+}
+
+/** Who sees a highlight today: a lock for only you, people for clubs or everyone; a long list of clubs trims, with the whole of it in the title. */
+export function AudienceTag({
+  choice,
+  named,
+}: {
+  choice: AudienceChoice;
+  named: readonly AudienceClub[];
+}) {
+  const label = audienceLabel(choice, named);
+  return (
+    <span
+      className="aud-tag"
+      data-testid="highlight-audience"
+      title={choice.audience === "club" ? label : undefined}
+    >
+      {choice.audience === "private" ? (
+        <LockGlyph size={11} />
+      ) : (
+        <PeopleGlyph size={12} />
+      )}
+      <span className="aud-tag-text">{label}</span>
+    </span>
   );
 }

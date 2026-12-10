@@ -12,6 +12,8 @@ export class SavedPassageCardComponent extends BaseComponent {
   readonly quoteCardButton: Locator;
   readonly saveImageButton: Locator;
   readonly moreButton: Locator;
+  readonly selectBox: Locator;
+  readonly audienceTag: Locator;
   readonly deleteError: Locator;
   readonly recolorError: Locator;
   private readonly confirmDeleteButton: Locator;
@@ -29,6 +31,10 @@ export class SavedPassageCardComponent extends BaseComponent {
     this.saveImageButton = root.getByRole("button", { name: "Save image…" });
     // The ⋯ menu holds the colours and Delete.
     this.moreButton = root.getByRole("button", { name: "Highlight actions" });
+    // Select mode's tick, which stands in for the card's actions.
+    this.selectBox = root.getByRole("checkbox");
+    // Who can see it, once the reader is in a club or has shared something.
+    this.audienceTag = root.getByTestId("highlight-audience");
     this.deleteError = page.getByTestId("highlight-delete-error");
     // The toast a refused recolour raises; the card keeps its colour.
     this.recolorError = page
@@ -37,6 +43,11 @@ export class SavedPassageCardComponent extends BaseComponent {
     this.confirmDeleteButton = page.getByTestId(
       "highlight-delete-modal-confirm",
     );
+  }
+
+  /** Ticks the card in select mode. */
+  async select(): Promise<void> {
+    await this.selectBox.check();
   }
 
   async openInBook(): Promise<void> {

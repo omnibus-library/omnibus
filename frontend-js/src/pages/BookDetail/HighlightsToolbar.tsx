@@ -2,6 +2,7 @@ import { type RefObject, useState } from "react";
 import { flushSync } from "react-dom";
 import { ColorChips } from "../../components/ColorChips/ColorChips";
 import { SearchGlyph, XGlyph } from "../../components/Glyphs/Glyphs";
+import type { Noun } from "./bookMap";
 import type { HighlightFilter, Scope } from "./highlightList";
 
 const SCOPES = [
@@ -19,13 +20,16 @@ export function HighlightsToolbar({
   onFilter,
   phone,
   fieldRef: field,
+  noun = "highlight",
 }: {
   filter: HighlightFilter;
   onFilter: (filter: HighlightFilter) => void;
   phone: boolean;
   /** The search field, for whoever must hand it focus. */
   fieldRef: RefObject<HTMLInputElement | null>;
+  noun?: Noun;
 }) {
+  const searchName = `Search ${noun}s`;
   const [asked, setAsked] = useState(false);
   const showField = !phone || asked || filter.query !== "";
   return (
@@ -34,7 +38,7 @@ export function HighlightsToolbar({
         <button
           type="button"
           className="hl-search-btn"
-          aria-label="Search highlights"
+          aria-label={searchName}
           onClick={() => {
             // The field has to exist before it can take focus.
             flushSync(() => setAsked(true));
@@ -51,7 +55,7 @@ export function HighlightsToolbar({
             ref={field}
             type="search"
             placeholder="Search passages and notes"
-            aria-label="Search highlights"
+            aria-label={searchName}
             value={filter.query}
             onChange={(e) => onFilter({ ...filter, query: e.target.value })}
           />

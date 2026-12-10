@@ -9,7 +9,12 @@ import type {
   Highlight,
   SharedNote,
 } from "../api/generated/schemas";
-import { aWireBook, aWireHighlight } from "./wire";
+import {
+  aWireBook,
+  aWireHighlight,
+  aWirePosition,
+  aWireProgress,
+} from "./wire";
 
 // A stateful MSW fake of the club routes, in the shape the server sends them. A
 // story builds a `ClubWorld`, and every write a story makes changes it, so the next
@@ -61,6 +66,10 @@ export type ClubWorld = {
   offline: boolean;
   /** Your own highlights, as `GET /api/highlights/book/{uuid}` lists them. */
   highlights: Highlight[];
+  /** Every book's table of contents as `[title, percent, spine index]`; empty for an EPUB without one. */
+  chapters: [string, number, number][];
+  /** How many spine documents every book has, for an EPUB without a table of contents. */
+  spineCount: number;
 };
 
 export type ClubWrite = { method: string; path: string; body?: unknown };
@@ -213,6 +222,34 @@ export function clubWorld(overrides: Partial<ClubWorld> = {}): ClubWorld {
     disabled: false,
     offline: false,
     highlights: [],
+    // Five chapters, opening at 0, 15, 40, 70 and 85 percent.
+    chapters: [0, 15, 40, 70, 85].map((percent, i) => [
+      `Chapter ${i + 1}`,
+      percent,
+      i * 2,
+    ]),
+    spineCount: 10,
+    ...overrides,
+  };
+}
+
+/** A club you're a member of whose current book is `book`, as `GET /api/clubs` lists it: Ash & Ink unless `overrides` says otherwise. */
+export function aWireClubReading(
+  book: EbookMetadata,
+  overrides: Partial<ClubSummary> = {},
+): ClubSummary {
+  return {
+    id: 4,
+    name: "Ash & Ink",
+    description: "",
+    visibility: "private",
+    owner: { user_id: PEOPLE.maya, name: "Maya", has_avatar: false },
+    member_count: 3,
+    your_role: "member",
+    created_at: day(1, 5),
+    current_book: { book, started_at: day(11, 1) },
+    books_read: 0,
+    progress: [],
     ...overrides,
   };
 }
@@ -595,6 +632,22 @@ export function clubHandlers(world: ClubWorld, writes: ClubWrite[] = []) {
         return HttpResponse.json({ notes, locked_count: locked });
       }),
     ),
+    // Your place in a club's current book, as the club's progress for you has it: the map's "You" marker.
+    http.get("/api/progress/:uuid", ({ params }) => {
+      const club = world.clubs.find((c) => c.current?.uuid === params.uuid);
+      const mine = club?.progress[world.me];
+      if (mine?.state !== "reading" || mine.percent === undefined)
+        return HttpResponse.json(null);
+      return HttpResponse.json(
+        aWireProgress(
+          aWirePosition({
+            book_uuid: String(params.uuid),
+            progress_percent: mine.percent,
+            updated_at: mine.lastReadAt ?? 0,
+          }),
+        ),
+      );
+    }),
     http.get("/api/highlights/book/:uuid", ({ params }) =>
       HttpResponse.json(
         world.highlights.filter((h) => h.book_uuid === params.uuid),
@@ -634,20 +687,46 @@ export function clubHandlers(world: ClubWorld, writes: ClubWrite[] = []) {
         { headers: { "X-Total-Count": String(books.length) } },
       );
     }),
-    // Five chapters, opening at 0, 15, 40, 70 and 85 percent of every book.
     http.get("/api/books/:uuid/alignment", () =>
       HttpResponse.json({
         audio_files: [],
         ebook: {
           total_chars: 1000,
-          chapters: [0, 15, 40, 70, 85].map((percent, i) => ({
-            title: `Chapter ${i + 1}`,
+          chapters: world.chapters.map(([title, percent, spine_index]) => ({
+            title,
             percent,
-            spine_index: i * 2,
+            spine_index,
           })),
         },
       }),
     ),
+    http.get("/api/ebooks/:uuid/chapters", ({ params }) =>
+      HttpResponse.json({
+        book_uuid: String(params.uuid),
+        has_text: true,
+        spine_count: world.spineCount,
+        chapters: [],
+      }),
+    ),
+    http.patch("/api/highlights/:id/color", async ({ params, request }) => {
+      const body = (await request.json()) as { color: Highlight["color"] };
+      writes.push({
+        method: "PATCH",
+        path: `/api/highlights/${params.id}/color`,
+        body,
+      });
+      world.highlights = world.highlights.map((h) =>
+        h.id === Number(params.id) ? { ...h, color: body.color } : h,
+      );
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.delete("/api/highlights/:id", ({ params }) => {
+      writes.push({ method: "DELETE", path: `/api/highlights/${params.id}` });
+      world.highlights = world.highlights.filter(
+        (h) => h.id !== Number(params.id),
+      );
+      return new HttpResponse(null, { status: 204 });
+    }),
   ];
 }
 

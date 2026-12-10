@@ -1,13 +1,14 @@
 import { useState } from "react";
 import type { AudienceChoice, Highlight } from "../../api";
-import { AudienceChips } from "../../components/Audience/AudiencePicker";
+import {
+  AudienceChips,
+  AudienceTag,
+} from "../../components/Audience/AudiencePicker";
 import {
   type AudienceClub,
-  audienceLabel,
   audienceOptions,
   defaultAudience,
 } from "../../components/Audience/audience";
-import { LockGlyph, PeopleGlyph } from "../../components/Glyphs/Glyphs";
 import { BusyLabel } from "../../components/Loading/Loading";
 
 /** What the EPUB reader's highlight lists need to share several passages at once; the PDF reader passes none, since only EPUB notes can be shared. */
@@ -43,31 +44,6 @@ export function useSelectMode() {
       });
     },
   };
-}
-
-/** Who sees a passage today: a lock for only you, people for clubs or everyone; a long list of clubs trims, with the whole of it in the title. */
-export function AudienceTag({
-  choice,
-  named,
-}: {
-  choice: AudienceChoice;
-  named: readonly AudienceClub[];
-}) {
-  const label = audienceLabel(choice, named);
-  return (
-    <span
-      className="rd-hl-aud"
-      data-testid="highlight-audience"
-      title={choice.audience === "club" ? label : undefined}
-    >
-      {choice.audience === "private" ? (
-        <LockGlyph size={11} />
-      ) : (
-        <PeopleGlyph size={12} />
-      )}
-      <span className="rd-hl-aud-text">{label}</span>
-    </span>
-  );
 }
 
 /** A passage in select mode: the whole row toggles its check. */

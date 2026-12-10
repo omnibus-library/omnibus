@@ -73,7 +73,11 @@ export function Backdrop({ book }: { book: Detail }) {
 
 function Page({ book }: { book: Detail }) {
   // A link may open the page on a tab, such as the club page's Share highlights.
-  const asked = (useLocation().state as { tab?: unknown } | null)?.tab;
+  const state = useLocation().state as {
+    tab?: unknown;
+    select?: unknown;
+  } | null;
+  const asked = state?.tab;
   const { tab, entering, selectTab, stillOn } = useBookTabs(
     isTabId(asked) ? asked : "overview",
   );
@@ -156,7 +160,9 @@ function Page({ book }: { book: Detail }) {
                 active={tab === "reviews"}
               />
             ),
-            highlights: <Highlights book={book} />,
+            highlights: (
+              <Highlights book={book} selecting={state?.select === true} />
+            ),
             files: <FilesDetails book={book} onOpenDialog={setDialog} />,
           }}
         />

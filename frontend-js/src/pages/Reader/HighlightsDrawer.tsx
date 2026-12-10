@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Highlight, HighlightColor } from "../../api";
 import { classes } from "../../classes";
+import { AudienceTag } from "../../components/Audience/AudiencePicker";
 import {
   ColorChips,
   HIGHLIGHT_COLORS,
@@ -10,7 +11,6 @@ import { RenderedMarkdown } from "../BookDetail/RenderedMarkdown";
 import type { AnnotationBridge, HighlightList } from "./annotations";
 import { DrawerShell } from "./DrawerShell";
 import {
-  AudienceTag,
   PickRow,
   SelectToggle,
   ShareBar,

@@ -1,6 +1,7 @@
 /**
- * The Highlights tab's book map: the chapter columns, the column each highlight sits in, whether
- * they draw as dots or bars, and which chapters start open. A shared spine document's span splits
+ * The book map, on a book's Highlights tab and a club's Notes tab: the chapter columns, the column each
+ * highlight sits in, whether they draw as dots or bars, and which chapters start open. Other readers' notes
+ * ride beside the counted highlights in `notes`, outside every count. A shared spine document's span splits
  * evenly; the minimum visible column width is CSS, since a percentage floor can't promise a pixel at 390px.
  */
 import type {
@@ -116,8 +117,10 @@ export type MapColumn = {
   title: string;
   /** This column's share of the map; every column's weight sums to 100. */
   weight: number;
-  /** In book order. */
+  /** The ones every count reads: the reader's own highlights, or every note on a club's tab. In book order. */
   highlights: Highlight[];
+  /** Other readers' notes shown beside them, which no count or open rule reads. In book order. */
+  notes: Highlight[];
 };
 
 export type BookMap = {
@@ -145,12 +148,41 @@ function columnWeights(chapters: readonly Chapter[]): number[] {
   });
 }
 
+/** The column a note with no range sits in: the entry its chapter title names among those opening in its document, else by its percent. */
+function placeByChapter(
+  { spineIndex, chapterTitle, percentThroughBook }: Highlight,
+  { format, chapters }: BookStructure,
+): number | null {
+  if (format === "epub" && spineIndex !== null) {
+    const opening = chapters.flatMap((c, i) =>
+      c.spineIndex === spineIndex ? [i] : [],
+    );
+    const named = opening.find((i) => chapters[i]?.title === chapterTitle);
+    // A document no entry opens belongs to the entry before it, and one before the first entry to the first.
+    return (
+      named ??
+      opening[0] ??
+      Math.max(
+        lastIndexWhere(chapters, (c) => c.spineIndex <= spineIndex),
+        0,
+      )
+    );
+  }
+  if (percentThroughBook === null) return null;
+  return Math.max(
+    lastIndexWhere(chapters, (c) => c.percent <= percentThroughBook),
+    0,
+  );
+}
+
 /** The column a highlight sits in, `"pdfPages"` for a PDF anchor in an EPUB's map, `null` without a readable place. */
 function placeIn(
-  anchor: string | null,
-  { format, chapters }: BookStructure,
+  highlight: Highlight,
+  structure: BookStructure,
 ): number | "pdfPages" | null {
-  if (anchor === null) return null;
+  const { anchor } = highlight;
+  const { format, chapters } = structure;
+  if (anchor === null) return placeByChapter(highlight, structure);
   const page = pdfAnchorPage(anchor);
   if (format === "pdf") {
     if (page === null) return null;
@@ -164,10 +196,11 @@ function placeIn(
   return chapterIndexForCfi(chapters, anchor) ?? 0;
 }
 
-/** Puts each highlight in its column, or in unplaced or PDF pages, and picks the marks. */
+/** Puts each highlight in its column, or in unplaced or PDF pages, and picks the marks; `notes` join their columns uncounted. */
 export function buildBookMap(
   highlights: readonly Highlight[],
   structure: BookStructure,
+  notes: readonly Highlight[] = [],
 ): BookMap {
   const weights = columnWeights(structure.chapters);
   const columns = structure.chapters.map(
@@ -176,6 +209,7 @@ export function buildBookMap(
       title: c.title.trim() || `Section ${c.spineIndex + 1}`,
       weight: weights[index] ?? 0,
       highlights: [],
+      notes: [],
     }),
   );
   const unplaced: Highlight[] = [];
@@ -187,29 +221,41 @@ export function buildBookMap(
     );
   };
   for (const h of sortHighlights(highlights, "book")) {
-    bucket(placeIn(h.anchor, structure)).push(h);
+    bucket(placeIn(h, structure)).push(h);
+  }
+  // Every shared note carries its place in the book, so each finds a column.
+  for (const n of sortHighlights(notes, "book")) {
+    const place = placeIn(n, structure);
+    if (typeof place === "number") columns[place]?.notes.push(n);
   }
   const crowded = columns.some((c) => c.highlights.length > DOT_LIMIT);
   return { columns, marks: crowded ? "bars" : "dots", unplaced, pdfPages };
 }
 
+/** The columns with anything to list: a highlight, or another reader's note. */
 const withHighlights = (map: BookMap) =>
-  map.columns.filter((c) => c.highlights.length > 0);
+  map.columns.filter((c) => c.highlights.length + c.notes.length > 0);
 
-/** The chapters that start open; `position` is the reader's 0-based column, or `null` when unknown. */
+/**
+ * The chapters that start open; `position` is the reader's 0-based column, or `null` when unknown.
+ * Only `highlights` count toward the threshold and pick the one chapter past it.
+ */
 export function initialOpenChapters(
   map: BookMap,
   position: number | null,
 ): Set<number> {
   const filled = withHighlights(map);
+  const counted = filled.filter((c) => c.highlights.length > 0);
   const total =
-    filled.reduce((sum, c) => sum + c.highlights.length, 0) +
+    counted.reduce((sum, c) => sum + c.highlights.length, 0) +
     map.unplaced.length +
     map.pdfPages.length;
   if (total < OPEN_ALL_BELOW) return new Set(filled.map((c) => c.index));
   const before =
-    position === null ? -1 : lastIndexWhere(filled, (c) => c.index <= position);
-  const start = filled[before] ?? filled[0];
+    position === null
+      ? -1
+      : lastIndexWhere(counted, (c) => c.index <= position);
+  const start = counted[before] ?? counted[0];
   return new Set(start ? [start.index] : []);
 }
 
@@ -286,6 +332,25 @@ export function numberedColumns(weights: readonly number[]): Set<number> {
   );
 }
 
-/** What a column or a row is called to a screen reader: its title and how many highlights it holds. */
-export const chapterLabel = (title: string, highlights: number) =>
-  `${title}, ${count(highlights, "highlight")}`;
+/** What the lists hold, which every count names: highlights on a book's page, notes on a club's tab. */
+export type Noun = "highlight" | "note";
+
+/** What a column or a row is called to a screen reader: its title and how many highlights (or notes) it holds. */
+export const chapterLabel = (
+  title: string,
+  highlights: number,
+  noun: Noun = "highlight",
+) => `${title}, ${count(highlights, noun)}`;
+
+/** The distinct authors of a column's highlights and notes that `authors` names, in the order they come. */
+export function columnAuthors<P extends { id: number }>(
+  column: MapColumn,
+  authors: ReadonlyMap<number, P>,
+): P[] {
+  const seen = new Map<number, P>();
+  for (const h of [...column.highlights, ...column.notes]) {
+    const author = authors.get(h.id);
+    if (author && !seen.has(author.id)) seen.set(author.id, author);
+  }
+  return [...seen.values()];
+}
