@@ -122,6 +122,7 @@ const highlight = (
   byAssistant: false,
   spineIndex: null,
   chapterTitle: null,
+  percentThroughBook: null,
 });
 
 describe("paintList", () => {

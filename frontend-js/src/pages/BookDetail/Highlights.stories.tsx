@@ -1,8 +1,21 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
 import { HttpResponse, http } from "msw";
-import { expect, fn, waitFor, within } from "storybook/test";
+import {
+  expect,
+  fn,
+  spyOn,
+  type UserEventObject,
+  waitFor,
+  within,
+} from "storybook/test";
 import { toBookDetail } from "../../api";
-import { getGetAlignmentMockHandler200 } from "../../api/generated/omnibus.msw";
+import {
+  getGetAlignmentMockHandler200,
+  getGetEbookChaptersMockHandler200,
+} from "../../api/generated/omnibus.msw";
+import { ToastProvider } from "../../components/Toast/Toast";
+import { fakeClipboard } from "../../testing/clipboard";
+import { found, nth } from "../../testing/dom";
 import {
   bookDetailHandlers,
   failing,
@@ -10,10 +23,15 @@ import {
   highlightsHandlers,
   physicalHandlers,
 } from "../../testing/handlers";
+import { PIRANESI_15, withBook } from "../../testing/highlightBooks";
+import { reduceMotion } from "../../testing/motion";
+import { realPointer } from "../../testing/pointer";
+import { withATouchScreen } from "../../testing/touch";
 import { atWidth } from "../../testing/viewport";
 import {
   aWireAlignment,
   aWireBook,
+  aWireChapterList,
   aWireFile,
   aWireHighlight,
   aWireWishlist,
@@ -39,9 +57,11 @@ const meta = {
   component: Highlights,
   decorators: [
     (Story) => (
-      <div className="bp-root">
-        <Story />
-      </div>
+      <ToastProvider>
+        <div className="bp-root">
+          <Story />
+        </div>
+      </ToastProvider>
     ),
   ],
   args: {
@@ -118,7 +138,8 @@ export const Passages: Story = {
     await expect(
       await canvas.findByRole("heading", { name: "Highlights 2" }),
     ).toBeInTheDocument();
-    const [first, second] = canvas.getAllByTestId("highlight-card");
+    // The count shows before the cards do, which wait for the book's structure.
+    const [first, second] = await canvas.findAllByTestId("highlight-card");
     await expect(first).toHaveAttribute("data-color", "amber");
     // The share face repeats the passage, so the front is read on its own.
     await expect(
@@ -136,7 +157,7 @@ export const Passages: Story = {
     );
     await expect(
       within(second as HTMLElement).getByTestId("highlight-meta"),
-    ).toHaveTextContent(/^Chapter One · /);
+    ).toHaveTextContent(/^Page 4 · /);
   },
 };
 
@@ -174,12 +195,12 @@ export const ANoteWithABigHeadingAndWideCodeStaysInsideItsCard: Story = {
   },
   play: async ({ canvas }) => {
     const note = await canvas.findByTestId("highlight-note");
-    const list = canvas.getByTestId("highlights-list");
 
     await expect(
       getComputedStyle(within(note).getByRole("heading")).fontSize,
     ).toBe(getComputedStyle(note).fontSize);
-    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+    // The card clips what overflows it, so it is the note that shows whether anything did.
+    await expect(note.scrollWidth).toBeLessThanOrEqual(note.clientWidth);
     // The code wraps in place: no scroll region of its own to reach by keyboard.
     const code = note.querySelector("pre");
     if (!code) throw new Error("the note has no code block");
@@ -215,6 +236,16 @@ export const WithoutAnAnchor: Story = {
     await expect(
       canvas.queryByRole("link", { name: "Open in book" }),
     ).not.toBeInTheDocument();
+    // The tools stand without it.
+    await expect(
+      canvas.getByRole("button", { name: "Quote card" }),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: "Copy" }),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: "Highlight actions" }),
+    ).toBeInTheDocument();
   },
 };
 
@@ -231,6 +262,7 @@ export const WithoutText: Story = {
 };
 
 export const CopiesThePassage: Story = {
+  ...atWidth(1440),
   beforeEach({ msw }) {
     msw.use(...highlightsHandlers([PASSAGES[0] as (typeof PASSAGES)[number]]));
     // The real clipboard needs a focused document, which a test page isn't.
@@ -250,43 +282,11 @@ export const CopiesThePassage: Story = {
     await userEvent.click(await canvas.findByRole("button", { name: "Copy" }));
 
     await expect(
-      await canvas.findByRole("button", { name: "Copied" }),
-    ).toBeInTheDocument();
+      await canvas.findByTestId("highlight-copy-feedback"),
+    ).toHaveTextContent("Copied");
     await expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
       "A station at the edge of the map hears something answer.",
     );
-  },
-};
-
-export const CopyingAgainRestartsTheCopiedLabel: Story = {
-  beforeEach({ msw }) {
-    msw.use(...highlightsHandlers([PASSAGES[0] as (typeof PASSAGES)[number]]));
-    const original = navigator.clipboard;
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText: async () => {} },
-      configurable: true,
-    });
-    return () =>
-      Object.defineProperty(navigator, "clipboard", {
-        value: original,
-        configurable: true,
-      });
-  },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "Copy" }));
-    await canvas.findByRole("button", { name: "Copied" });
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    await userEvent.click(canvas.getByRole("button", { name: "Copied" }));
-
-    // Past the first press's 1.5 s, but not the second's.
-    await new Promise((resolve) => setTimeout(resolve, 700));
-    await expect(
-      canvas.getByRole("button", { name: "Copied" }),
-    ).toBeInTheDocument();
-
-    await expect(
-      await canvas.findByRole("button", { name: "Copy" }, { timeout: 2000 }),
-    ).toBeInTheDocument();
   },
 };
 
@@ -311,7 +311,8 @@ const firstCard = async (canvas: ReturnType<typeof within>) => {
   };
 };
 
-export const MakeQuoteCardFlipsToTheShareFace: Story = {
+export const QuoteCardFlipsToTheShareFace: Story = {
+  ...atWidth(1440),
   args: { book: PIRANESI },
   beforeEach({ msw }) {
     msw.use(...highlightsHandlers(PASSAGES));
@@ -320,10 +321,11 @@ export const MakeQuoteCardFlipsToTheShareFace: Story = {
     const { card, scope, front, back } = await firstCard(canvas);
     await expect(front).not.toHaveAttribute("inert");
     await expect(back).toHaveAttribute("inert");
+    // A card off the page is skipped until it is seen, but one that is turning is never clipped.
+    await expect(getComputedStyle(card).contentVisibility).toBe("auto");
 
-    await userEvent.click(
-      scope.getByRole("button", { name: "Make quote card" }),
-    );
+    await userEvent.click(scope.getByRole("button", { name: "Quote card" }));
+    await expect(getComputedStyle(card).contentVisibility).toBe("visible");
 
     // The share face is the live one; the front can neither be tabbed to nor read.
     await expect(front).toHaveAttribute("inert");
@@ -357,16 +359,14 @@ export const FlipBackReturnsToTheFront: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     const { scope, front, back } = await firstCard(canvas);
-    await userEvent.click(
-      scope.getByRole("button", { name: "Make quote card" }),
-    );
+    await userEvent.click(scope.getByRole("button", { name: "Quote card" }));
 
     await userEvent.click(scope.getByRole("button", { name: "Flip back" }));
 
     await expect(front).not.toHaveAttribute("inert");
     await expect(back).toHaveAttribute("inert");
     await expect(
-      scope.getByRole("button", { name: "Make quote card" }),
+      scope.getByRole("button", { name: "Quote card" }),
     ).toHaveFocus();
   },
 };
@@ -378,9 +378,7 @@ export const SaveImageOpensTheQuoteCardEditor: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     const { scope } = await firstCard(canvas);
-    await userEvent.click(
-      scope.getByRole("button", { name: "Make quote card" }),
-    );
+    await userEvent.click(scope.getByRole("button", { name: "Quote card" }));
     const save = scope.getByRole("button", { name: "Save image…" });
 
     await userEvent.click(save);
@@ -411,24 +409,33 @@ export const QuoteCardNeedsText: Story = {
   },
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByRole("button", { name: "Make quote card" }),
+      await canvas.findByRole("button", { name: "Quote card" }),
     ).toBeDisabled();
   },
 };
 
+/** Opens the first card's ⋯ menu and chooses Delete, which asks before it deletes. */
+async function chooseDelete(
+  canvas: ReturnType<typeof within>,
+  userEvent: UserEventObject,
+) {
+  const card = within(nth(await canvas.findAllByTestId("highlight-card"), 0));
+  await userEvent.click(
+    card.getByRole("button", { name: "Highlight actions" }),
+  );
+  await userEvent.click(card.getByRole("menuitem", { name: "Delete" }));
+}
+
 const deleted: number[] = [];
 
 export const DeleteWaitsForTheServer: Story = {
+  ...atWidth(1440),
   beforeEach({ msw }) {
     deleted.length = 0;
     msw.use(...highlightsHandlers(PASSAGES, deleted));
   },
   play: async ({ canvas, userEvent }) => {
-    const [firstDelete] = await canvas.findAllByRole("button", {
-      name: "Delete highlight",
-    });
-
-    await userEvent.click(firstDelete as HTMLElement);
+    await chooseDelete(canvas, userEvent);
     const dialog = canvas.getByRole("dialog", { name: "Delete this passage?" });
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Cancel" }),
@@ -436,11 +443,7 @@ export const DeleteWaitsForTheServer: Story = {
     await expect(canvas.queryByRole("dialog")).not.toBeInTheDocument();
     await expect(deleted).toEqual([]);
 
-    await userEvent.click(
-      canvas.getAllByRole("button", {
-        name: "Delete highlight",
-      })[0] as HTMLElement,
-    );
+    await chooseDelete(canvas, userEvent);
     await userEvent.click(canvas.getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(deleted).toEqual([1]));
@@ -453,6 +456,7 @@ export const DeleteWaitsForTheServer: Story = {
 };
 
 export const DeleteFailureKeepsTheRow: Story = {
+  ...atWidth(1440),
   beforeEach({ msw }) {
     msw.use(
       http.delete(
@@ -463,11 +467,7 @@ export const DeleteFailureKeepsTheRow: Story = {
     );
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(
-      (
-        await canvas.findAllByRole("button", { name: "Delete highlight" })
-      )[0] as HTMLElement,
-    );
+    await chooseDelete(canvas, userEvent);
     await userEvent.click(canvas.getByRole("button", { name: "Delete" }));
 
     await expect(await canvas.findByRole("alert")).toHaveTextContent(
@@ -489,6 +489,7 @@ export const DeleteFailureKeepsTheRow: Story = {
 };
 
 export const DeleteInFlightIgnoresEscape: Story = {
+  ...atWidth(1440),
   beforeEach({ msw }) {
     msw.use(
       hanging("/api/highlights/:id", "delete"),
@@ -496,11 +497,7 @@ export const DeleteInFlightIgnoresEscape: Story = {
     );
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(
-      (
-        await canvas.findAllByRole("button", { name: "Delete highlight" })
-      )[0] as HTMLElement,
-    );
+    await chooseDelete(canvas, userEvent);
     await userEvent.click(canvas.getByRole("button", { name: "Delete" }));
     await expect(
       await canvas.findByRole("button", { name: "Deleting…" }),
@@ -559,6 +556,11 @@ export const QuoteAndNoteHoldAReadingMeasureOnAWidePanel: Story = {
       ...highlightsHandlers([
         aWireHighlight({ id: 1, text: LONG_QUOTE, note: LONG_NOTE }),
       ]),
+      // One undivided document has no map or rows, so the card is the full-width one.
+      getGetAlignmentMockHandler200(aWireAlignment()),
+      getGetEbookChaptersMockHandler200(
+        aWireChapterList({ spine_count: 1, chapters: [] }),
+      ),
     );
   },
   play: async ({ canvas }) => {
@@ -578,5 +580,433 @@ export const QuoteAndNoteHoldAReadingMeasureOnAWidePanel: Story = {
     await expect(card.getBoundingClientRect().width).toBeGreaterThan(
       quote.getBoundingClientRect().width * 1.2,
     );
+  },
+};
+
+type Play = NonNullable<Story["play"]>;
+
+const toolsOf = (card: HTMLElement) =>
+  found(card.querySelector<HTMLElement>(".bp-quote-tools"), "the card's tools");
+
+const opacityOf = (el: HTMLElement) => getComputedStyle(el).opacity;
+
+export const AtRestACardShowsOnlyOpenInBook: Story = {
+  ...atWidth(1440),
+  beforeEach({ msw }) {
+    msw.use(...highlightsHandlers(PASSAGES));
+  },
+  play: async ({ canvas }) => {
+    const { card, scope } = await firstCard(canvas);
+    const tools = toolsOf(card);
+
+    await expect(
+      scope.getByRole("link", { name: "Open in book" }),
+    ).toBeVisible();
+    await expect(opacityOf(tools)).toBe("0");
+
+    // A pointer over the card brings the tools out, and off it they go again.
+    const pointer = await realPointer();
+    await pointer.hover(card);
+    await waitFor(() => expect(opacityOf(tools)).toBe("1"));
+    await pointer.unhover(card);
+    await waitFor(() => expect(opacityOf(tools)).toBe("0"));
+  },
+};
+
+export const TabbingOntoACardRevealsItsActionsInOrder: Story = {
+  ...atWidth(1440),
+  beforeEach({ msw }) {
+    msw.use(...highlightsHandlers(PASSAGES));
+  },
+  play: async ({ canvas, userEvent }) => {
+    const { card, scope } = await firstCard(canvas);
+    const tools = toolsOf(card);
+    await expect(opacityOf(tools)).toBe("0");
+
+    scope.getByRole("link", { name: "Open in book" }).focus();
+    await userEvent.tab();
+
+    // Hidden tools still take focus, and focus brings the group out.
+    await expect(
+      scope.getByRole("button", { name: "Quote card" }),
+    ).toHaveFocus();
+    await waitFor(() => expect(opacityOf(tools)).toBe("1"));
+    await userEvent.tab();
+    await expect(scope.getByRole("button", { name: "Copy" })).toHaveFocus();
+    await userEvent.tab();
+    await expect(
+      scope.getByRole("button", { name: "Highlight actions" }),
+    ).toHaveFocus();
+  },
+};
+
+const recolored: { id: number; color: string }[] = [];
+
+const playRecolour: Play = async ({ canvas, userEvent }) => {
+  const { card, scope } = await firstCard(canvas);
+  const more = scope.getByRole("button", { name: "Highlight actions" });
+
+  await userEvent.click(more);
+  const amber = await scope.findByRole("menuitemradio", { name: "Amber" });
+  await expect(amber).toHaveAttribute("aria-checked", "true");
+  // The colour it already has asks the server for nothing.
+  await userEvent.click(amber);
+  await expect(card).toHaveAttribute("data-color", "amber");
+  await expect(recolored).toEqual([]);
+
+  await userEvent.click(more);
+  await userEvent.click(
+    await scope.findByRole("menuitemradio", { name: "Rose" }),
+  );
+
+  await waitFor(() => expect(card).toHaveAttribute("data-color", "rose"));
+  await expect(recolored).toEqual([{ id: 1, color: "rose" }]);
+};
+
+export const RecolouringToRoseRepaintsTheCard: Story = {
+  ...atWidth(1440),
+  beforeEach({ msw }) {
+    recolored.length = 0;
+    msw.use(...highlightsHandlers(PASSAGES, [], recolored));
+  },
+  play: playRecolour,
+};
+
+export const RecolouringToRoseRepaintsTheCardOnAPhone: Story = {
+  ...atWidth(390),
+  beforeEach({ msw }) {
+    recolored.length = 0;
+    msw.use(...highlightsHandlers(PASSAGES, [], recolored));
+  },
+  play: playRecolour,
+};
+
+const playRecolourFailure: Play = async ({ canvas, userEvent }) => {
+  const { card, scope } = await firstCard(canvas);
+
+  await userEvent.click(
+    scope.getByRole("button", { name: "Highlight actions" }),
+  );
+  await userEvent.click(
+    await scope.findByRole("menuitemradio", { name: "Rose" }),
+  );
+
+  await expect(
+    await canvas.findByText("Couldn’t recolour the passage: failed with 500"),
+  ).toBeInTheDocument();
+  await expect(card).toHaveAttribute("data-color", "amber");
+};
+
+const refusingRecolour = {
+  beforeEach({ msw }: StoryContext) {
+    msw.use(
+      http.patch(
+        "/api/highlights/:id/color",
+        () => new HttpResponse("failed with 500", { status: 500 }),
+      ),
+      ...highlightsHandlers(PASSAGES),
+    );
+  },
+};
+
+export const ARefusedRecolourKeepsTheColourAndSaysSo: Story = {
+  ...atWidth(1440),
+  ...refusingRecolour,
+  play: playRecolourFailure,
+};
+
+export const ARefusedRecolourKeepsTheColourAndSaysSoOnAPhone: Story = {
+  ...atWidth(390),
+  ...refusingRecolour,
+  play: playRecolourFailure,
+};
+
+export const TheMenuOpensOverTheCardsBelow: Story = {
+  ...atWidth(390),
+  ...withBook(PIRANESI_15),
+  play: async ({ canvas, userEvent }) => {
+    const first = nth(await canvas.findAllByTestId("highlight-card"), 0);
+    await userEvent.click(
+      within(first).getByRole("button", { name: "Highlight actions" }),
+    );
+    const menu = await canvas.findByRole("menu", { name: "Highlight actions" });
+    const item = within(menu).getByRole("menuitem", { name: "Delete" });
+    item.scrollIntoView({ block: "center" });
+
+    // Not clipped by its own card, nor hidden under the card below it.
+    const box = item.getBoundingClientRect();
+    await expect(
+      document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      ),
+    ).toBe(item);
+    // The click-away layer covers the window, not just the card the menu opened from.
+    const scrim = found(menu.previousElementSibling, "the menu's scrim");
+    const covered = scrim.getBoundingClientRect();
+    await expect(covered.width).toBeGreaterThanOrEqual(window.innerWidth);
+    await expect(covered.height).toBeGreaterThanOrEqual(window.innerHeight);
+  },
+};
+
+const SPOILER_NOTE = {
+  note: "She ||dies|| later.",
+  note_html:
+    '<p>She <span class="spoiler" role="button" tabindex="0" aria-expanded="false" aria-label="Reveal spoiler"><span class="spoiler-text" aria-hidden="true">dies</span></span> later.</p>',
+};
+
+const onATouchScreen = (
+  highlights: Parameters<typeof highlightsHandlers>[0],
+) => ({
+  ...atWidth(390),
+  beforeEach({ msw }: StoryContext) {
+    deleted.length = 0;
+    recolored.length = 0;
+    msw.use(...highlightsHandlers(highlights, deleted, recolored));
+    return withATouchScreen();
+  },
+});
+
+/** Taps the first card's ⋯ button and returns the sheet it opens. */
+async function openTheSheet(
+  canvas: ReturnType<typeof within>,
+  userEvent: UserEventObject,
+) {
+  const { scope } = await firstCard(canvas);
+  await userEvent.click(
+    scope.getByRole("button", { name: "Highlight actions" }),
+  );
+  return within(
+    await canvas.findByRole("dialog", { name: "Highlight actions" }),
+  );
+}
+
+export const ATouchScreenGetsAnActionsButtonNotTheTools: Story = {
+  ...onATouchScreen([aWireHighlight({ id: 1, ...SPOILER_NOTE })]),
+  play: async ({ canvas, userEvent }) => {
+    const { card, scope } = await firstCard(canvas);
+
+    // The button is always there to tap; the hover tools are not drawn at all.
+    await expect(card.querySelector(".bp-quote-tools")).toBeNull();
+    await expect(
+      scope.getByRole("button", { name: "Highlight actions" }),
+    ).toBeVisible();
+
+    // A tap on a spoiler in the note reveals it and opens nothing.
+    const spoiler = scope.getByRole("button", { name: "Reveal spoiler" });
+    await userEvent.click(spoiler);
+    await expect(spoiler).toHaveClass("revealed");
+    await expect(canvas.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Only the button opens the actions, which are the tools and the rest of the menu's.
+    const sheet = await openTheSheet(canvas, userEvent);
+    await expect(
+      sheet.getByRole("button", { name: "Quote card" }),
+    ).toBeEnabled();
+    await expect(sheet.getByRole("button", { name: "Copy" })).toBeEnabled();
+    await expect(
+      sheet.getByRole("button", { name: "Recolour amber" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      sheet.getByRole("button", { name: "Delete" }),
+    ).toBeInTheDocument();
+  },
+};
+
+export const RecolouringFromTheSheetRepaintsTheCard: Story = {
+  ...onATouchScreen(PASSAGES),
+  play: async ({ canvas, userEvent }) => {
+    const { card } = await firstCard(canvas);
+    const sheet = await openTheSheet(canvas, userEvent);
+
+    await userEvent.click(sheet.getByRole("button", { name: "Recolour rose" }));
+
+    await waitFor(() => expect(card).toHaveAttribute("data-color", "rose"));
+    await expect(recolored).toEqual([{ id: 1, color: "rose" }]);
+    await waitFor(() =>
+      expect(canvas.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  },
+};
+
+export const DeleteFromTheSheetAsksFirst: Story = {
+  ...onATouchScreen(PASSAGES),
+  play: async ({ canvas, userEvent }) => {
+    const sheet = await openTheSheet(canvas, userEvent);
+
+    await userEvent.click(sheet.getByRole("button", { name: "Delete" }));
+
+    // The sheet is gone before the question comes up, so the two never share focus.
+    await expect(
+      await canvas.findByRole("dialog", { name: "Delete this passage?" }),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.queryByRole("dialog", { name: "Highlight actions" }),
+    ).toBeNull();
+    await expect(deleted).toEqual([]);
+  },
+};
+
+export const QuoteCardFromTheSheetTurnsTheCard: Story = {
+  ...onATouchScreen(PASSAGES),
+  play: async ({ canvas, userEvent }) => {
+    const { card, scope } = await firstCard(canvas);
+    const sheet = await openTheSheet(canvas, userEvent);
+
+    await userEvent.click(sheet.getByRole("button", { name: "Quote card" }));
+
+    await waitFor(() => expect(card).toHaveClass("is-flipped"));
+    await expect(
+      scope.getByRole("button", { name: "Flip back" }),
+    ).toHaveFocus();
+  },
+};
+
+export const TheSheetsQuoteCardAndCopyNeedText: Story = {
+  ...onATouchScreen([aWireHighlight({ text: null })]),
+  play: async ({ canvas, userEvent }) => {
+    const sheet = await openTheSheet(canvas, userEvent);
+
+    await expect(
+      sheet.getByRole("button", { name: "Quote card" }),
+    ).toBeDisabled();
+    await expect(sheet.getByRole("button", { name: "Copy" })).toBeDisabled();
+  },
+};
+
+export const OnlyOneRecolourIsAskedAtATime: Story = {
+  ...atWidth(1440),
+  beforeEach({ msw }) {
+    msw.use(
+      hanging("/api/highlights/:id/color", "patch"),
+      ...highlightsHandlers(PASSAGES),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const { scope } = await firstCard(canvas);
+    const more = scope.getByRole("button", { name: "Highlight actions" });
+    await userEvent.click(more);
+    await userEvent.click(
+      await scope.findByRole("menuitemradio", { name: "Rose" }),
+    );
+
+    // The first pick is still out, so a second would race it; the rest of the menu is as it was.
+    await userEvent.click(more);
+    await expect(
+      await scope.findByRole("menuitemradio", { name: "Violet" }),
+    ).toBeDisabled();
+    await expect(scope.getByRole("menuitem", { name: "Delete" })).toBeEnabled();
+  },
+};
+
+export const RecolouringOutOfTheColourFilterKeepsFocusOnTheList: Story = {
+  ...atWidth(1440),
+  ...withBook(PIRANESI_15),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Filter rose" }),
+    );
+    await waitFor(() =>
+      expect(canvas.getAllByTestId("highlight-card")).toHaveLength(3),
+    );
+    const first = within(nth(canvas.getAllByTestId("highlight-card"), 0));
+
+    await userEvent.click(
+      first.getByRole("button", { name: "Highlight actions" }),
+    );
+    await userEvent.click(
+      await first.findByRole("menuitemradio", { name: "Amber" }),
+    );
+
+    // The card leaves the rose list with focus inside it; focus goes to another card, not to the page.
+    await waitFor(() =>
+      expect(canvas.getAllByTestId("highlight-card")).toHaveLength(2),
+    );
+    await expect(
+      document.activeElement?.closest('[data-testid="highlight-card"]'),
+    ).not.toBeNull();
+  },
+};
+
+const copied: string[] = [];
+
+export const CopyingFromTheSheetSaysCopied: Story = {
+  ...atWidth(390),
+  beforeEach({ msw }) {
+    copied.length = 0;
+    msw.use(...highlightsHandlers(PASSAGES));
+    const restoreClipboard = fakeClipboard(copied);
+    const restoreTouch = withATouchScreen();
+    return () => {
+      restoreTouch();
+      restoreClipboard();
+    };
+  },
+  play: async ({ canvas, userEvent }) => {
+    const sheet = await openTheSheet(canvas, userEvent);
+
+    await userEvent.click(sheet.getByRole("button", { name: "Copy" }));
+
+    await expect(
+      await sheet.findByTestId("highlight-sheet-copy-feedback"),
+    ).toHaveTextContent("Copied");
+    await expect(copied).toEqual([
+      "A station at the edge of the map hears something answer.",
+    ]);
+  },
+};
+
+export const QuoteCardFromTheSheetTurnsTheCardUnderReducedMotion: Story = {
+  ...atWidth(390),
+  beforeEach: async ({ msw }) => {
+    msw.use(...highlightsHandlers(PASSAGES));
+    const restoreTouch = withATouchScreen();
+    const restoreMotion = await reduceMotion();
+    return async () => {
+      restoreTouch();
+      await restoreMotion();
+    };
+  },
+  play: async ({ canvas, userEvent }) => {
+    const errors = spyOn(console, "error");
+    try {
+      const { card, scope } = await firstCard(canvas);
+      const sheet = await openTheSheet(canvas, userEvent);
+
+      await userEvent.click(sheet.getByRole("button", { name: "Quote card" }));
+
+      // The sheet has no exit to wait out, so the turn runs as soon as it is gone, with the focus it hands over.
+      await waitFor(() => expect(card).toHaveClass("is-flipped"));
+      await waitFor(() =>
+        expect(scope.getByRole("button", { name: "Flip back" })).toHaveFocus(),
+      );
+      await expect(errors.mock.calls.flat().join(" ")).not.toMatch(/flushSync/);
+    } finally {
+      errors.mockRestore();
+    }
+  },
+};
+
+export const TheSheetKeepsItsFirstChoiceWhileItLeaves: Story = {
+  ...onATouchScreen(PASSAGES),
+  play: async ({ canvas, userEvent }) => {
+    const { card } = await firstCard(canvas);
+    const sheet = await openTheSheet(canvas, userEvent);
+    const remove = sheet.getByRole("button", { name: "Delete" });
+
+    await userEvent.click(sheet.getByRole("button", { name: "Quote card" }));
+
+    // While it leaves nothing on it takes a tap, and a key on a button it still holds doesn't replace the first choice.
+    await expect(
+      getComputedStyle(
+        canvas.getByRole("dialog", { name: "Highlight actions" }),
+      ).pointerEvents,
+    ).toBe("none");
+    remove.focus();
+    await userEvent.keyboard("{Enter}");
+
+    await waitFor(() => expect(card).toHaveClass("is-flipped"));
+    await expect(canvas.queryByRole("dialog")).not.toBeInTheDocument();
+    await expect(deleted).toEqual([]);
   },
 };

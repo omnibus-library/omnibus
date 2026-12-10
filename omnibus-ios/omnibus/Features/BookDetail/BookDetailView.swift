@@ -586,7 +586,8 @@ struct BookDetailView: View {
                     book: book,
                     model: model,
                     onQuote: { quote($0) },
-                    onOpenInBook: { openInBook($0, book) }
+                    onOpenInBook: { openInBook($0, book) },
+                    jumpClearance: Self.tabStrip + 16
                 )
             case .files:
                 BookFilesTab(book: book, model: model) { showAlignment = true }
