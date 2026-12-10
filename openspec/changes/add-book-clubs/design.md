@@ -35,10 +35,11 @@ Additive migrations from the next free number (rule 06), all forward-only:
 - `club_invitations` — `club_id`, `invitee_user_id`, `inviter_user_id`, unique per (club, invitee).
 - `club_books` — `club_id`, `book_uuid` (soft-ref), `started_by`, `started_at`, `finished_at`. A partial unique index on `club_id WHERE finished_at IS NULL` makes "one current book" a database fact, not a handler check.
 - `club_suggestions` — `club_id`, `book_uuid` (soft-ref), `suggested_by`, `position`, unique per (club, book).
-- `annotations` gains `audience` (`private`/`club`/`everyone`, default `private`), `audience_club_id`, `book_position_bp` (basis points, 0–10000), and `by_assistant` (default 0).
+- `annotations` gains `audience` (`private`/`club`/`everyone`, default `private`), `book_position_bp` (basis points, 0–10000), and `by_assistant` (default 0).
+- `annotation_clubs` — (`annotation_id`, `club_id`) primary key, both cascading, indexed on `club_id`: the one or more clubs a `club` highlight is shared with. `private` and `everyone` highlights have no rows.
 - Settings key `clubs_enabled`, default on.
 
-Deleting a club deletes its rows by cascade and, in the same transaction, resets `annotations` with that `audience_club_id` to `private`.
+Deleting a club deletes its rows by cascade and, in the same statement, resets to `private` every `club` highlight that club was the last link of. A highlight shared with other clubs too keeps them and stays a club note. Leaving or being removed from a club drops that club's links from the member's highlights, by a trigger on `club_members`, and resets to `private` any it was the last link of; their links to other clubs stay. Every club in an audience write is checked, so a club the author has left can't be named again.
 
 ### One access resolver, typed errors
 
@@ -62,7 +63,7 @@ Unlocking compares `reader_percent × 100 ≥ book_position_bp`. The reader's pe
 
 ### Audience changes never touch device sync
 
-Device feeds keep their `user_id` filters untouched. Audience writes update `audience`, `audience_club_id` and `book_position_bp` only, never `updated_at` or any field Kobo/KOReader change detection reads. A device therefore never sees an audience change as an edit or a deletion. Regression tests pin both properties.
+Device feeds keep their `user_id` filters untouched. Audience writes update `audience`, `book_position_bp` and the highlight's `annotation_clubs` rows only, never `updated_at` or any field Kobo/KOReader change detection reads. A device therefore never sees an audience change as an edit or a deletion. Regression tests pin both properties.
 
 ### Club progress reads existing state, bypassing `share_stats` on purpose
 

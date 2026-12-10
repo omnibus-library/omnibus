@@ -102,7 +102,7 @@ fn highlight_serializes_an_anchorless_row_with_an_explicit_null_cfi() {
         chapter_title: None,
         percent_through_book: None,
         audience: Default::default(),
-        audience_club_id: None,
+        clubs: vec![],
         by_assistant: false,
     };
     let json = serde_json::to_value(&h).expect("serialize");
