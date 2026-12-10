@@ -132,6 +132,9 @@ internal class BookDetailTabState(
     var stripHeightPx by mutableIntStateOf(0)
     var clearancePx by mutableIntStateOf(0)
 
+    /** [stripPinOffsetPx] at [scroll], or 0 until the host is placed. Reads state, so call it in a draw or layer block. */
+    fun pinOffsetPx(scroll: Int): Int = if (stripTopPx < 0) 0 else stripPinOffsetPx(scroll, stripTopPx, pinTopPx)
+
     /** The host's coordinates, from which anchor positions are measured. Not state: only read when scrolling. */
     var hostCoordinates: LayoutCoordinates? = null
 

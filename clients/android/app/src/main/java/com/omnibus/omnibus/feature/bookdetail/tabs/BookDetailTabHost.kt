@@ -12,6 +12,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -102,7 +104,12 @@ internal fun BookDetailTabHost(
         val viewport = if (twoPane) {
             Modifier.weight(1f).edgeFade(top = FadeBand(0.dp, EdgeFadeLength), bottom = null).then(panelScroll)
         } else {
-            Modifier
+            // The strip's fill is translucent, so what scrolled under it would show through. It rests where the viewport
+            // starts, so once pinned its bottom edge is the pin offset down the viewport.
+            Modifier.drawWithContent {
+                val pinned = state.pinOffsetPx(scrollState.value)
+                if (pinned > 0) clipRect(top = pinned.toFloat()) { this@drawWithContent.drawContent() } else drawContent()
+            }
         }
         Box(viewport.testTag(BookDetailTabsTestTags.PANEL_VIEWPORT)) {
             Box(
