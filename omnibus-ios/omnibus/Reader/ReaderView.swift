@@ -98,8 +98,8 @@ struct ReaderView: View {
     @State private var audiencePick: SetAudience?
     /// Why changing a highlight's audience failed, for an alert.
     @State private var audienceError: String?
-    /// The last audience change sent, so the next waits for it.
-    @State private var audienceWrite: Task<Void, Never>?
+    /// Audience changes in flight, and what the server last stored for each.
+    @State private var audienceWrites = StoredAudiences<Highlight>()
 
     /// How long a single stretch of reading may run before it is reported as
     /// its own session rather than held until the book closes.
@@ -477,25 +477,27 @@ struct ReaderView: View {
         NoteAudienceChoice.defaultTarget(reading: book.uuid, in: myClubs.clubs)
     }
 
-    /// Shown at once so the open menu ticks as you go; the writes run one after
-    /// another so quick ticks land in order, and a refusal puts the last answer back.
+    /// Shown at once so the open menu ticks as you go; the writes run one after another so
+    /// quick ticks land in order, and once the last answers the row shows what the server stored.
     private func changeAudience(_ highlight: Highlight, to target: SetAudience) {
         guard let before = highlights.first(where: { $0.id == highlight.id }), target != before.audienceTarget else {
             return
         }
         update(highlight) { $0.setAudience(target, clubs: myClubs.clubs) }
-        let previous = audienceWrite
-        audienceWrite = Task {
-            await previous?.value
-            do {
-                try await UserDataService.setHighlightAudience(highlight, to: target)
-                Haptics.success()
-            } catch {
-                update(highlight) {
-                    $0.audience = before.audience
-                    $0.audienceClubs = before.audienceClubs
-                }
-                audienceError = ClubFailure(error).message
+        guard let after = highlights.first(where: { $0.id == highlight.id }) else { return }
+        Task {
+            let stored = await audienceWrites.change(
+                highlight.id, from: before, to: after,
+                send: {
+                    try await UserDataService.setHighlightAudience(highlight, to: target)
+                    Haptics.success()
+                },
+                failed: { audienceError = ClubFailure($0).message }
+            )
+            guard let stored else { return }
+            update(highlight) {
+                $0.audience = stored.audience
+                $0.audienceClubs = stored.audienceClubs
             }
         }
     }
