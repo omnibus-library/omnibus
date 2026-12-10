@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { HighlightColor } from "../../api";
-import { HIGHLIGHT_COLORS } from "./annotations";
+import { HIGHLIGHT_COLORS } from "../../components/ColorChips/ColorChips";
 import { Scrim } from "./DrawerShell";
 
 type SelectionPopoverProps = {
