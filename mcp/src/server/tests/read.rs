@@ -75,6 +75,10 @@ fn get_info_declares_tools_and_the_confirm_gated_write_surface() {
     assert!(instructions.contains("Read-only"));
     assert!(instructions.contains("confirm=true"));
     assert!(instructions.contains("preview_shelf_rule"));
+    assert!(instructions.contains("share_highlights"));
+    assert!(instructions.contains("write_shared_note"));
+    assert!(instructions.contains("remove_club_suggestion"));
+    assert!(instructions.contains("reading positions are never modified"));
     assert!(instructions.contains("confirm: true"));
     assert!(instructions.contains("propose_metadata_changes"));
     assert!(instructions.contains("merge_books"));
