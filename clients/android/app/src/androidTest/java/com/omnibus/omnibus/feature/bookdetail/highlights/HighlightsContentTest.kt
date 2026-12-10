@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
@@ -92,6 +93,14 @@ class HighlightsContentTest {
         rule.onNodeWithTag(HighlightsTestTags.row(row.id))
             .assert(hasText("Passage 1"))
             .assert(hasContentDescription("Rose highlight"))
+    }
+
+    @Test
+    fun aCardsFooterRow_isAtLeast48dpTall() {
+        val row = testRow(1)
+        setContent(HighlightsUIContent.Loaded(listOf(row)))
+
+        rule.onNodeWithTag(HighlightsTestTags.footerRow(row.id), useUnmergedTree = true).assertHeightIsAtLeast(48.dp)
     }
 
     @Test
