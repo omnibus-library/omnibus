@@ -71,9 +71,9 @@ A plain "Delete X?" is a dialog. A sheet is used only when the confirmation need
 - **Title row.** Every sheet has a title stating what the sheet is for.
 - **Close button (✕).** Required only on sheets with an explicit commit (Apply, Delete, Merge, Send). Sheets that apply changes immediately or pick on tap close with swipe, scrim or Back alone.
 - **Actions.** Where commit buttons sit is decided by each sheet's content.
-- **Scrim.** Every sheet uses the same shared scrim token. No sheet hides its scrim or sets its own alpha.
+- **Scrim.** Every sheet shows a scrim. No sheet hides it.
 
-Every sheet is built on one shared app sheet component that enforces this anatomy, the height cap and the wide-window rules below. Don't build a `ModalBottomSheet` directly in a feature.
+How sheets are built (one shared sheet component, shared tokens for the handle and scrim) is in the [shared UI conventions](../conventions/engineering/architecture/shared-ui/principles.md#material-3-components).
 
 ## Wide windows
 
