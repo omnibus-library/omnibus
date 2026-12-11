@@ -11,7 +11,7 @@ The Omnibus design lives in Figma, and its conventions live only inside those fi
 
 - **Omnibus DS · Foundations**: tokens, styles, icons and the Docs kit (`Docs/Header`, `Docs/Status`, `Docs/Note`, `Docs/Cover`). A published library.
 - **Omnibus DS · Components**: every UI component. A published library.
-- **The screen files**, one page per screen, each page holding a `Header` and its platform sections (see **Page layout**). The name prefix (`Omnibus ·`, `Omnibus Web ·`, `Omnibus -`) varies while files are renamed, so match on the rest:
+- **The screen files**, one page per screen, each page holding a `Header` and its platform sections (see **Page layout**). Files are named for what they hold, with no `Omnibus` prefix (`Library & Shelves`); some still carry an old `Omnibus ·`, `Omnibus Web ·` or `Omnibus -` prefix until the user renames them, so match on the rest:
   - **Library & Shelves**: the library home, shelves, Add Books, Check In, clubs.
   - **Books & Browse**: book pages, authors, series, search.
   - **Reading**: the readers, the audiobook player, stats.
@@ -20,7 +20,7 @@ The Omnibus design lives in Figma, and its conventions live only inside those fi
 - **Omnibus Marketing**: the marketing site, one page per proposal.
 - **Omnibus UI**: the pre-split original, deleted on 2026-10-27. Everything it held lives in the files above.
 
-Map a file name to its key with `grep -aoE '"path":"/(file|design)/[A-Za-z0-9]{22}"[^}]{0,200}"title":"Omnibus[^"]*"' ~/.config/Figma/settings.json`.
+Map a file name to its key with `grep -aoE '"path":"/(file|design)/[A-Za-z0-9]{22}"[^}]{0,200}"title":"[^"]*"' ~/.config/Figma/settings.json | sort -u`. Renaming a file is a file-browser action, so hand it to the user (see **What needs the user**).
 
 ## Reading vs writing
 
@@ -30,7 +30,7 @@ Map a file name to its key with `grep -aoE '"path":"/(file|design)/[A-Za-z0-9]{2
 
 ## House conventions
 
-- **Frame names:** `Screen / State / Width`, e.g. `Library / No Favorites / 1440`. `Screen` is the screen's name (`Series Detail`, not `Series`). States are Title Case (`Default`, `Empty`, `Nothing In Progress`).
+- **Names never repeat their container.** A frame is `State / Width` (`No Favorites / 1440`): the page already names the screen, and the platform section names the platform, so no `Library / ` and no `iOS · `. A frame from another screen keeps that screen's name in front (`Reader / Selection Popover · Audience / 1440`). States are Title Case (`Default`, `Empty`, `Nothing In Progress`). The same goes for sub-sections and proposal sections: `Proposal 5 · Landing · Three Directions · iOS` on the `Clubs` page, not `Club Landing`.
 - **Page Header** (`Docs/Header` instance) carries the route as the eyebrow, a `Docs/Status` badge, a description, and a meta line: `<code path> · captured from main on <date>`, or `redesigned in #<PR>, updated <date>`. The meta line is a component property: edit it with `setProperties({[key]: value})`, where `key` is the `Meta#…` property. Don't edit the text node.
 - **Status badges:** `Shipped` matches main, `In Review` waits on a decision, `Proposal` is an unbuilt exploration, `Draft` is in progress, and `Deprecated` is kept for reference. A deprecated proposal stays in the file on purpose.
 - **Proposals** go in a `Proposal <n> · <name>` section on the surface's own page, under a `Proposals Header`. They never go in the `Desktop · 1440` section.
@@ -41,7 +41,7 @@ Map a file name to its key with `grep -aoE '"path":"/(file|design)/[A-Za-z0-9]{2
 
 Anyone should be able to name every design on a page, and say how it differs from its neighbour, at whole-page zoom. The `Library` page in Library & Shelves is the model.
 
-- **Platform sections stack top to bottom** under the `Header`, 200px apart: `Desktop · 1440`, `Tablet · 768`, `Phone · 390`, `iOS · 390`, each only where it applies. iOS frames keep their `iOS · ` name prefix, so a search tells them apart from the web's phone frames.
+- **Platform sections stack top to bottom** under the `Header`, 200px apart: `Desktop · 1440`, `Tablet · 768`, `Phone · 390`, `iOS · 390`, each only where it applies.
 - **One sub-section per design**, named `State · what's different` (`No Favorites · All Books alone on the row`). Figma draws section names at the same screen size at every zoom, while frame names and note titles shrink with the canvas. Put the state first, because a long name gets cut off from the end.
 - **A design's notes sit in its sub-section**, in a row above the frame. A note that covers two widths goes with the design it describes best. No note floats loose in a platform section.
 - **Sub-sections form rows**, 120px apart, in reading order: one row per screen on a shared page, and one row per flow where a page tells flows (the `Clubs` page's invite, finish and leave flows). Otherwise wrap a long row at 4 on desktop and 3 elsewhere. `scripts/subsection-grid.js` takes the rows and resizes the platform section.
@@ -52,7 +52,7 @@ Anyone should be able to name every design on a page, and say how it differs fro
 ## Where a design lives
 
 - **A screen-file page is a whole screen**: a route, or a flow big enough to own one. A page that doesn't fit its file's name is in the wrong file.
-- **A screen and the screen it opens share one page**: an index and its detail, or a palette and its results. The `Shelves` page holds both `/shelves` and `/shelves/:id`. Give the page one Header that names both routes, give each screen its own row in the grid, and start each sub-section name with the screen (`All Shelves · Empty · no shelves yet`, `Shelf · Empty · no books on the shelf`). Pick screen names that look different at a glance, so `All Shelves` rather than `Shelves` beside `Shelf`.
+- **A screen and the screen it opens share one page**: an index and its detail, or a palette and its results. The `Shelves` page holds both `/shelves` and `/shelves/:id`. Give the page one Header that names both routes. In each platform section, put a `Screen Header` (a `Docs/Header` named for the screen, such as `All Shelves` or `Shelf`, with its route and capture line) above that screen's rows. The Screen Header tells the screens apart, so sub-section names don't repeat them.
 - **A component lives once, in DS · Components**, with its states as variants and its notes beside it. A screen page that only shows a component over a dimmed screen duplicates it: delete the page. The old `Search Palette` and `User Menu` pages in Library & Shelves did this.
 - **An in-context shot goes on the page of the flow it starts**, and only for what the component can't show, such as a width it lacks. The search palette sits on the `Search` page, beside the results it leads to.
 - **An app-wide screen that belongs to no surface** goes in Account & Admin, beside `Sign In` and `Register`.
