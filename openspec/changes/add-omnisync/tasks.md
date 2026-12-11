@@ -168,13 +168,13 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
   - `get_reports_running_book_and_queue_length`;
   - `retry_restarts_a_failed_install`.
 - [x] 2.13 Run `just openapi-gen` and commit `openapi/openapi.json`. Verify that the stale-contract test passes.
-- [x] 2.14 Dockerfile: build `omnisync` next to `omnibus`, and install the pinned official ONNX Runtime shared library for amd64 and arm64. Verify both architectures build and that `omnisync align` on the short fixture works inside the image.
+- [ ] 2.14 Dockerfile: build `omnisync` next to `omnibus`, and install the pinned official ONNX Runtime shared library for amd64 and arm64. Verify both architectures build and that `omnisync align` on the short fixture works inside the image.
 - [x] 2.15 Docs and skills:
   - add `OMNIBUS_OMNISYNC_BIN` to `docs/environment.md` and `.env.example`;
   - `just dev-up` and the serve pane build the aligner beside the server binary;
   - add the `omnisync/` crate and the worker-to-binary flow to `docs/architecture.md`, and link the crate from CLAUDE.md's architecture paragraph;
   - re-check the `add-backend-route`, `kobo-validate` and `koreader-validate` skills per rule 98.
-- [ ] 2.16 **Done when:** `just check` passes, and `scripts/omnisync-smoke.sh` (`just omnisync-smoke`) passes against a scratch server running the real `omnisync` binary, no stub, with the full Jekyll & Hyde fixture as its library. Over REST only, the script:
+- [x] 2.16 **Done when:** `just check` passes, and `scripts/omnisync-smoke.sh` (`just omnisync-smoke`) passes against a scratch server running the real `omnisync` binary, no stub, with the full Jekyll & Hyde fixture as its library. Over REST only, the script:
   - turns Omnisync on and waits for the model to install (placed in the data dir beforehand, so no download);
   - queues the book's pair and polls until the map is `ready` at or above 90% coverage;
   - links the formats, then for at least 20 reference words spread through every audio file, each in fluent speech (no pause before it, where Whisper's start times run early):
