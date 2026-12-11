@@ -21,6 +21,7 @@ import com.omnibus.omnibus.feature.bookdetail.ui.stageUnderBar
 import com.omnibus.omnibus.testing.randomBoolean
 import com.omnibus.omnibus.testing.randomDouble
 import com.omnibus.omnibus.testing.randomInt
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
 import io.kotest.matchers.comparables.shouldBeLessThan
@@ -90,7 +91,7 @@ class BookDetailLayoutTest : DescribeSpec({
 
         context("when the leading share is computed for any width") {
             it("#211 TC-11: rounds the leading pane to a whole dp, half up") {
-                checkAll(Arb.int(560..1400)) { width ->
+                checkAll(seeded(), Arb.int(560..1400)) { width ->
                     val leading = bookDetailPaneSplit(width.dp, (width - 1).dp).shouldNotBeNull().leading.value
 
                     leading shouldBe ((width * 42 + 50) / 100).toFloat()
@@ -177,7 +178,7 @@ class BookDetailLayoutTest : DescribeSpec({
         context("for any pane height and either underBar value") {
             it("#211 TC-19: stays within 0.5 to 1 and never shrinks as the pane grows") {
                 // Whole dp, since Arb.float also emits NaN, which is no pane height.
-                checkAll(Arb.int(0..2000), Arb.int(0..2000), Arb.boolean()) { a, b, underBar ->
+                checkAll(seeded(), Arb.int(0..2000), Arb.int(0..2000), Arb.boolean()) { a, b, underBar ->
                     val low = stageCoverScale(min(a, b).dp, underBar)
                     val high = stageCoverScale(max(a, b).dp, underBar)
 
@@ -226,7 +227,7 @@ class BookDetailLayoutTest : DescribeSpec({
 
         context("when the offset is carried through a column scroll") {
             it("#211 TC-22: round trips the offset with TC-20 for offsets within the range") {
-                checkAll(Arb.int(1..2000)) { offset ->
+                checkAll(seeded(), Arb.int(1..2000)) { offset ->
                     // The strip sits below the pin point, as it does once the page is laid out.
                     val stripTop = randomInt(50..1000)
                     val pinTop = randomInt(0..50)
@@ -293,7 +294,7 @@ class BookDetailLayoutTest : DescribeSpec({
             }
 
             it("#216: keeps the content's bottom inside the opaque part of the bottom fade, under the bar or not") {
-                checkAll(Arb.int(0..80), Arb.int(500..1200), Arb.int(0..80), Arb.boolean()) { status, pane, action, underBar ->
+                checkAll(seeded(), Arb.int(0..80), Arb.int(500..1200), Arb.int(0..80), Arb.boolean()) { status, pane, action, underBar ->
                     val statusTop = status.dp
                     val paneHeight = pane.dp
                     val actionArea = action.dp
@@ -329,7 +330,7 @@ class BookDetailLayoutTest : DescribeSpec({
                     // 1 dp short of the room the fades need, the tightest content that does not fit.
                     val tightest = paneHeight - actionArea - statusTop - TopBarRowHeight - fadeClearance * 2 + 1.dp
 
-                    checkAll(Arb.int(0..600)) { overflow ->
+                    checkAll(seeded(), Arb.int(0..600)) { overflow ->
                         stageContentTop(statusTop, underBar = true, paneHeight, actionArea, tightest + overflow.dp) shouldBe
                             statusTop + StageRestTop
                     }
@@ -344,7 +345,7 @@ class BookDetailLayoutTest : DescribeSpec({
                     // 1 dp short of the room the fades need, the tightest content that does not fit.
                     val tightest = paneHeight - actionArea - statusTop - TopBarRowHeight - fadeClearance * 2 + 1.dp
 
-                    checkAll(Arb.int(0..600)) { overflow ->
+                    checkAll(seeded(), Arb.int(0..600)) { overflow ->
                         stageContentTop(statusTop, underBar = false, paneHeight, actionArea, tightest + overflow.dp) shouldBe
                             statusTop + TopBarRowHeight + StageRestTop
                     }

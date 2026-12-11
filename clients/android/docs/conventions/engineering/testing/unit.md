@@ -113,7 +113,8 @@ context("when a part's duration is unusable") {
 ```
 
 - `Exhaustive` (`.of(…)`, `.enum<T>()`, `.collection(…)`) for a small, finite domain: every value runs, every time.
-- `Arb` for an open or large domain. Pass `PropTestConfig(seed = TEST_SEED)` so a failure can be replayed.
+- `Arb` for an open or large domain. Pass `seeded()` from `com.omnibus.omnibus.testing` (`PropTestConfig(seed = TEST_SEED)`)
+  so a failure can be replayed. When a `checkAll` takes noticeable time, lower its count with `seeded(iterations = …)`.
 - Random `sut()` defaults are a safety net for unstated assumptions. `checkAll` is the explicit claim. Don't rely on
   the first to make the second.
 

@@ -4,6 +4,7 @@ import com.omnibus.omnibus.data.stats.ReadingActivity
 import com.omnibus.omnibus.data.stats.epochDayOf
 import com.omnibus.omnibus.data.stats.randomReadingActivity
 import com.omnibus.omnibus.testing.randomLong
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.floats.plusOrMinus
@@ -116,7 +117,7 @@ class ActivityGridTest : DescribeSpec({
         }
 
         it("is at least a quarter opaque for any active day, however short beside the busiest") {
-            checkAll(Arb.long(1L..86_400L), Arb.long(1L..86_400L)) { seconds, busiest ->
+            checkAll(seeded(), Arb.long(1L..86_400L), Arb.long(1L..86_400L)) { seconds, busiest ->
                 activityOpacity(seconds, busiest) shouldBeGreaterThanOrEqual 0.25f
             }
         }

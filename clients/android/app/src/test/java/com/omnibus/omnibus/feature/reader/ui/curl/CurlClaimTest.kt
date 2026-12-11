@@ -3,6 +3,7 @@ package com.omnibus.omnibus.feature.reader.ui.curl
 import com.omnibus.omnibus.testing.randomBoolean
 import com.omnibus.omnibus.testing.randomDouble
 import com.omnibus.omnibus.testing.randomLong
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
@@ -35,20 +36,20 @@ class CurlClaimTest : DescribeSpec({
 
     describe("claiming a touch") {
         it("TC-315: drags a leftward swipe in the forward direction") {
-            checkAll(Arb.numericFloat(SLOP, 300f)) { distance ->
+            checkAll(seeded(), Arb.numericFloat(SLOP, 300f)) { distance ->
                 decide(slop = SLOP, dx = -distance, dy = 0f) shouldBe CurlClaim.Drag(1)
             }
         }
 
         it("TC-315: drags a rightward swipe in the back direction") {
-            checkAll(Arb.numericFloat(SLOP, 300f)) { distance ->
+            checkAll(seeded(), Arb.numericFloat(SLOP, 300f)) { distance ->
                 decide(slop = SLOP, dx = distance, dy = 0f) shouldBe CurlClaim.Drag(-1)
             }
         }
 
         context("when the move is under the slop") {
             it("TC-315: passes") {
-                checkAll(Arb.numericFloat(1f, 40f)) { slop ->
+                checkAll(seeded(), Arb.numericFloat(1f, 40f)) { slop ->
                     decide(slop = slop, dx = -(slop - 0.01f), dy = 0f) shouldBe CurlClaim.Pass
                 }
             }
@@ -84,13 +85,13 @@ class CurlClaimTest : DescribeSpec({
 
         context("when the direction is announced but cannot be dragged") {
             it("TC-315: turns a move that is more horizontal than vertical") {
-                checkAll(Arb.numericFloat(SLOP, 300f), Arb.numericFloat(-0.9f, 0.9f)) { distance, ratio ->
+                checkAll(seeded(), Arb.numericFloat(SLOP, 300f), Arb.numericFloat(-0.9f, 0.9f)) { distance, ratio ->
                     decide(slop = SLOP, dx = -distance, dy = ratio * distance, canDrag = { false }) shouldBe CurlClaim.Turn(1)
                 }
             }
 
             it("TC-315: passes a move that is more vertical than horizontal") {
-                checkAll(Arb.numericFloat(SLOP, 300f), Arb.numericFloat(1.1f, 5f)) { distance, ratio ->
+                checkAll(seeded(), Arb.numericFloat(SLOP, 300f), Arb.numericFloat(1.1f, 5f)) { distance, ratio ->
                     decide(slop = SLOP, dx = -distance, dy = ratio * distance, canDrag = { false }) shouldBe CurlClaim.Pass
                 }
             }

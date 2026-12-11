@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.library
 
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.floats.shouldBeGreaterThan
@@ -31,14 +32,14 @@ class SeriesUnfoldMotionTest : DescribeSpec({
         }
 
         it("#258 TC-9: is exactly 1 from 70% of t onwards") {
-            checkAll(Arb.float(SeriesUnfoldTiming.GROW_END, 1.5f, includeNaNs = false)) { t ->
+            checkAll(seeded(), Arb.float(SeriesUnfoldTiming.GROW_END, 1.5f, includeNaNs = false)) { t ->
                 unfoldFrame(t).containerProgress shouldBe 1f
                 unfoldFrame(t).reflowProgress shouldBe 1f
             }
         }
 
         it("#258 TC-9: stays within 0 to 1 and never overshoots") {
-            checkAll(Arb.float(0f, 1f, includeNaNs = false)) { t ->
+            checkAll(seeded(), Arb.float(0f, 1f, includeNaNs = false)) { t ->
                 val frame = unfoldFrame(t)
 
                 (frame.containerProgress in 0f..1f) shouldBe true
@@ -47,7 +48,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
         }
 
         it("#258 TC-9: rises monotonically with t") {
-            checkAll(Arb.float(0f, 1f, includeNaNs = false), Arb.float(0f, 1f, includeNaNs = false)) { a, b ->
+            checkAll(seeded(), Arb.float(0f, 1f, includeNaNs = false), Arb.float(0f, 1f, includeNaNs = false)) { a, b ->
                 val (earlier, later) = listOf(a, b).sorted()
 
                 (unfoldFrame(later).containerProgress + TOLERANCE >= unfoldFrame(earlier).containerProgress) shouldBe true
@@ -56,7 +57,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
         }
 
         it("#258 TC-9: moves the container and the reflow in step") {
-            checkAll(Arb.float(0f, 1f, includeNaNs = false)) { t ->
+            checkAll(seeded(), Arb.float(0f, 1f, includeNaNs = false)) { t ->
                 unfoldFrame(t).reflowProgress shouldBe unfoldFrame(t).containerProgress
             }
         }
@@ -71,7 +72,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
         it("#258 TC-10: fades the container in over the first 20% of t") {
             unfoldFrame(0f).containerAlpha shouldBe 0f
             unfoldFrame(0.1f).containerAlpha shouldBe (0.5f plusOrMinus TOLERANCE)
-            checkAll(Arb.float(0.2f, 1.5f, includeNaNs = false)) { t ->
+            checkAll(seeded(), Arb.float(0.2f, 1.5f, includeNaNs = false)) { t ->
                 unfoldFrame(t).containerAlpha shouldBe 1f
             }
         }
@@ -79,31 +80,31 @@ class SeriesUnfoldMotionTest : DescribeSpec({
         it("#258 TC-10: fades the stack caption out by 25% of t") {
             unfoldFrame(0f).stackCaptionAlpha shouldBe 1f
             unfoldFrame(0.125f).stackCaptionAlpha shouldBe (0.5f plusOrMinus TOLERANCE)
-            checkAll(Arb.float(0.25f, 1.5f, includeNaNs = false)) { t ->
+            checkAll(seeded(), Arb.float(0.25f, 1.5f, includeNaNs = false)) { t ->
                 unfoldFrame(t).stackCaptionAlpha shouldBe 0f
             }
         }
 
         it("#258 TC-10: fades the Summary in from 30% to 70% of t, rising 6 dp to rest") {
-            checkAll(Arb.float(-0.5f, 0.3f, includeNaNs = false)) { t ->
+            checkAll(seeded(), Arb.float(-0.5f, 0.3f, includeNaNs = false)) { t ->
                 unfoldFrame(t).summaryAlpha shouldBe 0f
             }
             unfoldFrame(0.3f).summaryRiseDp shouldBe (6f plusOrMinus TOLERANCE)
-            checkAll(Arb.float(0.7f, 1.5f, includeNaNs = false)) { t ->
+            checkAll(seeded(), Arb.float(0.7f, 1.5f, includeNaNs = false)) { t ->
                 unfoldFrame(t).summaryAlpha shouldBe (1f plusOrMinus TOLERANCE)
                 unfoldFrame(t).summaryRiseDp shouldBe (0f plusOrMinus TOLERANCE)
             }
         }
 
         it("#258 TC-10: fades the member captions in from 65% of t") {
-            checkAll(Arb.float(-0.5f, 0.65f, includeNaNs = false)) { t ->
+            checkAll(seeded(), Arb.float(-0.5f, 0.65f, includeNaNs = false)) { t ->
                 unfoldFrame(t).memberCaptionAlpha shouldBe 0f
             }
             unfoldFrame(1f).memberCaptionAlpha shouldBe 1f
         }
 
         it("#258 TC-10: keeps every channel within its range for any t") {
-            checkAll(Arb.float(-0.5f, 1.5f, includeNaNs = false)) { t ->
+            checkAll(seeded(), Arb.float(-0.5f, 1.5f, includeNaNs = false)) { t ->
                 val frame = unfoldFrame(t)
 
                 listOf(frame.containerAlpha, frame.summaryAlpha, frame.stackCaptionAlpha, frame.memberCaptionAlpha)
@@ -116,25 +117,25 @@ class SeriesUnfoldMotionTest : DescribeSpec({
     describe("the cover stagger") {
 
         it("#258 TC-11: holds cover 0 at 0 until t reaches 0") {
-            checkAll(Arb.float(-0.5f, 0f, includeNaNs = false)) { t ->
+            checkAll(seeded(), Arb.float(-0.5f, 0f, includeNaNs = false)) { t ->
                 coverProgress(t, 0) shouldBe 0f
             }
         }
 
         it("#258 TC-11: holds cover 1 at 0 until t reaches 8%") {
-            checkAll(Arb.float(-0.5f, 0.08f, includeNaNs = false)) { t ->
+            checkAll(seeded(), Arb.float(-0.5f, 0.08f, includeNaNs = false)) { t ->
                 coverProgress(t, 1) shouldBe 0f
             }
         }
 
         it("#258 TC-11: holds cover 2 at 0 until t reaches 16%") {
-            checkAll(Arb.float(-0.5f, 0.16f, includeNaNs = false)) { t ->
+            checkAll(seeded(), Arb.float(-0.5f, 0.16f, includeNaNs = false)) { t ->
                 coverProgress(t, 2) shouldBe 0f
             }
         }
 
         it("#258 TC-11: follows the container's curve, shifted by 8% of t per cover index") {
-            checkAll(Arb.int(0..2), Arb.float(0f, 1f, includeNaNs = false)) { index, t ->
+            checkAll(seeded(), Arb.int(0..2), Arb.float(0f, 1f, includeNaNs = false)) { index, t ->
                 val shifted = t - SeriesUnfoldTiming.COVER_STAGGER * index
                 coverProgress(t, index) shouldBe (unfoldFrame(shifted).containerProgress plusOrMinus TOLERANCE)
             }
@@ -143,33 +144,33 @@ class SeriesUnfoldMotionTest : DescribeSpec({
         it("#258 TC-11: is 1 once t reaches 70% plus the cover's offset") {
             (0..2).forEach { index ->
                 val arrival = SeriesUnfoldTiming.GROW_END + SeriesUnfoldTiming.COVER_STAGGER * index
-                checkAll(Arb.float(arrival, 1.5f, includeNaNs = false)) { t ->
+                checkAll(seeded(), Arb.float(arrival, 1.5f, includeNaNs = false)) { t ->
                     coverProgress(t, index) shouldBe (1f plusOrMinus TOLERANCE)
                 }
             }
         }
 
         it("#258 TC-11: never has a later cover ahead of an earlier one") {
-            checkAll(Arb.int(0..1), Arb.float(0f, 1.5f, includeNaNs = false)) { index, t ->
+            checkAll(seeded(), Arb.int(0..1), Arb.float(0f, 1.5f, includeNaNs = false)) { index, t ->
                 (coverProgress(t, index + 1) <= coverProgress(t, index) + TOLERANCE) shouldBe true
             }
         }
 
         context("when the cover is past the third") {
             it("#258 TC-17: starts its progress with cover 3, so it stops staggering") {
-                checkAll(Arb.int(3..12), Arb.float(-0.5f, 1.5f, includeNaNs = false)) { index, t ->
+                checkAll(seeded(), Arb.int(3..12), Arb.float(-0.5f, 1.5f, includeNaNs = false)) { index, t ->
                     coverProgress(t, index) shouldBe coverProgress(t, 3)
                 }
             }
 
             it("#258 TC-17: is posed like cover 2 at the stack, with no alpha") {
-                checkAll(Arb.int(3..12), Arb.float(20f, 400f, includeNaNs = false)) { index, width ->
+                checkAll(seeded(), Arb.int(3..12), Arb.float(20f, 400f, includeNaNs = false)) { index, width ->
                     coverPose(index, 0f, width, 37f, -12f) shouldBe coverPose(2, 0f, width, 37f, -12f).copy(alpha = 0f)
                 }
             }
 
             it("#258 TC-17: fades its alpha in with its own progress") {
-                checkAll(Arb.int(3..12), Arb.float(0f, 1f, includeNaNs = false)) { index, p ->
+                checkAll(seeded(), Arb.int(3..12), Arb.float(0f, 1f, includeNaNs = false)) { index, p ->
                     coverPose(index, p, 120f, 0f, 0f).alpha shouldBe p
                 }
             }
@@ -177,7 +178,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
 
         context("when the cover is one of the first three") {
             it("#258 TC-17: is fully opaque at any progress") {
-                checkAll(Arb.int(0..2), Arb.float(0f, 1f, includeNaNs = false)) { index, p ->
+                checkAll(seeded(), Arb.int(0..2), Arb.float(0f, 1f, includeNaNs = false)) { index, p ->
                     coverPose(index, p, 120f, 0f, 0f).alpha shouldBe 1f
                 }
             }
@@ -187,7 +188,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
     describe("the container geometry") {
 
         it("#258 TC-12: starts at the stack cell's container rect, with the same vertex count") {
-            checkAll(runCases) { case ->
+            checkAll(seeded(), runCases) { case ->
                 val shape = seriesOutline(case.start, case.count, case.columns)
                 val rect = stackRect(case.start, case.columns, case.grid)
                 val full = polygonsOf(shape, case.grid)
@@ -200,7 +201,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
         }
 
         it("#258 TC-12: ends at the full outline") {
-            checkAll(runCases) { case ->
+            checkAll(seeded(), runCases) { case ->
                 val shape = seriesOutline(case.start, case.count, case.columns)
                 val rect = stackRect(case.start, case.columns, case.grid)
                 val full = polygonsOf(shape, case.grid)
@@ -212,7 +213,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
         }
 
         it("#258 TC-13: keeps the bounds at the earlier progress inside those at the later one") {
-            checkAll(runCases, Arb.float(0f, 1f, includeNaNs = false), Arb.float(0f, 1f, includeNaNs = false)) { case, a, b ->
+            checkAll(seeded(), runCases, Arb.float(0f, 1f, includeNaNs = false), Arb.float(0f, 1f, includeNaNs = false)) { case, a, b ->
                 val (earlier, later) = listOf(a, b).sorted()
                 val shape = seriesOutline(case.start, case.count, case.columns)
                 val rect = stackRect(case.start, case.columns, case.grid)
@@ -229,7 +230,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
         }
 
         it("#258 TC-13: keeps every point within the full outline's bounds") {
-            checkAll(runCases, Arb.float(0f, 1f, includeNaNs = false)) { case, p ->
+            checkAll(seeded(), runCases, Arb.float(0f, 1f, includeNaNs = false)) { case, p ->
                 val shape = seriesOutline(case.start, case.count, case.columns)
                 val rect = stackRect(case.start, case.columns, case.grid)
                 val full = polygonsOf(shape, case.grid).flatten().bounds()
@@ -247,7 +248,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
     describe("the cover pose") {
 
         it("#258 TC-14: sits in the stack pose over the anchor cell at progress 0") {
-            checkAll(Arb.int(0..2), Arb.float(20f, 400f, includeNaNs = false), Arb.float(-300f, 300f, includeNaNs = false), Arb.float(-300f, 300f, includeNaNs = false)) { index, width, dx, dy ->
+            checkAll(seeded(), Arb.int(0..2), Arb.float(20f, 400f, includeNaNs = false), Arb.float(-300f, 300f, includeNaNs = false), Arb.float(-300f, 300f, includeNaNs = false)) { index, width, dx, dy ->
                 val pose = coverPose(index, 0f, width, dx, dy)
 
                 pose.widthFraction shouldBe ((width - 12f) / width plusOrMinus TOLERANCE)
@@ -257,7 +258,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
         }
 
         it("#258 TC-14: sits in its own slot, full width, at progress 1") {
-            checkAll(Arb.int(0..2), Arb.float(20f, 400f, includeNaNs = false), Arb.float(-300f, 300f, includeNaNs = false), Arb.float(-300f, 300f, includeNaNs = false)) { index, width, dx, dy ->
+            checkAll(seeded(), Arb.int(0..2), Arb.float(20f, 400f, includeNaNs = false), Arb.float(-300f, 300f, includeNaNs = false), Arb.float(-300f, 300f, includeNaNs = false)) { index, width, dx, dy ->
                 val pose = coverPose(index, 1f, width, dx, dy)
 
                 pose.widthFraction shouldBe 1f
@@ -267,7 +268,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
         }
 
         it("#258 TC-14: moves linearly between the stack pose and the slot pose") {
-            checkAll(Arb.int(0..2), Arb.float(20f, 400f, includeNaNs = false), Arb.float(-300f, 300f, includeNaNs = false), Arb.float(-300f, 300f, includeNaNs = false), Arb.float(0f, 1f, includeNaNs = false)) { index, width, dx, dy, p ->
+            checkAll(seeded(), Arb.int(0..2), Arb.float(20f, 400f, includeNaNs = false), Arb.float(-300f, 300f, includeNaNs = false), Arb.float(-300f, 300f, includeNaNs = false), Arb.float(0f, 1f, includeNaNs = false)) { index, width, dx, dy, p ->
                 val start = coverPose(index, 0f, width, dx, dy)
                 val end = coverPose(index, 1f, width, dx, dy)
                 val pose = coverPose(index, p, width, dx, dy)
@@ -280,7 +281,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
 
         context("when the cover is the front one") {
             it("#258 TC-15: has no veil at any progress") {
-                checkAll(Arb.float(0f, 1f, includeNaNs = false)) { p ->
+                checkAll(seeded(), Arb.float(0f, 1f, includeNaNs = false)) { p ->
                     coverPose(0, p, 120f, 0f, 0f).veilAlpha shouldBe 0f
                 }
             }
@@ -288,7 +289,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
 
         context("when the cover is behind the front one") {
             it("#258 TC-15: fades the veil out with the cover's progress") {
-                checkAll(Arb.int(1..2), Arb.float(0f, 1f, includeNaNs = false)) { index, p ->
+                checkAll(seeded(), Arb.int(1..2), Arb.float(0f, 1f, includeNaNs = false)) { index, p ->
                     coverPose(index, p, 120f, 0f, 0f).veilAlpha shouldBe (0.45f * (1f - p) plusOrMinus TOLERANCE)
                 }
             }
@@ -306,7 +307,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
 
         context("when unfolding") {
             it("#258 TC-16: scales 800 ms by the distance left") {
-                checkAll(Arb.float(0f, 1f, includeNaNs = false), Arb.float(0f, 1f, includeNaNs = false)) { a, b ->
+                checkAll(seeded(), Arb.float(0f, 1f, includeNaNs = false), Arb.float(0f, 1f, includeNaNs = false)) { a, b ->
                     val (from, to) = listOf(a, b).sorted()
 
                     remainingMillis(from, to) shouldBe ((to - from) * 800f).roundToInt()
@@ -316,7 +317,7 @@ class SeriesUnfoldMotionTest : DescribeSpec({
 
         context("when folding") {
             it("#258 TC-16: scales 600 ms by the distance left") {
-                checkAll(Arb.float(0f, 1f, includeNaNs = false), Arb.float(0f, 1f, includeNaNs = false)) { a, b ->
+                checkAll(seeded(), Arb.float(0f, 1f, includeNaNs = false), Arb.float(0f, 1f, includeNaNs = false)) { a, b ->
                     val (to, from) = listOf(a, b).sorted()
 
                     remainingMillis(from, to) shouldBe ((from - to) * 600f).roundToInt()

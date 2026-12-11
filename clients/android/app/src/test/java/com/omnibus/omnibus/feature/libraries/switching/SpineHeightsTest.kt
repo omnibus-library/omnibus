@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.libraries.switching
 
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
 import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
@@ -13,7 +14,7 @@ class SpineHeightsTest : DescribeSpec({
     describe("the spine height of a library") {
 
         it("#369 TC-28: is always between 84 and 112 dp, for any id") {
-            checkAll(Arb.string()) { id ->
+            checkAll(seeded(), Arb.string()) { id ->
                 val height = SpineHeights.of(id).value
                 height.shouldBeGreaterThanOrEqualTo(84f)
                 height.shouldBeLessThanOrEqualTo(112f)
@@ -21,7 +22,7 @@ class SpineHeightsTest : DescribeSpec({
         }
 
         it("#369 TC-28: is the same for the same id") {
-            checkAll(Arb.string()) { id ->
+            checkAll(seeded(), Arb.string()) { id ->
                 SpineHeights.of(id) shouldBe SpineHeights.of(id)
             }
         }

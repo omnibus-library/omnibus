@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.reader.ui
 
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.floats.shouldBeGreaterThanOrEqual
@@ -84,7 +85,7 @@ class ReaderSelectionPlacementTest : DescribeSpec({
 
     describe("placing the selection menu over any selection and page width") {
         it("#329 TC-11: is min(240, page width - 20) dp wide") {
-            checkAll(arbBoundsWidth(), arbBoundsHeight(), arbRects()) { boundsWidth, boundsHeight, rects ->
+            checkAll(seeded(), arbBoundsWidth(), arbBoundsHeight(), arbRects()) { boundsWidth, boundsHeight, rects ->
                 val placement = selectionMenuPlacement(rects, boundsWidth, boundsHeight).shouldNotBeNull()
 
                 placement.width shouldBe (minOf(240f, boundsWidth - 20f) plusOrMinus 0.01f)
@@ -97,7 +98,7 @@ class ReaderSelectionPlacementTest : DescribeSpec({
         }
 
         it("#54 TC-7: keeps the menu at least 10 dp from both side edges") {
-            checkAll(arbBoundsWidth(), arbBoundsHeight(), arbRects()) { boundsWidth, boundsHeight, rects ->
+            checkAll(seeded(), arbBoundsWidth(), arbBoundsHeight(), arbRects()) { boundsWidth, boundsHeight, rects ->
                 val placement = selectionMenuPlacement(rects, boundsWidth, boundsHeight).shouldNotBeNull()
 
                 placement.left shouldBeGreaterThanOrEqual (10f - 0.01f)
@@ -106,7 +107,7 @@ class ReaderSelectionPlacementTest : DescribeSpec({
         }
 
         it("#54 TC-7: keeps the tail's centre at least 40 dp from either end of the menu") {
-            checkAll(arbBoundsWidth(), arbBoundsHeight(), arbRects()) { boundsWidth, boundsHeight, rects ->
+            checkAll(seeded(), arbBoundsWidth(), arbBoundsHeight(), arbRects()) { boundsWidth, boundsHeight, rects ->
                 val placement = selectionMenuPlacement(rects, boundsWidth, boundsHeight).shouldNotBeNull()
 
                 placement.tailCenterX shouldBeGreaterThanOrEqual (40f - 0.01f)
