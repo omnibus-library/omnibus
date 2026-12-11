@@ -35,6 +35,7 @@ Map a file name to its key with `grep -aoE '"path":"/(file|design)/[A-Za-z0-9]{2
 - **Status badges:** `Shipped` matches main, `In Review` waits on a decision, `Proposal` is an unbuilt exploration, `Draft` is in progress, and `Deprecated` is kept for reference. A deprecated proposal stays in the file on purpose.
 - **Proposals** go in a `Proposal <n> · <name>` section on the surface's own page, under a `Proposals Header`. They never go in the `Desktop · 1440` section.
 - **The web client is React (`frontend-js/`).** A Header whose code path names `frontend/` captured the retired Dioxus client, so it can't claim `Shipped` against main until it's recaptured from `frontend-js/`.
+- **No divider pages.** A `---` page between single pages is noise in the page list; the page names say enough. Delete an empty one rather than adding one.
 - **Everything sits in a section.** Only sections, `Header` / `Proposals Header`, and `Cover` / `About` belong at a page's root.
 
 ## Page layout
