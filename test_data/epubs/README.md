@@ -37,7 +37,12 @@ To add or update a public-domain fixture: drop the file into
 commit the pin bumps it prints (fetch script + CI cache keys) along with
 the expected-metadata updates in `db/tests/public_domain_epubs.rs` and
 `ui_tests/playwright/tests/fixtures/epubs.ts`. Old release tags are never
-deleted, so old commits keep fetching their pinned version. The publish
+deleted, so old commits keep fetching their pinned version. The same asset
+carries `test_data/audiobooks/public_domain/` and the short Omnisync set in
+`test_data/omnisync/public_domain/` (see
+[../omnisync/README.md](../omnisync/README.md)). `--build-only DIR` builds
+and checks a tarball without uploading it, and `--asset FILE` later uploads
+exactly that file, so pins taken from the build stay valid. The publish
 script tars **everything** under `public_domain/`, so move any personal,
 non-free files out of that directory first — only free-use titles belong in
 a release asset.

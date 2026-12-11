@@ -13,8 +13,8 @@ The flake exposes four purpose-built shells so daily cargo work doesn't pay for 
 
 | Shell | Headline tools | When to use |
 |---|---|---|
-| `default` (slim) | rust core (+ `llvm-tools-preview`) + sqlite + openssl + just + zellij + process-compose + stylelint + cargo-llvm-cov + cargo-nextest + luajit + kepubify + jq + openspec | Daily `cargo test`/`clippy`/`fmt`, editor, rust-analyzer, `just lint`, `just lint-css`, `just coverage`, `just koreader-plugin-test`, `just ios-sim-test` — this is what direnv auto-loads via `.envrc` |
-| `web` | default + node + pnpm + ffmpeg | `just dev-up` (it builds the React client), `just react`, the `frontend-js/` checks, anything that drives the Playwright npm project |
+| `default` (slim) | rust core (+ `llvm-tools-preview`) + sqlite + openssl + just + zellij + process-compose + stylelint + cargo-llvm-cov + cargo-nextest + luajit + kepubify + jq + openspec + onnxruntime + ffmpeg | Daily `cargo test`/`clippy`/`fmt`, editor, rust-analyzer, `just lint`, `just lint-css`, `just coverage`, `just koreader-plugin-test`, `just ios-sim-test`, `just omnisync-eval` — this is what direnv auto-loads via `.envrc` |
+| `web` | default + node + pnpm | `just dev-up` (it builds the React client), `just react`, the `frontend-js/` checks, anything that drives the Playwright npm project |
 | `e2e` | web + Playwright Chromium bundle | `pnpm exec playwright test`, `just lint-ts`, `just e2e-ci`, the `playwright` pane in the multiplexer, CI's E2E job |
 | `audit` | default + cargo-audit + cargo-deny | Local `cargo audit` / `cargo deny`, mirrors CI's security job |
 
@@ -35,7 +35,7 @@ Each `nix develop` invocation re-copies the flake source into `/nix/store` and r
 
 ## Test fixtures
 
-The public-domain test fixtures (`test_data/{epubs,audiobooks}/public_domain/`, ~156 MB of binaries) are **not in git** — they live as a GitHub release asset (`fixtures-vN`) so `nix develop`'s tree-copy into /nix/store stays small. Fresh checkout bootstrap:
+The public-domain test fixtures (`test_data/{epubs,audiobooks,omnisync}/public_domain/`, ~171 MB of binaries) are **not in git** — they live as a GitHub release asset (`fixtures-vN`) so `nix develop`'s tree-copy into /nix/store stays small. Fresh checkout bootstrap:
 
 ```bash
 just fixtures    # one-time download; instant no-op thereafter
@@ -63,6 +63,7 @@ Every shell sets:
 - `CARGO_TARGET_DIR=$HOME/.cache/cargo-target/<worktree-root-name>` — keeps `target/` outside the repo so flake evaluations don't snapshot multi-GB build artifacts into `/nix/store` on every direnv reload. The worktree root is resolved via `git rev-parse --show-toplevel` (so `nix develop` from a subdir picks the same dir), and the basename keeps it per-worktree to avoid races between parallel worktrees.
 - `OMNIBUS_PUBLIC_ORIGIN` — not set by the shell. It is the comma-separated allowlist `auth::origin_check` accepts besides the request's own `Host`, needed only behind a `Host`-rewriting proxy; `just dev-up` and the serve pane set it to the port they land on (both `localhost` and `127.0.0.1`), re-pointing any value inherited from `.env` at that port. `just serve` / `just serve-pc` bind the server to `0.0.0.0` (override with `OMNIBUS_DEV_ADDR`) so other LAN devices can reach `http://<lan-ip>:$PORT` — **trusted networks only**, since that exposes the dev server (auth endpoints included) to the whole LAN; to authenticate from a LAN client, override this var to include the LAN origin and set `OMNIBUS_SECURE_COOKIES=0` (see [.env.example](../../.env.example)).
 - `RUSTC_WRAPPER=sccache` + `CARGO_INCREMENTAL=0` + `SCCACHE_DIR=$HOME/.cache/sccache` + `SCCACHE_CACHE_SIZE=20G` — **local dev shells only** (nested inside the same `CARGO_TARGET_DIR`-unset guard, so CI — which pins `CARGO_TARGET_DIR=./target` and caches `target/` via `Swatinem/rust-cache` — is excluded automatically). Routes rustc through [sccache](https://github.com/mozilla/sccache) so identical crate builds are shared across every worktree via one cache at `$HOME/.cache/sccache` (build once, reuse everywhere). `SCCACHE_DIR` is pinned explicitly because sccache's default location is platform-specific (`~/.cache/sccache` on Linux, `~/Library/Caches/Mozilla.sccache` on macOS) — pinning keeps the shared cache in one place across worktrees and platforms. Incremental compilation is turned **off** deliberately: its per-crate codegen caches are what balloon each worktree's `target/` to tens of GB, and sccache can't cache incremental units — the two are mutually exclusive, so incremental-off is what makes sccache effective. Export `OMNIBUS_NO_SCCACHE=1` to opt out (restores incremental rebuilds — faster inner loop on the crate you're actively editing, at the cost of the `target/` bloat). Override `SCCACHE_CACHE_SIZE` to resize the shared cache (default 20G).
+- `ORT_DYLIB_PATH` — the ONNX Runtime library (nixpkgs' `onnxruntime`) the `omnisync` aligner opens at runtime; an existing value wins.
 - `OPENSPEC_TELEMETRY=0` — keeps the `openspec` CLI (pinned through its own `nixpkgs-openspec` input) from sending usage stats; export it as `1` to opt back in.
 
 Shell-specific additions:
