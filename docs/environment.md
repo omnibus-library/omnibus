@@ -53,6 +53,8 @@ HLS audiobook transcode cache (read by `db::hls`):
 
 Kobo KEPUB conversion (read by `db::kepub`, for the "Send to Kobo" download):
 - `OMNIBUS_KEPUBIFY_PATH` — explicit kepubify path; otherwise kepubify must be on `$PATH`. Absent → download falls back to plain EPUB with a one-time startup warning. Bundled in every Nix dev shell and the release image.
+- `ORT_DYLIB_PATH` — the ONNX Runtime shared library the `omnisync` aligner loads at runtime (`ort`'s `load-dynamic`). Every Nix dev shell sets it to nixpkgs' `onnxruntime`; elsewhere, point it at your `libonnxruntime.so`. A value already in the environment wins.
+- `OMNISYNC_MODEL_DIR` — dev only: the model bundle the `omnisync` crate's real-model tests load, and the one `just omnisync-eval` aligns with. Unset, `just omnisync-eval` fetches the bundle to `.omnisync-model/omnisync-model-v1/` (`just omnisync-model`) and uses that. Those tests are `#[ignore]`d, and fail when run without it.
 - `OMNIBUS_KEPUB_DIR` — directory for the KEPUB cache, used verbatim when set; otherwise defaults to `$OMNIBUS_DATA_DIR/kepub/`. Purely a regenerable cache (safe to delete, rebuilt on next download).
 
 Calibre format conversion (read by `db::convert`):

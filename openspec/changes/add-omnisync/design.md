@@ -347,6 +347,28 @@ Python numbers include interpreter overhead that the Rust search won't have.
 | Clip every 1 min, clock time | 39% | 0.35 s | 1.7 s | 75% | 99.5% |
 | One clip at switch time (120 trials each way) | 1–2 clips per switch | 0.00–0.01 s | 0.01 s | 99.2–100% | — |
 
+**The Rust aligner, full book** (`just omnisync-eval`)
+
+Same pair and reference as above. Ryzen 7 7800X3D, 4 threads, ONNX Runtime 1.22 from nixpkgs, release build. The book aligns as one stream: the fixture's chapters don't pair, because its MP3 files carry no chapter titles the anchors can match.
+
+| | Rust aligner | Prototype (Conformer) |
+|---|---|---|
+| Realtime factor (whole book, 4 threads) | 141× (72 s for 2.83 h) | 122.6× on chapter 1 |
+| Coverage | 97.7% | 98.2–100% per chapter |
+| Word starts: median / p90 | 0.08 / 0.20 s | 0.10 / 0.24 s |
+| Word starts within 0.5 s / 1 s | 99.0% / 99.86% | 98.9% / 99.9% |
+| Sentence starts: median / p90 | 0.19 / 0.40 s | 0.26 / 0.46 s |
+| Sentence starts within 1 s | 98.35% (1,191 of 1,211) | 99.1% |
+
+- **Every accuracy floor is met**, on the short fixture and on the whole book.
+- **Sentence starts within 1 s are 0.75 points under the prototype**, outside the 0.5-point parity margin of task 1.12. Of the 20 sentence starts more than 1 s off:
+  - 3 are chapter headings placed 6–9 s early, inside the LibriVox announcement that opens each file, which names the book and its chapter before the reading starts;
+  - 1 is 4 s early mid-chapter;
+  - 16 are 1.0–1.6 s late, each the first words after a long pause, where Whisper's own start time sits early in the silence.
+- **Pairing the chapters by hand** (one per MP3 file) gives 98.59%, so one-stream alignment is not the cause.
+- **A wrong pair** (*The Great Gatsby* against the same audio) matched 0% of the text and failed on coverage.
+- **Short fixture** (chapters 3 and 7): word starts 0.08 s median, 98.4% within 0.5 s; sentence starts 0.20 s median, 100% within 1 s; coverage 96.4%.
+
 **Raspberry Pi projection** (to be replaced by measurement, task 4.1)
 
 These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a further 2–3× slower.

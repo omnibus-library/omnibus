@@ -10,7 +10,7 @@ just modules db/src                 # or server/src/backend, omnibus-ios/omnibus
 
 ## Workspace
 
-Cargo workspace with six crates:
+Cargo workspace with seven crates:
 
 - **`shared/`** (`omnibus-shared`) — every type on the `/api/*` wire, plus
   the other serde types shared across targets and logic the server and its
@@ -30,6 +30,15 @@ Cargo workspace with six crates:
   behind an admin toggle, default off. Depends only on `omnibus-shared` plus
   `rmcp` / `reqwest`. Transports, credentials, and the write policy are
   documented in `mcp/src/lib.rs`.
+- **`omnisync/`** (`omnisync`) — the **Omnisync aligner**: forced alignment of a
+  book's text to its audio with a speech model run through ONNX Runtime, as a
+  library and the `omnisync` binary (`align`, `eval`). It reads a manifest
+  (`db::omnisync::build_manifest`: the EPUB's text on the spine-stats ruler,
+  the audio files, the matched chapters), decodes audio through ffmpeg, and
+  prints JSON lines (`shared::omnisync::protocol`), one segment per matched
+  sentence with a start time for each word. It loads `libonnxruntime` at
+  runtime (`ort`'s `load-dynamic`), so no other crate links ONNX Runtime.
+  Depends only on `omnibus-shared`, for that protocol.
 - **`mock-kobo/`** (`omnibus-mock-kobo`) — a **fake Kobo e-reader** for testing
   wireless sync: speaks the firmware's side of `/kobo/<token>/v1/*` and enforces
   the firmware behaviours behind past Kobo regressions, each a named
@@ -59,7 +68,8 @@ Cargo workspace with six crates:
 Default `cargo build` / `clippy` covers `server` and `shared` (and `db` through
 `server`). `mcp` is excluded via workspace `default-members` (a client binary
 daily server work never compiles): `cargo build -p omnibus-mcp`. So are
-`mock-kobo` and `mock-requests`: `cargo test -p omnibus-mock-kobo`,
+`omnisync`, `mock-kobo` and `mock-requests`: `cargo nextest run -p omnisync`,
+`cargo test -p omnibus-mock-kobo`,
 `cargo nextest run -p omnibus-mock-requests`.
 
 Beside the workspace:

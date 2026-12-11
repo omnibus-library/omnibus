@@ -145,6 +145,9 @@ jobs:
             cmd: cargo clippy -p omnibus-mock-kobo --all-targets -- -D warnings
           - name: mock-requests
             cmd: cargo clippy -p omnibus-mock-requests --all-targets -- -D warnings
+          # The Omnisync aligner; out of `default-members` like `mcp`.
+          - name: omnisync
+            cmd: cargo clippy -p omnisync --all-targets -- -D warnings
     steps:
       - uses: actions/checkout@v7
 
@@ -214,6 +217,10 @@ jobs:
           # Out of `default-members`; no fixtures — its suite writes temp payload files.
           - name: mock-requests
             args: -p omnibus-mock-requests
+          # Out of `default-members`. Its real-model tests are `#[ignore]`d:
+          # `just omnisync-eval` runs them, not this job.
+          - name: omnisync
+            args: -p omnisync
     steps:
       - uses: actions/checkout@v7
 
@@ -226,6 +233,7 @@ jobs:
           path: |
             test_data/epubs/public_domain
             test_data/audiobooks/public_domain
+            test_data/omnisync/public_domain
             test_data/.fixtures-version
           # Key on the fetch script's content: bumping the pinned sha256/URL
           # changes the hash, so a corrected tarball can't be shadowed by a

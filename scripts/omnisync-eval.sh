@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Prove the Omnisync aligner against the real speech model. Run inside the
+# dev shell (`just omnisync-eval` wraps it); needs ffmpeg and ORT_DYLIB_PATH.
+#
+#   1. The real-model tests on the short fixture (a greedy transcript, then
+#      a full alignment held to the accuracy floors). They are #[ignore]d,
+#      so this is the only place they run, and a missing model or fixture
+#      fails them.
+#   2. The whole book: a manifest from the real text walk, aligned by the
+#      release binary and scored against Whisper's word times. Held to the
+#      accuracy floors.
+#   3. A deliberately wrong pair, which must fail on coverage.
+#   4. The whole book's numbers against the Python prototype's.
+#
+# Prints each report. Exits non-zero on the first thing that falls short.
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$repo_root"
+
+scripts/fetch-fixtures.sh
+model="${OMNISYNC_MODEL_DIR:-$(scripts/fetch-omnisync-model.sh)}"
+full="$(scripts/fetch-omnisync-full.sh)"
+threads="${THREADS:-4}"
+out="${CARGO_TARGET_DIR:-$repo_root/target}/omnisync-eval"
+mkdir -p "$out"
+
+echo "== 1. real-model tests on the short fixture" >&2
+OMNISYNC_MODEL_DIR="$model" cargo test -q --release -p omnisync -- --ignored --nocapture
+
+cargo build -q --release -p omnisync
+bin="${CARGO_TARGET_DIR:-$repo_root/target}/release/omnisync"
+manifest() { cargo run -q -p omnibus-db --example omnisync_manifest -- "$@"; }
+
+echo "== 2. the full book" >&2
+manifest "$full/jekyll_and_hyde.epub" "$full"/audio/*.mp3 > "$out/full.manifest.json"
+"$bin" align --manifest "$out/full.manifest.json" --model "$model" --threads "$threads" \
+  > "$out/full.segments.jsonl"
+tail -n 1 "$out/full.segments.jsonl" | jq -c \
+  '{coverage, audio_seconds, elapsed_seconds, realtime_factor: (.audio_seconds / .elapsed_seconds)}'
+"$bin" eval --check --manifest "$out/full.manifest.json" \
+  --segments "$out/full.segments.jsonl" --reference "$full/reference.jsonl" \
+  | tee "$out/full.report.json"
+
+echo "== 3. a wrong pair must fail on coverage" >&2
+# A book of similar length, so falling short can't be put down to length alone.
+wrong="$repo_root/test_data/epubs/public_domain/great_gatsby.epub"
+manifest "$wrong" "$full"/audio/*.mp3 > "$out/wrong.manifest.json"
+"$bin" align --manifest "$out/wrong.manifest.json" --model "$model" --threads "$threads" \
+  > "$out/wrong.segments.jsonl"
+tail -n 1 "$out/wrong.segments.jsonl" | jq -c '{coverage}'
+tail -n 1 "$out/wrong.segments.jsonl" | jq -e '.type == "summary" and .coverage < 0.9' > /dev/null || {
+  echo "omnisync-eval: a wrong pair reached the coverage floor" >&2
+  exit 1
+}
+
+echo "== 4. parity with the prototype on the full book" >&2
+# The prototype's full-book numbers for this model (design.md, Benchmarks):
+# sentence starts 0.26 s median and 99.1% within 1 s; word starts 0.10 s
+# median and 99.9% within 1 s. Parity is within 0.05 s and 0.5 points.
+jq -e '
+  .sentence_starts.median <= 0.26 + 0.05 and .sentence_starts.within_1s >= 0.991 - 0.005
+  and .words.median <= 0.10 + 0.05 and .words.within_1s >= 0.999 - 0.005
+  and .coverage >= 0.9' "$out/full.report.json" > /dev/null || {
+  echo "omnisync-eval: the full book falls short of the prototype's numbers" >&2
+  exit 1
+}
+
+echo "omnisync-eval: all checks passed (reports in $out)" >&2
