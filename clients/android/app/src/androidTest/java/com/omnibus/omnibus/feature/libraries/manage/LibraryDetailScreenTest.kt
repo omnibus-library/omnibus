@@ -1,6 +1,7 @@
 package com.omnibus.omnibus.feature.libraries.manage
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,6 +20,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.testing.TestLifecycleOwner
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
@@ -161,10 +164,24 @@ class LibraryDetailScreenTest {
     @Test
     fun issue368_tc32_savesWhenTheAppStops() {
         val leaves = mutableListOf<String>()
-        showDetail(onLeave = { leaves += "leave" })
+        // The screen stops with whichever lifecycle owner it is given. Stopping the activity itself would wait out
+        // ActivityScenario's 45-second lifecycle timeout.
+        val lifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
+        rule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
+                OmnibusTheme(darkTheme = true) {
+                    LibraryDetailScreenContent(
+                        uiState = LibraryDetailUIState(library = home, name = "Home"),
+                        onNameChange = {},
+                        onLeave = { leaves += "leave" },
+                        onBack = {},
+                    )
+                }
+            }
+        }
         rule.waitForIdle()
 
-        rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        rule.runOnIdle { lifecycle.currentState = Lifecycle.State.CREATED }
 
         rule.runOnIdle { assertEquals(listOf("leave"), leaves) }
     }
