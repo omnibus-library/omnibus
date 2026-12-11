@@ -14,3 +14,4 @@ rules:
     - Each task names the tests that prove it, at the lowest level per .claude/rules/03-unit-testing.md
     - A change to an /api/* route or a shared/ wire type ends with `just openapi-gen`
     - A new SQL migration follows .claude/rules/06-migrations.md
+    - A change that adds or changes screens ends with a task to fold its chosen Figma design into Core or Account & Admin and move its new parts into DS · Components (the omnibus-figma skill: Folding shipped work in, then Components on approval)
