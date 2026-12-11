@@ -14,6 +14,14 @@ import {
   followHandlers,
   physicalHandlers,
 } from "../../testing/handlers";
+import {
+  aWireOmnisyncPair,
+  aWireOmnisyncRequest,
+  aWireOmnisyncStatus,
+  aWireReadyStatus,
+  type OmnisyncWrite,
+  omnisyncHandlers,
+} from "../../testing/omnisyncHandlers";
 import { requestFake } from "../../testing/requestHandlers";
 import {
   aWireAlignment,
@@ -65,7 +73,12 @@ const meta = {
   ],
   beforeEach({ msw }) {
     requests = requestFake();
-    msw.use(...requests.handlers, ...physicalHandlers({}));
+    msw.use(
+      ...requests.handlers,
+      ...physicalHandlers({}),
+      // Off unless a story says otherwise, so the sync row's other stories read as before.
+      ...omnisyncHandlers(aWireOmnisyncStatus({ can_generate: false })),
+    );
   },
 } satisfies Meta<typeof FilesDetails>;
 
@@ -661,5 +674,352 @@ export const ComicOnlyBookHasNothingToExport: Story = {
     await expect(
       canvas.queryByRole("button", { name: /Export/ }),
     ).not.toBeInTheDocument();
+  },
+};
+
+// The word-by-word match: its status line, and an admin's Generate, Cancel, Regenerate and Remove.
+
+const omnisyncWrites: OmnisyncWrite[] = [];
+const READY = aWireReadyStatus();
+
+/** The dual-format book, linked, with the Omnisync status a story names. */
+const withOmnisync =
+  (status: Parameters<typeof omnisyncHandlers>[0]): Story["beforeEach"] =>
+  ({ msw }) => {
+    omnisyncWrites.length = 0;
+    msw.use(
+      getGetAlignmentMockHandler200(ALIGNED),
+      ...omnisyncHandlers(status, { writes: omnisyncWrites }),
+    );
+  };
+
+const omnisyncRow = (canvas: ReturnType<typeof within>) =>
+  canvas.findByTestId("omnisync-row");
+
+export const OmnisyncReadyNamesThePairWithAllFiles: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync(aWireReadyStatus()),
+  play: async ({ canvas }) => {
+    const row = within(await omnisyncRow(canvas));
+    await expect(
+      row.getByText("Matched word by word · Book.epub with all files"),
+    ).toBeVisible();
+    await expect(row.getByTestId("omnisync-regenerate")).toHaveTextContent(
+      "Regenerate",
+    );
+    await expect(row.getByTestId("omnisync-remove")).toBeVisible();
+    await expect(row.queryByTestId("omnisync-generate")).toBeNull();
+  },
+};
+
+export const OmnisyncReadyNamesTheOneFile: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync(
+    aWireReadyStatus(
+      aWireOmnisyncPair({
+        audio: { file: 21 },
+        audio_label: "Part 1.m4b",
+        audio_file_count: 1,
+      }),
+    ),
+  ),
+  play: async ({ canvas }) => {
+    await expect(await omnisyncRow(canvas)).toHaveTextContent(
+      "Matched word by word · Book.epub with Part 1.m4b",
+    );
+  },
+};
+
+export const OmnisyncWaitingSaysHowManyAhead: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync(
+    aWireOmnisyncStatus({
+      state: "queued",
+      request: aWireOmnisyncRequest("queued", { queue_position: 2 }),
+    }),
+  ),
+  play: async ({ canvas }) => {
+    const row = within(await omnisyncRow(canvas));
+    await expect(row.getByText("Waiting to match · 2 ahead")).toBeVisible();
+    // A second ask would answer with this one, so only Cancel is offered.
+    await expect(row.queryByTestId("omnisync-generate")).toBeNull();
+    await expect(row.queryByTestId("omnisync-remove")).toBeNull();
+    await expect(row.getByTestId("omnisync-cancel")).toBeVisible();
+  },
+};
+
+export const OmnisyncMatchingShowsItsPercent: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync(
+    aWireOmnisyncStatus({
+      state: "running",
+      request: aWireOmnisyncRequest("running", { progress: 0.38 }),
+    }),
+  ),
+  play: async ({ canvas }) => {
+    const row = within(await omnisyncRow(canvas));
+    await expect(row.getByText("Matching · 38%")).toBeVisible();
+    await expect(row.getByTestId("omnisync-progress")).toHaveValue(0.38);
+    await expect(row.getByTestId("omnisync-cancel")).toBeVisible();
+  },
+};
+
+export const OmnisyncOutOfDate: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync({
+    ...READY,
+    state: "stale",
+    map: READY.map && { ...READY.map, stale: true },
+  }),
+  play: async ({ canvas }) => {
+    await expect(await omnisyncRow(canvas)).toHaveTextContent(
+      "Out of date · a file changed after Book.epub with all files was matched",
+    );
+  },
+};
+
+export const OmnisyncFailedSaysWhy: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync(
+    aWireOmnisyncStatus({
+      state: "failed",
+      request: aWireOmnisyncRequest("failed", {
+        reason: "only 72% of the text lined up",
+        coverage: 0.72,
+      }),
+    }),
+  ),
+  play: async ({ canvas }) => {
+    const row = within(await omnisyncRow(canvas));
+    await expect(
+      row.getByText("Couldn’t match · only 72% of the text lined up"),
+    ).toBeVisible();
+    // Nothing is in use, so it is Generate again rather than Regenerate.
+    await expect(row.getByTestId("omnisync-generate")).toBeVisible();
+  },
+};
+
+export const OmnisyncFailedRegenerationKeepsTheMap: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync({
+    ...aWireReadyStatus(),
+    request: aWireOmnisyncRequest("failed", {
+      reason: "matching took longer than its time limit",
+    }),
+  }),
+  play: async ({ canvas }) => {
+    const row = within(await omnisyncRow(canvas));
+    await expect(
+      row.getByText("Matched word by word · Book.epub with all files"),
+    ).toBeVisible();
+    await expect(
+      row.getByText(
+        "Couldn’t regenerate · matching took longer than its time limit",
+      ),
+    ).toBeVisible();
+  },
+};
+
+export const OmnisyncLanguageNotSupported: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync(
+    aWireOmnisyncStatus({
+      state: "unsupported_language",
+      can_generate: false,
+    }),
+  ),
+  play: async ({ canvas }) => {
+    const row = within(await omnisyncRow(canvas));
+    await expect(
+      row.getByText("Language not supported yet · English only for now"),
+    ).toBeVisible();
+    await expect(row.queryByRole("button")).toBeNull();
+  },
+};
+
+export const OmnisyncNeverMatchedSaysNothingToAReader: Story = {
+  args: { book: DUAL },
+  parameters: { user: READER_WITHOUT_REQUESTS },
+  beforeEach: withOmnisync(aWireOmnisyncStatus()),
+  play: async ({ canvas }) => {
+    await canvas.findByText(/one spot, both formats/);
+    await expect(canvas.queryByTestId("omnisync-row")).toBeNull();
+  },
+};
+
+export const OmnisyncNeverMatchedOffersAnAdminGenerate: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync(aWireOmnisyncStatus()),
+  play: async ({ canvas }) => {
+    const row = within(await omnisyncRow(canvas));
+    await expect(row.getByText("Not matched word by word yet.")).toBeVisible();
+    await expect(row.getByTestId("omnisync-generate")).toHaveTextContent(
+      "Generate Omnisync Map",
+    );
+    await expect(row.queryByTestId("omnisync-remove")).toBeNull();
+  },
+};
+
+export const OmnisyncGenerateQueuesThePickedPair: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync(aWireOmnisyncStatus()),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByTestId("omnisync-generate"));
+    const dialog = within(
+      await canvas.findByRole("dialog", { name: "Generate Omnisync map" }),
+    );
+    await userEvent.click(await dialog.findByLabelText(/^Book\.epub/));
+    await userEvent.click(dialog.getByLabelText(/^All files, played in order/));
+    await userEvent.click(dialog.getByRole("button", { name: "Generate" }));
+
+    await waitFor(() =>
+      expect(omnisyncWrites).toEqual([
+        {
+          kind: "generate",
+          body: { ebook_file_id: 11, audio: { all: true } },
+        },
+      ]),
+    );
+    await expect(
+      await canvas.findByText("Waiting to match · next up"),
+    ).toBeVisible();
+    await expect(
+      canvas.queryByRole("dialog", { name: "Generate Omnisync map" }),
+    ).toBeNull();
+  },
+};
+
+export const OmnisyncRegenerateOpensTheDialog: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync(aWireReadyStatus()),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByTestId("omnisync-regenerate"));
+    await expect(
+      await canvas.findByRole("dialog", { name: "Regenerate Omnisync map" }),
+    ).toBeVisible();
+  },
+};
+
+export const OmnisyncCancelStopsTheMatchAndKeepsTheMap: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync({
+    ...aWireReadyStatus(),
+    state: "running",
+    request: aWireOmnisyncRequest("running", { progress: 0.5 }),
+  }),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByTestId("omnisync-cancel"));
+    const dialog = await canvas.findByTestId("omnisync-cancel-dialog");
+    await expect(dialog).toHaveTextContent("Stop matching this book?");
+    await expect(omnisyncWrites).toEqual([]);
+
+    await userEvent.click(
+      within(dialog).getByTestId("omnisync-cancel-dialog-confirm"),
+    );
+
+    await waitFor(() => expect(omnisyncWrites).toEqual([{ kind: "cancel" }]));
+    const row = within(await omnisyncRow(canvas));
+    await expect(
+      await row.findByText("Matched word by word · Book.epub with all files"),
+    ).toBeVisible();
+    await waitFor(() => expect(row.queryByText(/^Matching/)).toBeNull());
+    await expect(row.getByTestId("omnisync-regenerate")).toBeVisible();
+  },
+};
+
+export const OmnisyncRemoveConfirmsThenSends: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync(aWireReadyStatus()),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByTestId("omnisync-remove"));
+    const dialog = await canvas.findByTestId("omnisync-remove-dialog");
+    await expect(dialog).toHaveTextContent("Remove the Omnisync map?");
+    await expect(omnisyncWrites).toEqual([]);
+
+    await userEvent.click(
+      within(dialog).getByTestId("omnisync-remove-dialog-confirm"),
+    );
+
+    await waitFor(() => expect(omnisyncWrites).toEqual([{ kind: "remove" }]));
+    await expect(
+      await canvas.findByText("Not matched word by word yet."),
+    ).toBeVisible();
+    await expect(canvas.queryByTestId("omnisync-remove-dialog")).toBeNull();
+  },
+};
+
+export const OmnisyncARefusedRemoveSaysWhy: Story = {
+  args: { book: DUAL },
+  beforeEach({ msw }) {
+    msw.use(
+      // First, so it answers before the fake's own delete.
+      failing("delete", "/api/books/:uuid/omnisync", 500),
+      getGetAlignmentMockHandler200(ALIGNED),
+      ...omnisyncHandlers(aWireReadyStatus()),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByTestId("omnisync-remove"));
+    await userEvent.click(
+      await canvas.findByTestId("omnisync-remove-dialog-confirm"),
+    );
+    await expect(
+      await canvas.findByTestId("omnisync-remove-error"),
+    ).toHaveTextContent("Couldn’t remove it: failed with 500");
+    await expect(
+      canvas.getByText("Matched word by word · Book.epub with all files"),
+    ).toBeVisible();
+  },
+};
+
+export const OmnisyncNoControlsForAReader: Story = {
+  args: { book: DUAL },
+  parameters: { user: READER_WITHOUT_REQUESTS },
+  beforeEach: withOmnisync(aWireReadyStatus()),
+  play: async ({ canvas }) => {
+    const row = within(await omnisyncRow(canvas));
+    // The reader still sees which pair is matched, without the admin's buttons.
+    await expect(
+      row.getByText("Matched word by word · Book.epub with all files"),
+    ).toBeVisible();
+    await expect(row.queryByRole("button")).toBeNull();
+  },
+};
+
+export const OmnisyncNoControlsWhileOff: Story = {
+  args: { book: DUAL },
+  // Off: the server answers `can_generate: false`, and finished maps stay in use.
+  beforeEach: withOmnisync({ ...aWireReadyStatus(), can_generate: false }),
+  play: async ({ canvas }) => {
+    const row = within(await omnisyncRow(canvas));
+    await expect(row.getByText(/Matched word by word/)).toBeVisible();
+    await expect(row.queryByRole("button")).toBeNull();
+  },
+};
+
+export const OmnisyncNoControlsWhileTheModelInstalls: Story = {
+  args: { book: DUAL },
+  // On but still downloading its model: `can_generate` stays false until it is installed.
+  beforeEach: withOmnisync(aWireOmnisyncStatus({ can_generate: false })),
+  play: async ({ canvas }) => {
+    await canvas.findByText(/one spot, both formats/);
+    await expect(canvas.queryByTestId("omnisync-generate")).toBeNull();
+    await expect(canvas.queryByTestId("omnisync-row")).toBeNull();
+  },
+};
+
+export const OmnisyncAnUnreadableStatusOffersAnAdminRetry: Story = {
+  args: { book: DUAL },
+  beforeEach({ msw }) {
+    msw.use(
+      getGetAlignmentMockHandler200(ALIGNED),
+      failing("get", "/api/books/:uuid/omnisync", 500),
+    );
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByText("Couldn’t read the word-by-word match"),
+    ).toBeVisible();
+    await expect(canvas.getByTestId("omnisync-retry")).toBeEnabled();
   },
 };

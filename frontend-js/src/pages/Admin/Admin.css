@@ -501,3 +501,57 @@
   font-size: 0.85rem;
   color: var(--ink-2);
 }
+
+/* Omnisync: labelled rows for the model, the book being matched and the queue, a hairline between each. */
+.omnisync-rows {
+  margin: 1rem 0 0;
+  border-top: 1px solid var(--line);
+}
+.omnisync-rows > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.omnisync-rows dt {
+  color: var(--ink-2);
+  font: 400 10.5px / 1.9 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.omnisync-rows dd {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  color: var(--ink-1);
+  overflow-wrap: anywhere;
+}
+.omnisync-rows dd p {
+  margin: 0;
+}
+.omnisync-rows dd a {
+  color: var(--ink-0);
+  font-weight: 600;
+}
+.omnisync-model {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.omnisync-model.is-error {
+  color: var(--bad);
+}
+.omnisync-credit {
+  margin-top: -6px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  .omnisync-rows > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

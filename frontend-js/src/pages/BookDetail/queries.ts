@@ -16,6 +16,8 @@ import {
   fetchHighlights,
   fetchInsights,
   fetchJournalEntries,
+  fetchOmnisyncChoices,
+  fetchOmnisyncStatus,
   fetchProgress,
   fetchReadStatus,
   fetchReviewShare,
@@ -27,6 +29,7 @@ import {
   fetchWishlist,
   type Suggestions,
 } from "../../api";
+import { omnisyncPollMs } from "./omnisync";
 import type { ShelfFacts } from "./shelves";
 
 // The cached answers more than one stop reads; the keys let a write invalidate by prefix.
@@ -61,6 +64,23 @@ export const alignmentQuery = (uuid: BookUuid) =>
   queryOptions({
     queryKey: ["book", uuid, "alignment"],
     queryFn: () => fetchAlignment(uuid),
+  });
+
+/** Whether the formats are matched word by word; asked again while a generation waits or runs. */
+export const omnisyncQuery = (uuid: BookUuid) =>
+  queryOptions({
+    queryKey: ["book", uuid, "omnisync"],
+    queryFn: () => fetchOmnisyncStatus(uuid),
+    refetchInterval: (query) => omnisyncPollMs(query.state.data),
+  });
+
+/** What an admin can generate the book's map from, read when the generate dialog opens. */
+export const omnisyncChoicesQuery = (uuid: BookUuid) =>
+  queryOptions({
+    queryKey: ["book", uuid, "omnisync", "choices"],
+    queryFn: () => fetchOmnisyncChoices(uuid),
+    // The current pair moves with every finished map.
+    staleTime: 0,
   });
 
 /** The book's table of contents or PDF outline, and how many spine documents or pages it has. */

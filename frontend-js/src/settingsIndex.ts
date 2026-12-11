@@ -200,6 +200,11 @@ const SETTINGS_INDEX: readonly SettingsEntry[] = [
   ),
   entry("Background tasks", ["tasks", "history", "activity"], MAINTENANCE),
   entry(
+    "Omnisync",
+    ["word sync", "audiobook sync", "speech model", "match formats"],
+    MAINTENANCE,
+  ),
+  entry(
     "Maintenance",
     [
       "scan library",
