@@ -42,6 +42,7 @@ Map a file name to its key with `grep -aoE '"path":"/(file|design)/[A-Za-z0-9]{2
 
 Anyone should be able to name every design on a page, and say how it differs from its neighbour, at whole-page zoom. The `Library` page in Library & Shelves is the model.
 
+- **Shipped sections are near-black; proposals are grey.** A platform section takes the app background (`#0A0806`, copied from an existing `Desktop · 1440`), and its sub-sections a step lighter. `Proposal <n>` sections keep Figma's grey (`#444`), so the two read differently at a glance. A new section never copies its fill from a proposal.
 - **Platform sections stack top to bottom** under the `Header`, 200px apart: `Desktop · 1440`, `Tablet · 768`, `Phone · 390`, `iOS · 390`, each only where it applies.
 - **One sub-section per design**, named `State · what's different` (`No Favorites · All Books alone on the row`). Figma draws section names at the same screen size at every zoom, while frame names and note titles shrink with the canvas. Put the state first, because a long name gets cut off from the end.
 - **A design's notes sit in its sub-section**, in a row above the frame. A note that covers two widths goes with the design it describes best. No note floats loose in a platform section.
