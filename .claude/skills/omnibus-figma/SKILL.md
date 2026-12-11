@@ -11,7 +11,7 @@ The Omnibus design lives in Figma, and its conventions live only inside those fi
 
 - **Omnibus DS · Foundations**: tokens, styles, icons and the Docs kit (`Docs/Header`, `Docs/Status`, `Docs/Note`, `Docs/Cover`). A published library.
 - **Omnibus DS · Components**: every UI component. A published library.
-- **The screen files**, one page per screen, each page holding a `Header` and its platform sections (see **Page layout**). Files are named for what they hold, with no `Omnibus` prefix (`Library & Shelves`); some still carry an old `Omnibus ·`, `Omnibus Web ·` or `Omnibus -` prefix until the user renames them, so match on the rest:
+- **The screen files**, one page per screen and platform, each page holding a `Header` and its platform sections (see **Page layout**). Files are named for what they hold, with no `Omnibus` prefix (`Library & Shelves`); some still carry an old `Omnibus ·`, `Omnibus Web ·` or `Omnibus -` prefix until the user renames them, so match on the rest:
   - **Library & Shelves**: the library home, shelves, Add Books, Check In, clubs.
   - **Books & Browse**: book pages, authors, series, search.
   - **Reading**: the readers, the audiobook player, stats.
@@ -35,7 +35,8 @@ Map a file name to its key with `grep -aoE '"path":"/(file|design)/[A-Za-z0-9]{2
 - **Status badges:** `Shipped` matches main, `In Review` waits on a decision, `Proposal` is an unbuilt exploration, `Draft` is in progress, and `Deprecated` is kept for reference. A deprecated proposal stays in the file on purpose.
 - **Proposals** go in a `Proposal <n> · <name>` section on the surface's own page, under a `Proposals Header`. They never go in the `Desktop · 1440` section.
 - **The web client is React (`frontend-js/`).** A Header whose code path names `frontend/` captured the retired Dioxus client, so it can't claim `Shipped` against main until it's recaptured from `frontend-js/`.
-- **No divider pages.** A `---` page between single pages is noise in the page list; the page names say enough. Delete an empty one rather than adding one.
+- **Each surface splits by platform**: `<Surface> (Web)` and `<Surface> (Mobile)`, side by side in the page list. Web holds the responsive widths (`Desktop · 1440`, `Tablet · 768`, `Phone · 390`); Mobile holds the native apps (`iOS · 390` or `iOS · 402`, and Android beside it). Each page has its own `Header`: Web names the `frontend-js/` path and the web PR, Mobile the app's feature folder and the app PR. A surface with only one platform gets just that page.
+- **A `---` divider page sits above each surface's pair**, and above the pages still waiting to move to another file. Never put one between two single pages.
 - **Everything sits in a section.** Only sections, `Header` / `Proposals Header`, and `Cover` / `About` belong at a page's root.
 
 ## Page layout
@@ -43,7 +44,7 @@ Map a file name to its key with `grep -aoE '"path":"/(file|design)/[A-Za-z0-9]{2
 Anyone should be able to name every design on a page, and say how it differs from its neighbour, at whole-page zoom. The `Library` page in Library & Shelves is the model.
 
 - **Shipped sections are near-black; proposals are grey.** A platform section takes the app background (`#0A0806`, copied from an existing `Desktop · 1440`), and its sub-sections a step lighter. `Proposal <n>` sections keep Figma's grey (`#444`), so the two read differently at a glance. A new section never copies its fill from a proposal.
-- **Platform sections stack top to bottom** under the `Header`, 200px apart: `Desktop · 1440`, `Tablet · 768`, `Phone · 390`, `iOS · 390`, each only where it applies.
+- **Width sections stack top to bottom** under the `Header`, 200px apart: `Desktop · 1440`, `Tablet · 768`, `Phone · 390` on Web; `iOS · 390` on Mobile. A page that tells flows (the `Clubs` pages) uses one section per flow at the root instead (`Create a Club`, `Invite a Reader`), in the same order on Web and Mobile, and names inside a flow section don't repeat the flow (`Sheet`, not `Create · Sheet`).
 - **One sub-section per design**, named `State · what's different` (`No Favorites · All Books alone on the row`). Figma draws section names at the same screen size at every zoom, while frame names and note titles shrink with the canvas. Put the state first, because a long name gets cut off from the end.
 - **A design's notes sit in its sub-section**, in a row above the frame. A note that covers two widths goes with the design it describes best. No note floats loose in a platform section.
 - **Sub-sections form rows**, 120px apart, in reading order: one row per screen on a shared page, and one row per flow where a page tells flows (the `Clubs` page's invite, finish and leave flows). Otherwise wrap a long row at 4 on desktop and 3 elsewhere. `scripts/subsection-grid.js` takes the rows and resizes the platform section.
