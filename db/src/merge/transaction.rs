@@ -369,7 +369,7 @@ async fn move_book_files(
 
 /// Every table that soft-references `books.uuid` and must follow the book
 /// across a merge; the contract is in `.claude/rules/06-migrations.md`.
-pub(super) const RETARGET_TABLES: [&str; 21] = [
+pub(super) const RETARGET_TABLES: [&str; 23] = [
     "reading_progress",
     "reading_progress_marks",
     "reading_progress_daily",
@@ -391,6 +391,8 @@ pub(super) const RETARGET_TABLES: [&str; 21] = [
     "book_content_chapters",
     "book_export_digests",
     "book_requests",
+    "club_books",
+    "club_suggestions",
 ];
 
 /// The `SET` clause moving a [`RETARGET_TABLES`] row to the book bound at `?1`.
@@ -456,7 +458,7 @@ pub(super) struct Collision {
 /// The subset of [`RETARGET_TABLES`] with a `UNIQUE` key to settle, resolved by
 /// [`dedupe_collisions`] before the retarget runs. Which rule fits which row,
 /// and how each deleted row stays undoable, is in `.claude/rules/06-migrations.md`.
-pub(super) const COLLISION_TABLES: [Collision; 10] = [
+pub(super) const COLLISION_TABLES: [Collision; 11] = [
     Collision {
         table: "reading_progress",
         keys: &["user_id", "format"],
@@ -524,6 +526,13 @@ pub(super) const COLLISION_TABLES: [Collision; 10] = [
         table: "book_export_digests",
         keys: &["partial_md5"],
         keep: Keep::Target,
+    },
+    // Both editions suggested to one club: the book keeps the earlier slot, so
+    // an up-next list the owner ordered doesn't reshuffle.
+    Collision {
+        table: "club_suggestions",
+        keys: &["club_id"],
+        keep: Keep::Min("position"),
     },
 ];
 

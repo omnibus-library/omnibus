@@ -8,12 +8,10 @@ import {
   hanging,
   journalHandlers,
   physicalHandlers,
-  reviewHandlers,
 } from "../../testing/handlers";
 import {
   aWireBook,
   aWireJournalEntry,
-  aWireOtherReview,
   aWireWishlist,
 } from "../../testing/wire";
 import { Journal } from "./Journal";
@@ -198,42 +196,6 @@ export const AnotherReadersDraftNeverAppears: Story = {
     await expect(
       canvas.queryByText(/grace's secret draft/),
     ).not.toBeInTheDocument();
-  },
-};
-
-export const QuietReadersGetAStoatNote: Story = {
-  beforeEach({ msw }) {
-    msw.use(
-      ...journalHandlers(ENTRIES, ADA),
-      // Grace wrote an entry; linus and maya only rated.
-      ...reviewHandlers({
-        others: [
-          aWireOtherReview(),
-          aWireOtherReview({ user_id: 8, username: "linus", stars: 3 }),
-          aWireOtherReview({ user_id: 9, username: "maya", stars: 4 }),
-        ],
-      }),
-    );
-  },
-  play: async ({ canvas }) => {
-    const note = await canvas.findByTestId("journal-quiet");
-    await expect(note).toHaveTextContent(
-      "linus and maya rated or reviewed this book but haven't shared journal entries.",
-    );
-    await expect(note).not.toHaveTextContent("grace");
-  },
-};
-
-export const NoNoteWhenEveryoneWrote: Story = {
-  beforeEach({ msw }) {
-    msw.use(
-      ...journalHandlers(ENTRIES, ADA),
-      ...reviewHandlers({ others: [aWireOtherReview()] }),
-    );
-  },
-  play: async ({ canvas }) => {
-    await cards(canvas);
-    await expect(canvas.queryByTestId("journal-quiet")).toBeNull();
   },
 };
 

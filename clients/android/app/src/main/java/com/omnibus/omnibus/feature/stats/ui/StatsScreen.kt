@@ -35,7 +35,6 @@ import com.omnibus.omnibus.data.stats.StatsRange
 import com.omnibus.omnibus.data.stats.StatsSummary
 import com.omnibus.omnibus.feature.stats.InProgressState
 import com.omnibus.omnibus.feature.stats.StatsLoadFailure
-import com.omnibus.omnibus.feature.stats.StatsScreenState
 import com.omnibus.omnibus.feature.stats.StatsUIState
 import com.omnibus.omnibus.feature.stats.StatsViewModel
 import com.omnibus.omnibus.feature.stats.activityGrid
@@ -117,32 +116,27 @@ internal fun StatsContent(
                         .testTag(StatsScreenTestTags.PAGE_SCROLLER)
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    when (uiState.screen) {
-                        StatsScreenState.Loading, StatsScreenState.Loaded -> StatsSections(
+                    val screen = uiState.screen
+                    val failure = screen.failure
+                    when {
+                        screen.showsSections -> StatsSections(
                             uiState = uiState,
                             onSelectRange = onSelectRange,
                             onRetryRange = onRetryRange,
                             onOpenBook = onOpenBook,
                         )
 
-                        StatsScreenState.NewReader -> CentredState(Modifier.heightIn(min = height)) {
+                        failure != null -> CentredState(Modifier.heightIn(min = height)) {
+                            StatsError(failure, onRetry)
+                        }
+
+                        // The new-reader state, the one other state with no sections.
+                        else -> CentredState(Modifier.heightIn(min = height)) {
                             EmptyStateView(
                                 title = stringResource(R.string.stats_new_reader_title),
                                 message = stringResource(R.string.stats_new_reader_body),
                                 glyph = R.drawable.ic_tab_stats,
                             )
-                        }
-
-                        StatsScreenState.Unreachable -> CentredState(Modifier.heightIn(min = height)) {
-                            StatsError(StatsLoadFailure.Unreachable, onRetry)
-                        }
-
-                        StatsScreenState.WentWrong -> CentredState(Modifier.heightIn(min = height)) {
-                            StatsError(StatsLoadFailure.WentWrong, onRetry)
-                        }
-
-                        StatsScreenState.SessionExpired -> CentredState(Modifier.heightIn(min = height)) {
-                            StatsError(StatsLoadFailure.SessionExpired, onRetry)
                         }
                     }
                 }
@@ -236,14 +230,9 @@ internal fun StatsError(
     onRetry: () -> Unit,
     background: Color = OmnibusTheme.palette.bg0,
 ) {
-    val (title, message) = when (failure) {
-        StatsLoadFailure.Unreachable -> R.string.stats_unreachable_title to R.string.stats_unreachable_body
-        StatsLoadFailure.WentWrong -> R.string.stats_went_wrong_title to R.string.stats_went_wrong_body
-        StatsLoadFailure.SessionExpired -> R.string.stats_went_wrong_title to R.string.library_error_session_expired
-    }
     ErrorStateView(
-        title = stringResource(title),
-        message = stringResource(message),
+        title = stringResource(failure.title),
+        message = stringResource(failure.message),
         actionLabel = stringResource(R.string.stats_try_again),
         onRetry = onRetry,
         background = background,

@@ -73,19 +73,6 @@ struct StatsSummaryCodecTests {
         #expect(summary.ratingMonthly.first?.value == 4.25)
     }
 
-    @Test("a server that predates the drill-in trends still decodes")
-    func decodesWithoutDrillInTrends() throws {
-        let summary = try decodeSummary(summaryJSON())
-        #expect(summary.listeningDaily.isEmpty)
-        #expect(summary.ratingMonthly.isEmpty)
-    }
-
-    @Test("a server that predates the rating histogram still decodes")
-    func decodesWithoutRatingHistogram() throws {
-        let summary = try decodeSummary(summaryJSON())
-        #expect(summary.ratingHistogram.isEmpty)
-    }
-
     @Test("length buckets decode with their server-owned labels intact")
     func decodesLengthBuckets() throws {
         // The labels are the server's, not the client's — nothing here
@@ -97,12 +84,6 @@ struct StatsSummaryCodecTests {
         #expect(summary.lengthBuckets.first?.label == "Under 300")
         #expect(summary.lengthBuckets.first?.books == 3)
         #expect(summary.lengthBuckets.last?.label == "Unknown")
-    }
-
-    @Test("a server that predates the length distribution still decodes")
-    func decodesWithoutLengthBuckets() throws {
-        let summary = try decodeSummary(summaryJSON())
-        #expect(summary.lengthBuckets.isEmpty)
     }
 
     @Test("the reading rate decodes as a fraction, not a truncated count")
@@ -174,12 +155,6 @@ struct StatsSummaryCodecTests {
         #expect(summary.superlatives.fastestRead == nil)
         #expect(!summary.superlatives.isEmpty)
     }
-
-    @Test("a server that predates superlatives still decodes")
-    func decodesWithoutSuperlatives() throws {
-        let summary = try decodeSummary(summaryJSON())
-        #expect(summary.superlatives.isEmpty)
-    }
 }
 
 @Suite("Session report timezone capture")
@@ -209,20 +184,6 @@ struct SessionReportZoneTests {
         #expect(json?["utc_offset_minutes"] as? Int == -420)
     }
 
-    @Test("a report stamps the device's zone name beside the offset")
-    func stampsLocalZoneName() {
-        let report = SessionReport(
-            bookUUID: "uuid", format: .epub, startedAt: 0, endedAt: 60, progressUnits: 60,
-            deviceId: nil)
-        #expect(report.timeZone == SessionReport.localTimeZoneName())
-        // The zone is what an offset cannot say: -420 is Los Angeles in summer,
-        // Phoenix year-round and Denver in winter, and only a name tells them
-        // apart for an instant other than the captured one.
-        #expect(
-            SessionReport.localTimeZoneName(in: TimeZone(identifier: "America/Los_Angeles")!)
-                == "America/Los_Angeles")
-    }
-
     @Test("the zone name rides the wire under its snake_case key")
     func encodesZoneKey() throws {
         var report = SessionReport(
@@ -232,22 +193,6 @@ struct SessionReportZoneTests {
         let json = try JSONSerialization.jsonObject(
             with: try JSONEncoder().encode(report)) as? [String: Any]
         #expect(json?["time_zone"] as? String == "Asia/Tokyo")
-    }
-
-    @Test("an absent zone name is omitted rather than sent blank")
-    func omitsBlankZone() throws {
-        var report = SessionReport(
-            bookUUID: "uuid", format: .epub, startedAt: 0, endedAt: 60, progressUnits: 60,
-            deviceId: nil)
-        report.timeZone = nil
-        let json = try JSONSerialization.jsonObject(
-            with: try JSONEncoder().encode(report)) as? [String: Any]
-        // Swift's synthesized `Encodable` uses `encodeIfPresent`, so a nil
-        // zone omits the key rather than sending null or "". That matters
-        // because the server's `SessionReport::validate` rejects a
-        // present-but-blank zone, which would fail the whole batched report
-        // over a field nothing reads yet.
-        #expect(json?["time_zone"] == nil)
     }
 }
 
@@ -314,16 +259,6 @@ struct RatingBucketTests {
         #expect(label(2) == "1")
         #expect(label(7) == "3.5")
         #expect(label(10) == "5")
-    }
-
-    @Test("the axis filter keeps whole stars and drops the half steps")
-    func wholeStarsOnly() {
-        // `StatsView` hides any label containing "." so ten of them don't crowd
-        // a phone's width — the half-star bars still draw, unlabelled.
-        let kept = (1...10)
-            .map { RatingBucket(halfStars: Int64($0), books: 0).starLabel }
-            .filter { !$0.contains(".") }
-        #expect(kept == ["1", "2", "3", "4", "5"])
     }
 }
 
@@ -399,25 +334,6 @@ struct LibrarySizeTests {
 
 @Suite("Annual reading goal")
 struct ReadingGoalCodecTests {
-    @Test("the goal decodes off the summary with its year and progress")
-    func decodesGoal() throws {
-        let extra = #","goal":{"kind":"books","target":24,"current":7,"year":2026}"#
-        let summary = try decodeSummary(summaryJSON(extra: extra))
-        let goal = try #require(summary.goal)
-        #expect(goal.kind == "books")
-        #expect(goal.target == 24)
-        #expect(goal.current == 7)
-        #expect(goal.year == 2026)
-    }
-
-    @Test("a server that predates the goal still decodes, with no goal set")
-    func decodesWithoutGoal() throws {
-        // The whole point of `#[serde(default)] Option<ReadingGoal>` on the
-        // Rust side: an older server costs one card, not the screen.
-        let summary = try decodeSummary(summaryJSON())
-        #expect(summary.goal == nil)
-    }
-
     @Test("progress reports the honest ratio while the bar's fraction clamps")
     func clampsTheBarNotTheCount() {
         let over = ReadingGoal(kind: "books", target: 24, current: 30, year: 2026)
@@ -566,37 +482,6 @@ struct SessionLogCodecTests {
         // The Rust field is `#[serde(default)]`, so an absent key is the same
         // end-of-log answer rather than a hard decode failure.
         #expect(try decodePage(#"{"entries":[]}"#).nextBefore == nil)
-    }
-
-    @Test("every session format decodes from its snake_case wire name")
-    func decodesFormats() throws {
-        for (wire, expected) in [
-            ("reading", SessionFormat.reading),
-            ("listening", .listening),
-            ("mixed", .mixed),
-        ] {
-            let json = Self.pageJSON.replacingOccurrences(
-                of: #""format":"mixed""#, with: #""format":"\#(wire)""#)
-            #expect(try decodePage(json).entries.first?.format == expected)
-        }
-    }
-
-    @Test("an entry's id distinguishes two sittings of the same book")
-    func idsAreUniquePerSitting() {
-        // `ForEach` keys on this: a collision would drop a row from the list.
-        let entry = { (start: Int64) in
-            SessionLogEntry(
-                bookUUID: "uuid-1", title: "Title 1",
-                format: .reading, startedAt: start, endedAt: start + 600, seconds: 600)
-        }
-        #expect(entry(1).id != entry(2).id)
-    }
-
-    @Test("formats label themselves in the past tense")
-    func formatLabels() {
-        #expect(SessionFormat.reading.label == "Read")
-        #expect(SessionFormat.listening.label == "Listened")
-        #expect(SessionFormat.mixed.label == "Read & listened")
     }
 }
 

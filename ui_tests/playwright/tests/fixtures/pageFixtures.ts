@@ -8,6 +8,8 @@ import { BookDetailPage } from "../pages/BookDetailPage";
 import { ChartBuilderPage } from "../pages/ChartBuilderPage";
 import { CheckInPage } from "../pages/CheckInPage";
 import { CleanupReviewPage } from "../pages/CleanupReviewPage";
+import { ClubPage } from "../pages/ClubPage";
+import { ClubsPage } from "../pages/ClubsPage";
 import { ComicReaderPage } from "../pages/ComicReaderPage";
 import { EpubReaderPage } from "../pages/EpubReaderPage";
 import { IosGluePage } from "../pages/IosGluePage";
@@ -89,6 +91,10 @@ type PageFixtures = {
   secondReaderStatsPage: StatsPage;
   chartBuilderPage: ChartBuilderPage;
   iosGluePage: IosGluePage;
+  clubsPage: ClubsPage;
+  clubPage: ClubPage;
+  secondReaderClubsPage: ClubsPage;
+  secondReaderClubPage: ClubPage;
 };
 
 /**
@@ -112,6 +118,22 @@ export const test = base.extend<PageFixtures>({
 
   askerExpectMutation: async ({ askerPage }, use) => {
     await use(mutationsOn(askerPage));
+  },
+
+  clubsPage: async ({ page }, use) => {
+    await use(new ClubsPage(page));
+  },
+
+  clubPage: async ({ page }, use) => {
+    await use(new ClubPage(page));
+  },
+
+  secondReaderClubsPage: async ({ secondReaderPage }, use) => {
+    await use(new ClubsPage(secondReaderPage));
+  },
+
+  secondReaderClubPage: async ({ secondReaderPage }, use) => {
+    await use(new ClubPage(secondReaderPage));
   },
 
   libraryPage: async ({ page }, use) => {

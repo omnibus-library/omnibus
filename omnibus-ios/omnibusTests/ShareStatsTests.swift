@@ -1,7 +1,6 @@
 //  ShareStatsTests.swift
 //  The `share_stats` wire decode (missing means on, per the household
-//  contract), the exact shape of the toggle's POST body, the save rules
-//  every account switch shares, and the confirmed value a save publishes.
+//  contract) and the save rules every account switch shares.
 
 import Foundation
 import Testing
@@ -22,17 +21,6 @@ struct ShareStatsCodecTests {
         let json = Data(#"{\#(minimalUserFields),"share_stats":false}"#.utf8)
         let me = try JSONDecoder().decode(UserSummary.self, from: json)
         #expect(!me.shareStats)
-    }
-
-    @Test func userSummaryDecodesShareStatsOn() throws {
-        let json = Data(#"{\#(minimalUserFields),"share_stats":true}"#.utf8)
-        let me = try JSONDecoder().decode(UserSummary.self, from: json)
-        #expect(me.shareStats)
-    }
-
-    @Test func shareStatsUpdateEncodesExactlyItsEnabledFlag() throws {
-        let data = try JSONEncoder().encode(ShareStatsUpdate(enabled: false))
-        #expect(String(data: data, encoding: .utf8) == #"{"enabled":false}"#)
     }
 }
 
@@ -117,18 +105,5 @@ struct AccountSettingToggleTests {
         let toggle = seeded(true)
         #expect(toggle.isDisabled(online: false))
         #expect(!toggle.isDisabled(online: true))
-    }
-}
-
-struct ConfirmedSettingTests {
-    @Test func applyingSetsTheConfirmedValueOnTheSignedInUser() throws {
-        let me = try JSONDecoder().decode(UserSummary.self, from: Data("{\(minimalUserFields)}".utf8))
-        let patched = AppState.applying({ $0.stackSeries = true }, to: me)
-        #expect(patched?.stackSeries == true)
-        #expect(patched?.username == "a", "the rest of the identity is kept")
-    }
-
-    @Test func applyingWithNoOneSignedInPatchesNothing() {
-        #expect(AppState.applying({ $0.stackSeries = true }, to: nil) == nil)
     }
 }

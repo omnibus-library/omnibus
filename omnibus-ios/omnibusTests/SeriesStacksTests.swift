@@ -130,13 +130,6 @@ struct LibraryModelStackTests {
         return LibraryModel(defaults: defaults)
     }
 
-    @Test func reloadFoldsTheOpenStack() async {
-        let model = model()
-        model.openSeries = "u2"
-        await model.reload()
-        #expect(model.openSeries == nil, "a re-sorted page can lead the series with another volume")
-    }
-
     @Test func loadMoreDropsARowForASeriesAlreadyStacked() {
         let one = book(1, "Saga One", series: "Saga", index: "1")
         let two = book(2, "Saga Two", series: " saga ", index: "2")

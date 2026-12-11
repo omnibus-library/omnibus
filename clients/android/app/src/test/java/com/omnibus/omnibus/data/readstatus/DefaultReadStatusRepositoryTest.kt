@@ -12,6 +12,7 @@ import com.omnibus.omnibus.testing.ScriptedServer
 import com.omnibus.omnibus.testing.dropped
 import com.omnibus.omnibus.testing.mockAndroidLog
 import com.omnibus.omnibus.testing.nextRequest
+import com.omnibus.omnibus.testing.pausedDispatcher
 import com.omnibus.omnibus.testing.randomEnum
 import com.omnibus.omnibus.testing.randomLong
 import com.omnibus.omnibus.testing.randomString
@@ -19,7 +20,6 @@ import com.omnibus.omnibus.testing.reply
 import com.omnibus.omnibus.testing.unmockAndroidLog
 import com.omnibus.omnibus.testing.withScriptedServer
 import io.kotest.core.spec.style.DescribeSpec
-import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
 import io.kotest.property.Exhaustive
@@ -27,7 +27,6 @@ import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.enum
 import io.kotest.property.exhaustive.of
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -35,10 +34,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import okhttp3.HttpUrl
@@ -54,11 +52,6 @@ private fun reply(record: ReadStatusRecord): MockResponse = reply(200, record.to
 
 /** A random record of [status], so a test states only the status it depends on. */
 private fun recordOf(status: ReadStatus): ReadStatusRecord = randomReadStatusRecord().copy(status = status)
-
-/** Waits until the shared state for [uuid] is [expected]. */
-private suspend fun ReadStatusRepository.awaitState(uuid: String, expected: ReadStatusState) {
-    withTimeout(5_000) { getReadStatusFlow(uuid).first { it == expected } }
-}
 
 class DefaultReadStatusRepositoryTest : DescribeSpec({
 
@@ -80,6 +73,10 @@ class DefaultReadStatusRepositoryTest : DescribeSpec({
         applicationScope = applicationScope,
     )
 
+    /** A [sut] whose requests wait on [io] until the test runs them, so one can be left in flight on one thread. */
+    fun ScriptedServer.pausedSut(io: TestDispatcher, now: Long = randomLong()): DefaultReadStatusRepository =
+        sut(url, now, ioDispatcher = io)
+
     /** A [sut] that runs HTTP on real threads, which lets a test hold a request open. */
     fun ScriptedServer.threadedSut(now: Long = randomLong()): DefaultReadStatusRepository =
         sut(url, now, scope, Dispatchers.IO)
@@ -89,6 +86,18 @@ class DefaultReadStatusRepositoryTest : DescribeSpec({
         script.answer("GET", reply(record))
         repository.fetchStatus(uuid)
         nextRequest()
+    }
+
+    /** [load] for a repository whose IO runs on [io]. */
+    fun ScriptedServer.load(
+        repository: ReadStatusRepository,
+        io: TestDispatcher,
+        uuid: String,
+        record: ReadStatusRecord,
+    ) {
+        script.answer("GET", reply(record))
+        scope.launch(Dispatchers.Unconfined) { repository.fetchStatus(uuid) }
+        io.scheduler.runCurrent()
     }
 
     beforeSpec { mockAndroidLog() }
@@ -346,19 +355,16 @@ class DefaultReadStatusRepositoryTest : DescribeSpec({
                 withScriptedServer {
                     val uuid = randomString()
                     val now = randomLong()
-                    val gate = CountDownLatch(1)
-                    val repository = threadedSut(now)
-                    load(repository, uuid, recordOf(ReadStatus.Unread))
-                    script.answer("PUT", reply(recordOf(ReadStatus.Reading)), gate)
+                    val io = pausedDispatcher()
+                    val repository = pausedSut(io, now)
+                    load(repository, io, uuid, recordOf(ReadStatus.Unread))
+                    script.answer("PUT", reply(recordOf(ReadStatus.Reading)))
 
-                    val write = scope.async { repository.setStatus(uuid, ReadStatus.Reading) }
+                    scope.launch(Dispatchers.Unconfined) { repository.setStatus(uuid, ReadStatus.Reading) }
 
-                    repository.awaitState(
-                        uuid,
-                        ReadStatusState.Known(ReadStatusRecord(ReadStatus.Reading, now, null)),
-                    )
-                    gate.countDown()
-                    write.await()
+                    repository.getReadStatusFlow(uuid).first() shouldBe
+                        ReadStatusState.Known(ReadStatusRecord(ReadStatus.Reading, now, null))
+                    io.scheduler.runCurrent()
                 }
             }
 
@@ -369,17 +375,17 @@ class DefaultReadStatusRepositoryTest : DescribeSpec({
                         checkAll(Exhaustive.of(ReadStatus.Reading, ReadStatus.Unread)) { status ->
                             val uuid = randomString()
                             val now = randomLong()
-                            val gate = CountDownLatch(1)
-                            val repository = threadedSut(now)
-                            load(repository, uuid, recordOf(ReadStatus.Finished).copy(finishedAtMillis = randomLong()))
-                            script.answer("PUT", reply(recordOf(status)), gate)
+                            val io = pausedDispatcher()
+                            val repository = pausedSut(io, now)
+                            val finished = recordOf(ReadStatus.Finished).copy(finishedAtMillis = randomLong())
+                            load(repository, io, uuid, finished)
+                            script.answer("PUT", reply(recordOf(status)))
 
-                            val write = scope.async { repository.setStatus(uuid, status) }
+                            scope.launch(Dispatchers.Unconfined) { repository.setStatus(uuid, status) }
 
-                            repository.awaitState(uuid, ReadStatusState.Known(ReadStatusRecord(status, now, null)))
-                            gate.countDown()
-                            write.await()
-                            nextRequest()
+                            repository.getReadStatusFlow(uuid).first() shouldBe
+                                ReadStatusState.Known(ReadStatusRecord(status, now, null))
+                            io.scheduler.runCurrent()
                         }
                     }
                 }
@@ -391,19 +397,16 @@ class DefaultReadStatusRepositoryTest : DescribeSpec({
                     withScriptedServer {
                         val uuid = randomString()
                         val now = randomLong()
-                        val gate = CountDownLatch(1)
-                        val repository = threadedSut(now)
-                        load(repository, uuid, recordOf(ReadStatus.Unread))
-                        script.answer("PUT", reply(recordOf(ReadStatus.Finished)), gate)
+                        val io = pausedDispatcher()
+                        val repository = pausedSut(io, now)
+                        load(repository, io, uuid, recordOf(ReadStatus.Unread))
+                        script.answer("PUT", reply(recordOf(ReadStatus.Finished)))
 
-                        val write = scope.async { repository.setStatus(uuid, ReadStatus.Finished) }
+                        scope.launch(Dispatchers.Unconfined) { repository.setStatus(uuid, ReadStatus.Finished) }
 
-                        repository.awaitState(
-                            uuid,
-                            ReadStatusState.Known(ReadStatusRecord(ReadStatus.Finished, now, now)),
-                        )
-                        gate.countDown()
-                        write.await()
+                        repository.getReadStatusFlow(uuid).first() shouldBe
+                            ReadStatusState.Known(ReadStatusRecord(ReadStatus.Finished, now, now))
+                        io.scheduler.runCurrent()
                     }
                 }
             }
@@ -526,8 +529,10 @@ class DefaultReadStatusRepositoryTest : DescribeSpec({
 
                         val a = scope.async { repository.setStatus(uuid, ReadStatus.Reading) }
                         nextRequest()
-                        val b = scope.async { repository.setStatus(uuid, ReadStatus.Finished) }
-                        repository.awaitState(uuid, optimistic)
+                        // UNDISPATCHED: the newer write is pending before the older one is answered.
+                        val b = scope.async(start = CoroutineStart.UNDISPATCHED) {
+                            repository.setStatus(uuid, ReadStatus.Finished)
+                        }
                         gateA.countDown()
                         a.await()
 
@@ -554,8 +559,10 @@ class DefaultReadStatusRepositoryTest : DescribeSpec({
 
                         val a = scope.async { repository.setStatus(uuid, ReadStatus.Reading) }
                         nextRequest()
-                        val b = scope.async { repository.setStatus(uuid, ReadStatus.Finished) }
-                        repository.awaitState(uuid, optimistic)
+                        // UNDISPATCHED: the newer write is pending before the older one is answered.
+                        val b = scope.async(start = CoroutineStart.UNDISPATCHED) {
+                            repository.setStatus(uuid, ReadStatus.Finished)
+                        }
                         gateA.countDown()
                         a.await()
 
@@ -592,16 +599,16 @@ class DefaultReadStatusRepositoryTest : DescribeSpec({
                 withScriptedServer {
                     val uuid = randomString()
                     val gateA = CountDownLatch(1)
-                    val repository = threadedSut()
+                    // Unconfined IO: a write that isn't held back sends its PUT before the call that made it returns.
+                    val repository = sut(url)
                     script.answer("PUT", reply(recordOf(ReadStatus.Reading)), gateA)
                     script.answer("PUT", reply(recordOf(ReadStatus.Finished)))
 
                     val a = scope.async { repository.setStatus(uuid, ReadStatus.Reading) }
                     nextRequest()
-                    val b = scope.async { repository.setStatus(uuid, ReadStatus.Finished) }
+                    val b = scope.async(Dispatchers.Unconfined) { repository.setStatus(uuid, ReadStatus.Finished) }
 
-                    // There is no event for "a request was not sent", so this waits a bounded time for one to arrive.
-                    server.takeRequest(300, TimeUnit.MILLISECONDS).shouldBeNull()
+                    server.requestCount shouldBe 1
                     gateA.countDown()
                     listOf(a, b).awaitAll()
                 }
@@ -688,16 +695,17 @@ class DefaultReadStatusRepositoryTest : DescribeSpec({
                 withScriptedServer {
                     val uuid = randomString()
                     val record = recordOf(ReadStatus.Finished)
-                    val gate = CountDownLatch(1)
-                    val repository = threadedSut()
-                    script.answer("PUT", reply(record), gate)
+                    val io = pausedDispatcher()
+                    val repository = pausedSut(io)
+                    script.answer("PUT", reply(record))
 
-                    val caller = scope.launch { repository.setStatus(uuid, ReadStatus.Finished) }
-                    nextRequest()
-                    caller.cancelAndJoin()
-                    gate.countDown()
+                    val caller = scope.launch(Dispatchers.Unconfined) {
+                        repository.setStatus(uuid, ReadStatus.Finished)
+                    }
+                    caller.cancel()
+                    io.scheduler.runCurrent()
 
-                    repository.awaitState(uuid, ReadStatusState.Known(record))
+                    repository.getReadStatusFlow(uuid).first() shouldBe ReadStatusState.Known(record)
                 }
             }
         }

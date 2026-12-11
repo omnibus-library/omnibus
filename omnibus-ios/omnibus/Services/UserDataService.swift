@@ -564,6 +564,40 @@ enum UserDataService {
         if landed { await refreshHighlights(bookUUID) }
     }
 
+    /// Change who can see a highlight already made. Direct, never queued: the
+    /// create carries the audience chosen with the passage, but a later change
+    /// is a decision to publish or withdraw that the server may refuse (the club
+    /// isn't reading the book, you've left it), and a refusal has to reach the
+    /// reader now rather than surface from the outbox days later. Throws; the
+    /// replica changes only once the server has said yes.
+    static func setHighlightAudience(_ highlight: Highlight, to target: SetAudience) async throws {
+        let _: Empty = try await APIClient.shared.put(
+            "/api/highlights/\(highlight.pathID)/audience", body: target
+        )
+        await patchLocalAudience(highlight.bookUUID, ids: [highlight.id], to: target)
+    }
+
+    /// One audience for several highlights in a book, all or nothing. Direct, like one.
+    static func setHighlightsAudience(_ highlights: [Highlight], to target: SetAudience) async throws {
+        let ids = highlights.map(\.id).filter { !AnnotationID.isPending($0) }
+        guard !ids.isEmpty else { return }
+        let _: Empty = try await APIClient.shared.put(
+            "/api/highlights/audience", body: BulkSetAudience(highlightIds: ids, target: target)
+        )
+        for uuid in Set(highlights.map(\.bookUUID)) {
+            await patchLocalAudience(uuid, ids: Set(ids), to: target)
+        }
+    }
+
+    private static func patchLocalAudience(_ uuid: String, ids: Set<Int64>, to target: SetAudience) async {
+        let clubs = await MainActor.run { MyClubs.shared.clubs }
+        await mutateLocalHighlights(uuid) { list in
+            for index in list.indices where ids.contains(list[index].id) {
+                list[index].setAudience(target, clubs: clubs)
+            }
+        }
+    }
+
     /// Whether a server list may replace the cached one.
     ///
     /// Same reasoning as `Cache.live`'s guard: with writes still queued the

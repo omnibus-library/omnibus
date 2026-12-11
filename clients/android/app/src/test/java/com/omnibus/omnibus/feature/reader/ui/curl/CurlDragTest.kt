@@ -2,6 +2,7 @@ package com.omnibus.omnibus.feature.reader.ui.curl
 
 import com.omnibus.omnibus.feature.reader.ui.curl.CurlDecision.Cancel
 import com.omnibus.omnibus.feature.reader.ui.curl.CurlDecision.Commit
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
 import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
@@ -54,7 +55,7 @@ class CurlDragTest : DescribeSpec({
     describe("folding the page under the finger") {
         context("for a forward turn") {
             it("TC-310: carries the fold's corner with the finger's horizontal travel") {
-                checkAll(arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
                     val case = dragOver(1, rect, fx, fy, travel, vertical)
 
                     val fold = case.drag.fold(case.x, case.y)
@@ -64,7 +65,7 @@ class CurlDragTest : DescribeSpec({
             }
 
             it("TC-310: damps the fold's vertical travel to 0.35 of the finger's") {
-                checkAll(arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
                     val case = dragOver(1, rect, fx, fy, travel, vertical * travel * rect.width / rect.height)
 
                     val fold = case.drag.fold(case.x, case.y)
@@ -74,7 +75,7 @@ class CurlDragTest : DescribeSpec({
             }
 
             it("TC-310: keeps the fold level for a purely horizontal drag") {
-                checkAll(arbCurlRect(), unit(), unit(), unit()) { rect, fx, fy, travel ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit(), unit()) { rect, fx, fy, travel ->
                     val case = dragOver(1, rect, fx, fy, travel, 0f)
 
                     case.drag.fold(case.x, case.y).y shouldBe case.drag.corner.y
@@ -82,7 +83,7 @@ class CurlDragTest : DescribeSpec({
             }
 
             it("TC-346: never tilts the fold steeper than the slope cap, however steep the pull") {
-                checkAll(arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
                     val case = dragOver(1, rect, fx, fy, travel, vertical)
 
                     val fold = case.drag.fold(case.x, case.y)
@@ -93,7 +94,7 @@ class CurlDragTest : DescribeSpec({
             }
 
             it("TC-346: tilts the fold toward the finger's side of the corner") {
-                checkAll(arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
                     val case = dragOver(1, rect, fx, fy, travel, vertical)
 
                     val fold = case.drag.fold(case.x, case.y)
@@ -105,7 +106,7 @@ class CurlDragTest : DescribeSpec({
 
         context("for a back turn") {
             it("TC-310: carries the fold from the turned position with twice the finger's horizontal travel") {
-                checkAll(arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
                     val case = dragOver(-1, rect, fx, fy, travel, vertical)
 
                     val fold = case.drag.fold(case.x, case.y)
@@ -115,7 +116,7 @@ class CurlDragTest : DescribeSpec({
             }
 
             it("TC-310: damps the fold's vertical travel to 0.7 of the finger's") {
-                checkAll(arbCurlRect(), unit(), unit(), half(), signedUnit()) { rect, fx, fy, travel, vertical ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit(), half(), signedUnit()) { rect, fx, fy, travel, vertical ->
                     val case = dragOver(-1, rect, fx, fy, travel, vertical * 0.5f * rect.width / rect.height)
 
                     val fold = case.drag.fold(case.x, case.y)
@@ -125,7 +126,7 @@ class CurlDragTest : DescribeSpec({
             }
 
             it("TC-310: keeps the fold level for a purely horizontal drag") {
-                checkAll(arbCurlRect(), unit(), unit(), unit()) { rect, fx, fy, travel ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit(), unit()) { rect, fx, fy, travel ->
                     val case = dragOver(-1, rect, fx, fy, travel, 0f)
 
                     case.drag.fold(case.x, case.y).y shouldBe case.drag.corner.y
@@ -133,7 +134,7 @@ class CurlDragTest : DescribeSpec({
             }
 
             it("TC-346: never tilts the fold steeper than the slope cap, however steep the pull") {
-                checkAll(arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
                     val case = dragOver(-1, rect, fx, fy, travel, vertical)
 
                     val fold = case.drag.fold(case.x, case.y)
@@ -144,7 +145,7 @@ class CurlDragTest : DescribeSpec({
             }
 
             it("TC-346: tilts the fold toward the finger's side of the corner") {
-                checkAll(arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit(), unit(), signedUnit()) { rect, fx, fy, travel, vertical ->
                     val case = dragOver(-1, rect, fx, fy, travel, vertical)
 
                     val fold = case.drag.fold(case.x, case.y)
@@ -158,13 +159,13 @@ class CurlDragTest : DescribeSpec({
     describe("releasing a drag") {
         context("when the release is slow") {
             it("TC-311: commits at or past halfway") {
-                checkAll(Arb.numericFloat(0.5f, 1f), Arb.numericFloat(-999f, 999f)) { progress, velocity ->
+                checkAll(seeded(), Arb.numericFloat(0.5f, 1f), Arb.numericFloat(-999f, 999f)) { progress, velocity ->
                     CurlDrag.release(1, progress, velocity) shouldBe Commit
                 }
             }
 
             it("TC-311: cancels short of halfway") {
-                checkAll(Arb.numericFloat(0f, 0.49f), Arb.numericFloat(-999f, 999f)) { progress, velocity ->
+                checkAll(seeded(), Arb.numericFloat(0f, 0.49f), Arb.numericFloat(-999f, 999f)) { progress, velocity ->
                     CurlDrag.release(1, progress, velocity) shouldBe Cancel
                 }
             }
@@ -172,14 +173,14 @@ class CurlDragTest : DescribeSpec({
 
         context("when the release is a flick") {
             it("TC-311: commits a flick toward the turn, at any progress") {
-                checkAll(unit(), Arb.numericFloat(1_000f, 5_000f)) { progress, speed ->
+                checkAll(seeded(), unit(), Arb.numericFloat(1_000f, 5_000f)) { progress, speed ->
                     CurlDrag.release(1, progress, -speed) shouldBe Commit
                     CurlDrag.release(-1, progress, speed) shouldBe Commit
                 }
             }
 
             it("TC-311: cancels a flick away from the turn, at any progress") {
-                checkAll(unit(), Arb.numericFloat(1_000f, 5_000f)) { progress, speed ->
+                checkAll(seeded(), unit(), Arb.numericFloat(1_000f, 5_000f)) { progress, speed ->
                     CurlDrag.release(1, progress, speed) shouldBe Cancel
                     CurlDrag.release(-1, progress, -speed) shouldBe Cancel
                 }
@@ -190,7 +191,7 @@ class CurlDragTest : DescribeSpec({
     describe("the fold a release settles to") {
         context("for a forward turn") {
             it("TC-311: is the turned fold when the turn commits") {
-                checkAll(arbCurlRect(), unit(), unit()) { rect, fx, fy ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit()) { rect, fx, fy ->
                     val drag = dragAt(1, rect, fx, fy)
 
                     drag.target(Commit) shouldBe drag.turned
@@ -198,7 +199,7 @@ class CurlDragTest : DescribeSpec({
             }
 
             it("TC-311: is the corner when the turn is cancelled") {
-                checkAll(arbCurlRect(), unit(), unit()) { rect, fx, fy ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit()) { rect, fx, fy ->
                     val drag = dragAt(1, rect, fx, fy)
 
                     drag.target(Cancel) shouldBe drag.corner
@@ -208,7 +209,7 @@ class CurlDragTest : DescribeSpec({
 
         context("for a back turn") {
             it("TC-311: is the corner when the turn commits") {
-                checkAll(arbCurlRect(), unit(), unit()) { rect, fx, fy ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit()) { rect, fx, fy ->
                     val drag = dragAt(-1, rect, fx, fy)
 
                     drag.target(Commit) shouldBe drag.corner
@@ -216,7 +217,7 @@ class CurlDragTest : DescribeSpec({
             }
 
             it("TC-311: is the turned fold when the turn is cancelled") {
-                checkAll(arbCurlRect(), unit(), unit()) { rect, fx, fy ->
+                checkAll(seeded(), arbCurlRect(), unit(), unit()) { rect, fx, fy ->
                     val drag = dragAt(-1, rect, fx, fy)
 
                     drag.target(Cancel) shouldBe drag.turned
@@ -228,20 +229,20 @@ class CurlDragTest : DescribeSpec({
     describe("the tap fold") {
         context("for a forward turn") {
             it("TC-312: starts at the corner") {
-                checkAll(arbCurlRect()) { rect ->
+                checkAll(seeded(), arbCurlRect()) { rect ->
                     CurlDrag.tapFold(1, rect, 0f).shouldBeNear(Vec(rect.right, rect.top + 0.7f * rect.height), PIXELS)
                 }
             }
 
             it("TC-312: ends at the turned fold, on the corner's row") {
-                checkAll(arbCurlRect()) { rect ->
+                checkAll(seeded(), arbCurlRect()) { rect ->
                     CurlDrag.tapFold(1, rect, 1f)
                         .shouldBeNear(Vec(2 * rect.left - rect.right - 1f, rect.top + 0.7f * rect.height), PIXELS)
                 }
             }
 
             it("TC-312: never moves back toward the page's right edge as it runs") {
-                checkAll(arbCurlRect()) { rect ->
+                checkAll(seeded(), arbCurlRect()) { rect ->
                     val xs = (0..20).map { i -> CurlDrag.tapFold(1, rect, i / 20f).x }
 
                     xs.zipWithNext { before, after -> after shouldBeLessThanOrEqualTo (before + PIXELS) }
@@ -251,7 +252,7 @@ class CurlDragTest : DescribeSpec({
 
         context("for a back turn") {
             it("TC-312: runs the forward path in reverse") {
-                checkAll(arbCurlRect()) { rect ->
+                checkAll(seeded(), arbCurlRect()) { rect ->
                     (0..20).forEach { i ->
                         val t = i / 20f
                         CurlDrag.tapFold(-1, rect, t).shouldBeNear(CurlDrag.tapFold(1, rect, 1f - t), PIXELS)
@@ -260,7 +261,7 @@ class CurlDragTest : DescribeSpec({
             }
 
             it("TC-312: ends at the corner") {
-                checkAll(arbCurlRect()) { rect ->
+                checkAll(seeded(), arbCurlRect()) { rect ->
                     CurlDrag.tapFold(-1, rect, 1f).shouldBeNear(Vec(rect.right, rect.top + 0.7f * rect.height), PIXELS)
                 }
             }

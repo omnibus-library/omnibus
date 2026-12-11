@@ -70,9 +70,7 @@ internal fun RangeTotalsTiles(tiles: List<RangeTotalTile>?) {
 @Composable
 private fun RangeTotalTileView(tile: RangeTotalTile, modifier: Modifier) {
     val palette = OmnibusTheme.palette
-    val label = stringResource(tile.total.labelRes)
-    val figure = if (tile.unit.isEmpty()) tile.value else "${tile.value} ${tile.unit}"
-    val spoken = listOfNotNull(label, figure, tile.comparison?.badge).joinToString(", ")
+    val spoken = tile.spoken(stringResource(tile.total.labelRes))
     val valueColor = if (tile.total == RangeTotal.Finished) palette.accentText else palette.ink0
     TileFrame(
         total = tile.total,

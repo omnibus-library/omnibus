@@ -3,7 +3,7 @@ package com.omnibus.omnibus.feature.audiobook.player
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.test.espresso.Espresso
+import com.omnibus.omnibus.testing.pressBack
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -31,7 +31,7 @@ class PlayerOfflineDialogTest {
         rule.setPlayer(fullUiState(gate = PlayerGate.Offline, title = "Dune"), onClose = { closed++ })
         rule.waitForIdle()
 
-        Espresso.pressBack()
+        rule.pressBack()
         rule.waitForIdle()
         assertEquals(1, closed)
     }

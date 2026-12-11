@@ -17,6 +17,7 @@ import com.omnibus.omnibus.feature.bookdetail.reviews.mine.MyReviewSection
 import com.omnibus.omnibus.feature.bookdetail.slots.BookDetailSlots
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContainInOrder
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 
 // Order only, never the whole list, so a new section can land beside these without a false failure.
@@ -36,12 +37,17 @@ class BookDetailSlotsTest : DescribeSpec({
             )
         }
 
-        it("TC-52: the Reviews tab puts the reader's review ahead of the household's") {
-            BookDetailSlots.Registered.reviewsSections.shouldContainInOrder(MyReviewSection, HouseholdReviewsSection)
+        it("TC-52: the Reviews tab runs from the reader's review through the household's to the journal") {
+            BookDetailSlots.Registered.reviewsSections.shouldContainInOrder(
+                MyReviewSection,
+                HouseholdReviewsSection,
+                JournalSection,
+            )
         }
 
-        it("TC-35 / TC-47: the Highlights tab puts the highlights ahead of the journal") {
-            BookDetailSlots.Registered.highlightsSections.shouldContainInOrder(HighlightsSection, JournalSection)
+        it("TC-35 / TC-47: the Highlights tab holds the highlights alone") {
+            BookDetailSlots.Registered.highlightsSections.first() shouldBe HighlightsSection
+            BookDetailSlots.Registered.highlightsSections.shouldNotContain(JournalSection)
         }
 
         it("#114: the Files tab ends with the Details list") {

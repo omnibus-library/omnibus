@@ -1,0 +1,26 @@
+/* The club's Notes tab: the Book Map's list (Highlights.css) under the club's heading with Share highlights. */
+
+.club-notes-head h2 {
+  margin-right: auto;
+}
+.atrium .club-notes-empty {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+}
+/* The Overview's Latest note: one card from the tab, under the card's own heading. */
+.club-card.bp-highlights .bp-quote-list {
+  margin-top: 4px;
+}
+
+@media (max-width: 720px) {
+  /* The heading's grid (Highlights.css) takes a third column: the title, Share highlights, then the search button. */
+  .bp-highlights.club-notes:has(.hl-toolbar) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .club-notes-head > .btn {
+    grid-column: 2;
+  }
+  .club-notes .hl-toolbar .hl-search-btn {
+    grid-column: 3;
+  }
+}

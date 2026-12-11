@@ -126,6 +126,10 @@ final class AppState {
         if ProcessInfo.processInfo.arguments.contains(Self.uiTestShellArgument) {
             await Cache.write(CacheKey.me, Self.uiTestShellUser)
         }
+        // A fixture book to assert a book page against, which needs the store open too.
+        if ProcessInfo.processInfo.arguments.contains(UITestBook.argument) {
+            await UITestBook.seed()
+        }
         // After `Connectivity` exists and before anything is asked of the
         // server: a relaunch in simulated airplane mode has to come up
         // *showing* offline, not discover it on the first failed request.
@@ -259,6 +263,9 @@ final class AppState {
         ServerURLStore.clear()
         serverURL = nil
         publicURL = nil
+        // Whether clubs are on belonged to the server being left.
+        ClubsAvailability.shared.reset()
+        MyClubs.shared.reset()
         await APIClient.shared.configure(baseURL: nil)
         phase = .needsServer
         // The Home Screen is outside the app's sandbox, so a snapshot left
@@ -305,6 +312,7 @@ final class AppState {
         await Connectivity.shared.refreshPendingCount()
         // Whoever signs in next must not inherit this reader's filters or shelf ids.
         LibraryFilterStore.shared.clear()
+        MyClubs.shared.reset()
         user = nil
         phase = .needsLogin
         // Same reason as `changeServer`: the widget survives the sign-out.
@@ -314,6 +322,7 @@ final class AppState {
 
     private func handleUnauthorized() {
         guard phase == .ready else { return }
+        MyClubs.shared.reset()
         user = nil
         phase = .needsLogin
         // The token was already cleared by the 401 that got us here, so this

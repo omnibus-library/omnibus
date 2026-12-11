@@ -10,12 +10,14 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.R
@@ -54,18 +56,22 @@ class HouseholdReviewsTest {
     private fun listed(vararg entries: ReviewEntry) =
         ReviewsTabModel.Listed(count = entries.size, average = null, entries = entries.toList(), finished = false)
 
-    /** Shows [model] in one composition. */
+    /** Shows [model] in one composition, as the sideways row when [onSeeAll] is given. */
     private fun show(
         model: MutableState<ReviewsTabModel>,
         onReveal: (Long) -> Unit = {},
         onRetry: () -> Unit = {},
+        onSeeAll: (() -> Unit)? = null,
     ) = rule.setContent {
         OmnibusTheme(darkTheme = true) {
             Box(Modifier.fillMaxWidth()) {
-                HouseholdReviews(model.value, Color.Red, now, onReveal, onRetry)
+                HouseholdReviews(model.value, Color.Red, now, onReveal, onRetry, onSeeAll = onSeeAll)
             }
         }
     }
+
+    /** [lines] lines at any width, since each is a short paragraph of its own. */
+    private fun lines(lines: Int) = List(lines) { "Line $it of a review." }.joinToString("\n")
 
     /** Asserts that the node is a heading for accessibility services. */
     private fun SemanticsNodeInteraction.assertIsHeading(): SemanticsNodeInteraction =
@@ -127,5 +133,99 @@ class HouseholdReviewsTest {
         rule.waitForIdle()
 
         assertEquals(1, retries)
+    }
+
+    @Test
+    fun theRowEndsWithSeeAllWhichCallsOnSeeAllOnce() {
+        var seen = 0
+        show(mutableStateOf(listed(entry(1, "Ada"))), onSeeAll = { seen++ })
+
+        rule.onNodeWithTag(ReviewsTestTags.SEE_ALL).performClick()
+
+        assertEquals(1, seen)
+    }
+
+    @Test
+    fun seeAllIsAButtonWithATouchTarget() {
+        show(mutableStateOf(listed(entry(1, "Ada"))), onSeeAll = {})
+
+        rule.onNodeWithTag(ReviewsTestTags.SEE_ALL)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertHeightIsAtLeast(44.dp)
+    }
+
+    @Test
+    fun withoutOnSeeAllTheListStaysStacked() {
+        show(mutableStateOf(listed(entry(1, "Ada"))))
+
+        rule.onNodeWithTag(ReviewsTestTags.entry(1)).assertExists()
+        rule.onNodeWithTag(ReviewsTestTags.ROW).assertDoesNotExist()
+    }
+
+    @Test
+    fun aRowCardOfFourLinesOffersReadMoreWhichOpensItInPlace() {
+        show(mutableStateOf(listed(entry(1, "Maren", markdown = lines(4), body = ReviewBody.Text))), onSeeAll = {})
+        rule.onNodeWithTag(ReviewsTestTags.readMore(1)).assertExists()
+        val before = rule.onNodeWithTag(ReviewsTestTags.body(1)).fetchSemanticsNode().size.height
+
+        rule.onNodeWithTag(ReviewsTestTags.readMore(1)).performClick()
+        rule.waitForIdle()
+
+        assertTrue(rule.onNodeWithTag(ReviewsTestTags.body(1)).fetchSemanticsNode().size.height > before)
+        rule.onAllNodesWithTag(ReviewsTestTags.readMore(1)).assertCountEquals(0)
+    }
+
+    @Test
+    fun aRowCardOfThreeLinesOffersNoReadMore() {
+        show(mutableStateOf(listed(entry(1, "Maren", markdown = lines(3), body = ReviewBody.Text))), onSeeAll = {})
+
+        rule.onAllNodesWithTag(ReviewsTestTags.readMore(1)).assertCountEquals(0)
+    }
+
+    @Test
+    fun aVeiledRowCardHidesTheTextAndOffersShowReview() {
+        show(
+            mutableStateOf(listed(entry(7, "Priya", markdown = "The butler did it.", body = ReviewBody.Text, veiled = true))),
+            onSeeAll = {},
+        )
+
+        rule.onAllNodesWithText("The butler did it.").assertCountEquals(0)
+        rule.onNodeWithTag(ReviewsTestTags.showReview(7)).assertExists()
+    }
+
+    @Test
+    fun theCardsOfARowShareOneHeightWhateverTheirText() {
+        show(
+            mutableStateOf(
+                listed(
+                    entry(1, "Ada", body = ReviewBody.RatedOnly),
+                    entry(2, "Maren", markdown = lines(3), body = ReviewBody.Text),
+                ),
+            ),
+            onSeeAll = {},
+        )
+
+        val short = rule.onNodeWithTag(ReviewsTestTags.entry(1)).fetchSemanticsNode().size.height
+        val tall = rule.onNodeWithTag(ReviewsTestTags.entry(2)).fetchSemanticsNode().size.height
+        assertEquals(short, tall)
+    }
+
+    @Test
+    fun seeAllSitsAfterTheLastCardOfTheRow() {
+        show(
+            mutableStateOf(
+                listed(
+                    entry(1, "Ada", body = ReviewBody.RatedOnly),
+                    entry(2, "Maren", body = ReviewBody.RatedOnly),
+                    entry(3, "Theo", body = ReviewBody.RatedOnly),
+                ),
+            ),
+            onSeeAll = {},
+        )
+
+        // The row scrolls and these cards overflow it, so the position and size are used: bounds in the root are clipped.
+        val lastCard = rule.onNodeWithTag(ReviewsTestTags.entry(3)).fetchSemanticsNode()
+        val seeAll = rule.onNodeWithTag(ReviewsTestTags.SEE_ALL).fetchSemanticsNode()
+        assertTrue(seeAll.positionInRoot.x >= lastCard.positionInRoot.x + lastCard.size.width)
     }
 }

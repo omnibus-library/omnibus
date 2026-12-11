@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.reader.ui
 
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.floats.shouldBeGreaterThanOrEqual
@@ -132,7 +133,7 @@ class ReaderHighlightMenuPlacementTest : DescribeSpec({
 
     describe("placing the highlight menu over any page, highlight and content") {
         it("#299 TC-10: keeps the menu at least 10 dp from both side edges") {
-            checkAll(arbPage(), Exhaustive.boolean()) { page, hasSwitcher ->
+            checkAll(seeded(), arbPage(), Exhaustive.boolean()) { page, hasSwitcher ->
                 val placement = highlightMenuPlacement(
                     page.rects,
                     highlightMenuSize(hasSwitcher),
@@ -146,7 +147,7 @@ class ReaderHighlightMenuPlacementTest : DescribeSpec({
         }
 
         it("#299 TC-10: keeps the menu inside the page, above its bottom band") {
-            checkAll(arbPage(), Exhaustive.boolean()) { page, hasSwitcher ->
+            checkAll(seeded(), arbPage(), Exhaustive.boolean()) { page, hasSwitcher ->
                 val placement = highlightMenuPlacement(
                     page.rects,
                     highlightMenuSize(hasSwitcher),
@@ -160,7 +161,7 @@ class ReaderHighlightMenuPlacementTest : DescribeSpec({
         }
 
         it("#299 TC-10: keeps the tail's centre clear of both ends of the body") {
-            checkAll(arbPage(), Exhaustive.boolean()) { page, hasSwitcher ->
+            checkAll(seeded(), arbPage(), Exhaustive.boolean()) { page, hasSwitcher ->
                 val placement = highlightMenuPlacement(
                     page.rects,
                     highlightMenuSize(hasSwitcher),

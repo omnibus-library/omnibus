@@ -7,6 +7,7 @@
 //  which is what stops a shelf of coverless books reading as grey noise.
 
 import SwiftUI
+import UIKit
 
 /// Identity a cover needs. Taking this rather than a whole `Book` lets stats
 /// rows and search hits — which carry slim payloads — use the same treatment.
@@ -74,25 +75,7 @@ struct BookCover: View {
 
     var body: some View {
         box
-            // The plate is a permanent backdrop, not the loading placeholder.
-            // Some covers are transparent PNGs; with the plate only standing in
-            // until the image arrives, those books render as an empty black box
-            // once it loads.
-            .overlay { GeneratedCoverPlate(identity: identity) }
-            .overlay {
-                if identity.hasCover {
-                    RemoteImage(
-                        path: thumbPath(size),
-                        // Largest first: upscaling a bigger copy of the same
-                        // cover reads better than blowing up a smaller one.
-                        alternates: [ThumbSize.lg, .md, .sm]
-                            .filter { $0 != size }
-                            .map(thumbPath)
-                    ) {
-                        Color.clear
-                    }
-                }
-            }
+            .overlay { art }
             .overlay { CoverLighting() }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             // A hairline keeps a white-edged cover from dissolving into the
@@ -103,8 +86,36 @@ struct BookCover: View {
             }
     }
 
+    /// The plate is a backdrop, not only the loading placeholder: some covers
+    /// are transparent PNGs, and with the plate gone once the image arrives
+    /// those books render as an empty black box. Under opaque art it is never
+    /// seen, so it is only built while it can be.
+    @ViewBuilder
+    private var art: some View {
+        if identity.hasCover {
+            RemoteImage(
+                path: thumbPath(size),
+                // Largest first: upscaling a bigger copy of the same
+                // cover reads better than blowing up a smaller one.
+                alternates: [ThumbSize.lg, .md, .sm]
+                    .filter { $0 != size }
+                    .map(thumbPath),
+                backdrop: true
+            ) {
+                GeneratedCoverPlate(identity: identity)
+            }
+        } else {
+            GeneratedCoverPlate(identity: identity)
+        }
+    }
+
     private func thumbPath(_ size: ThumbSize) -> String {
-        "/api/thumbs/\(identity.uuid)/\(size.rawValue)"
+        Self.thumbPath(uuid: identity.uuid, size: size)
+    }
+
+    /// The cache key and route of one size of a book's cover.
+    static func thumbPath(uuid: String, size: ThumbSize) -> String {
+        "/api/thumbs/\(uuid)/\(size.rawValue)"
     }
 
     @ViewBuilder
@@ -121,7 +132,53 @@ struct BookCover: View {
 /// spine edge and a single soft specular across the top-left, as if the shelf
 /// were lit from above. Both are weak enough not to fight artwork — the cue
 /// registers as depth rather than as an effect laid over the image.
+///
+/// Drawn once per cover size into a bitmap every cover of that size shares:
+/// as live gradients it cost each grid cell two gradient layers to build and
+/// commit, every time one scrolled into view.
 private struct CoverLighting: View {
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        GeometryReader { geometry in
+            if let image = CoverLightingCache.image(size: geometry.size, scale: scale) {
+                Image(uiImage: image)
+                    .resizable()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The rendered `CoverLightingLayers`, keyed by size and scale.
+@MainActor
+private enum CoverLightingCache {
+    private struct Key: Hashable {
+        var width: Int
+        var height: Int
+        var scale: CGFloat
+    }
+
+    private static var images: [Key: UIImage] = [:]
+
+    static func image(size: CGSize, scale: CGFloat) -> UIImage? {
+        guard size.width > 0, size.height > 0, scale > 0 else { return nil }
+        let key = Key(width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()), scale: scale)
+        if let cached = images[key] { return cached }
+        let renderer = ImageRenderer(content: CoverLightingLayers().frame(width: size.width, height: size.height))
+        renderer.scale = scale
+        renderer.isOpaque = false
+        guard let image = renderer.uiImage else { return nil }
+        // A handful of sizes are live at once; a rotation or a new surface adds a few.
+        if images.count >= 64 { images.removeAll() }
+        images[key] = image
+        return image
+    }
+}
+
+/// The lighting itself: the spine gutter and the specular, as gradients.
+private struct CoverLightingLayers: View {
     var body: some View {
         GeometryReader { geometry in
             let gutter = max(3, geometry.size.width * 0.07)
@@ -142,7 +199,6 @@ private struct CoverLighting: View {
                 )
             }
         }
-        .allowsHitTesting(false)
     }
 }
 

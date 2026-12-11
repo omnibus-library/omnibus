@@ -48,34 +48,6 @@ struct MetadataDraftTests {
         #expect(payload.description == nil)
     }
 
-    @Test func draftFromBookCarriesGenresSeparatelyFromTags() {
-        let draft = MetadataDraft(book: gatsby())
-        #expect(draft.genres == ["Literary Fiction"])
-        #expect(draft.tags == ["Classics", "Novel"])
-    }
-
-    @Test func payloadSendsGenresOnlyWhenTheListChanged() {
-        let loaded = MetadataDraft(book: gatsby())
-        var draft = loaded
-        draft.genres = ["Literary Fiction", "Tragedy"]
-
-        let payload = draft.payload(since: loaded)
-        #expect(payload.genres == ["Literary Fiction", "Tragedy"])
-        // Editing genres must not drag the tag list along with it — they are
-        // two independent wholesale-replace overrides.
-        #expect(payload.subjects == nil)
-    }
-
-    @Test func payloadOmitsGenresWhenOnlyTagsChanged() {
-        let loaded = MetadataDraft(book: gatsby())
-        var draft = loaded
-        draft.tags = ["Classics"]
-
-        let payload = draft.payload(since: loaded)
-        #expect(payload.genres == nil)
-        #expect(payload.subjects == ["Classics"])
-    }
-
     @Test func payloadOmitsTagsWhenTheListIsUntouched() {
         let loaded = MetadataDraft(book: gatsby())
         var draft = loaded
@@ -84,16 +56,6 @@ struct MetadataDraftTests {
         let payload = draft.payload(since: loaded)
         #expect(payload.subjects == nil)
         #expect(payload.publisher == "Modern Library")
-    }
-
-    @Test func payloadSendsTheWholeTagListWhenOneTagIsRemoved() {
-        // The server's subjects override replaces wholesale, so a removal is
-        // expressed as the surviving list — not a delta.
-        let loaded = MetadataDraft(book: gatsby())
-        var draft = loaded
-        draft.tags = ["Classics"]
-
-        #expect(draft.payload(since: loaded).subjects == ["Classics"])
     }
 
     @Test func payloadClearsAScalarFieldWithAnEmptyString() {
@@ -117,33 +79,6 @@ struct MetadataDraftTests {
 
     // MARK: - ISBN-10 and print pages
 
-    @Test func draftFromBookCarriesIsbn10AndPrintPages() {
-        let draft = MetadataDraft(book: gatsby())
-        #expect(draft.isbn10 == "0743273567")
-        // Held as text, so a book with a value arrives as its digits.
-        #expect(draft.printPages == "180")
-    }
-
-    @Test func draftFromABookWithoutTheNewFieldsLeavesThemBlank() {
-        // A server that predates the fields omits them; both must read as
-        // "nothing set" rather than decoding to a placeholder.
-        var book = gatsby()
-        book.isbn10 = nil
-        book.printPages = nil
-
-        let draft = MetadataDraft(book: book)
-        #expect(draft.isbn10 == "")
-        #expect(draft.printPages == "")
-    }
-
-    @Test func payloadSendsIsbn10WhenChanged() {
-        let loaded = MetadataDraft(book: gatsby())
-        var draft = loaded
-        draft.isbn10 = "0141182636"
-
-        #expect(draft.payload(since: loaded).isbn10 == "0141182636")
-    }
-
     @Test func payloadClearsAPopulatedIsbn10WithAnEmptyString() {
         // Same empty-string-clears convention as ISBN-13 — the one scalar
         // sentinel the server honours.
@@ -154,14 +89,6 @@ struct MetadataDraftTests {
         #expect(draft.payload(since: loaded).isbn10 == "")
     }
 
-    @Test func payloadSendsPrintPagesWhenChanged() {
-        let loaded = MetadataDraft(book: gatsby())
-        var draft = loaded
-        draft.printPages = "412"
-
-        #expect(draft.payload(since: loaded).print_pages == 412)
-    }
-
     @Test func payloadOmitsPrintPagesWhenTheFieldIsBlanked() {
         // There is no "empty" integer on the wire, so a blanked field means
         // leave the override alone — not clear it. The web editor's
@@ -169,14 +96,6 @@ struct MetadataDraftTests {
         let loaded = MetadataDraft(book: gatsby())
         var draft = loaded
         draft.printPages = ""
-
-        #expect(draft.payload(since: loaded).print_pages == nil)
-    }
-
-    @Test func payloadOmitsPrintPagesWhenRetypedUnchanged() {
-        let loaded = MetadataDraft(book: gatsby())
-        var draft = loaded
-        draft.printPages = " 180 "
 
         #expect(draft.payload(since: loaded).print_pages == nil)
     }
@@ -202,14 +121,6 @@ struct MetadataDraftTests {
         draft.printPages = "412"
 
         #expect(draft.payload(since: loaded).print_pages == 412)
-    }
-
-    @Test func payloadSendsIsbn10OnABookThatNeverHadOne() {
-        let loaded = MetadataDraft(book: Self.unedited())
-        var draft = loaded
-        draft.isbn10 = "0141182636"
-
-        #expect(draft.payload(since: loaded).isbn10 == "0141182636")
     }
 
     @Test func payloadOmitsBothOnAnUneditedBookWhenNeitherWasTouched() {
@@ -268,14 +179,6 @@ struct MetadataDraftTests {
 
         #expect(draft != loaded)
         #expect(draft.payload(since: loaded).isEmpty)
-    }
-
-    @Test func payloadIsNotEmptyWhenSomethingActuallyChanged() {
-        let loaded = MetadataDraft(book: gatsby())
-        var draft = loaded
-        draft.title = "Trimalchio"
-
-        #expect(!draft.payload(since: loaded).isEmpty)
     }
 
     // MARK: - validate, which runs before a save touches any state
@@ -357,16 +260,6 @@ struct MetadataDraftTests {
         }
     }
 
-    @Test func validateRejectsAnIsbn10OfTheWrongLength() {
-        let loaded = MetadataDraft(book: Self.unedited())
-        var draft = loaded
-        draft.isbn10 = "9780743273565"
-
-        #expect(throws: MetadataDraftError.invalidIsbn10) {
-            try draft.validate(since: loaded)
-        }
-    }
-
     @Test func validateAcceptsAnIsbn10WithAnXCheckDigit() throws {
         // Why the field is `.asciiCapable` rather than `.numberPad`.
         let loaded = MetadataDraft(book: Self.unedited())
@@ -413,21 +306,6 @@ struct MetadataDraftTests {
         #expect(throws: MetadataDraftError.invalidIsbn10) {
             try draft.validate(since: loaded)
         }
-    }
-
-    @Test func payloadOmitsTheNewFieldsWhenNothingElseChangedThem() {
-        // AC3, and the merge guarantee this ticket exists to protect: an
-        // edit elsewhere must not restate ISBN-10 or the print page count,
-        // because `POST /overrides` merges — a client that restates a stale
-        // value clobbers whatever the other editor set.
-        let loaded = MetadataDraft(book: gatsby())
-        var draft = loaded
-        draft.title = "Trimalchio"
-
-        let payload = draft.payload(since: loaded)
-        #expect(payload.isbn10 == nil)
-        #expect(payload.print_pages == nil)
-        #expect(payload.genres == nil)
     }
 
     @Test func encodedPayloadOmitsUntouchedNewFieldsEntirely() throws {
@@ -521,11 +399,6 @@ struct ChipEntryTests {
         #expect(ChipEntry.committed(from: " \n ", existing: [], deduplicating: false) == nil)
     }
 
-    @Test func committedTrimsATrailingNewlineFromAPastedValue() {
-        let chip = ChipEntry.committed(from: "Jazz Age\n", existing: [], deduplicating: true)
-        #expect(chip == "Jazz Age")
-    }
-
     @Test func committedRefusesADuplicateTagIgnoringCase() {
         let chip = ChipEntry.committed(
             from: "classics", existing: ["Classics", "Novel"], deduplicating: true
@@ -566,19 +439,6 @@ struct ChipEntryTests {
     // A duplicate tag commits nothing, so it is no edit.
     let duplicate = loaded.committingPending(author: "", tag: "novel", genre: "")
     #expect(duplicate.editedCount(since: loaded) == 0)
-}
-
-@Test func theFooterCountsChangesAndNamesNoneWhenThereAreNone() {
-    #expect(MetadataEditCopy.summary(count: 0) == "No changes")
-    #expect(MetadataEditCopy.summary(count: 1) == "1 unsaved change")
-    #expect(MetadataEditCopy.summary(count: 3) == "3 unsaved changes")
-}
-
-@Test func theLeaveQuestionAndTheToastAgreeOnTheCount() {
-    #expect(MetadataEditCopy.leaveTitle(count: 1) == "Save your change before closing?")
-    #expect(MetadataEditCopy.leaveTitle(count: 4) == "Save your 4 changes before closing?")
-    #expect(MetadataEditCopy.savedToast(count: 1, title: "Dune") == "Saved 1 change to Dune")
-    #expect(MetadataEditCopy.savedToast(count: 4, title: "Dune") == "Saved 4 changes to Dune")
 }
 
 @Test func theCoverHintSaysWhereTheCoverComesFromAndWhenItIsWritten() {

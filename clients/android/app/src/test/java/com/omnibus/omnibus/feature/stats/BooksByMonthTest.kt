@@ -2,8 +2,8 @@ package com.omnibus.omnibus.feature.stats
 
 import com.omnibus.omnibus.data.stats.MonthBooks
 import com.omnibus.omnibus.data.stats.epochDayOf
-import com.omnibus.omnibus.testing.TEST_SEED
 import com.omnibus.omnibus.testing.randomInt
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
@@ -11,7 +11,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.ranges.shouldBeIn
 import io.kotest.property.Arb
 import io.kotest.property.Exhaustive
-import io.kotest.property.PropTestConfig
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.checkAll
@@ -114,7 +113,7 @@ class BooksByMonthTest : DescribeSpec({
         }
 
         it("reach from 0 to 1, whatever the 12 months' counts") {
-            checkAll(PropTestConfig(seed = TEST_SEED), Arb.list(Arb.int(0..1_000), 12..12)) { books ->
+            checkAll(seeded(), Arb.list(Arb.int(0..1_000), 12..12)) { books ->
                 booksByMonth(DECEMBER, year2026(*books.toIntArray())).columns.forEach { it.share shouldBeIn 0f..1f }
             }
         }

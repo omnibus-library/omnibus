@@ -1,6 +1,6 @@
 package com.omnibus.omnibus.ui.components
 
-import com.omnibus.omnibus.testing.TEST_SEED
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
 import io.kotest.matchers.comparables.shouldBeLessThan
@@ -9,7 +9,6 @@ import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.Exhaustive
-import io.kotest.property.PropTestConfig
 import io.kotest.property.arbitrary.float
 import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.of
@@ -21,7 +20,7 @@ class EdgeFadeTest : DescribeSpec({
     describe("the stops of an edge fade") {
 
         it("TC-1: eases from about 96% alpha to exactly 0 in at least eight stops, for any solid fraction") {
-            checkAll(PropTestConfig(seed = TEST_SEED), Arb.float(0f, 1f, false)) { fraction ->
+            checkAll(seeded(), Arb.float(0f, 1f, false)) { fraction ->
                 val stops = edgeFadeStops(fraction)
                 val alphas = stops.map { it.second }
 
@@ -42,7 +41,7 @@ class EdgeFadeTest : DescribeSpec({
     describe("the solid part of an edge fade") {
 
         it("TC-2: holds full solid alpha up to the solid fraction, then drops below it") {
-            checkAll(PropTestConfig(seed = TEST_SEED), Arb.float(0f, 1f, false)) { fraction ->
+            checkAll(seeded(), Arb.float(0f, 1f, false)) { fraction ->
                 val stops = edgeFadeStops(fraction)
                 val lastSolid = stops.indexOfLast { it.second == 0.96f }
 

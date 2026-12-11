@@ -7,6 +7,7 @@ import com.omnibus.omnibus.data.stats.randomReadingActivity
 import com.omnibus.omnibus.data.stats.randomStatsSummary
 import com.omnibus.omnibus.testing.randomInt
 import com.omnibus.omnibus.testing.randomLong
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -44,7 +45,7 @@ class RunHeaderTest : DescribeSpec({
         context("when the reader is on a run") {
 
             it("reads You are on a run, however long the run") {
-                checkAll(Arb.int(1..1_000)) { days ->
+                checkAll(seeded(), Arb.int(1..1_000)) { days ->
                     runHeader(runOf(days, randomInt(0..1_000))).kicker shouldBe "You are on a run"
                 }
             }
@@ -162,7 +163,7 @@ class RunHeaderTest : DescribeSpec({
     describe("the spark's bars") {
 
         it("are one per day of its weeks, whatever the weeks") {
-            checkAll(Arb.int(1..26)) { weeks ->
+            checkAll(seeded(), Arb.int(1..26)) { weeks ->
                 spark(randomReadingActivity(), randomInt(0..400), weeks).bars shouldHaveSize weeks * 7
             }
         }

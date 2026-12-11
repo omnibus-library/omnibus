@@ -6,6 +6,7 @@ import com.omnibus.omnibus.data.stats.StatsSummary
 import com.omnibus.omnibus.data.stats.WEEKDAYS
 import com.omnibus.omnibus.data.stats.randomStatsSummary
 import com.omnibus.omnibus.testing.randomLong
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.floats.plusOrMinus
@@ -35,7 +36,7 @@ class ReadingClockTest : DescribeSpec({
     describe("a range with no local time") {
 
         it("has no clock, whatever its weekdays and unzoned time") {
-            checkAll(10, Arb.long(0L..100_000L)) { unzoned ->
+            checkAll(seeded(iterations = 10), Arb.long(0L..100_000L)) { unzoned ->
                 val summary = randomStatsSummary().copy(
                     secondsByHour = List(HOURS_PER_DAY) { 0L },
                     unzonedSeconds = unzoned,

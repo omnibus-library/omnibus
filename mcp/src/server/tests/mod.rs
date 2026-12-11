@@ -4,6 +4,7 @@
 //! standing in for the REST surface, so no live server is needed.
 
 mod checkin;
+mod clubs;
 mod read;
 mod schemas;
 mod shelves;

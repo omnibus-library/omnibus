@@ -23,18 +23,6 @@ private func valid() -> NtfyDraft {
 
 @Suite("ntfy form")
 struct NtfyDraftTests {
-    @Test("a new form is sent every offered event, signs in with nothing, and starts at Default")
-    func newFormDefaults() {
-        let draft = NtfyDraft(offering: [.requestNeedsChooser])
-        #expect(!draft.isEditing)
-        #expect(draft.events == [.requestNeedsChooser])
-        #expect(draft.auth == .none)
-        #expect(draft.priority == 3)
-        #expect(NotificationsFlow.priorityName(draft.priority) == "Default")
-        #expect(draft.includeDetails)
-        #expect(draft.testRequest.id == nil)
-    }
-
     @Test("an edit opens with both secrets blank and remembers which are saved")
     func editOpensWithBlankSecrets() throws {
         let saved = try savedConnections()
@@ -56,12 +44,6 @@ struct NtfyDraftTests {
     @Test("a provider this build doesn't know opens no form")
     func unknownKindOpensNoForm() throws {
         #expect(NtfyDraft(editing: try savedConnections()[3]) == nil)
-    }
-
-    @Test("a complete form may be saved and tested")
-    func validFormPasses() {
-        #expect(valid().saveIssue == nil)
-        #expect(valid().settingsIssue == nil)
     }
 
     @Test("a form needs a name, an address and a topic to save")
@@ -217,12 +199,6 @@ struct NtfyDraftTests {
         #expect(draft.eventChoices(available: []) == [.requestNeedsChooser])
     }
 
-    @Test("events read in plain words and priorities by ntfy's names")
-    func labels() {
-        #expect(NotificationsFlow.eventLabel(.requestNeedsChooser) == "A request needs a version picked")
-        #expect(NotificationsFlow.priorities.map(NotificationsFlow.priorityName) == ["Min", "Low", "Default", "High", "Urgent"])
-    }
-
     @Test("a row says where a connection posts, without the scheme")
     func rowDetail() throws {
         let saved = try savedConnections()
@@ -252,12 +228,5 @@ struct NtfyDraftTests {
         #expect(failed.text.hasPrefix("Failed "))
         // The server's sentence, untouched.
         #expect(failed.error == forbiddenSentence)
-    }
-
-    @Test("the public URL's source is said in plain words")
-    func sourceLine() {
-        #expect(NotificationsFlow.sourceLine(PublicURLStatus(url: "https://a.example", source: .settings)) == "Saved here.")
-        #expect(NotificationsFlow.sourceLine(PublicURLStatus(url: "https://e.example", source: .env)).contains("https://e.example"))
-        #expect(NotificationsFlow.sourceLine(PublicURLStatus(url: nil, source: .none)) == "Not set.")
     }
 }

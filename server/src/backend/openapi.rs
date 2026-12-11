@@ -47,6 +47,7 @@ use utoipa::{
         (name = "Read status", description = "Whether you have read a book, and when."),
         (name = "Stats", description = "Reading statistics and goals: yours, and those other readers share."),
         (name = "Shelves", description = "Shelves you fill by hand, and smart shelves that fill themselves from a rule."),
+        (name = "Clubs", description = "Book clubs: small groups reading one book together, their members and invitations."),
         (name = "Physical books", description = "The physical collection: ISBN check-in, copies, and the wishlist."),
         (name = "Requests", description = "Asking for a digital format of a book, and choosing which version found to fetch."),
         (name = "Discovery", description = "Authors, series, tags and genres."),

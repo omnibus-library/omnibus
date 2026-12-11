@@ -1026,18 +1026,94 @@ struct Highlight: Codable, Hashable, Sendable, Identifiable {
     /// anything this app created; `nil` for rows the web client wrote.
     var clientID: String?
     var createdAt: Int64
+    /// The 0-based spine document the server placed the highlight in. `nil`
+    /// when it has no readable CFI, against an older server, and for a row
+    /// the replica stored before the field existed.
+    var spineIndex: Int64? = nil
+    /// The title of the chapter the server filed it under, when it knows the
+    /// book's chapters.
+    var chapterTitle: String? = nil
+    /// The start of its spine document as a percent of the book, 0...100 — not
+    /// of the highlight itself.
+    var percentThroughBook: Double? = nil
+    /// Who can see it besides you.
+    var audience: NoteAudience = .private
+    /// The clubs it is shared with, sorted by name; empty unless `audience` is `club`.
+    /// A row made on this device carries the ids with blank names until the server answers.
+    var audienceClubs: [NoteClub] = []
+    /// Written for you by your assistant.
+    var byAssistant = false
 
     /// What to put in a request path addressing this highlight. The minted
     /// handle wins when there is one: an annotation created offline has no
     /// server id yet, and `AnnotationID.pending` is not a row anywhere.
     var pathID: String { clientID ?? String(id) }
 
+    /// Its audience as a value to compare with, or send back.
+    var audienceTarget: SetAudience {
+        SetAudience(audience: audience, clubIds: audienceClubs.map(\.id))
+    }
+
     enum CodingKeys: String, CodingKey {
-        case id, color, note, text
+        case id, color, note, text, audience
         case bookUUID = "book_uuid"
         case epubCFIRange = "epub_cfi_range"
         case clientID = "client_id"
         case createdAt = "created_at"
+        case spineIndex = "spine_index"
+        case chapterTitle = "chapter_title"
+        case audienceClubs = "clubs"
+        case byAssistant = "by_assistant"
+        case percentThroughBook = "percent_through_book"
+    }
+}
+
+// In an extension so the memberwise initializer survives.
+extension Highlight {
+    /// Lenient about the newer keys: a replica written before them has none.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int64.self, forKey: .id)
+        bookUUID = try c.decode(String.self, forKey: .bookUUID)
+        epubCFIRange = try c.decodeIfPresent(String.self, forKey: .epubCFIRange)
+        color = try c.decode(HighlightColor.self, forKey: .color)
+        note = try c.decodeIfPresent(String.self, forKey: .note)
+        text = try c.decodeIfPresent(String.self, forKey: .text)
+        clientID = try c.decodeIfPresent(String.self, forKey: .clientID)
+        createdAt = try c.decode(Int64.self, forKey: .createdAt)
+        spineIndex = try c.decodeIfPresent(Int64.self, forKey: .spineIndex)
+        chapterTitle = try c.decodeIfPresent(String.self, forKey: .chapterTitle)
+        audience = try c.decodeIfPresent(NoteAudience.self, forKey: .audience) ?? .private
+        audienceClubs = try c.decodeIfPresent([NoteClub].self, forKey: .audienceClubs) ?? []
+        byAssistant = try c.decodeIfPresent(Bool.self, forKey: .byAssistant) ?? false
+        percentThroughBook = try c.decodeIfPresent(Double.self, forKey: .percentThroughBook)
+    }
+}
+
+/// A book's table of contents from `GET /api/ebooks/{uuid}/chapters`: the
+/// EPUB's, or a PDF's outline, with how many spine documents (pages, for a
+/// PDF) the text has.
+struct ChapterList: Codable, Hashable, Sendable {
+    /// `false` for a book with no text to read, such as a comic.
+    var hasText: Bool
+    var spineCount: Int64
+    var chapters: [ChapterListEntry]
+
+    enum CodingKeys: String, CodingKey {
+        case hasText = "has_text"
+        case spineCount = "spine_count"
+        case chapters
+    }
+}
+
+struct ChapterListEntry: Codable, Hashable, Sendable {
+    var ordinal: Int64
+    var title: String
+    var spineIndex: Int64
+
+    enum CodingKeys: String, CodingKey {
+        case ordinal, title
+        case spineIndex = "spine_index"
     }
 }
 
@@ -1050,9 +1126,13 @@ struct CreateHighlight: Codable, Sendable {
     /// When the reader made it, by this device's clock — the server dates the
     /// row by it, so a create the outbox drains later isn't dated by the drain.
     var clientCreatedAt: Int64 = Int64(Date().timeIntervalSince1970)
+    /// Who can see it, chosen as it was made. Part of the highlight like its
+    /// colour, so it rides the queued create; the server keeps it private if
+    /// you've left the club by the time it lands. Left out means only you.
+    var audience: SetAudience? = nil
 
     enum CodingKeys: String, CodingKey {
-        case color, text
+        case color, text, audience
         case bookUUID = "book_uuid"
         case epubCFIRange = "epub_cfi_range"
         case clientID = "client_id"
@@ -1118,10 +1198,14 @@ enum AnnotationID {
 extension CreateHighlight {
     /// Mint the handle as part of building the payload, so no call site can
     /// forget to and leave an annotation unaddressable while offline.
-    init(bookUUID: String, epubCFIRange: String, color: HighlightColor, text: String?) {
+    init(
+        bookUUID: String, epubCFIRange: String, color: HighlightColor, text: String?,
+        audience: SetAudience? = nil
+    ) {
         self.init(
             bookUUID: bookUUID, epubCFIRange: epubCFIRange, color: color,
-            text: text, clientID: AnnotationID.mint()
+            text: text, clientID: AnnotationID.mint(),
+            audience: audience == .onlyMe ? nil : audience
         )
     }
 
@@ -1130,7 +1214,9 @@ extension CreateHighlight {
         Highlight(
             id: AnnotationID.pending(), bookUUID: bookUUID, epubCFIRange: epubCFIRange,
             color: color, note: nil, text: text, clientID: clientID,
-            createdAt: clientCreatedAt
+            createdAt: clientCreatedAt,
+            audience: audience?.audience ?? .private,
+            audienceClubs: (audience?.clubIds ?? []).map { NoteClub(id: $0, name: "") }
         )
     }
 }
@@ -2630,11 +2716,31 @@ struct AlignmentEbookChapter: Codable, Hashable, Sendable {
 
 struct AlignmentEbook: Codable, Hashable, Sendable {
     var totalChars: Int64
+    /// In reading order, whatever order the server sent.
     var chapters: [AlignmentEbookChapter]
 
     enum CodingKeys: String, CodingKey {
         case totalChars = "total_chars"
         case chapters
+    }
+}
+
+extension AlignmentEbook {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        totalChars = try container.decode(Int64.self, forKey: .totalChars)
+        // An older server sends the table of contents' own order, which can list an entry out of
+        // reading order — a Contents page at the back of the file listed first.
+        chapters = Self.readingOrder(try container.decode([AlignmentEbookChapter].self, forKey: .chapters))
+    }
+
+    /// The chapters by spine document, keeping their listed order inside one; as sent when any
+    /// lacks a spine index, since a payload predating them has nothing to order by.
+    static func readingOrder(_ chapters: [AlignmentEbookChapter]) -> [AlignmentEbookChapter] {
+        guard chapters.allSatisfy({ $0.spineIndex != nil }) else { return chapters }
+        return chapters.enumerated()
+            .sorted { ($0.element.spineIndex ?? 0, $0.offset) < ($1.element.spineIndex ?? 0, $1.offset) }
+            .map(\.element)
     }
 }
 

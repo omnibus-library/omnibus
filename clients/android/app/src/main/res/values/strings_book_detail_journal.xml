@@ -1,5 +1,5 @@
 <resources>
-    <!-- Heading of the Highlights tab's journal list. -->
+    <!-- Heading of the Reviews tab's journal list. -->
     <string name="book_detail_journal_heading">Journal</string>
     <!-- Shown under the heading when the book has no journal entries. -->
     <string name="book_detail_journal_empty">No entries yet. Be the first to write one. Anyone reading this book can add to the journal.</string>

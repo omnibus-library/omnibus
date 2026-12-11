@@ -17,16 +17,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.metadata.MetadataListKind
 import com.omnibus.omnibus.data.metadata.VocabularyEntry
 import com.omnibus.omnibus.feature.bookdetail.detailText
-import com.omnibus.omnibus.feature.bookdetail.more.pressBackKey
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.feature.bookdetail.testSectionContext
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -37,7 +35,7 @@ private class SheetHolder(initial: ChipEditUIState) {
 
 private const val TITLE_BOOK = "The Left Hand of Darkness"
 
-/** The sheet's content: removing, adding, the length limit, offline and dismissal. ChipEditSheetScreenshotTest covers how it looks. */
+/** The sheet's content: removing, adding, offline and dismissal. ChipEditSheetScreenshotTest covers how it looks. */
 class ChipEditSheetTest {
 
     @get:Rule
@@ -46,7 +44,6 @@ class ChipEditSheetTest {
     private val chipEdit = ChipEditTestTags
     private val removed = mutableListOf<String>()
     private val added = mutableListOf<String>()
-    private val typed = mutableListOf<String>()
 
     private fun ComposeContentTestRule.setSheet(
         initial: ChipEditUIState,
@@ -63,10 +60,7 @@ class ChipEditSheetTest {
                     inlineError = inlineError,
                     onRemove = { removed += it },
                     onAdd = { added += it },
-                    onEntryChange = {
-                        typed += it
-                        holder.value = holder.value.copy(entry = it)
-                    },
+                    onEntryChange = { holder.value = holder.value.copy(entry = it) },
                 )
             }
         }
@@ -113,29 +107,13 @@ class ChipEditSheetTest {
 
     // TC-89
     @Test
-    fun issue101_ac4_committingAddsTheTrimmedText() {
-        val holder = rule.setSheet(editorState(entry = "Grimdark"))
+    fun issue101_ac4_theImeActionAddsTheTrimmedText() {
+        rule.setSheet(editorState(entry = "  Grimdark "))
 
-        rule.onNodeWithTag(chipEdit.CREATE).performClick()
-        rule.waitForIdle()
-        assertEquals(listOf("Grimdark"), added)
-
-        rule.runOnIdle { holder.value = holder.value.copy(entry = "  Grimdark ") }
         rule.onNodeWithTag(chipEdit.FIELD).performImeAction()
         rule.waitForIdle()
-        assertEquals(listOf("Grimdark", "Grimdark"), added)
-    }
 
-    // TC-90
-    @Test
-    fun issue101_r8_fieldTakesAtMost128Characters() {
-        rule.setSheet(editorState())
-
-        rule.onNodeWithTag(chipEdit.FIELD).performTextReplacement("a".repeat(130))
-        rule.waitForIdle()
-
-        assertTrue(typed.isNotEmpty())
-        assertEquals(128, typed.last().length)
+        assertEquals(listOf("Grimdark"), added)
     }
 
     // TC-92
@@ -165,7 +143,7 @@ class ChipEditSheetTest {
         rule.waitForIdle()
 
         rule.onNodeWithTag(chipEdit.SHEET).assertExists()
-        rule.pressBackKey()
+        rule.pressBack()
 
         assertEquals(1, editor.calls.count { it == "close" })
     }

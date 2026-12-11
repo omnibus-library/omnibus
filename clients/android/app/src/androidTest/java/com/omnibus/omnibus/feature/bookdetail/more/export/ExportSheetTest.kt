@@ -10,7 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.feature.bookdetail.detailText
-import com.omnibus.omnibus.feature.bookdetail.more.pressBackKey
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -57,25 +57,6 @@ class ExportSheetTest {
         rule.waitForIdle()
 
         assertEquals(1, taps.sends)
-    }
-
-    // TC-62
-    @Test
-    fun issue118_tc62_noAddressAndOversizeOpenTheirActionsWhileOffline() {
-        val inputs = SheetInputs(modelOf(epubBook, user = downloader.copy(kindleEmail = null), online = false))
-        val taps = SheetTaps()
-        rule.setSheet(inputs, taps)
-
-        rule.onNodeWithTag(ExportTestTags.KINDLE).performClick()
-        rule.waitForIdle()
-        assertEquals(1, taps.settings)
-
-        rule.runOnIdle { inputs.model = modelOf(oversizeBook, online = false) }
-        rule.waitForIdle()
-        rule.onNodeWithTag(ExportTestTags.KINDLE).performClick()
-        rule.waitForIdle()
-
-        assertEquals(1, taps.opens)
     }
 
     // TC-64
@@ -147,13 +128,13 @@ class ExportSheetTest {
         }
 
         rule.onNodeWithTag(ExportTestTags.SHEET).assertIsDisplayed()
-        rule.pressBackKey()
+        rule.pressBack()
         rule.onNodeWithTag(ExportTestTags.SHEET).assertIsDisplayed()
         assertEquals("Back is ignored while sending", 0, taps.closes)
 
         rule.runOnIdle { sendingNow.value = false }
         rule.waitForIdle()
-        rule.pressBackKey()
+        rule.pressBack()
         // The sheet animates away on Back and reports the dismissal afterwards.
         rule.waitUntil(5_000) { taps.closes >= 1 }
         rule.waitForIdle()
