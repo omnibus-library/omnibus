@@ -298,7 +298,7 @@ internal fun ActivityCard(grid: ActivityGrid?, modifier: Modifier = Modifier) {
                 ActivityChart(grid, surface = surface)
             }
             ActivityLegend()
-            if (grid != null && grid.activeDays == 0) {
+            if (grid != null && grid.isEmpty) {
                 Text(
                     text = stringResource(R.string.stats_activity_empty),
                     style = uiTextStyle(13.5.sp, FontWeight.Normal, palette.ink2),
