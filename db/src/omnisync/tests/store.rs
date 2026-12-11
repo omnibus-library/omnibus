@@ -137,6 +137,33 @@ async fn remove_deletes_queued_and_ready_rows_with_segments() {
     assert_eq!(segment_count(&pool, ready.id).await.unwrap(), 0);
 }
 
+#[tokio::test]
+async fn cancel_drops_the_pending_request_and_keeps_the_ready_map() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let (book_id, _, epubs, audio) = seed_book(&pool, "b1", &["Book"], &[100.0]).await;
+    let ready = ready_map_for(&pool, book_id, epubs[0], AudioChoice::File(audio[0])).await;
+    insert_segments(&pool, ready.id, &[segment(0, 0, audio[0], 1.0)])
+        .await
+        .unwrap();
+    let pair = resolve_pair(&pool, book_id, epubs[0], AudioChoice::File(audio[0]))
+        .await
+        .unwrap();
+    let (queued, _) = enqueue(&pool, book_id, &pair, None).await.unwrap();
+    mark_running(&pool, queued.id, "model-v1").await.unwrap();
+
+    let running = cancel_for_book(&pool, book_id).await.unwrap();
+
+    assert_eq!(running, vec![queued.id]);
+    let left: Vec<i64> = maps_for_book(&pool, book_id)
+        .await
+        .unwrap()
+        .iter()
+        .map(|m| m.id)
+        .collect();
+    assert_eq!(left, vec![ready.id]);
+    assert_eq!(segment_count(&pool, ready.id).await.unwrap(), 1);
+}
+
 #[test]
 fn segment_words_round_trip_through_packed_blob() {
     let words = vec![

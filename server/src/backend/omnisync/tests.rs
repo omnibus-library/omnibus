@@ -440,6 +440,52 @@ async fn delete_removes_the_map_and_cancels_the_request() {
 }
 
 #[tokio::test]
+async fn cancel_stops_the_request_and_keeps_the_map() {
+    let (app, state, pool) = fixture().await;
+    let dir = tempfile::tempdir().unwrap();
+    enable(&state, &pool, dir.path()).await;
+    let admin = admin_token(&pool).await;
+    let reader = reader_token(&pool).await;
+    let (book_id, uuid, epub, audio) = dual(&pool, "Dual", &[60.0]).await;
+    let ready = ready_map(&pool, book_id, epub, AudioChoice::File(audio[0])).await;
+    let pair = store::resolve_pair(&pool, book_id, epub, AudioChoice::File(audio[0]))
+        .await
+        .unwrap();
+    store::enqueue(&pool, book_id, &pair, None).await.unwrap();
+    let cancel = |token: &str| {
+        request(
+            "DELETE",
+            &format!("/api/books/{uuid}/omnisync/request"),
+            Some(token),
+            None,
+        )
+    };
+
+    let forbidden = app.clone().oneshot(cancel(&reader)).await.unwrap();
+    let res = app.clone().oneshot(cancel(&admin)).await.unwrap();
+    let unknown = app
+        .oneshot(request(
+            "DELETE",
+            "/api/books/no-such-book/omnisync/request",
+            Some(&admin),
+            None,
+        ))
+        .await
+        .unwrap();
+
+    assert_eq!(forbidden.status(), StatusCode::FORBIDDEN);
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+    let left: Vec<i64> = store::maps_for_book(&pool, book_id)
+        .await
+        .unwrap()
+        .iter()
+        .map(|m| m.id)
+        .collect();
+    assert_eq!(left, vec![ready]);
+}
+
+#[tokio::test]
 async fn choices_list_all_files_only_for_several_audio_files() {
     let (app, _state, pool) = fixture().await;
     let token = admin_token(&pool).await;

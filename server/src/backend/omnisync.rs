@@ -138,11 +138,42 @@ pub(super) async fn delete_omnisync(
     }
 }
 
+/// Cancel a book's waiting or running match
+///
+/// Stops the book's generation if one is waiting or running, and takes it out of the
+/// queue. A finished map stays in use. Does nothing when no generation is pending. Needs
+/// an admin account.
+#[utoipa::path(
+    delete,
+    path = "/api/books/{uuid}/omnisync/request",
+    tag = "Progress",
+    params(("uuid" = String, Path, description = "The book's uuid.")),
+    responses(
+        (status = 204, description = "Cancelled, or nothing was pending."),
+        (status = 403, description = "You aren't an admin."),
+        (status = 404, description = "No book has that uuid."),
+    ),
+)]
+pub(super) async fn cancel_omnisync_request(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    Path(uuid): Path<String>,
+) -> Response {
+    match omnisync::cancel_request(&state.pool, &uuid).await {
+        Ok(running) => {
+            state.worker.omnisync_cancel(&running);
+            state.worker.omnisync_wake();
+            StatusCode::NO_CONTENT.into_response()
+        }
+        Err(e) => error_response("omnisync cancel", e),
+    }
+}
+
 /// List what a book's match can be generated from
 ///
 /// The book's EPUB files and audio sources for the generate dialog: each audio file on
-/// its own and, when there are several, all of them played in order. Each audio choice
-/// carries roughly how long generating takes on this server. Needs an admin account.
+/// its own and, when there are several, all of them played in order. Needs an admin
+/// account.
 #[utoipa::path(
     get,
     path = "/api/books/{uuid}/omnisync/choices",
