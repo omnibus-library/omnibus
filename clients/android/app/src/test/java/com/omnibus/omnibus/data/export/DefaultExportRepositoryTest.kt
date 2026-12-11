@@ -23,26 +23,30 @@ import io.kotest.property.Exhaustive
 import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.collection
 import java.io.File
+import java.net.SocketTimeoutException
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.launch
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import mockwebserver3.SocketEffect
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
+import okio.Source
+import okio.Timeout
+import okio.buffer
 
 private const val SEND = "/api/kindle/send"
 private const val STATUS = "/api/kindle/send/status"
@@ -52,6 +56,9 @@ private const val ONE_MIB = 1024 * 1024
 private const val PENDING = """{"status":"pending"}"""
 private const val SENT = """{"status":"sent"}"""
 private const val TASK_7 = """{"task_id":7}"""
+
+/** A saved server address for a test whose requests never reach the network. */
+private val SAVED_SERVER = "http://export.test/".toHttpUrl()
 
 private fun kepubPath(uuid: String) = "/api/ebooks/$uuid/kepub"
 
@@ -79,11 +86,6 @@ private fun seq(vararg responses: MockResponse): () -> MockResponse {
 /** The request target as the client wrote it: encoded path plus query. */
 private fun RecordedRequest.target(): String = url.encodedPath + url.encodedQuery?.let { "?$it" }.orEmpty()
 
-private suspend fun waitUntil(condition: () -> Boolean) {
-    withTimeout(5_000) {
-        while (!condition()) delay(10)
-    }
-}
 
 /** A test server that records every request and answers through [respond], which a test replaces. */
 private class RecordingServer(private val server: MockWebServer) {
@@ -126,13 +128,41 @@ private inline fun <T> withStore(usable: Long = Long.MAX_VALUE, block: (TestExpo
 private inline fun <T> withServerAndStore(block: (RecordingServer, TestExportFileStore) -> T): T =
     withServer { server -> withStore { store -> block(server, store) } }
 
-/** Runs a request with a read timeout short enough for [slowHeaders] to trip it. */
-private fun shortTimeoutExecute(): suspend (Request) -> Response {
-    val client = OkHttpClient.Builder().readTimeout(200, TimeUnit.MILLISECONDS).build()
-    return { client.newCall(it).execute() }
+/** Times out before the headers [timeouts] times, as a slow KEPUB conversion does, then runs the request for real. */
+private fun timingOutExecute(timeouts: Int = Int.MAX_VALUE): suspend (Request) -> Response {
+    val client = OkHttpClient()
+    var remaining = timeouts
+    return { request ->
+        if (remaining-- > 0) throw SocketTimeoutException("timeout")
+        client.newCall(request).execute()
+    }
 }
 
-private fun slowHeaders(): MockResponse = file(randomFileBytes()).newBuilder().headersDelay(2, TimeUnit.SECONDS).build()
+/** A 200 whose body never ends, which calls [onFirstRead] once the download has started writing it. */
+private fun endlessDownload(onFirstRead: () -> Unit): suspend (Request) -> Response = { request ->
+    var started = false
+    val body = object : Source {
+        override fun read(sink: Buffer, byteCount: Long): Long {
+            if (!started) {
+                started = true
+                onFirstRead()
+            }
+            sink.writeByte(1)
+            return 1
+        }
+
+        override fun timeout(): Timeout = Timeout.NONE
+
+        override fun close() = Unit
+    }
+    Response.Builder()
+        .request(request)
+        .protocol(Protocol.HTTP_1_1)
+        .code(200)
+        .message("OK")
+        .body(body.buffer().asResponseBody())
+        .build()
+}
 
 /** The two ways of saving an ebook, which fail alike. */
 private enum class EbookSave { Kepub, Ebook }
@@ -161,8 +191,7 @@ class DefaultExportRepositoryTest : DescribeSpec({
     fun sut(
         baseUrl: HttpUrl? = null,
         fileStore: ExportFileStore = TestExportFileStore(File(System.getProperty("java.io.tmpdir"), randomString())),
-        timings: ExportTimings = ExportTimings(pollIntervalMillis = 1, pollBudgetMillis = 50, kepubAttempts = 2),
-        dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+        timings: ExportTimings = ExportTimings(pollIntervalMillis = 1, pollBudgetMillis = 5, kepubAttempts = 2),
         execute: (suspend (Request) -> Response)? = null,
     ): DefaultExportRepository {
         val client = OmnibusHttpClient(
@@ -172,7 +201,7 @@ class DefaultExportRepositoryTest : DescribeSpec({
             authClientMetadataInterceptor = AuthClientMetadataInterceptor(TestClientInfo()),
         )
         return DefaultExportRepository(
-            ioDispatcher = dispatcher,
+            ioDispatcher = Dispatchers.Unconfined,
             omnibusHttpClient = client,
             fileStore = fileStore,
             timings = timings,
@@ -221,7 +250,10 @@ class DefaultExportRepositoryTest : DescribeSpec({
                     withServer { server ->
                         server.on("POST $SEND" to { reply(200, TASK_7) }, "GET $STATUS" to { reply(200, PENDING) })
 
-                        sut(server.url).sendToKindle(randomString()) shouldBe KindleSendResult.Unconfirmed
+                        val onePoll = ExportTimings(pollIntervalMillis = 1, pollBudgetMillis = 1, kepubAttempts = 2)
+
+                        sut(server.url, timings = onePoll).sendToKindle(randomString()) shouldBe
+                            KindleSendResult.Unconfirmed
                     }
                 }
             }
@@ -306,9 +338,9 @@ class DefaultExportRepositoryTest : DescribeSpec({
             it("#118 TC-42: retries") {
                 withServerAndStore { server, store ->
                     val uuid = randomString()
-                    server.on("GET ${kepubPath(uuid)}" to seq(slowHeaders(), file(randomFileBytes())))
+                    server.on("GET ${kepubPath(uuid)}" to { file(randomFileBytes()) })
 
-                    sut(server.url, store, execute = shortTimeoutExecute()).saveKepub(uuid, randomString())
+                    sut(server.url, store, execute = timingOutExecute(timeouts = 1)).saveKepub(uuid, randomString())
                         .shouldBeInstanceOf<ExportSaveResult.Saved>()
                 }
             }
@@ -317,10 +349,9 @@ class DefaultExportRepositoryTest : DescribeSpec({
                 it("#118 TC-42: gives up as unreachable") {
                     withServerAndStore { server, store ->
                         val uuid = randomString()
-                        val response = slowHeaders()
-                        server.on("GET ${kepubPath(uuid)}" to { response })
+                        server.on("GET ${kepubPath(uuid)}" to { file(randomFileBytes()) })
 
-                        sut(server.url, store, execute = shortTimeoutExecute()).saveKepub(uuid, randomString()) shouldBe
+                        sut(server.url, store, execute = timingOutExecute()).saveKepub(uuid, randomString()) shouldBe
                             ExportSaveResult.Unreachable
                     }
                 }
@@ -488,25 +519,15 @@ class DefaultExportRepositoryTest : DescribeSpec({
 
         context("when the download is cancelled") {
             it("#118 TC-49: deletes the folder") {
-                withServerAndStore { server, store ->
-                    val uuid = randomString()
-                    server.on(
-                        "GET ${ebookPath(uuid)}" to {
-                            MockResponse.Builder()
-                                .code(200)
-                                .body(Buffer().write(ByteArray(ONE_MIB) { 1 }))
-                                .throttleBody(16L * 1024, 50, TimeUnit.MILLISECONDS)
-                                .build()
-                        },
-                    )
+                withStore { store ->
+                    lateinit var save: Job
+                    val repository = sut(SAVED_SERVER, store, execute = endlessDownload { save.cancel() })
 
                     coroutineScope {
-                        val job = async(Dispatchers.IO) {
-                            sut(server.url, store, dispatcher = Dispatchers.IO)
-                                .saveEbook(uuid, randomString(), "epub", expectedBytes = 0)
+                        save = launch(start = CoroutineStart.LAZY) {
+                            repository.saveEbook(randomString(), randomString(), "epub", expectedBytes = 0)
                         }
-                        waitUntil { store.folders.singleOrNull()?.listFiles().orEmpty().isNotEmpty() }
-                        job.cancelAndJoin()
+                        save.join()
                     }
 
                     store.folders.single().exists() shouldBe false

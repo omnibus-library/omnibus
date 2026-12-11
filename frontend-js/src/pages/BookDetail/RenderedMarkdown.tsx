@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent } from "react";
+import type { KeyboardEvent, MouseEvent, Ref } from "react";
 import { classes } from "../../classes";
 
 const SPOILER = "spoiler";
@@ -47,6 +47,8 @@ type RenderedMarkdownProps = {
   md: string;
   className?: string;
   testId?: string;
+  /** The body's root element, for a clamp that needs measuring. */
+  ref?: Ref<HTMLDivElement>;
 };
 
 /** Journal-pipeline Markdown as the server rendered it, with `||spoilers||` that reveal on a click or a key. */
@@ -55,11 +57,13 @@ export function RenderedMarkdown({
   md,
   className,
   testId,
+  ref,
 }: RenderedMarkdownProps) {
   if (html === null) {
     // Shown as written, escaped, until the server's rendering lands.
     return (
       <div
+        ref={ref}
         className={classes("bd-journal-entry-body", className)}
         data-testid={testId}
       >
@@ -70,6 +74,7 @@ export function RenderedMarkdown({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: delegates to the spoilers inside the server-rendered body
     <div
+      ref={ref}
       onClick={revealOnClick}
       onKeyDown={revealOnKey}
       className={classes("bd-journal-entry-body", className)}

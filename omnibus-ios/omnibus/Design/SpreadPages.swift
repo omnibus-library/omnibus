@@ -5,7 +5,11 @@
 //  The choice reads the size the view has with the keyboard down. A field's
 //  keyboard shrinks the live size, which on an iPad held upright made it wider
 //  than tall: the page flipped to two panes, the field was rebuilt in the other
-//  layout, lost focus, the keyboard closed, and the page flipped back.
+//  layout, lost focus, the keyboard closed, and the page flipped back. Reading
+//  past the keyboard's safe area is not enough: on the iPhone Duo opened on its
+//  side the keyboard shrinks even that, ahead of any keyboard notification. So a
+//  size that only got shorter keeps the one before; a turn or fold changes the
+//  width or the fold, and is taken.
 
 import SwiftUI
 
@@ -13,6 +17,15 @@ import SwiftUI
 struct PaneGeometry: Equatable {
     var size: CGSize
     var fold: Fold?
+
+    /// The geometry to lay out by once `measured` comes in: one only shorter than `steady`, with the
+    /// same width and fold, is the keyboard's doing and keeps `steady`.
+    static func settle(_ steady: PaneGeometry?, measured: PaneGeometry) -> PaneGeometry {
+        guard let steady, measured.size.width == steady.size.width, measured.fold == steady.fold,
+              measured.size.height < steady.size.height
+        else { return measured }
+        return steady
+    }
 }
 
 /// A `GeometryReader` that also hands its content the `PaneGeometry` to choose a layout from.
@@ -32,7 +45,7 @@ struct PaneGeometryReader<Content: View>: View {
                 .ignoresSafeArea(.keyboard)
                 .onGeometryChange(for: PaneGeometry.self) {
                     PaneGeometry(size: $0.size, fold: $0.activeFold)
-                } action: { steady = $0 }
+                } action: { steady = PaneGeometry.settle(steady, measured: $0) }
         }
     }
 }

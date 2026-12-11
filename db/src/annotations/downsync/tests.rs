@@ -101,6 +101,7 @@ fn kepub_cache(dir: &std::path::Path, book_id: i64) -> EnvVarGuard {
 
 fn web_highlight(uuid: &str, cfi: &str, client_id: Option<&str>) -> CreateHighlight {
     CreateHighlight {
+        audience: None,
         book_uuid: uuid.to_string(),
         epub_cfi_range: cfi.to_string(),
         color: HighlightColor::Amber,

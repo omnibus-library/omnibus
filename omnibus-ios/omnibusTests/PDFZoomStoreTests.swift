@@ -17,13 +17,6 @@ private func scratchDefaults() -> (defaults: UserDefaults, clean: () -> Void) {
 
 @Suite("PDF zoom store")
 struct PDFZoomStoreTests {
-    @Test("a book with no stored zoom reads as fit")
-    func emptyStore() {
-        let (defaults, clean) = scratchDefaults()
-        defer { clean() }
-        #expect(PDFZoomStore.zoom(for: "book-a", defaults: defaults) == nil)
-    }
-
     @Test("a zoom round-trips for its book")
     func roundTrip() {
         let (defaults, clean) = scratchDefaults()

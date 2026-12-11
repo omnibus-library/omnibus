@@ -1,7 +1,9 @@
 package com.omnibus.omnibus.feature.reader.note
 
+import com.omnibus.omnibus.R
 import com.omnibus.omnibus.testing.randomString
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Exhaustive
 import io.kotest.property.checkAll
@@ -72,6 +74,46 @@ class ReaderNoteComposerTest : DescribeSpec({
                     deleting = true,
                 )
                 state.canSave shouldBe false
+            }
+        }
+    }
+
+    describe("the title") {
+        context("when the note is new") {
+            it("#331 TC-20: reads New note") {
+                NoteComposerState(randomString(), quote = null).title shouldBe R.string.reader_note_title_new
+            }
+        }
+
+        context("when an existing note is open") {
+            it("#332 TC-22: reads Edit note") {
+                val note = randomString()
+                NoteComposerState(randomString(), quote = null, text = note, existing = note).title shouldBe
+                    R.string.reader_note_title_edit
+            }
+        }
+    }
+
+    describe("the error under the field") {
+        context("when no write has failed") {
+            it("#331 TC-21: is not shown") {
+                NoteComposerState(randomString(), quote = null, text = randomString()).error.shouldBeNull()
+            }
+        }
+
+        context("when the last save failed") {
+            it("#331 TC-21: reads Couldn't save note") {
+                NoteComposerState(randomString(), quote = null, failed = true).error shouldBe
+                    R.string.reader_note_save_failed
+            }
+        }
+
+        context("when the last delete failed") {
+            it("#332 TC-25: reads Couldn't delete note, whether or not a save failed too") {
+                checkAll(Exhaustive.boolean()) { saveFailed ->
+                    NoteComposerState(randomString(), quote = null, failed = saveFailed, deleteFailed = true).error shouldBe
+                        R.string.reader_note_delete_failed
+                }
             }
         }
     }

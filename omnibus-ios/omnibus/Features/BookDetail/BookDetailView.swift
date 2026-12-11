@@ -64,6 +64,8 @@ struct BookDetailView: View {
     @State private var scrolledPast = false
     /// Whether the tab strip has reached the top bar and is riding there.
     @State private var tabsPinned = false
+    /// Whether the Highlights search field has focus: the action bar then stays under the keyboard.
+    @State private var searchFocused = false
     @State private var showShelfPicker = false
     @State private var showAlignment = false
     @State private var showBookmarks = false
@@ -406,7 +408,8 @@ struct BookDetailView: View {
     }
 
     private func content(_ book: Book) -> some View {
-        // The keyboard-down size: a note field's keyboard must not flip the page's layout.
+        // The keyboard-down size: a note field's keyboard must not flip the page's layout, nor
+        // shorten the column so a search's few results drop the pinned tabs.
         PaneGeometryReader { pane, geometry in
             let clearance = Self.cornerClearance(insets: geometry.safeAreaInsets, sideBar: sideBarEdge)
             Group {
@@ -418,7 +421,7 @@ struct BookDetailView: View {
                 ) {
                     twoPaneContent(book, split: split, height: pane.size.height - clearance)
                 } else {
-                    columnContent(book, height: geometry.size.height - clearance)
+                    columnContent(book, height: pane.size.height - clearance)
                 }
             }
             // Safe area rather than padding, so the backdrop and bar slab still reach the top edge.
@@ -514,10 +517,13 @@ struct BookDetailView: View {
                 }
             }
             .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.immediately)
             .safeAreaInset(edge: .top, spacing: 0) {
                 Color.clear.frame(height: Self.barRow)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(book) }
+            // The bar stays put under the keyboard, so the results above it stay in view.
+            .ignoresSafeArea(searchFocused ? [.keyboard] : [], edges: .bottom)
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 let offset = geometry.contentOffset.y + geometry.contentInsets.top
                 return offset > StageCover.height + 30
@@ -570,16 +576,25 @@ struct BookDetailView: View {
                     jumpClearance: Self.tabStrip + 16
                 )
             case .reviews:
-                BookReviewsTab(book: book, model: model, onCompose: composeReview)
+                // The journal sits outside the reviews' own states, so it never waits on them.
+                VStack(alignment: .leading, spacing: 32) {
+                    BookReviewsTab(book: book, model: model, onCompose: composeReview)
+                    BookJournalSection(
+                        book: book,
+                        model: model,
+                        viewerId: app.user?.id,
+                        onWrite: { composing = .new },
+                        onOpenEntry: { openJournal = $0 }
+                    )
+                }
             case .highlights:
                 BookHighlightsTab(
                     book: book,
                     model: model,
-                    viewerId: app.user?.id,
                     onQuote: { quote($0) },
                     onOpenInBook: { openInBook($0, book) },
-                    onWrite: { composing = .new },
-                    onOpenEntry: { openJournal = $0 }
+                    jumpClearance: Self.tabStrip + 16,
+                    onSearchFocus: { searchFocused = $0 }
                 )
             case .files:
                 BookFilesTab(book: book, model: model) { showAlignment = true }

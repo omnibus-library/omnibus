@@ -21,14 +21,16 @@ export type MoreMenuItem = {
   note?: string;
   /** A second line under the label, read as the item's description rather than its name. */
   description?: string;
+  /** Leaves the menu open once chosen, for a checkbox among several that can be ticked together. */
+  keepOpen?: boolean;
 };
 
 const ITEMS = '[role^="menuitem"]:not(:disabled)';
 
 /**
- * The ⋯ menu's popup over a click-away scrim; choosing an item closes it first. Focus starts on
- * the checked item, else the first; the arrows, Home and End move it; Escape and Tab close;
- * closing hands focus back to what opened it.
+ * The ⋯ menu's popup over a click-away scrim; choosing an item closes it first, unless the item
+ * keeps it open. Focus starts on the checked item, else the first; the arrows, Home and End move
+ * it; Escape and Tab close; closing hands focus back to what opened it.
  */
 export function MoreMenu({
   label,
@@ -113,7 +115,7 @@ export function MoreMenu({
             }
             disabled={item.disabled}
             onClick={() => {
-              onClose();
+              if (!item.keepOpen) onClose();
               item.onSelect();
             }}
           >

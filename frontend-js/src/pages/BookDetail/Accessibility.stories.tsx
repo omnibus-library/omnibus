@@ -5,10 +5,12 @@ import {
   getGetAlignmentMockHandler200,
   getGetBookHouseholdMockHandler200,
   getGetBookInsightsMockHandler200,
+  getGetEbookChaptersMockHandler200,
   getGetProgressMockHandler200,
   getGetSuggestionsMockHandler200,
 } from "../../api/generated/omnibus.msw";
 import { nowSecs } from "../../format";
+import { found, nth } from "../../testing/dom";
 import {
   bookDetailHandlers,
   highlightsHandlers,
@@ -17,6 +19,9 @@ import {
   readStatusHandlers,
   reviewHandlers,
 } from "../../testing/handlers";
+import { PIRANESI_15 } from "../../testing/highlightBooks";
+import { withATouchScreen } from "../../testing/touch";
+import { atWidth } from "../../testing/viewport";
 import {
   aWireAlignment,
   aWireBook,
@@ -33,6 +38,7 @@ import {
   aWireReview,
   aWireSuggestion,
   aWireWishlist,
+  LONG_REVIEW_BODY,
   WIRE_ADA,
 } from "../../testing/wire";
 import { BookDetail } from "./BookDetail";
@@ -233,24 +239,38 @@ function colorIn(scope: Element, expression: string) {
 
 const sizeOf = (element: Element) => element.getBoundingClientRect();
 
+/** Moves focus onto `control`, as a keyboard would, and expects a solid ring of at least 2px. */
+async function expectRing(control: HTMLElement) {
+  control.focus();
+  await expect(control).toHaveFocus();
+  const style = getComputedStyle(control);
+  await expect(style.outlineStyle).toBe("solid");
+  await expect(Number.parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
+}
+
+const reach = (control: Element) =>
+  Math.min(sizeOf(control).width, sizeOf(control).height);
+
 export const TextIsNeverUnder13px: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await canvas.findByRole("heading", { level: 1 });
     await canvas.findByRole("heading", { name: "Your reading" });
     await waitFor(() =>
       expect(
-        canvas.queryByText(/Gathering|Tallying|Finding|Checking your shelves/),
+        canvas.queryByText(
+          /Gathering|Tallying|Finding|Placing|Checking your shelves/,
+        ),
       ).toBeNull(),
     );
     const found = [...smallText(canvasElement)];
 
-    for (const name of ["Reviews", "Highlights & Journal", "Files & Details"]) {
+    for (const name of ["Reviews & Journal", "Highlights", "Files & Details"]) {
       const panel = await openTab(canvas, userEvent, name);
       await panel.findAllByRole("heading");
       await waitFor(() =>
         expect(
           canvas.queryByText(
-            /Gathering|Tallying|Finding|Checking your shelves/,
+            /Gathering|Tallying|Finding|Placing|Checking your shelves/,
           ),
         ).toBeNull(),
       );
@@ -387,7 +407,7 @@ function declaredColor(selector: string) {
 export const ReviewStarsHoverInInkOffTheStage: Story = {
   globals: { theme: "light" },
   play: async ({ canvas, userEvent }) => {
-    const reviews = await openTab(canvas, userEvent, "Reviews");
+    const reviews = await openTab(canvas, userEvent, "Reviews & Journal");
     const stars = (await reviews.findByTestId("review-stars")) as HTMLElement;
 
     // Off the stage a pale accent would vanish on a light page, so hover darkens to ink.
@@ -405,9 +425,9 @@ export const ReviewStarsHoverInInkOffTheStage: Story = {
 export const QuoteBackActionsRingInCream: Story = {
   globals: { theme: "light" },
   play: async ({ canvas, userEvent }) => {
-    const journal = await openTab(canvas, userEvent, "Highlights & Journal");
+    const journal = await openTab(canvas, userEvent, "Highlights");
     const make = await journal.findByRole("button", {
-      name: "Make quote card",
+      name: "Quote card",
     });
     make.focus();
 
@@ -462,8 +482,82 @@ export const SuggestionsScrollWithAThinBarOnAFinePointer: Story = {
   },
 };
 
+/** Piranesi's seven parts and fifteen highlights in the book these stories draw, whose alignment (sync link and audio) stays. */
+const piranesiHighlights = () => [
+  getGetEbookChaptersMockHandler200(PIRANESI_15.chapters),
+  ...highlightsHandlers(PIRANESI_15.highlights),
+];
+
+/** Opens the Highlights tab of the Piranesi fixture: its map, view switch, colour toggle, search and cards. */
+async function openHighlights(canvas: Canvas, userEvent: User) {
+  const tab = await openTab(canvas, userEvent, "Highlights");
+  await tab.findByTestId("book-map");
+  return tab;
+}
+
+/** What a control is called in a failure message: its label, else its words, else its class. */
+const nameOfControl = (control: Element) =>
+  control.getAttribute("aria-label") ||
+  control.textContent ||
+  control.className;
+
+const buttonsIn = (tab: Canvas, group: string) =>
+  within(tab.getByRole("group", { name: group })).getAllByRole("button");
+
+/** Every control the Highlights tab adds to a phone, each reaching 44px on its smaller side. */
+async function expectHighlightsTargetsOnAPhone(
+  tab: Canvas,
+  userEvent: User & { type: (el: Element, text: string) => Promise<void> },
+) {
+  const buttons = [
+    tab.getByRole("button", { name: "Jump to chapter" }),
+    ...buttonsIn(tab, "Highlights view"),
+    ...buttonsIn(tab, "Colour"),
+    tab.getByRole("button", { name: "Search highlights" }),
+    ...tab.getAllByRole("button", { name: "Highlight actions" }),
+  ];
+  // The view switch's two buttons, "All" and five colours, and every card's ⋯.
+  await expect(buttons.length).toBeGreaterThanOrEqual(1 + 2 + 6 + 1 + 15);
+  for (const button of buttons) {
+    // A card off the screen is skipped until it is near, so its button has no box to measure.
+    button.scrollIntoView({ block: "center" });
+    await expect(reach(button), nameOfControl(button)).toBeGreaterThanOrEqual(
+      44,
+    );
+  }
+
+  await userEvent.click(tab.getByRole("button", { name: "Search highlights" }));
+  const field = tab.getByRole("searchbox", { name: "Search highlights" });
+  await userEvent.type(field, "the");
+  // The field fills its row as the scope switch under it does.
+  const row = (el: Element, group: string) =>
+    found(el.closest(group), group).getBoundingClientRect().width;
+  await expect(
+    Math.abs(
+      row(field, ".hl-search") -
+        row(nth(buttonsIn(tab, "Search in"), 0), ".hl-scope"),
+    ),
+  ).toBeLessThan(1);
+  const typed = [
+    field,
+    tab.getByRole("button", { name: "Clear search" }),
+    ...buttonsIn(tab, "Search in"),
+  ];
+  await expect(typed).toHaveLength(5);
+  for (const control of typed) {
+    await expect(reach(control), nameOfControl(control)).toBeGreaterThanOrEqual(
+      44,
+    );
+  }
+}
+
 export const TouchTargetsAtPhoneWidth: Story = {
   ...phone,
+  beforeEach({ msw }) {
+    msw.use(...piranesiHighlights());
+    // The cards' ⋯ buttons are a touch screen's; a mouse gets the hover tools.
+    return withATouchScreen();
+  },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const go = await canvas.findByRole("button", { name: "3 reviews" });
     await expect(
@@ -478,7 +572,9 @@ export const TouchTargetsAtPhoneWidth: Story = {
       ).toBeGreaterThanOrEqual(44);
     }
 
-    const journal = await openTab(canvas, userEvent, "Highlights & Journal");
+    const reviews = await openTab(canvas, userEvent, "Reviews & Journal");
+    // The household's cards can offer Read more too, so the journal's is looked up inside the journal.
+    const journal = within(await reviews.findByTestId("journal-section"));
     const more = await journal.findByRole("button", { name: "Read more" });
     await expect(sizeOf(more).height).toBeGreaterThanOrEqual(44);
     const actions = canvasElement.querySelectorAll(".bp-entry-actions .btn");
@@ -486,6 +582,11 @@ export const TouchTargetsAtPhoneWidth: Story = {
     for (const action of actions) {
       await expect(sizeOf(action).height).toBeGreaterThanOrEqual(44);
     }
+
+    await expectHighlightsTargetsOnAPhone(
+      await openHighlights(canvas, userEvent),
+      userEvent,
+    );
 
     const files = await openTab(canvas, userEvent, "Files & Details");
     const add = await files.findByRole("link", { name: "Add publisher" });
@@ -498,6 +599,150 @@ export const TouchTargetsAtPhoneWidth: Story = {
     for (const link of synclinks) {
       await expect(sizeOf(link).height).toBeGreaterThanOrEqual(44);
     }
+  },
+};
+
+export const HighlightsControlsShowARing: Story = {
+  ...atWidth(1440),
+  beforeEach({ msw }) {
+    msw.use(...piranesiHighlights());
+  },
+  play: async ({ canvas, userEvent }) => {
+    const tab = await openHighlights(canvas, userEvent);
+    const first = nth(await tab.findAllByTestId("highlight-card"), 0);
+    const card = within(first);
+    const tools = found(
+      first.querySelector<HTMLElement>(".bp-quote-tools"),
+      "the card's tools",
+    );
+    const map = within(tab.getByTestId("book-map"));
+
+    // The tools are hidden until the card is reached, and taking focus brings them out with a ring.
+    await expect(getComputedStyle(tools).opacity).toBe("0");
+    const rung = [
+      nth(map.getAllByRole("button"), 0),
+      nth(buttonsIn(tab, "Highlights view"), 0),
+      nth(buttonsIn(tab, "Colour"), 1),
+      tab.getByRole("searchbox", { name: "Search highlights" }),
+      card.getByRole("button", { name: "Quote card" }),
+      card.getByRole("button", { name: "Highlight actions" }),
+    ];
+    for (const control of rung) {
+      await expectRing(control);
+    }
+    await waitFor(() => expect(getComputedStyle(tools).opacity).toBe("1"));
+  },
+};
+
+export const HighlightsControlsShowARingOnAPhone: Story = {
+  ...phone,
+  beforeEach({ msw }) {
+    msw.use(...piranesiHighlights());
+  },
+  play: async ({ canvas, userEvent }) => {
+    const tab = await openHighlights(canvas, userEvent);
+
+    await expectRing(tab.getByRole("button", { name: "Jump to chapter" }));
+    const open = tab.getByRole("button", { name: "Search highlights" });
+    await expectRing(open);
+    await userEvent.click(open);
+    await userEvent.type(
+      tab.getByRole("searchbox", { name: "Search highlights" }),
+      "the",
+    );
+    await expectRing(tab.getByRole("button", { name: "Clear search" }));
+    await expectRing(nth(buttonsIn(tab, "Search in"), 1));
+  },
+};
+
+export const CompactReviewControlsRingAndReach44AtPhoneWidth: Story = {
+  ...phone,
+  beforeEach({ msw }) {
+    msw.use(
+      ...reviewHandlers({
+        mine: aWireReview({
+          stars: 4,
+          ...LONG_REVIEW_BODY,
+          notes_md: "Lend to Sam.",
+          notes_html: "<p>Lend to Sam.</p>",
+        }),
+        others: [
+          aWireOtherReview({
+            user_id: 7,
+            username: "grace",
+            stars: 4.5,
+            ...LONG_REVIEW_BODY,
+          }),
+          aWireOtherReview({ user_id: 8, username: "linus", stars: 3 }),
+          aWireOtherReview({
+            user_id: 9,
+            username: "tove",
+            stars: 2,
+            spoiler: true,
+            body_md: "The captain ||was the signal|| all along.",
+            body_html: "<p>The captain was the signal all along.</p>",
+          }),
+        ],
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const reviews = await openTab(canvas, userEvent, "Reviews & Journal");
+    const row = await reviews.findByRole("list", { name: "Household reviews" });
+    const readYours = await reviews.findByRole("button", {
+      name: "Read your review",
+    });
+    const readMore = await within(row).findByRole("button", {
+      name: "Read more",
+    });
+    const seeAll = reviews.getByRole("button", { name: "See all" });
+
+    for (const button of [readYours, readMore, seeAll]) {
+      await expectRing(button);
+      await expect(reach(button)).toBeGreaterThanOrEqual(44);
+    }
+    await expectRing(row);
+
+    await userEvent.click(seeAll);
+    const back = await reviews.findByRole("button", {
+      name: "Back to Reviews & Journal",
+    });
+    await expectRing(back);
+    await expect(reach(back)).toBeGreaterThanOrEqual(44);
+  },
+};
+
+export const WriteAReviewRingsAndReaches44AtPhoneWidth: Story = {
+  ...phone,
+  beforeEach({ msw }) {
+    msw.use(...reviewHandlers({}));
+  },
+  play: async ({ canvas, userEvent }) => {
+    const reviews = await openTab(canvas, userEvent, "Reviews & Journal");
+
+    const write = await reviews.findByRole("button", {
+      name: "Write a review",
+    });
+
+    await expectRing(write);
+    await expect(reach(write)).toBeGreaterThanOrEqual(44);
+  },
+};
+
+export const TheFourTabsFitAPhoneAndKeepTheirNames: Story = {
+  ...phone,
+  play: async ({ canvas }) => {
+    const tabs = await canvas.findAllByRole("tab");
+    const strip = canvas.getByRole("tablist", { name: "Book sections" });
+
+    await expect(tabs.map((tab) => tab.innerText)).toEqual([
+      "Overview",
+      "Reviews",
+      "Highlights",
+      "Files",
+    ]);
+    await expect(strip.scrollWidth).toBeLessThanOrEqual(strip.clientWidth);
+    await expect(tabs[1]).toHaveAccessibleName("Reviews & Journal");
   },
 };
 

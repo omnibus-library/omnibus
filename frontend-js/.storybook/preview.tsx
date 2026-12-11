@@ -12,9 +12,11 @@ import {
 import { watchImageLoads } from "../src/imageWatch";
 import { ADA, AppHarness } from "../src/testing/AppHarness";
 import {
+  clubsNavHandler,
   coverHandlers,
   registrationHandler,
   sessionHandler,
+  sharedNotesHandler,
 } from "../src/testing/handlers";
 import "../src/styles/theme.css";
 import "../src/styles/base.css";
@@ -36,7 +38,13 @@ const preview = {
   // Every story starts on the fake API; a story's own `beforeEach` overrides it.
   beforeEach({ msw }) {
     resetImageBusts();
-    msw.use(sessionHandler(), registrationHandler(true), ...coverHandlers);
+    msw.use(
+      sessionHandler(),
+      registrationHandler(true),
+      clubsNavHandler(),
+      sharedNotesHandler(),
+      ...coverHandlers,
+    );
   },
   globalTypes: {
     theme: {

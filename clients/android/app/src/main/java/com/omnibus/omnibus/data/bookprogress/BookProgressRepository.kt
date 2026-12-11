@@ -20,6 +20,9 @@ interface BookProgressRepository {
     /** The book's chapters for the bar, read in one request per source. */
     suspend fun getChapters(bookUuid: String): BookChaptersResult
 
+    /** The book's table of contents with the spine document of each entry, from `GET api/ebooks/{uuid}/chapters`. */
+    suspend fun getChapterList(bookUuid: String): BookChapterListResult
+
     /** The book's reading sessions, newest first, across every page the server has up to the page limit. */
     suspend fun getSessions(bookUuid: String): ReadingSessionsResult
 }
@@ -78,6 +81,26 @@ sealed interface BookChaptersResult {
 
     /** The chapters could not be read. */
     data class Failed(val error: BookProgressError) : BookChaptersResult
+}
+
+/** One entry of a book's table of contents and the spine document it starts in. */
+data class ChapterListEntry(val title: String, val spineIndex: Int)
+
+/** The outcome of [BookProgressRepository.getChapterList]. */
+sealed interface BookChapterListResult {
+
+    /**
+     * [hasText] is false for a book with no EPUB or PDF. [spineCount] is the number of spine documents, 0 without text.
+     * [chapters] keep the server's order and may be empty, as for an EPUB without a table of contents.
+     */
+    data class Success(
+        val hasText: Boolean,
+        val spineCount: Int,
+        val chapters: List<ChapterListEntry>,
+    ) : BookChapterListResult
+
+    /** The list could not be read. */
+    data class Failed(val error: BookProgressError) : BookChapterListResult
 }
 
 /** The outcome of [BookProgressRepository.getSessions]. */

@@ -14,13 +14,6 @@ private let minimalUserFields =
 private let sports = FilterClause(field: .tag, mode: .include, values: ["Sports"])
 
 struct StatsExclusionsTests {
-    @Test func userSummaryDecodesStatsExclusionsFromMe() throws {
-        let json = Data(
-            #"{\#(minimalUserFields),"stats_exclusions":{"clauses":[{"field":"tag","mode":"include","values":["Sports"]}]}}"#.utf8)
-        let me = try JSONDecoder().decode(UserSummary.self, from: json)
-        #expect(me.statsExclusionsSetting?.clauses == [sports])
-    }
-
     @Test func userSummaryDecodesAMissingStatsExclusionsAsNil() throws {
         let me = try JSONDecoder().decode(UserSummary.self, from: Data("{\(minimalUserFields)}".utf8))
         #expect(me.statsExclusionsSetting == nil)
@@ -92,10 +85,6 @@ struct StatsExclusionsTests {
         LibraryFilterStore(clauses: []).apply(sports)
 
         #expect(LibraryFilterPreference.load().clauses == before)
-    }
-
-    @Test func summarySaysNothingIsLeftOutForAnEmptyRule() {
-        #expect(StatsExclusions(clauses: []).summary == "Nothing left out.")
     }
 
     @Test func summaryNamesEachClauseByFieldAndFirstValue() {

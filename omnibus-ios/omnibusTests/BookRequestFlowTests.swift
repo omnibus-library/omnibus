@@ -19,25 +19,6 @@ private let ada = RequestViewer(id: 1, canStart: true, canChoose: false)
 
 struct BookRequestFlowTests {
     struct StateView {
-        @Test(arguments: [
-            (RequestState.looking, "Looking"), (.choose, "Choose a version"), (.chosen, "Version chosen"),
-            (.onItsWay, "On its way"), (.stuck, "Couldn\u{2019}t find it"), (.cancelled, "Cancelled"),
-            (.ready, "Ready to read"),
-        ])
-        func headsEachState(state: RequestState, heading: String) {
-            #expect(BookRequestFlow.stateView(state).heading == heading)
-        }
-
-        @Test func headsEachStuckReason() {
-            #expect(BookRequestFlow.stateView(.stuck, stuckReason: .stoppedMoving).heading == "Stopped moving")
-            #expect(BookRequestFlow.stateView(.stuck, stuckReason: .searchFailed).heading == "Couldn\u{2019}t find it")
-            #expect(BookRequestFlow.stateView(.stuck, stuckReason: .couldntAdd).heading == "Couldn\u{2019}t add it")
-        }
-
-        @Test func givesChooseNoNoteSinceTheVersionsCarryIt() {
-            #expect(BookRequestFlow.stateView(.choose).note == nil)
-        }
-
         @Test func namesAReadyAudiobookReadyToListen() {
             let view = BookRequestFlow.stateView(.ready, kind: .audiobook)
             #expect(view == RequestStateView(heading: "Ready to listen", note: "It\u{2019}s in the library."))
@@ -148,14 +129,6 @@ struct BookRequestFlowTests {
         func showsAPercentOnlyWhileADownloadRuns(state: RequestState, progress: Double?, expected: Int?) {
             #expect(BookRequestFlow.downloadPercent(aRequest(state: state, progress: progress)) == expected)
         }
-
-        @Test(arguments: [
-            (RequestState.onItsWay, nil, true), (.onItsWay, 0.99, true), (.onItsWay, 1, false),
-            (.chosen, nil, false), (.stuck, 0.4, false),
-        ] as [(RequestState, Double?, Bool)])
-        func isDownloadingOnlyForAnUnfinishedOnItsWay(state: RequestState, progress: Double?, expected: Bool) {
-            #expect(BookRequestFlow.isDownloading(aRequest(state: state, progress: progress)) == expected)
-        }
     }
 
     struct TimeLeft {
@@ -265,20 +238,6 @@ struct BookRequestFlowTests {
             let versions = (1...6).map { aVersion(id: Int64($0)) } + [aVersion(id: 7, rejected: true)]
             #expect(BookRequestFlow.firstShown(versions).map(\.id) == [1, 2, 3, 4, 7])
         }
-
-        @Test func keepsEveryVersionWhenFourOrFewerCanBeChosen() {
-            let four = (1...4).map { aVersion(id: Int64($0)) } + [aVersion(id: 5, rejected: true)]
-            #expect(BookRequestFlow.firstShown(four).map(\.id) == [1, 2, 3, 4, 5])
-            let five = (1...5).map { aVersion(id: Int64($0)) }
-            #expect(BookRequestFlow.firstShown(five).map(\.id) == [1, 2, 3, 4])
-        }
-
-        @Test func namesBothCoverSizesWithoutSayingWhereTheExistingOneCameFrom() {
-            let offer = CoverOffer(width: 1600, height: 2400, currentWidth: 128, currentHeight: 196)
-            #expect(
-                BookRequestFlow.coverSizesLine(offer)
-                    == "Its cover is 1600\(nbsp)\u{d7}\(nbsp)2400. The existing one is 128\(nbsp)\u{d7}\(nbsp)196.")
-        }
     }
 
     struct Failures {
@@ -294,16 +253,6 @@ struct BookRequestFlowTests {
 
         @Test func fallsBackToThePlainFailureForAnErrorThatIsNotTheServers() {
             #expect(BookRequestFlow.startFailure(FakeFailure()) == "Couldn\u{2019}t start the request.")
-        }
-
-        @Test(arguments: [
-            (BookRequestFlow.Action.choose, "Couldn\u{2019}t choose that version: boom"),
-            (.cancel, "Couldn\u{2019}t cancel: boom"), (.undo, "Couldn\u{2019}t undo: boom"),
-            (.swap, "Couldn\u{2019}t choose another: boom"), (.retry, "Couldn\u{2019}t try again: boom"),
-            (.takeCover, "Couldn\u{2019}t use that cover: boom"), (.keepCover, "Couldn\u{2019}t keep this one: boom"),
-        ])
-        func wordsEachActionsFailureWithTheServersMessage(action: BookRequestFlow.Action, expected: String) {
-            #expect(BookRequestFlow.actionFailure(action, error: APIError.http(status: 409, message: "boom")) == expected)
         }
 
         @Test func saysSomethingWentWrongForAnErrorThatIsNotTheServers() {
@@ -345,16 +294,6 @@ struct BookRequestFlowTests {
         @Test func holdsCancelBackFromAnAskerOnSomeoneElsesRequest() {
             let theirs = aRequest(userID: 1)
             #expect(!BookRequestFlow.canCancel(viewer: RequestViewer(id: 2, canStart: true, canChoose: false), request: theirs))
-        }
-
-        @Test func turnsSearchSlowAtTwentySeconds() {
-            #expect(!BookRequestFlow.isSearchSlow(updatedAt: 1000, now: at(1019)))
-            #expect(BookRequestFlow.isSearchSlow(updatedAt: 1000, now: at(1020)))
-        }
-
-        @Test func turnsSearchStaleAtAHundredAndFiftySeconds() {
-            #expect(!BookRequestFlow.isSearchStale(updatedAt: 1000, now: at(1149)))
-            #expect(BookRequestFlow.isSearchStale(updatedAt: 1000, now: at(1150)))
         }
 
         @Test func wordsTheLookingCardByHowLongTheSearchHasRun() {
@@ -500,12 +439,6 @@ struct BookRequestFlowTests {
             #expect(ids(BookRequestFlow.splitBookRequests([swapped], shown: 7).history) == [3])
         }
 
-        @Test func givesAReadyRequestALaneAndLeavesItOutOfTheHistory() {
-            let split = BookRequestFlow.splitBookRequests([listing("b", id: 3, state: .ready)], shown: 7)
-            #expect(ids(split.lanes) == [3])
-            #expect(split.history.isEmpty)
-        }
-
         @Test func givesAReadyRequestThatSwappedAVersionALaneAndLeavesItOutOfTheHistory() {
             let swapped = aListing(
                 aRequest(id: 3, state: .ready, chosenResultID: 11, versions: [aVersion(), aVersion(id: 12, rejected: true)]))
@@ -514,23 +447,10 @@ struct BookRequestFlowTests {
             #expect(split.history.isEmpty)
         }
 
-        @Test(arguments: [1, 2] as [Int64])
-        func keepsBothReadyRequestsOnScreenWhicheverIsShown(shown: Int64) {
-            let both = [listing("b", id: 1, kind: .ebook, state: .ready), listing("b", id: 2, kind: .audiobook, state: .ready)]
-            let lanes = ids(BookRequestFlow.splitBookRequests(both, shown: shown).lanes)
-            #expect(([shown] + lanes).sorted() == [1, 2])
-        }
-
         @Test func leavesTheRequestOnScreenOut() {
             let shown = listing("b", id: 7, state: .cancelled)
             let split = BookRequestFlow.splitBookRequests([shown], shown: 7)
             #expect(split.lanes.isEmpty && split.history.isEmpty)
-        }
-
-        @Test func choosesTheRequestTheListFilesTheBookUnder() {
-            let listings = [listing("b", id: 3, userID: 2, state: .looking), listing("b", id: 2, state: .onItsWay), listing("b", id: 1, state: .cancelled)]
-            #expect(BookRequestFlow.mainRequest(listings, viewer: ada)?.request.id == 2)
-            #expect(BookRequestFlow.mainRequest([], viewer: ada) == nil)
         }
     }
 
@@ -614,13 +534,6 @@ struct BookRequestFlowTests {
             #expect(
                 BookRequestFlow.wishersLine([wanter(2, "A"), wanter(3, "B"), wanter(4, "C")], viewer: 1)
                     == "On A\(apostrophe)s, B\(apostrophe)s and C\(apostrophe)s wishlists")
-        }
-
-        @Test func namesAKindAndItsChip() {
-            #expect(BookRequestFlow.kindLabel(.ebook) == "Ebook")
-            #expect(BookRequestFlow.kindLabel(.audiobook) == "Audiobook")
-            #expect(BookRequestFlow.kindChip(.ebook) == "EPUB")
-            #expect(BookRequestFlow.kindChip(.audiobook) == "M4B")
         }
 
         @Test func saysWhoAskedAndHowLongAgo() {

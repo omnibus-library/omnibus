@@ -257,6 +257,38 @@ edition's comparison the blanks it would fill start ticked and the values it wou
 replace don't. Applying moves the ticked rows into the draft and stays put, so the
 next edition compares against what the last one filled in.
 
+The Highlights tab opens with the book map the web's does. Its rules are pure Swift in
+`BookMap.swift`, `HighlightList.swift` and `HighlightsBrowse.swift`, ported from the web's
+`bookMap.ts` and `highlightList.ts` with their test cases, so the two clients put a passage in
+the same chapter. The columns come from the alignment's table of contents, else from
+`GET /api/ebooks/{uuid}/chapters` (a PDF's outline, or sections and page ranges when there is
+none) — read when the tab first opens, not with the page — and nothing is drawn until both
+reads and the reader's position have answered (`BookMapRules.tabStructure`). The marker takes
+the stage's own percent, so the two never disagree. The open rule is taken once when the map
+first draws, so opening a chapter never reorders the rows under the reader's hand. What each
+sort and search reads off a highlight (its document, its place in it, its note's text) is
+indexed once when the highlights arrive (`HighlightIndex`), not on every redraw.
+
+The same map lists other readers' notes, and a club's Notes tab is the same map. The tab's body is
+`HighlightsBrowser`, fed a `BookMapItems`: what it counts (marks, row counts, the open rule, the All
+view) and what it lists beside them uncounted. The book page counts the reader's own highlights
+and lists clubmates' unlocked notes beside them; a club's Notes counts every note on the tab. A
+shared note becomes a highlight-shaped item with no anchor (`SharedNote.asHighlight`), placed by
+the spine document and chapter title the server filed it under, its passage order kept by
+`HighlightIndex` positions; `SharedNoteIndex` looks up its writer by id for the card's byline and
+the faces over its column. The book page's select mode (`HighlightSelection`) ticks only what the
+filters show and drops what a filter hides; sharing goes through the bulk audience route in one
+request, recolour and delete through the outbox one highlight at a time. The book page stays quiet
+(`NoteAudienceChoice.isQuiet`) for a reader in no club, with nothing shared and no note to see: no
+audience tag, "Who can see it", select-to-share or locked count.
+
+Search works with or without a map: a book with no map (one document, no text, chapters that
+failed to load) lists its notes flat in book order with the same field, scopes and colour filter,
+through the same `HighlightList.filtered`. The page keeps its action bar under the keyboard while
+the field has focus (`ignoresSafeArea(.keyboard)`, driven by the browser's `onSearchFocus`), so the
+results above it stay in view. Cancel swaps search's controls back for the tab's, which are a
+different height, so it scrolls the results back to where they stood (`holdResults`).
+
 ## Reader
 
 **Why the reader is a WebView.** iOS ships no EPUB renderer, and epub.js already
@@ -411,7 +443,8 @@ builds the app unchanged and every answer is "none".
   they govern. The book page and both spreads pick one pane or two from the
   keyboard-down size (`PaneGeometryReader`): read live, a field's keyboard flipped an
   upright iPad to two panes, which rebuilt the field, dropped its focus and flipped it
-  back. The player's arrangement, `CoverGrid` and `onFoldSpanChange` still measure live.
+  back. On a Duo opened on its side the keyboard shortens even that size, so a size that
+  only got shorter keeps the last one (`PaneGeometry.settle`). The player's arrangement, `CoverGrid` and `onFoldSpanChange` still measure live.
 - **Full-screen surfaces.** The reader and the player, which no tab bar shows on,
   take the side column back: the system reports what really occludes it as
   `ReservedRegion`s of kind `.occlusion` (the status bar's housing, and the camera
@@ -488,6 +521,34 @@ worktree's own; the recipe is the
 [ios-validate skill](../.claude/skills/ios-validate/SKILL.md). The release guard
 covers this hook too.
 
+**Clubs are online-only.** Clubs (a row under You › Library while clubs are in
+beta, not a tab) and club pages (`Features/Clubs/`)
+read and write through `ClubsAPI`, straight to `APIClient` with no `Cache.live`
+and nothing in the outbox, so offline they show the empty state the moment the
+client's back-off throws `APIError.offline`. `ClubsAvailability` remembers the
+server's last answer: a 403 with the body `clubs_disabled` (the admin switch)
+hides the row and closes any club screen left open, any club read that answers
+brings it back, and an offline launch
+keeps the last answer so the offline state stays reachable.
+
+**Shared notes ride the highlight, not the outbox.** Who sees a highlight is
+part of it, like its colour: the reader's passage menu has a Seen by row
+(`AnnotationMenu`, EPUB only), and the choice travels in the queued
+`CreateHighlight` as `audience`, so one made offline shares when it lands (the
+server drops any club you've left by then). A highlight can go to several clubs
+at once: `SetAudience` carries a club id list and `toggling` is the one rule
+every picker follows — clubs combine, Only me and Everyone clear them. The
+default and the options come from `NoteAudienceChoice`, fed by `MyClubs`, the
+last `GET /api/clubs` answer held in memory only. Changing an existing highlight's
+audience — "Who can see it" on the book page, the club's Notes tab or the
+passage menu, and the book page's select-several — goes straight to
+`PUT /api/highlights/{id}/audience` or the bulk route and is off while offline.
+Other readers' notes are read online-only (`ClubNotesModel` for the club,
+`BookDetailModel.sharedNotes` for the book) and are never drawn in the reader.
+Both tabs lay them out on the Book Map (see The book page above); the
+club's Notes reads its columns from `ClubDetailModel`'s chapters and table of
+contents, and waits on them as the book page does.
+
 **Offline writes** follow [rule 08](../.claude/rules/08-offline-writes.md): the
 `OpKind` outbox in `Offline/SyncEngine.swift` carries per-user content state
 only, never configuration and never commands. `OutboxScope` in `Offline/Cache.swift`
@@ -511,7 +572,7 @@ xcodebuild test -project omnibus-ios/omnibus.xcodeproj -scheme omnibus \
 — XCUITest's or a Swift Testing `#expect`'s — reaches neither xcodebuild's
 stdout nor the JUnit report (JUnit records a bare `Parallel test failed`), so a
 red iOS job tells you *which* test failed and nothing else. The message lives
-only inside the `.xcresult`, which both jobs upload on failure (`unit-xcresult`,
+only inside the `.xcresult`, which CI uploads for the failed suite (`unit-xcresult`,
 `ui-xcresult`); download it and read it back with `xcrun xcresulttool get
 test-results tests --path <suite>.xcresult`. The test host's own `print` output
 is in there too, under `xcrun xcresulttool get log --type action` — under

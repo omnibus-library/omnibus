@@ -1,179 +1,47 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { type BookDetail, deleteHighlight, type Highlight } from "../../api";
-import { Button, ButtonLink } from "../../components/Button/Button";
+import { type UseQueryResult, useQuery } from "@tanstack/react-query";
+import { type ReactNode, useMemo } from "react";
 import {
-  ConfirmDialog,
-  ConfirmModal,
-} from "../../components/ConfirmModal/ConfirmModal";
+  type BookDetail,
+  bookSharedNotesQuery,
+  type ClubPerson,
+  type Highlight,
+  type SharedNotes,
+  sharedNoteAsHighlight,
+} from "../../api";
 import {
-  DownloadGlyph,
-  RotateGlyph,
-  TrashGlyph,
-} from "../../components/Glyphs/Glyphs";
+  audienceOptions,
+  audienceOptionsFor,
+  useBookClubs,
+} from "../../components/Audience/audience";
+import { Button } from "../../components/Button/Button";
+import { LockGlyph } from "../../components/Glyphs/Glyphs";
 import { Loading } from "../../components/Loading/Loading";
-import { QuoteCard } from "../../components/QuoteCard/QuoteCard";
-import { formatLongDate } from "../../format";
+import "../../components/Browse/Browse.css";
+import { count } from "../../format";
+import { COARSE_POINTER_QUERY, useMediaQuery } from "../../useMediaQuery";
 import { EmptyNote } from "./EmptyNote";
-import { highlightLocator, readerDeepLink } from "./highlightAnchors";
-import { alignmentQuery, highlightsQuery, useWish } from "./queries";
-import { RenderedMarkdown } from "./RenderedMarkdown";
-import type { Chapter } from "./readout";
-import "./HighlightsJournal.css";
+import { HighlightCard } from "./HighlightCard";
+import { type CardFor, CardList, Listing } from "./HighlightsBrowse";
+import { sortHighlights } from "./highlightList";
+import { highlightsQuery, useWish } from "./queries";
+import { useBookStructure } from "./useBookStructure";
+import { useHighlightActions } from "./useHighlightActions";
+import "./Highlights.css";
 
-function CopyAction({ text }: { text: string | null }) {
-  const [label, setLabel] = useState("Copy");
-  // One timer: a second press restarts the wait, and leaving the card ends it.
-  const reset = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(reset.current), []);
-  const copy = async () => {
-    if (text === null) return;
-    setLabel(
-      await navigator.clipboard.writeText(text).then(
-        () => "Copied",
-        () => "Couldn’t copy",
-      ),
-    );
-    clearTimeout(reset.current);
-    reset.current = setTimeout(() => setLabel("Copy"), 1500);
-  };
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      data-testid="highlight-copy"
-      disabled={text === null}
-      onClick={copy}
-    >
-      {label}
-    </Button>
-  );
-}
-
-type CardProps = {
-  book: BookDetail;
-  highlight: Highlight;
-  chapters: readonly Chapter[];
-  onSaveImage: (h: Highlight) => void;
-  onDelete: (h: Highlight) => void;
-};
-
-/** A passage on a card that turns over to its shareable face, where "Save image…" opens the quote card editor. */
-function HighlightCard({
+/**
+ * The passages the reader saved, as cards that turn into quote cards, beside the notes clubmates shared on the
+ * book. `selecting` opens it in select mode, as the club page's Share highlights does.
+ */
+export function Highlights({
   book,
-  highlight,
-  chapters,
-  onSaveImage,
-  onDelete,
-}: CardProps) {
-  const { anchor, color, note, noteHtml, text } = highlight;
-  const locator = anchor && highlightLocator(anchor, chapters);
-  const date = formatLongDate(highlight.createdAt);
-  const author = book.authors[0];
-  const [flipped, setFlipped] = useState(false);
-  const front = useRef<HTMLDivElement>(null);
-  const back = useRef<HTMLDivElement>(null);
-  // The hidden face is inert and cannot take focus until it is the live one, so focus
-  // follows the card only after React has rendered the turn.
-  const turn = (toBack: boolean) => {
-    flushSync(() => setFlipped(toBack));
-    (toBack ? back : front).current
-      ?.querySelector<HTMLElement>("[data-flip]")
-      ?.focus();
-  };
-  return (
-    <li
-      className={flipped ? "bp-quote is-flipped" : "bp-quote"}
-      data-testid="highlight-card"
-      data-color={color}
-    >
-      <div className="bp-quote-inner">
-        <div
-          ref={front}
-          className="bp-quote-face bp-quote-front"
-          data-testid="highlight-front"
-          inert={flipped}
-        >
-          <blockquote>{text ?? "(highlighted passage)"}</blockquote>
-          {note && (
-            <div className="bp-quote-note" data-testid="highlight-note">
-              <RenderedMarkdown html={noteHtml} md={note} />
-            </div>
-          )}
-          <p className="bp-quote-meta" data-testid="highlight-meta">
-            {locator ? `${locator} · ${date}` : date}
-          </p>
-          <div className="bp-quote-actions">
-            {anchor && (
-              <ButtonLink
-                to={readerDeepLink(highlight.bookUuid, anchor)}
-                variant="ghost"
-                size="sm"
-                data-testid="highlight-open"
-              >
-                Open in book
-              </ButtonLink>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              data-flip
-              data-testid="highlight-quote"
-              // A passage saved before the text column has none to put on a card.
-              disabled={text === null}
-              onClick={() => turn(true)}
-            >
-              Make quote card
-            </Button>
-            <CopyAction text={text} />
-            <Button
-              variant="ghost"
-              size="sm"
-              className="bp-quote-delete"
-              aria-label="Delete highlight"
-              title="Delete highlight"
-              data-testid="highlight-delete"
-              onClick={() => onDelete(highlight)}
-            >
-              <TrashGlyph />
-            </Button>
-          </div>
-        </div>
-        <div
-          ref={back}
-          className="bp-quote-face bp-quote-back"
-          data-testid="highlight-back"
-          inert={!flipped}
-        >
-          <p className="bp-qc-text">{text}</p>
-          <p className="bp-qc-cite">
-            <strong>{book.title}</strong>
-            {author && ` · ${author}`}
-          </p>
-          <div className="bp-qc-actions">
-            <Button size="sm" onClick={() => onSaveImage(highlight)}>
-              <DownloadGlyph />
-              Save image…
-            </Button>
-            <Button size="sm" data-flip onClick={() => turn(false)}>
-              <RotateGlyph />
-              Flip back
-            </Button>
-          </div>
-        </div>
-      </div>
-    </li>
-  );
-}
-
-/** The passages the reader saved, as cards that turn into quote cards, with open, copy and delete on each. */
-export function Highlights({ book }: { book: BookDetail }) {
+  selecting = false,
+}: {
+  book: BookDetail;
+  selecting?: boolean;
+}) {
   return useWish(book) ? (
     <section className="bp-highlights" aria-labelledby={TITLE_ID}>
-      <div className="bp-section-head">
-        <h2 id={TITLE_ID}>Highlights</h2>
-      </div>
+      <Head count={0} />
       <EmptyNote
         heading="h3"
         title="No highlights yet"
@@ -184,131 +52,214 @@ export function Highlights({ book }: { book: BookDetail }) {
       </EmptyNote>
     </section>
   ) : (
-    <Passages book={book} />
+    <Passages book={book} selecting={selecting} />
   );
 }
 
 const TITLE_ID = "bp-highlights-title";
 
-function Passages({ book }: { book: BookDetail }) {
-  const client = useQueryClient();
-  const { queryKey } = highlightsQuery(book.uuid);
+function Head({
+  count,
+  searchLine,
+  children,
+}: {
+  count: number;
+  /** What a search says of itself, in place of the count. */
+  searchLine?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="bp-section-head">
+      <h2 id={TITLE_ID}>
+        Highlights{" "}
+        {count > 0 && (
+          <span className="bp-count" data-testid="highlights-count">
+            {searchLine ?? count}
+          </span>
+        )}
+      </h2>
+      {children}
+    </div>
+  );
+}
+
+/** The one line about the notes still ahead of the reader, after the last chapter; only their count is known. */
+function NotesAhead({ shared }: { shared: UseQueryResult<SharedNotes> }) {
+  if (shared.isPending)
+    return (
+      <Loading
+        kind="section"
+        className="start"
+        label="Looking for club notes"
+      />
+    );
+  if (shared.isError)
+    return (
+      <p className="hl-note" data-testid="shared-notes-error">
+        Club notes couldn’t load.{" "}
+        <Button size="sm" onClick={() => void shared.refetch()}>
+          Try again
+        </Button>
+      </p>
+    );
+  const locked = shared.data.lockedCount;
+  if (locked === 0) return null;
+  return (
+    <p className="hl-ahead" data-testid="club-notes-ahead">
+      <LockGlyph size={14} />
+      {count(locked, "club note")} ahead
+    </p>
+  );
+}
+
+/** Other readers' notes you can read, in a highlight's shape, and their authors by note id. */
+function useSharedNotes(book: BookDetail) {
+  const shared = useQuery(bookSharedNotesQuery(book.uuid));
+  const notes = useMemo(
+    () => shared.data?.notes.map(sharedNoteAsHighlight) ?? [],
+    [shared.data],
+  );
+  const authors = useMemo(
+    () =>
+      new Map<number, ClubPerson>(
+        shared.data?.notes.map((n) => [n.id, n.author]) ?? [],
+      ),
+    [shared.data],
+  );
+  return { shared, notes, authors };
+}
+
+function Passages({
+  book,
+  selecting,
+}: {
+  book: BookDetail;
+  selecting: boolean;
+}) {
   const highlights = useQuery(highlightsQuery(book.uuid));
-  const hasText = book.hasEbook || book.hasComic || book.hasPdf;
-  const alignment = useQuery({
-    ...alignmentQuery(book.uuid),
-    enabled: hasText,
-  });
-  const [deleting, setDeleting] = useState<Highlight | null>(null);
-  const [quoting, setQuoting] = useState<Highlight | null>(null);
-  const remove = useMutation({
-    mutationFn: (highlight: Highlight) => deleteHighlight(highlight.id),
-    // The row leaves only once the server has confirmed it.
-    onSuccess: (_done, { id }) => {
-      client.setQueryData<Highlight[]>(queryKey, (old) =>
-        old?.filter((h) => h.id !== id),
-      );
-      setDeleting(null);
-    },
-  });
+  const { shared, notes, authors } = useSharedNotes(book);
+  const clubs = useBookClubs(book.uuid);
+  const { structure, toc } = useBookStructure(book);
+  const { actions, dialogs, bulk } = useHighlightActions(book);
+  // Computed once for every card, which each would otherwise subscribe on its own.
+  const coarse = useMediaQuery(COARSE_POINTER_QUERY);
   const list = highlights.data;
+  // No club, nothing shared and no shared note: the tab shows nothing of clubs at all.
+  const quiet =
+    clubs.mine.length === 0 &&
+    (list ?? []).every((h) => h.audience.audience === "private") &&
+    notes.length === 0 &&
+    (shared.data?.lockedCount ?? 0) === 0;
+  // The cards name chapters as the map and rows do, so from the same structure.
+  const chapters =
+    structure.kind === "ready" ? structure.structure.chapters : toc;
+  const card: CardFor = (highlight: Highlight, tick) => {
+    const author = authors.get(highlight.id);
+    return (
+      <HighlightCard
+        key={highlight.id}
+        book={book}
+        highlight={highlight}
+        chapters={chapters}
+        coarse={coarse}
+        actions={actions}
+        byline={
+          author && {
+            person: author,
+            you: false,
+            byAssistant: highlight.byAssistant,
+          }
+        }
+        audience={
+          quiet
+            ? undefined
+            : {
+                value: highlight.audience,
+                // Another reader's note wears its tag only: whose clubs see it is theirs to change.
+                options: author
+                  ? []
+                  : audienceOptionsFor(
+                      highlight.audience,
+                      clubs.reading,
+                      clubs.mine,
+                    ),
+                named: clubs.mine,
+                tag: true,
+              }
+        }
+        tick={tick}
+      />
+    );
+  };
+  const ahead = <NotesAhead shared={shared} />;
   return (
     <section
       className="bp-highlights"
       data-testid="highlights-section"
       aria-labelledby={TITLE_ID}
+      // Where focus lands when the card it was on leaves with nothing beside it.
+      tabIndex={-1}
     >
-      <div className="bp-section-head">
-        <h2 id={TITLE_ID}>
-          Highlights{" "}
-          {list && list.length > 0 && (
-            <span className="bp-count" data-testid="highlights-count">
-              {list.length}
-            </span>
-          )}
-        </h2>
-      </div>
       {list === undefined ? (
-        highlights.isError ? (
-          <div className="bd-journal-empty card" data-testid="highlights-error">
-            <p className="mono">
-              Your saved passages didn’t load — try reopening the book.
-            </p>
-          </div>
-        ) : (
-          <Loading
-            kind="section"
-            className="start"
-            label="Finding your passages"
-          />
-        )
-      ) : list.length === 0 ? (
-        <EmptyNote
-          heading="h3"
-          title="No highlights yet"
-          testId="highlights-empty"
-        >
-          Highlight while you read to keep passages here.
-        </EmptyNote>
-      ) : (
-        <ul className="bp-quote-list" data-testid="highlights-list">
-          {list.map((highlight) => (
-            <HighlightCard
-              key={highlight.id}
-              book={book}
-              highlight={highlight}
-              chapters={alignment.data?.chapters ?? []}
-              onSaveImage={setQuoting}
-              onDelete={(h) => {
-                remove.reset();
-                setDeleting(h);
-              }}
-            />
-          ))}
-        </ul>
-      )}
-      {quoting && (
-        <ConfirmModal
-          testId="quote-card-modal"
-          ariaLabel="Make a quote card"
-          dialogClass="mg-modal bd-quote-modal"
-          busy={false}
-          onDismiss={() => setQuoting(null)}
-          focusOnOpen
-        >
-          <QuoteCard
-            text={quoting.text ?? ""}
-            author={book.authors[0] ?? ""}
-            subtitle={book.title}
-            uuid={book.uuid}
-            accent={book.accent}
-            onClose={() => setQuoting(null)}
-          />
-        </ConfirmModal>
-      )}
-      {deleting && (
-        <ConfirmDialog
-          testId="highlight-delete-modal"
-          title="Delete this passage?"
-          body="It will be removed from your saved passages. This can’t be undone."
-          action="Delete"
-          busyLabel="Deleting…"
-          busy={remove.isPending}
-          note={
-            remove.isError && (
-              <p
-                className="bd-merge-error"
-                role="alert"
-                data-testid="highlight-delete-error"
-              >
-                Couldn’t delete the passage: {remove.error.message}
+        <>
+          <Head count={0} />
+          {highlights.isError ? (
+            <div
+              className="bd-journal-empty card"
+              data-testid="highlights-error"
+            >
+              <p className="mono">
+                Your saved passages didn’t load — try reopening the book.
               </p>
-            )
+            </div>
+          ) : (
+            <Loading
+              kind="section"
+              className="start"
+              label="Finding your passages"
+            />
+          )}
+        </>
+      ) : list.length === 0 ? (
+        <>
+          <Head count={0} />
+          <EmptyNote
+            heading="h3"
+            title="No highlights yet"
+            testId="highlights-empty"
+          >
+            Highlight while you read to keep passages here.
+          </EmptyNote>
+          {notes.length > 0 && (
+            <CardList list={sortHighlights(notes, "book")} card={card} />
+          )}
+          {ahead}
+        </>
+      ) : (
+        <Listing
+          list={list}
+          notes={notes}
+          authors={authors}
+          theirNoun="shared note"
+          structure={structure}
+          card={card}
+          coarse={coarse}
+          noun="highlight"
+          head={(tools, searchLine) => (
+            <Head count={list.length} searchLine={searchLine}>
+              {tools}
+            </Head>
+          )}
+          footer={ahead}
+          select={
+            quiet
+              ? undefined
+              : { bulk, shareOptions: audienceOptions(clubs.reading) }
           }
-          onCancel={() => setDeleting(null)}
-          onConfirm={() => remove.mutate(deleting)}
+          selecting={selecting}
         />
       )}
+      {dialogs}
     </section>
   );
 }

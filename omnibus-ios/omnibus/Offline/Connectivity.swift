@@ -71,7 +71,7 @@ final class Connectivity {
             // when the radio is up, and a completed round trip is evidence it
             // is back — stronger evidence than a path update either way, and
             // the only signal there is when the radio never changed state.
-            Task { @MainActor in self?.apply(online: online) }
+            Task { @MainActor in self?.apply(online: online, reportedByClient: true) }
         }
     }
 
@@ -90,7 +90,7 @@ final class Connectivity {
         Task { await DownloadManager.shared.applyTransferGate() }
     }
 
-    private func apply(online requested: Bool) {
+    private func apply(online requested: Bool, reportedByClient: Bool = false) {
         var online = requested
         #if DEBUG
         // A path update can land at any moment and would otherwise cancel the
@@ -99,7 +99,11 @@ final class Connectivity {
         #endif
         let wasOffline = !isOnline
         isOnline = online
-        Task { await APIClient.shared.setOnline(online) }
+        // Never echo the client's own report back: when a newer answer landed
+        // first, the echo flipped the client again and the pair swapped forever.
+        if !reportedByClient || online != requested {
+            Task { await APIClient.shared.setOnline(online) }
+        }
         if online {
             probe?.cancel()
             probe = nil

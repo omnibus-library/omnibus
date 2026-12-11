@@ -93,6 +93,33 @@ struct CrossFormatCodecTests {
         }
     }
 
+    @Test("alignment ebook decodes its chapters by spine document, keeping listed order inside one")
+    func alignmentEbookDecodesChaptersInReadingOrder() throws {
+        let json = """
+        {"total_chars":1000,"chapters":[
+         {"title":"Contents","percent":99.5,"spine_index":68},
+         {"title":"Book One","percent":1.0,"spine_index":6},
+         {"title":"Book One, Part Two","percent":1.0,"spine_index":6,"anchor_path":"/4/2"},
+         {"title":"Book Two","percent":36.5,"spine_index":29}]}
+        """
+
+        let ebook = try JSONDecoder().decode(AlignmentEbook.self, from: Data(json.utf8))
+
+        #expect(ebook.chapters.map(\.title) == ["Book One", "Book One, Part Two", "Book Two", "Contents"])
+    }
+
+    @Test("alignment ebook keeps the sent order when a chapter has no spine index")
+    func alignmentEbookKeepsSentOrderWithoutSpineIndexes() throws {
+        let json = """
+        {"total_chars":1000,"chapters":[
+         {"title":"Late","percent":90.0,"spine_index":9},{"title":"Early","percent":10.0}]}
+        """
+
+        let ebook = try JSONDecoder().decode(AlignmentEbook.self, from: Data(json.utf8))
+
+        #expect(ebook.chapters.map(\.title) == ["Late", "Early"])
+    }
+
     @Test("alignment view decodes lanes, link, and match")
     func alignmentDecodes() throws {
         let json = """

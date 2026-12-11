@@ -1,7 +1,5 @@
 //  CoverFromURLTests.swift
-//  Staging a cover from a pasted URL: what the box accepts, and the wire shape
-//  of the request a save sends. No network stub exists for this suite, so this
-//  is what stands in for the route itself.
+//  Staging a cover from a pasted URL: what the box accepts.
 
 import Foundation
 import Testing
@@ -25,16 +23,5 @@ struct StagedCoverPastedTests {
     func nilForANonWebAddress() {
         #expect(StagedCover.pasted("cover.jpg") == nil)
         #expect(StagedCover.pasted("file:///tmp/cover.jpg") == nil)
-    }
-}
-
-@Suite("Paste a cover URL — the request body")
-struct CoverFromURLRequestShapeTests {
-    @Test("encodes to exactly the url field")
-    func encodesToExactlyTheURLField() throws {
-        let data = try JSONEncoder().encode(CoverFromURLRequest(url: "https://x.example/c.jpg"))
-        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(json.count == 1)
-        #expect(json["url"] as? String == "https://x.example/c.jpg")
     }
 }

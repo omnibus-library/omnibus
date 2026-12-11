@@ -29,6 +29,7 @@ import {
   aWireOtherReview,
   aWireReadStatus,
   aWireReview,
+  LONG_REVIEW_BODY,
 } from "../../testing/wire";
 import { shelvesQuery } from "./queries";
 import { ReviewsTab } from "./ReviewsTab";
@@ -39,14 +40,6 @@ import "./BookPage.css";
 
 const SPOILER_HTML =
   '<p>The captain <span class="spoiler" role="button" tabindex="0" aria-expanded="false" aria-label="Reveal spoiler"><span class="spoiler-text" aria-hidden="true">was the signal</span></span> all along.</p>';
-
-const PARAGRAPHS = Array.from(
-  { length: 6 },
-  (_, i) =>
-    `Paragraph ${i + 1}: the station creaks, the crew argues, and the answer from the dark keeps arriving a little earlier each night.`,
-);
-const LONG_MD = PARAGRAPHS.join("\n\n");
-const LONG_HTML = PARAGRAPHS.map((p) => `<p>${p}</p>`).join("");
 
 const GRACE = aWireOtherReview({
   user_id: 7,
@@ -72,8 +65,7 @@ const TOVE = aWireOtherReview({
   user_id: 9,
   username: "tove",
   stars: null,
-  body_md: LONG_MD,
-  body_html: LONG_HTML,
+  ...LONG_REVIEW_BODY,
   created_at: 1_760_200_000,
 });
 
@@ -139,6 +131,10 @@ export const Loading: Story = {
       "Gathering the reviews",
     );
     await expect(canvas.queryByTestId("my-review")).not.toBeInTheDocument();
+    // The journal doesn't wait on the reviews.
+    await expect(
+      await canvas.findByRole("button", { name: "New entry" }),
+    ).toBeInTheDocument();
   },
 };
 
@@ -177,6 +173,9 @@ export const EmptyStateWhenNobodyRatedOrReviewed: Story = {
       canvas.queryByRole("heading", { name: /^Household/ }),
     ).not.toBeInTheDocument();
     await expect(canvas.queryByTestId("review-card")).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByTestId("reviews-see-all"),
+    ).not.toBeInTheDocument();
   },
 };
 
@@ -321,14 +320,14 @@ export const ALongReviewOpensClippedBehindReadMore: Story = {
     // Rated nothing, so the byline carries no stars.
     await expect(within(card).queryByRole("img")).not.toBeInTheDocument();
 
-    await userEvent.click(within(card).getByTestId("review-read-more"));
+    await userEvent.click(await within(card).findByTestId("review-read-more"));
 
     await expect(within(card).getByTestId("review-text")).not.toHaveClass(
       "is-clamped",
     );
     await expect(
-      within(card).queryByTestId("review-read-more"),
-    ).not.toBeInTheDocument();
+      within(card).getByTestId("review-read-more"),
+    ).toHaveTextContent("Show less");
   },
 };
 
@@ -336,9 +335,7 @@ export const AShortReviewHasNoReadMore: Story = {
   beforeEach: withReviews(null, [GRACE]),
   play: async ({ canvas }) => {
     const card = await canvas.findByTestId("review-card");
-    await expect(within(card).getByTestId("review-text")).not.toHaveClass(
-      "is-clamped",
-    );
+    await expect(within(card).getByTestId("review-text")).toBeVisible();
     await expect(
       within(card).queryByTestId("review-read-more"),
     ).not.toBeInTheDocument();

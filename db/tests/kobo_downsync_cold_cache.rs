@@ -82,6 +82,7 @@ async fn a_web_highlight_reaches_kobo_after_the_conversion_it_requested() {
         &pool,
         user,
         &CreateHighlight {
+            audience: None,
             book_uuid: uuid.clone(),
             epub_cfi_range: WEB_CFI.into(),
             color: HighlightColor::Amber,

@@ -18,6 +18,7 @@ import type {
   BookReviews,
   BookSuggestion,
   ChapterInfo,
+  ChapterListResponse,
   EbookMetadata,
   Highlight,
   JournalEntry,
@@ -233,6 +234,18 @@ export function aWireOtherReview(
   };
 }
 
+const LONG_REVIEW_TEXT = Array.from(
+  { length: 6 },
+  (_, i) =>
+    `Sentence ${i + 1}: the station creaks, the crew argues, and the answer from the dark keeps arriving a little earlier each night.`,
+).join(" ");
+
+/** A review body long enough for any clamp to cut: one paragraph of six sentences, as Markdown and as the server renders it. */
+export const LONG_REVIEW_BODY = {
+  body_md: LONG_REVIEW_TEXT,
+  body_html: `<p>${LONG_REVIEW_TEXT}</p>`,
+};
+
 /** The household summary for `stars`, one reader per value, every one of the ten buckets present. */
 export function aWireReviewSummary(...stars: number[]): ReviewSummary {
   const total = stars.reduce((sum, s) => sum + s, 0);
@@ -278,6 +291,19 @@ export function aWireHighlight(overrides: Partial<Highlight> = {}): Highlight {
     note: null,
     epub_cfi_range: "epubcfi(/6/6!/4/2,/1:0,/1:20)",
     created_at: 1_760_000_000,
+    ...overrides,
+  };
+}
+
+/** A book's chapter list as `GET /api/ebooks/{uuid}/chapters` sends it: an EPUB of 12 spine documents without a table of contents. */
+export function aWireChapterList(
+  overrides: Partial<ChapterListResponse> = {},
+): ChapterListResponse {
+  return {
+    book_uuid: "ec8495e8-0ce8-4cb1-8c1d-b646b0a717e0",
+    chapters: [],
+    has_text: true,
+    spine_count: 12,
     ...overrides,
   };
 }

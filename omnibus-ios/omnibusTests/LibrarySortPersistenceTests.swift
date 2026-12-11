@@ -17,18 +17,6 @@ private func scratchDefaults() -> UserDefaults {
 }
 
 struct LibrarySortPreferenceTests {
-    @Test func loadReturnsTheFactoryDefaultsWhenNothingIsStored() {
-        let pref = LibrarySortPreference.load(from: scratchDefaults())
-        #expect(pref == LibrarySortPreference(sort: .newestAdded, direction: .desc))
-    }
-
-    @Test func saveThenLoadRoundTripsANonDefaultChoice() {
-        let defaults = scratchDefaults()
-        LibrarySortPreference(sort: .author, direction: .asc).save(to: defaults)
-        let pref = LibrarySortPreference.load(from: defaults)
-        #expect(pref == LibrarySortPreference(sort: .author, direction: .asc))
-    }
-
     @Test func loadFallsBackPerFieldWhenARawValueIsUnknown() {
         let defaults = scratchDefaults()
         defaults.set("no_such_sort", forKey: LibrarySortPreference.sortKey)

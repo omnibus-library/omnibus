@@ -186,6 +186,14 @@ No single module owns these, so a change to any one surface has to keep them:
 - **Derived-byte caches.** Thumbnails, the KEPUB cache and the export-EPUB cache
   all invalidate on `books.last_modified`, so every metadata or cover write must
   bump it (`touch_book_last_modified`) or all three serve stale bytes.
+- **Club access and shared notes.** Every club route and MCP club tool resolves
+  the caller through `db::clubs::resolve` (a private club an outsider asks for
+  is a plain 404, and the `clubs_enabled` switch answers `clubs_disabled`), and
+  every read of another reader's highlight goes through `db::shared_notes`'s
+  gate, which unlocks a note only once the reader's floored place passes its
+  rounded-up one. Kobo and KOReader feeds stay filtered to the owner, and an
+  audience change never touches `annotations.updated_at`, so devices never see
+  a share as an edit.
 - **Optional binaries.** Calibre and kepubify degrade rather than fail the
   boot: one startup warning, then conversion is disabled or the download falls
   back to plain EPUB.

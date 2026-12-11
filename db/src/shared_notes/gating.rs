@@ -1,0 +1,262 @@
+//! The one gate on other readers' shared notes. A club note reaches a viewer
+//! in any of its clubs, and names only the clubs the viewer is in. A note
+//! unlocks for a viewer whose furthest place in the book, floored to a whole
+//! percent, reaches the note's stored place (rounded up), or who marked the
+//! book read. An unknown place unlocks nothing, and a locked note is only
+//! counted, never described.
+
+use std::collections::HashMap;
+
+use omnibus_shared::{ClubPerson, HighlightColor, NoteAudience, NoteClub, SharedNote, SharedNotes};
+use sqlx::{Row, SqlitePool};
+
+use crate::anchor::AnchorIndex;
+use crate::clubs::{current_book_uuid, resolve};
+use crate::content_fts::{reader_position_percent, ContentFtsError};
+use crate::journals::markdown;
+use crate::settings::clubs_enabled;
+use crate::Viewer;
+
+use super::position::{note_positions_bp, NoteAnchor, BOOK_END_BP};
+use super::SharedNoteError;
+
+/// Cap on the notes one read considers, so a pathological book can't produce an
+/// unbounded response.
+const NOTES_LIMIT: i64 = 2_000;
+
+/// Which shared notes a read gathers.
+#[derive(Clone, Copy)]
+enum Scope {
+    /// Every note on the book shared with everyone, or with any club the viewer is in.
+    Book,
+    /// Only notes whose clubs include this one.
+    Club(i64),
+}
+
+/// Other readers' notes on a book that `viewer_id` may see: shared with
+/// everyone, or with a club they are in while clubs are on.
+pub async fn book_shared_notes(
+    pool: &SqlitePool,
+    viewer_id: i64,
+    book_uuid: &str,
+) -> Result<SharedNotes, SharedNoteError> {
+    let Some(canonical) = crate::resolve_canonical_book_uuid(pool, book_uuid).await? else {
+        return Err(SharedNoteError::NotFound("book"));
+    };
+    gate(pool, viewer_id, &canonical, Scope::Book).await
+}
+
+/// Other members' notes shared with a club, on its current book. Members only.
+pub async fn club_shared_notes(
+    pool: &SqlitePool,
+    viewer: Viewer,
+    club_id: i64,
+) -> Result<SharedNotes, SharedNoteError> {
+    if !resolve(pool, viewer, club_id).await?.is_member() {
+        return Err(SharedNoteError::Forbidden);
+    }
+    let Some(book_uuid) = current_book_uuid(pool, club_id).await? else {
+        return Ok(SharedNotes::default());
+    };
+    gate(pool, viewer.user_id, &book_uuid, Scope::Club(club_id)).await
+}
+
+async fn gate(
+    pool: &SqlitePool,
+    viewer_id: i64,
+    canonical: &str,
+    scope: Scope,
+) -> Result<SharedNotes, SharedNoteError> {
+    let clubs_on = clubs_enabled(pool)
+        .await
+        .map_err(crate::clubs::ClubError::from)?;
+    let (book_scope, club_filter) = match scope {
+        Scope::Book => (true, None),
+        Scope::Club(id) => (false, Some(id)),
+    };
+    place_pending(pool, canonical).await?;
+    let rows = sqlx::query(
+        "SELECT a.id, a.user_id, COALESCE(u.display_name, u.username) AS author_name,
+                EXISTS(SELECT 1 FROM user_avatars av WHERE av.user_id = u.id) AS has_avatar,
+                a.by_assistant, a.audience,
+                a.color, a.text, a.note, a.epub_cfi_range, a.book_position_bp, a.created_at
+         FROM annotations a
+         JOIN users u ON u.id = a.user_id
+         WHERE a.book_uuid = ?1 AND a.user_id <> ?2
+           AND ((?3 AND a.audience = 'everyone')
+                OR (a.audience = 'club' AND ?4
+                    AND (?5 IS NULL
+                         OR EXISTS(SELECT 1 FROM annotation_clubs ac
+                                   WHERE ac.annotation_id = a.id AND ac.club_id = ?5))
+                    AND EXISTS(SELECT 1 FROM annotation_clubs ac
+                               JOIN club_members m ON m.club_id = ac.club_id
+                               WHERE ac.annotation_id = a.id AND m.user_id = ?2)))
+         ORDER BY a.book_position_bp IS NULL, a.book_position_bp, a.created_at, a.id
+         LIMIT ?6",
+    )
+    .bind(canonical)
+    .bind(viewer_id)
+    .bind(book_scope)
+    .bind(clubs_on)
+    .bind(club_filter)
+    .bind(NOTES_LIMIT)
+    .fetch_all(pool)
+    .await?;
+
+    let mut clubs = viewer_clubs_by_note(pool, viewer_id, canonical).await?;
+    let reached = viewer_reach_bp(pool, viewer_id, canonical).await?;
+    let index = AnchorIndex::load_canonical(pool, canonical)
+        .await
+        .map_err(|crate::anchor::AnchorError::Sqlx(e)| SharedNoteError::Sqlx(e))?;
+    let mut out = SharedNotes::default();
+    for r in &rows {
+        let bp: Option<i64> = r.try_get("book_position_bp")?;
+        // An unknown place, the reader's or the note's, unlocks nothing,
+        // except that a reader who finished the book has passed every note.
+        let unlocked = match (reached, bp) {
+            (Some(BOOK_END_BP), _) => true,
+            (Some(reach), Some(bp)) => reach >= bp,
+            _ => false,
+        };
+        if !unlocked {
+            out.locked_count += 1;
+            continue;
+        }
+        let mut note = note_from_row(r, canonical, bp.unwrap_or(BOOK_END_BP), &index)?;
+        if note.audience == NoteAudience::Club {
+            note.clubs = clubs.remove(&note.id).unwrap_or_default();
+        }
+        out.notes.push(note);
+    }
+    Ok(out)
+}
+
+/// Place the shared notes on this book that were shared before its structure
+/// was extracted, now that it may be. Ones still unplaceable stay unplaced.
+async fn place_pending(pool: &SqlitePool, canonical: &str) -> Result<(), SharedNoteError> {
+    let pending: Vec<(i64, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT id, epub_cfi_range, kobo_location FROM annotations
+         WHERE book_uuid = ? AND audience <> 'private' AND book_position_bp IS NULL",
+    )
+    .bind(canonical)
+    .fetch_all(pool)
+    .await?;
+    if pending.is_empty() {
+        return Ok(());
+    }
+    let Some(book_id) = crate::resolve_book_id_by_uuid(pool, canonical).await? else {
+        return Ok(());
+    };
+    let anchors = pending
+        .iter()
+        .map(|(_, cfi, kobo_location)| NoteAnchor {
+            cfi: cfi.clone(),
+            kobo_location: kobo_location.clone(),
+        })
+        .collect();
+    let positions = note_positions_bp(pool, book_id, anchors).await?;
+    for ((id, _, _), bp) in pending.iter().zip(positions) {
+        let Some(bp) = bp else { continue };
+        // Never `updated_at`: a device would read the placement as an edit.
+        sqlx::query(
+            "UPDATE annotations SET book_position_bp = ? WHERE id = ? AND book_position_bp IS NULL",
+        )
+        .bind(bp)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    }
+    Ok(())
+}
+
+/// For each club note on the book, the clubs it is shared with that the viewer
+/// is in, by name then id. Never a club the viewer isn't in: a private club's
+/// name stays with its members.
+async fn viewer_clubs_by_note(
+    pool: &SqlitePool,
+    viewer_id: i64,
+    canonical: &str,
+) -> Result<HashMap<i64, Vec<NoteClub>>, SharedNoteError> {
+    let rows: Vec<(i64, i64, String)> = sqlx::query_as(
+        "SELECT ac.annotation_id, c.id, c.name
+         FROM annotation_clubs ac
+         JOIN annotations a ON a.id = ac.annotation_id
+         JOIN clubs c ON c.id = ac.club_id
+         JOIN club_members m ON m.club_id = ac.club_id AND m.user_id = ?
+         WHERE a.book_uuid = ? AND a.audience = 'club'
+         ORDER BY c.name COLLATE NOCASE, c.id",
+    )
+    .bind(viewer_id)
+    .bind(canonical)
+    .fetch_all(pool)
+    .await?;
+    let mut by_note: HashMap<i64, Vec<NoteClub>> = HashMap::new();
+    for (note_id, id, name) in rows {
+        by_note
+            .entry(note_id)
+            .or_default()
+            .push(NoteClub { id, name });
+    }
+    Ok(by_note)
+}
+
+/// How far the viewer has reached, in basis points: 10000 once they marked the
+/// book read, else their furthest floored percent × 100; `None` when unknown.
+async fn viewer_reach_bp(
+    pool: &SqlitePool,
+    viewer_id: i64,
+    canonical: &str,
+) -> Result<Option<i64>, SharedNoteError> {
+    let finished: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM book_read_status
+                       WHERE user_id = ? AND book_uuid = ? AND status = 'finished')",
+    )
+    .bind(viewer_id)
+    .bind(canonical)
+    .fetch_one(pool)
+    .await?;
+    if finished {
+        return Ok(Some(BOOK_END_BP));
+    }
+    let percent = reader_position_percent(pool, viewer_id, canonical)
+        .await
+        .map_err(|ContentFtsError::Db(e)| SharedNoteError::Sqlx(e))?;
+    // Already floored at the source; the cast drops no fraction.
+    Ok(percent.map(|p| p as i64 * 100))
+}
+
+fn note_from_row(
+    r: &sqlx::sqlite::SqliteRow,
+    book_uuid: &str,
+    bp: i64,
+    index: &AnchorIndex,
+) -> Result<SharedNote, SharedNoteError> {
+    let audience = NoteAudience::from_db(&r.try_get::<String, _>("audience")?);
+    let placed = r
+        .try_get::<Option<String>, _>("epub_cfi_range")?
+        .map(|cfi| index.locate(&cfi))
+        .unwrap_or_default();
+    let note: Option<String> = r.try_get("note")?;
+    Ok(SharedNote {
+        id: r.try_get("id")?,
+        book_uuid: book_uuid.to_string(),
+        author: ClubPerson {
+            user_id: r.try_get("user_id")?,
+            name: r.try_get("author_name")?,
+            has_avatar: r.try_get::<i64, _>("has_avatar")? != 0,
+        },
+        by_assistant: r.try_get::<i64, _>("by_assistant")? != 0,
+        audience,
+        // The viewer's share of its clubs, filled by the caller.
+        clubs: Vec::new(),
+        color: HighlightColor::parse(&r.try_get::<String, _>("color")?)
+            .unwrap_or(HighlightColor::Amber),
+        text: r.try_get("text")?,
+        note_html: note.as_deref().map(markdown::render),
+        note,
+        spine_index: placed.spine_index,
+        chapter_title: placed.chapter_title,
+        book_position_bp: bp,
+        created_at: r.try_get("created_at")?,
+    })
+}

@@ -9,6 +9,7 @@ import {
   getGetBookInsightsMockHandler200,
   getGetBookReviewsMockHandler200,
   getGetCoverPaletteMockHandler200,
+  getGetEbookChaptersMockHandler200,
   getGetGenresMockHandler200,
   getGetHighlightsMockHandler200,
   getGetJournalEntriesMockHandler200,
@@ -69,11 +70,13 @@ import {
   type SeriesSummary,
   type SessionLogEntry,
   SetStackSeries,
+  type SharedNote,
   type Shelf,
   type ShelfSummary,
   type TagWeight,
   UndoMergeRequest,
   UpdateCopyNoteRequest,
+  UpdateHighlightColor,
   UpdateJournalEntry,
   UpdateShelfRequest,
   type WishlistEntry,
@@ -85,6 +88,7 @@ import {
   aWireAlignment,
   aWireAuthor,
   aWireBookReviews,
+  aWireChapterList,
   aWireJournalEntry,
   aWireProgress,
   aWireReadStatus,
@@ -681,6 +685,7 @@ export function bookDetailHandlers(book: EbookMetadata) {
     getGetReadStatusMockHandler200(null),
     getGetProgressMockHandler200(aWireProgress()),
     getGetAlignmentMockHandler200(aWireAlignment()),
+    getGetEbookChaptersMockHandler200(aWireChapterList()),
     getGetBookReviewsMockHandler200(aWireBookReviews()),
     getGetSessionLogMockHandler200({ entries: [] }),
     getGetHighlightsMockHandler200([]),
@@ -802,14 +807,22 @@ export function reviewShareHandlers(
   ];
 }
 
-/** The passages `GET` lists and `DELETE` removes, starting at `initial`; each deleted id lands in `deleted`. */
+/** The passages `GET` lists, `PATCH` recolours and `DELETE` removes, starting at `initial`; each deleted id lands in `deleted` and each recolour in `recolored`. */
 export function highlightsHandlers(
   initial: Highlight[],
   deleted: number[] = [],
+  recolored: { id: number; color: string }[] = [],
 ) {
   let current = initial;
   return [
     http.get("/api/highlights/book/:uuid", () => HttpResponse.json(current)),
+    http.patch("/api/highlights/:id/color", async ({ params, request }) => {
+      const id = Number(params.id);
+      const { color } = UpdateHighlightColor.parse(await request.json());
+      recolored.push({ id, color });
+      current = current.map((h) => (h.id === id ? { ...h, color } : h));
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.delete("/api/highlights/:id", ({ params }) => {
       const id = Number(params.id);
       deleted.push(id);
@@ -1178,6 +1191,22 @@ export function paletteHandler(
       ? new HttpResponse("failed with 500", { status: 500 })
       : HttpResponse.json(full);
   });
+}
+
+/** `GET /api/books/{uuid}/shared-notes`: other readers' unlocked `notes` on any book, and `locked` more ahead; none by default. */
+export function sharedNotesHandler(notes: SharedNote[] = [], locked = 0) {
+  return http.get("/api/books/:uuid/shared-notes", () =>
+    HttpResponse.json({ notes, locked_count: locked }),
+  );
+}
+
+/** The top bar's read of your clubs: none, so the Clubs link shows; `disabled` answers as the server does with clubs off. */
+export function clubsNavHandler(disabled = false) {
+  return http.get("/api/clubs", () =>
+    disabled
+      ? new HttpResponse("clubs_disabled", { status: 403 })
+      : HttpResponse.json([]),
+  );
 }
 
 /** `GET /api/auth/registration`: whether self-registration is open. */

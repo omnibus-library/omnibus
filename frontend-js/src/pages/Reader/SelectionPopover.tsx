@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
-import type { HighlightColor } from "../../api";
-import { HIGHLIGHT_COLORS } from "./annotations";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import type { AudienceChoice, HighlightColor } from "../../api";
+import { AudienceSeenBy } from "../../components/Audience/AudiencePicker";
+import type { AudienceOption } from "../../components/Audience/audience";
+import { HIGHLIGHT_COLORS } from "../../components/ColorChips/ColorChips";
 import { Scrim } from "./DrawerShell";
 
 type SelectionPopoverProps = {
@@ -12,6 +14,12 @@ type SelectionPopoverProps = {
   onCopy: () => void;
   onQuote: () => void;
   onShare: () => void;
+  /** Who can see the highlight about to be made; the EPUB reader passes it, the PDF reader doesn't, since only EPUB notes can be shared. */
+  audience?: {
+    options: readonly AudienceOption[];
+    value: AudienceChoice;
+    onChange: (choice: AudienceChoice) => void;
+  };
 };
 
 function Act({
@@ -54,7 +62,10 @@ function Act({
   );
 }
 
-/** The floating swatches and actions over a text selection, anchored just above it and kept on screen. */
+/** About one line of the book's text, in px: how far below a selection's top the popover drops when there's no room above. */
+const LINE = 36;
+
+/** The floating swatches and actions over a text selection, anchored above it, or below when there is no room, and kept on screen. */
 export function SelectionPopover({
   rect,
   onDismiss,
@@ -63,14 +74,23 @@ export function SelectionPopover({
   onCopy,
   onQuote,
   onShare,
+  audience,
 }: SelectionPopoverProps) {
-  const top = Math.max(rect.y - 52, 8);
+  const popover = useRef<HTMLDivElement>(null);
+  // The swatch row alone is 44px tall; the Seen by row adds about as much again.
+  const [height, setHeight] = useState(44);
+  useLayoutEffect(() => {
+    if (popover.current) setHeight(popover.current.offsetHeight);
+  });
+  // Above the selection when it fits; else below its first line, since the glue reports only the selection's top.
+  const above = rect.y - height - 8;
+  const top = above >= 8 ? above : rect.y + LINE;
   const left = Math.min(Math.max(rect.x + rect.width / 2 - 150, 8), 560);
   return (
     <>
       {/* On phones the scrim is hidden so native selection handles reach the text; the glue's cleared report dismisses instead. */}
       <Scrim clear onClick={onDismiss} />
-      <div className="rd-selection-popover" style={{ top, left }}>
+      <div ref={popover} className="rd-selection-popover" style={{ top, left }}>
         <div className="rd-swatch-row">
           {HIGHLIGHT_COLORS.map((color) => (
             <button
@@ -104,6 +124,7 @@ export function SelectionPopover({
             <path d="M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
           </Act>
         </div>
+        {audience && <AudienceSeenBy {...audience} />}
       </div>
     </>
   );

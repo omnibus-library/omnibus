@@ -137,7 +137,8 @@ locator half: see [04d](../../rules/04d-playwright-page-objects.md#lint).
 |---|---|
 | a locator or a UI action | the page or component object |
 | a read of rendered content (an iframe, geometry) or a `page.on` listener | a page or component query or `record*` method (a locator's edges: `topEdge`/`bottomEdge` in `utils/dom.ts`) |
-| an API call to seed, clean up or read back | an `apiRequests/` class, injected from `fixtures/requestFixtures.ts` |
+| an API call to seed, clean up or read back | an `apiRequests/` class, injected from `fixtures/requestFixtures.ts`; one made as the worker's reader or second reader (`readerClubsRequests`, `secondReaderProgressRequests`) from `fixtures/accountFixtures.ts` |
+| a text selection in the EPUB reader | `epubReaderPage.section.selectText(text)`; the glue reports it and `epubReaderPage.selection` holds the popover (swatches, Who can see it) |
 | a mutation's method, URL, body and status | a `contracts/` builder |
 | a payload type or a unique test value | `data/` |
 | data that must be deleted after the test | a `cleanupSet` fixture (`fixtures/lifecycle.ts`) in `dataFixtures.ts`, or `accountFixtures.ts` for account state |

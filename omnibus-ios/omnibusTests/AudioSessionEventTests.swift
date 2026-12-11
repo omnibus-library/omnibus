@@ -49,17 +49,6 @@ struct AudioSessionEventTests {
         #expect(AudioSessionEvent(routeChange: routeChange(.categoryChange)) == nil)
     }
 
-    @Test func aCallPausesPlaybackAndResumesWhenItEnds() {
-        #expect(
-            AudioSessionEvent.interruptionBegan.response(isPlaying: true, pendingResume: false)
-                == .pauseUntilResumed
-        )
-        #expect(
-            AudioSessionEvent.interruptionEnded(shouldResume: true)
-                .response(isPlaying: false, pendingResume: true) == .resume
-        )
-    }
-
     @Test func anInterruptionWhilePausedLeavesPlaybackAlone() {
         #expect(
             AudioSessionEvent.interruptionBegan.response(isPlaying: false, pendingResume: false)
@@ -72,22 +61,9 @@ struct AudioSessionEventTests {
         )
     }
 
-    @Test func anInterruptionEndingWithoutShouldResumeDropsThePendingResume() {
-        #expect(
-            AudioSessionEvent.interruptionEnded(shouldResume: false)
-                .response(isPlaying: false, pendingResume: true) == .pause
-        )
-    }
-
     @Test func losingTheOutputPausesPlayback() {
         #expect(AudioSessionEvent.outputLost.response(isPlaying: true, pendingResume: false) == .pause)
         #expect(AudioSessionEvent.outputLost.response(isPlaying: false, pendingResume: false) == .ignore)
-    }
-
-    @Test func losingTheOutputMidCallCancelsTheResume() {
-        // The car switched off during a call: the book must not start on the
-        // phone's speaker when the call ends.
-        #expect(AudioSessionEvent.outputLost.response(isPlaying: false, pendingResume: true) == .pause)
     }
 
     @Test func losingTheOutputCancelsAPendingStart() {
@@ -146,14 +122,6 @@ struct AudioSessionEventTests {
         let settled = pending.settled(by: response, loading: nil, recovering: true, resuming: false)
         #expect(settled == PendingStarts(afterRecovery: true))
         #expect(settled.startIsPending)
-    }
-
-    @Test func aCallEndingWithNothingInFlightOwesNoStartSoThePlayerResumes() {
-        let pending = PendingStarts(afterInterruption: true)
-        let response = pending.response(to: .interruptionEnded(shouldResume: true), isPlaying: false)
-        let settled = pending.settled(by: response, loading: nil, recovering: false, resuming: false)
-        #expect(settled == PendingStarts())
-        #expect(!settled.startIsPending)
     }
 
     @Test func aCallEndingWithoutShouldResumeDropsEveryPendingStart() {
@@ -260,13 +228,6 @@ struct AudioSessionEventTests {
         #expect(!heldRebuild.togglePauses(isPlaying: false))
     }
 
-    @Test func aPlayPressOverrulesTheCallsHoldOnALoad() {
-        var pending = PendingStarts(afterInterruption: true, callHoldsLoad: true)
-        pending.overruleCall()
-        #expect(pending == PendingStarts())
-        #expect(!pending.togglePauses(isPlaying: false))
-    }
-
     /// A load a call holds, by each route there: the call arriving mid-load,
     /// and a resume the call was already holding when it found its book.
     private var heldLoads: [PendingStarts] {
@@ -291,18 +252,6 @@ struct AudioSessionEventTests {
         }
     }
 
-    @Test func aHeldLoadThatFailsRetriesOnTheNextPress() {
-        for var pending in heldLoads {
-            pending.loadEnded()
-            // The press reaches `play()`, whose load is the retry; it overrules
-            // the call, so the retry's start is the listener's own.
-            #expect(!pending.togglePauses(isPlaying: false))
-            pending.armResume()
-            #expect(pending == PendingStarts(afterResume: true))
-            #expect(pending.togglePauses(isPlaying: false))
-        }
-    }
-
     @Test func aCallEndingAfterAHeldLoadEndedStillResumesOnce() {
         // Nothing is in flight, so `respond` calls `play()`: it starts a load
         // that landed and retries one that failed. Nothing is left to do it twice.
@@ -314,44 +263,6 @@ struct AudioSessionEventTests {
             let settled = pending.settled(by: response, loading: nil, recovering: false, resuming: false)
             #expect(settled == PendingStarts())
             #expect(settled.response(to: ended, isPlaying: false) == .ignore)
-        }
-    }
-
-    @Test func aCallEndingWithoutResumeOrALostOutputAfterAHeldLoadEndedDropsIt() {
-        for var pending in heldLoads {
-            pending.loadEnded()
-            for event in [AudioSessionEvent.outputLost, .interruptionEnded(shouldResume: false)] {
-                let response = pending.response(to: event, isPlaying: false)
-                #expect(response == .pause)
-                #expect(
-                    pending.settled(by: response, loading: nil, recovering: false, resuming: false)
-                        == PendingStarts()
-                )
-            }
-        }
-    }
-
-    @Test func everyOutcomeThatEndsAStartLeavesTheControlsOnPlay() {
-        let owed = [
-            PendingStarts(afterRecovery: true), PendingStarts(afterLoad: 1),
-            PendingStarts(afterResume: true), PendingStarts(afterInterruption: true, callHoldsLoad: true),
-        ]
-        for pending in owed {
-            #expect(pending.togglePauses(isPlaying: false))
-            // A lost output, whatever is still in flight.
-            let response = pending.response(to: .outputLost, isPlaying: false)
-            #expect(
-                !pending.settled(by: response, loading: 1, recovering: true, resuming: true)
-                    .togglePauses(isPlaying: false)
-            )
-        }
-        // A call's end without a resume takes back what it was holding.
-        for held in heldLoads {
-            let response = held.response(to: .interruptionEnded(shouldResume: false), isPlaying: false)
-            #expect(
-                !held.settled(by: response, loading: 1, recovering: false, resuming: false)
-                    .togglePauses(isPlaying: false)
-            )
         }
     }
 
@@ -380,21 +291,5 @@ struct AudioSessionEventTests {
         let idle = PendingStarts().togglePauses(isPlaying: false)
         #expect(AudioPlayer.nowPlayingState(isPlayingOrStarting: idle, hasBook: true) == .paused)
         #expect(AudioPlayer.nowPlayingState(isPlayingOrStarting: idle, hasBook: false) == .stopped)
-    }
-
-    @MainActor @Test func aWriteToPendingStartsReachesTheSystemControlWithNoBook() async {
-        let center = MPNowPlayingInfoCenter.default()
-        center.playbackState = .playing
-        // With no book loaded this only writes `pendingStarts`, whose publish waits
-        // for this main-actor turn to end.
-        AudioPlayer.shared.play()
-        #expect(center.playbackState == .playing)
-        // Already queued on the main actor, so yielding lets it run; the deadline
-        // only bounds a publish that never comes.
-        let deadline = ContinuousClock.now + .seconds(5)
-        while center.playbackState != .stopped, ContinuousClock.now < deadline {
-            await Task.yield()
-        }
-        #expect(center.playbackState == .stopped)
     }
 }

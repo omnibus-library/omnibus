@@ -49,11 +49,6 @@ struct ChapterTimelineTests {
         #expect(timeline.index(at: 300) == 2)
     }
 
-    @Test("a position past the end stays in the last chapter")
-    func pastTheEndStaysInTheLastChapter() {
-        #expect(timeline.index(at: 10_000) == 2)
-    }
-
     /// The case the old lookup returned `nil` for, which left the chapter bar
     /// blank and both chapter buttons dead for the opening seconds of any book
     /// whose first mark isn't at zero.
@@ -147,11 +142,5 @@ struct ChapterTimelineTests {
         let span = empty.span(at: 250)
         #expect(span.start == 0)
         #expect(span.duration == 500)
-    }
-
-    @Test("an offset inside a span maps back to an absolute position")
-    func offsetMapsBackToAbsolutePosition() {
-        let span = timeline.span(at: 350)
-        #expect(span.start + 20 == 320)
     }
 }

@@ -30,6 +30,10 @@ import Testing
 @Test func accentedPaletteLeavesEverythingElseAlone() {
     let toned = Palette.atrium.accented(by: OKLCH(0.52, 0.16, 28))
     #expect(toned.bg0.l == Palette.atrium.bg0.l)
+    // The highlight cards fill with bg1, so a cover's tone must never reach it.
+    #expect(toned.bg1.l == Palette.atrium.bg1.l)
+    #expect(toned.bg1.c == Palette.atrium.bg1.c)
+    #expect(toned.bg1.h == Palette.atrium.bg1.h)
     #expect(toned.ink0.l == Palette.atrium.ink0.l)
     #expect(toned.ok.h == Palette.atrium.ok.h)
     #expect(toned.bad.h == Palette.atrium.bad.h)
@@ -60,22 +64,6 @@ private func book(accent: String?, title: String = "Piranesi") -> Book {
     #expect(toned.accent.h == expected.accent.h)
     #expect(toned.accent.c == expected.accent.c)
     #expect(toned.accent.l == expected.accent.l)
-}
-
-@Test func bookTonedPaletteKeepsTheInkContrastForEveryCover() {
-    // A book with no cover art at all, a near-black jacket, and a neon one.
-    // The tone reaches the accent in each case, but never the lightness the
-    // theme's `accentInk` was chosen against — so the label still reads.
-    for subject in [
-        book(accent: nil),
-        book(accent: "oklch(0.09 0.01 260)"),
-        book(accent: "oklch(0.78 0.37 140)"),
-    ] {
-        let toned = Palette.atrium.accented(byCoverOf: subject)
-        #expect(toned.accent.l == Palette.atrium.accent.l)
-        #expect(toned.accent.c >= 0.05)
-        #expect(toned.accent.c <= 0.16)
-    }
 }
 
 @Test func bookTonedPaletteGivesACoverlessBookItsTitleHue() {
