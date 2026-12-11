@@ -643,7 +643,7 @@ Build on what exists; don't write a second copy.
 
 ### 13.6 Testing
 
-Follow `docs/engineering/testing.md`. CI runs every test.
+Follow the testing conventions in `docs/conventions/engineering/testing/`. CI runs every test.
 
 - AND-TEST-1. JVM unit tests use Kotest's Describe Spec. Put the requirement ID in the test name where one applies, e.g. `describe("previousChapter") { it("restarts the chapter when more than 3 s in (I-TL-7)") }`.
 - AND-TEST-2. Every I-* rule with a number or a choice in it has a unit test.
