@@ -60,7 +60,14 @@ Anyone should be able to name every design on a page, and say how it differs fro
 - **One route is one pair, however many tabs it has.** `/settings` and `/admin` each switch sections in place (`?section=profile`), so all of Settings is one `Settings (Web)` / `(Mobile)` pair and all of Admin one `Admin` pair, with a `Screen Header` per section and that section's designs in the row under it; never a page per section. Sign In and Register share a pair the same way, and so do the readers: `/read`, `/comic` and `/pdf` are one surface in three formats, so they're one `Reader` pair with a `Screen Header` per format, never a page per format. `/listen/:uuid` is the `Player` pair.
 - **An in-context shot goes on the page of the flow it starts**, and only for what the component can't show, such as a width it lacks. The search palette sits on the `Search` page, beside the results it leads to.
 - **An app-wide screen that belongs to no surface** goes in Account & Admin, beside `Sign In` and `Register`.
-- **Moving between files needs the user.** The plugin API can't copy nodes across files. Keys sent with `send_shortcut` can copy while the source tab's canvas has focus, and `Ctrl+Tab` switches tabs, but a paste after a tab switch never lands, because the new tab's canvas has no focus. So: set each source page's selection with the plugin (`page.selection = […]`; selection is per page, so several moves can be staged at once), prepare the target pages you can reach, then hand the user the list: open this page, `Ctrl+C`, open that tab and page, `Ctrl+V`. The user may paste more than you staged, so read what landed before tidying it through the bridge, and keep what they brought.
+- **Moving between files is Figma's own copy and paste**, driven by `scripts/figma-clipboard.sh` (Hyprland only), so layers, instances and library links survive. The plugin API can't copy across files, and a key sent to a tab whose canvas has no focus does nothing, so the script clicks the canvas first. Both files need the bridge. In order:
+  1. Source, through the bridge: make the page current, move `figma.viewport.center` to empty canvas far from any node, and clear the selection.
+  2. `figma-clipboard.sh tab "<source file>"`, then `figma-clipboard.sh click`. A click on empty canvas focuses it and clears the selection, so it comes before selecting.
+  3. Source: set `page.selection` to the nodes, then `figma-clipboard.sh key c`.
+  4. Target: make the page current, move the viewport to empty canvas, clear the selection. Then `tab "<target file>"`, `click`, `key v`.
+  5. Target: `page.selection` is now exactly what landed. Move it into place, and check the names, the count and that instances still link to the library.
+  6. A move deletes the source nodes only after step 5 passes.
+  The click borrows the cursor for a second and puts it and the focused window back. Off Hyprland, or if a step fails twice, stage the selections and hand the user the paste list (open this page, `Ctrl+C`, open that tab and page, `Ctrl+V`), then read what landed before tidying it: the user may paste more than you staged.
 
 ## Folding shipped work in
 
