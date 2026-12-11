@@ -85,7 +85,7 @@ Each club SHALL have exactly one owner. Only the owner or a server admin SHALL e
 - **THEN** the member is removed
 
 ### Requirement: Leaving a club keeps what the member wrote
-A member SHALL be able to leave a club; a removed or departed member SHALL lose access to the club, while their suggestions and the notes they shared with the club remain, shown under their name. The owner SHALL NOT leave until they hand ownership on or delete the club. Binds: REST API, web, iOS.
+A member SHALL be able to leave a club; a removed or departed member SHALL lose access to the club, while their suggestions and the notes they shared with the club remain, shown under their name. Deleting an account is not leaving: the account-deletion capability removes a deleted account's notes and keeps its suggestions unattributed. The owner SHALL NOT leave until they hand ownership on or delete the club. Binds: REST API, web, iOS.
 
 #### Scenario: A member leaves
 - **WHEN** a member leaves a club
