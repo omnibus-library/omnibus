@@ -36,7 +36,7 @@ The system SHALL keep, for each reader and book, a history of reads. Each read S
 A book's status SHALL be derived from the reader's reads, in this order:
 - a read is open and a finished read exists → `rereading`;
 - a read is open → `reading`;
-- otherwise the `unread` or `want_to_read` the reader last chose, if they chose one after the latest read closed;
+- otherwise the `unread` or `want_to_read` the reader last chose, if they chose one after the latest remaining read closed;
 - otherwise the latest read's outcome (`finished` or `dnf`);
 - otherwise `unread`.
 
@@ -217,13 +217,6 @@ The status control on the book page SHALL list Unread, Want to read, Reading, Re
 - **WHEN** a reader opens the status menu on a book with no finished read
 - **THEN** Rereading is not listed
 
-### Requirement: The book page shows the current read's date
-Next to the status, the book page on web and iOS SHALL show the current read's date as a month and year: "Finished" with the latest finished read's end while the status is `finished`, and "Started" with the open read's start while it is `reading` or `rereading`. An unknown date SHALL show nothing.
-
-#### Scenario: Dates on a reread
-- **WHEN** a reader who finished a book in March 2026 starts a reread in December 2026
-- **THEN** the book page shows Rereading with "Started Dec 2026"
-
 ### Requirement: Existing statuses carry over on upgrade
 Upgrading SHALL turn:
 - each `finished` status into one finished read ending at its stored finish time;
@@ -251,7 +244,7 @@ Merging one book into another SHALL move every reader's reads onto the target bo
 - **THEN** the source book has its finished read back, and the target has only its open read
 
 ### Requirement: MCP reports the full status and the reads
-The MCP `book_read_status` tool, and `get_book` with `include=read_status`, SHALL return the full status and the reader's reads: each one's start, end and outcome, and for a DNF read the furthest point reached in it, as a percent. No MCP tool SHALL change a status or a read.
+The MCP `book_read_status` tool, and `get_book` with `include=read_status`, SHALL return the full status and the reader's reads: each one's start, end and outcome, and for a DNF read the furthest point reached in it, as a percent. Deleted reads SHALL be left out. No MCP tool SHALL change a status or a read.
 
 #### Scenario: Agent asks about a book read twice
 - **WHEN** an agent calls `book_read_status` for a book the reader has finished twice and is now rereading

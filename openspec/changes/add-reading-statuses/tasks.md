@@ -1,6 +1,6 @@
 # Tasks
 
-Before groups 4 and 5 start, the Figma comps for the status menu, the Reread prompt and the Status filter must be signed off on #3211.
+Before groups 4 and 5 start, the Figma comps for the status menu, the Reread prompt, the Status filter, the reads line and the reading log must be signed off on #3211.
 
 The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, group 3 is `-3`, group 4 is `-4` and group 5 is `-5`.
 
@@ -53,7 +53,29 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
 
   Integration tests in `server/src/backend/read_status/tests.rs`: an older client's `status` round-trip for every legacy mapping; `reading_status` wins; 400 for a body with neither; 404 for an unknown book; reads listed newest first; 401 unauthenticated; 5xx on a closed pool.
 - [ ] 1.8 MCP: `book_read_status`, and `get_book` with `include=read_status`, return `reading_status`, `has_finished_read` and `reads`, with `furthest_percent` on DNF reads. Tests in `mcp/src/tools/read/tests.rs` for a book read twice and being reread.
-- [ ] 1.9 Run `just openapi-gen` and commit `openapi/openapi.json`. Re-check the `add-backend-route` skill per rule 98 (`db/migrations/` and `shared/src/lib.rs` changed). Run `cargo test -p omnibus-db -p omnibus -p omnibus-shared -p omnibus-mcp`; all must be green.
+- [ ] 1.9 Reading log, server side:
+  - `reading_attempts.client_id` with its unique index, `reading_attempt_tombstones`, and `book_read_status`'s `chosen`, `chosen_at`, `started_at`, `stopped_at` and `read_count`, all in the 1.1 migration;
+  - `delete_read_tx` by server id or handle, user-scoped, soft, re-deriving from `chosen`;
+  - the optional read handle on `choose_tx`, `record_activity_tx` and `finish_tx`: stored only on a read that write opens, never on an existing one, and a tombstoned handle opens nothing;
+  - `GET /api/reads/{id}/sessions`, `DELETE /api/reads/{id}` and `DELETE /api/reads/client/{client_id}`, and `number` and `seconds` on `ReadingAttempt`.
+
+  Tests:
+  - `delete_open_reread_returns_to_finished`;
+  - `delete_only_read_returns_to_unread`;
+  - `delete_open_read_after_dnf_returns_to_dnf`;
+  - `delete_read_falls_back_to_chosen_want_to_read`;
+  - `delete_finished_read_leaves_stats_and_keeps_time`;
+  - `delete_never_moves_position`;
+  - `delete_by_unknown_handle_writes_tombstone`;
+  - `start_after_delete_with_same_handle_opens_nothing_but_applies_position`;
+  - `handle_on_write_with_read_already_open_is_ignored`;
+  - `empty_read_removal_tombstones_its_handle`;
+  - `delete_after_merge_still_finds_the_read`;
+  - `sessions_are_assigned_to_the_read_spanning_them`;
+  - `read_numbers_close_up_after_delete`.
+
+  REST tests: 204 for a replayed or unknown delete, 401 unauthenticated, another reader's read untouched, sessions of a read newest first.
+- [ ] 1.10 Run `just openapi-gen` and commit `openapi/openapi.json`. Re-check the `add-backend-route` skill per rule 98 (`db/migrations/` and `shared/src/lib.rs` changed). Run `cargo test -p omnibus-db -p omnibus -p omnibus-shared -p omnibus-mcp`; all must be green.
 
 ## 2. Device sync (server, koreader plugin, mock-kobo)
 
@@ -104,20 +126,24 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
   - the drill-in lists DNF reads as "DNF at N%".
 
   Unit tests and stories for each.
-- [ ] 4.5 Playwright: specs for the status menu, the Reread prompt, the Status filter, and the smart-shelf "is not" rule. Run `just e2e-ci` on them. Update the affected flow docs under `docs/qa/agentic_exploration/flows/` and `site/src/docs/`, and re-check `ui-validate` and `add-playwright-flow` per rule 98.
+- [ ] 4.5 Reading log: `YourReading.tsx` swaps its status line for the reads line, and its `Sessions` disclosure becomes the reading log per the comps: the reads list apart from the picked read's sessions, the newest read picked, every session of that read in one list, and Delete read behind the confirmation. Stories with `play` for the reads line in each status, picking a read, and deleting (finished and unfinished confirmation text).
+- [ ] 4.6 Playwright: specs for the status menu, the Reread prompt, the Status filter, the smart-shelf "is not" rule, and the reading log (pick a read, delete it, status and reads line update). Run `just e2e-ci` on them. Update the affected flow docs under `docs/qa/agentic_exploration/flows/` and `site/src/docs/`, and re-check `ui-validate` and `add-playwright-flow` per rule 98.
 
 ## 5. iOS client (omnibus-ios)
 
 - [ ] 5.1 Models:
-  - add `ReadingStatus` alongside `ReadStatus`;
+  - add `ReadingStatus` alongside `ReadStatus`, and `ReadingAttempt`;
+  - keep one read handle per book and send it as `read_client_id` on every status, position and session write, minting a new one after a local delete;
+  - stop coalescing `read_status:` writes that record a closed read (`finished` or `dnf`);
   - decode `reading_status` as optional, falling back to the legacy `status` against an older server;
   - send both fields from `UserDataService.setReadStatus`.
 
-  Tests in `omnibusTests` for decoding against new and old servers, and for the outbox coalescing the new field.
+  Tests in `omnibusTests` for decoding against new and old servers, for the handle riding on every write kind, and for Finished then Unread offline both reaching the server.
 - [ ] 5.2 `ReadStatusAuto.transition` mirrors the web rules, finishing only when the reader turns onto the end. Update its tests to cover each status turning onto the end, opening at the end, and not at the end.
 - [ ] 5.3 In `BookStage.swift`, the picker lists the six statuses with the DNF accessibility label, lists Rereading only with a finished read, and opens the Reread prompt for Reading or Rereading on a finished book. The book page shows the "Finished" or "Started" date. "Read again" / "Listen again" becomes the Reread prompt, queuing the status write and then the start positions through the outbox, so it works offline. Tests in `BookDetail` model tests for both checkbox states, and for the offline queue order. Update `.claude/rules/08-offline-writes.md`'s inventory row.
 - [ ] 5.4 Add a Status field to the library filter. Update the smart-shelf rule editor. Make the Continue rail (`UserDataService.resumePoints`), the series tallies, the review spoiler gate (`ReviewViews.swift`), the stats goal copy and the drill-in's DNF reads, and `SiriLibrary.swift` follow the specs. Add a unit test for each derivation.
-- [ ] 5.5 Run `just ios-test`, then an `ios-validate` tour covering the picker, Reread online and offline, the Status filter, and a DNF book leaving the Continue rail.
+- [ ] 5.5 Reading log: the reads line on the Your reading card, and a log sheet opened from it, laid out per the comps. Deleting queues a new non-coalescing `read:<uuid>` kind naming the read by id or handle, declared in `OutboxScope` with the reads key; `read_status:`, `progress:` and `session` declare the reads key too. Port `derive` to Swift so the replica shows the predicted status at once and takes the server's answer on revalidation. Tests: start then delete offline leaves no read; the delete sent before the start; a Kobo read already open survives; the predicted status after each delete case. Update `.claude/rules/08-offline-writes.md`'s inventory with the new kind.
+- [ ] 5.6 Run `just ios-test`, then an `ios-validate` tour covering the picker, Reread online and offline, the Status filter, a DNF book leaving the Continue rail, and the reading log with a delete online and offline.
 
 ## 6. Integration
 
@@ -129,4 +155,4 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
 
 - Archive the change once the stack merges, and confirm that the five specs are created under `openspec/specs/` with their Purposes.
 - Propose how rereads show in stats: a rereads count, marking rereads in lists, and whether rereads count toward the goal.
-- Write the reading-log proposal: editing, deleting and adding reads, and typed dates. It also decides what happens when deleting an open read leaves a DNF read as the latest (for example, whether the book becomes DNF).
+- Propose editing a read's dates and adding past reads, with typed dates.

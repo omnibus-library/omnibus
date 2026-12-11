@@ -47,7 +47,7 @@ See proposal.md for the motivation and the five specs for the behaviour.
 - No older client breaks.
 
 **Non-Goals:**
-- Editing, deleting or adding reads by hand, and storing typed dates. Those belong to the reading-log proposal. This change still adds the soft-delete column, so that proposal needs no table rebuild.
+- Editing a read's dates, adding past reads, and storing typed dates. Those belong to a follow-up proposal.
 - Moving the decision that a book is finished to the server.
 - Per-read ratings, and Hardcover or StoryGraph sync.
 
@@ -65,6 +65,7 @@ CREATE TABLE reading_attempts (
     outcome          TEXT CHECK (outcome IN ('finished', 'dnf')),  -- NULL = open
     furthest_percent INTEGER CHECK (furthest_percent BETWEEN 0 AND 100),
     last_activity_at INTEGER,                    -- NULL until a session or forward move lands in the open read
+    client_id        TEXT,                       -- the read handle a device minted, NULL for server-opened reads
     origin           TEXT NOT NULL,              -- manual|web|ios|kobo|koreader|kosync|migration|merge
     deleted_at       INTEGER,
     created_at       INTEGER NOT NULL DEFAULT (strftime('%s','now')),
@@ -77,9 +78,17 @@ CREATE UNIQUE INDEX reading_attempts_one_open
 CREATE INDEX reading_attempts_user_book ON reading_attempts(user_id, book_uuid);
 CREATE INDEX reading_attempts_user_ended ON reading_attempts(user_id, ended_at);
 CREATE INDEX reading_attempts_book_uuid ON reading_attempts(book_uuid);  -- merge retarget probe
+CREATE UNIQUE INDEX reading_attempts_client ON reading_attempts(user_id, client_id) WHERE client_id IS NOT NULL;
+
+CREATE TABLE reading_attempt_tombstones (     -- handles of deleted reads, so a late write can't bring one back
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    client_id  TEXT    NOT NULL,
+    deleted_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, client_id)
+);
 ```
 
-- **Times are instants.** Stats keep cutting days on the asking client's calendar, as rule 10 requires and as `finished_at` does today. The reading-log proposal decides how a typed date is turned into an instant.
+- **Times are instants.** Stats keep cutting days on the asking client's calendar, as rule 10 requires and as `finished_at` does today. The follow-up that adds editing decides how a typed date is turned into an instant.
 - **`furthest_percent` is a high-water mark** on the open read. It is raised on every accepted position write that carries a percent, and frozen when the read closes. That is the only way to answer "DNF at N%", because nothing else records past positions.
   *Alternative:* add a percent column to sessions. Rejected: Kobo and KOReader positions don't arrive as sessions, and it would need its own backfill.
 - **`last_activity_at` says whether an open read has reading in it.** `record_activity_tx` sets it on a recorded session or a forward move. A backward move, such as a jump to a highlight or the Reread action's move to the start, leaves it alone.
@@ -89,9 +98,9 @@ CREATE INDEX reading_attempts_book_uuid ON reading_attempts(book_uuid);  -- merg
 
 The table is rebuilt so its `CHECK` accepts all six tokens (SQLite can't change a `CHECK` in place; `0047` is the model). Its role changes:
 - `status` is the derived status, rewritten by the rules engine after every change to the book's reads.
-- It still records the reader's last explicit `unread` or `want_to_read`, which the derivation needs. That choice is the status itself whenever no read is open.
+- New `chosen` and `chosen_at` columns hold the reader's last explicit `unread` or `want_to_read` and when they chose it, apart from the derived `status`, which the derivation needs once a delete removes the read that overwrote it.
 - `finished_at` becomes the end of the latest finished read while the status is `finished`, and NULL otherwise.
-- A new `started_at` holds the open read's start while the status is `reading` or `rereading`, and NULL otherwise. The book page's "Started" date reads it.
+- New columns feed the reads line without a join: `started_at` (the open read's start while `reading` or `rereading`), `stopped_at` (the latest DNF read's end while `dnf`) and `read_count` (reads not deleted).
 - `auto_started` and `updated_at` keep their meaning, so the newest-wins logic in `set_read_status_at_tx` still works.
 
 Everything that only reads status (shelves, browse, resume, Kobo out) keeps reading this one row, so nothing joins `reading_attempts` on a hot path.
@@ -105,10 +114,10 @@ The module splits into:
 - `derive.rs`: a pure `derive(reads, chosen) -> ReadingStatus`;
 - `rules.rs`: the transitions.
 
-All writes go through three entry points, each running in the caller's transaction and ending by rewriting the summary row and calling `stats::invalidate_user`:
+All writes go through four entry points, each running in the caller's transaction and ending by rewriting the summary row and calling `stats::invalidate_user`:
 
 - `choose_tx(user, book, ReadingStatus, at)`: the manual rules in `reading-status`. `set_read_status_tx` and `set_read_status_at_tx` become thin wrappers that pass the legacy or full status through. The newest-wins guard stays in the `_at` variant.
-  - Before `finished`, `unread` or `want_to_read`, it deletes an open read whose `last_activity_at` is NULL. The row is deleted outright rather than soft-deleted, because nothing was read in it.
+  - Before `finished`, `unread` or `want_to_read`, it deletes an open read whose `last_activity_at` is NULL. The row is deleted outright rather than soft-deleted, because nothing was read in it, and its `client_id`, if any, goes into `reading_attempt_tombstones`.
   - `rereading` on a book with no finished read is handled as `reading`.
 - `record_activity_tx(user, book, Activity)`: positions and sessions. `Activity` carries:
   - `at`;
@@ -119,6 +128,9 @@ All writes go through three entry points, each running in the caller's transacti
 
   It opens a read under the position rule for `unread` and `want_to_read`, and under the real-reading rule (`meaningful_session` or `device_reread`) for `dnf` and `finished`. It sets `last_activity_at` on a session or a forward move. It files backlog activity that is no later than the latest finish into that read. It raises `furthest_percent`.
 - `finish_tx(user, book, at)`: what a client's `finished`, a Kobo `Finished` and a KOReader `complete` all mean.
+- `delete_read_tx(user, ReadRef)`: soft-deletes one read named by server id or `client_id`, scoped to the user and not to a book, so a merge can't strand a queued delete. A `client_id` delete writes a tombstone even when no read has that handle. It then re-derives the status from the remaining reads and `chosen`, rewrites the summary row, and never touches positions. Deleting an unknown or already-deleted read changes nothing.
+
+Every entry point takes an optional read handle. It is stored only on a read that this write opens or records. It is never attached to a read that already exists, and a tombstoned handle opens no read, though the write's status choice and position still apply. That makes a queued start and a queued delete land the same way in either order.
 
 `mark_started` in `progress/upsert.rs` is replaced by `record_activity_tx`, called with `moved` set by comparing the stored row before and after the guarded upsert. `record_session_tx` calls it with `meaningful_session`. `start_unread_at_tx` folds into it.
 
@@ -141,8 +153,13 @@ Both apps send `reading_status` along with the legacy `status`.
   - new clients send both, so they still work against an older server, which ignores the unknown field.
 - **`BookReading`** gains `reading_status`.
 - **`AuthorReading` and `SeriesReading`** gain `dnf: usize`.
-- **`ReadingAttempt`** (new): `started_at`, `ended_at`, `outcome` (`open | finished | dnf`), `furthest_percent` and `origin`.
-- **New route `GET /api/read-status/{uuid}/reads`** returns `Vec<ReadingAttempt>`, newest first, and backs MCP. The reading-log proposal adds the write routes beside it.
+- **`ReadingAttempt`** (new): `id`, `client_id`, `number` (1 for the oldest), `started_at`, `ended_at`, `outcome` (`open | finished | dnf`), `furthest_percent`, `seconds` (total session time in the read) and `origin`.
+- **`ReadStatusRecord`** also gains `read_count`, `stopped_at` and `has_finished_read`, for the reads line and the spoiler gate.
+- **`SetReadStatus`, position writes and session reports** gain an optional `read_client_id`.
+- **New routes**, all user-scoped and registered with `routes!`:
+  - `GET /api/read-status/{uuid}/reads` returns `Vec<ReadingAttempt>`, newest first, and backs MCP.
+  - `GET /api/reads/{id}/sessions` returns every stitched sitting in that read as `Vec<SessionLogEntry>`, unpaged.
+  - `DELETE /api/reads/{id}` and `DELETE /api/reads/client/{client_id}` always answer 204, so a replayed delete never shows as a sync failure.
 - **`StatsSummary`** gains `dnf_reads`, the windowed DNF reads with title and `furthest_percent`, for the drill-in.
 
 The issue to retire `status` names every place it is kept only for compatibility.
@@ -160,6 +177,21 @@ Newest-wins then carries the start position to Kobo (through `reannounce_state_s
 *Alternative:* a `POST …/reread` route that resets positions on the server. Rejected: iOS couldn't queue it offline, and it would add a second way to move a position.
 
 Positions are written, never deleted. A deleted row would let a device's older position win back.
+
+### Reading log
+
+- **Sessions per read:** a sitting from `stats::sessionize::stitched` belongs to the read whose span holds its start. A read with an unknown start begins where the previous read ended. Reads can only overlap after a merge or backfill, and then the later-started read takes the sitting.
+- **Numbering** is computed on read: oldest first by `started_at`, falling back to `ended_at`, then `id`. Deletes close the gaps because nothing stores the number.
+- **Web:** `YourReading.tsx` swaps its status line for the reads line, and its `Sessions` disclosure becomes the reading log, built from `SessionLog`'s rows. The layout comes from the Figma comps.
+- **iOS:** the Your reading card shows the reads line and opens the log in a sheet. iOS gets a session list for the first time.
+
+### Deleting offline on iOS
+
+- **Read handles.** The app keeps one current handle (a UUID) per book and sends it as `read_client_id` on every status, position and session write for that book, so coalescing a queued write can't drop it. It mints a new handle after a local delete.
+- **The delete** is a new non-coalescing `OpKind`, `read:<uuid>`, naming the read by server id or handle. It declares `CacheKey.readStatus(uuid)`, a new reads key, `recentProgress`, `recentAudio` and `stats:` in `OutboxScope`. The `read_status:`, `progress:` and `session` kinds also declare the reads key.
+- **Order doesn't matter.** Cross-kind order isn't guaranteed by `SyncEngine.sweep`, so the server side has to commute: a delete that lands first leaves a tombstone, and the start that lands later opens nothing.
+- **`read_status:` stops coalescing writes that record a closed read** (`finished` or `dnf`). Otherwise an offline Finished then Unread would reach the server as Unread alone, and the finish the replica shows would never be recorded.
+- **The replica** ports `derive` to Swift and keeps the reads list and `chosen`. Whether a switch-away removes a read or closes it as DNF depends on activity other devices add, so the replica's answer is a prediction, corrected on revalidation, as `createJournal` is.
 
 ### Devices
 
@@ -223,24 +255,26 @@ The migrator records the version, so this runs exactly once. Journal entries at 
 
 - [A book that opens already at its end doesn't finish until the reader turns onto the end again] → This is accepted. It only happens after an unticked Reread, and it stops a finish being counted with no reading.
 - [Removing an open read with no reading in it drops its start time] → Nothing was read in it, so there is nothing to keep.
-- [Choosing Unread no longer takes a finish out of stats, unlike today] → This is accepted: a finished read is history, and the status only says where the reader is now. The reading log will be able to delete the read. Release notes call out the change.
+- [iOS predicts reads offline and can be wrong] → Another device can add activity that turns a removal into a DNF, or already have a read open. The server's answer replaces the prediction on revalidation.
+- [Tombstones grow forever] → One small row per deleted handle. A later change can prune old ones once no outbox can still hold them.
+- [Backfilled start times are a best guess, and this change has no way to edit them] → They only matter for which sessions show under a read. Editing dates is the follow-up proposal.
+- [Choosing Unread no longer takes a finish out of stats, unlike today] → This is accepted: a finished read is history, and the status only says where the reader is now. Deleting the read in the reading log takes it out. Release notes call out the change.
 - [A Kobo `ReadyToRead` no longer marks a book unread] → A Kobo reports ReadyToRead for any book it hasn't opened, so it can't mean the reader chose Unread. `docs/kobo.md` documents it.
 - [Every writer now rewrites a summary row and may touch `reading_attempts`, including each position write] → The work is a few indexed lookups inside a transaction the writer already holds. The tests cover a position write's statement count staying constant.
-- [The backfilled start times are a best guess] → They can only come out earlier than or equal to the finish, never later, and NULL when there's no evidence. The reading log will let readers correct them.
 - [Old clients see DNF as `reading`, so an old iOS app shows a DNF book on its Continue rail until it updates] → This is accepted, and limited by the issue to retire the field.
 - [The rules engine is the riskiest part] → `derive` is pure and table-tested. Every scenario in the `reading-status` spec becomes a named test in `db/src/read_status/tests/`.
 
 ## Migration Plan
 
 1. Ship as a stack, each layer releasable on its own:
-   - **`-1`:** db (migration, rules engine, backfill, merge), shared, the REST routes, MCP and `just openapi-gen`. The existing clients keep working through `status`.
+   - **`-1`:** db (migration, rules engine, backfill, merge, deletes and tombstones), shared, the REST routes including the reading-log routes, MCP and `just openapi-gen`. The existing clients keep working through `status`.
    - **`-2`:** Kobo and KOReader mappings and the plugin.
    - **`-3`:** filters, series and Continue, and stats (server side).
-   - **`-4`:** web.
-   - **`-5`:** iOS.
+   - **`-4`:** web, the reading log included.
+   - **`-5`:** iOS, the reading log and offline deletes included.
 2. Rollback means restoring the pre-upgrade backup the operator took, since migrations are forward-only. The release notes say to back up before upgrading.
 3. After `-5` ships, file the issue to retire `status` and `ReadStatus` from the wire.
 
 ## Open Questions
 
-- The exact look of the status menu, the Reread prompt and the Status filter chips. These come from the Figma comps, and don't change the spec or the tasks.
+- The exact look of the status menu, the Reread prompt, the Status filter chips, the reads line and the reading log. These come from the Figma comps, and don't change the spec or the tasks.

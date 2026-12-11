@@ -17,6 +17,10 @@ Books finished, the yearly goal, books per month, the finished list, completion 
 - **WHEN** a reader marks a finished book Unread
 - **THEN** its finished read still counts toward books finished
 
+#### Scenario: Deleting a finished read
+- **WHEN** a reader deletes a finished read in the reading log
+- **THEN** it no longer counts toward books finished or the goal
+
 #### Scenario: Undoing a mistaken reread
 - **WHEN** a reader starts a reread by mistake and switches back to Finished without reading
 - **THEN** books finished is unchanged
