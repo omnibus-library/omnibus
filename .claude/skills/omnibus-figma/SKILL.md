@@ -24,6 +24,7 @@ Map a file name to its key with `grep -aoE '"path":"/(file|design)/[A-Za-z0-9]{2
 
 - **Reads never need the bridge.** `figma_get_file_data` reads any file over REST. `depth: 2` stops at sections; use `depth: 3`, or pass section `nodeIds`, to see frame names. Use `verbosity: "full"` on a node to see its instance and style references.
 - **Writes need the Desktop Bridge plugin running in that exact file** (`figma_list_open_files`). Pass `fileKey` to `figma_execute` to target a connected file without moving the user's active file.
+- **Keep the target file's tab in front.** A background tab stalls the plugin's network calls: `importComponentByKeyAsync` and font or image loads hang until `figma_execute` times out. Switch tabs (`Ctrl+Tab` until the window title names the file) before any library import.
 - Connecting the bridge is keyboard-only; the steps and the stop rule are in the `figma-bridge-restart` memory. If Actions won't open after one retry, stop and read over REST.
 
 ## House conventions
@@ -105,7 +106,7 @@ Before dropping a name segment, read what it told the reader. A sample-data note
 
 ## After a build or a failed `figma_execute`
 
-A build that fails partway leaves its nodes at the page root, stacked at `0,0` on top of the `Header`. After any multi-node build, and after every failed one:
+A build that fails partway leaves its nodes at the page root, stacked at `0,0` on top of the `Header`. A timeout is not a failure: the code keeps running in Figma and may finish later, so read the file's state before retrying, or the retry builds everything twice. Write builds to check for their own output first (`if (page.children.some(…)) return`). After any multi-node build, and after every failed one:
 
 1. Run `scripts/page-root-sweep.js`. It returns IDs only and deletes nothing.
 2. Look at what it found: confirm each node is debris (the finished frame holds its own copy).
