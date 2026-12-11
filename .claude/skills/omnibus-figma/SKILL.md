@@ -1,6 +1,6 @@
 ---
 name: omnibus-figma
-description: House rules for working in the Omnibus Figma files through the figma-console MCP — auditing or cleaning up a file or page, laying out and labelling a page's designs, folding shipped work into a page, renaming frames, checking a design's status against what shipped, building a comp or proposal section, and archiving or unpublishing a file or library. Use it whenever a task touches Omnibus DS · Foundations / Components, or any Omnibus screen file (Library & Tabs, Books & Browse, Account & Admin, Wishlists & Requests), even when the user only says "the Figma", "clean up the screens", "is this comp shipped", or "archive that file".
+description: House rules for working in the Omnibus Figma files through the figma-console MCP — auditing or cleaning up a file or page, laying out and labelling a page's designs, folding shipped work into a page, renaming frames, checking a design's status against what shipped, building a comp or proposal section, and archiving or unpublishing a file or library. Use it whenever a task touches Omnibus DS · Foundations / Components, or any Omnibus screen file (Core, Account & Admin), even when the user only says "the Figma", "clean up the screens", "is this comp shipped", or "archive that file".
 ---
 
 # Omnibus Figma
@@ -11,11 +11,9 @@ The Omnibus design lives in Figma, and its conventions live only inside those fi
 
 - **Omnibus DS · Foundations**: tokens, styles, icons and the Docs kit (`Docs/Header`, `Docs/Status`, `Docs/Note`, `Docs/Cover`). A published library.
 - **Omnibus DS · Components**: every UI component. A published library.
-- **The screen files**, one page per screen and platform, each page holding a `Header` and its width or flow sections (see **Page layout**). Files are named for what they hold, with no `Omnibus` prefix (`Library & Tabs`); some still carry an old `Omnibus ·`, `Omnibus Web ·` or `Omnibus -` prefix until the user renames them, so match on the rest:
-  - **Library & Tabs**: every page the top bar opens: the library home, shelves, authors, series, stats with its chart builder, clubs, and search with its palette. The profile and admin menus live in Account & Admin.
-  - **Books & Browse**: the book page and everything it opens: the reader, the audiobook player, Book Edit and the Add Book modal, the quote card, and the shared review page. The old **Reading** (`Reader & Player`) file folded in here, and its stats went to Library & Tabs; archive it once it's empty.
-  - **Account & Admin**: sign in, register, settings, admin, and app-wide screens such as `Not Found`.
-  - **Wishlists & Requests**: wishlists, book requests, and Check In.
+- **Two screen files**, one page per screen and platform, each page holding a `Header` and its width or flow sections (see **Page layout**). Files are named for what they hold, with no `Omnibus` prefix (`Core`); some still carry an old `Omnibus ·`, `Omnibus Web ·` or `Omnibus -` prefix until the user renames them, so match on the rest:
+  - **Core**: everything a reader does, in this page order: the top-bar tabs (Library, Shelves, Authors, Series, Stats, Clubs, Search), then the book page and everything it opens (Book Details, Reader, Player, Book Edit with the Add Book modal, Quote Card, Shared Review), then the books you don't have yet (Wishlists, Requests, Check In), then `Archive`. It was Library & Tabs; Books & Browse, Reading and Wishlists & Requests folded into it on 2026-12-11, because every move between files needs the user's paste. A new surface goes here unless it's configuration.
+  - **Account & Admin**: sign in, register, settings, admin, and app-wide screens such as `Not Found`. Configuration stays apart from Core, and it's the seam to split along if Core outgrows Figma's per-file memory.
 - **Omnibus Marketing**: the marketing site, one page per proposal.
 - **Omnibus UI**: the pre-split original, deleted on 2026-10-27. Everything it held lives in the files above.
 
@@ -40,7 +38,7 @@ Map a file name to its key with `grep -aoE '"path":"/(file|design)/[A-Za-z0-9]{2
 
 ## Page layout
 
-Anyone should be able to name every design on a page, and say how it differs from its neighbour, at whole-page zoom. Library & Tabs is the model: `Library (Web)` for width sections, `Clubs (Web)` and `Clubs (Mobile)` for flow sections.
+Anyone should be able to name every design on a page, and say how it differs from its neighbour, at whole-page zoom. Core is the model: `Library (Web)` for width sections, `Clubs (Web)` and `Clubs (Mobile)` for flow sections.
 
 - **Shipped sections are near-black; proposals are grey.** A platform section takes the app background (`#0A0806`, copied from an existing `Desktop · 1440`), and its sub-sections a step lighter. `Proposal <n>` sections keep Figma's grey (`#444`), so the two read differently at a glance. A new section never copies its fill from a proposal. The page canvas itself stays Figma's dark `#1E1E1E`; a pasted or old page can arrive light (`#F5F5F5`), so check `page.backgrounds` too.
 - **Width sections stack top to bottom** under the `Header`, 200px apart, in the order above. A page that tells flows (the `Clubs` pages) uses one section per flow at the root instead (`Create a Club`, `Invite a Reader`), in the same order on Web and Mobile, and names inside a flow section don't repeat the flow (`Sheet`, not `Create · Sheet`). That works only while the page holds one platform; once Mobile holds two, each platform gets its width section back and the screens go in it as rows.
@@ -56,7 +54,7 @@ Anyone should be able to name every design on a page, and say how it differs fro
 
 - **A screen-file page is a whole screen**: a route, or a flow big enough to own one. A page that doesn't fit its file's name is in the wrong file.
 - **A screen and the screen it opens share one page**: an index and its detail, or a palette and its results. The `Shelves` pages hold both `/shelves` and `/shelves/:id`. Give the page one Header that names both routes. Put a `Screen Header` (a `Docs/Header` named for the screen, such as `All Shelves` or `Shelf`, with its route and capture line) above that screen's rows: inside each width section on Web, or first in the screen's own section on Mobile and flow pages. The Screen Header tells the screens apart, so sub-section names don't repeat them.
-- **A component lives once, in DS · Components**, with its states as variants and its notes beside it. A screen page that only shows a component over a dimmed screen duplicates it: delete the page. The old `User Menu` page in Library & Tabs did this, and was deleted.
+- **A component lives once, in DS · Components**, with its states as variants and its notes beside it. A screen page that only shows a component over a dimmed screen duplicates it: delete the page. The old `User Menu` page in Core did this, and was deleted.
 - **One route is one pair, however many tabs it has.** `/settings` and `/admin` each switch sections in place (`?section=profile`), so all of Settings is one `Settings (Web)` / `(Mobile)` pair and all of Admin one `Admin` pair, with a `Screen Header` per section and that section's designs in the row under it; never a page per section. Sign In and Register share a pair the same way, and so do the readers: `/read`, `/comic` and `/pdf` are one surface in three formats, so they're one `Reader` pair with a `Screen Header` per format, never a page per format. `/listen/:uuid` is the `Player` pair.
 - **An in-context shot goes on the page of the flow it starts**, and only for what the component can't show, such as a width it lacks. The search palette sits on the `Search` page, beside the results it leads to.
 - **An app-wide screen that belongs to no surface** goes in Account & Admin, beside `Sign In` and `Register`.
