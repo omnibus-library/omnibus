@@ -24,16 +24,22 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
 - [ ] 1.3 Split `db/src/read_status/` into `attempts.rs`, `derive.rs` and `rules.rs`, and move its tests to `tests/{mod,derive,manual,activity,finish}.rs`. `derive` is table-tested over every derivation case in the `reading-status` spec (`derive_returns_rereading_when_open_read_follows_a_finish`, and one per case).
 - [ ] 1.4 Implement `choose_tx`, with `set_read_status_tx` and `set_read_status_at_tx` as wrappers that keep the newest-wins guard. One test per scenario of these `reading-status` requirements: choosing Reading or Rereading, Finished or DNF, and Unread or Want to read. For example:
   - `choose_reading_on_finished_book_opens_reread`;
-  - `choose_rereading_without_finish_records_undated_finished_read`;
+  - `choose_rereading_without_finish_opens_reading`;
+  - `choose_finished_on_reread_with_no_reading_restores_earlier_finish`;
+  - `choose_unread_on_read_with_no_reading_leaves_no_read`;
   - `choose_finished_twice_reuses_latest_finished_read`;
   - `choose_unread_closes_open_read_as_dnf`;
   - `choose_want_to_read_keeps_finished_reads`.
 - [ ] 1.5 Implement `record_activity_tx` and `finish_tx`. Replace `mark_started` in `progress/upsert.rs`, fold in `start_unread_at_tx`, and call it from `record_session_tx` with `meaningful_session`. Raise `furthest_percent` on accepted writes. Tests:
-  - `moving_position_opens_read_on_dnf_book`;
+  - `moving_position_opens_read_on_want_to_read_book`;
   - `unchanged_position_leaves_dnf`;
   - `small_forward_move_on_finished_book_opens_nothing`;
-  - `jump_back_ten_points_on_finished_book_opens_reread`;
+  - `highlight_jump_on_finished_book_opens_nothing`;
+  - `highlight_jump_on_dnf_book_opens_nothing`;
+  - `jump_away_and_back_in_one_session_opens_nothing`;
   - `meaningful_session_on_finished_book_opens_reread`;
+  - `meaningful_session_on_dnf_book_opens_read`;
+  - `forward_move_sets_last_activity_and_backward_move_does_not`;
   - `backlog_session_before_finish_opens_nothing`;
   - `finish_closes_open_reread`;
   - `finish_on_dnf_book_records_finished_read`;
@@ -57,9 +63,9 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
   - parse `TimesStartedReading` and store the last count seen;
   - pass `device_reread` on a higher count, or on `Reading` dated after the latest finish.
 
-  Tests: `kobo_reading_echo_leaves_dnf`, `kobo_ready_to_read_leaves_want_to_read`, `kobo_ready_to_read_leaves_finished`, `kobo_finished_closes_reread`, `kobo_higher_times_started_opens_reread`, `kobo_stale_reading_before_finish_opens_nothing`.
+  Tests: `kobo_reading_want_to_read_book_opens_read`, `kobo_meaningful_session_on_dnf_book_opens_read`, `kobo_reading_echo_leaves_dnf`, `kobo_ready_to_read_leaves_want_to_read`, `kobo_ready_to_read_leaves_finished`, `kobo_finished_closes_reread`, `kobo_higher_times_started_opens_reread`, `kobo_stale_reading_before_finish_opens_nothing`.
 - [ ] 2.3 Add `TimesStartedReading` to `mock-kobo`'s state and control API. Test in the mock-kobo crate. Update the `kobo-validate` skill per rule 98.
-- [ ] 2.4 KOReader: in `server/src/backend/koreader/state.rs`, map `abandoned` to DNF in both directions, and send no status for Want to read. In `omnibussync.lua`, stop dropping `abandoned`. Tests: Rust tests in `koreader/` for each mapping; `just koreader-plugin-test` covers the plugin's sending and receiving `abandoned`.
+- [ ] 2.4 KOReader: in `server/src/backend/koreader/state.rs`, map `abandoned` to DNF in both directions, and send no status for Want to read. In `omnibussync.lua`, stop dropping `abandoned`. Tests: Rust tests in `koreader/` for each mapping, and for reading a Want to read book opening a read; `just koreader-plugin-test` covers the plugin's sending and receiving `abandoned`.
 - [ ] 2.5 Update `docs/kobo.md` (the mapping table, and ReadyToRead no longer setting unread) and `docs/koreader.md` (the On hold ↔ DNF line). Re-check the `koreader-validate` skill.
 - [ ] 2.6 Hands-on: run `kobo-validate` and `koreader-validate` against a dev server, covering DNF, Want to read, finishing a reread on the device, and a reread from the beginning reaching each device.
 
@@ -70,26 +76,26 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
 - [ ] 3.3 Series and authors:
   - `reading_sql` counts rereading as read and DNF apart;
   - `row_if_in_progress` ignores DNF-only series;
-  - `next_book` skips DNF.
+  - `next_book` skips DNF, and returns the next book whatever its status when the starting book is Rereading.
 
-  Tests in `db/src/browse/` and `db/src/series_progress/` for the three scenarios in `series-reading-progress`.
+  Tests in `db/src/browse/` and `db/src/series_progress/` for every scenario in `series-reading-progress`.
 - [ ] 3.4 Continue: the resume query keeps `reading` and `rereading` (and rows with no status). Tests in `db/src/progress/` for a DNF book with a position and a reread.
 - [ ] 3.5 Stats:
   - `FINISHED_EVENTS` reads finished reads;
-  - all-time counts include undated finished reads;
   - `StatsSummary.dnf_reads` lists windowed DNF reads.
 
-  Tests in `db/src/stats/tests/`: `reread_in_same_year_counts_twice`, `unread_after_finish_still_counts`, `undated_finished_read_counts_all_time_only`, `dnf_read_not_counted_but_time_kept`, `dnf_reads_carry_furthest_percent`, and the household-viewer case.
+  Tests in `db/src/stats/tests/`: `reread_in_same_year_counts_twice`, `unread_after_finish_still_counts`, `undated_finished_read_not_counted`, `dnf_read_not_counted_but_time_kept`, `dnf_reads_carry_furthest_percent`, and the household-viewer case.
 - [ ] 3.6 Run `just openapi-gen` and `just test`.
 
 ## 4. Web client (frontend-js)
 
 - [ ] 4.1 Regenerate the API client. Then:
-  - `ReadStatus.tsx` lists the six statuses in order and shows the derived status after a write; DNF's accessible name is "Did not finish";
-  - `autoReadStatus.ts` sends `reading_status`, finishes a reread at the end, and leaves want_to_read and DNF alone on open.
+  - `ReadStatus.tsx` lists the six statuses in order, lists Rereading only with a finished read, and shows the derived status after a write; DNF's accessible name is "Did not finish";
+  - the book page shows "Finished <month year>" or "Started <month year>" next to the status;
+  - `autoReadStatus.ts` sends `reading_status`, finishes when the reader turns onto the end (not when the book opens there), and leaves want_to_read and DNF alone on open.
 
-  Tests: `autoReadStatus.test.ts` covers each status at the end and not at the end; a `ReadStatus` story `play` covers Reading on a finished book showing Rereading.
-- [ ] 4.2 Reread action: the prompt from the spec, the checkbox ticked by default, and the status write followed by start-position writes for each format with a position. The story `play` asserts both requests when ticked and only the status request when unticked.
+  Tests: `autoReadStatus.test.ts` covers each status turning onto the end, opening at the end, and not at the end; `ReadStatus` story `play`s cover Reading on a finished book showing Rereading after the prompt, and the date line.
+- [ ] 4.2 Reread action: the prompt from the spec, opened by the Reread button and by Reading or Rereading in the menu on a finished book, the checkbox ticked by default, and the status write followed by start-position writes for each format with a position. The story `play` asserts both requests when ticked and only the status request when unticked.
 - [ ] 4.3 FilterBar: add a Status field with the six values, including in "Save as shelf". Update the `ShelfForm` `STATUS_VALUES` and allow "is not". Update `filters.test.ts` and the `FilterBar` and `ShelfForm` stories.
 - [ ] 4.4 Use the derived status in the rest of the app:
   - `bookStates.ts` and `seriesInProgress.ts` take on the new tallies;
@@ -108,8 +114,8 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
   - send both fields from `UserDataService.setReadStatus`.
 
   Tests in `omnibusTests` for decoding against new and old servers, and for the outbox coalescing the new field.
-- [ ] 5.2 `ReadStatusAuto.transition` mirrors the web rules. Update its tests to cover each status at the end and not at the end.
-- [ ] 5.3 In `BookStage.swift`, the picker lists the six statuses with the DNF accessibility label. "Read again" / "Listen again" becomes the Reread prompt, queuing the status write and then the start positions through the outbox, so it works offline. Tests in `BookDetail` model tests for both checkbox states, and for the offline queue order. Update `.claude/rules/08-offline-writes.md`'s inventory row.
+- [ ] 5.2 `ReadStatusAuto.transition` mirrors the web rules, finishing only when the reader turns onto the end. Update its tests to cover each status turning onto the end, opening at the end, and not at the end.
+- [ ] 5.3 In `BookStage.swift`, the picker lists the six statuses with the DNF accessibility label, lists Rereading only with a finished read, and opens the Reread prompt for Reading or Rereading on a finished book. The book page shows the "Finished" or "Started" date. "Read again" / "Listen again" becomes the Reread prompt, queuing the status write and then the start positions through the outbox, so it works offline. Tests in `BookDetail` model tests for both checkbox states, and for the offline queue order. Update `.claude/rules/08-offline-writes.md`'s inventory row.
 - [ ] 5.4 Add a Status field to the library filter. Update the smart-shelf rule editor. Make the Continue rail (`UserDataService.resumePoints`), the series tallies, the review spoiler gate (`ReviewViews.swift`), the stats goal copy and the drill-in's DNF reads, and `SiriLibrary.swift` follow the specs. Add a unit test for each derivation.
 - [ ] 5.5 Run `just ios-test`, then an `ios-validate` tour covering the picker, Reread online and offline, the Status filter, and a DNF book leaving the Continue rail.
 
@@ -122,4 +128,5 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
 ## Workflow follow-up
 
 - Archive the change once the stack merges, and confirm that the five specs are created under `openspec/specs/` with their Purposes.
+- Propose how rereads show in stats: a rereads count, marking rereads in lists, and whether rereads count toward the goal.
 - Write the reading-log proposal: editing, deleting and adding reads, and typed dates. It also decides what happens when deleting an open read leaves a DNF read as the latest (for example, whether the book becomes DNF).

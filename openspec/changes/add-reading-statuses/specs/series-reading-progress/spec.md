@@ -18,11 +18,19 @@ The Continue row on web and iOS SHALL list books whose status is Reading or Rere
 - **THEN** it is on the Continue row
 
 ### Requirement: Series and author progress count each status
-Series and author progress SHALL count Rereading books as read and Want to read books as unread. DNF books SHALL be counted on their own, as neither read nor reading. A series whose only started books are DNF SHALL NOT be in progress. "Next in series" SHALL never suggest a DNF book, and MAY suggest a Want to read one.
+Series and author progress SHALL count Rereading books as read and Want to read books as unread. DNF books SHALL be counted on their own, as neither read nor reading. A series whose only started books are DNF SHALL NOT be in progress. Outside a reread, "Next in series" SHALL skip DNF books, and MAY suggest a Want to read one. While the reader is Rereading a book, "Next in series" SHALL suggest the book after it in the series, whatever its status, DNF included.
 
 #### Scenario: Series with a DNF book
 - **WHEN** a reader has finished book 1 of a series and marked book 2 DNF
 - **THEN** the series shows one read and one DNF, and the next book suggested is book 3
+
+#### Scenario: Rereading a finished series
+- **WHEN** a reader has finished books 1 to 3 of a series and is Rereading book 1
+- **THEN** the next book suggested is book 2
+
+#### Scenario: Rereading toward a DNF book
+- **WHEN** a reader is Rereading book 1 of a series and marked book 2 DNF
+- **THEN** the next book suggested is book 2
 
 #### Scenario: Only DNF progress
 - **WHEN** the only book a reader started in a series is DNF

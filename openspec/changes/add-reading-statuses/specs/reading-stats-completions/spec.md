@@ -7,7 +7,7 @@ Defines what counts as a finished book in reading stats and goals, now that a re
 ## ADDED Requirements
 
 ### Requirement: Every finished read counts as a completion
-Books finished, the yearly goal, books per month, the finished list, completion superlatives and the chart builder's books-finished measure SHALL count each finished read once, dated at its end time. A book finished twice SHALL count twice. Journal entries at 100% SHALL keep counting as they do today. An undated finished read SHALL count in all-time figures only.
+Books finished, the yearly goal, books per month, the finished list, completion superlatives and the chart builder's books-finished measure SHALL count each finished read once, dated at its end time. A book finished twice SHALL count twice. Journal entries at 100% SHALL keep counting as they do today. A finished read with no end time SHALL NOT count, as a finish with no finish time doesn't today.
 
 #### Scenario: A reread in the same year
 - **WHEN** a reader finishes a book in March and finishes a reread of it in November
@@ -17,9 +17,9 @@ Books finished, the yearly goal, books per month, the finished list, completion 
 - **WHEN** a reader marks a finished book Unread
 - **THEN** its finished read still counts toward books finished
 
-#### Scenario: Placeholder read from Rereading
-- **WHEN** a reader chooses Rereading on a book they never finished, which records an undated finished read
-- **THEN** the all-time finished count includes it and no year or month does
+#### Scenario: Undoing a mistaken reread
+- **WHEN** a reader starts a reread by mistake and switches back to Finished without reading
+- **THEN** books finished is unchanged
 
 ### Requirement: The goal says rereads count
 Where web and iOS show the yearly goal, they SHALL state "Rereads count toward it."

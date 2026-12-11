@@ -12,14 +12,17 @@ A reader can only mark a book Unread, Reading or Finished. Omnibus keeps one fin
   - a read is open and there's no finished read → Reading;
   - no read is open → the Unread or Want to read the reader chose, otherwise the latest outcome, otherwise Unread.
 - Status rules:
-  - A position that moves on an Unread, Want to read or DNF book opens a new read.
-  - Strong evidence on a finished book starts a reread.
+  - A position that moves on an Unread or Want to read book opens a new read.
+  - Real reading on a DNF or finished book opens a new read: a session of five minutes, a session that moves forward a percentage point, or a device reporting a reread. Opening the book or jumping to a highlight doesn't count.
   - Choosing Unread or Want to read closes an open read as DNF.
-  - Choosing Reading on a finished book gives Rereading.
+  - Choosing Reading on a finished book gives Rereading. Choosing Rereading on a book never finished gives Reading.
   - Choosing Finished again reuses the latest finished read.
-- A **Reread** action on web and iOS: "Start a reread?", with a "Start from the beginning" checkbox that is ticked by default. When ticked, the position moves to the start on every synced device. iOS's "Read again" becomes this action, and it can be queued offline.
+  - Switching away from an open read with no reading in it removes the read, so a mistaken reread leaves nothing behind.
+  - A read finishes when the reader turns onto the end, not when a book opens already at its end.
+- A **Reread** action on web and iOS: "Start a reread?", with a "Start from the beginning" checkbox that is ticked by default. When ticked, the position moves to the start on every synced device. Picking Reading or Rereading from the menu on a finished book opens the same prompt. iOS's "Read again" becomes this action, and it can be queued offline.
+- The book page shows the current read's date next to the status: "Finished Mar 2026", or "Started Dec 2026" while reading.
 - Stats count every finished read, so a reread counts again toward books finished and the yearly goal ("Rereads count toward it."). DNF reads count toward neither, but their reading time and streak days still count. A DNF read shows how far it got.
-- Kobo and KOReader map the new statuses. Neither device's own status echo can overwrite Want to read or DNF. KOReader's "abandoned" status, which the plugin drops today, maps to DNF in both directions.
+- Kobo and KOReader map the new statuses. Reading on either device moves a book out of Want to read or DNF, just like reading in the apps. Only the device's own status label is ignored for those two, because the device can't hold them and echoes back the nearest status it has. KOReader's "abandoned" status, which the plugin drops today, maps to DNF in both directions.
 - Smart-shelf status rules take every status and gain "is not". "Is unread" no longer matches Want to read or DNF books. The library filter bar gets a **Status** filter on web and iOS.
 - Continue row, series and author progress, and spoiler-flagged reviews each take an explicit stance on the new statuses.
 - REST API: `status` on read-status responses and requests keeps its three values for older clients. A new `reading_status` field carries all six. `PUT /api/read-status` accepts either, and `reading_status` wins. A reread is a `rereading` status write followed by an ordinary position write at the start, with no new route, so the iOS outbox can queue it. A ticket to retire the old field is filed as part of this work.
@@ -30,7 +33,8 @@ A reader can only mark a book Unread, Reading or Finished. Omnibus keeps one fin
   - status badges on covers;
   - a visible "read N times" count;
   - a Want to read row on the home page;
-  - changing the status of many books at once;
+  - changing the status of many books at once, including rereading a whole series in one go;
+  - how rereads show in stats: a rereads count, marking rereads in lists, and whether rereads count toward the goal;
   - how book clubs treat the new statuses.
 
 ## Capabilities

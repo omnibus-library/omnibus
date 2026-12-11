@@ -64,6 +64,7 @@ CREATE TABLE reading_attempts (
     ended_at         INTEGER,                    -- NULL while open, or an undated close
     outcome          TEXT CHECK (outcome IN ('finished', 'dnf')),  -- NULL = open
     furthest_percent INTEGER CHECK (furthest_percent BETWEEN 0 AND 100),
+    last_activity_at INTEGER,                    -- NULL until a session or forward move lands in the open read
     origin           TEXT NOT NULL,              -- manual|web|ios|kobo|koreader|kosync|migration|merge
     deleted_at       INTEGER,
     created_at       INTEGER NOT NULL DEFAULT (strftime('%s','now')),
@@ -81,6 +82,7 @@ CREATE INDEX reading_attempts_book_uuid ON reading_attempts(book_uuid);  -- merg
 - **Times are instants.** Stats keep cutting days on the asking client's calendar, as rule 10 requires and as `finished_at` does today. The reading-log proposal decides how a typed date is turned into an instant.
 - **`furthest_percent` is a high-water mark** on the open read. It is raised on every accepted position write that carries a percent, and frozen when the read closes. That is the only way to answer "DNF at N%", because nothing else records past positions.
   *Alternative:* add a percent column to sessions. Rejected: Kobo and KOReader positions don't arrive as sessions, and it would need its own backfill.
+- **`last_activity_at` says whether an open read has reading in it.** `record_activity_tx` sets it on a recorded session or a forward move. A backward move, such as a jump to a highlight or the Reread action's move to the start, leaves it alone.
 - **The partial unique index enforces one open read.** An insert that would break it is a logic error, not a race, because every writer runs under `BEGIN IMMEDIATE`.
 
 ### `book_read_status` stays, as a cached summary plus the reader's choice
@@ -89,6 +91,7 @@ The table is rebuilt so its `CHECK` accepts all six tokens (SQLite can't change 
 - `status` is the derived status, rewritten by the rules engine after every change to the book's reads.
 - It still records the reader's last explicit `unread` or `want_to_read`, which the derivation needs. That choice is the status itself whenever no read is open.
 - `finished_at` becomes the end of the latest finished read while the status is `finished`, and NULL otherwise.
+- A new `started_at` holds the open read's start while the status is `reading` or `rereading`, and NULL otherwise. The book page's "Started" date reads it.
 - `auto_started` and `updated_at` keep their meaning, so the newest-wins logic in `set_read_status_at_tx` still works.
 
 Everything that only reads status (shelves, browse, resume, Kobo out) keeps reading this one row, so nothing joins `reading_attempts` on a hot path.
@@ -105,14 +108,16 @@ The module splits into:
 All writes go through three entry points, each running in the caller's transaction and ending by rewriting the summary row and calling `stats::invalidate_user`:
 
 - `choose_tx(user, book, ReadingStatus, at)`: the manual rules in `reading-status`. `set_read_status_tx` and `set_read_status_at_tx` become thin wrappers that pass the legacy or full status through. The newest-wins guard stays in the `_at` variant.
+  - Before `finished`, `unread` or `want_to_read`, it deletes an open read whose `last_activity_at` is NULL. The row is deleted outright rather than soft-deleted, because nothing was read in it.
+  - `rereading` on a book with no finished read is handled as `reading`.
 - `record_activity_tx(user, book, Activity)`: positions and sessions. `Activity` carries:
   - `at`;
   - `moved` (the accepted write changed the stored position);
-  - `back_points` (how far the percent dropped);
-  - `meaningful_session` (at least 300 s, or a move of at least 1 point);
+  - `forward` (the accepted write moved the position forward);
+  - `meaningful_session` (at least 300 s, or ending at least 1 point past where the session started, so a jump away and back counts as no move);
   - `device_reread` (Kobo evidence).
 
-  It opens a read under the position rule and the strong-evidence rule. It files backlog activity that is no later than the latest finish into that read. It raises `furthest_percent`.
+  It opens a read under the position rule for `unread` and `want_to_read`, and under the real-reading rule (`meaningful_session` or `device_reread`) for `dnf` and `finished`. It sets `last_activity_at` on a session or a forward move. It files backlog activity that is no later than the latest finish into that read. It raises `furthest_percent`.
 - `finish_tx(user, book, at)`: what a client's `finished`, a Kobo `Finished` and a KOReader `complete` all mean.
 
 `mark_started` in `progress/upsert.rs` is replaced by `record_activity_tx`, called with `moved` set by comparing the stored row before and after the guarded upsert. `record_session_tx` calls it with `meaningful_session`. `start_unread_at_tx` folds into it.
@@ -120,7 +125,7 @@ All writes go through three entry points, each running in the caller's transacti
 ### Finishing stays in the clients
 
 `autoTransition` on the web and `ReadStatusAuto.transition` on iOS:
-- **At the end:** write `finished` unless the status is already `finished`. Writing it on a book that's `rereading` closes the reread, even when the book was already at the end when it was opened.
+- **At the end:** write `finished` when the reader turns onto the end while the book is open, unless the status is already `finished`. Opening a book whose position is already at the end writes nothing, so an unticked Reread can't record a finish without any reading.
 - **Not at the end:** an `unread` book is still marked `reading` when opened. Want to read and DNF books are left to the server's position rule, which opens a read only once the position moves.
 
 Both apps send `reading_status` along with the legacy `status`.
@@ -129,7 +134,7 @@ Both apps send `reading_status` along with the legacy `status`.
 
 - **`ReadingStatus`** (new, in `shared/src/read_status.rs`): `Unread | WantToRead | Reading | Rereading | Finished | Dnf`, serialized in snake_case.
 - **`ReadStatus`** stays three-valued, with `From<ReadingStatus>`: want_to_read → unread; rereading and dnf → reading.
-- **`ReadStatusRecord`** gains `reading_status: ReadingStatus`.
+- **`ReadStatusRecord`** gains `reading_status: ReadingStatus` and `started_at`, the open read's start.
 - **`SetReadStatus`**:
   - `status` becomes `Option<ReadStatus>` with `#[serde(default)]`, and `reading_status: Option<ReadingStatus>` is added;
   - `validate()` requires at least one of them, and `reading_status` wins when both are sent;
@@ -147,6 +152,8 @@ The issue to retire `status` names every place it is kept only for compatibility
 Confirming the Reread prompt makes two writes:
 1. `PUT /api/read-status` with `rereading`, which opens the read.
 2. If the box is ticked, for each format the reader has a position in, an ordinary position write at the start, with `client_updated_at` set to now. A start position is percent 0 at the first spine item for an ebook, 0 s for audio, and the first page for a PDF or comic.
+
+The status menu's Reading and Rereading on a finished book open the same prompt, so every way into a reread goes through it.
 
 Newest-wins then carries the start position to Kobo (through `reannounce_state_since`), KOReader and kosync. iOS queues the two writes as the existing `read_status:<uuid>` and position outbox kinds, in that order. Because neither is a command, rule 08 allows both. The web app sends the same two calls in sequence.
 
@@ -180,13 +187,13 @@ Positions are written, never deleted. A deleted row would let a device's older p
 - **`reading_sql`:**
   - counts `rereading` with `finished` and keeps `dnf` apart;
   - `series_progress::row_if_in_progress` requires a reading, rereading or finished book;
-  - `next_book` skips `dnf`.
+  - `next_book` skips `dnf`, except when the book it starts from is `rereading`: then it returns the next book in the series whatever its status.
 - **The resume query** keeps rows whose status is NULL, `reading` or `rereading`.
 - **The spoiler gate:** web `ReviewsTab.tsx` and iOS `ReviewViews.swift` switch from `status == finished` to "has a finished read". The server exposes this as `has_finished_read` on `ReadStatusRecord`, so clients don't fetch the list of reads.
 
 ### Stats
 
-`FINISHED_EVENTS` keeps its `(book_uuid, finished_at)` shape. Its second arm reads `reading_attempts WHERE outcome = 'finished' AND deleted_at IS NULL AND ended_at IS NOT NULL` in place of `book_read_status`. An all-time count adds the undated finished reads separately, because a windowed figure can't place them. The `kept!` exclusions and `live_finished_events` apply unchanged, so household stats follow automatically.
+`FINISHED_EVENTS` keeps its `(book_uuid, finished_at)` shape. Its second arm reads `reading_attempts WHERE outcome = 'finished' AND deleted_at IS NULL AND ended_at IS NOT NULL` in place of `book_read_status`. Undated finished reads stay out of every count, as a finish with no `finished_at` does today. The `kept!` exclusions and `live_finished_events` apply unchanged, so household stats follow automatically.
 
 ### Migration and backfill
 
@@ -214,7 +221,8 @@ The migrator records the version, so this runs exactly once. Journal entries at 
 
 ## Risks / Trade-offs
 
-- [Opening a finished book that's already at its end finishes a reread at once, counting a second finish] → This is accepted: reaching the end always finishes the open read. The Reread action resets to the start by default, which avoids it.
+- [A book that opens already at its end doesn't finish until the reader turns onto the end again] → This is accepted. It only happens after an unticked Reread, and it stops a finish being counted with no reading.
+- [Removing an open read with no reading in it drops its start time] → Nothing was read in it, so there is nothing to keep.
 - [Choosing Unread no longer takes a finish out of stats, unlike today] → This is accepted: a finished read is history, and the status only says where the reader is now. The reading log will be able to delete the read. Release notes call out the change.
 - [A Kobo `ReadyToRead` no longer marks a book unread] → A Kobo reports ReadyToRead for any book it hasn't opened, so it can't mean the reader chose Unread. `docs/kobo.md` documents it.
 - [Every writer now rewrites a summary row and may touch `reading_attempts`, including each position write] → The work is a few indexed lookups inside a transaction the writer already holds. The tests cover a position write's statement count staying constant.

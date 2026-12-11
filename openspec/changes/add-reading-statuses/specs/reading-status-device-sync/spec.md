@@ -28,6 +28,14 @@ When a Kobo sends `Finished`, the system SHALL apply the Finished rule from `rea
 - **WHEN** a Kobo sends `ReadyToRead` for a book that is Want to read in Omnibus
 - **THEN** the status stays `want_to_read`
 
+#### Scenario: Reading a Want to read book on the Kobo
+- **WHEN** a reader starts reading a Want to read book on their Kobo and it syncs
+- **THEN** a new read opens and the status is `reading`
+
+#### Scenario: Reading a DNF book on the Kobo
+- **WHEN** a reader reads a DNF book for five minutes on their Kobo and it syncs
+- **THEN** a new read opens and the status is `reading`
+
 #### Scenario: Finishing on the Kobo
 - **WHEN** a Kobo sends `Finished` for a book the reader is Rereading
 - **THEN** the open read closes as finished and the status is `finished`
@@ -36,8 +44,8 @@ When a Kobo sends `Finished`, the system SHALL apply the Finished rule from `rea
 - **WHEN** a Kobo sends `ReadyToRead` for a book that is Finished in Omnibus
 - **THEN** the status stays `finished`
 
-### Requirement: A Kobo reread counts as strong evidence
-For a finished book with no open read, the system SHALL treat either of these as strong evidence of a reread: the Kobo's count of times the book was started going up, or its status changing from `Finished` to `Reading`.
+### Requirement: A Kobo reread counts as real reading
+For a finished book with no open read, the system SHALL treat either of these as a reread: the Kobo's count of times the book was started going up, or its status changing from `Finished` to `Reading`.
 
 #### Scenario: Restarting a finished book on the Kobo
 - **WHEN** a Kobo reports a higher `TimesStartedReading` for a finished book
@@ -60,8 +68,12 @@ From KOReader, `reading` SHALL apply the Reading rule, `complete` the Finished r
 - **WHEN** a reader sets a book they are Reading to "On hold" in KOReader, and it syncs
 - **THEN** the open read closes as DNF and the status is `dnf`
 
+#### Scenario: Reading a Want to read book in KOReader
+- **WHEN** a reader starts reading a Want to read book in KOReader and it syncs
+- **THEN** a new read opens and the status is `reading`
+
 #### Scenario: Want to read stays off KOReader
-- **WHEN** a book is Want to read and KOReader syncs
+- **WHEN** a book is Want to read and KOReader syncs before the reader opens it
 - **THEN** KOReader receives no status for it, and the status stays `want_to_read`
 
 ### Requirement: A reread from the beginning reaches every device
