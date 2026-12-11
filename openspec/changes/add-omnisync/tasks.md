@@ -152,7 +152,8 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
   - `GET /api/books/{uuid}/omnisync`: status, for anyone who can see the book;
   - `GET /api/books/{uuid}/omnisync/choices` (admin only): the EPUB files and audio sources the generate dialog lists, with *all files* only when the book has more than one audio file;
   - `POST /api/books/{uuid}/omnisync`: generate or regenerate the pair in the body, 202 (admin only; 409 while disabled or the model isn't installed; 422 without both formats, for a non-English book, or for a file that isn't one of the book's EPUBs or audio files);
-  - `DELETE /api/books/{uuid}/omnisync`: remove, 204, cancelling a queued or running request (admin only).
+  - `DELETE /api/books/{uuid}/omnisync`: remove, 204, cancelling a queued or running request (admin only);
+  - `DELETE /api/books/{uuid}/omnisync/request`: cancel the queued or running request and keep the finished map, 204 (admin only). Added with the web client, which needs it for *Cancel*.
   Integration tests in `server/src/backend/omnisync/tests.rs`:
   - 200 with each status, including the mapped pair;
   - choices: 200 on a three-file book (four audio choices) and on a one-file book (one);
@@ -189,7 +190,7 @@ The layout, states and copy are in design.md decision 14, which stands in for Fi
 
 - [ ] 3.1 Regenerate the API client. Add an `omnisyncQuery` (polling while queued or running) and a pure `omnisyncLine(status)` copy helper, with vitest cases for every status: ready (naming the mapped pair, with *all files* and with one file), waiting with position, matching with percent, out of date, failed with a reason and failed on coverage with its share, unsupported language, and never matched.
 - [ ] 3.2 Add an `OmnisyncCard` to `pages/Admin/`: the switch with its hint in each state, the model row (downloading with progress, ready with attribution, failed with the reason and *Try again*), and, once on, the book being matched and the number waiting. Use a pure `omnisync.ts` with vitest cases, and `OmnisyncCard.stories.tsx` play tests for turning it on and off and for *Try again*.
-- [ ] 3.3 In `pages/BookDetail/FilesDetails.tsx`, add the Omnisync line to `SyncRow`, under `SyncLine`. Controls show only to admins while Omnisync is on with its model installed: *Generate Omnisync Map* when there is no usable map; *Cancel* while waiting or matching; *Regenerate* and *Remove* once a map exists. *Cancel* and *Remove* confirm through `ConfirmDialog`; loading follows rule 12. Storybook `play` tests in `FilesDetails.stories.tsx`:
+- [ ] 3.3 In `pages/BookDetail/FilesDetails.tsx`, add the Omnisync line to `SyncRow`, under `SyncLine`. Controls show only to admins while Omnisync is on with its model installed: *Generate Omnisync Map* when there is no usable map; *Cancel* while waiting or matching; *Regenerate* and *Remove* once a map exists. *Cancel* (which keeps a finished map) and *Remove* confirm through `ConfirmDialog`; loading follows rule 12. Storybook `play` tests in `FilesDetails.stories.tsx`:
   - each status's copy, and the progress bar while matching;
   - the controls open the dialog, and send *Cancel* and *Remove*;
   - a reader who isn't an admin sees the status text and no controls, and nothing at all on a book never matched;
@@ -208,9 +209,9 @@ The layout, states and copy are in design.md decision 14, which stands in for Fi
   Run `just e2e-ci` on them. Add the sync row and the admin card to `docs/qa/agentic_exploration/flows/`, and re-check `ui-validate` and `add-playwright-flow` per rule 98.
 - [ ] 3.8 **Done when:** the `frontend-js/` checks and `just e2e-ci` pass, and a `ui-validate` run against a dev server with the real `omnisync` binary, no stub, does all of this in the browser as the admin:
   - turns Omnisync on in Admin and sees the model reach *Ready*;
-  - opens the short fixture book's Files tab, presses *Generate Omnisync Map*, picks the EPUB and the audio, and confirms;
+  - opens the full fixture book's Files tab, presses *Generate Omnisync Map*, picks the EPUB and the audio, and confirms;
   - watches the line go from waiting to matching to *Matched word by word*, naming the pair;
-  - reads to a known word in the web reader, opens the player, and lands within 0.5 s of that word's reference time;
+  - with the reader's place at a known word (set through the progress route, as the reader would save it) and follow mode on, opens the player and lands within 0.5 s of that word's reference time;
   - removes the map and sees the line return to *Not matched word by word yet*.
   Put the screenshots in the PR.
 

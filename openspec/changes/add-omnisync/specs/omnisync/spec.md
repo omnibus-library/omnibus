@@ -234,7 +234,7 @@ While a book's map is being regenerated, the existing map SHALL stay in use unle
 - **THEN** readers on the old pair keep the old map until the new one is ready, and from then on only readers on the new pair map by word
 
 ### Requirement: An admin can remove a book's map
-Pressing *Remove* SHALL delete the book's map. The book SHALL then map through the existing tiers until an admin generates a map again. While a book's generation is queued or running, the sync row SHALL offer *Cancel*, which SHALL stop it and take it out of the queue.
+Pressing *Remove* SHALL delete the book's map. The book SHALL then map through the existing tiers until an admin generates a map again. While a book's generation is queued or running, the sync row SHALL offer *Cancel*, which SHALL stop it and take it out of the queue, and SHALL leave a map the book already has in use.
 
 #### Scenario: Removing a bad map
 - **WHEN** an admin removes a book's map
@@ -243,6 +243,10 @@ Pressing *Remove* SHALL delete the book's map. The book SHALL then map through t
 #### Scenario: Cancelling a queued request
 - **WHEN** an admin presses *Cancel* while a book's generation is waiting in the queue
 - **THEN** the request leaves the queue and no map is generated
+
+#### Scenario: Cancelling a regeneration
+- **WHEN** an admin presses *Cancel* while a book with a usable map is being regenerated
+- **THEN** the regeneration stops, and positions keep mapping by word through the existing map
 
 ### Requirement: A map stops being used when its own files change
 When the map's EPUB file, or any audio file the map covers, changes after the map was made, the map SHALL stop being used at once. A map over *All files* SHALL also stop being used when an audio file is added to or removed from the book. A change to a file the map doesn't cover SHALL NOT affect it. Nothing SHALL regenerate a map automatically. The sync row SHALL say the map is out of date and offer *Regenerate* to admins.

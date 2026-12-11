@@ -18,6 +18,10 @@
 #      serving the client at `/`, on a free port in this worktree's window,
 #      with no library paths and no seed admin: the specs seed their own
 #      library, and Playwright registers the first (admin) account, as on CI.
+#      Omnisync runs on the stub aligner (ui_tests/playwright/tools/
+#      omnisync-stub.mjs, steered through OMNISYNC_STUB_DIR), with the speech
+#      model bundle pre-placed in the data dir so turning Omnisync on installs
+#      it without the network.
 #   4. Waits for /api/_health, then runs `pnpm exec playwright test` with CI=1
 #      (CI's retries and forbid-only) and artifacts outside the source tree.
 #   5. Always stops the server; keeps the scratch dir (server log, traces)
@@ -38,13 +42,28 @@ kept_hint="server.log, react.log, test-results/"
 build_server
 make_scratch_dir
 build_react_client
-start_scratch_server OMNIBUS_REACT_DIR="$scratch/react" OMNIBUS_BOOK_REQUESTS=1
+
+# The bundle is cached at the repo root and copied in, since the scratch dir is new each run.
+# Without it every other spec still runs; the Omnisync ones fail at turning it on.
+models="$scratch/data/omnisync/models"
+if model="$(scripts/fetch-omnisync-model.sh)"; then
+    mkdir -p "$models"
+    cp -R "$model" "$models/"
+else
+    echo "$label: no Omnisync speech model; the Omnisync specs will fail" >&2
+fi
+stub_dir="$scratch/omnisync-stub"
+mkdir -p "$stub_dir"
+start_scratch_server OMNIBUS_REACT_DIR="$scratch/react" OMNIBUS_BOOK_REQUESTS=1 \
+    OMNIBUS_OMNISYNC_BIN="$PWD/ui_tests/playwright/tools/omnisync-stub.mjs" \
+    OMNISYNC_STUB_DIR="$stub_dir"
 
 cd ui_tests/playwright
 pnpm install --frozen-lockfile
 set +e
 # CI gives Playwright no seed user, so it signs in with its own default.
 env -u OMNIBUS_DEV_SEED_USER CI=1 PLAYWRIGHT_BASE_URL="$base_url" \
+    OMNISYNC_STUB_DIR="$stub_dir" \
     pnpm exec playwright test --output="$scratch/test-results" "$@"
 status=$?
 set -e
