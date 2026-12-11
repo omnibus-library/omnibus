@@ -86,5 +86,8 @@ passes at only one width fails somewhere else, usually as a timeout that hides t
 
 - Wait on Compose, not the clock: `rule.waitForIdle()`, `rule.waitUntil { … }` with a condition. Never `Thread.sleep`.
 - Use `rule.mainClock` to step animations instead of waiting them out.
+- Press Back with `rule.pressBack()` from the `testing` package, never `Espresso.pressBack()`. A dialog, sheet or menu
+  window takes input focus a moment after it draws, and Espresso doesn't wait for it: it presses into the page's
+  window and times out. `rule.pressBack()` waits for the window on top to take focus, then presses Back in it.
 - Each test builds its own state. Don't rely on what an earlier test left in DataStore, Room or the file system; give
   each test its own file or in-memory database.

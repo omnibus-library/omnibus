@@ -38,7 +38,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.data.bookmarks.Bookmark
 import com.omnibus.omnibus.data.library.LibraryError
@@ -63,6 +62,7 @@ import com.omnibus.omnibus.feature.reader.withContextLeft
 import com.omnibus.omnibus.feature.reader.withMenuDismissed
 import com.omnibus.omnibus.feature.reader.withMenuOpened
 import com.omnibus.omnibus.feature.reader.withMenuRowChosen
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicInteger
@@ -946,7 +946,7 @@ class ReaderScreenTest {
         rule.onNodeWithTag(ReaderContentsTags.SHEET).assertIsDisplayed()
 
         // The sheet's own window takes the system back, so the reader's handler never runs.
-        Espresso.pressBack()
+        rule.pressBack()
         rule.waitForIdle()
 
         assertEquals(listOf("sheet"), events)

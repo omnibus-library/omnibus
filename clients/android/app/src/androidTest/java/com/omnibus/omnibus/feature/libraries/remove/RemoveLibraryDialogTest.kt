@@ -9,36 +9,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
-import androidx.test.espresso.Espresso
-import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.matcher.RootMatchers
-import androidx.test.espresso.matcher.ViewMatchers
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-
-/**
- * Waits until the dialog's window has focus, so Back reaches the dialog and not the activity. A dialog that has only
- * just opened may not have focus yet on a loaded emulator.
- */
-private fun ComposeContentTestRule.waitForDialogFocus() {
-    waitUntil(timeoutMillis = 5_000) {
-        runCatching {
-            Espresso.onView(ViewMatchers.isRoot())
-                .inRoot(RootMatchers.isDialog())
-                .check { view, _ ->
-                    if (!view.hasWindowFocus()) throw AssertionError("The dialog window does not have focus yet")
-                }
-        }.isSuccess
-    }
-}
 
 class RemoveLibraryDialogTest {
 
@@ -139,8 +119,7 @@ class RemoveLibraryDialogTest {
         var cancels = 0
         showConfirm(onCancel = { cancels++ })
 
-        rule.waitForDialogFocus()
-        Espresso.pressBack()
+        rule.pressBack()
         rule.waitForIdle()
 
         assertEquals(1, cancels)
@@ -205,8 +184,7 @@ class RemoveLibraryDialogTest {
         var cancels = 0
         showSyncFailed(onCancel = { cancels++ })
 
-        rule.waitForDialogFocus()
-        Espresso.pressBack()
+        rule.pressBack()
         rule.waitForIdle()
 
         assertEquals(1, cancels)
@@ -247,8 +225,7 @@ class RemoveLibraryDialogTest {
         var removes = 0
         showConfirm(isRemoving = true, onCancel = { cancels++ }, onRemove = { removes++ })
 
-        rule.waitForDialogFocus()
-        Espresso.pressBackUnconditionally()
+        rule.pressBack()
         rule.waitForIdle()
 
         assertEquals(0, cancels)
@@ -289,8 +266,7 @@ class RemoveLibraryDialogTest {
         var removeAnyways = 0
         showSyncFailed(isRemoving = true, onCancel = { cancels++ }, onRemoveAnyway = { removeAnyways++ })
 
-        rule.waitForDialogFocus()
-        Espresso.pressBackUnconditionally()
+        rule.pressBack()
         rule.waitForIdle()
 
         assertEquals(0, cancels)

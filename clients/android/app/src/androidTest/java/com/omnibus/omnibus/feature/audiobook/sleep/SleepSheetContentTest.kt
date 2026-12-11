@@ -18,7 +18,7 @@ import com.omnibus.omnibus.data.audiobook.playback.PlaybackState
 import com.omnibus.omnibus.data.audiobook.playback.PlayingBook
 import com.omnibus.omnibus.data.audiobook.playback.SleepTimerOption
 import com.omnibus.omnibus.data.audiobook.playback.SleepTimerState
-import com.omnibus.omnibus.feature.bookdetail.more.pressBackKey
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -115,7 +115,7 @@ class SleepSheetContentTest {
         }
         rule.onNodeWithTag(SleepTestTags.SHEET).assertIsDisplayed()
 
-        rule.pressBackKey()
+        rule.pressBack()
         rule.waitUntil(5_000) { dismisses == 1 }
         rule.waitForIdle()
         assertEquals(1, dismisses)

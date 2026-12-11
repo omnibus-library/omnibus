@@ -22,7 +22,7 @@ import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.metadata.MetadataListKind
 import com.omnibus.omnibus.data.metadata.VocabularyEntry
 import com.omnibus.omnibus.feature.bookdetail.detailText
-import com.omnibus.omnibus.feature.bookdetail.more.pressBackKey
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.feature.bookdetail.testSectionContext
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
@@ -165,7 +165,7 @@ class ChipEditSheetTest {
         rule.waitForIdle()
 
         rule.onNodeWithTag(chipEdit.SHEET).assertExists()
-        rule.pressBackKey()
+        rule.pressBack()
 
         assertEquals(1, editor.calls.count { it == "close" })
     }

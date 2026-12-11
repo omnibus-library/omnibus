@@ -19,7 +19,6 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.readstatus.ReadStatus
@@ -30,6 +29,7 @@ import com.omnibus.omnibus.feature.bookdetail.stage.bookAccent
 import com.omnibus.omnibus.feature.bookdetail.testDetailBook
 import com.omnibus.omnibus.feature.bookdetail.testSectionContext
 import com.omnibus.omnibus.feature.library.ui.coverIdentity
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import java.util.GregorianCalendar
 import java.util.TimeZone
@@ -100,7 +100,7 @@ class ReadStatusPillTest {
 
     /** Closes the open menu with back, then opens it again. */
     private fun reopenMenu() {
-        Espresso.pressBack()
+        rule.pressBack()
         rule.waitForIdle()
         openMenu()
     }
@@ -204,7 +204,7 @@ class ReadStatusPillTest {
         setPill(ReadStatusUIState(status = ReadStatus.Reading), onSelect = { picked += it })
         openMenu()
 
-        Espresso.pressBack()
+        rule.pressBack()
         rule.waitForIdle()
 
         rule.onNodeWithTag(ReadStatusTestTags.MENU).assertDoesNotExist()
