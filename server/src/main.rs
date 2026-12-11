@@ -85,6 +85,11 @@ mod server {
         let worker: Arc<Worker> = state.worker().clone();
 
         kick_recovery_scans(&pool, &worker).await;
+        // A map left running by the last process goes back to the queue; the
+        // queue then finishes only what an admin already asked for.
+        if let Err(e) = worker.omnisync_boot().await {
+            tracing::warn!(error = %e, "omnisync queue resume failed");
+        }
         spawn_session_pruner(pool.clone());
         spawn_periodic_scan(pool.clone(), worker.clone());
         if book_requests {

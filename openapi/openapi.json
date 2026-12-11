@@ -1082,6 +1082,92 @@
         }
       }
     },
+    "/api/admin/omnisync": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Get the Omnisync settings",
+        "description": "Whether Omnisync is on, the speech model's install state and credit, the book being\nmatched and how many are waiting. Needs an admin account.",
+        "operationId": "get_admin_omnisync",
+        "responses": {
+          "200": {
+            "description": "The settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OmnisyncSettings"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't an admin."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Turn Omnisync on or off",
+        "description": "On downloads the speech model if it isn't installed; generating is offered once it is.\nTurning it on never generates a map by itself. Off cancels every waiting and running\ngeneration, and keeps finished maps in use. Needs an admin account.",
+        "operationId": "put_admin_omnisync",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OmnisyncSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved. The settings follow.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OmnisyncSettings"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't an admin."
+          }
+        }
+      }
+    },
+    "/api/admin/omnisync/model/retry": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Retry the speech model download",
+        "description": "Starts the download again after it failed. Does nothing when the model is already\ninstalled or downloading. Needs an admin account.",
+        "operationId": "retry_omnisync_model",
+        "responses": {
+          "200": {
+            "description": "The download was started, or wasn't needed. The settings follow.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OmnisyncSettings"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't an admin."
+          },
+          "409": {
+            "description": "Omnisync is off."
+          }
+        }
+      }
+    },
     "/api/admin/requests/settings": {
       "get": {
         "tags": [
@@ -3676,6 +3762,164 @@
           },
           "403": {
             "description": "An admin has turned clubs off and the audience is a club; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "No book has that uuid."
+          }
+        }
+      }
+    },
+    "/api/books/{uuid}/omnisync": {
+      "get": {
+        "tags": [
+          "Progress"
+        ],
+        "summary": "Get a book's word-by-word match status",
+        "description": "Whether the book's ebook and audiobook are matched word by word, and for which ebook\nfile and audio. A reader whose link plays that audio and who reads that ebook file\nresumes across formats on the matched word. Also says whether a generation is waiting,\nrunning or failed, and whether an admin could ask for one now.",
+        "operationId": "get_omnisync",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The book's status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OmnisyncStatus"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book has that uuid."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Progress"
+        ],
+        "summary": "Generate a book's word-by-word match",
+        "description": "Queues a generation for the ebook file and audio in the body, or regenerates the\nbook's existing map with them. Requests run one at a time in the order made; a book\nalready waiting or running answers with that request. A map in use stays in use until\nthe new one is ready, and a failed run never replaces it. Needs an admin account.",
+        "operationId": "post_omnisync",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OmnisyncGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Queued. The book's status follows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OmnisyncStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't an admin."
+          },
+          "404": {
+            "description": "No book has that uuid."
+          },
+          "409": {
+            "description": "Omnisync is off, or its model isn't installed."
+          },
+          "422": {
+            "description": "The book lacks an EPUB or audio, isn't in English, or a file named isn't one of its EPUB or audio files."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Progress"
+        ],
+        "summary": "Remove a book's word-by-word match",
+        "description": "Deletes the book's map and cancels its generation if one is waiting or running. The\nbook then syncs as it did before it was matched, until an admin generates a map again.\nNeeds an admin account.",
+        "operationId": "delete_omnisync",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "403": {
+            "description": "You aren't an admin."
+          },
+          "404": {
+            "description": "No book has that uuid."
+          }
+        }
+      }
+    },
+    "/api/books/{uuid}/omnisync/choices": {
+      "get": {
+        "tags": [
+          "Progress"
+        ],
+        "summary": "List what a book's match can be generated from",
+        "description": "The book's EPUB files and audio sources for the generate dialog: each audio file on\nits own and, when there are several, all of them played in order. Each audio choice\ncarries roughly how long generating takes on this server. Needs an admin account.",
+        "operationId": "get_omnisync_choices",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The choices.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OmnisyncPairChoices"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't an admin."
           },
           "404": {
             "description": "No book has that uuid."
@@ -11510,6 +11754,13 @@
                 "type": "null"
               }
             ]
+          },
+          "word_matched": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "True when your link plays the audio the book's word-by-word map covers, and the map\nis in use, so positions map by word rather than through `anchor_pairs`. Absent\notherwise."
           }
         }
       },
@@ -14709,6 +14960,13 @@
             ],
             "format": "double",
             "description": "The length of the whole audiobook in seconds, across all its files."
+          },
+          "word_matched": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "True when the position came from the book's word-by-word map, so it lands on the\nstart of a matched word. Absent otherwise. `confidence` is then `user_anchored`."
           }
         }
       },
@@ -17262,6 +17520,443 @@
               "null"
             ],
             "description": "The username, when `auth` is `basic`."
+          }
+        }
+      },
+      "OmnisyncAudioChoice": {
+        "type": "object",
+        "description": "One audio source the generate dialog lists.",
+        "required": [
+          "source",
+          "file_count",
+          "duration_seconds"
+        ],
+        "properties": {
+          "duration_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "file_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The file's name, or absent for all files played in order."
+          },
+          "source": {
+            "$ref": "#/components/schemas/OmnisyncAudioSource"
+          }
+        }
+      },
+      "OmnisyncAudioSource": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Every audio file of the book, played in their stored order. Must be `true`.",
+            "required": [
+              "all"
+            ],
+            "properties": {
+              "all": {
+                "type": "boolean",
+                "description": "Every audio file of the book, played in their stored order. Must be `true`."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One audio file, by the `book_file_id` the book's files list.",
+            "required": [
+              "file"
+            ],
+            "properties": {
+              "file": {
+                "type": "integer",
+                "format": "int64",
+                "description": "One audio file, by the `book_file_id` the book's files list."
+              }
+            }
+          }
+        ],
+        "description": "Which audio a map covers. In JSON, `{\"all\": true}` for every audio file of the book\nplayed in order, or `{\"file\": <book_file_id>}` for one file on its own."
+      },
+      "OmnisyncBookRef": {
+        "type": "object",
+        "description": "The book Omnisync is matching.",
+        "required": [
+          "book_uuid",
+          "title"
+        ],
+        "properties": {
+          "book_uuid": {
+            "type": "string"
+          },
+          "progress": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "How far along a running generation is, from 0 to 1."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "OmnisyncEbookChoice": {
+        "type": "object",
+        "description": "One EPUB file the generate dialog lists.",
+        "required": [
+          "book_file_id",
+          "label",
+          "size_bytes"
+        ],
+        "properties": {
+          "book_file_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": "string",
+            "description": "The file's name, such as `Book.epub`."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OmnisyncGenerateRequest": {
+        "type": "object",
+        "description": "The pair `POST /api/books/{uuid}/omnisync` generates a map for.",
+        "required": [
+          "ebook_file_id",
+          "audio"
+        ],
+        "properties": {
+          "audio": {
+            "$ref": "#/components/schemas/OmnisyncAudioSource"
+          },
+          "ebook_file_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "One of the book's EPUB files."
+          }
+        }
+      },
+      "OmnisyncMapInfo": {
+        "type": "object",
+        "description": "A finished map.",
+        "required": [
+          "pair",
+          "coverage",
+          "stale",
+          "finished_at"
+        ],
+        "properties": {
+          "coverage": {
+            "type": "number",
+            "format": "double",
+            "description": "The share of the ebook's narrated words the map matched, from 0 to 1."
+          },
+          "finished_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the map finished, in Unix seconds."
+          },
+          "model_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The model the map was made with."
+          },
+          "pair": {
+            "$ref": "#/components/schemas/OmnisyncPair"
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "Whether the map's files changed after it was made. A stale map is not used."
+          }
+        }
+      },
+      "OmnisyncModel": {
+        "type": "object",
+        "description": "The speech model Omnisync matches with.",
+        "required": [
+          "id",
+          "status",
+          "attribution"
+        ],
+        "properties": {
+          "attribution": {
+            "type": "string",
+            "description": "The credit the model's licence asks for."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "progress": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "How much of the download is done, from 0 to 1, while downloading."
+          },
+          "status": {
+            "$ref": "#/components/schemas/OmnisyncModelStatus"
+          }
+        }
+      },
+      "OmnisyncModelStatus": {
+        "type": "string",
+        "description": "Where the speech model stands.",
+        "enum": [
+          "missing",
+          "downloading",
+          "installed",
+          "failed"
+        ]
+      },
+      "OmnisyncPair": {
+        "type": "object",
+        "description": "The ebook file and the audio a map covers.",
+        "required": [
+          "ebook_file_id",
+          "ebook_label",
+          "audio",
+          "audio_file_count"
+        ],
+        "properties": {
+          "audio": {
+            "$ref": "#/components/schemas/OmnisyncAudioSource"
+          },
+          "audio_file_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many audio files the map covers."
+          },
+          "audio_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The audio file's name for a single-file map. Absent for a map over all files."
+          },
+          "ebook_file_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The EPUB file's `book_file_id`."
+          },
+          "ebook_label": {
+            "type": "string",
+            "description": "The EPUB file's name, such as `Book.epub`."
+          }
+        }
+      },
+      "OmnisyncPairChoices": {
+        "type": "object",
+        "description": "What an admin can generate a book's map from, as\n`GET /api/books/{uuid}/omnisync/choices` returns it.",
+        "required": [
+          "ebooks",
+          "audio"
+        ],
+        "properties": {
+          "audio": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OmnisyncAudioChoice"
+            },
+            "description": "All files played in order, listed first and only when the book has more than one\naudio file, then each audio file on its own."
+          },
+          "current": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OmnisyncPair",
+                "description": "The pair of the book's current map, for the dialog to start from when regenerating."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ebooks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OmnisyncEbookChoice"
+            },
+            "description": "The book's EPUB files."
+          }
+        }
+      },
+      "OmnisyncRequestInfo": {
+        "type": "object",
+        "description": "The book's latest generation request that hasn't become its map.",
+        "required": [
+          "pair",
+          "state",
+          "requested_at"
+        ],
+        "properties": {
+          "coverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The share of narrated words a failed run matched, when it failed for matching too\nfew, from 0 to 1."
+          },
+          "pair": {
+            "$ref": "#/components/schemas/OmnisyncPair"
+          },
+          "progress": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "How far along a running generation is, from 0 to 1."
+          },
+          "queue_position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How many requests will run before a queued one."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why a failed generation failed, in plain words."
+          },
+          "requested_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the request was made, in Unix seconds."
+          },
+          "state": {
+            "$ref": "#/components/schemas/OmnisyncRequestState"
+          }
+        }
+      },
+      "OmnisyncRequestState": {
+        "type": "string",
+        "description": "Where a generation request stands.",
+        "enum": [
+          "queued",
+          "running",
+          "failed"
+        ]
+      },
+      "OmnisyncSettings": {
+        "type": "object",
+        "description": "The admin view of Omnisync, as `GET /api/admin/omnisync` returns it.",
+        "required": [
+          "enabled",
+          "model",
+          "queued"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "model": {
+            "$ref": "#/components/schemas/OmnisyncModel"
+          },
+          "queued": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many requests are waiting."
+          },
+          "running": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OmnisyncBookRef",
+                "description": "The book being matched now."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "OmnisyncSettingsUpdate": {
+        "type": "object",
+        "description": "The body of `PUT /api/admin/omnisync`.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OmnisyncState": {
+        "type": "string",
+        "description": "The headline of a book's Omnisync status, in the order a client should describe it.",
+        "enum": [
+          "none",
+          "queued",
+          "running",
+          "ready",
+          "stale",
+          "failed",
+          "unsupported_language"
+        ]
+      },
+      "OmnisyncStatus": {
+        "type": "object",
+        "description": "A book's Omnisync status, as `GET /api/books/{uuid}/omnisync` returns it.",
+        "required": [
+          "state",
+          "can_generate"
+        ],
+        "properties": {
+          "can_generate": {
+            "type": "boolean",
+            "description": "Whether an admin could ask for a map now: Omnisync is on, its model is installed,\nand the book is in English with both an EPUB and audio."
+          },
+          "map": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OmnisyncMapInfo",
+                "description": "The book's finished map, in use unless `stale`. A failed regeneration leaves it in\nplace."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OmnisyncRequestInfo",
+                "description": "The latest request that hasn't replaced the map: queued, running or failed."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/OmnisyncState"
           }
         }
       },
