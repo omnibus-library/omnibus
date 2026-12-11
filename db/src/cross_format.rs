@@ -15,6 +15,7 @@ mod link;
 mod mapping;
 mod order;
 mod resume;
+mod word_tier;
 
 #[cfg(test)]
 mod tests;
@@ -26,12 +27,14 @@ pub(crate) use anchors::chapter_anchor_pairs;
 pub(crate) use anchors::is_synthetic_title;
 pub use declare::declare_sync_point;
 pub use link::{confirm_link, delete_link, get_link, set_follow, upsert_link, CrossFormatLink};
+pub(crate) use mapping::{audio_files, snapshot_json, AudioFile};
 pub use mapping::{
     audio_timeline, derive_candidate_cfi, link_is_stale, map_audio_to_percent,
     map_percent_to_audio, AudioTimeline, TimelineFile,
 };
 pub use order::set_audio_order;
 pub use resume::resume_candidate;
+pub use word_tier::derive_word_matched_cfi;
 
 /// Failures from the cross-format link, alignment and position-mapping calls.
 #[derive(Debug, thiserror::Error)]

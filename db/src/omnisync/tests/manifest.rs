@@ -1,43 +1,12 @@
+//! The aligner manifest: text on the spine-stats ruler, note documents
+//! dropped, front and back matter marked, and the one-stream fallback.
+
 use omnibus_shared::omnisync::protocol::DocumentMatter;
 
-use sqlx::SqlitePool;
-
 use crate::init_db;
+use crate::omnisync::*;
 
-use super::*;
-
-/// Add one single-part M4B to the book at `ordinal`.
-async fn add_audio(
-    pool: &SqlitePool,
-    book_id: i64,
-    name: &str,
-    ordinal: i64,
-    duration: f64,
-) -> i64 {
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO book_files (book_id, format, filename, size_bytes, mtime_epoch, scan_key, ordinal)
-         VALUES (?, 'M4B', ?, 100, 1000, ?, ?) RETURNING id",
-    )
-    .bind(book_id)
-    .bind(name)
-    .bind(format!("{name}.m4b"))
-    .bind(ordinal)
-    .fetch_one(pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO book_file_parts
-            (book_file_id, ordinal, filename, size_bytes, mtime_epoch, duration_seconds)
-         VALUES (?, 0, ?, 100, 1000, ?)",
-    )
-    .bind(id)
-    .bind(name)
-    .bind(duration)
-    .execute(pool)
-    .await
-    .unwrap();
-    id
-}
+use super::add_audio;
 
 fn doc(body_attrs: &str, text: &str) -> String {
     format!(

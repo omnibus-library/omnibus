@@ -157,6 +157,12 @@ pub enum Task {
     /// fixed `cleanup` resource so concurrent runs serialize rather than racing
     /// `INSERT OR IGNORE`s; does not consume the scan semaphore.
     DetectCleanup { kind: Option<CleanupKind> },
+    /// Generate one Omnisync map: run the `omnisync` aligner for the map row
+    /// the queue runner marked running. Posted only by that runner, never by
+    /// a scan or a request handler. Keyed on `omnisync:{map_id}` and behind
+    /// its own semaphore of 1, so at most one map is generated at a time; does
+    /// not consume the scan semaphore.
+    OmnisyncAlign { map_id: i64 },
     /// Test-only synthetic task: sleeps `latency_ms` and invokes the
     /// optional `on_run` / `on_done` hooks, with `resource` and
     /// `route_through_scan_sem` letting a test exercise the keyed mutex and
@@ -202,6 +208,7 @@ impl Task {
             Task::SendToKindle { .. } => Some("smtp".into()),
             Task::RewriteAllEpubs => Some("rewrite-all-epubs".into()),
             Task::DetectCleanup { .. } => Some("cleanup".into()),
+            Task::OmnisyncAlign { map_id } => Some(format!("omnisync:{map_id}")),
             #[cfg(test)]
             Task::Test { resource, .. } => resource.clone(),
         }
@@ -230,6 +237,7 @@ impl Task {
             Task::SendToKindle { .. } => false,
             Task::RewriteAllEpubs => false,
             Task::DetectCleanup { .. } => false,
+            Task::OmnisyncAlign { .. } => false,
             #[cfg(test)]
             Task::Test {
                 route_through_scan_sem,
@@ -247,6 +255,11 @@ impl Task {
     /// concurrency semaphore.
     pub(super) fn uses_convert_sem(&self) -> bool {
         matches!(self, Task::ConvertFormat { .. })
+    }
+
+    /// `true` for the task that runs the Omnisync aligner.
+    pub(super) fn uses_omnisync_sem(&self) -> bool {
+        matches!(self, Task::OmnisyncAlign { .. })
     }
 
     /// Free-text label persisted to the `background_tasks` table. Finer-grained
@@ -276,6 +289,7 @@ impl Task {
             Task::SendToKindle { .. } => "send_to_kindle",
             Task::RewriteAllEpubs => "rewrite_all_epubs",
             Task::DetectCleanup { .. } => "detect_cleanup",
+            Task::OmnisyncAlign { .. } => "omnisync_align",
             #[cfg(test)]
             Task::Test { .. } => "test",
         }
@@ -335,6 +349,9 @@ impl Task {
             // dedicated progress widget, mirroring BackfillWordCounts/
             // BackfillPageCounts above.
             Task::DetectCleanup { .. } => TaskKind::Scan,
+            // Reuse Scan kind: the book's sync row and the admin card show
+            // a map's progress, so the worker widget needs no kind of its own.
+            Task::OmnisyncAlign { .. } => TaskKind::Scan,
             #[cfg(test)]
             Task::Test { .. } => TaskKind::Scan,
         }
@@ -432,6 +449,10 @@ pub struct Worker {
     /// `scan_sem`/`hls_sem` so format conversions don't compete with scans or
     /// HLS transcodes for permits.
     pub(super) convert_sem: Arc<Semaphore>,
+    /// One permit: at most one Omnisync map is generated at a time.
+    pub(super) omnisync_sem: Arc<Semaphore>,
+    /// The Omnisync queue runner's config and kill switches.
+    pub(super) omnisync: Arc<super::omnisync_queue::OmnisyncControl>,
     pub(super) resource_locks: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
     pub(super) completions: Arc<StdMutex<HashMap<TaskId, watch::Receiver<Option<TaskOutcome>>>>>,
     /// Live snapshot of every posted task's lifecycle state. Holds entries
@@ -502,6 +523,8 @@ impl Worker {
             scan_sem: Arc::new(Semaphore::new(config.scan_concurrency.max(1))),
             hls_sem: Arc::new(Semaphore::new(config.hls_concurrency.max(1))),
             convert_sem: Arc::new(Semaphore::new(config.convert_concurrency.max(1))),
+            omnisync_sem: Arc::new(Semaphore::new(1)),
+            omnisync: Arc::new(super::omnisync_queue::OmnisyncControl::default()),
             resource_locks: Arc::new(Mutex::new(HashMap::new())),
             completions: Arc::new(StdMutex::new(HashMap::new())),
             progress: Arc::new(StdMutex::new(BTreeMap::new())),

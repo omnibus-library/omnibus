@@ -6,6 +6,7 @@
 
 mod lifecycle;
 mod metrics;
+mod omnisync;
 mod poison;
 mod progress;
 mod scan;

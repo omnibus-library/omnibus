@@ -65,6 +65,18 @@ impl Worker {
             None
         };
 
+        let _omnisync_permit = if task.uses_omnisync_sem() {
+            match self
+                .acquire_permit(&self.omnisync_sem, id, "omnisync semaphore closed")
+                .await
+            {
+                Ok(p) => Some(p),
+                Err(outcome) => return outcome,
+            }
+        } else {
+            None
+        };
+
         let outcome = self.execute(task, id).await;
         self.write_terminal_progress(id, self.project_terminal(id, &outcome));
 
