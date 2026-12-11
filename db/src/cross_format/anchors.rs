@@ -186,6 +186,24 @@ pub(super) async fn anchor_map(
     anchor_map_from_marks(pool, ebook_file_id, timeline, &audio).await
 }
 
+/// The matched chapter starts as `(text_frac, audio_frac)` pairs, for the
+/// aligner's chapter windows; empty when the chapters don't pair.
+pub(crate) async fn chapter_anchor_pairs(
+    pool: &SqlitePool,
+    ebook_file_id: i64,
+    timeline: &AudioTimeline,
+) -> Result<Vec<(f64, f64)>, CrossFormatError> {
+    Ok(anchor_map(pool, ebook_file_id, timeline)
+        .await?
+        .map(|m| {
+            m.anchors
+                .iter()
+                .map(|a| (a.text_frac, a.audio_frac))
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
 /// Same as [`anchor_map`], but takes pre-computed audio marks rather than
 /// fetching them again.
 pub(super) async fn anchor_map_from_marks(

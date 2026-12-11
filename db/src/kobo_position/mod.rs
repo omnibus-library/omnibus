@@ -198,6 +198,12 @@ pub(crate) fn visible_chars(xhtml: &[u8]) -> anyhow::Result<u64> {
     Ok(walk::index_file(xhtml)?.visible_char_count())
 }
 
+/// The normalized visible text of one spine document — the stream whose
+/// character offsets `visible_chars` counts and every CFI resolves into.
+pub(crate) fn visible_text(xhtml: &[u8]) -> anyhow::Result<String> {
+    Ok(walk::index_file(xhtml)?.text().to_string())
+}
+
 /// Spine index + normalized visible-text offset of a CFI within its own
 /// spine document — the single-file half of a percent derivation, for
 /// callers holding whole-book spine stats (`epub_spine_stats`), who then
