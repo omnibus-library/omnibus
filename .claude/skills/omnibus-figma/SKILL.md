@@ -15,7 +15,7 @@ The Omnibus design lives in Figma, and its conventions live only inside those fi
   - **Core**: everything a reader does, in this page order: the top-bar tabs (Library, Shelves, Authors, Series, Stats, Clubs, Search), then the book page and everything it opens (Book Details, Reader, Player, Book Edit with the Add Book modal, Quote Card, Shared Review), then the books you don't have yet (Wishlists, Requests, Check In), then `Archive`. It was Library & Tabs; Books & Browse, Reading and Wishlists & Requests folded into it on 2026-12-11, because every move between files needs the user's paste. A new surface goes here unless it's configuration.
   - **Account & Admin**: sign in, register, settings, admin, and app-wide screens such as `Not Found`. Configuration stays apart from Core, and it's the seam to split along if Core outgrows Figma's per-file memory.
 - **Feature Proposals**: every new feature before it ships, one page per feature (see **House conventions**).
-- **Omnibus Marketing**: the marketing site, one page per proposal.
+- **Github Pages Site** (`eQi5qV6AvHAuhccDT7HXrS`, once Omnibus Marketing): the marketing site in `site/`. The shipped page (`One Book’s Life`) comes first, then a divider, then the directions it beat, marked `Deprecated`.
 - **Omnibus UI**: the pre-split original, deleted on 2026-10-27. Everything it held lives in the files above.
 
 Map a file name to its key with `grep -aoE '"path":"/(file|design)/[A-Za-z0-9]{22}"[^}]{0,200}"title":"[^"]*"' ~/.config/Figma/settings.json | sort -u`. Renaming a file is a file-browser action, so hand it to the user (see **What needs the user**).
