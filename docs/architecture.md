@@ -100,6 +100,20 @@ keeps its own offline store and outbox — see [ios.md](ios.md).
 Every client — web, iOS, MCP — speaks that one REST surface, so a feature has
 one handler, one permission gate and one error mapping.
 
+**Omnisync (word-level maps):** an admin's `POST /api/books/{uuid}/omnisync`
+queues a row in `omnisync_maps`; nothing else does. The worker's queue runner
+(`db::worker`'s `omnisync_queue`) starts the oldest queued row when none is
+running, writes a manifest (`db::omnisync::build_manifest`), and runs
+`omnisync align` beside the server binary under `nice -n 10` as one
+`Task::OmnisyncAlign`. The child reads the audio through ffmpeg and prints JSON
+lines (`shared::omnisync::protocol`); the worker stores each segment against
+the audio file it starts in, then swaps the map in, or fails it below 90%
+coverage, on an error or on its time limit. Removing the map or turning
+Omnisync off kills the child. Resume reads the map through a top tier in
+`db::cross_format` (`word_tier`), ahead of sync points and chapter anchors,
+only for a reader whose position is in the map's EPUB and whose link plays
+exactly its audio. Kobo and KOReader follow through the same call.
+
 **Notifications (outbound):** a change that warrants one queues a row per
 subscribed connection in `notification_deliveries`, inside the change's own
 transaction (`requests::store::finish_search` → `notify::enqueue_*`, in a
