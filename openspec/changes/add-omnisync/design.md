@@ -351,21 +351,21 @@ Python numbers include interpreter overhead that the Rust search won't have.
 
 Same pair and reference as above. Ryzen 7 7800X3D, 4 threads, ONNX Runtime 1.22 from nixpkgs, release build. The book aligns as one stream: the fixture's chapters don't pair, because its MP3 files carry no chapter titles the anchors can match.
 
-| | Rust aligner | Prototype (Conformer) |
+| | Rust aligner | Prototype (Conformer), rerun |
 |---|---|---|
-| Realtime factor (whole book, 4 threads) | 141× (72 s for 2.83 h) | 122.6× on chapter 1 |
-| Coverage | 97.7% | 98.2–100% per chapter |
-| Word starts: median / p90 | 0.08 / 0.20 s | 0.10 / 0.24 s |
-| Word starts within 0.5 s / 1 s | 99.0% / 99.86% | 98.9% / 99.9% |
-| Sentence starts: median / p90 | 0.19 / 0.40 s | 0.26 / 0.46 s |
-| Sentence starts within 1 s | 98.35% (1,191 of 1,211) | 99.1% |
+| Realtime factor (whole book, 4 threads) | 141× (72 s for 2.83 h) | 122.6× on chapter 1 (original run) |
+| Coverage | 97.7% | 98.2–100% per chapter (original run) |
+| Word starts: median / p90 | 0.08 / 0.20 s | 0.08 / 0.20 s |
+| Word starts within 0.5 s / 1 s | 99.0% / 99.86% | 99.0% / 99.87% |
+| Sentence starts: median / p90 | 0.19 / 0.40 s | 0.18 / 0.40 s |
+| Sentence starts within 1 s | 98.35% (1,191 of 1,211) | 98.63% (1,223 of 1,240) |
 
-- **Every accuracy floor is met**, on the short fixture and on the whole book.
-- **Sentence starts within 1 s are 0.75 points under the prototype**, outside the 0.5-point parity margin of task 1.12. Of the 20 sentence starts more than 1 s off:
-  - 3 are chapter headings placed 6–9 s early, inside the LibriVox announcement that opens each file, which names the book and its chapter before the reading starts;
-  - 1 is 4 s early mid-chapter;
-  - 16 are 1.0–1.6 s late, each the first words after a long pause, where Whisper's own start time sits early in the silence.
-- **Pairing the chapters by hand** (one per MP3 file) gives 98.59%, so one-stream alignment is not the cause.
+- **The prototype column is a rerun**, not the tables above. `align.py --model conformer` and `compare.py`, on the same model bundle, fixture and `reference.jsonl`, give 98.63% of sentence starts within 1 s, with skip arcs off or at 50. The 0.26 s median and 99.1% above don't reproduce against the committed reference: word medians moved by the same step (0.10 to 0.08 s), so those runs were scored against an earlier Whisper reference. Task 1.12's parity bar is this rerun.
+- **Every accuracy floor is met**, on the short fixture and on the whole book, and parity holds: sentence starts within 1 s are 0.28 points under the rerun.
+- **The misses are almost all shared.** The prototype misses 17 sentence starts by more than 1 s; the Rust aligner misses the same 17 and three more:
+  - shared: 15 are 1.0–1.6 s late, each the first words after a long pause, where Whisper's own start time sits early in the silence; 1 is 4 s early mid-chapter; 1 is the heading of *The Last Night*, 7 s early;
+  - Rust only: the headings of chapters 3 and 9, placed 9.5 s and 6 s early inside the LibriVox announcement that names the chapter before the reading starts. Aligned as one stream, the title's first hearing wins; the prototype pairs each chapter with its file and lands both. And one sentence 1.00 s late.
+- **Pairing the chapters by hand** (one per MP3 file) gives 98.59%.
 - **A wrong pair** (*The Great Gatsby* against the same audio) matched 0% of the text and failed on coverage.
 - **Short fixture** (chapters 3 and 7): word starts 0.08 s median, 98.4% within 0.5 s; sentence starts 0.20 s median, 100% within 1 s; coverage 96.4%.
 

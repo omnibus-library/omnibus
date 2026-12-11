@@ -56,12 +56,12 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
 - [x] 1.11 `omnisync eval --segments --reference`: matches words through `similar`'s diff, counts only runs of 3 or more, and reports median, p90, the shares within 0.5 s and 1 s and drift slope, for sentence starts and for word starts, plus coverage. Add `just omnisync-eval`, which fetches the model and fixtures, builds a manifest with the 1.9 example, aligns, scores, and runs the real-model tests. Document the recipes in CLAUDE.md's quick commands. Unit tests in `cli/eval/tests.rs`:
   - `eval_ignores_matches_shorter_than_three_words`
   - `eval_reports_zero_slope_for_constant_offset`
-- [ ] 1.12 **Done when:** `just omnisync-eval` passes inside `nix develop` with the real model:
+- [x] 1.12 **Done when:** `just omnisync-eval` passes inside `nix develop` with the real model:
   - on the short fixture: sentence-start median at or under 0.5 s and at least 97% within 1 s; word-start median at or under 0.2 s and at least 97% within 0.5 s; coverage at or above 90%;
   - on the full Jekyll & Hyde fixture: within 0.05 s of the prototype's sentence and word medians and within 0.5 points of its within-1 s shares, at a realtime factor at least as high;
   - a deliberately mismatched pair (the fixture audio against another fixture EPUB) fails on coverage.
   Record the Rust numbers and the machine in design.md's Benchmarks, and paste the `eval` output into the PR.
-  - **Open (not passing):** the accuracy floors, coverage and the wrong pair pass. One parity figure does not: sentence starts within 1 s are 98.35% against the prototype's 99.1%, 0.25 points outside the margin. Benchmarks has the breakdown. Needs a decision: fix the chapter-heading placement, or restate the parity margin.
+  - **Parity is against the prototype rerun** on the committed reference (98.63% of sentence starts within 1 s), not the 99.1% from the original benchmark, which doesn't reproduce against it. Benchmarks has both and the per-miss breakdown.
 
 ## 2. The backend: generate a map and serve positions from it
 
