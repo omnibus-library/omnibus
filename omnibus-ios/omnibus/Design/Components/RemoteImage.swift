@@ -4,8 +4,13 @@
 //  `AsyncImage` can't attach the bearer header the cover endpoints require,
 //  and covers are the single most-repeated request in the app, so they get a
 //  real two-tier cache. The disk tier doubles as the offline cover store.
+//
+//  Both tiers hand out bitmaps already decoded off the main thread, and the
+//  memory tier answers synchronously, so a grid cell scrolled back into view
+//  draws its art on its first frame instead of decoding it there.
 
 import CryptoKit
+import ImageIO
 import SwiftUI
 import UIKit
 
@@ -36,11 +41,15 @@ actor ImageCache {
     /// device arriving promptly while leaving scrolling free.
     private static let revalidateAfter: TimeInterval = 300
 
-    private let memory = NSCache<NSString, UIImage>()
+    /// Read without hopping onto the actor, so a view can draw a cached image
+    /// on its first frame; `NSCache` is thread-safe.
+    private nonisolated(unsafe) let memory = NSCache<NSString, UIImage>()
     private let directory: URL
     /// Keys with a revalidation in flight, so a grid that draws the same
     /// cover in several places checks once.
     private var revalidating: Set<String> = []
+    /// Keys a `warm` is already fetching, so overlapping windows ask once.
+    private var warming: Set<String> = []
     /// How many times each key has been invalidated.
     ///
     /// A fetch carries the count it started under, and [`store`] refuses a
@@ -61,7 +70,8 @@ actor ImageCache {
     /// would delete entries a sibling running in parallel is asserting on.
     init(directory: URL? = nil) {
         memory.countLimit = 300
-        memory.totalCostLimit = 96 * 1024 * 1024
+        // Costed in decoded bytes: a grid thumbnail is ~600 KB once drawn.
+        memory.totalCostLimit = 128 * 1024 * 1024
         let resolved =
             directory
             ?? OfflineStore.dataDirectory.appendingPathComponent("covers-v2", isDirectory: true)
@@ -93,9 +103,52 @@ actor ImageCache {
     func image(for key: String) -> UIImage? {
         if let cached = memory.object(forKey: key as NSString) { return cached }
         let url = diskURL(for: key)
-        guard let data = try? Data(contentsOf: url), let image = UIImage(data: data) else { return nil }
-        memory.setObject(image, forKey: key as NSString, cost: data.count)
+        guard let data = try? Data(contentsOf: url), let image = Self.displayReady(data) else { return nil }
+        memory.setObject(image, forKey: key as NSString, cost: Self.cost(of: image))
         return image
+    }
+
+    /// The memory tier alone, answered on the caller's thread.
+    nonisolated func memoryImage(for key: String) -> UIImage? {
+        memory.object(forKey: key as NSString)
+    }
+
+    /// Decodes `data` into a bitmap Core Animation can draw as-is.
+    ///
+    /// `UIImage(data:)` defers decoding to the first render, which lands on
+    /// the main thread mid-scroll. Opaque sources stay opaque, which is what
+    /// lets `RemoteImage` drop a backdrop the picture fully covers.
+    nonisolated static func displayReady(_ data: Data) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else { return nil }
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let exif = (properties?[kCGImagePropertyOrientation] as? UInt32).flatMap(CGImagePropertyOrientation.init)
+        let orientation = exif.map(UIImage.Orientation.init) ?? .up
+        guard let drawn = redrawn(image) else { return UIImage(cgImage: image, scale: 1, orientation: orientation) }
+        return UIImage(cgImage: drawn, scale: 1, orientation: orientation)
+    }
+
+    /// `image` drawn once into a native-order bitmap, in its own colour space when that is RGB.
+    private nonisolated static func redrawn(_ image: CGImage) -> CGImage? {
+        let opaque = [.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo)
+        let alpha: CGImageAlphaInfo = opaque ? .noneSkipFirst : .premultipliedFirst
+        let space = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil }
+            ?? CGColorSpace(name: CGColorSpace.sRGB)
+        guard let space,
+              let context = CGContext(
+                  data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+                  bytesPerRow: 0, space: space,
+                  bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | alpha.rawValue
+              )
+        else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return context.makeImage()
+    }
+
+    /// What an entry weighs in the memory tier: its decoded bytes.
+    private nonisolated static func cost(of image: UIImage) -> Int {
+        image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
     }
 
     /// When this key's bytes were last written to disk.
@@ -132,7 +185,7 @@ actor ImageCache {
         generation: Int? = nil
     ) -> Bool {
         if let generation, generation != self.generation(for: key) { return false }
-        memory.setObject(image, forKey: key as NSString, cost: data.count)
+        memory.setObject(image, forKey: key as NSString, cost: Self.cost(of: image))
         try? data.write(to: diskURL(for: key), options: .atomic)
         if let etag {
             try? Data(etag.utf8).write(to: etagURL(for: key), options: .atomic)
@@ -190,7 +243,7 @@ actor ImageCache {
             for: key, ifNoneMatch: ifNoneMatch
         ) else { return nil }
 
-        guard let data = fresh.data, let decoded = UIImage(data: data) else {
+        guard let data = fresh.data, let decoded = Self.displayReady(data) else {
             // A 304: the server confirming this copy is current, which is
             // exactly as good as having refetched it. The window has to be
             // restarted or the entry stays permanently overdue and every
@@ -238,9 +291,30 @@ actor ImageCache {
         let generation = generation(for: key)
         guard let fetched = try? await APIClient.shared.conditionalData(for: key, ifNoneMatch: nil),
               let data = fetched.data,
-              let decoded = UIImage(data: data)
+              let decoded = Self.displayReady(data)
         else { return }
         store(decoded, data: data, for: key, etag: fetched.etag, generation: generation)
+    }
+
+    /// Bring `keys` into the memory tier ahead of the views that will draw them.
+    ///
+    /// A grid scrolled faster than one actor hop per cell otherwise builds each
+    /// new cell's placeholder first and swaps the art in a frame later; warmed,
+    /// the cell draws its art on its first frame. Disk hits are decoded in
+    /// order; misses are fetched concurrently.
+    func warm(_ keys: [String]) {
+        for key in keys where memory.object(forKey: key as NSString) == nil && !warming.contains(key) {
+            if image(for: key) != nil { continue }
+            warming.insert(key)
+            Task {
+                await prefetch(key)
+                finishWarming(key)
+            }
+        }
+    }
+
+    private func finishWarming(_ key: String) {
+        warming.remove(key)
     }
 
     /// Fetch a provider-hosted image (an absolute URL outside the Omnibus
@@ -261,7 +335,7 @@ actor ImageCache {
               let (data, response) = try? await URLSession.shared.data(from: remote),
               let http = response as? HTTPURLResponse,
               (200..<300).contains(http.statusCode),
-              let decoded = UIImage(data: data)
+              let decoded = Self.displayReady(data)
         else { return nil }
         // The caller asked for this image and is about to draw it, so it is
         // still returned; only the cache write is refused.
@@ -364,40 +438,92 @@ struct RemoteImage<Placeholder: View>: View {
     /// cover was on screen a tap earlier. A smaller copy of the right picture
     /// beats the generated plate.
     var alternates: [String] = []
+    /// Keep `placeholder` drawn under the image wherever it could show through:
+    /// while the image fades in, and for good under one with transparency.
+    var backdrop = false
     @ViewBuilder var placeholder: () -> Placeholder
 
     @State private var image: UIImage?
+    /// The image is fully on screen: no fade in progress.
+    @State private var settled = true
     @State private var isLoading = false
     /// The cache generation `image` was loaded under — what an invalidation
     /// announcement is compared against to tell "my cover" from "some cover".
     @State private var loadedGeneration: Int?
 
+    init(
+        path: String?,
+        alternates: [String] = [],
+        backdrop: Bool = false,
+        @ViewBuilder placeholder: @escaping () -> Placeholder
+    ) {
+        self.path = path
+        self.alternates = alternates
+        self.backdrop = backdrop
+        self.placeholder = placeholder
+        // A cached image is drawn on the first frame, not one hop later.
+        _image = State(initialValue: path.flatMap { ImageCache.shared.memoryImage(for: $0) })
+    }
+
     var body: some View {
-        Group {
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .transition(.opacity)
-            } else {
-                placeholder()
+        content
+            .task(id: path) { await load() }
+            // A cover write drops this key from the cache, but nothing above
+            // changes: the path is the same, so `task(id:)` never re-runs. Re-ask
+            // when the key this view loaded under has moved.
+            .onChange(of: ImageInvalidations.shared.count) { _, _ in
+                Task { await reloadIfInvalidated() }
+            }
+            // A cover the client skipped while the server was unreachable would
+            // otherwise stay a blank plate until something rebuilt the view. Read
+            // inline rather than stored — a stored property would land in the
+            // memberwise init and make it private along with it.
+            .onChange(of: Connectivity.shared.isOnline) { _, online in
+                guard online, image == nil else { return }
+                Task { await load() }
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if backdrop {
+            ZStack {
+                if showsBackdrop { placeholder() }
+                picture
+            }
+        } else {
+            Group {
+                if image != nil { picture } else { placeholder() }
             }
         }
-        .task(id: path) { await load() }
-        // A cover write drops this key from the cache, but nothing above
-        // changes: the path is the same, so `task(id:)` never re-runs. Re-ask
-        // when the key this view loaded under has moved.
-        .onChange(of: ImageInvalidations.shared.count) { _, _ in
-            Task { await reloadIfInvalidated() }
+    }
+
+    @ViewBuilder
+    private var picture: some View {
+        if let image {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .transition(.opacity)
         }
-        // A cover the client skipped while the server was unreachable would
-        // otherwise stay a blank plate until something rebuilt the view. Read
-        // inline rather than stored — a stored property would land in the
-        // memberwise init and make it private along with it.
-        .onChange(of: Connectivity.shared.isOnline) { _, online in
-            guard online, image == nil else { return }
-            Task { await load() }
+    }
+
+    /// Whether anything of the backdrop could be seen past the image.
+    private var showsBackdrop: Bool {
+        guard let image, settled, let cgImage = image.cgImage else { return true }
+        return ![.none, .noneSkipFirst, .noneSkipLast].contains(cgImage.alphaInfo)
+    }
+
+    /// Puts `new` on screen, fading when asked; the backdrop stays until the fade ends.
+    private func show(_ new: UIImage, fading: Bool) {
+        guard new !== image else { return }
+        guard fading else {
+            image = new
+            settled = true
+            return
         }
+        settled = false
+        withAnimation(Motion.page) { image = new } completion: { settled = true }
     }
 
     private func reloadIfInvalidated() async {
@@ -413,13 +539,13 @@ struct RemoteImage<Placeholder: View>: View {
         }
         loadedGeneration = await ImageCache.shared.generation(for: path)
         if let cached = await ImageCache.shared.image(for: path) {
-            image = cached
+            show(cached, fading: false)
             // Draw first, ask after: the cached art is already on screen, so
             // the check costs this render nothing. Awaited rather than
             // detached so a replacement swaps in here instead of waiting for
             // something to rebuild the view.
             if let refreshed = await ImageCache.shared.revalidate(path), path == self.path {
-                withAnimation(Motion.page) { image = refreshed }
+                show(refreshed, fading: true)
             }
             return
         }
@@ -428,7 +554,7 @@ struct RemoteImage<Placeholder: View>: View {
         // stays if the fetch can't happen at all.
         for alternate in alternates {
             guard let cached = await ImageCache.shared.image(for: alternate) else { continue }
-            image = cached
+            show(cached, fading: false)
             break
         }
         guard !isLoading else { return }
@@ -440,14 +566,32 @@ struct RemoteImage<Placeholder: View>: View {
         // replaced. Committing them would undo that invalidation.
         let generation = await ImageCache.shared.generation(for: path)
         guard let fetched = try? await APIClient.shared.conditionalData(for: path, ifNoneMatch: nil),
-              let data = fetched.data,
-              let decoded = UIImage(data: data)
+              let data = fetched.data
         else { return }
+        // Decoded off the main actor, where it would otherwise stall a scroll.
+        guard let decoded = await Task.detached(priority: .userInitiated, operation: {
+            ImageCache.displayReady(data)
+        }).value else { return }
         guard await ImageCache.shared.store(
             decoded, data: data, for: path, etag: fetched.etag, generation: generation
         ) else { return }
         // Guard against a recycled cell resolving onto the wrong row.
         guard path == self.path else { return }
-        withAnimation(Motion.page) { image = decoded }
+        show(decoded, fading: true)
+    }
+}
+
+private extension UIImage.Orientation {
+    init(_ exif: CGImagePropertyOrientation) {
+        switch exif {
+        case .up: self = .up
+        case .upMirrored: self = .upMirrored
+        case .down: self = .down
+        case .downMirrored: self = .downMirrored
+        case .left: self = .left
+        case .leftMirrored: self = .leftMirrored
+        case .right: self = .right
+        case .rightMirrored: self = .rightMirrored
+        }
     }
 }
