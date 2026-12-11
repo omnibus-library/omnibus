@@ -148,7 +148,7 @@ A map SHALL be generated only when an admin completes the *Generate* (or *Regene
 - **THEN** the book is queued, and its sync row shows it waiting, then its progress, then the result
 
 ### Requirement: Only admins can generate or remove a map
-The Files & Details tab SHALL show *Generate*, *Regenerate* and *Remove* only to admins, and only while Omnisync is turned on, its model is installed, and the book has both an EPUB and an audiobook. The REST API SHALL refuse generate, regenerate and remove requests from anyone else, and nothing SHALL change.
+The Files & Details tab SHALL show *Generate*, *Cancel*, *Regenerate* and *Remove* only to admins, and only while Omnisync is turned on, its model is installed, and the book has both an EPUB and an audiobook. The REST API SHALL refuse generate, regenerate and remove requests from anyone else, and nothing SHALL change.
 
 #### Scenario: Omnisync off
 - **WHEN** Omnisync is off and an admin opens a book's Files & Details tab
@@ -178,7 +178,7 @@ The Files & Details tab SHALL show *Generate*, *Regenerate* and *Remove* only to
 - **THEN** the request is refused and nothing is queued
 
 ### Requirement: The admin's choice is the only source of a map's files
-The generate flow SHALL open with nothing selected, and SHALL NOT start generation until one ebook file and one audio source are selected. The server SHALL NOT choose a map's files from any reader's link or from the book's served file. Before the admin confirms, the flow SHALL state roughly how long generation will take.
+The generate flow SHALL open with nothing selected, and SHALL NOT start generation until one ebook file and one audio source are selected. The server SHALL NOT choose a map's files from any reader's link or from the book's served file. Before the admin confirms, the flow SHALL say that generation can take an hour or more and that one book is matched at a time.
 
 #### Scenario: Nothing picked yet
 - **WHEN** an admin opens the generate flow and picks only an EPUB
@@ -186,7 +186,7 @@ The generate flow SHALL open with nothing selected, and SHALL NOT start generati
 
 #### Scenario: Confirming shows the cost
 - **WHEN** an admin has picked an EPUB and an audio source
-- **THEN** the flow says roughly how long generation will take on this server before the admin confirms
+- **THEN** the flow says that matching can take an hour or more, and that one book is matched at a time, before the admin confirms
 
 #### Scenario: Regenerating
 - **WHEN** an admin presses *Regenerate* on a book with a map
@@ -234,14 +234,14 @@ While a book's map is being regenerated, the existing map SHALL stay in use unle
 - **THEN** readers on the old pair keep the old map until the new one is ready, and from then on only readers on the new pair map by word
 
 ### Requirement: An admin can remove a book's map
-Pressing *Remove* SHALL delete the book's map, and SHALL cancel the book's generation if it is queued or running. The book SHALL then map through the existing tiers until an admin generates a map again.
+Pressing *Remove* SHALL delete the book's map. The book SHALL then map through the existing tiers until an admin generates a map again. While a book's generation is queued or running, the sync row SHALL offer *Cancel*, which SHALL stop it and take it out of the queue.
 
 #### Scenario: Removing a bad map
 - **WHEN** an admin removes a book's map
 - **THEN** positions map through the existing tiers, and nothing regenerates the map on its own
 
-#### Scenario: Removing a queued request
-- **WHEN** an admin removes a book's map while its generation is waiting in the queue
+#### Scenario: Cancelling a queued request
+- **WHEN** an admin presses *Cancel* while a book's generation is waiting in the queue
 - **THEN** the request leaves the queue and no map is generated
 
 ### Requirement: A map stops being used when its own files change
@@ -289,7 +289,7 @@ When a book has a map, the web Files & Details sync row SHALL name the ebook fil
 - **THEN** the sync row names the mapped EPUB and narration A's file
 
 ### Requirement: Admins control Omnisync
-An admin SHALL be able to turn Omnisync on and off from the Admin page. Turning it on SHALL fetch the model before any control is offered, and SHALL show download progress and any failure. Turning it off SHALL hide every generate control, cancel queued requests and stop the one running. Maps already made SHALL stay in use while it is off. The Admin page SHALL show the book being generated and how many are waiting.
+An admin SHALL be able to turn Omnisync on and off from the Admin page. Turning it on SHALL fetch the model before any control is offered, and SHALL show download progress and any failure. After a failed download the Admin page SHALL offer to try again. Turning it off SHALL hide every generate control, cancel queued requests and stop the one running. Maps already made SHALL stay in use while it is off. The Admin page SHALL show the book being generated and how many are waiting.
 
 #### Scenario: First enable
 - **WHEN** an admin turns Omnisync on for the first time
@@ -297,7 +297,7 @@ An admin SHALL be able to turn Omnisync on and off from the Admin page. Turning 
 
 #### Scenario: Model download fails
 - **WHEN** the model cannot be downloaded or fails its checksum
-- **THEN** the admin card says why, no generate control is offered, and every book keeps its current sync
+- **THEN** the admin card says why and offers *Try again*, no generate control is offered, and every book keeps its current sync
 
 #### Scenario: Turning Omnisync off mid-generation
 - **WHEN** an admin turns Omnisync off while one map is generating and two are queued

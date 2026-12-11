@@ -99,7 +99,7 @@ Every parameter below is the one the prototype validated.
      - A window that commits nothing slides forward by 75 s.
      - Backpointers are `i16`, about 9 MB per window. Aligning a whole chapter at once would need about 10 GB.
 9. **Confidence and coverage, per word.** Sentences stay the unit the search commits and skips, but what counts as matched is the word.
-   - **A word's confidence** is the mean posterior over its own token frames. A word the path never reached (a skipped sentence) or that scores below 0.5 is unmatched, never guessed. A single word spans few frames, so its score is noisier than a sentence's; task 0.3 re-checks the 0.5 floor at word level.
+   - **A word's confidence** is the mean posterior over its own token frames. A word the path never reached (a skipped sentence) or that scores below 0.5 is unmatched, never guessed. A single word spans few frames, so its score is noisier than a sentence's; task 4.3 re-checks the 0.5 floor at word level.
    - **Coverage** is matched narrated words over all narrated words. Words in documents the EPUB marks as front or back matter (`epub:type` such as `copyright-page`, `acknowledgments` or `appendix`, or the landmarks nav) are aligned but left out of coverage, so unnarrated extras don't sink a good map.
    - **Below 90% the run fails** with the share it reached, for example *only 72% of the text lined up*. Nothing from a failed run is stored or used. There is no partial state.
 10. **Output.** Segments of `(spine_index, char_start, char_end, audio_start, audio_end, confidence, words)`. The aligner works on the map's concatenated timeline; the worker converts each `audio_start` to `(audio_file_id, seconds into that file)` before storing it (decision 5).
@@ -197,29 +197,30 @@ The queue is the `queued` rows of `omnisync_maps`, ordered by `requested_at`. It
 
 ### 11. The model bundle
 
-The bundle is a pinned release asset in this repo, `omnisync-model-v1`. It holds:
+The bundle is a pinned release asset in this repo, `omnisync-model-v1`, already published. It holds:
 - `model.onnx`;
 - `tokens.tsv` (pieces and scores, exported once from the model's `tokenizer.model`);
 - `manifest.json` (sha256 of each file, frame rate, feature settings);
 - the CC-BY-4.0 notice.
 
-Turning Omnisync on downloads it to `$OMNIBUS_DATA_DIR/omnisync/models/<id>/` and checks it against hashes pinned in code. The generate controls appear only once it is installed. An air-gapped admin can unpack the same bundle there by hand. After a model upgrade, maps made with the old model stay in use, and nothing regenerates them automatically. Their status names the older model, and *Regenerate* re-runs a map with the new one.
+Turning Omnisync on downloads it to `$OMNIBUS_DATA_DIR/omnisync/models/<id>/` and checks it against hashes pinned in code. A failed download is reported on the admin card, which offers to try again. The generate controls appear only once it is installed. An air-gapped admin can unpack the same bundle there by hand. After a model upgrade, maps made with the old model stay in use, and nothing regenerates them automatically. Their status names the older model, and *Regenerate* re-runs a map with the new one.
 
 ### 12. Tooling, all Rust
 
-The `omnisync` binary has four subcommands:
+The `omnisync` binary has two subcommands:
 - `align`: the worker protocol.
-- `bench --manifest`: times decoding, features, inference and search, and prints realtime factors and peak RSS.
 - `eval --segments --reference`: scores segments against reference word timings. It matches words with the `similar` crate's diff and counts only runs of 3 or more matching words, as the prototype's `compare.py` did. It prints sentence-start and word-start medians, p90s, the shares within 0.5 s and 1 s, the drift slope, and coverage by the decision 3 rule.
-- `decode`: a greedy transcript of a clip, for checking feature and model parity.
 
-A dev-only `omnibus-db` example builds a manifest from any EPUB and audio files, so `just omnisync-bench <epub> <audio…>` works on any book, including on a Pi.
+A dev-only `omnibus-db` example builds a manifest from any EPUB and audio files, through the same manifest builder the worker uses, so the aligner can be run and scored on any book before the server has a table for it.
 
 Recipes:
 - `just omnisync-model` fetches the bundle into the dev data dir.
-- `just omnisync-eval` aligns the CI fixture and fails on regression.
+- `just omnisync-eval` fetches the model and fixtures, aligns the fixture, scores it against the floors, and runs the real-model tests.
+- `just omnisync-smoke` drives a running dev server over REST: generate a map with the real binary, then check resumed positions against the reference timings.
 
 The fixture's reference timings are static data checked into the fixture asset (Whisper word times, produced once). No Python runs in CI or ships.
+
+*Deferred:* `bench` and `decode` subcommands, and `just omnisync-eval` as a gating CI job. `eval` already reports the realtime factor, and a greedy-decode test covers feature and model parity.
 
 ### 13. Nix and Docker
 
@@ -229,44 +230,68 @@ The fixture's reference timings are static data checked into the fixture asset (
 
 ### 14. UI
 
-Per DESIGN.md: quiet chrome, no new colors, and labels in Space Mono uppercase. Exact layout comes from the comps.
+There are no Figma comps. This section records the mock-up agreed for version 1, and is what the web tasks build. Per DESIGN.md: quiet chrome, no new colors, labels in Space Mono uppercase, and every surface checked in all four themes.
 
-- **Files & Details.** The existing `SyncRow` (rendered for books with both formats) gains one status line under `SyncLine`. It reads one of:
-  - *Matched word by word · Book.epub with all files*;
-  - *Waiting to match · 2 ahead*;
-  - *Matching · 38%*;
-  - *Out of date*;
-  - *Couldn't match* with the reason, such as *only 72% of the text lined up*;
-  - *Language not supported yet*;
-  - nothing, when a book has never been matched and the viewer isn't an admin.
+- **Files & Details.** The existing `SyncRow` (rendered for books with both formats) gains one line under `SyncLine` and the *Immersive* button, set off by a hairline. On the left is the label *Omnisync* (600 15px, `ink-0`) over a status in `ink-2`; on the right are the controls.
 
-  Once a map exists, the line names its pair (the EPUB file, and *all files* or the single audio file), so a reader on another pair can see why their book isn't matched word by word.
-  - **Controls.** Admins (decision 10) get *Generate Omnisync Map*, or *Regenerate* once a map exists, plus *Remove*. They are ghost small buttons, shown only while Omnisync is enabled and its model installed.
-  - **The generate flow.** *Generate* and *Regenerate* open a dialog listing the book's files in two single-choice groups:
+  | State | Status text | Controls (admins) |
+  |---|---|---|
+  | Never matched | *Not matched word by word yet.* | *Generate Omnisync Map* |
+  | Queued | *Waiting to match · 2 ahead* | *Cancel* |
+  | Running | *Matching · 38%*, over a 3px accent progress bar the width of the row | *Cancel* |
+  | Ready | *Matched word by word · Book.epub with all files* | *Regenerate*, *Remove* |
+  | Out of date | *Out of date · Book.epub has changed since it was matched*, in `bad` | *Regenerate*, *Remove* |
+  | Failed | *Couldn't match · only 72% of the text lined up*, in `bad` | *Generate Omnisync Map* |
+  | Not English | *Language not supported yet · English only for now* | none |
+
+  - **Who sees what.** A reader who isn't an admin sees the label and status with no controls, and no line at all on a book that was never matched. Admins see the controls only while Omnisync is on and its model installed (decision 10).
+  - **The pair is named** once a map exists (the EPUB file, and *all files* or the single audio file), so a reader on another pair can see why their book isn't matched word by word.
+  - **Buttons** are the panel's pills. *Generate Omnisync Map* and *Regenerate* are filled; *Cancel* and *Remove* are unfilled text in `bad`.
+  - *Cancel* and *Remove* are the same request (`DELETE`); the label says what it will do in that state. Both confirm through the shared `ConfirmDialog`.
+  - **The generate flow.** *Generate Omnisync Map* and *Regenerate* open a dialog titled *Generate Omnisync map*, with the lede *Pick the ebook and the audio to match word by word.* and two single-choice groups, each option a bordered row with its size or duration in Space Mono on the right:
 
     ```
-    GENERATE OMNISYNC MAP
+    Generate Omnisync map
+    Pick the ebook and the audio to match word by word.
 
-    Ebook                                Audiobook
-    ( ) Book.epub          · 312 KB      ( ) All files, played in order · 3 files · 11 h 02 m
-    ( ) Book (2nd ed).epub · 340 KB      ( ) Part 1.m4b · 4 h 00 m
-                                         ( ) Part 2.m4b · 3 h 31 m
-                                         ( ) Part 3.m4b · 3 h 31 m
+    EBOOK
+    ( ) Book.epub                                      312 KB
+    ( ) Book (2nd ed).epub                             340 KB
 
-    Takes about an hour on this server.          [Cancel]  [Generate]
+    AUDIOBOOK
+    ( ) All files, played in order         3 FILES · 11 H 02 M
+    ( ) Part 1.m4b                                   4 H 00 M
+    ( ) Part 2.m4b                                   3 H 31 M
+    ( ) Part 3.m4b                                   3 H 31 M
+    ──────────────────────────────────────────────────────────
+    Matching can take an hour or more on a small server.
+    One book is matched at a time.
+                                        [Cancel]  [Generate]
     ```
 
-    - *Ebook* lists the book's EPUB files. *Audiobook* lists each audio file, plus *All files, played in order* when there is more than one (decision 6).
-    - For *Generate*, nothing is selected, and *Generate* stays disabled until one of each is picked. For *Regenerate*, the current map's pair starts selected.
-    - The estimate is the chosen audio's duration over this server's realtime factor from its last finished map, or a conservative 10× before any map has run.
-  - **Confirmations.** The generate dialog is its own confirmation, since it states the cost. *Remove* confirms through the shared `ConfirmDialog`.
+    - *Ebook* lists the book's EPUB files. *Audiobook* lists each audio file, with *All files, played in order* first when there is more than one (decision 6).
+    - A picked option takes an accent border and the `bg-2` fill.
+    - For *Generate*, nothing is selected, and the primary *Generate* button stays disabled until one of each is picked. For *Regenerate*, the current map's pair starts selected.
+    - The dialog is its own confirmation, since it states the cost.
   - **Waits** use the shared loading kit ([rule 12](../../../.claude/rules/12-loading-states.md)). The status polls while a map is queued or running.
-- **Admin page.** An `OmnisyncCard`, shaped like `PublicReviewsCard`, shows:
-  - a `settings-switch` for on and off, with a note that turning it off keeps finished maps;
-  - the model's download progress, status and CC-BY attribution;
-  - the book being matched and the number waiting;
-  - recent failures.
+- **Admin page.** An `OmnisyncCard`, shaped like `PublicReviewsCard`: the title *Omnisync*, the subtitle *Match a book's ebook to its audiobook word by word, so switching formats lands on the same word.*, then a `settings-switch`.
+  - **Off:** *Omnisync is off*, with the hint *Turning it on downloads an 85 MB speech model. Nothing is matched until you ask for it on a book's Files tab.*
+  - **On:** *Omnisync is on*, with the hint *Turning it off stops and clears anything waiting. Books already matched stay matched.*, then labelled rows:
+    - *Model*: *Downloading · 41%* with the ring; or *Ready* over the attribution *NVIDIA NeMo Conformer-CTC small · CC BY 4.0*; or the failure in `bad` (*Couldn't download the model: …*) with a *Try again* button;
+    - *Matching*: the book being matched and its percent, when one is;
+    - *Waiting*: how many books are queued, when any are.
 - **iOS and Android.** Nothing.
+
+*Deferred:* a per-server time estimate in the dialog, and a list of recent failures on the admin card. A failure shows on its own book's row.
+
+### 15. Delivery and proof
+
+The work lands as three pull requests, in order: the aligner, the backend, the web client. Each is finished only when a named check has run the real model on real files (tasks 1.12, 2.16 and 3.8).
+
+- **Why slices.** Built layer by layer, nothing runs end to end until the last task, and a stubbed aligner lets every earlier task pass without the model ever running.
+- **Where a stub is allowed.** The canned-output binary behind `OMNIBUS_OMNISYNC_BIN` covers the worker's failure paths (non-zero exit, timeout, low coverage) and the Playwright states that a real run reaches too quickly or too slowly to assert on. It never stands in for a milestone's check.
+- **Real-model tests don't skip.** They are `#[ignore]`d by name so `just test` and CI leave them out visibly, and `just omnisync-eval` runs them and fails when the model or fixture is missing.
+- **What an implementing session can't do** (Raspberry Pi timings, harder recordings, an iOS run) is listed as release gates in tasks group 4, not as prerequisites.
 
 ## Benchmarks
 
@@ -322,7 +347,7 @@ Python numbers include interpreter overhead that the Rust search won't have.
 | Clip every 1 min, clock time | 39% | 0.35 s | 1.7 s | 75% | 99.5% |
 | One clip at switch time (120 trials each way) | 1–2 clips per switch | 0.00–0.01 s | 0.01 s | 99.2–100% | — |
 
-**Raspberry Pi projection** (to be replaced by measurement, see tasks)
+**Raspberry Pi projection** (to be replaced by measurement, task 4.1)
 
 These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a further 2–3× slower.
 
@@ -334,14 +359,14 @@ These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a furthe
 
 ## Risks / Trade-offs
 
-- **[One clean, single-narrator book]** Music, accents, several narrators and abridgement are untested. → Before release, measure a commercial-style recording and a multi-narrator recording (task 0.2). The 90% floor fails a map that doesn't line up, and readers keep today's sync.
-- **[Pi numbers are projections]** Conformer attention may scale differently on ARM. → Benchmark on a real Pi 5 and Pi 4 (task 0.1). The release gate is at least 10× realtime on a Pi 5. Citrinet and the int8 export are the fallbacks.
-- **[Search parameters were tuned at 50 fps]** The star penalty and skip-arc cost were tuned for wav2vec2, and the Conformer run didn't use skip arcs. → Re-run the perturbation probe with the Conformer and re-tune (task 0.3).
-- **[Host load from requests]** An admin could queue dozens of books, and each takes an hour or more on a Pi. → One book at a time, under `nice`; the generate dialog states the cost; the admin switch drops the queue.
+- **[One clean, single-narrator book]** Music, accents, several narrators and abridgement are untested. → Before release, measure a commercial-style recording and a multi-narrator recording (task 4.2). The 90% floor fails a map that doesn't line up, and readers keep today's sync.
+- **[Pi numbers are projections]** Conformer attention may scale differently on ARM. → Benchmark on a real Pi 5 and Pi 4 (task 4.1). The release gate is at least 10× realtime on a Pi 5. Citrinet and the int8 export are the fallbacks.
+- **[Search parameters were tuned at 50 fps]** The star penalty and skip-arc cost were tuned for wav2vec2, and the Conformer run didn't use skip arcs. → Re-run the perturbation probe with the Conformer and re-tune (task 4.3).
+- **[Host load from requests]** An admin could queue dozens of books, and each takes an hour or more on a Pi. → One book at a time, under `nice`; the generate dialog says a map can take an hour or more; the admin switch drops the queue.
 - **[One pair per book]** Readers of another EPUB, or of another narration, get today's sync even though the book has a map. → The sync row names the mapped pair, so the reason is visible. More maps per book are a later change, and per-file audio positions (decision 5) keep it additive.
 - **[A reader's link doesn't match the pair the admin picked]** For example, the admin maps all files but readers linked the book as narrations. → The admin sees the files and picks the pair deliberately; *Regenerate* can change it.
-- **[Android decoding]** If the Android app decodes `CrossFormatCandidate` strictly, the new `word_matched` key breaks its resume call. → Confirm the Android decoder ignores unknown keys before release (task 6.1).
-- **[The 90% floor fails good maps]** Commercial EPUBs carry text no narrator reads: acknowledgements, an author's note, a sample of the next book, sometimes inside body documents with no `epub:type`. Those count against coverage. → Task 0.2 measures coverage on commercial-style books. If good pairs land under 90%, widen the front- and back-matter exclusion before lowering the floor.
+- **[Android decoding]** If the Android app decodes `CrossFormatCandidate` strictly, the new `word_matched` key breaks its resume call. → Check the Android decoder in `clients/android/` and fix it with the backend change if it is strict (task 2.10).
+- **[The 90% floor fails good maps]** Commercial EPUBs carry text no narrator reads: acknowledgements, an author's note, a sample of the next book, sometimes inside body documents with no `epub:type`. Those count against coverage. → Task 4.2 measures coverage on commercial-style books. If good pairs land under 90%, widen the front- and back-matter exclusion before lowering the floor.
 - **[Mid-sentence resume]** Word-level resume drops a listener into the middle of a sentence (decision 7). → Accepted for precision; a short lead-in can be added later without changing maps.
 - **[Model hosting]** GitHub might be unreachable, or the install air-gapped. → Hash-pinned bundle and a documented manual install. Failure leaves today's sync in place.
 - **[ONNX Runtime fails to load]** → The feature reports itself unavailable on the admin card. Nothing else is affected.
@@ -350,7 +375,7 @@ These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a furthe
 ## Migration Plan
 
 1. The migration creates tables and settings, and Omnisync is off by default. So upgrading changes nothing until an admin turns it on and generates a map.
-2. Ship server, web and Kobo/KOReader support together. The iOS and Android apps don't change. Online, they receive map-backed positions through the existing endpoint.
+2. The aligner, the backend and the web client land as three pull requests (decision 15). Until the web client lands, Omnisync can only be turned on through the admin REST route, so the first two change nothing for a server left alone. Kobo and KOReader support arrives with the backend. The iOS and Android apps don't change. Online, they receive map-backed positions through the existing endpoint.
 3. **Rollback:**
    - Removing a book's map restores its previous behavior at once.
    - Turning Omnisync off stops new work but keeps finished maps in use.
