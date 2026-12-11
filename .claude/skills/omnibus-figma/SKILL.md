@@ -1,6 +1,6 @@
 ---
 name: omnibus-figma
-description: House rules for working in the Omnibus Figma files through the figma-console MCP — auditing or cleaning up a file or page, laying out and labelling a page's designs, folding shipped work into a page, renaming frames, checking a design's status against what shipped, building a comp or proposal section, and archiving or unpublishing a file or library. Use it whenever a task touches Omnibus DS · Foundations / Components, or any Omnibus screen file (Library & Shelves, Books & Browse, Reading, Account & Admin, Wishlists & Requests), even when the user only says "the Figma", "clean up the screens", "is this comp shipped", or "archive that file".
+description: House rules for working in the Omnibus Figma files through the figma-console MCP — auditing or cleaning up a file or page, laying out and labelling a page's designs, folding shipped work into a page, renaming frames, checking a design's status against what shipped, building a comp or proposal section, and archiving or unpublishing a file or library. Use it whenever a task touches Omnibus DS · Foundations / Components, or any Omnibus screen file (Library & Tabs, Books & Browse, Reading, Account & Admin, Wishlists & Requests), even when the user only says "the Figma", "clean up the screens", "is this comp shipped", or "archive that file".
 ---
 
 # Omnibus Figma
