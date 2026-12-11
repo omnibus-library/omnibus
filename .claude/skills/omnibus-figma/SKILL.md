@@ -98,7 +98,7 @@ A build that fails partway leaves its nodes at the page root, stacked at `0,0` o
 
 1. Run `scripts/page-root-sweep.js`. It returns IDs only and deletes nothing.
 2. Look at what it found: confirm each node is debris (the finished frame holds its own copy).
-3. Delete exactly the IDs you checked: `for (const id of IDS) (await figma.getNodeByIdAsync(id))?.remove()`. Don't re-select by a filter, or the check and the delete can cover different nodes.
+3. Delete exactly the IDs you checked: `for (const id of IDS) (await figma.getNodeByIdAsync(id))?.remove()`. Don't re-select by a filter, or the check and the delete can cover different nodes. Before removing a section you emptied, check `children.length === 0` in the same call: `remove()` takes every child with it, and a frame you meant to move later goes too. A paste is usually a cut on the user's side, so that frame may exist nowhere else.
 4. Screenshot the page (`figma_capture_screenshot`, or one section on a very tall page) to confirm the Header is clear.
 
 ## What needs the user
