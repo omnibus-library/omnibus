@@ -1,6 +1,6 @@
 ---
 name: omnibus-figma
-description: House rules for working in the Omnibus Figma files through the figma-console MCP — auditing or cleaning up a file or page, laying out and labelling a page's designs, folding shipped work into a page, renaming frames, checking a design's status against what shipped, building a comp or proposal section, and archiving or unpublishing a file or library. Use it whenever a task touches Omnibus DS · Foundations / Components, or any Omnibus Web · * file, even when the user only says "the Figma", "clean up the screens", "is this comp shipped", or "archive that file".
+description: House rules for working in the Omnibus Figma files through the figma-console MCP — auditing or cleaning up a file or page, laying out and labelling a page's designs, folding shipped work into a page, renaming frames, checking a design's status against what shipped, building a comp or proposal section, and archiving or unpublishing a file or library. Use it whenever a task touches Omnibus DS · Foundations / Components, or any Omnibus screen file (Library & Shelves, Books & Browse, Reading, Account & Admin, Wishlists & Requests), even when the user only says "the Figma", "clean up the screens", "is this comp shipped", or "archive that file".
 ---
 
 # Omnibus Figma
@@ -11,12 +11,12 @@ The Omnibus design lives in Figma, and its conventions live only inside those fi
 
 - **Omnibus DS · Foundations**: tokens, styles, icons and the Docs kit (`Docs/Header`, `Docs/Status`, `Docs/Note`, `Docs/Cover`). A published library.
 - **Omnibus DS · Components**: every UI component. A published library.
-- **The screen files**, one page per screen and platform, each page holding a `Header` and its platform sections (see **Page layout**). Files are named for what they hold, with no `Omnibus` prefix (`Library & Shelves`); some still carry an old `Omnibus ·`, `Omnibus Web ·` or `Omnibus -` prefix until the user renames them, so match on the rest:
-  - **Library & Shelves**: the library home, shelves, Add Books, Check In, clubs.
-  - **Books & Browse**: book pages, authors, series, search.
+- **The screen files**, one page per screen and platform, each page holding a `Header` and its width or flow sections (see **Page layout**). Files are named for what they hold, with no `Omnibus` prefix (`Library & Shelves`); some still carry an old `Omnibus ·`, `Omnibus Web ·` or `Omnibus -` prefix until the user renames them, so match on the rest:
+  - **Library & Shelves**: the library home, shelves, clubs.
+  - **Books & Browse**: book pages, Book Edit and the Add Book modal, authors, series, search and the search palette.
   - **Reading**: the readers, the audiobook player, stats.
   - **Account & Admin**: sign in, register, settings, admin, and app-wide screens such as `Not Found`.
-  - **Wishlists & Requests**: wishlists and book requests.
+  - **Wishlists & Requests**: wishlists, book requests, and Check In.
 - **Omnibus Marketing**: the marketing site, one page per proposal.
 - **Omnibus UI**: the pre-split original, deleted on 2026-10-27. Everything it held lives in the files above.
 
@@ -30,7 +30,7 @@ Map a file name to its key with `grep -aoE '"path":"/(file|design)/[A-Za-z0-9]{2
 
 ## House conventions
 
-- **Names never repeat their container.** A frame is `State / Width` (`No Favorites / 1440`): the page already names the screen, and the platform section names the platform, so no `Library / ` and no `iOS · `. A frame from another screen keeps that screen's name in front (`Reader / Selection Popover · Audience / 1440`). States are Title Case (`Default`, `Empty`, `Nothing In Progress`). The same goes for sub-sections and proposal sections: `Proposal 5 · Landing · Three Directions · iOS` on the `Clubs` page, not `Club Landing`.
+- **Names never repeat their container.** A frame is `State / Width` (`No Favorites / 1440`): the page already names the screen, and the platform section names the platform, so no `Library / ` and no `iOS · `. A frame from another screen keeps that screen's name in front (`Reader / Selection Popover · Audience / 1440`). States are Title Case (`Default`, `Empty`, `Nothing In Progress`). The same goes for sub-sections and proposal sections: `Proposal 5 · Landing · Three Directions · iOS` on `Clubs (Mobile)`, not `Club Landing`.
 - **Page Header** (`Docs/Header` instance) carries the route as the eyebrow, a `Docs/Status` badge, a description, and a meta line: `<code path> · captured from main on <date>`, or `redesigned in #<PR>, updated <date>`. The meta line is a component property: edit it with `setProperties({[key]: value})`, where `key` is the `Meta#…` property. Don't edit the text node.
 - **Status badges:** `Shipped` matches main, `In Review` waits on a decision, `Proposal` is an unbuilt exploration, `Draft` is in progress, and `Deprecated` is kept for reference. A deprecated proposal stays in the file on purpose.
 - **Proposals** go in a `Proposal <n> · <name>` section on the surface's own page, under a `Proposals Header`. They never go in the `Desktop · 1440` section.
@@ -41,25 +41,25 @@ Map a file name to its key with `grep -aoE '"path":"/(file|design)/[A-Za-z0-9]{2
 
 ## Page layout
 
-Anyone should be able to name every design on a page, and say how it differs from its neighbour, at whole-page zoom. The `Library` page in Library & Shelves is the model.
+Anyone should be able to name every design on a page, and say how it differs from its neighbour, at whole-page zoom. Library & Shelves is the model: `Library (Web)` for width sections, `Clubs (Web)` and `Clubs (Mobile)` for flow sections.
 
 - **Shipped sections are near-black; proposals are grey.** A platform section takes the app background (`#0A0806`, copied from an existing `Desktop · 1440`), and its sub-sections a step lighter. `Proposal <n>` sections keep Figma's grey (`#444`), so the two read differently at a glance. A new section never copies its fill from a proposal.
 - **Width sections stack top to bottom** under the `Header`, 200px apart: `Desktop · 1440`, `Tablet · 768`, `Phone · 390` on Web; `iOS · 390` on Mobile. A page that tells flows (the `Clubs` pages) uses one section per flow at the root instead (`Create a Club`, `Invite a Reader`), in the same order on Web and Mobile, and names inside a flow section don't repeat the flow (`Sheet`, not `Create · Sheet`).
 - **One sub-section per design**, named `State · what's different` (`No Favorites · All Books alone on the row`). Figma draws section names at the same screen size at every zoom, while frame names and note titles shrink with the canvas. Put the state first, because a long name gets cut off from the end.
 - **A design's notes sit in its sub-section**, in a row above the frame. A note that covers two widths goes with the design it describes best. No note floats loose in a platform section.
-- **Sub-sections form rows**, 120px apart, in reading order: one row per screen on a shared page, and one row per flow where a page tells flows (the `Clubs` page's invite, finish and leave flows). Otherwise wrap a long row at 4 on desktop and 3 elsewhere. `scripts/subsection-grid.js` takes the rows and resizes the platform section.
+- **Sub-sections form rows**, 120px apart, in reading order: one row per screen on a shared page, and one row per flow where a page tells flows (the `Clubs` pages' invite, finish and leave flows). Otherwise wrap a long row at 4 on desktop and 3 elsewhere. `scripts/subsection-grid.js` takes the rows and resizes the platform section.
 - **A phone frame shows one viewport**, 390×844 with clipping on. Crop a full-scroll capture with `resizeWithoutConstraints`: a plain `resize` drags the bottom-pinned tab bar along with it.
-- **No near-duplicates.** If you can't say in a few words how a frame differs from its neighbour, it's the same design with other sample data: keep the current one and delete the other. Version history keeps it. This covers captures of shipped screens; a deprecated proposal still stays.
-- **Check labels in the real window.** `figma_capture_screenshot` exports nodes and draws no section names. Zoom to the page (`figma.viewport.scrollAndZoomIntoView`) and `grim` the Figma window, as the bridge memory describes.
+- **No near-duplicates.** If you can't say in a few words how a frame differs from its neighbour, it's the same design with other sample data: keep the current one and delete the other. Version history keeps it. This covers captures of shipped screens only: comps drawn for a proposal, shipped or not, stay, so ask before deleting one.
+- **Check labels in the real window.** `figma_capture_screenshot` exports nodes and draws no section names. Zoom to the page (`figma.viewport.scrollAndZoomIntoView`) and `grim` the Figma window, as the bridge memory describes; that only works while the Figma window shows that file's tab. A page taller than about 20,000px times out in `figma_capture_screenshot`, so capture one section at a time.
 
 ## Where a design lives
 
 - **A screen-file page is a whole screen**: a route, or a flow big enough to own one. A page that doesn't fit its file's name is in the wrong file.
-- **A screen and the screen it opens share one page**: an index and its detail, or a palette and its results. The `Shelves` page holds both `/shelves` and `/shelves/:id`. Give the page one Header that names both routes. In each platform section, put a `Screen Header` (a `Docs/Header` named for the screen, such as `All Shelves` or `Shelf`, with its route and capture line) above that screen's rows. The Screen Header tells the screens apart, so sub-section names don't repeat them.
-- **A component lives once, in DS · Components**, with its states as variants and its notes beside it. A screen page that only shows a component over a dimmed screen duplicates it: delete the page. The old `Search Palette` and `User Menu` pages in Library & Shelves did this.
+- **A screen and the screen it opens share one page**: an index and its detail, or a palette and its results. The `Shelves` pages hold both `/shelves` and `/shelves/:id`. Give the page one Header that names both routes. Put a `Screen Header` (a `Docs/Header` named for the screen, such as `All Shelves` or `Shelf`, with its route and capture line) above that screen's rows: inside each width section on Web, or first in the screen's own section on Mobile and flow pages. The Screen Header tells the screens apart, so sub-section names don't repeat them.
+- **A component lives once, in DS · Components**, with its states as variants and its notes beside it. A screen page that only shows a component over a dimmed screen duplicates it: delete the page. The old `User Menu` page in Library & Shelves did this, and was deleted.
 - **An in-context shot goes on the page of the flow it starts**, and only for what the component can't show, such as a width it lacks. The search palette sits on the `Search` page, beside the results it leads to.
 - **An app-wide screen that belongs to no surface** goes in Account & Admin, beside `Sign In` and `Register`.
-- **Moving between files needs the user.** The plugin API can't copy nodes across files, and keys sent to Figma don't reliably drive its clipboard or tab switching. Select the nodes with the plugin (`figma.currentPage.selection`), open the target page, then hand the user the Ctrl+C / Ctrl+V with the exact tabs and pages. Tidy up through the bridge afterwards.
+- **Moving between files needs the user.** The plugin API can't copy nodes across files. Keys sent with `send_shortcut` can copy while the source tab's canvas has focus, and `Ctrl+Tab` switches tabs, but a paste after a tab switch never lands, because the new tab's canvas has no focus. So: set each source page's selection with the plugin (`page.selection = […]`; selection is per page, so several moves can be staged at once), prepare the target pages you can reach, then hand the user the list: open this page, `Ctrl+C`, open that tab and page, `Ctrl+V`. The user may paste more than you staged, so read what landed before tidying it through the bridge, and keep what they brought.
 
 ## Folding shipped work in
 
@@ -82,7 +82,7 @@ An absence claim ("no capture record", "screens aren't componentized") needs a p
 1. Read every page's `Header`: the code path, the capture date and the status badge.
 2. Count instances and where their main components come from (`scripts/library-usage.js` with an empty key set lists them all). Layer names like `atrium`, `app-shell` or `span` are wrapper frames captured from the DOM; the design-system instances sit inside them.
 3. Run `scripts/page-root-sweep.js` in every connected file.
-4. Check frame names against the pattern in **all four** web files, not just one.
+4. Check frame names against the pattern in **every** screen file, not just one.
 5. Only then name a gap, and say which of these steps found it.
 
 ## Status reconciliation
@@ -100,7 +100,7 @@ A build that fails partway leaves its nodes at the page root, stacked at `0,0` o
 1. Run `scripts/page-root-sweep.js`. It returns IDs only and deletes nothing.
 2. Look at what it found: confirm each node is debris (the finished frame holds its own copy).
 3. Delete exactly the IDs you checked: `for (const id of IDS) (await figma.getNodeByIdAsync(id))?.remove()`. Don't re-select by a filter, or the check and the delete can cover different nodes.
-4. Screenshot the page (`figma_capture_screenshot`) to confirm the Header is clear.
+4. Screenshot the page (`figma_capture_screenshot`, or one section on a very tall page) to confirm the Header is clear.
 
 ## What needs the user
 
