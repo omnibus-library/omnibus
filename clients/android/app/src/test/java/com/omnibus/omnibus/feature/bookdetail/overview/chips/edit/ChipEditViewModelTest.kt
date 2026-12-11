@@ -301,6 +301,32 @@ class ChipEditViewModelTest : DescribeSpec({
         }
     }
 
+    describe("typing in the field") {
+        context("when the text is at most 128 characters") {
+            it("TC-90: keeps all of it, up to the limit") {
+                checkAll(Exhaustive.of(1, MAX_CHIP_LENGTH)) { length ->
+                    val text = randomString(length..length)
+                    val vm = editing()
+
+                    vm.updateEntry(text)
+
+                    vm.uiState.value.entry shouldBe text
+                }
+            }
+        }
+
+        context("when the text is longer than 128 characters") {
+            it("TC-90: keeps the first 128") {
+                val text = randomString(MAX_CHIP_LENGTH + 1..MAX_CHIP_LENGTH * 2)
+                val vm = editing()
+
+                vm.updateEntry(text)
+
+                vm.uiState.value.entry shouldBe text.take(128)
+            }
+        }
+    }
+
     describe("opening the sheet") {
         it("TC-55: shows loading, then the kind's values") {
             val entry = randomVocabularyEntry()

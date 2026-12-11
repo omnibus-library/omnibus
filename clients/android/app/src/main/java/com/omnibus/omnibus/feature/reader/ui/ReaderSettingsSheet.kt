@@ -95,6 +95,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+/** [lineHeight] to one decimal. Locale.ROOT keeps the decimal point, so 1.6 never reads as "1,6". */
+internal fun lineHeightLabel(lineHeight: Double): String = String.format(Locale.ROOT, "%.1f", lineHeight)
+
 /** Test tags for the settings sheet's controls. */
 internal object ReaderSettingsSheetTags {
     const val SHEET = "reader_settings_sheet"
@@ -586,8 +589,7 @@ private fun LineHeightRow(settings: ReaderSettings, accent: BookAccent, onSettin
             style = uiTextStyle(15, FontWeight.Medium, palette.ink0),
         )
         Text(
-            // Locale.ROOT keeps the decimal point, so 1.6 never reads as "1,6".
-            text = String.format(Locale.ROOT, "%.1f", settings.lineHeight),
+            text = lineHeightLabel(settings.lineHeight),
             modifier = Modifier.testTag(ReaderSettingsSheetTags.LINE_HEIGHT_VALUE),
             style = monoTextStyle(12, palette.ink2),
         )

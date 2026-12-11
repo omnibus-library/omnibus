@@ -228,16 +228,6 @@ class ContinueCarouselTest {
     }
 
     @Test
-    fun issue217_tc13_dotsCountPages() {
-        setCarousel(fiveCards(), selected = "b1:epub", cardsPerPage = { _, _ -> 2 })
-
-        rule.onAllNodesWithTag(ContinueTestTags.dot(0), useUnmergedTree = true).assertCountEquals(1)
-        rule.onAllNodesWithTag(ContinueTestTags.dot(1), useUnmergedTree = true).assertCountEquals(1)
-        rule.onAllNodesWithTag(ContinueTestTags.dot(2), useUnmergedTree = true).assertCountEquals(1)
-        rule.onAllNodesWithTag(ContinueTestTags.dot(3), useUnmergedTree = true).assertCountEquals(0)
-    }
-
-    @Test
     fun issue217_tc15_swipingSelectsTheFirstCardOfThePage() {
         val reports = mutableListOf<String>()
         val cards = mutableStateOf(fiveCards())

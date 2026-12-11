@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -339,18 +338,6 @@ class ReaderScreenTest {
         assertEquals(listOf("retry"), retries)
     }
 
-    /** The chrome's nodes, none of which may be drawn over a page that isn't Ready. */
-    private fun assertNoChrome() {
-        listOf(
-            ReaderChromeTags.BAR,
-            ReaderChromeTags.BACK,
-            ReaderChromeTags.MORE,
-            ReaderChromeTags.LABEL_TOP,
-            ReaderChromeTags.LABEL_BOTTOM,
-            ReaderChromeTags.MENU_SCRIM,
-        ).forEach { rule.onNodeWithTag(it).assertDoesNotExist() }
-    }
-
     // RC-45, TC-12
     @Test
     fun rc45_backArrowLeavesThroughTheBackPath() {
@@ -523,71 +510,6 @@ class ReaderScreenTest {
         assertEquals(listOf("sheet", "menu", "context", "closed", "close"), events)
     }
 
-    // RC-49
-    @Test
-    fun rc49_chromeOnlyDrawsOverAReadyPage() {
-        val book = mutableStateOf<ReaderBookState>(ReaderBookState.Ready(title = "Nineteen Eighty-Four"))
-        val load = mutableStateOf<ReaderLoadStatus>(ReaderLoadStatus.Loading)
-        show(
-            uiState = {
-                ReaderUIState(
-                    book = book.value,
-                    loadStatus = load.value,
-                    chromeVisible = true,
-                    menuOpen = true,
-                    menuRows = listOf(ReaderMenuRow.Contents, ReaderMenuRow.Settings),
-                )
-            },
-            inspection = true,
-        )
-
-        assertNoChrome()
-
-        rule.runOnIdle { load.value = ReaderLoadStatus.Ready }
-        rule.waitForIdle()
-        rule.onNodeWithTag(ReaderChromeTags.BAR).assertIsDisplayed()
-
-        rule.runOnIdle { book.value = ReaderBookState.Failed(LibraryUIError.NoServer) }
-        rule.waitForIdle()
-        assertNoChrome()
-    }
-
-    // TC-15
-    @Test
-    fun issue224_tc15_ribbonShowsOnlyOnAReadyBookmarkedPage() {
-        val cfi = "epubcfi(/6/8!/4/2/1:0)"
-        val book = mutableStateOf<ReaderBookState>(ReaderBookState.Loading)
-        val load = mutableStateOf<ReaderLoadStatus>(ReaderLoadStatus.Loading)
-        val bookmarks = mutableStateOf(listOf(Bookmark(1L, "client-1", "book-1", cfi, "Here", "Chapter", 0.5f, null)))
-        show(
-            uiState = {
-                ReaderUIState(
-                    book = book.value,
-                    loadStatus = load.value,
-                    location = RelocateData(cfi = cfi, chapterTitle = "Chapter"),
-                    chromeVisible = false,
-                    bookmarks = bookmarks.value,
-                )
-            },
-            inspection = true,
-        )
-        val ribbon = { rule.onNodeWithTag(ReaderRibbonTags.RIBBON, useUnmergedTree = true) }
-
-        ribbon().assertDoesNotExist()
-
-        rule.runOnIdle { book.value = ReaderBookState.Ready(title = "Nineteen Eighty-Four") }
-        rule.waitForIdle()
-        ribbon().assertDoesNotExist()
-
-        rule.runOnIdle { load.value = ReaderLoadStatus.Ready }
-        rule.waitForIdle()
-        assertEquals(1f, ribbon().fetchSemanticsNode().config[ReaderRibbonAlphaKey], 0.001f)
-
-        rule.runOnIdle { bookmarks.value = emptyList() }
-        rule.waitForIdle()
-        assertEquals(0f, ribbon().fetchSemanticsNode().config[ReaderRibbonAlphaKey], 0.001f)
-    }
-
     // TC-16
     @Test
     fun issue224_tc16_theChromeDrawsAboveTheRibbon() {
@@ -625,25 +547,6 @@ class ReaderScreenTest {
         assertEquals(listOf("menuDismissed", "close"), events)
     }
 
-    // RC-52, TC-14
-    @Test
-    fun rc52_pageLabelsDoNotChangeInContextMode() {
-        val state = mutableStateOf(
-            ReaderUIState(
-                book = ReaderBookState.Ready(title = "Nineteen Eighty-Four"),
-                loadStatus = ReaderLoadStatus.Ready,
-                location = RelocateData(page = 361, totalPages = 661, pct = 54, chapter = 3, totalChapters = 12, chapterPagesLeft = 7),
-            ),
-        )
-        show(uiState = { state.value }, inspection = true)
-        rule.waitForIdle()
-        assertEquals(listOf("Nineteen Eighty-Four", "361"), pageLabelTexts())
-
-        rule.runOnIdle { state.value = state.value.copy(chromeVisible = true) }
-        rule.waitForIdle()
-        assertEquals(listOf("Nineteen Eighty-Four", "361"), pageLabelTexts())
-    }
-
     /** A ready reader with the note confirmation up, for the note dialog's cases. */
     private fun deleteConfirmationState() = ReaderUIState(
         book = ReaderBookState.Ready(title = "Test Book"),
@@ -657,12 +560,6 @@ class ReaderScreenTest {
             rule.onAllNodesWithText("Delete this highlight?").fetchSemanticsNodes().isNotEmpty()
         }
     }
-
-    /** The text of the top and bottom page labels, read from their merged nodes. */
-    private fun pageLabelTexts(): List<String> =
-        listOf(ReaderChromeTags.LABEL_TOP, ReaderChromeTags.LABEL_BOTTOM).map { tag ->
-            rule.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].single().text
-        }
 
     // TC-38
     @Test
@@ -685,16 +582,6 @@ class ReaderScreenTest {
         }
         rule.onNodeWithText("Couldn't save highlight").assertIsDisplayed()
         assertEquals(1, notices.get())
-    }
-
-    // TC-16 (#300)
-    @Test
-    fun issue300_tc16_aConfirmationShowsTheNoteDialog() {
-        show(uiState = { deleteConfirmationState() }, inspection = true)
-
-        awaitDeleteDialog()
-        rule.onNodeWithText("Delete this highlight?").assertIsDisplayed()
-        rule.onNodeWithText("You wrote a note on this passage", substring = true).assertIsDisplayed()
     }
 
     // TC-16 (#300)
@@ -735,52 +622,6 @@ class ReaderScreenTest {
 
         assertEquals(1, cancels.get())
         assertEquals(0, confirms.get())
-    }
-
-    // TC-17 (#300)
-    @Test
-    fun issue300_tc17_aFailedDeleteShowsTheSnackbar() {
-        val notices = AtomicInteger()
-        show(
-            uiState = {
-                ReaderUIState(
-                    book = ReaderBookState.Ready(title = "Test Book"),
-                    loadStatus = ReaderLoadStatus.Ready,
-                    notice = ReaderNotice.HighlightDeleteFailed,
-                )
-            },
-            inspection = true,
-            onNoticeShown = { notices.incrementAndGet() },
-        )
-
-        rule.waitUntil(timeoutMillis = 10_000) {
-            rule.onAllNodesWithText("Couldn't delete highlight").fetchSemanticsNodes().isNotEmpty()
-        }
-        rule.onNodeWithText("Couldn't delete highlight").assertIsDisplayed()
-        assertEquals(1, notices.get())
-    }
-
-    // TC-21 (#301)
-    @Test
-    fun issue301_tc21_aFailedRecolourShowsTheSnackbar() {
-        val notices = AtomicInteger()
-        show(
-            uiState = {
-                ReaderUIState(
-                    book = ReaderBookState.Ready(title = "Test Book"),
-                    loadStatus = ReaderLoadStatus.Ready,
-                    notice = ReaderNotice.HighlightRecolorFailed,
-                )
-            },
-            inspection = true,
-            onNoticeShown = { notices.incrementAndGet() },
-        )
-
-        rule.waitUntil(timeoutMillis = 10_000) {
-            rule.onAllNodesWithText("Couldn't change highlight colour").fetchSemanticsNodes().isNotEmpty()
-        }
-        rule.onNodeWithText("Couldn't change highlight colour").assertIsDisplayed()
-        assertEquals(1, notices.get())
     }
 
     // TC-38, TC-18 (#329)

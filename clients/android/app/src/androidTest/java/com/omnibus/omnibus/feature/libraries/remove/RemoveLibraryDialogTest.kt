@@ -5,13 +5,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.testing.pressBack
@@ -61,27 +58,12 @@ class RemoveLibraryDialogTest {
         }
     }
 
-    // TC-22 (R2, R3, R13)
-    @Test
-    fun issue373_tc22_titleReadsRemoveWithTheName() {
-        showConfirm()
-
-        rule.onNodeWithTag(RemoveLibraryTestTags.TITLE).assertTextEquals("Remove Home?")
-    }
-
+    // TC-22 (R2, R3, R13). RemoveLibraryStateTest covers the copy.
     @Test
     fun issue373_tc22_titleIsAHeading() {
         showConfirm()
 
         rule.onNodeWithTag(RemoveLibraryTestTags.TITLE).assert(isHeading())
-    }
-
-    @Test
-    fun issue373_tc22_bodySaysWhatHappens() {
-        showConfirm()
-
-        rule.onNodeWithText("You'll be signed out of Home, and its data on this device will be deleted.")
-            .assertIsDisplayed()
     }
 
     @Test
@@ -127,34 +109,11 @@ class RemoveLibraryDialogTest {
 
     // TC-23 (R10, R13)
     @Test
-    fun issue373_tc23_titleReadsCouldntSyncWithTheName() {
-        showSyncFailed()
-
-        rule.onNodeWithTag(RemoveLibraryTestTags.TITLE).assertTextEquals("Couldn't sync Home")
-    }
-
-    @Test
-    fun issue373_tc23_titleIsAHeading() {
-        showSyncFailed()
-
-        rule.onNodeWithTag(RemoveLibraryTestTags.TITLE).assert(isHeading())
-    }
-
-    @Test
     fun issue373_tc23_titleIsAPoliteLiveRegion() {
         showSyncFailed()
 
         rule.onNodeWithTag(RemoveLibraryTestTags.TITLE)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
-    }
-
-    @Test
-    fun issue373_tc23_bodySaysWhatIsLost() {
-        showSyncFailed()
-
-        rule.onNodeWithText(
-            "Some changes on this device haven't reached Home. If you remove it now, they'll be lost.",
-        ).assertIsDisplayed()
     }
 
     @Test
@@ -192,13 +151,6 @@ class RemoveLibraryDialogTest {
 
     // TC-24 (R4, R10, R13)
     @Test
-    fun issue373_tc24_confirmShowsRemoving() {
-        showConfirm(isRemoving = true)
-
-        rule.onNodeWithText("Removing").assertIsDisplayed()
-    }
-
-    @Test
     fun issue373_tc24_confirmDisablesCancel() {
         showConfirm(isRemoving = true)
 
@@ -230,13 +182,6 @@ class RemoveLibraryDialogTest {
 
         assertEquals(0, cancels)
         assertEquals(0, removes)
-    }
-
-    @Test
-    fun issue373_tc24_syncFailedShowsRemoving() {
-        showSyncFailed(isRemoving = true)
-
-        rule.onNodeWithText("Removing").assertIsDisplayed()
     }
 
     @Test

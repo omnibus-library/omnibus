@@ -221,15 +221,12 @@ internal fun ExportSheetContent(
     }
 }
 
-/**
- * The Kindle row's copy and action for one phase. [onClick] is ignored when the row is disabled.
- */
+/** The Kindle row's copy for one phase. */
 private class KindleCopy(
     val subtitle: String,
     val subtitleColor: Color,
     val end: String?,
     val endColor: Color,
-    val onClick: () -> Unit,
 )
 
 /** The Kindle row. Its copy and action follow the gate and the send's phase, which the model already resolved. */
@@ -250,21 +247,18 @@ private fun KindleRowItem(
             subtitleColor = SheetMuted,
             end = stringResource(R.string.book_detail_export_kindle_send),
             endColor = accentInk,
-            onClick = onSend,
         )
         KindleRowState.Sending -> KindleCopy(
             subtitle = sends,
             subtitleColor = SheetMuted,
             end = stringResource(R.string.book_detail_export_kindle_sending),
             endColor = SheetMuted,
-            onClick = {},
         )
         KindleRowState.Sent -> KindleCopy(
             subtitle = stringResource(R.string.book_detail_export_kindle_sent_meta),
             subtitleColor = SheetMuted,
             end = stringResource(R.string.book_detail_export_kindle_sent),
             endColor = accentInk,
-            onClick = {},
         )
         KindleRowState.Failed -> {
             val failure = row.failure ?: KindlePhase.Failed(KindleFailure.Unknown)
@@ -273,7 +267,6 @@ private fun KindleRowItem(
                 subtitleColor = OmnibusTheme.palette.bad,
                 end = stringResource(R.string.book_detail_export_kindle_retry),
                 endColor = accentInk,
-                onClick = onSend,
             )
         }
         KindleRowState.NoAddress -> KindleCopy(
@@ -281,21 +274,18 @@ private fun KindleRowItem(
             subtitleColor = SheetMuted,
             end = stringResource(R.string.book_detail_export_kindle_settings),
             endColor = accentInk,
-            onClick = onSettings,
         )
         KindleRowState.Oversize -> KindleCopy(
             subtitle = stringResource(R.string.book_detail_export_kindle_oversize),
             subtitleColor = SheetMuted,
             end = stringResource(R.string.book_detail_export_kindle_open),
             endColor = accentInk,
-            onClick = onOpen,
         )
         KindleRowState.Offline -> KindleCopy(
             subtitle = stringResource(R.string.book_detail_export_needs_connection),
             subtitleColor = SheetMuted,
             end = null,
             endColor = accentInk,
-            onClick = {},
         )
     }
     ExportRow(
@@ -306,7 +296,13 @@ private fun KindleRowItem(
         enabled = row.enabled,
         dimmed = row.dimmed,
         minHeight = SendRowMinHeight,
-        onClick = copy.onClick,
+        // Ignored when the row is disabled.
+        onClick = when (row.tap) {
+            KindleTap.Send -> onSend
+            KindleTap.OpenSettings -> onSettings
+            KindleTap.OpenUploader -> onOpen
+            KindleTap.None -> ({})
+        },
         live = true,
     ) {
         copy.end?.let { EndLabel(it, copy.endColor) }

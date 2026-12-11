@@ -66,13 +66,6 @@ import com.omnibus.omnibus.ui.theme.rememberReducedMotion
 import com.omnibus.omnibus.ui.theme.uiTextStyle
 import java.util.TimeZone
 
-/** The label's string resource for [status]. */
-internal fun ReadStatus.labelRes(): Int = when (this) {
-    ReadStatus.Unread -> R.string.book_detail_status_unread
-    ReadStatus.Reading -> R.string.book_detail_status_reading
-    ReadStatus.Finished -> R.string.book_detail_status_finished
-}
-
 /**
  * The pill's rim: the book's tone at 22% alpha, darker on a light ground and lighter on a dark one. Pure, so tests
  * can check it.
@@ -105,13 +98,8 @@ internal fun ReadStatusPill(
 ) {
     val palette = OmnibusTheme.palette
     var expanded by remember { mutableStateOf(false) }
-    val label = uiState.status?.let { stringResource(it.labelRes()) }
-        ?: stringResource(R.string.book_detail_status_unknown)
-    val description = if (uiState.status != null) {
-        stringResource(R.string.book_detail_status_cd, label)
-    } else {
-        stringResource(R.string.book_detail_status_cd_unknown)
-    }
+    val label = stringResource(uiState.pillLabel)
+    val description = stringResource(uiState.pillDescription, label)
     val openLabel = stringResource(R.string.book_detail_status_open_menu)
     val labelStyle = uiTextStyle(15, FontWeight.SemiBold, palette.ink0)
 
@@ -172,10 +160,9 @@ private fun ReadStatusMenu(
     val palette = OmnibusTheme.palette
     val menuLabel = stringResource(R.string.book_detail_status_menu_label)
     val locale = LocalConfiguration.current.locales[0]
-    val finishedDate = remember(uiState.finishedAtMillis, uiState.status, uiState.nowMillis, locale) {
-        uiState.finishedAtMillis
-            ?.takeIf { uiState.status == ReadStatus.Finished }
-            ?.let { BookDetailFormat.shortDate(it, uiState.nowMillis, locale, TimeZone.getDefault()) }
+    val finishedAt = uiState.finishedAtFor(ReadStatus.Finished)
+    val finishedDate = remember(finishedAt, uiState.nowMillis, locale) {
+        finishedAt?.let { BookDetailFormat.shortDate(it, uiState.nowMillis, locale, TimeZone.getDefault()) }
     }
 
     DropdownMenu(
@@ -197,7 +184,7 @@ private fun ReadStatusMenu(
         ReadStatus.entries.forEach { status ->
             val current = uiState.status == status
             val label = stringResource(status.labelRes())
-            val date = finishedDate?.takeIf { status == ReadStatus.Finished }
+            val date = finishedDate?.takeIf { uiState.finishedAtFor(status) != null }
             val rowDescription = date?.let { stringResource(R.string.book_detail_status_finished_on_cd, it) } ?: label
 
             DropdownMenuItem(
