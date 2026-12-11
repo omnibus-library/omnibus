@@ -66,7 +66,7 @@ Anyone should be able to name every design on a page, and say how it differs fro
 A shipped design simply becomes part of the page's main design. Never park it in a side section like `Favorite Shelves · Web · Shipped in #3175` or under a `Shipped Header`: those read as prototypes still waiting on a decision. Fold it in as soon as it ships, on every page it touched:
 
 1. Move each frame into its platform section's grid, in a sub-section of its own. A frame that supersedes an older comp takes that comp's place and name (`Favorites Only Row` became `Grid`), and the stale comp is deleted.
-2. Move its notes with it. Drop any `Shipped:` title prefix, and end the body with `Shipped in #<PR> on <date>.`.
+2. Move its notes with it. Drop any `Shipped:` title prefix, and end the body with `Shipped in #<PR> on <date>.`. A side section's own `Docs/Header` folds into its `What changes` note (the header's description first, then the note), and loose caption text (a `Label` plus `Note` text pair) becomes a `Docs/Note` cloned from one already in the file. Size each note to its frame, 360 to 720 wide.
 3. Delete the side section and its `Shipped Header`.
 4. Add the PRs to the page `Header` meta, and widen its description if the page gained a feature.
 5. Look for frames on the page that still show the old behaviour, and list any you leave stale.
