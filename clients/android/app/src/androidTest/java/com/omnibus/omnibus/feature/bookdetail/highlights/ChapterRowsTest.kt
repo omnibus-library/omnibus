@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -165,8 +166,9 @@ class ChapterRowsTest {
         val folded = listOf(testChapterRow(0, open = false), testChapterRow(2, open = false))
         setContent(mapState(testMap(lead = listOf(testChapterRow(1)), folded = folded, foldOpen = true)))
 
-        header(0).assertIsDisplayed()
-        header(2).assertIsDisplayed()
+        // The lead chapter's cards can fill a short window, so the folded headers are scrolled to before they're seen.
+        header(0).performScrollTo().assertIsDisplayed()
+        header(2).performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag(HighlightsTestTags.FOLD).assertTextEquals("2 other chapters · 6 highlights", "Hide")
     }
 
@@ -174,7 +176,7 @@ class ChapterRowsTest {
     fun tappingTheFoldRow_asksToToggleTheFold() {
         setContent(mapState(testMap(lead = listOf(testChapterRow(1)), folded = listOf(testChapterRow(0, open = false)))))
 
-        rule.onNodeWithTag(HighlightsTestTags.FOLD).performClick()
+        rule.onNodeWithTag(HighlightsTestTags.FOLD).performScrollTo().performClick()
 
         assertEquals(1, folds)
     }

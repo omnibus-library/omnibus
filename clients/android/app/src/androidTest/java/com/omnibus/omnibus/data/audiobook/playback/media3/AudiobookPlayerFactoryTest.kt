@@ -42,6 +42,9 @@ class AudiobookPlayerFactoryTest {
         val exo: ExoPlayer = onMain { factory.createPlayer() }
         try {
             onMain {
+                // Android 15's audio hardening denies focus to a process with no activity on top, and ExoPlayer won't
+                // play without it. Focus isn't what this test proves, so the player plays without asking for it.
+                exo.setAudioAttributes(exo.audioAttributes, /* handleAudioFocus = */ false)
                 exo.setMediaSource(factory.mediaSource(source, DefaultDataSource.Factory(context)), true)
                 exo.prepare()
             }

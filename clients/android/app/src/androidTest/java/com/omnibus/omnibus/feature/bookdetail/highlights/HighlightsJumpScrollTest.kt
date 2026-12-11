@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.bookdetail.highlights
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -13,11 +14,13 @@ import com.omnibus.omnibus.feature.bookdetail.BookDetailSection
 import com.omnibus.omnibus.feature.bookdetail.BookDetailTab
 import com.omnibus.omnibus.feature.bookdetail.BookDetailUIState
 import com.omnibus.omnibus.feature.bookdetail.bounds
+import com.omnibus.omnibus.feature.bookdetail.scrollTo
 import com.omnibus.omnibus.feature.bookdetail.setDetailScreen
 import com.omnibus.omnibus.feature.bookdetail.slots.BookDetailSlots
 import com.omnibus.omnibus.feature.bookdetail.tabs.BookDetailTabsTestTags
 import com.omnibus.omnibus.feature.bookdetail.testDetailBook
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailTestTags
+import kotlin.math.roundToInt
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,6 +33,8 @@ class HighlightsJumpScrollTest {
 
     @get:Rule
     val rule = createComposeRule()
+
+    private val page = ScrollState(0)
 
     /** The Highlights tab's section: the tab over a real ViewModel, scrolling through the page's tab controller. */
     private fun section(highlights: FakeHighlights, progress: FakeProgress) = BookDetailSection { context, modifier ->
@@ -46,14 +51,29 @@ class HighlightsJumpScrollTest {
         rule.setDetailScreen(
             BookDetailUIState(book = testDetailBook(), isLoading = false),
             slots = BookDetailSlots(highlightsSections = listOf(section(highlights, progress))),
+            scrollState = page,
         )
         rule.onNodeWithTag(BookDetailTabsTestTags.tab(BookDetailTab.Highlights)).performClick()
         rule.waitForIdle()
     }
 
+    /**
+     * Scrolls the page until [tag]'s node sits just under where the strip pins. The bars draw over the page, so a node
+     * scrolled only to the viewport's edge can sit behind the action bar, which takes the tap.
+     */
+    private fun scrollUnderTheStrip(tag: String) {
+        rule.onNodeWithTag(tag).performScrollTo()
+        val pinnedBottom = rule.onNodeWithTag(BookDetailTestTags.TOP_BAR).bounds().bottom +
+            rule.onNodeWithTag(BookDetailTabsTestTags.STRIP).bounds().height
+        rule.scrollTo(page, page.value + (rule.onNodeWithTag(tag).bounds().top - pinnedBottom).roundToInt())
+        assertVisibleBetweenStripAndActionBar(tag)
+    }
+
     private fun jumpTo(column: Int) {
-        rule.onNodeWithTag(HighlightsTestTags.JUMP).performScrollTo().performClick()
-        rule.onNodeWithTag(HighlightsTestTags.jumpItem(column)).performClick()
+        scrollUnderTheStrip(HighlightsTestTags.JUMP)
+        rule.onNodeWithTag(HighlightsTestTags.JUMP).performClick()
+        // The menu scrolls when it holds more chapters than the window fits.
+        rule.onNodeWithTag(HighlightsTestTags.jumpItem(column)).performScrollTo().performClick()
         rule.waitForIdle()
     }
 
@@ -91,7 +111,8 @@ class HighlightsJumpScrollTest {
     fun aJumpInTheAllView_landsTheColumnsFirstCardInView() {
         val book = List(60) { tabHighlight(it + 1L, spine = if (it < 50) 0 else 2) }
         openHighlightsTab(FakeHighlights(book), FakeProgress())
-        rule.onNodeWithTag(HighlightsTestTags.VIEW_ALL).performScrollTo().performClick()
+        scrollUnderTheStrip(HighlightsTestTags.VIEW_ALL)
+        rule.onNodeWithTag(HighlightsTestTags.VIEW_ALL).performClick()
         rule.waitForIdle()
 
         jumpTo(2)
