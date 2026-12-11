@@ -1,0 +1,111 @@
+use super::*;
+
+fn ours(words: &[(&str, Option<f64>)]) -> Vec<OurWord> {
+    words
+        .iter()
+        .enumerate()
+        .map(|(i, (w, t))| OurWord {
+            word: w.to_string(),
+            start: *t,
+            sentence_start: i == 0,
+        })
+        .collect()
+}
+
+fn reference(words: &[(&str, f64)]) -> Vec<RefWord> {
+    words
+        .iter()
+        .map(|(w, t)| RefWord {
+            word: w.to_string(),
+            start: *t,
+        })
+        .collect()
+}
+
+#[test]
+fn eval_ignores_matches_shorter_than_three_words() {
+    // "the cat" matches for only two words before the reference diverges;
+    // "sat on the mat" is a run of four.
+    let o = ours(&[
+        ("the", Some(0.0)),
+        ("cat", Some(0.5)),
+        ("dog", Some(1.0)),
+        ("sat", Some(2.0)),
+        ("on", Some(2.5)),
+        ("the", Some(3.0)),
+        ("mat", Some(3.5)),
+    ]);
+    let r = reference(&[
+        ("the", 9.0),
+        ("cat", 9.5),
+        ("bird", 1.0),
+        ("fox", 1.5),
+        ("sat", 2.1),
+        ("on", 2.6),
+        ("the", 3.1),
+        ("mat", 3.6),
+    ]);
+    let m = match_files(&[o], &[r]);
+    assert_eq!(m.words.len(), 4, "only the four-word run counts");
+    assert!(m.words.iter().all(|e| (e.1 + 0.1).abs() < 1e-9));
+    assert!(
+        m.sentence_starts.is_empty(),
+        "the sentence's first word sat in the short run"
+    );
+}
+
+#[test]
+fn eval_reports_zero_slope_for_constant_offset() {
+    let words: Vec<String> = (0..600).map(|i| format!("w{}", i % 97)).collect();
+    let o: Vec<OurWord> = words
+        .iter()
+        .enumerate()
+        .map(|(i, w)| OurWord {
+            word: w.clone(),
+            start: Some(i as f64 * 0.4 + 0.25),
+            sentence_start: i % 10 == 0,
+        })
+        .collect();
+    let r: Vec<RefWord> = words
+        .iter()
+        .enumerate()
+        .map(|(i, w)| RefWord {
+            word: w.clone(),
+            start: i as f64 * 0.4,
+        })
+        .collect();
+    let s = stats(&match_files(&[o], &[r]).words);
+    assert_eq!(s.n, 600);
+    assert!((s.median - 0.25).abs() < 1e-9);
+    assert!(
+        s.drift_ms_per_min.abs() < 1e-6,
+        "slope {}",
+        s.drift_ms_per_min
+    );
+    assert_eq!(s.within_half_s, 1.0);
+}
+
+#[test]
+fn eval_check_fails_past_the_floors() {
+    let good = Stats {
+        n: 100,
+        median: 0.1,
+        within_half_s: 0.99,
+        within_1s: 0.99,
+        ..Stats::default()
+    };
+    let report = EvalReport {
+        words: good,
+        sentence_starts: good,
+        coverage: 1.0,
+    };
+    assert_eq!(check(&report), Ok(()));
+    let slow = EvalReport {
+        words: Stats {
+            median: 0.3,
+            ..good
+        },
+        ..report
+    };
+    assert_eq!(check(&slow).map_err(|f| f.len()), Err(1));
+}
