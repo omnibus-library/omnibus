@@ -78,7 +78,7 @@ On a shared page, a screen's old `Proposals Header` can stay as that screen's `S
 
 ## Components on approval
 
-Screens are built from DS instances, never detached copies or redrawn look-alikes. While a proposal is undecided it may draw a new part locally, in a `Local Parts` section on its feature page. Once a direction is chosen, the DS catches up as part of folding it in:
+Screens are built from DS instances, never detached copies or redrawn look-alikes. While a proposal is undecided it may draw a new part locally, in a `Local Parts` section on its feature page. The DS catches up at the end of the change that builds the design, as one of its last tasks, next to folding the design in: `openspec/config.yaml` makes every change with new or changed screens end with that task.
 
 1. List what the chosen frames are built from (`scripts/library-usage.js` with an empty key set, run on those sections). Local components, detached instances, and frames that redraw a DS part are the candidates.
 2. Settle each candidate one way. **Reuse**: a DS component or variant already covers it, so swap to it. **Extend**: it's a new state of a DS component, so add a variant or property in DS · Components. **Add**: it's genuinely new, so make it a DS · Components component with its states as variants and its notes beside it. A new colour, type size or spacing becomes a DS · Foundations token or style first, never a raw value on the component.
