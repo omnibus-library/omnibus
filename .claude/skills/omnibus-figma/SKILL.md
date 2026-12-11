@@ -68,6 +68,10 @@ A shipped design simply becomes part of the page's main design. Never park it in
 4. Add the PRs to the page `Header` meta, and widen its description if the page gained a feature.
 5. Look for frames on the page that still show the old behaviour, and list any you leave stale.
 
+Folding in never deletes a proposal. The directions that weren't picked stay on the page, below the shipped design, as `Proposal <n>` sections under their own `Proposals Header`; the owner may come back to one. Only a capture that a shipped frame supersedes gets deleted, and only once you've confirmed it shows the same state.
+
+On a shared page, a screen's old `Proposals Header` can stay as that screen's `Screen Header`: put it at the top of the screen's rows inside the platform section, flip its badge to `Shipped`, and swap `not built` in its meta for the PR. A frame that belongs to another file (a reader popover drawn for a club flow) keeps its own screen in its sub-section name (`Reader · Selection Popover · who can see it`) until it moves.
+
 ## Audit checklist
 
 An absence claim ("no capture record", "screens aren't componentized") needs a positive search, because summary reads drop exactly the fields that would disprove it. Before reporting a gap:
