@@ -27,7 +27,8 @@
 ## 5. Android
 
 - [ ] 5.1 Add the delete call to `AuthRepository` and `DefaultAuthRepository.kt`. Verify with unit tests for `204` and each refusal.
-- [ ] 5.2 Add Delete account beside Remove library on `LibraryDetailScreen` with its confirm dialog, per the comp. On `204` it clears the token (active library) and removes the library through the `DefaultLibraryRemoval` teardown. Verify with a `LibraryDetailScreenTest` device test and a view-model unit test covering success, wrong password and last admin, following `clients/android/docs/conventions/`.
+- [ ] 5.2 Add Delete account beside Remove library on `LibraryDetailScreen` with its confirm dialog, per the comp, calling the server of the library shown. Verify with a `LibraryDetailScreenTest` device test and a view-model unit test covering success, wrong password and last admin, following `clients/android/docs/conventions/`.
+- [ ] 5.3 On `204`, remove an inactive library through `DefaultLibraryRemoval`. For the active library, clear its token, switch to another library with `setActive` and the switching route, and remove the dead one from the new process, or land on add-library when none is left. Verify with tests for the three Android scenarios (inactive, active with another left, only library) and that the other library's token, downloads and queued writes are untouched.
 
 ## 6. Close out
 

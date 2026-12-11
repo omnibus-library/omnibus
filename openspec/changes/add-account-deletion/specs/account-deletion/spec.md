@@ -66,7 +66,7 @@ When the reader is the server's only admin, the REST API SHALL answer `409 Confl
 - **THEN** the server answers `204 No Content` and the account is deleted
 
 ### Requirement: Deletion ends every way of signing in to the account
-Deleting an account SHALL end all of its sessions on every device, revoke its API tokens, and unregister its Kobo and KOReader devices. The response to the delete SHALL clear the caller's session cookie.
+Deleting an account SHALL end all of its sessions on every device, revoke its API tokens and remove its Kobo devices. KOReader sync SHALL stop working, because it checks the account's username and password on every request. The response to the delete SHALL clear the caller's session cookie.
 
 #### Scenario: Another signed-in device
 - **WHEN** a reader deletes their account from one device while also signed in on another
@@ -75,6 +75,10 @@ Deleting an account SHALL end all of its sessions on every device, revoke its AP
 #### Scenario: API token after deletion
 - **WHEN** a client uses an API token that belonged to the deleted account
 - **THEN** the server answers `401 Unauthorized`
+
+#### Scenario: KOReader after deletion
+- **WHEN** a KOReader device syncs with the deleted account's credentials
+- **THEN** the server refuses it as bad credentials
 
 ### Requirement: Deletion removes everything personal to the reader
 Deletion SHALL remove the reader's personal data: reading progress, sessions and stats, reading goals, bookmarks, annotations, shared notes and shared highlights, journal entries, reviews and their public share links, shelves including the wishlist, book requests, club memberships and invitations, avatar, and preferences. Content the reader shared with others SHALL be removed too, not kept under a placeholder name.
@@ -121,11 +125,11 @@ Self-deletion SHALL be available to every account with a password, on every serv
 - **THEN** the account is deleted
 
 ### Requirement: Clients offer Delete account in account settings
-The web, iOS and Android clients SHALL each offer a Delete account option as the last item of the signed-in reader's account settings, styled as a destructive action. On web it is in Settings. On iOS it is on the Account screen. On Android it is on the library's detail screen, next to Remove library.
+The web, iOS and Android clients SHALL each offer a Delete account option in the signed-in reader's account settings, styled as a destructive action. Its position within those settings is left to the designs. On web it is in Settings. On iOS it is on the Account screen. On Android it is on the library's detail screen, next to Remove library.
 
 #### Scenario: Reader finds the option
 - **WHEN** a signed-in reader opens their account settings on web, iOS or Android
-- **THEN** a destructive Delete account option is the last item there
+- **THEN** a destructive Delete account option is there
 
 ### Requirement: Clients confirm before deleting
 Choosing Delete account SHALL open a confirmation before anything is sent. It SHALL list what is removed and what stays, say that this can't be undone, and ask for the current password. Its Delete account button SHALL stay disabled until a password is entered. Cancelling SHALL send nothing.
@@ -145,7 +149,7 @@ Choosing Delete account SHALL open a confirmation before anything is sent. It SH
 - **THEN** no request is sent and nothing changes
 
 ### Requirement: Clients sign out and clear local data after deleting
-After a `204` response, the client SHALL discard everything it stores locally for that account and return to the sign-in screen with a one-line notice that the account was deleted. Local data includes downloaded books, cached covers, the session token, filters and the offline outbox of writes waiting to sync. Queued offline writes SHALL be discarded, not sent.
+After a `204` response, the client SHALL discard everything it stores locally for that account and return to the sign-in screen with a one-line notice that the account was deleted (Android lands where its one-library requirement says). Local data includes downloaded books, cached covers, the session token, filters and the offline outbox of writes waiting to sync. Queued offline writes SHALL be discarded, not sent.
 
 #### Scenario: Successful deletion on a phone
 - **WHEN** an iOS or Android reader with downloaded books and queued offline writes deletes their account
@@ -155,6 +159,26 @@ After a `204` response, the client SHALL discard everything it stores locally fo
 #### Scenario: Successful deletion on the web
 - **WHEN** a web reader deletes their account
 - **THEN** the browser shows the sign-in page with a notice that the account was deleted
+
+### Requirement: Android deletes the account of one library only
+On Android, Delete account SHALL act on the library whose detail screen it was chosen from, whether or not that library is the active one. It SHALL delete only the account on that library's server, and only that library's local data. Every other library SHALL keep its account, its sign-in and its local data.
+
+#### Scenario: Deleting from an inactive library
+- **WHEN** a reader with two libraries deletes their account from the detail screen of the inactive one
+- **THEN** only that server's account is deleted and that library is removed from the app
+- **AND** the active library is unchanged and still signed in
+
+### Requirement: Android moves on from a deleted library
+After deleting, Android SHALL remove that library from the app. If it was the active library, the app SHALL switch to another library and show the deleted-account notice there. If no other library remains, it SHALL show the add-library screen with the notice.
+
+#### Scenario: Deleting from the active library with another library left
+- **WHEN** a reader with two libraries deletes their account from the active library
+- **THEN** only that server's account is deleted, and the app switches to the other library and shows the deleted-account notice
+- **AND** the other library's account, downloads and queued writes are untouched
+
+#### Scenario: Deleting from the only library
+- **WHEN** a reader with one library deletes their account
+- **THEN** the app shows the add-library screen with the deleted-account notice
 
 ### Requirement: Clients show refusals inline and keep the reader signed in
 When the server refuses the deletion (wrong password, last admin, impersonation, lockout or rate limit), the client SHALL show the server's message inside the confirmation and keep the reader signed in, with nothing deleted locally. If the response is lost after the server has deleted the account, the client SHALL let the next `401` take it through its normal signed-out flow.
