@@ -327,3 +327,39 @@ async fn confirm_password_counts_from_zero_once_the_lock_has_elapsed() {
     assert!(matches!(err, AuthError::InvalidCredentials), "got {err:?}");
     assert_eq!(lock_state(&p, u.id).await, (1, None));
 }
+
+/// Eight wrong passwords at once, each past its read of the row before any of them writes:
+/// every one must still count, so the lock lands.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn confirm_password_counts_every_concurrent_wrong_password() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+
+    let attempts = LOCKOUT_MIN_AFTER + 3;
+    let handles: Vec<_> = (0..attempts)
+        .map(|_| {
+            let p = p.clone();
+            tokio::spawn(async move { confirm_password(&p, u.id, "not-the-password").await })
+        })
+        .collect();
+    for h in handles {
+        let _ = h.await.unwrap();
+    }
+
+    let (failed, locked) = lock_state(&p, u.id).await;
+    assert!(failed >= LOCKOUT_MIN_AFTER, "counted only {failed}");
+    assert!(locked.is_some(), "the lock never landed");
+}
+
+#[tokio::test]
+async fn confirm_password_propagates_db_error_when_pool_is_closed() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+    p.close().await;
+
+    let err = confirm_password(&p, u.id, "hunter2-real-long")
+        .await
+        .unwrap_err();
+
+    assert!(matches!(err, AuthError::Internal(_)), "got {err:?}");
+}
