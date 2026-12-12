@@ -43,6 +43,7 @@ import { meQuery } from "../session";
 import { listeningOffer } from "../syncOffer";
 import {
   bootResumePosition,
+  createMoveWatch,
   createPositionSaver,
   loadLocalPosition,
   loadLocalRate,
@@ -161,6 +162,8 @@ type Session = {
   markedReading: boolean;
   /** True once the listener picked a speed during this boot. */
   rateSet: boolean;
+  /** Whether the playhead has moved, so the book's end is one played onto rather than booted at. */
+  moves: ReturnType<typeof createMoveWatch>;
 };
 
 type Boot = {
@@ -354,10 +357,12 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
       const events: EngineEvents = {
         time(t, userActed) {
           patch({ elapsed: t });
+          sessionRef.current?.moves.heard(t);
           sessionRef.current?.saver?.time(t, userActed);
         },
         seeked(t) {
           patch({ elapsed: t });
+          sessionRef.current?.moves.heard(t);
           sessionRef.current?.saver?.seeked(t);
           timerRef.current?.seeked(live.current.chapters, t, live.current.rate);
         },
@@ -379,7 +384,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
           // A file of a sequence played through: the next one waits paused; only the last finishes the book.
           if (s.nextFile !== null) {
             openRef.current?.(s.uuid, s.nextFile);
-          } else {
+          } else if (s.moves.moved()) {
             markRead(s.uuid, true);
           }
         },
@@ -415,7 +420,8 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
       // A failed boot is retried by opening the book again.
       const loaded = live.current.failed ? null : sessionRef.current;
       if (!engine || !needsReload(loaded, uuid, fileId)) return;
-      const sameBook = sessionRef.current?.uuid === uuid;
+      const previous = sessionRef.current;
+      const sameBook = previous?.uuid === uuid;
       const s: Session = {
         uuid,
         fileId,
@@ -423,6 +429,8 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
         nextFile: null,
         markedReading: false,
         rateSet: false,
+        // A file played onto from the one before has been listened to, however short.
+        moves: createMoveWatch(sameBook && previous?.moves.moved() === true),
       };
       sessionRef.current = s;
       engine.stop();
