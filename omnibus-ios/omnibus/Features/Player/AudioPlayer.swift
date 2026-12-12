@@ -831,6 +831,26 @@ final class AudioPlayer {
         )
     }
 
+    /// Take a confirmed Reread from the beginning: a player holding the book
+    /// goes back to its start — a re-open reuses the loaded item, so nothing
+    /// else would move it — and its status tracker forgets the finish it held,
+    /// so playing the reread out finishes it. A load in flight settles on the
+    /// start position the reread already wrote.
+    func restartForReread(uuid: String) async {
+        guard Self.rewindsForReread(
+            loadedUUID: book?.uuid, hasPlayer: player != nil, loading: loadingGeneration != nil, uuid: uuid
+        ) else { return }
+        autoStatus?.restart()
+        await seek(to: ReadOutbox.audioStartSeconds)
+    }
+
+    /// Whether a Reread of `uuid` from the beginning moves this player.
+    nonisolated static func rewindsForReread(
+        loadedUUID: String?, hasPlayer: Bool, loading: Bool, uuid: String
+    ) -> Bool {
+        loadedUUID == uuid && hasPlayer && !loading
+    }
+
     func skip(_ delta: Double) {
         Haptics.tap()
         Task { await seek(to: position + delta) }

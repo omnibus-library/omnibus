@@ -505,6 +505,8 @@ final class BookDetailModel {
         if fromBeginning {
             epubProgress = await UserDataService.localProgress(uuid: uuid, format: .epub)
             audioProgress = await UserDataService.localProgress(uuid: uuid, format: .audio)
+            // A player still holding the book would otherwise go on from where it was.
+            await AudioPlayer.shared.restartForReread(uuid: uuid)
         }
         await reloadReads(uuid)
         queued()

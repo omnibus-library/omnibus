@@ -204,6 +204,59 @@ struct ReadStatusAutoTrackerTests {
         #expect(device.fetches == 2)
         #expect(log.writes == [.finished])
     }
+
+    @Test("a reread opened behind a tracker holding the finish is finished at the end")
+    func aRereadOpenedMidSessionFinishesAtTheEnd() async {
+        // Relistening from the mini player: the tracker learned Finished at open,
+        // and the server opened a reread once the listening moved past the finish.
+        let log = Log()
+        let device = Device()
+        device.answer = .finished
+        let auto = ReadStatusAuto(fetch: { device.fetch() }, write: { log.writes.append($0) })
+        await auto.bookOpened()
+        device.answer = .rereading
+        await auto.playedToEnd()
+        #expect(log.writes == [.finished])
+
+        // The readers: a turn onto the end asks again; resting on it does not.
+        let pages = Device()
+        pages.answer = .finished
+        let reader = ReadStatusAuto(fetch: { pages.fetch() }, write: { log.writes.append($0) })
+        await reader.bookOpened()
+        await reader.positionChanged(atEnd: false)
+        await reader.positionChanged(atEnd: true)
+        #expect(pages.fetches == 2)
+        await reader.positionChanged(atEnd: true)
+        #expect(pages.fetches == 2)
+        #expect(log.writes == [.finished])
+    }
+
+    @Test("a Reread from the beginning makes the tracker ask again and finish the reread")
+    func restartForgetsTheHeldFinish() async {
+        let log = Log()
+        let device = Device()
+        device.answer = .finished
+        let auto = ReadStatusAuto(fetch: { device.fetch() }, write: { log.writes.append($0) })
+        await auto.bookOpened()
+        await auto.playedToEnd()
+        #expect(log.writes.isEmpty)
+        let asked = device.fetches
+
+        auto.restart()
+        device.answer = .rereading
+        await auto.playedToEnd()
+        #expect(device.fetches == asked + 1)
+        #expect(log.writes == [.finished])
+    }
+
+    @Test("a Reread from the beginning rewinds only a player holding that book, loaded")
+    func rereadRewindsOnlyTheLoadedBook() {
+        #expect(AudioPlayer.rewindsForReread(loadedUUID: "b", hasPlayer: true, loading: false, uuid: "b"))
+        #expect(!AudioPlayer.rewindsForReread(loadedUUID: "a", hasPlayer: true, loading: false, uuid: "b"))
+        #expect(!AudioPlayer.rewindsForReread(loadedUUID: "b", hasPlayer: false, loading: false, uuid: "b"))
+        #expect(!AudioPlayer.rewindsForReread(loadedUUID: "b", hasPlayer: true, loading: true, uuid: "b"))
+        #expect(!AudioPlayer.rewindsForReread(loadedUUID: nil, hasPlayer: false, loading: false, uuid: "b"))
+    }
 }
 
 /// The wire contract the auto transitions decide against.

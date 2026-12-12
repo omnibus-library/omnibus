@@ -79,6 +79,10 @@ final class ReadStatusAuto {
     /// on it there is what left a book read cover to cover on a plane with no
     /// status at all (#2289).
     func positionChanged(atEnd: Bool) async {
+        await observe(atEnd: atEnd, turnedOntoEnd: atEnd && !self.atEnd)
+    }
+
+    private func observe(atEnd: Bool, turnedOntoEnd: Bool) async {
         self.atEnd = atEnd
         if openedAtEnd == nil {
             openedAtEnd = atEnd
@@ -94,7 +98,25 @@ final class ReadStatusAuto {
         if atEnd || isOnline() {
             await fetchIfUnknown()
         }
+        if turnedOntoEnd, openedAtEnd == false {
+            await refetchIfFinished()
+        }
         await applyIfNeeded()
+    }
+
+    /// The audiobook played out after playback started: always a turn onto
+    /// the end, whatever position it loaded at.
+    func playedToEnd() async {
+        openedAtEnd = false
+        await observe(atEnd: true, turnedOntoEnd: true)
+    }
+
+    /// Forget the status and where the reader was, after a Reread from the
+    /// beginning moved a book this tracker already holds back to its start.
+    func restart() {
+        status = nil
+        atEnd = false
+        openedAtEnd = nil
     }
 
     /// Learn the stored status, unless this tracker already knows it.
@@ -112,17 +134,21 @@ final class ReadStatusAuto {
     /// out replays that transition, or drops a settled status back to unknown
     /// when the late answer is a failure. Two concurrent fetches can still
     /// both go out; that costs a redundant GET and nothing else.
-    /// The audiobook played out after playback started: always a turn onto
-    /// the end, whatever position it loaded at.
-    func playedToEnd() async {
-        openedAtEnd = false
-        await positionChanged(atEnd: true)
-    }
-
     private func fetchIfUnknown() async {
         guard status == nil else { return }
         let fetched = await fetch()
         guard status == nil else { return }
+        status = fetched
+    }
+
+    /// Ask again on turning onto the end of a book held as finished: a reread
+    /// can open behind this tracker — the server opens one once the listening
+    /// moves past the finish — and a held finish would leave it open for good.
+    private func refetchIfFinished() async {
+        guard status == .finished else { return }
+        let fetched = await fetch()
+        // Kept if something settled the status while the request was out.
+        guard status == .finished, let fetched else { return }
         status = fetched
     }
 
