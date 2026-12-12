@@ -15,7 +15,7 @@ pub(crate) const IDLE_GAP_SECS: i64 = 900;
 /// only; every second stays in the seconds totals, which "Time read" reports.
 // The floor lives here, not at the writers, so it applies to already-recorded rows
 // and stays one number rather than four that can drift apart.
-pub(super) const MIN_SITTING_SECS: i64 = 60;
+pub(crate) const MIN_SITTING_SECS: i64 = 60;
 
 /// Wrap a session-row union in the gap-and-islands grouping, yielding one
 /// `(book_uuid, started_at, ended_at, secs, min_audio, max_audio)` row per stitched

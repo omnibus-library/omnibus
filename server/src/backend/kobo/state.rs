@@ -10,7 +10,7 @@ use axum::{
     Json,
 };
 use omnibus_db::{self as db};
-use omnibus_shared::{ProgressFormat, ProgressUpdate, ReadStatus, SetReadStatus};
+use omnibus_shared::{ProgressFormat, ProgressUpdate, ReadOrigin, ReadStatus, SetReadStatus};
 use sqlx::{Sqlite, Transaction};
 
 use super::{dto, extractor::KoboAuthUser, reject_oversized_uuid, AppState};
@@ -90,7 +90,7 @@ async fn apply_status_info(
     info: &dto::StatusInfo,
 ) -> Result<(), Response> {
     let update = SetReadStatus::legacy(uuid.to_owned(), map_status(&info.status));
-    match db::read_status::set_read_status_tx(tx, user_id, &update).await {
+    match db::read_status::set_read_status_from_tx(tx, user_id, &update, ReadOrigin::Kobo).await {
         Ok(_) => Ok(()),
         // A state push for a book the server never indexed is not fatal
         // to the sync — log and keep the success envelope.
@@ -232,7 +232,7 @@ async fn persist_bookmark(
         tracing::debug!(%uuid, "kobo bookmark carried no usable position");
         return Ok(());
     }
-    db::progress::upsert_progress_tx(tx, user_id, &update).await?;
+    db::progress::upsert_progress_from_tx(tx, user_id, &update, ReadOrigin::Kobo).await?;
     Ok(())
 }
 

@@ -16,7 +16,9 @@ use axum::{
 };
 use omnibus_db::read_status::ReadStatusError;
 use omnibus_db::{self as db, kobo::KoboBookState, progress::ProgressError};
-use omnibus_shared::{ProgressFormat, ProgressUpdate, ReadStatus, SetReadStatus, EPUB_CFI_MAX_LEN};
+use omnibus_shared::{
+    ProgressFormat, ProgressUpdate, ReadOrigin, ReadStatus, SetReadStatus, EPUB_CFI_MAX_LEN,
+};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
@@ -263,9 +265,14 @@ pub async fn put_state(
     let status = body.status.as_deref().and_then(read_status_for);
     if let Some(status) = status {
         let update = SetReadStatus::legacy(uuid.clone(), status);
-        match db::read_status::set_read_status_at_tx(&mut tx, device.user_id, &update, event_at)
-            .await
-        {
+        let set = db::read_status::set_read_status_at_from_tx(
+            &mut tx,
+            device.user_id,
+            &update,
+            event_at,
+            ReadOrigin::Koreader,
+        );
+        match set.await {
             Ok(_) => {}
             Err(ReadStatusError::BookNotFound) => return StatusCode::NOT_FOUND.into_response(),
             Err(ReadStatusError::Sqlx(e)) => return internal("koreader set_read_status", e),
@@ -280,6 +287,7 @@ pub async fn put_state(
             position,
             xpointer,
             None,
+            ReadOrigin::Koreader,
         );
         let stored = match upsert.await {
             Ok(stored) => stored,
@@ -287,17 +295,6 @@ pub async fn put_state(
             Err(ProgressError::Sqlx(e)) => return internal("koreader upsert_progress", e),
         };
         stale = stored.client_updated_at > event_at;
-        if !stale && status.is_none() {
-            let started = db::read_status::start_unread_at_tx(
-                &mut tx,
-                device.user_id,
-                &stored.book_uuid,
-                event_at,
-            );
-            if let Err(e) = started.await {
-                return internal("koreader start_unread", e);
-            }
-        }
     }
     if let Err(e) = tx.commit().await {
         return internal("koreader put_state commit", e);

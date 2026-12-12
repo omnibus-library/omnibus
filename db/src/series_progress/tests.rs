@@ -5,7 +5,7 @@ use omnibus_shared::{BookReading, EbookMetadata, MetadataOverrides, ReadStatus, 
 
 use super::*;
 use crate::metadata_overrides::upsert_metadata_overrides;
-use crate::read_status::{set_read_status_at_tx, start_unread_at_tx};
+use crate::read_status::set_read_status_at_tx;
 use crate::test_support::*;
 
 fn book(uuid: &str) -> EbookMetadata {
@@ -444,18 +444,20 @@ async fn a_stale_device_status_leaves_the_series_hidden() {
 }
 
 #[tokio::test]
-async fn a_koreader_position_on_an_unread_book_brings_the_series_back() {
+async fn a_position_on_an_unread_book_brings_the_series_back() {
     let (pool, _guard) = seed_discovery_fixture().await;
     let reader = seed_user(&pool, "reader").await;
     let one = saga_book(&pool).await;
-    mark_status(&pool, reader, &one, ReadStatus::Unread).await;
-    let saga = hide_saga_for(&pool, &[reader]).await;
     let mut tx = pool.begin().await.unwrap();
-
-    start_unread_at_tx(&mut tx, reader, &one, i64::MAX / 2)
+    let unread = SetReadStatus::legacy(one.clone(), ReadStatus::Unread);
+    set_read_status_at_tx(&mut tx, reader, &unread, 1_000)
         .await
         .unwrap();
     tx.commit().await.unwrap();
+    let saga = hide_saga_for(&pool, &[reader]).await;
+
+    // A position newer than the Unread mark opens a read: a new start.
+    place_position(&pool, reader, &one, 10, i64::MAX / 2).await;
 
     assert!(!is_hidden(&pool, reader, saga).await.unwrap());
 }

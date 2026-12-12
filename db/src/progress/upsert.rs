@@ -3,14 +3,16 @@
 //! WARN-only checks that flag a rejected write or a large backward
 //! jump without changing what gets stored.
 //!
-//! A position also starts its book: a book with no read status gets `reading`
-//! in the same transaction, so "no status" means untouched on every surface.
-//! The server does it because clients write status as a separate request, which
-//! a lost request or an offline open skips.
+//! An accepted position also reports to the read-status rules in the same
+//! transaction (`read_status::record_activity_tx`): a position that moves opens a
+//! read on an Unread or Want to read book, so "no status" means untouched on every
+//! surface. The server does it because clients write status as a separate request,
+//! which a lost request or an offline open skips.
 
-use omnibus_shared::{ProgressFormat, ProgressRecord, ProgressUpdate};
+use omnibus_shared::{ProgressFormat, ProgressRecord, ProgressUpdate, ReadOrigin};
 use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
+use crate::read_status::Activity;
 use crate::resolve_canonical_book_uuid_exec;
 
 use super::{format_str, ledger, ProgressError};
@@ -70,7 +72,8 @@ async fn read_progress_row(
 /// record, keyed on the **canonical** `books.uuid` (`BookNotFound` if never indexed).
 /// A write wins only if its `client_updated_at` (clamped to now; absent = now) is `>=`
 /// the stored one, replacing the whole position; a fileless audio write over a multi-file
-/// book's file loses too and returns the winner. A book with no status becomes `reading`.
+/// book's file loses too and returns the winner. A position that moves on an unread book
+/// opens a read.
 pub async fn upsert_progress(
     pool: &SqlitePool,
     user_id: i64,
@@ -92,7 +95,17 @@ pub async fn upsert_progress_tx(
     user_id: i64,
     update: &ProgressUpdate,
 ) -> Result<ProgressRecord, ProgressError> {
-    upsert_koreader_progress_tx(tx, user_id, update, None, None).await
+    upsert_progress_from_tx(tx, user_id, update, ReadOrigin::Web).await
+}
+
+/// [`upsert_progress_tx`] for a device, recording `origin` on any read the position opens.
+pub async fn upsert_progress_from_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    update: &ProgressUpdate,
+    origin: ReadOrigin,
+) -> Result<ProgressRecord, ProgressError> {
+    upsert_koreader_progress_tx(tx, user_id, update, None, None, origin).await
 }
 
 /// [`upsert_progress_tx`] for a KOReader write: also stores the device's XPointer
@@ -103,23 +116,32 @@ pub async fn upsert_koreader_progress_tx(
     update: &ProgressUpdate,
     xpointer: Option<&str>,
     percentage: Option<f64>,
+    origin: ReadOrigin,
 ) -> Result<ProgressRecord, ProgressError> {
     let book_uuid = resolve_canonical_book_uuid_exec(&mut **tx, &update.book_uuid)
         .await?
         .ok_or(ProgressError::BookNotFound)?;
     let fmt = format_str(update.format);
 
-    // Snapshot the row this write would land on, purely for the two WARNs
-    // this function logs (#1861) — neither reads back into the upsert itself.
+    // Snapshot the row this write would land on: for the two WARNs this function
+    // logs (#1861), and to tell the read-status rules whether the position moved.
     let existing = existing_progress_snapshot(tx, user_id, &book_uuid, fmt).await?;
-    warn_if_rejected_by_timestamp_guard(&book_uuid, update.client_updated_at, existing.0);
+    let (stored_at, stored_audio, stored_file) =
+        existing.as_ref().map_or((None, None, None), |e| {
+            (
+                Some(e.client_updated_at),
+                e.audio_position_seconds,
+                e.book_file_id,
+            )
+        });
+    warn_if_rejected_by_timestamp_guard(&book_uuid, update.client_updated_at, stored_at);
 
     if update.format == ProgressFormat::Audio
-        && is_audio_teardown_zero_write(update, existing.1, existing.2)
+        && is_audio_teardown_zero_write(update, stored_audio, stored_file)
     {
         tracing::warn!(
             book_uuid = %book_uuid,
-            old_position_seconds = existing.1,
+            old_position_seconds = stored_audio,
             new_position_seconds = update.audio_position_seconds,
             client_updated_at = update.client_updated_at,
             "refused near-zero audio write against a far-advanced row (teardown signature)"
@@ -129,13 +151,13 @@ pub async fn upsert_koreader_progress_tx(
 
     execute_upsert_query(tx, user_id, &book_uuid, fmt, update, xpointer, percentage).await?;
     let record = read_progress_row(tx, user_id, book_uuid, update.format, fmt).await?;
-    mark_started(tx, user_id, &record).await?;
 
     // Ledger the *surviving* position, not the offered one: a write the
     // timestamp guard rejected leaves the row — and so the mark — where it was,
     // which is exactly the accrual a rejected write deserves.
+    let mut forward = false;
     if let Some(percent) = record.progress_percent {
-        ledger::observe_percent_tx(
+        forward = ledger::observe_percent_tx(
             tx,
             user_id,
             &record.book_uuid,
@@ -145,49 +167,43 @@ pub async fn upsert_koreader_progress_tx(
         )
         .await?;
     }
+    let position = PositionFields::of(&record);
+    let moved = existing.as_ref().is_none_or(|e| e.position != position);
+    forward |= audio_moved_forward(existing.as_ref(), &record);
+    let activity = Activity::position(
+        record.client_updated_at,
+        moved,
+        forward,
+        record.progress_percent,
+        update.read_client_id.as_deref(),
+        origin,
+    );
+    crate::read_status::record_activity_tx(tx, user_id, &record.book_uuid, &activity).await?;
 
     // If this write was rejected (by either guard above), the row is
     // unchanged, so `new` equals the pre-write snapshot and this can't
     // fire — only a genuinely *accepted* jump ever crosses the threshold.
     if update.format == ProgressFormat::Audio {
-        warn_if_audio_jumped_backward(&record, existing.1);
+        warn_if_audio_jumped_backward(&record, stored_audio);
     }
 
     Ok(record)
 }
 
-/// Give `(user, book)` the `reading` status unless it already has one (marked `auto_started`, so
-/// an explicit status dated earlier still beats it), dated by
-/// the surviving position's clock rather than receipt: Kobo sync-out stamps its
-/// state with the newer clock, and a replayed offline write must not read as today.
-/// A book started this way brings back its series if the reader hid it from home.
-async fn mark_started(
-    tx: &mut Transaction<'_, Sqlite>,
-    user_id: i64,
-    surviving: &ProgressRecord,
-) -> Result<(), ProgressError> {
-    // `DO NOTHING`: a status the reader chose, `unread` included, outranks a position.
-    let started = sqlx::query(
-        "INSERT INTO book_read_status (user_id, book_uuid, status, updated_at, auto_started)
-         VALUES (?, ?, 'reading', ?, 1)
-         ON CONFLICT(user_id, book_uuid) DO NOTHING",
-    )
-    .bind(user_id)
-    .bind(&surviving.book_uuid)
-    .bind(surviving.client_updated_at)
-    .execute(&mut **tx)
-    .await?
-    .rows_affected();
-    if started == 1 {
-        crate::series_progress::unhide_series_of_book_tx(
-            tx,
-            user_id,
-            &surviving.book_uuid,
-            surviving.client_updated_at,
-        )
-        .await?;
+/// Whether an audio position moved later within the same file. Audio carries no
+/// percent, so this is its only forward signal.
+fn audio_moved_forward(existing: Option<&ExistingRow>, record: &ProgressRecord) -> bool {
+    let Some(existing) = existing else {
+        return false;
+    };
+    let same_file = existing.book_file_id == record.book_file_id;
+    match (
+        existing.audio_position_seconds,
+        record.audio_position_seconds,
+    ) {
+        (Some(old), Some(new)) => same_file && new > old,
+        _ => false,
     }
-    Ok(())
 }
 
 /// Teardown signature, last line of defense: a dying page's media element
@@ -285,18 +301,47 @@ async fn execute_upsert_query(
     Ok(())
 }
 
-/// The `(client_updated_at, audio_position_seconds)` a `(user, book, format)`
-/// row held immediately before an upsert — `None`/`None` when no row exists
-/// yet. Read-only; used solely to detect the two WARN conditions below.
+/// The stored position fields whose change counts as the position moving.
+#[derive(Debug, Clone, PartialEq)]
+struct PositionFields {
+    epub_cfi: Option<String>,
+    audio_position_seconds: Option<f64>,
+    progress_percent: Option<i64>,
+    book_file_id: Option<i64>,
+    kobo_location: Option<String>,
+}
+
+impl PositionFields {
+    fn of(record: &ProgressRecord) -> Self {
+        Self {
+            epub_cfi: record.epub_cfi.clone(),
+            audio_position_seconds: record.audio_position_seconds,
+            progress_percent: record.progress_percent,
+            book_file_id: record.book_file_id,
+            kobo_location: record.kobo_location.clone(),
+        }
+    }
+}
+
+/// A `(user, book, format)` row as it stood immediately before an upsert.
+struct ExistingRow {
+    client_updated_at: i64,
+    audio_position_seconds: Option<f64>,
+    book_file_id: Option<i64>,
+    position: PositionFields,
+}
+
+/// The row a `(user, book, format)` upsert would land on, `None` when there is none
+/// yet. Read-only: it feeds the two WARNs below and the read-status rules.
 async fn existing_progress_snapshot(
     tx: &mut Transaction<'_, Sqlite>,
     user_id: i64,
     book_uuid: &str,
     fmt: &str,
-) -> Result<(Option<i64>, Option<f64>, Option<i64>), ProgressError> {
+) -> Result<Option<ExistingRow>, ProgressError> {
     let Some(row) = sqlx::query(
         "SELECT COALESCE(client_updated_at, updated_at) AS client_updated_at,
-                audio_position_seconds, book_file_id
+                epub_cfi, audio_position_seconds, progress_percent, book_file_id, kobo_location
          FROM reading_progress
          WHERE user_id = ? AND book_uuid = ? AND format = ?",
     )
@@ -306,13 +351,21 @@ async fn existing_progress_snapshot(
     .fetch_optional(&mut **tx)
     .await?
     else {
-        return Ok((None, None, None));
+        return Ok(None);
     };
-    Ok((
-        Some(row.try_get::<i64, _>("client_updated_at")?),
-        row.try_get::<Option<f64>, _>("audio_position_seconds")?,
-        row.try_get::<Option<i64>, _>("book_file_id")?,
-    ))
+    let position = PositionFields {
+        epub_cfi: row.try_get("epub_cfi")?,
+        audio_position_seconds: row.try_get("audio_position_seconds")?,
+        progress_percent: row.try_get("progress_percent")?,
+        book_file_id: row.try_get("book_file_id")?,
+        kobo_location: row.try_get("kobo_location")?,
+    };
+    Ok(Some(ExistingRow {
+        client_updated_at: row.try_get("client_updated_at")?,
+        audio_position_seconds: position.audio_position_seconds,
+        book_file_id: position.book_file_id,
+        position,
+    }))
 }
 
 /// Warn when a write is about to lose to the timestamp guard: the offered stamp

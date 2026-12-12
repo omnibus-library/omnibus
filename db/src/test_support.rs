@@ -1225,15 +1225,20 @@ pub async fn seed_epub_position(pool: &SqlitePool, user: i64, uuid: &str) {
     .expect("seed position");
 }
 
-/// Drop `(user, uuid)`'s read status and leave any position without one: the
-/// state a position stored before positions marked their book `reading` is in.
+/// Drop `(user, uuid)`'s read status and reads and leave any position without
+/// them: the state a position stored before positions marked their book
+/// `reading` is in.
 pub async fn forget_read_status(pool: &SqlitePool, user: i64, uuid: &str) {
-    sqlx::query("DELETE FROM book_read_status WHERE user_id = ? AND book_uuid = ?")
+    for table in ["book_read_status", "reading_attempts"] {
+        sqlx::query(&format!(
+            "DELETE FROM {table} WHERE user_id = ? AND book_uuid = ?"
+        ))
         .bind(user)
         .bind(uuid)
         .execute(pool)
         .await
         .expect("forget read status");
+    }
 }
 
 /// The uuid of the book titled `title`. Panics on miss.

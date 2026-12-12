@@ -1,5 +1,5 @@
 //! The read status a position gives its book: `reading` when the reader has
-//! none, nothing when they set one, and the migration that backfills it.
+//! none, nothing when they set a newer one, and the migration that backfills it.
 
 use omnibus_shared::{ReadStatus, SetReadStatus};
 use sqlx::SqlitePool;
@@ -41,7 +41,7 @@ async fn upsert_progress_marks_an_audiobook_with_no_status_reading() {
 }
 
 #[tokio::test]
-async fn upsert_progress_dates_the_status_by_the_surviving_position_when_a_write_loses() {
+async fn upsert_progress_opens_no_read_for_a_write_that_loses() {
     let pool = init_db("sqlite::memory:").await.unwrap();
     let user = seed_user(&pool, "alice").await;
     let (_, uuid) = seed(&pool, "/lib", "Heard").await;
@@ -51,13 +51,18 @@ async fn upsert_progress_dates_the_status_by_the_surviving_position_when_a_write
     // A merge undo can leave a position with no status of its own.
     forget_read_status(&pool, user, &uuid).await;
 
+    // A stale write leaves the stored position where it was, so nothing moved.
     upsert_progress(&pool, user, &audio_update(&uuid, 60.0, None, 1_000))
+        .await
+        .unwrap();
+    assert_eq!(status_of(&pool, user, &uuid).await, None);
+    upsert_progress(&pool, user, &audio_update(&uuid, 960.0, None, 6_000))
         .await
         .unwrap();
 
     let status = get_read_status(&pool, user, &uuid).await.unwrap().unwrap();
     assert_eq!(status.status, ReadStatus::Reading);
-    assert_eq!(status.updated_at, 5_000, "the stale write's clock lost");
+    assert_eq!(status.updated_at, 6_000, "dated by the winning position");
 }
 
 #[tokio::test]

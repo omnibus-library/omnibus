@@ -3,6 +3,8 @@
 //! Accepts a discriminated `{ format: "epub" | "audio" }` payload and fans
 //! out to per-format write paths in `omnibus_db::progress`.
 
+use std::collections::BTreeMap;
+
 use axum::{
     extract::{Path, Query, State},
     response::{IntoResponse, Response},
@@ -10,8 +12,8 @@ use axum::{
 };
 use omnibus_db::{self as db, progress::ProgressError};
 use omnibus_shared::{
-    BookProgress, ProgressQuery, ProgressRecord, ProgressUpdate, RecentProgressQuery, ResumePoint,
-    SessionReport, SessionsRecorded, SESSION_BATCH_CAP,
+    BookProgress, ProgressQuery, ProgressRecord, ProgressUpdate, ReadOrigin, RecentProgressQuery,
+    ResumePoint, SessionReport, SessionsRecorded, SESSION_BATCH_CAP,
 };
 
 use super::{internal, stats::viewer_error, AppState};
@@ -178,6 +180,9 @@ pub(super) async fn post_sessions(
         Err(e) => return internal("resolve_bulk", e),
     };
     let mut inserted = 0usize;
+    // Per book, the latest end among the rows actually inserted and one read handle:
+    // a replayed batch inserts nothing and so reopens nothing.
+    let mut landed: BTreeMap<&str, (i64, Option<&str>)> = BTreeMap::new();
     for r in &reports {
         // Missing entry = uuid unknown in both `books` and `merged_uuids`.
         // Same best-effort skip semantics `record_session_tx` used to enforce
@@ -186,10 +191,24 @@ pub(super) async fn post_sessions(
         let Some(canonical) = resolved.get(&r.book_uuid) else {
             continue;
         };
-        if let Err(e) = db::progress::insert_session_tx(&mut tx, user.id, r, canonical).await {
-            return internal("insert_session", e);
+        match db::progress::insert_session_tx(&mut tx, user.id, r, canonical).await {
+            Ok(true) => {
+                let entry = landed.entry(canonical).or_insert((r.ended_at, None));
+                entry.0 = entry.0.max(r.ended_at);
+                entry.1 = entry.1.or(r.read_client_id.as_deref());
+            }
+            Ok(false) => {}
+            Err(e) => return internal("insert_session", e),
         }
         inserted += 1;
+    }
+    for (book_uuid, (ended_at, handle)) in landed {
+        let activity = db::read_status::Activity::session(ended_at, handle, ReadOrigin::Web);
+        if let Err(e) =
+            db::read_status::record_activity_tx(&mut tx, user.id, book_uuid, &activity).await
+        {
+            return internal("record_session_activity", e);
+        }
     }
     if let Err(e) = tx.commit().await {
         return internal("commit", e);

@@ -58,7 +58,9 @@ pub use library::{invalidate as invalidate_library_size, library_size};
 /// the frontend's `/stats` footer note can render the real TTL without a
 /// second hardcoded copy of the number.
 pub use omnibus_shared::STATS_TTL_SECS;
-pub use sessions::{session_log, SESSION_LOG_DEFAULT_LIMIT, SESSION_LOG_MAX_LIMIT};
+pub use sessions::{
+    book_sittings, session_log, BookSitting, SESSION_LOG_DEFAULT_LIMIT, SESSION_LOG_MAX_LIMIT,
+};
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};

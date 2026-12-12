@@ -10,7 +10,7 @@ use axum::{
     Json,
 };
 use omnibus_db as db;
-use omnibus_shared::{ProgressFormat, RatingUpdate, SessionReport};
+use omnibus_shared::{ProgressFormat, RatingUpdate, ReadOrigin, SessionReport};
 use serde::Deserialize;
 
 use super::extractor::KoboAuthUser;
@@ -161,7 +161,8 @@ async fn ingest_session(
     // before the row reaches `reading_sessions`, where it would skew
     // aggregates indefinitely (see the validator's own doc comment).
     report.validate()?;
-    match db::progress::record_session(state.pool(), user_id, &report).await {
+    match db::progress::record_session_from(state.pool(), user_id, &report, ReadOrigin::Kobo).await
+    {
         Ok(_recorded) => Ok(()),
         Err(e) => Err(e.to_string()),
     }
