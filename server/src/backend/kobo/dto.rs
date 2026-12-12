@@ -3,7 +3,7 @@
 //! `library/sync` plus the request/response for the `state` PUT.
 
 use omnibus_db::kobo::{KoboBookRow, KoboBookState, KoboSeries};
-use omnibus_shared::ReadStatus;
+use omnibus_shared::ReadingStatus;
 use serde::{Deserialize, Serialize};
 
 /// Format an epoch-seconds instant as the RFC 3339 string Kobo expects.
@@ -308,13 +308,13 @@ fn stamp(epoch: i64) -> Option<String> {
     (epoch > 0).then(|| rfc3339(epoch))
 }
 
-/// Map the internal read status onto the device's vocabulary. `Unread` is
-/// `ReadyToRead` on the wire — Kobo has no "unread" token.
+/// Map the reader's status onto the device's three tokens. DNF goes out as
+/// `Reading` so the device keeps its bookmark; Kobo has no unread or wishlist token.
 fn kobo_status(state: Option<&KoboBookState>) -> &'static str {
     match state.map(|s| s.status) {
-        Some(ReadStatus::Finished) => "Finished",
-        Some(ReadStatus::Reading) => "Reading",
-        Some(ReadStatus::Unread) | None => "ReadyToRead",
+        Some(ReadingStatus::Finished) => "Finished",
+        Some(ReadingStatus::Reading | ReadingStatus::Rereading | ReadingStatus::Dnf) => "Reading",
+        Some(ReadingStatus::Unread | ReadingStatus::WantToRead) | None => "ReadyToRead",
     }
 }
 

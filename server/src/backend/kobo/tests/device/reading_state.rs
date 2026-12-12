@@ -75,7 +75,7 @@ async fn attempt_state_sends_the_device_position_to_the_server() {
         .unwrap();
     let state = &states[uuid];
     assert_eq!(state.percent, Some(42));
-    assert_eq!(state.status, omnibus_shared::ReadStatus::Reading);
+    assert_eq!(state.status, omnibus_shared::ReadingStatus::Reading);
 }
 
 #[tokio::test]
@@ -240,5 +240,5 @@ async fn attempt_state_marks_the_book_finished_on_the_server() {
     let states = db::kobo::reading_state_for(&omnibus.pool, omnibus.user_id, &[uuid.to_owned()])
         .await
         .unwrap();
-    assert_eq!(states[uuid].status, omnibus_shared::ReadStatus::Finished);
+    assert_eq!(states[uuid].status, omnibus_shared::ReadingStatus::Finished);
 }

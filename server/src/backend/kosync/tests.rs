@@ -10,7 +10,8 @@ use axum::{
 use md5::{Digest, Md5};
 use omnibus_db::{self as db, test_support::EnvVarGuard};
 use omnibus_shared::{
-    BookProgress, MetadataOverrides, ProgressFormat, ProgressRecord, ReadStatus, SetReadStatus,
+    BookProgress, MetadataOverrides, ProgressFormat, ProgressRecord, ReadStatus, ReadingStatus,
+    SetReadStatus,
 };
 use serde_json::{json, Value};
 use sqlx::SqlitePool;
@@ -361,6 +362,29 @@ mod put_progress {
             .unwrap()
             .unwrap();
         assert_eq!(status.status, ReadStatus::Reading);
+    }
+
+    #[tokio::test]
+    async fn put_progress_on_want_to_read_book_opens_read() {
+        let r = reader().await;
+        let (uuid, document, _file) = seeded_book(&r).await;
+        let wanted = SetReadStatus::new(uuid.clone(), ReadingStatus::WantToRead);
+        db::read_status::set_read_status(&r.pool, r.user_id, &wanted)
+            .await
+            .unwrap();
+
+        let body = push_body(&document, SECOND_PARAGRAPH_XPOINTER, 0.6378);
+        let res = send(&r, "PUT", "/kosync/syncs/progress", Some(body)).await;
+
+        assert_eq!(res.status(), StatusCode::OK);
+        let status = db::read_status::get_read_status(&r.pool, r.user_id, &uuid)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (status.reading_status, status.read_count),
+            (ReadingStatus::Reading, 1)
+        );
     }
 
     #[tokio::test]

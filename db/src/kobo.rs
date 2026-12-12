@@ -3,7 +3,7 @@
 //! flagged `sync_to_kobo` — never the whole library. [`delta`] turns that set
 //! into the per-device add/change/remove diff the protocol expects.
 
-use omnibus_shared::ReadStatus;
+use omnibus_shared::ReadingStatus;
 use serde::Serialize;
 use sqlx::{Row, SqlitePool};
 
@@ -379,7 +379,8 @@ fn row_to_book(row: &sqlx::sqlite::SqliteRow) -> Result<KoboBookRow, sqlx::Error
 /// status, plus the position halves a device can act on.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KoboBookState {
-    pub status: ReadStatus,
+    /// The full status; each device maps it down to its own vocabulary.
+    pub status: ReadingStatus,
     pub percent: Option<i64>,
     /// Opaque `CurrentBookmark.Location` JSON, echoed back verbatim.
     pub kobo_location: Option<String>,
@@ -520,7 +521,7 @@ fn row_to_kobo_state(row: &sqlx::sqlite::SqliteRow) -> Result<(String, KoboBookS
     let uuid: String = row.try_get("book_uuid")?;
     let status = row
         .try_get::<Option<String>, _>("status")?
-        .map(|s| ReadStatus::from_db(&s))
+        .map(|s| ReadingStatus::from_db(&s))
         .unwrap_or_default();
     let statistics = crate::progress::KoboStatistics {
         spent_reading_minutes: row.try_get("kobo_spent_reading_minutes")?,
