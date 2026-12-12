@@ -146,7 +146,7 @@ struct FilterClauseSheet: View {
             .background(ScreenBackground())
             .navigationTitle(field.label)
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+            .modifier(SearchableValues(query: $query, enabled: field != .status))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -274,6 +274,20 @@ struct FilterClauseSheet: View {
             }
         } catch {
             loadFailed = options == nil
+        }
+    }
+}
+
+/// The values' search field, left off for a field whose six values need no searching.
+private struct SearchableValues: ViewModifier {
+    @Binding var query: String
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+        } else {
+            content
         }
     }
 }

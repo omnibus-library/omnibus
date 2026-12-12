@@ -31,7 +31,8 @@ struct ReadingLogSheet: View {
             content
         }
         .bookSheet([.large])
-        .accessibilityIdentifier("reading-log-sheet")
+        // The alert's Cancel takes the tint; the app's accent reads faint on the dark sheet.
+        .tint(palette.ink0Color)
         .alert(
             "Delete this read?",
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -163,8 +164,8 @@ private struct ReadsRail: View {
                                 .id(read.id)
                         }
                     }
-                    .background(alignment: .top) { RailRod() }
                     .frame(minWidth: geometry.size.width, alignment: .leading)
+                    .background(alignment: .top) { RailRod() }
                 }
                 .scrollIndicators(.hidden)
                 .onAppear { if let pickedID { proxy.scrollTo(pickedID) } }
@@ -428,10 +429,7 @@ private struct SessionTable: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            row(date: Text("Date"), time: Text("Time"), kind: Text("Kind"), length: Text("Length"), height: 27)
-                .font(.monoUI(9))
-                .textCase(.uppercase)
-                .foregroundStyle(palette.ink0Color.opacity(0.54))
+            row(date: heading("Date"), time: heading("Time"), kind: heading("Kind"), length: heading("Length"), height: 27)
                 .accessibilityHidden(true)
             if let sessions {
                 if read.isOpen { nextSessionRow }
@@ -494,16 +492,27 @@ private struct SessionTable: View {
     private var emptyRows: some View {
         VStack(spacing: 0) {
             ForEach(0..<3, id: \.self) { index in
-                row(date: Text(""), time: Text(""), kind: Text(""), length: Text(""))
-                    .overlay {
-                        if index == 1 {
-                            Text("No sessions in this read")
-                                .font(.ui(13.5))
-                                .foregroundStyle(palette.ink1Color)
+                if index == 1 {
+                    // The middle row carries the note, unruled, so no column line runs through it.
+                    Text("No sessions in this read")
+                        .font(.ui(13.5))
+                        .foregroundStyle(palette.ink1Color)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(palette.ink0Color.opacity(0.12)).frame(height: 0.5)
                         }
-                    }
+                } else {
+                    row(date: Text(""), time: Text(""), kind: Text(""), length: Text(""))
+                }
             }
         }
+    }
+
+    /// A column heading: small caps in the slip's quiet ink.
+    private func heading(_ text: String) -> some View {
+        Text(text.uppercased())
+            .font(.monoUI(9))
+            .foregroundStyle(palette.ink0Color.opacity(0.54))
     }
 
     private func row(
@@ -516,15 +525,17 @@ private struct SessionTable: View {
                 .foregroundStyle(palette.ink0Color)
                 .padding(.leading, 10)
                 .frame(width: 104, alignment: .leading)
+                .frame(maxHeight: .infinity)
             time
                 .font(.monoUI(10.5))
                 .foregroundStyle(palette.ink0Color.opacity(0.72))
                 .padding(.leading, 8)
                 .frame(width: 52, alignment: .leading)
+                .frame(maxHeight: .infinity)
                 .overlay(alignment: .leading) { rule }
             kind
                 .padding(.leading, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .overlay(alignment: .leading) { rule }
             length
                 .font(.ui(12.5, weight: .medium))
@@ -532,6 +543,7 @@ private struct SessionTable: View {
                 .monospacedDigit()
                 .padding(.trailing, 10)
                 .frame(width: 70, alignment: .trailing)
+                .frame(maxHeight: .infinity)
                 .overlay(alignment: .leading) { rule }
         }
         .lineLimit(1)
