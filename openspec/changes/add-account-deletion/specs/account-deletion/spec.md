@@ -60,11 +60,11 @@ The REST API SHALL refuse the request with `403 Forbidden` and a message when th
 - **THEN** the server answers `403 Forbidden` with a message saying to sign in with a password, and deletes nothing
 
 ### Requirement: The last admin can't delete their account
-When the reader is the server's only admin, the REST API SHALL answer `409 Conflict` with the message "cannot remove the last administrator", and SHALL delete nothing. Binds: REST API.
+When the reader is the server's only admin, the REST API SHALL answer `409 Conflict` with the message "Cannot remove the last administrator", and SHALL delete nothing. Binds: REST API.
 
 #### Scenario: Only admin tries to delete
 - **WHEN** the server's only admin sends `DELETE /api/auth/account` with their correct password
-- **THEN** the server answers `409 Conflict` with "cannot remove the last administrator"
+- **THEN** the server answers `409 Conflict` with "Cannot remove the last administrator"
 - **AND** the account and its data are unchanged
 
 ### Requirement: Deletion ends every way of signing in to the account
@@ -175,7 +175,7 @@ On Android, Delete account SHALL act on the library whose detail screen it was c
 - **AND** the active library is unchanged and still signed in
 
 ### Requirement: Android moves on from a deleted library
-After deleting, Android SHALL remove that library from the app. If it was the active library, the app SHALL switch to another library and show the deleted-account notice there. If no other library remains, it SHALL show the add-library screen with the notice. Binds: Android.
+After deleting, Android SHALL remove that library from the app. If it was the active library, the app SHALL switch to another library and show the deleted-account notice there. If no other library remains, it SHALL show the sign-in screen with the notice. Binds: Android.
 
 #### Scenario: Deleting from the active library with another library left
 - **WHEN** a reader with two libraries deletes their account from the active library
@@ -184,7 +184,7 @@ After deleting, Android SHALL remove that library from the app. If it was the ac
 
 #### Scenario: Deleting from the only library
 - **WHEN** a reader with one library deletes their account
-- **THEN** the app shows the add-library screen with the deleted-account notice
+- **THEN** the app shows the sign-in screen with the deleted-account notice
 
 ### Requirement: Clients show refusals inline and keep the reader signed in
 When the server refuses the deletion, the client SHALL show why inside the confirmation and keep the reader signed in, with nothing deleted locally: the server's message for a wrong password, the last admin or impersonation, and for a `429` a message saying to try again, with the wait taken from `Retry-After`. If the response is lost after the server has deleted the account, the client SHALL let the next `401` take it through its normal signed-out flow. Binds: web, iOS, Android.
@@ -200,7 +200,7 @@ When the server refuses the deletion, the client SHALL show why inside the confi
 
 #### Scenario: Last admin in the app
 - **WHEN** the server's only admin confirms Delete account
-- **THEN** the confirmation shows "cannot remove the last administrator"
+- **THEN** the confirmation shows "Cannot remove the last administrator"
 
 #### Scenario: Response lost after the server deleted the account
 - **WHEN** the delete request reaches the server but its response never arrives
