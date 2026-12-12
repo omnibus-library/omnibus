@@ -24,7 +24,7 @@
 ## 4. iOS
 
 - [x] 4.1 Extract `changeServer`'s local wipe into `AppState.wipeLocalData()` (token, offline store, downloads, pending count, filters, clubs, widget, Spotlight), and add `AuthService.deleteAccount(password:)` and `AppState.deleteAccount(password:)`, which on `204` calls it, keeps the server URL and never drains the outbox. Verify with an `omnibusTests` case for `APIClient.retryAfter`, which carries the `429` wait into `APIError.tooManyRequests`. The wipe reaches app-wide stores that Swift Testing suites share and run against concurrently in one process (`.serialized` orders only its own suite), so the success path (outbox, downloads and filters emptied, `hasToken()` false, phase `.needsLogin`) and `changeServer` still clearing the server URL are checked by an `ios-validate` tour on #3200, and a refusal leaving the reader signed in by 4.2's UI test.
-- [ ] 4.2 Add the Delete account row and confirmation sheet to `AccountView.swift` per the comp, with refusals inline (the `429` wait from `Retry-After`) and the deleted-account notice on the sign-in screen. Verify with an `omnibusUITests` case or an `ios-validate` tour screenshot attached to #3200, and `just ios-test`.
+- [x] 4.2 Add the Delete account row and confirmation sheet to `AccountView.swift` per the comp, with refusals inline (the `429` wait from `Retry-After`) and the deleted-account notice on the sign-in screen. Verify with an `omnibusUITests` case or an `ios-validate` tour screenshot attached to #3200, and `just ios-test`.
 
 ## 5. Android
 

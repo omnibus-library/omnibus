@@ -22,6 +22,7 @@ struct AccountView: View {
     private var clubs = ClubsAvailability.shared
 
     @State private var showSignOutConfirm = false
+    @State private var showDeleteAccount = false
     @State private var showAddBooks = false
     @State private var showRejected = false
     @State private var showProfileEdit = false
@@ -67,6 +68,7 @@ struct AccountView: View {
             .withDestinations()
             .sheet(isPresented: $showAddBooks) { AddBooksSheet() }
             .sheet(isPresented: $showRejected) { RejectedWritesSheet() }
+            .sheet(isPresented: $showDeleteAccount) { DeleteAccountSheet() }
             .sheet(isPresented: $showProfileEdit) {
                 if let user = app.user {
                     ProfileEditSheet(user: user) { await app.refreshUser() }
@@ -123,6 +125,7 @@ struct AccountView: View {
         sendToKindle
         hiddenFormatsSection
         session
+        deleteAccount
         colophon
     }
 
@@ -472,6 +475,41 @@ struct AccountView: View {
                 showSignOutConfirm = true
             }
             RecordRule()
+        }
+        .screenPadding()
+    }
+
+    /// Its own card, apart from the session rows: this one can't be undone.
+    private var deleteAccount: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            Button {
+                showDeleteAccount = true
+            } label: {
+                HStack(spacing: Spacing.md) {
+                    rowTitle("Delete account\u{2026}", tint: palette.badColor)
+                    Spacer(minLength: 0)
+                    chevron
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 14)
+                .background(
+                    RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+                        .fill(palette.bg1Color)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+                        .strokeBorder(palette.badColor.opacity(0.5), lineWidth: 1)
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityIdentifier("you-delete-account")
+
+            Text(
+                "Deletes your account on this library, with your reading history, notes and shelves. This cannot be undone."
+            )
+            .font(.ui(12.5))
+            .foregroundStyle(palette.ink3Color)
         }
         .screenPadding()
     }

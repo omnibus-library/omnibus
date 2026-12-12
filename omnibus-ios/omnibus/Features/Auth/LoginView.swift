@@ -21,6 +21,8 @@ struct LoginView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.xl) {
+                if app.accountDeleted { accountDeletedNotice }
+
                 header
 
                 VStack(spacing: Spacing.md) {
@@ -109,6 +111,29 @@ struct LoginView: View {
                     .foregroundStyle(palette.ink3Color)
             }
         }
+    }
+
+    /// Why the reader is here: their account was deleted from this device.
+    private var accountDeletedNotice: some View {
+        HStack(spacing: Spacing.md) {
+            Circle()
+                .fill(palette.okColor)
+                .frame(width: 8, height: 8)
+            Text("Your account was deleted.")
+                .font(.ui(15))
+                .foregroundStyle(palette.ink0Color)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .background(
+            RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+                .fill(palette.bg1Color)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+                .strokeBorder(palette.line2.color, lineWidth: 0.5)
+        )
     }
 
     private var canSubmit: Bool {
