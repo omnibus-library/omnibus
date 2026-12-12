@@ -52,9 +52,12 @@ than one that errors or spins.
    goals** on the Stats page itself, or Settings → Goals on the web; the You
    tab on iOS), set a daily goal, come back, and
    confirm the goal ring or bar appears with the right target. An unset goal
-   shows the bare figure and no ring, which is correct.
+   shows the bare figure and no ring, which is correct. The yearly goal says
+   "Rereads count toward it.": a book finished twice counts twice.
 8. Open a window tile's drill-in. Each tile opens a fixed sheet — a trend, a
-   "vs last …" line, and a Close button. **Escape closes it too** — that was
+   "vs last …" line, and a Close button. The Finished sheet lists each finished
+   read (a reread is a second row) and, under **Didn’t finish**, the window's
+   DNF reads as "DNF at N%". **Escape closes it too** — that was
    fixed by #2491, and this document previously said the opposite, so an agent
    trusting the old text would file a working control. There is
    no chart builder, so do not look for one.

@@ -9,18 +9,20 @@ bar (`frontend-js/src/components/FilterBar/`) and the surfaces that read its sav
 shelf cases live in `library_filters_shelves.spec.ts`.
 
 **The bar is one facet per field, each with its own menu.** The group named
-`Library filters` holds Shelf, Tag, Genre, Author, Series and Format, in that
-order, as `.fb-facet` buttons (`aria-haspopup`, `aria-expanded`) with no test
+`Library filters` holds Shelf, Tag, Genre, Author, Series, Format and Status,
+in that order (Settings' stats exclusions drop Status), as `.fb-facet` buttons (`aria-haspopup`, `aria-expanded`) with no test
 id: `FilterBarComponent.facet(field)` finds one by the name it starts with. A
 facet's accessible name is its label plus, while active, what it keeps
-("Author Alfred Aho +1", "Format not PDF"): assert it with
+("Author Alfred Aho +1", "Format not PDF"; a Status facet spells DNF out,
+"Status not Did not finish"): assert it with
 `toHaveAccessibleName`, since its `textContent` runs the parts together. An
 active facet has its own `Clear the <Field> filter` button, and `Clear all`
 shows once any clause exists.
 A facet opens its modal menu, named `Filter by <field>` (Tab wraps inside it;
 every close refocuses the facet), pre-filled with that field's clause: mode
-buttons, a searchbox, checkboxes labelled by display label (formats uppercase,
-shelves by name, `· owner` on another reader's) and Apply. Values load per
+buttons, a searchbox (none in the six-value Status menu), checkboxes labelled
+by display label (formats uppercase, shelves by name, `· owner` on another
+reader's, statuses by label with DNF as "Did not finish") and Apply. Values load per
 field (a `status` while they do), and a failed load draws an `alert` with a
 `Try again` button. Escape needs
 focus: its handler is the menu's own keydown.
