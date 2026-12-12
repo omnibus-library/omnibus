@@ -1,70 +1,8 @@
-//! Unit tests for the `read_status` module: `set_read_status` round-trip and
-//! overwrite, `finished_at` lifecycle (set on finish, preserved on re-affirm,
-//! cleared on downgrade), per-user isolation, `BookNotFound`, `get_read_status`
-//! empty-state, and merged-uuid canonical resolution.
-
-use omnibus_shared::{EbookMetadata, ReadStatus, SetReadStatus};
+//! The `set_read_status*` wrappers: round trips, the finish time a re-affirmed
+//! Finished keeps, per-user isolation, `BookNotFound`, merged-uuid resolution,
+//! concurrent writers, stats invalidation and the newest-wins guard.
 
 use super::*;
-use crate::{init_db, replace_books};
-
-async fn seed(pool: &SqlitePool, library: &str, title: &str) -> (i64, String) {
-    replace_books(
-        pool,
-        library,
-        vec![crate::ebook::IndexedBook {
-            metadata: EbookMetadata {
-                filename: format!("{title}.epub").to_lowercase(),
-                title: Some(title.to_string()),
-                ..Default::default()
-            },
-            cover: None,
-            mtime_epoch: 0,
-            size_bytes: 0,
-            word_count: None,
-        }],
-    )
-    .await
-    .expect("seed book");
-    let books = crate::list_books(pool, library).await.unwrap();
-    let book = books
-        .into_iter()
-        .find(|b| b.title.as_deref() == Some(title))
-        .unwrap();
-    (book.id, book.unique_identifier.clone().unwrap())
-}
-
-async fn seed_user(pool: &SqlitePool, name: &str) -> i64 {
-    sqlx::query_scalar::<_, i64>(
-        "INSERT INTO users (username, password_hash, is_admin, can_upload, can_edit, can_download)
-         VALUES (?, '!x', 0, 0, 0, 1) RETURNING id",
-    )
-    .bind(name)
-    .fetch_one(pool)
-    .await
-    .unwrap()
-}
-
-async fn seed_merged_uuid(pool: &SqlitePool, uuid: &str, book_id: i64, format: &str) {
-    sqlx::query(
-        "INSERT OR REPLACE INTO merged_uuids (uuid, book_id, format, library_path)
-         VALUES (?, ?, ?, ?)",
-    )
-    .bind(uuid)
-    .bind(book_id)
-    .bind(format)
-    .bind("/lib")
-    .execute(pool)
-    .await
-    .expect("seed merged uuid");
-}
-
-fn set(uuid: &str, status: ReadStatus) -> SetReadStatus {
-    SetReadStatus {
-        book_uuid: uuid.to_string(),
-        status,
-    }
-}
 
 #[tokio::test]
 async fn set_read_status_round_trips_the_status() {
@@ -127,24 +65,22 @@ async fn re_affirming_finished_preserves_original_finished_at() {
     let (_, uuid) = seed(&pool, "/lib", "Dune").await;
     let user = seed_user(&pool, "reader").await;
 
-    let first = set_read_status(&pool, user, &set(&uuid, ReadStatus::Finished))
+    set_read_status(&pool, user, &set(&uuid, ReadStatus::Finished))
         .await
         .unwrap();
-    // Backdate the stored completion so a re-affirm would visibly change it if
-    // the COALESCE branch were wrong.
-    sqlx::query(
-        "UPDATE book_read_status SET finished_at = 100 WHERE user_id = ? AND book_uuid = ?",
-    )
-    .bind(user)
-    .bind(&uuid)
-    .execute(&pool)
-    .await
-    .unwrap();
+    // Backdate the finished read so a re-affirm would visibly change it if it
+    // recorded a second finish.
+    sqlx::query("UPDATE reading_attempts SET ended_at = 100 WHERE user_id = ? AND book_uuid = ?")
+        .bind(user)
+        .bind(&uuid)
+        .execute(&pool)
+        .await
+        .unwrap();
     let again = set_read_status(&pool, user, &set(&uuid, ReadStatus::Finished))
         .await
         .unwrap();
     assert_eq!(again.finished_at, Some(100));
-    let _ = first;
+    assert_eq!(reads_of(&pool, user, &uuid).await.len(), 1);
 }
 
 #[tokio::test]
@@ -264,42 +200,24 @@ async fn set_read_status_drops_the_cached_stats_summary() {
     .await
     .unwrap();
     let (_, uuid) = seed(&pool, "/lib", "Harbour Lights").await;
-    set_read_status(&pool, user, &set(&uuid, ReadStatus::Finished))
-        .await
-        .unwrap();
     let range = omnibus_shared::StatsRange::AllTime;
     let before = crate::stats::user_stats(&pool, user, range, None)
         .await
         .unwrap();
-    assert_eq!(before.finished_books.len(), 1);
+    assert!(before.finished_books.is_empty());
 
-    set_read_status(&pool, user, &set(&uuid, ReadStatus::Reading))
+    set_read_status(&pool, user, &set(&uuid, ReadStatus::Finished))
         .await
         .unwrap();
     let after = crate::stats::user_stats(&pool, user, range, None)
         .await
         .unwrap();
-    assert!(
-        after.finished_books.is_empty(),
+    assert_eq!(
+        after.finished_books.len(),
+        1,
         "got {:?}",
         after.finished_books
     );
-}
-
-/// Run [`set_read_status_at_tx`] in its own committed transaction.
-async fn set_at(
-    pool: &SqlitePool,
-    user: i64,
-    uuid: &str,
-    status: ReadStatus,
-    event_at: i64,
-) -> ReadStatusRecord {
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
-    let record = set_read_status_at_tx(&mut tx, user, &set(uuid, status), event_at)
-        .await
-        .unwrap();
-    tx.commit().await.unwrap();
-    record
 }
 
 #[tokio::test]
@@ -375,7 +293,7 @@ async fn set_read_status_at_tx_returns_book_not_found_for_unknown_uuid() {
 }
 
 #[tokio::test]
-async fn set_read_status_at_tx_beats_the_reading_status_a_position_started() {
+async fn set_read_status_at_tx_leaves_open_a_read_a_position_started_after_the_event() {
     let pool = init_db("sqlite::memory:").await.unwrap();
     let (_, uuid) = seed(&pool, "/lib", "Dune").await;
     let user = seed_user(&pool, "reader").await;
@@ -389,6 +307,7 @@ async fn set_read_status_at_tx_beats_the_reading_status_a_position_started() {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(2_000),
+        read_client_id: None,
     };
     crate::progress::upsert_progress(&pool, user, &position)
         .await
@@ -396,8 +315,12 @@ async fn set_read_status_at_tx_beats_the_reading_status_a_position_started() {
 
     let survivor = set_at(&pool, user, &uuid, ReadStatus::Finished, 1_000).await;
 
-    assert_eq!(survivor.status, ReadStatus::Finished);
-    assert_eq!(survivor.finished_at, Some(1_000));
+    // A finish from before the read began is a read of its own; this one stays open.
+    assert_eq!(
+        (survivor.status, survivor.updated_at, survivor.finished_at),
+        (ReadStatus::Reading, 2_000, None)
+    );
+    assert_eq!(survivor.reading_status, ReadingStatus::Rereading);
 }
 
 #[tokio::test]
@@ -429,6 +352,7 @@ async fn set_read_status_tx_makes_an_auto_started_status_explicit() {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(2_000),
+        read_client_id: None,
     };
     crate::progress::upsert_progress(&pool, user, &position)
         .await
@@ -457,90 +381,6 @@ async fn set_read_status_at_tx_returns_sqlx_when_the_table_is_gone() {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
 
     let err = set_read_status_at_tx(&mut tx, user, &set(&uuid, ReadStatus::Reading), 1_000)
-        .await
-        .unwrap_err();
-
-    assert!(matches!(err, ReadStatusError::Sqlx(_)));
-}
-
-/// Run [`start_unread_at_tx`] in its own committed transaction.
-async fn start_at(pool: &SqlitePool, user: i64, uuid: &str, at: i64) {
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
-    start_unread_at_tx(&mut tx, user, uuid, at).await.unwrap();
-    tx.commit().await.unwrap();
-}
-
-#[tokio::test]
-async fn start_unread_at_tx_marks_an_older_unread_reading_at_the_position_time() {
-    let pool = init_db("sqlite::memory:").await.unwrap();
-    let (_, uuid) = seed(&pool, "/lib", "Dune").await;
-    let user = seed_user(&pool, "reader").await;
-    set_at(&pool, user, &uuid, ReadStatus::Unread, 1_000).await;
-
-    start_at(&pool, user, &uuid, 2_000).await;
-
-    let stored = get_read_status(&pool, user, &uuid).await.unwrap().unwrap();
-    assert_eq!(
-        (stored.status, stored.updated_at),
-        (ReadStatus::Reading, 2_000)
-    );
-}
-
-#[tokio::test]
-async fn start_unread_at_tx_keeps_an_unread_newer_than_the_position() {
-    let pool = init_db("sqlite::memory:").await.unwrap();
-    let (_, uuid) = seed(&pool, "/lib", "Dune").await;
-    let user = seed_user(&pool, "reader").await;
-    set_at(&pool, user, &uuid, ReadStatus::Unread, 2_000).await;
-
-    start_at(&pool, user, &uuid, 1_000).await;
-
-    let stored = get_read_status(&pool, user, &uuid).await.unwrap().unwrap();
-    assert_eq!(
-        (stored.status, stored.updated_at),
-        (ReadStatus::Unread, 2_000)
-    );
-}
-
-#[tokio::test]
-async fn start_unread_at_tx_leaves_a_finished_book_finished() {
-    let pool = init_db("sqlite::memory:").await.unwrap();
-    let (_, uuid) = seed(&pool, "/lib", "Dune").await;
-    let user = seed_user(&pool, "reader").await;
-    set_at(&pool, user, &uuid, ReadStatus::Finished, 1_000).await;
-
-    start_at(&pool, user, &uuid, 2_000).await;
-
-    let stored = get_read_status(&pool, user, &uuid).await.unwrap().unwrap();
-    assert_eq!(
-        (stored.status, stored.updated_at),
-        (ReadStatus::Finished, 1_000)
-    );
-}
-
-#[tokio::test]
-async fn start_unread_at_tx_adds_no_status_to_an_untouched_book() {
-    let pool = init_db("sqlite::memory:").await.unwrap();
-    let (_, uuid) = seed(&pool, "/lib", "Dune").await;
-    let user = seed_user(&pool, "reader").await;
-
-    start_at(&pool, user, &uuid, 2_000).await;
-
-    assert_eq!(get_read_status(&pool, user, &uuid).await.unwrap(), None);
-}
-
-#[tokio::test]
-async fn start_unread_at_tx_returns_sqlx_when_the_table_is_gone() {
-    let pool = init_db("sqlite::memory:").await.unwrap();
-    let (_, uuid) = seed(&pool, "/lib", "Dune").await;
-    let user = seed_user(&pool, "reader").await;
-    sqlx::query("DROP TABLE book_read_status")
-        .execute(&pool)
-        .await
-        .unwrap();
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
-
-    let err = start_unread_at_tx(&mut tx, user, &uuid, 1_000)
         .await
         .unwrap_err();
 

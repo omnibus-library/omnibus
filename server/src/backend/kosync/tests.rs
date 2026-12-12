@@ -342,10 +342,7 @@ mod put_progress {
     async fn put_syncs_progress_starts_a_book_marked_unread_before_it() {
         let r = reader().await;
         let (uuid, document, _file) = seeded_book(&r).await;
-        let marked_unread = SetReadStatus {
-            book_uuid: uuid.clone(),
-            status: ReadStatus::Unread,
-        };
+        let marked_unread = SetReadStatus::legacy(uuid.clone(), ReadStatus::Unread);
         db::read_status::set_read_status(&r.pool, r.user_id, &marked_unread)
             .await
             .unwrap();

@@ -170,6 +170,11 @@ fn read_status_says_the_same_ignores_updated_at_but_not_finished_at() {
         updated_at,
         finished_at,
         auto_started: false,
+        chosen: None,
+        chosen_at: None,
+        started_at: None,
+        stopped_at: None,
+        read_count: 1,
     };
     assert!(row("reading", 1, None).same_value(&row("reading", 9, None)));
     assert!(!row("reading", 1, None).same_value(&row("finished", 1, Some(5))));

@@ -39,6 +39,7 @@ async fn recent_progress_orders_by_client_event_time_not_server_receipt_time() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(5000),
+            read_client_id: None,
         },
     )
     .await
@@ -58,6 +59,7 @@ async fn recent_progress_orders_by_client_event_time_not_server_receipt_time() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(1000),
+            read_client_id: None,
         },
     )
     .await
@@ -103,6 +105,7 @@ async fn recent_progress_returns_rows_newest_first_within_limit() {
                 kobo_location: None,
                 book_file_id: None,
                 client_updated_at: None,
+                read_client_id: None,
             },
         )
         .await
@@ -255,10 +258,7 @@ async fn set_status(pool: &SqlitePool, user: i64, uuid: &str, status: omnibus_sh
     crate::read_status::set_read_status(
         pool,
         user,
-        &omnibus_shared::SetReadStatus {
-            book_uuid: uuid.to_string(),
-            status,
-        },
+        &omnibus_shared::SetReadStatus::legacy(uuid.to_string(), status),
     )
     .await
     .expect("set read status");
@@ -407,6 +407,7 @@ async fn resume_points_enrich_audio_rows_with_duration_and_chapter() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: None,
+            read_client_id: None,
         },
     )
     .await
@@ -441,6 +442,7 @@ async fn resume_points_carry_the_saved_playback_rate_for_audio_rows() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: None,
+            read_client_id: None,
         },
     )
     .await
@@ -483,6 +485,7 @@ async fn resume_points_return_the_audio_file_the_position_was_taken_in() {
             client_updated_at: None,
             progress_percent: None,
             kobo_location: None,
+            read_client_id: None,
         },
     )
     .await
@@ -517,6 +520,7 @@ async fn resume_points_fall_back_to_the_first_audio_file_for_an_unresolvable_fil
             client_updated_at: None,
             progress_percent: None,
             kobo_location: None,
+            read_client_id: None,
         },
     )
     .await
@@ -563,6 +567,7 @@ async fn resume_points_name_the_default_audio_file_when_the_row_stored_none() {
             client_updated_at: None,
             progress_percent: None,
             kobo_location: None,
+            read_client_id: None,
         },
     )
     .await
@@ -597,6 +602,7 @@ async fn resume_points_drop_a_file_id_that_resolves_to_nothing() {
             client_updated_at: None,
             progress_percent: None,
             kobo_location: None,
+            read_client_id: None,
         },
     )
     .await
@@ -631,6 +637,7 @@ async fn resume_points_skip_rows_whose_book_is_gone_and_leave_epub_totals_empty(
                 kobo_location: None,
                 book_file_id: None,
                 client_updated_at: None,
+                read_client_id: None,
             },
         )
         .await
@@ -722,4 +729,19 @@ async fn resolve_listening_propagates_db_error_when_pool_is_closed() {
         resolve_listening(&pool, "x", None, None).await,
         Err(ProgressError::Sqlx(_))
     ));
+}
+
+#[tokio::test]
+async fn recent_progress_keeps_a_rereading_book() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid) = seed(&pool, "/lib", "Book A").await;
+    seed_epub_position(&pool, user, &uuid).await;
+    set_status(&pool, user, &uuid, omnibus_shared::ReadStatus::Finished).await;
+
+    // Reading a finished book again is a reread, which is something to continue.
+    set_status(&pool, user, &uuid, omnibus_shared::ReadStatus::Reading).await;
+
+    let rows = recent_progress(&pool, user, 10, None).await.unwrap();
+    assert_eq!(rows.len(), 1);
 }

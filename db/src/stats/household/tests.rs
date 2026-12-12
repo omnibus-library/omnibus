@@ -536,3 +536,19 @@ async fn book_household_propagates_db_error_when_pool_is_closed() {
     let err = book_household(&pool, 1, "uuid-1").await.unwrap_err();
     assert!(matches!(err, crate::stats::StatsError::Sqlx(_)));
 }
+
+#[tokio::test]
+async fn household_viewer_counts_a_members_reread_twice() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let viewer = seed_user_with_id(&pool, 9985, "viewer").await;
+    let target = seed_user_with_id(&pool, 9986, "target").await;
+    crate::test_support::seed_finished_read(&pool, target, "uuid-1", 1_700_000_000).await;
+    crate::test_support::seed_finished_read(&pool, target, "uuid-1", 1_700_100_000).await;
+
+    let summary = stats_for_viewer(&pool, viewer, Some(target), StatsRange::AllTime, None)
+        .await
+        .unwrap();
+
+    assert_eq!(summary.books_finished, 2);
+}

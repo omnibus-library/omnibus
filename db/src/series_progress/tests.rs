@@ -5,7 +5,7 @@ use omnibus_shared::{BookReading, EbookMetadata, MetadataOverrides, ReadStatus, 
 
 use super::*;
 use crate::metadata_overrides::upsert_metadata_overrides;
-use crate::read_status::{set_read_status_at_tx, start_unread_at_tx};
+use crate::read_status::set_read_status_at_tx;
 use crate::test_support::*;
 
 fn book(uuid: &str) -> EbookMetadata {
@@ -415,10 +415,7 @@ async fn a_newer_device_status_of_reading_brings_the_series_back() {
     let saga = hide_saga_for(&pool, &[reader]).await;
     let mut tx = pool.begin().await.unwrap();
 
-    let reading = SetReadStatus {
-        book_uuid: one,
-        status: ReadStatus::Reading,
-    };
+    let reading = SetReadStatus::legacy(one, ReadStatus::Reading);
     set_read_status_at_tx(&mut tx, reader, &reading, i64::MAX / 2)
         .await
         .unwrap();
@@ -436,10 +433,7 @@ async fn a_stale_device_status_leaves_the_series_hidden() {
     let saga = hide_saga_for(&pool, &[reader]).await;
     let mut tx = pool.begin().await.unwrap();
 
-    let reading = SetReadStatus {
-        book_uuid: one,
-        status: ReadStatus::Reading,
-    };
+    let reading = SetReadStatus::legacy(one, ReadStatus::Reading);
     // Older than the unread mark just written, so the write loses.
     set_read_status_at_tx(&mut tx, reader, &reading, 1_000)
         .await
@@ -450,18 +444,20 @@ async fn a_stale_device_status_leaves_the_series_hidden() {
 }
 
 #[tokio::test]
-async fn a_koreader_position_on_an_unread_book_brings_the_series_back() {
+async fn a_position_on_an_unread_book_brings_the_series_back() {
     let (pool, _guard) = seed_discovery_fixture().await;
     let reader = seed_user(&pool, "reader").await;
     let one = saga_book(&pool).await;
-    mark_status(&pool, reader, &one, ReadStatus::Unread).await;
-    let saga = hide_saga_for(&pool, &[reader]).await;
     let mut tx = pool.begin().await.unwrap();
-
-    start_unread_at_tx(&mut tx, reader, &one, i64::MAX / 2)
+    let unread = SetReadStatus::legacy(one.clone(), ReadStatus::Unread);
+    set_read_status_at_tx(&mut tx, reader, &unread, 1_000)
         .await
         .unwrap();
     tx.commit().await.unwrap();
+    let saga = hide_saga_for(&pool, &[reader]).await;
+
+    // A position newer than the Unread mark opens a read: a new start.
+    place_position(&pool, reader, &one, 10, i64::MAX / 2).await;
 
     assert!(!is_hidden(&pool, reader, saga).await.unwrap());
 }
@@ -493,10 +489,7 @@ async fn a_rolled_back_start_leaves_the_series_hidden() {
     let saga = hide_saga_for(&pool, &[reader]).await;
     let mut tx = pool.begin().await.unwrap();
 
-    let reading = SetReadStatus {
-        book_uuid: saga_book(&pool).await,
-        status: ReadStatus::Reading,
-    };
+    let reading = SetReadStatus::legacy(saga_book(&pool).await, ReadStatus::Reading);
     crate::read_status::set_read_status_tx(&mut tx, reader, &reading)
         .await
         .unwrap();
@@ -516,10 +509,7 @@ async fn a_start_dated_before_the_hide_leaves_the_series_hidden() {
     // An offline device syncing late: both starts happened before the hide.
     place_position(&pool, reader, &one, 10, 1_000).await;
     let mut tx = pool.begin().await.unwrap();
-    let reading = SetReadStatus {
-        book_uuid: two,
-        status: ReadStatus::Reading,
-    };
+    let reading = SetReadStatus::legacy(two, ReadStatus::Reading);
     set_read_status_at_tx(&mut tx, reader, &reading, 1_000)
         .await
         .unwrap();

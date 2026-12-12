@@ -41,6 +41,8 @@ pub const SLOT_SECS: i64 = 900;
 /// `observed_at`, the client's event time, so an offline replay lands when it
 /// happened. Measured against the ledger's own mark, never `progress_percent`,
 /// which stays NULL while an epub's percent is derived off the request path.
+/// Returns whether the observation moved forward: it accrued ground, or it is
+/// the book's first observation and past the start.
 pub(super) async fn observe_percent_tx(
     tx: &mut Transaction<'_, Sqlite>,
     user_id: i64,
@@ -48,10 +50,11 @@ pub(super) async fn observe_percent_tx(
     format: ProgressFormat,
     percent: i64,
     observed_at: i64,
-) -> Result<(), ProgressError> {
+) -> Result<bool, ProgressError> {
     let fmt = format_str(format);
     let previous = sqlx::query(
-        "SELECT sitting_max_percent, sitting_observed_at FROM reading_progress_marks
+        "SELECT sitting_max_percent, sitting_observed_at, sitting_base_percent
+         FROM reading_progress_marks
          WHERE user_id = ? AND book_uuid = ? AND format = ?",
     )
     .bind(user_id)
@@ -65,22 +68,31 @@ pub(super) async fn observe_percent_tx(
     // position write, and losing a page of telemetry beats losing the position.
     let percent = percent.clamp(0, 100);
 
-    let (sitting_max, gained) = match previous {
+    let first = previous.is_none();
+    let (sitting_max, gained, base) = match previous {
         Some(row) => {
             let mark: i64 = row.try_get("sitting_max_percent")?;
             let last_at: Option<i64> = row.try_get("sitting_observed_at")?;
-            sitting_gain(mark, last_at, percent, observed_at)
+            let base: Option<i64> = row.try_get("sitting_base_percent")?;
+            let (next, gained) = sitting_gain(mark, last_at, percent, observed_at);
+            (
+                next,
+                gained,
+                sitting_base(mark, last_at, base, percent, observed_at),
+            )
         }
         // First observation of this book: baseline, accrue nothing.
-        None => (percent, 0),
+        None => (percent, 0, Some(percent)),
     };
 
     sqlx::query(
         "INSERT INTO reading_progress_marks
-             (user_id, book_uuid, format, sitting_max_percent, sitting_observed_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)
+             (user_id, book_uuid, format, sitting_max_percent, sitting_observed_at, updated_at,
+              sitting_base_percent)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(user_id, book_uuid, format) DO UPDATE SET
              sitting_max_percent = excluded.sitting_max_percent,
+             sitting_base_percent = excluded.sitting_base_percent,
              -- Clamped forward so an out-of-order observation can't rewind the
              -- sitting clock and make the *next* one look like a fresh sitting.
              sitting_observed_at = MAX(
@@ -95,11 +107,13 @@ pub(super) async fn observe_percent_tx(
     .bind(sitting_max)
     .bind(observed_at)
     .bind(observed_at)
+    .bind(base)
     .execute(&mut **tx)
     .await?;
 
+    let forward = gained > 0 || (first && percent > 0);
     if gained <= 0 {
-        return Ok(());
+        return Ok(forward);
     }
 
     // Floor division, and it has to be: Rust's `/` truncates toward zero, which
@@ -123,6 +137,26 @@ pub(super) async fn observe_percent_tx(
     .execute(&mut **tx)
     .await?;
 
+    Ok(forward)
+}
+
+/// Start every sitting `user_id` has on canonical `book_uuid` over from where it
+/// stands, for the read-status rules when a read closes: a point gained before the
+/// finish must not reopen the book as real reading after it. Touches only
+/// `sitting_base_percent`, so the pages ledger accrues as before.
+pub async fn rebaseline_sittings_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    book_uuid: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE reading_progress_marks SET sitting_base_percent = sitting_max_percent
+          WHERE user_id = ? AND book_uuid = ?",
+    )
+    .bind(user_id)
+    .bind(book_uuid)
+    .execute(&mut **tx)
+    .await?;
     Ok(())
 }
 
@@ -152,21 +186,24 @@ fn sitting_gain(mark: i64, last_at: Option<i64>, percent: i64, observed_at: i64)
     (next_mark, gained)
 }
 
-/// [`observe_percent_tx`] on its own transaction, for writers outside the
-/// position upsert — the derived-percent attach, which is where the position
-/// actually becomes measurable for a CFI-only client.
-pub(super) async fn observe_percent(
-    pool: &SqlitePool,
-    user_id: i64,
-    book_uuid: &str,
-    format: ProgressFormat,
+/// Where the sitting an observation lands in began, for the read-status rule that a
+/// sitting ending a point past its start is real reading. Kept while the sitting
+/// continues; a new sitting starts at the higher of where it opens and where the
+/// last one reached, so opening a finished book at a highlight gains nothing. A
+/// NULL base (rows from before it was kept) stays NULL: no gain.
+fn sitting_base(
+    mark: i64,
+    last_at: Option<i64>,
+    base: Option<i64>,
     percent: i64,
     observed_at: i64,
-) -> Result<(), ProgressError> {
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    observe_percent_tx(&mut tx, user_id, book_uuid, format, percent, observed_at).await?;
-    tx.commit().await?;
-    Ok(())
+) -> Option<i64> {
+    let continues = last_at.is_some_and(|last| observed_at - last <= IDLE_GAP_SECS);
+    if continues {
+        base
+    } else {
+        Some(percent.max(mark))
+    }
 }
 
 /// The UTC day (`YYYY-MM-DD`) the ledger began recording, or `None` on a

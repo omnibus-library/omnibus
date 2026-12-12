@@ -15,9 +15,9 @@ use rmcp::model::ErrorCode;
 
 use omnibus_shared::{
     AttributedReview, BookProgress, BookReviews, Bookmark, Contributor, EbookMetadata, Highlight,
-    HighlightColor, HouseholdReader, PhysicalCopy, ProgressFormat, ProgressRecord, ReadStatus,
-    ReadStatusRecord, ResumePoint, Review, ReviewBucket, ReviewSummary, SessionFormat,
-    SessionLogEntry, SessionLogPage, StatsSummary,
+    HighlightColor, HouseholdReader, PhysicalCopy, ProgressFormat, ProgressRecord, ReadOutcome,
+    ReadStatus, ReadStatusRecord, ReadingAttempt, ResumePoint, Review, ReviewBucket, ReviewSummary,
+    SessionFormat, SessionLogEntry, SessionLogPage, StatsSummary,
 };
 
 use super::views::iso;
@@ -26,6 +26,9 @@ use crate::client::OmnibusClient;
 use crate::config::Config;
 
 const BOOK: &str = "uuid-piranesi";
+
+/// A book whose reader deleted the reread they opened, leaving one finished read.
+const AFTER_DELETE: &str = "uuid-after-delete";
 
 /// A fixed instant with an unambiguous ISO rendering, so a test asserts the
 /// stamp outright rather than against a recomputed conversion.
@@ -138,16 +141,69 @@ async fn recent(
 }
 
 async fn read_status(Path(uuid): Path<String>) -> AxumJson<Option<ReadStatusRecord>> {
+    if uuid == AFTER_DELETE {
+        return AxumJson(Some(ReadStatusRecord {
+            book_uuid: AFTER_DELETE.into(),
+            status: ReadStatus::Finished,
+            reading_status: omnibus_shared::ReadingStatus::Finished,
+            updated_at: WHEN,
+            updated_at_iso: None,
+            finished_at: Some(WHEN - 5_000),
+            started_at: None,
+            stopped_at: None,
+            read_count: 1,
+            has_finished_read: true,
+            chosen: None,
+            chosen_at: None,
+        }));
+    }
     if uuid != BOOK {
         return AxumJson(None);
     }
     AxumJson(Some(ReadStatusRecord {
         book_uuid: BOOK.into(),
         status: ReadStatus::Reading,
+        reading_status: omnibus_shared::ReadingStatus::Rereading,
         updated_at: WHEN,
         updated_at_iso: None,
         finished_at: None,
+        started_at: Some(WHEN),
+        stopped_at: None,
+        read_count: 3,
+        has_finished_read: true,
+        chosen: None,
+        chosen_at: None,
     }))
+}
+
+/// Finished twice, now rereading, as the server lists them: newest first.
+async fn reads(Path(uuid): Path<String>) -> Result<AxumJson<Vec<ReadingAttempt>>, StatusCode> {
+    let read = |number: i64, outcome, ended_at, furthest_percent| ReadingAttempt {
+        id: number,
+        client_id: None,
+        number,
+        started_at: Some(WHEN - 10_000 * (4 - number)),
+        ended_at,
+        outcome,
+        furthest_percent,
+        seconds: 600,
+        origin: omnibus_shared::ReadOrigin::Web,
+        started_at_iso: None,
+        ended_at_iso: None,
+    };
+    // The server leaves a deleted read out and closes the numbers up.
+    if uuid == AFTER_DELETE {
+        let finished = read(1, ReadOutcome::Finished, Some(WHEN - 5_000), Some(100));
+        return Ok(AxumJson(vec![finished]));
+    }
+    if uuid != BOOK {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    Ok(AxumJson(vec![
+        read(3, ReadOutcome::Open, None, Some(12)),
+        read(2, ReadOutcome::Finished, Some(WHEN - 5_000), Some(100)),
+        read(1, ReadOutcome::Finished, Some(WHEN - 25_000), Some(100)),
+    ]))
 }
 
 async fn highlights(Path(_): Path<String>) -> AxumJson<Vec<Highlight>> {
@@ -320,6 +376,7 @@ async fn stub_service() -> OmnibusMcp {
         .route("/api/progress/{uuid}", get(progress))
         .route("/api/progress/recent", get(recent))
         .route("/api/read-status/{uuid}", get(read_status))
+        .route("/api/read-status/{uuid}/reads", get(reads))
         .route("/api/highlights/book/{uuid}", get(highlights))
         .route("/api/bookmarks/book/{uuid}", get(bookmarks))
         .route("/api/reviews/{uuid}", get(reviews))
@@ -596,6 +653,7 @@ async fn get_book_folds_every_requested_section_into_one_answer() {
             .status,
         ReadStatus::Reading
     );
+    assert_eq!(detail.reads.expect("reads come with read_status").len(), 3);
     assert_eq!(detail.highlights.expect("highlights requested").len(), 1);
     assert_eq!(detail.bookmarks.expect("bookmarks requested").len(), 1);
     assert_eq!(detail.sessions.expect("sessions requested").len(), 1);
@@ -800,4 +858,97 @@ async fn book_reviews_reports_not_found_for_an_unknown_uuid() {
     );
     assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
     assert!(err.message.contains("book not found"));
+}
+
+#[tokio::test]
+async fn book_read_status_reports_rereading_with_three_reads() {
+    let service = stub_service().await;
+
+    let answer = service
+        .book_read_status(Parameters(BookRef { uuid: BOOK.into() }))
+        .await
+        .unwrap()
+        .0;
+
+    let status = answer.read_status.unwrap();
+    assert_eq!(
+        status.reading_status,
+        omnibus_shared::ReadingStatus::Rereading
+    );
+    assert!(status.has_finished_read);
+    let outcomes: Vec<ReadOutcome> = answer.reads.iter().map(|r| r.outcome).collect();
+    assert_eq!(
+        outcomes,
+        vec![
+            ReadOutcome::Open,
+            ReadOutcome::Finished,
+            ReadOutcome::Finished
+        ]
+    );
+    assert_eq!(
+        answer.reads[1].ended_at.as_deref(),
+        Some(iso(WHEN - 5_000).as_str())
+    );
+}
+
+#[tokio::test]
+async fn book_read_status_leaves_out_a_deleted_read() {
+    let service = stub_service().await;
+
+    let answer = service
+        .book_read_status(Parameters(BookRef {
+            uuid: AFTER_DELETE.into(),
+        }))
+        .await
+        .unwrap()
+        .0;
+
+    let status = answer.read_status.unwrap();
+    assert_eq!(
+        status.reading_status,
+        omnibus_shared::ReadingStatus::Finished
+    );
+    let reads: Vec<(i64, ReadOutcome)> =
+        answer.reads.iter().map(|r| (r.number, r.outcome)).collect();
+    assert_eq!(reads, vec![(1, ReadOutcome::Finished)]);
+}
+
+#[tokio::test]
+async fn book_read_status_answers_no_reads_for_an_unknown_book() {
+    let service = stub_service().await;
+
+    let answer = service
+        .book_read_status(Parameters(BookRef {
+            uuid: "no-such-book".into(),
+        }))
+        .await
+        .unwrap()
+        .0;
+
+    assert!(answer.read_status.is_none());
+    assert!(answer.reads.is_empty());
+}
+
+#[test]
+fn dnf_read_view_carries_furthest_percent() {
+    let read = |outcome| ReadingAttempt {
+        id: 1,
+        client_id: None,
+        number: 1,
+        started_at: None,
+        ended_at: Some(WHEN),
+        outcome,
+        furthest_percent: Some(34),
+        seconds: 60,
+        origin: omnibus_shared::ReadOrigin::Manual,
+        started_at_iso: None,
+        ended_at_iso: None,
+    };
+
+    let dnf = views::ReadingAttemptView::from(read(ReadOutcome::Dnf));
+    let finished = views::ReadingAttemptView::from(read(ReadOutcome::Finished));
+
+    assert_eq!(dnf.furthest_percent, Some(34));
+    assert_eq!(finished.furthest_percent, None);
+    assert_eq!(dnf.started_at, None);
 }

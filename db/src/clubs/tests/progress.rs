@@ -89,6 +89,21 @@ async fn member_progress_says_finished_once_the_book_is_marked_read() {
 }
 
 #[tokio::test]
+async fn member_progress_keeps_finished_while_the_member_rereads() {
+    let pool = pool().await;
+    let owner = reader(&pool, "owner").await;
+    let member = reader(&pool, "member").await;
+    let id = reading_club(&pool, owner, member).await;
+    mark_status(&pool, member.user_id, "uuid-1", ReadStatus::Finished).await;
+    mark_status(&pool, member.user_id, "uuid-1", ReadStatus::Reading).await;
+    let club = get_club(&pool, owner, id).await.unwrap();
+    assert_eq!(
+        progress_of(&club, member.user_id).state,
+        ClubReadingState::Finished
+    );
+}
+
+#[tokio::test]
 async fn member_progress_shows_even_when_household_sharing_is_off() {
     let pool = pool().await;
     let owner = reader(&pool, "owner").await;

@@ -474,10 +474,7 @@ async fn reading_state_for_returns_status_and_position_per_book() {
     crate::read_status::set_read_status(
         &pool,
         user,
-        &omnibus_shared::SetReadStatus {
-            book_uuid: read.clone(),
-            status: ReadStatus::Finished,
-        },
+        &omnibus_shared::SetReadStatus::legacy(read.clone(), ReadStatus::Finished),
     )
     .await
     .unwrap();
@@ -493,6 +490,7 @@ async fn reading_state_for_returns_status_and_position_per_book() {
             kobo_location: Some("{\"Value\":\"kobo.4.2\"}".into()),
             client_updated_at: None,
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -573,10 +571,7 @@ async fn reading_state_for_reports_the_status_and_progress_clocks_separately() {
     crate::read_status::set_read_status(
         &pool,
         user,
-        &omnibus_shared::SetReadStatus {
-            book_uuid: uuid.clone(),
-            status: ReadStatus::Reading,
-        },
+        &omnibus_shared::SetReadStatus::legacy(uuid.clone(), ReadStatus::Reading),
     )
     .await
     .unwrap();
@@ -599,6 +594,7 @@ async fn reading_state_for_reports_the_status_and_progress_clocks_separately() {
             kobo_location: Some("{\"Value\":\"kobo.2.1\"}".into()),
             client_updated_at: Some(1_700_001_000),
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -637,6 +633,7 @@ async fn reading_state_for_reports_a_zero_status_clock_for_a_position_only_book(
             kobo_location: Some("{\"Value\":\"kobo.1.1\"}".into()),
             client_updated_at: Some(1_700_001_000),
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -662,10 +659,7 @@ async fn reading_state_for_is_scoped_to_the_requesting_user() {
     crate::read_status::set_read_status(
         &pool,
         bob,
-        &omnibus_shared::SetReadStatus {
-            book_uuid: uuid.clone(),
-            status: ReadStatus::Finished,
-        },
+        &omnibus_shared::SetReadStatus::legacy(uuid.clone(), ReadStatus::Finished),
     )
     .await
     .unwrap();

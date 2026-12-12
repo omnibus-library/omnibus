@@ -3,6 +3,8 @@
 //! Accepts a discriminated `{ format: "epub" | "audio" }` payload and fans
 //! out to per-format write paths in `omnibus_db::progress`.
 
+use std::collections::BTreeMap;
+
 use axum::{
     extract::{Path, Query, State},
     response::{IntoResponse, Response},
@@ -10,8 +12,8 @@ use axum::{
 };
 use omnibus_db::{self as db, progress::ProgressError};
 use omnibus_shared::{
-    BookProgress, ProgressQuery, ProgressRecord, ProgressUpdate, RecentProgressQuery, ResumePoint,
-    SessionReport, SessionsRecorded, SESSION_BATCH_CAP,
+    BookProgress, ProgressQuery, ProgressRecord, ProgressUpdate, ReadOrigin, RecentProgressQuery,
+    ResumePoint, SessionReport, SessionsRecorded, SESSION_BATCH_CAP,
 };
 
 use super::{internal, stats::viewer_error, AppState};
@@ -30,9 +32,11 @@ const RECENT_LIMIT_CAP: i64 = 20;
 /// `book_file_id` also loses to a stored one that names a file of a multi-file audiobook.
 /// For an EPUB `epub_cfi` the server stores its own `progress_percent` for that position, where
 /// it has measured the book, in place of the one you sent. The response is the position the
-/// server kept, yours or the stored one. A book you
-/// haven't given a read status becomes `reading`; one you have keeps its status. Starting a book
-/// you hadn't started this way brings back a series you hid from your home page.
+/// server kept, yours or the stored one. A position that moves on a book that is `unread` or
+/// `want_to_read` opens a read, so the book becomes `reading`; a finished or DNF book reopens
+/// only on real reading (see `POST /api/progress/sessions`). `read_client_id` names a read this
+/// write opens. Starting a book you hadn't started this way brings back a series you hid from
+/// your home page.
 #[utoipa::path(
     post,
     path = "/api/progress",
@@ -40,7 +44,7 @@ const RECENT_LIMIT_CAP: i64 = 20;
     request_body = ProgressUpdate,
     responses(
         (status = 200, description = "The position the server kept.", body = ProgressRecord),
-        (status = 400, description = "The position doesn't fit its format: it is missing or blank, sets a field of the other format, has `progress_percent` outside 0 to 100, a `book_file_id` below 1 or a negative `client_updated_at`, or `book_uuid` is blank."),
+        (status = 400, description = "The position doesn't fit its format: it is missing or blank, sets a field of the other format, has `progress_percent` outside 0 to 100, a `book_file_id` below 1 or a negative `client_updated_at`, `book_uuid` is blank, or `read_client_id` is blank or over 64 characters."),
         (status = 404, description = "No book has that `book_uuid`."),
     ),
 )]
@@ -131,7 +135,11 @@ pub(super) async fn get_recent_progress(
 /// Stores a batch of up to 500 reading or listening sessions, each a stretch of time spent
 /// in one book. Sessions for a book the server doesn't know are dropped. Give each session a
 /// `client_id` and a batch is safe to send again: a repeated `client_id` isn't stored twice.
-/// The batch is stored whole or not at all.
+/// The batch is stored whole or not at all. Real reading reopens a finished or DNF book: a
+/// sitting (sessions with no break over 15 minutes) of five minutes, which on a finished
+/// book also needs the position to have moved since the finish, or a percentage point gained
+/// since the book was last closed. A sitting of a minute or more marks reading in an open
+/// read. `read_client_id` names a read a session opens.
 #[utoipa::path(
     post,
     path = "/api/progress/sessions",
@@ -139,7 +147,7 @@ pub(super) async fn get_recent_progress(
     request_body = Vec<SessionReport>,
     responses(
         (status = 200, description = "The batch is stored.", body = SessionsRecorded),
-        (status = 400, description = "A session is invalid: `book_uuid` is blank, a time is negative, `ended_at` is before `started_at`, `progress_units` is negative, `client_id` or `time_zone` is blank or too long, or `utc_offset_minutes` is outside -720 to 840."),
+        (status = 400, description = "A session is invalid: `book_uuid` is blank, a time is negative, `ended_at` is before `started_at`, `progress_units` is negative, `client_id`, `time_zone` or `read_client_id` is blank or too long, or `utc_offset_minutes` is outside -720 to 840."),
         (status = 422, description = "The batch holds more than 500 sessions."),
     ),
 )]
@@ -178,6 +186,9 @@ pub(super) async fn post_sessions(
         Err(e) => return internal("resolve_bulk", e),
     };
     let mut inserted = 0usize;
+    // Per book, the latest end among the rows actually inserted and one read handle:
+    // a replayed batch inserts nothing and so reopens nothing.
+    let mut landed: BTreeMap<&str, (i64, Option<&str>)> = BTreeMap::new();
     for r in &reports {
         // Missing entry = uuid unknown in both `books` and `merged_uuids`.
         // Same best-effort skip semantics `record_session_tx` used to enforce
@@ -186,10 +197,24 @@ pub(super) async fn post_sessions(
         let Some(canonical) = resolved.get(&r.book_uuid) else {
             continue;
         };
-        if let Err(e) = db::progress::insert_session_tx(&mut tx, user.id, r, canonical).await {
-            return internal("insert_session", e);
+        match db::progress::insert_session_tx(&mut tx, user.id, r, canonical).await {
+            Ok(true) => {
+                let entry = landed.entry(canonical).or_insert((r.ended_at, None));
+                entry.0 = entry.0.max(r.ended_at);
+                entry.1 = entry.1.or(r.read_client_id.as_deref());
+            }
+            Ok(false) => {}
+            Err(e) => return internal("insert_session", e),
         }
         inserted += 1;
+    }
+    for (book_uuid, (ended_at, handle)) in landed {
+        let activity = db::read_status::Activity::session(ended_at, handle, ReadOrigin::Web);
+        if let Err(e) =
+            db::read_status::record_activity_tx(&mut tx, user.id, book_uuid, &activity).await
+        {
+            return internal("record_session_activity", e);
+        }
     }
     if let Err(e) = tx.commit().await {
         return internal("commit", e);

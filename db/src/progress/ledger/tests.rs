@@ -17,6 +17,34 @@ const PAST_GAP: i64 = IDLE_GAP_SECS + 1;
 
 const UUID: &str = "uuid-a";
 
+/// [`observe_percent_tx`] on its own transaction.
+async fn observe_percent(
+    pool: &SqlitePool,
+    user_id: i64,
+    book_uuid: &str,
+    format: ProgressFormat,
+    percent: i64,
+    observed_at: i64,
+) -> Result<bool, ProgressError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let forward =
+        observe_percent_tx(&mut tx, user_id, book_uuid, format, percent, observed_at).await?;
+    tx.commit().await?;
+    Ok(forward)
+}
+
+/// The stored `(sitting_base_percent, sitting_max_percent)` for the epub mark.
+async fn base_and_max(pool: &SqlitePool, user: i64) -> (Option<i64>, i64) {
+    sqlx::query_as(
+        "SELECT sitting_base_percent, sitting_max_percent FROM reading_progress_marks
+          WHERE user_id = ? AND format = 'epub'",
+    )
+    .bind(user)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
 /// The whole ledger for one book rolled up to days, as `(day, percent_gained)`
 /// ascending, read back at `offset_minutes`.
 ///
@@ -61,10 +89,10 @@ async fn clock(pool: &SqlitePool, user: i64) -> Option<i64> {
         .flatten()
 }
 
-async fn observe(pool: &SqlitePool, user: i64, percent: i64, at: i64) {
+async fn observe(pool: &SqlitePool, user: i64, percent: i64, at: i64) -> bool {
     observe_percent(pool, user, UUID, ProgressFormat::Epub, percent, at)
         .await
-        .unwrap();
+        .unwrap()
 }
 
 #[tokio::test]
@@ -439,4 +467,47 @@ async fn pages_ledger_epoch_propagates_a_db_error_when_the_pool_is_closed() {
 
     let err = pages_ledger_epoch(&pool).await.unwrap_err();
     assert!(matches!(err, ProgressError::Sqlx(_)), "got {err:?}");
+}
+
+#[tokio::test]
+async fn observe_percent_tx_reports_forward_only_for_accrued_ground_or_a_first_step_in() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+
+    assert!(
+        observe(&pool, user, 10, T0).await,
+        "first observation past the start"
+    );
+    assert!(observe(&pool, user, 15, T0 + 60).await);
+    assert!(
+        !observe(&pool, user, 12, T0 + 120).await,
+        "a step back is not forward"
+    );
+    assert!(
+        !observe(&pool, user, 15, T0 + 180).await,
+        "back to the mark gains nothing"
+    );
+}
+
+#[tokio::test]
+async fn observe_percent_tx_keeps_the_sitting_base_while_the_sitting_continues() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+
+    observe(&pool, user, 34, T0).await;
+    observe(&pool, user, 36, T0 + 60).await;
+
+    assert_eq!(base_and_max(&pool, user).await, (Some(34), 36));
+}
+
+#[tokio::test]
+async fn observe_percent_tx_opens_a_sitting_at_the_higher_of_its_start_and_the_last_reach() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    observe(&pool, user, 100, T0).await;
+
+    // Opening a finished book at a highlight: base 100, max 40, so no point gained.
+    observe(&pool, user, 40, T0 + PAST_GAP).await;
+
+    assert_eq!(base_and_max(&pool, user).await, (Some(100), 40));
 }

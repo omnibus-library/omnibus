@@ -489,10 +489,7 @@ async fn sync_delta_emits_a_state_change_when_read_status_moves_elsewhere() {
     crate::read_status::set_read_status(
         &pool,
         user,
-        &omnibus_shared::SetReadStatus {
-            book_uuid: uuid.clone(),
-            status: omnibus_shared::ReadStatus::Finished,
-        },
+        &omnibus_shared::SetReadStatus::legacy(uuid.clone(), omnibus_shared::ReadStatus::Finished),
     )
     .await
     .unwrap();
@@ -523,10 +520,7 @@ async fn sync_delta_announces_an_offline_status_dated_before_the_devices_last_sy
     crate::read_status::set_read_status_at_tx(
         &mut tx,
         user,
-        &omnibus_shared::SetReadStatus {
-            book_uuid: uuid.clone(),
-            status: omnibus_shared::ReadStatus::Finished,
-        },
+        &omnibus_shared::SetReadStatus::legacy(uuid.clone(), omnibus_shared::ReadStatus::Finished),
         now - 100,
     )
     .await
@@ -750,10 +744,7 @@ async fn sync_delta_prefers_a_metadata_change_over_a_state_change() {
     crate::read_status::set_read_status(
         &pool,
         user,
-        &omnibus_shared::SetReadStatus {
-            book_uuid: uuid.clone(),
-            status: omnibus_shared::ReadStatus::Reading,
-        },
+        &omnibus_shared::SetReadStatus::legacy(uuid.clone(), omnibus_shared::ReadStatus::Reading),
     )
     .await
     .unwrap();

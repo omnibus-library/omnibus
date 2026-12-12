@@ -78,30 +78,50 @@ pub(super) const USER_SESSION_ROWS: &str = concat!(
     kept!("listening_sessions")
 );
 
-/// Book-level completion events for a user, unioned across the two ways a book
-/// can be "finished": a 100% journal entry (keyed on `created_at`) and an
-/// explicit read-status `finished` (keyed on `finished_at`). Callers window on
-/// `finished_at` and `COUNT(DISTINCT book_uuid)` so a book finished both ways
-/// counts once. Bind order is `user_id, user_id`.
+/// Completion events for a user, unioned across the two ways a book can be
+/// "finished": a 100% journal entry (keyed on `created_at`) and a finished read
+/// (keyed on its end; a deleted or undated read is no completion). `is_read`
+/// tells them apart for [`live_completions`], which counts each finished read
+/// once and a journal-only book once. Bind order is `user_id, user_id`.
 pub(super) const FINISHED_EVENTS: &str = concat!(
-    "SELECT book_uuid, created_at AS finished_at FROM journal_entries \
+    "SELECT book_uuid, created_at AS finished_at, 0 AS is_read FROM journal_entries \
         WHERE user_id = ? AND progress = 100 AND ",
     kept!("journal_entries"),
     " \
      UNION ALL \
-     SELECT book_uuid, finished_at FROM book_read_status \
-        WHERE user_id = ? AND status = 'finished' AND finished_at IS NOT NULL AND ",
-    kept!("book_read_status")
+     SELECT book_uuid, ended_at AS finished_at, 1 AS is_read FROM reading_attempts \
+        WHERE user_id = ? AND outcome = 'finished' AND deleted_at IS NULL \
+          AND ended_at IS NOT NULL AND ",
+    kept!("reading_attempts")
 );
 
 /// [`FINISHED_EVENTS`] narrowed to completions on a book that still exists, the
 /// liveness filter **every** completion metric shares (so one that opts out has
-/// to do so visibly). Same `(book_uuid, finished_at)` shape, same two binds.
+/// to do so visibly). Same `(book_uuid, finished_at, is_read)` shape, same two binds.
 pub(super) fn live_finished_events() -> String {
     format!(
-        "SELECT f.book_uuid AS book_uuid, f.finished_at AS finished_at \
+        "SELECT f.book_uuid AS book_uuid, f.finished_at AS finished_at, f.is_read AS is_read \
          FROM ({FINISHED_EVENTS}) f \
          JOIN books b ON b.uuid = f.book_uuid"
+    )
+}
+
+/// One `(book_uuid, finished_at)` row per completion whose time passes `window`
+/// (a predicate on `f.finished_at`): every finished read, so a reread counts
+/// again, and a book's newest 100% journal entry only when no read of it
+/// finished in the window — finishing it both ways is one completion. Binds:
+/// `user_id, user_id`, then `window`'s.
+pub(super) fn live_completions(window: &str) -> String {
+    format!(
+        "SELECT book_uuid, finished_at FROM ( \
+             SELECT f.book_uuid AS book_uuid, f.finished_at AS finished_at, f.is_read AS is_read, \
+                    MAX(f.is_read) OVER (PARTITION BY f.book_uuid) AS any_read, \
+                    ROW_NUMBER() OVER ( \
+                        PARTITION BY f.book_uuid, f.is_read ORDER BY f.finished_at DESC \
+                    ) AS nth \
+             FROM ({}) f WHERE {window} \
+         ) WHERE is_read = 1 OR (any_read = 0 AND nth = 1)",
+        live_finished_events()
     )
 }
 
@@ -426,16 +446,16 @@ pub(super) async fn as_of(
 /// Total completions in the window under the same definition as
 /// [`finished_books`], uncapped — the rail is limited to
 /// [`FINISHED_BOOKS_LIMIT`] rows but `books_finished` must reflect the
-/// real count. Counts distinct live books finished via either a 100% journal
-/// entry or an explicit read-status `finished` (see [`FINISHED_EVENTS`]).
+/// real count. Counts each completion on a live book (see [`live_completions`]):
+/// a book finished twice counts twice.
 pub(super) async fn finished_count(
     pool: &SqlitePool,
     user_id: i64,
     start: i64,
 ) -> Result<i64, StatsError> {
     let sql = format!(
-        "SELECT COUNT(DISTINCT f.book_uuid) FROM ({}) f WHERE f.finished_at >= ?",
-        live_finished_events()
+        "SELECT COUNT(*) FROM ({})",
+        live_completions("f.finished_at >= ?")
     );
     Ok(sqlx::query_scalar(&sql)
         .bind(user_id)
@@ -445,11 +465,11 @@ pub(super) async fn finished_count(
         .await?)
 }
 
-/// Books completed in the window, from either a 100% journal entry or an explicit
-/// read-status `finished` (see [`FINISHED_EVENTS`]); a book finished both ways
-/// collapses to one row with the newest completion moment. Ghosted books are
-/// omitted from the rail and the count. Capped at [`FINISHED_BOOKS_LIMIT`] newest
-/// completions. Titles and authors read the effective (override-aware) value.
+/// Completions in the window (see [`live_completions`]), one row each: a book
+/// finished twice is listed twice, and a book finished both ways once. Ghosted
+/// books are omitted from the rail and the count. Capped at
+/// [`FINISHED_BOOKS_LIMIT`] newest completions. Titles and authors read the
+/// effective (override-aware) value.
 pub(super) async fn finished_books(
     pool: &SqlitePool,
     user_id: i64,
@@ -459,18 +479,17 @@ pub(super) async fn finished_books(
         "SELECT b.uuid AS uuid,
                 {} AS title,
                 {} AS author,
-                MAX(f.finished_at) AS finished_at,
+                f.finished_at AS finished_at,
                 MAX(b.has_cover) AS has_cover,
                 MAX(ur.half_stars) AS half_stars
-         FROM ({FINISHED_EVENTS}) f
+         FROM ({}) f
          JOIN books b ON b.uuid = f.book_uuid
          LEFT JOIN books_authors_link bal ON bal.book = b.id AND bal.position = 0
          LEFT JOIN authors a ON a.id = bal.author
          {}
          LEFT JOIN reviews ur ON ur.user_id = ? AND ur.book_uuid = b.uuid
-         WHERE f.finished_at >= ?
-         GROUP BY b.uuid
-         ORDER BY finished_at DESC
+         GROUP BY b.uuid, f.finished_at
+         ORDER BY f.finished_at DESC, b.uuid
          LIMIT ?",
         concat!(
             "COALESCE(",
@@ -478,13 +497,14 @@ pub(super) async fn finished_books(
             ", 'Untitled') COLLATE NOCASE"
         ),
         effective_text_sql!("$.creators[0].name"; "a.name"),
+        live_completions("f.finished_at >= ?"),
         override_join_sql!()
     );
     let rows = sqlx::query(&sql)
         .bind(user_id)
         .bind(user_id)
-        .bind(user_id)
         .bind(start)
+        .bind(user_id)
         .bind(FINISHED_BOOKS_LIMIT)
         .fetch_all(pool)
         .await?;
@@ -606,10 +626,9 @@ async fn sum_seconds_bounded(
         .await?)
 }
 
-/// Count of distinct live books finished (either source, see
-/// [`FINISHED_EVENTS`]) with the completion moment in `[start, end)`. Shares
-/// [`finished_count`]'s definition exactly, so the drill-in's delta compares
-/// two counts of the same thing.
+/// Count of completions on live books (see [`live_completions`]) with the
+/// completion moment in `[start, end)`. Shares [`finished_count`]'s definition
+/// exactly, so the drill-in's delta compares two counts of the same thing.
 pub(super) async fn finished_count_bounded(
     pool: &SqlitePool,
     user_id: i64,
@@ -617,9 +636,8 @@ pub(super) async fn finished_count_bounded(
     end: i64,
 ) -> Result<i64, StatsError> {
     let sql = format!(
-        "SELECT COUNT(DISTINCT f.book_uuid) FROM ({}) f
-         WHERE f.finished_at >= ? AND f.finished_at < ?",
-        live_finished_events()
+        "SELECT COUNT(*) FROM ({})",
+        live_completions("f.finished_at >= ? AND f.finished_at < ?")
     );
     Ok(sqlx::query_scalar(&sql)
         .bind(user_id)
@@ -662,7 +680,7 @@ pub(super) async fn listening_daily(
 
 /// Books finished per calendar month over the trailing 12 months (oldest first,
 /// ending at the current month), independent of any windowing. Uses the same
-/// completion definition as [`finished_books`] (see [`FINISHED_EVENTS`]). A month
+/// completion definition as [`finished_books`] (see [`live_completions`]). A month
 /// with no finishes comes back as zero rather than being omitted.
 pub(super) async fn books_per_month(
     pool: &SqlitePool,
@@ -674,14 +692,19 @@ pub(super) async fn books_per_month(
     // December's finishes off the end of a reader east of UTC every year.
     let sql = format!(
         "WITH RECURSIVE {}
-         SELECT months.month AS month, COUNT(DISTINCT f.book_uuid) AS books
+         SELECT months.month AS month, COUNT(f.book_uuid) AS books
          FROM months
          LEFT JOIN ({}) f
                ON {} = months.month
          GROUP BY months.month
          ORDER BY months.month",
         calendar::month_spine(offset_minutes),
-        live_finished_events(),
+        // Cut to the spine, as `finished_count` is cut to its window: an old finished
+        // read must not hide a recent journal-only finish of the same book.
+        live_completions(&format!(
+            "{} BETWEEN (SELECT MIN(month) FROM months) AND (SELECT MAX(month) FROM months)",
+            calendar::local_month("f.finished_at", offset_minutes)
+        )),
         calendar::local_month("f.finished_at", offset_minutes)
     );
     let rows = sqlx::query(&sql)

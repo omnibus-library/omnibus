@@ -37,13 +37,21 @@ fn review(user_id: i64, half_stars: i64, ts: i64) -> ReviewRow {
     }
 }
 
+/// A summary row as a status written at `ts` leaves it, with the one read behind
+/// a `finished` or `reading` status (see [`seed_status`]).
 fn status(user_id: i64, status: &str, ts: i64) -> ReadStatusRow {
+    let has_read = matches!(status, "finished" | "reading");
     ReadStatusRow {
         user_id,
         status: status.into(),
         updated_at: ts,
         finished_at: (status == "finished").then_some(ts),
         auto_started: false,
+        chosen: None,
+        chosen_at: None,
+        started_at: (status == "reading").then_some(ts),
+        stopped_at: None,
+        read_count: i64::from(has_read),
     }
 }
 
@@ -70,11 +78,13 @@ impl Ctx {
     }
 }
 
+/// Write `row` and the read its status stands for: a finished read ending at its
+/// `finished_at`, or an open read with reading in it starting at its `started_at`.
 async fn seed_status(pool: &sqlx::SqlitePool, book_uuid: &str, row: &ReadStatusRow) {
     sqlx::query(
         "INSERT INTO book_read_status (user_id, book_uuid, status, updated_at, finished_at,
-                                       auto_started)
-         VALUES (?, ?, ?, ?, ?, ?)",
+                                       auto_started, started_at, read_count)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(row.user_id)
     .bind(book_uuid)
@@ -82,6 +92,26 @@ async fn seed_status(pool: &sqlx::SqlitePool, book_uuid: &str, row: &ReadStatusR
     .bind(row.updated_at)
     .bind(row.finished_at)
     .bind(row.auto_started)
+    .bind(row.started_at)
+    .bind(row.read_count)
+    .execute(pool)
+    .await
+    .unwrap();
+    if row.read_count == 0 {
+        return;
+    }
+    let outcome = (row.status == "finished").then_some("finished");
+    sqlx::query(
+        "INSERT INTO reading_attempts
+             (user_id, book_uuid, started_at, ended_at, outcome, last_activity_at, origin)
+         VALUES (?, ?, ?, ?, ?, ?, 'manual')",
+    )
+    .bind(row.user_id)
+    .bind(book_uuid)
+    .bind(row.started_at)
+    .bind(row.finished_at)
+    .bind(outcome)
+    .bind(row.started_at)
     .execute(pool)
     .await
     .unwrap();
@@ -141,8 +171,9 @@ type Curation = (Option<ReadStatusRow>, Option<ReviewRow>);
 
 async fn curation_of(pool: &sqlx::SqlitePool, user: i64, book_uuid: &str) -> Curation {
     let read_status = sqlx::query_as(
-        "SELECT user_id, status, updated_at, finished_at, auto_started FROM book_read_status
-          WHERE user_id = ? AND book_uuid = ?",
+        "SELECT user_id, status, updated_at, finished_at, auto_started, chosen, chosen_at,
+                started_at, stopped_at, read_count
+           FROM book_read_status WHERE user_id = ? AND book_uuid = ?",
     )
     .bind(user)
     .bind(book_uuid)

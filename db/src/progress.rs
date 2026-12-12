@@ -17,15 +17,20 @@ mod upsert;
 mod tests;
 
 pub use enrich::{fill_derived_epub_cfi, resolve_listening, ListeningPoint};
-pub use ledger::{pages_ledger_epoch, SLOT_SECS};
+pub use ledger::{pages_ledger_epoch, rebaseline_sittings_tx, SLOT_SECS};
 pub use resume::{recent_progress, resume_points};
-pub use session::{insert_session_tx, record_session, record_session_tx};
+pub use session::{
+    insert_session_tx, record_session, record_session_from, record_session_from_tx,
+    record_session_tx,
+};
 pub use state::{
     attach_derived_kobo_location, attach_derived_percent, book_progress, derive_epub_percent,
     get_playback_rate, get_progress, scale_epub_percent, set_kobo_statistics_tx, set_playback_rate,
     spawn_epub_percent_derivation, KoboStatistics,
 };
-pub use upsert::{upsert_koreader_progress_tx, upsert_progress, upsert_progress_tx};
+pub use upsert::{
+    upsert_koreader_progress_tx, upsert_progress, upsert_progress_from_tx, upsert_progress_tx,
+};
 
 /// Failure space for the position and session-report writes.
 #[derive(Debug, thiserror::Error)]
@@ -34,6 +39,15 @@ pub enum ProgressError {
     BookNotFound,
     #[error(transparent)]
     Sqlx(#[from] sqlx::Error),
+}
+
+impl From<crate::read_status::ReadStatusError> for ProgressError {
+    fn from(e: crate::read_status::ReadStatusError) -> Self {
+        match e {
+            crate::read_status::ReadStatusError::BookNotFound => ProgressError::BookNotFound,
+            crate::read_status::ReadStatusError::Sqlx(inner) => ProgressError::Sqlx(inner),
+        }
+    }
 }
 
 impl From<crate::hls::HlsError> for ProgressError {

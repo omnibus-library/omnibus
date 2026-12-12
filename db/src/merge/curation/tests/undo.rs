@@ -27,18 +27,21 @@ async fn undo_merge_returns_curation_to_each_book_when_the_absorbed_side_won() {
     let out = merge_books(&pool, &source, &target, Some(user))
         .await
         .unwrap();
-    // The newer side's status wins; the two reviews fold into one.
+    // The status is worked out from both books' reads: a finish and an open read
+    // make a reread. The two reviews fold into one.
     let absorbed = review(user, 5, 2_000);
+    let (merged_status, merged_review) = curation_of(&pool, user, &target).await;
     assert_eq!(
-        curation_of(&pool, user, &target).await,
-        (
-            Some(status(user, "finished", 2_000)),
-            Some(ReviewRow {
-                notes_md: Some("notes 2000\n\nnotes 1000".into()),
-                created_at: Some(980),
-                ..absorbed
-            })
-        )
+        merged_status.map(|s| (s.status, s.read_count)),
+        Some(("rereading".to_owned(), 2))
+    );
+    assert_eq!(
+        merged_review,
+        Some(ReviewRow {
+            notes_md: Some("notes 2000\n\nnotes 1000".into()),
+            created_at: Some(980),
+            ..absorbed
+        })
     );
 
     undo_merge(&pool, out.merge_log_id).await.unwrap();
@@ -73,16 +76,18 @@ async fn undo_merge_recreates_curation_the_merge_deleted_when_the_survivor_won()
         .await
         .unwrap();
     let survivor = review(user, 8, 3_000);
+    let (merged_status, merged_review) = curation_of(&pool, user, &target).await;
     assert_eq!(
-        curation_of(&pool, user, &target).await,
-        (
-            Some(status(user, "reading", 3_000)),
-            Some(ReviewRow {
-                notes_md: Some("notes 3000\n\nnotes 2000".into()),
-                created_at: Some(1_980),
-                ..survivor
-            })
-        )
+        merged_status.map(|s| s.status),
+        Some("rereading".to_owned())
+    );
+    assert_eq!(
+        merged_review,
+        Some(ReviewRow {
+            notes_md: Some("notes 3000\n\nnotes 2000".into()),
+            created_at: Some(1_980),
+            ..survivor
+        })
     );
 
     undo_merge(&pool, out.merge_log_id).await.unwrap();
@@ -464,6 +469,9 @@ async fn undo_merge_leaves_curation_and_identifiers_alone_for_an_older_merge_log
     rewrite_snapshot(&pool, out.merge_log_id, |obj| {
         assert!(obj.remove("curation").is_some());
         assert!(obj.remove("identifiers_added_to_target").is_some());
+        // A log that old predates reads, so it moved none.
+        let moved = obj["relocation"]["moved"].as_object_mut().unwrap();
+        assert!(moved.remove("reading_attempts").is_some());
     })
     .await;
 

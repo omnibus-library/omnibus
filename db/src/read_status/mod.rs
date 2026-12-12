@@ -1,16 +1,31 @@
-//! Per-user read/unread state CRUD — one row per `(user, book)`, last-write-wins,
-//! soft-referencing `books.uuid` via the merged-uuid resolver (mirrors `ratings`,
-//! so a pruned book detaches rather than deleting). `finished_at` is stamped when
-//! a book becomes `finished` and cleared otherwise, so the stats "finished"
-//! aggregations can window completions like the journal path windows `created_at`.
-//! The other writer is a position: `progress::upsert_progress_tx` creates a
-//! `reading` row for a book that has none, and a KOReader one starts an `unread` book.
-//! Either start brings back a series the reader hid from their home page.
+//! Per-reader reading status, worked out from every read of a book. Each read
+//! is a `reading_attempts` row; `book_read_status` caches the derived status
+//! plus the reader's last Unread / Want to read, so list queries never join the
+//! reads. Every writer — REST, positions, sessions, Kobo, KOReader, kosync and
+//! merge — goes through the entry points here, which end by rewriting that
+//! summary row: [`choose_tx`], [`finish_tx`], [`record_activity_tx`] and
+//! [`delete_read_tx`].
+//!
+//! Books are soft-referenced by canonical `books.uuid` (resolved through the
+//! merged-uuid ledger), so a pruned book detaches its reads rather than deleting
+//! them. A status that starts a book brings back a series the reader hid.
 
-use omnibus_shared::{ReadStatus, ReadStatusRecord, SetReadStatus};
+use omnibus_shared::{
+    ReadOrigin, ReadStatusRecord, ReadingAttempt, SessionLogEntry, SetReadStatus,
+};
 use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
 use crate::{resolve_canonical_book_uuid, resolve_canonical_book_uuid_exec};
+
+mod activity;
+mod attempts;
+mod derive;
+mod log;
+mod rules;
+
+pub use activity::Activity;
+pub use derive::{derive, latest_closed, ReadFact};
+pub use log::{assign_sittings, Span};
 
 /// Failure space for the read-status reads and writes.
 #[derive(Debug, thiserror::Error)]
@@ -37,79 +52,25 @@ impl From<crate::books::BooksError> for ReadStatusError {
     }
 }
 
-/// Row → record, reading the persisted status token fail-open.
-fn record_from_row(
-    book_uuid: String,
-    row: &sqlx::sqlite::SqliteRow,
-) -> Result<ReadStatusRecord, sqlx::Error> {
-    Ok(ReadStatusRecord {
-        book_uuid,
-        status: ReadStatus::from_db(row.try_get::<String, _>("status")?.as_str()),
-        updated_at: row.try_get::<i64, _>("updated_at")?,
-        finished_at: row.try_get::<Option<i64>, _>("finished_at")?,
-        updated_at_iso: None,
-    }
-    .with_iso())
+/// A read named by its server id or by the handle the device gave it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReadRef {
+    Id(i64),
+    Client(String),
 }
 
-/// The row a write just left for `(user, book)`.
-async fn read_back(
+async fn canonical_tx(
     tx: &mut Transaction<'_, Sqlite>,
-    user_id: i64,
-    book_uuid: String,
-) -> Result<ReadStatusRecord, ReadStatusError> {
-    let row = sqlx::query(
-        "SELECT status, updated_at, finished_at FROM book_read_status
-         WHERE user_id = ? AND book_uuid = ?",
-    )
-    .bind(user_id)
-    .bind(&book_uuid)
-    .fetch_one(&mut **tx)
-    .await?;
-    Ok(record_from_row(book_uuid, &row)?)
-}
-
-/// The status `(user, book)` holds before a write; `None` for a book with no row.
-async fn prior_status(
-    tx: &mut Transaction<'_, Sqlite>,
-    user_id: i64,
     book_uuid: &str,
-) -> Result<Option<ReadStatus>, sqlx::Error> {
-    let status: Option<String> = sqlx::query_scalar(
-        "SELECT status FROM book_read_status WHERE user_id = ? AND book_uuid = ?",
-    )
-    .bind(user_id)
-    .bind(book_uuid)
-    .fetch_optional(&mut **tx)
-    .await?;
-    Ok(status.map(|s| ReadStatus::from_db(&s)))
+) -> Result<String, ReadStatusError> {
+    resolve_canonical_book_uuid_exec(&mut **tx, book_uuid)
+        .await?
+        .ok_or(ReadStatusError::BookNotFound)
 }
 
-/// A book that goes from no status or `unread` to `reading` is a new start: bring back the series
-/// the reader hid from home. A write that lost leaves the status unread and does nothing.
-async fn unhide_if_started(
-    tx: &mut Transaction<'_, Sqlite>,
-    user_id: i64,
-    prior: Option<ReadStatus>,
-    now: &ReadStatusRecord,
-) -> Result<(), sqlx::Error> {
-    let was_unstarted = matches!(prior, None | Some(ReadStatus::Unread));
-    if was_unstarted && now.status == ReadStatus::Reading {
-        crate::series_progress::unhide_series_of_book_tx(
-            tx,
-            user_id,
-            &now.book_uuid,
-            now.updated_at,
-        )
-        .await?;
-    }
-    Ok(())
-}
-
-/// Upsert the read state for `(user, book)` and return the new server-authoritative
-/// record, keyed on the **canonical** `books.uuid` (`BookNotFound` if never indexed).
-/// `finished_at` is set to now when transitioning into `finished`, preserved when
-/// re-affirming it, and cleared to NULL for `unread` / `reading`.
+/// Apply `update` (the reader's choice, at its `at` or now) on its own transaction and
+/// return the new summary, keyed on the **canonical** uuid (`BookNotFound` if never
+/// indexed). The stored status may differ from the choice; see [`choose_tx`].
 pub async fn set_read_status(
     pool: &SqlitePool,
     user_id: i64,
@@ -119,130 +80,304 @@ pub async fn set_read_status(
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let record = set_read_status_tx(&mut tx, user_id, update).await?;
     tx.commit().await?;
-    // A status moves the stats summary's finished list, so the cached one is stale.
+    // Invalidated again after commit, so a reader racing the write can't re-cache it stale.
     crate::stats::invalidate_user(user_id);
     Ok(record)
 }
 
-/// Transaction-scoped [`set_read_status`], for callers that batch it with
-/// other writes (e.g. the Kobo `put_state` handler) inside one shared
-/// `Transaction` so a mid-batch failure rolls back every entry, not just the
-/// one that failed. The caller is responsible for committing or rolling back.
+/// Transaction-scoped [`set_read_status`]: a reader's own choice, applied in arrival
+/// order. The caller commits or rolls back.
 pub async fn set_read_status_tx(
     tx: &mut Transaction<'_, Sqlite>,
     user_id: i64,
     update: &SetReadStatus,
 ) -> Result<ReadStatusRecord, ReadStatusError> {
-    let book_uuid = resolve_canonical_book_uuid_exec(&mut **tx, &update.book_uuid)
-        .await?
-        .ok_or(ReadStatusError::BookNotFound)?;
-    let status = update.status.as_str();
-    let prior = prior_status(tx, user_id, &book_uuid).await?;
-    // `finished_at` binds `status` a second time so the CASE picks now-or-null
-    // on insert; the ON CONFLICT arm COALESCEs against the existing value so a
-    // re-affirmed `finished` keeps its original completion moment.
-    sqlx::query(
-        "INSERT INTO book_read_status (user_id, book_uuid, status, updated_at, finished_at)
-         VALUES (?, ?, ?, strftime('%s','now'),
-                 CASE WHEN ? = 'finished' THEN strftime('%s','now') ELSE NULL END)
-         ON CONFLICT(user_id, book_uuid) DO UPDATE SET
-             status = excluded.status,
-             updated_at = strftime('%s','now'),
-             auto_started = 0,
-             finished_at = CASE
-                 WHEN excluded.status = 'finished'
-                     THEN COALESCE(book_read_status.finished_at, strftime('%s','now'))
-                 ELSE NULL
-             END",
-    )
-    .bind(user_id)
-    .bind(&book_uuid)
-    .bind(status)
-    .bind(status)
-    .execute(&mut **tx)
-    .await?;
-
-    let record = read_back(tx, user_id, book_uuid).await?;
-    unhide_if_started(tx, user_id, prior, &record).await?;
-    Ok(record)
+    set_read_status_from_tx(tx, user_id, update, ReadOrigin::Manual).await
 }
 
-/// [`set_read_status_tx`], but newest-wins on `event_at` (unix seconds, clamped to now): the
-/// write lands only if it is `>=` the stored `updated_at` (or the stored status is one a position
-/// started, which no explicit status loses to), and stamps that time (and `finished_at` on a move
-/// into finished). Returns the surviving record.
+/// [`set_read_status_tx`] for a device, recording `origin` on any read it opens.
+pub async fn set_read_status_from_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    update: &SetReadStatus,
+    origin: ReadOrigin,
+) -> Result<ReadStatusRecord, ReadStatusError> {
+    let book_uuid = canonical_tx(tx, &update.book_uuid).await?;
+    let now = crate::auth::now_unix();
+    let at = update.at.map_or(now, |at| at.min(now));
+    let handle = update.read_client_id.as_deref();
+    Ok(rules::choose_tx(
+        tx,
+        user_id,
+        &book_uuid,
+        update.resolved(),
+        at,
+        handle,
+        origin,
+    )
+    .await?)
+}
+
+/// [`set_read_status_tx`], but newest-wins on `event_at` (unix seconds, clamped to now):
+/// the choice applies only if it is `>=` the stored `updated_at`, or the stored status
+/// is one a position started, which no explicit status loses to. A lost write returns
+/// the stored record untouched.
 pub async fn set_read_status_at_tx(
     tx: &mut Transaction<'_, Sqlite>,
     user_id: i64,
     update: &SetReadStatus,
     event_at: i64,
 ) -> Result<ReadStatusRecord, ReadStatusError> {
-    let book_uuid = resolve_canonical_book_uuid_exec(&mut **tx, &update.book_uuid)
-        .await?
-        .ok_or(ReadStatusError::BookNotFound)?;
-    let prior = prior_status(tx, user_id, &book_uuid).await?;
-    // The cast matters: `strftime` is TEXT, which SQLite ranks above every INTEGER, so a bare
-    // `MIN(?, strftime(..))` would never clamp (see `progress::upsert`).
-    sqlx::query(
-        "INSERT INTO book_read_status (user_id, book_uuid, status, updated_at, finished_at)
-         VALUES (?1, ?2, ?3, MIN(?4, CAST(strftime('%s','now') AS INTEGER)),
-                 CASE WHEN ?3 = 'finished'
-                      THEN MIN(?4, CAST(strftime('%s','now') AS INTEGER)) END)
-         ON CONFLICT(user_id, book_uuid) DO UPDATE SET
-             status = excluded.status,
-             updated_at = excluded.updated_at,
-             auto_started = 0,
-             finished_at = CASE
-                 WHEN excluded.status = 'finished'
-                     THEN COALESCE(book_read_status.finished_at, excluded.updated_at)
-                 ELSE NULL
-             END
-         WHERE excluded.updated_at >= book_read_status.updated_at
-            OR book_read_status.auto_started = 1",
-    )
-    .bind(user_id)
-    .bind(&book_uuid)
-    .bind(update.status.as_str())
-    .bind(event_at)
-    .execute(&mut **tx)
-    .await?;
-    let record = read_back(tx, user_id, book_uuid).await?;
-    unhide_if_started(tx, user_id, prior, &record).await?;
-    // A landed write keeps its event time (never later than `event_at`), which a Kobo
-    // that synced since would read as already seen.
-    if record.updated_at <= event_at {
-        crate::kobo::delta::reannounce_state_since(
-            tx,
-            user_id,
-            &record.book_uuid,
-            record.updated_at,
-        )
-        .await?;
-    }
-    Ok(record)
+    set_read_status_at_from_tx(tx, user_id, update, event_at, ReadOrigin::Manual).await
 }
 
-/// Move a canonical `book_uuid`'s `unread` to `reading` when a device position at `at` is
-/// newer, as opening it in the web reader does; any other status, or none, is left alone.
-pub async fn start_unread_at_tx(
+/// [`set_read_status_at_tx`] for a device, recording `origin` on any read it opens.
+pub async fn set_read_status_at_from_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    update: &SetReadStatus,
+    event_at: i64,
+    origin: ReadOrigin,
+) -> Result<ReadStatusRecord, ReadStatusError> {
+    let book_uuid = canonical_tx(tx, &update.book_uuid).await?;
+    let at = event_at.min(crate::auth::now_unix());
+    if let Some(prior) = rules::load_prior(tx, user_id, &book_uuid).await? {
+        if at < prior.updated_at && !prior.auto_started {
+            return stored_record(tx, user_id, &book_uuid).await;
+        }
+    }
+    let handle = update.read_client_id.as_deref();
+    Ok(rules::choose_tx(
+        tx,
+        user_id,
+        &book_uuid,
+        update.resolved(),
+        at,
+        handle,
+        origin,
+    )
+    .await?)
+}
+
+/// Apply the reader's choice of `status` on canonical `book_uuid` at `at` (unix
+/// seconds, clamped to now by the caller). Choosing Reading on a finished book gives
+/// Rereading; Finished, Unread or Want to read first remove an open read with no
+/// reading in it. `handle` names a read this choice opens or records.
+pub async fn choose_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    book_uuid: &str,
+    status: omnibus_shared::ReadingStatus,
+    at: i64,
+    handle: Option<&str>,
+    origin: ReadOrigin,
+) -> Result<ReadStatusRecord, ReadStatusError> {
+    Ok(rules::choose_tx(tx, user_id, book_uuid, status, at, handle, origin).await?)
+}
+
+/// Finish canonical `book_uuid` at `at`: close the open read as finished, or record
+/// a finished read unless the latest read already finished.
+pub async fn finish_tx(
     tx: &mut Transaction<'_, Sqlite>,
     user_id: i64,
     book_uuid: &str,
     at: i64,
+    handle: Option<&str>,
+    origin: ReadOrigin,
+) -> Result<ReadStatusRecord, ReadStatusError> {
+    Ok(rules::finish_tx(tx, user_id, book_uuid, at, handle, origin).await?)
+}
+
+/// Report an accepted position or recorded session on canonical `book_uuid`; may
+/// open a read. One statement when a read is already open.
+pub async fn record_activity_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    book_uuid: &str,
+    activity: &Activity<'_>,
 ) -> Result<(), ReadStatusError> {
-    if prior_status(tx, user_id, book_uuid).await? == Some(ReadStatus::Unread) {
-        let update = SetReadStatus {
-            book_uuid: book_uuid.to_owned(),
-            status: ReadStatus::Reading,
-        };
-        set_read_status_at_tx(tx, user_id, &update, at).await?;
-    }
+    Ok(activity::record_activity_tx(tx, user_id, book_uuid, activity).await?)
+}
+
+/// Work canonical `book_uuid`'s status out again from its reads and stored choice,
+/// for writers that changed them directly (merge and its undo).
+pub async fn resummarize_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    book_uuid: &str,
+) -> Result<ReadStatusRecord, ReadStatusError> {
+    let prior = rules::load_prior(tx, user_id, book_uuid).await?;
+    let chosen = rules::ChosenRule::Keep(prior.as_ref().and_then(|p| p.chosen));
+    let now = crate::auth::now_unix();
+    Ok(
+        rules::rewrite_summary_tx(tx, user_id, book_uuid, prior.as_ref(), chosen, now, false)
+            .await?,
+    )
+}
+
+/// Delete one of `user_id`'s reads, on its own transaction; see [`delete_read_tx`].
+pub async fn delete_read(
+    pool: &SqlitePool,
+    user_id: i64,
+    read: &ReadRef,
+) -> Result<(), ReadStatusError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    delete_read_tx(&mut tx, user_id, read).await?;
+    tx.commit().await?;
+    crate::stats::invalidate_user(user_id);
     Ok(())
+}
+
+/// Soft-delete one of `user_id`'s reads and work the book's status out again;
+/// positions never move. Scoped to the reader, not a book, so a merge between a
+/// device queueing the delete and sending it can't strand it. A handle is
+/// tombstoned even when no read carries it, so a start queued before the delete
+/// opens nothing. An unknown or already deleted read changes nothing.
+pub async fn delete_read_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    read: &ReadRef,
+) -> Result<(), ReadStatusError> {
+    let now = crate::auth::now_unix();
+    let found: Option<(i64, String, Option<String>)> = match read {
+        ReadRef::Id(id) => {
+            sqlx::query_as(
+                "SELECT id, book_uuid, client_id FROM reading_attempts
+                  WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
+            )
+            .bind(id)
+            .bind(user_id)
+            .fetch_optional(&mut **tx)
+            .await?
+        }
+        ReadRef::Client(handle) => {
+            attempts::tombstone(tx, user_id, handle, now).await?;
+            sqlx::query_as(
+                "SELECT id, book_uuid, client_id FROM reading_attempts
+                  WHERE user_id = ? AND client_id = ? AND deleted_at IS NULL",
+            )
+            .bind(user_id)
+            .bind(handle)
+            .fetch_optional(&mut **tx)
+            .await?
+        }
+    };
+    let Some((id, book_uuid, client_id)) = found else {
+        return Ok(());
+    };
+    sqlx::query("UPDATE reading_attempts SET deleted_at = ?, updated_at = ? WHERE id = ?")
+        .bind(now)
+        .bind(now)
+        .bind(id)
+        .execute(&mut **tx)
+        .await?;
+    if let Some(handle) = client_id {
+        attempts::tombstone(tx, user_id, &handle, now).await?;
+    }
+    resummarize_tx(tx, user_id, &book_uuid).await?;
+    Ok(())
+}
+
+/// `user_id`'s reads of a book, newest first, numbered from the oldest, each with
+/// its total session time. `BookNotFound` for a uuid no book has.
+pub async fn list_reads(
+    pool: &SqlitePool,
+    user_id: i64,
+    book_uuid: &str,
+) -> Result<Vec<ReadingAttempt>, ReadStatusError> {
+    let canonical = resolve_canonical_book_uuid(pool, book_uuid)
+        .await?
+        .ok_or(ReadStatusError::BookNotFound)?;
+    let mut tx = pool.begin().await?;
+    let reads = attempts::load_reads(&mut tx, user_id, &canonical).await?;
+    let listed = log::reads_with_sittings(&mut tx, user_id, &canonical, reads).await?;
+    Ok(listed.into_iter().map(|(read, _)| read).collect())
+}
+
+/// Every sitting in one of `user_id`'s reads, newest first; `None` when the read
+/// is not theirs or is deleted.
+pub async fn read_sessions(
+    pool: &SqlitePool,
+    user_id: i64,
+    read_id: i64,
+) -> Result<Option<Vec<SessionLogEntry>>, ReadStatusError> {
+    let mut tx = pool.begin().await?;
+    let book: Option<String> = sqlx::query_scalar(
+        "SELECT book_uuid FROM reading_attempts
+          WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
+    )
+    .bind(read_id)
+    .bind(user_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some(book_uuid) = book else {
+        return Ok(None);
+    };
+    let reads = attempts::load_reads(&mut tx, user_id, &book_uuid).await?;
+    let listed = log::reads_with_sittings(&mut tx, user_id, &book_uuid, reads).await?;
+    let sittings = listed
+        .into_iter()
+        .find(|(read, _)| read.id == read_id)
+        .map(|(_, sittings)| sittings)
+        .unwrap_or_default();
+    Ok(Some(
+        log::as_log_entries(&mut tx, &book_uuid, sittings).await?,
+    ))
+}
+
+/// The stored summary for `(user, canonical book)`, which a lost newest-wins write
+/// answers with. A book with no row reads as untouched unread.
+async fn stored_record(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    book_uuid: &str,
+) -> Result<ReadStatusRecord, ReadStatusError> {
+    let row = sqlx::query(&summary_sql())
+        .bind(user_id)
+        .bind(book_uuid)
+        .fetch_one(&mut **tx)
+        .await?;
+    Ok(record_from_row(book_uuid.to_owned(), &row)?)
+}
+
+fn summary_sql() -> String {
+    "SELECT rs.status, rs.updated_at, rs.finished_at, rs.started_at, rs.stopped_at,
+            rs.read_count, rs.chosen, rs.chosen_at,
+            EXISTS(SELECT 1 FROM reading_attempts ra
+                    WHERE ra.user_id = rs.user_id AND ra.book_uuid = rs.book_uuid
+                      AND ra.outcome = 'finished' AND ra.deleted_at IS NULL)
+                AS has_finished_read
+       FROM book_read_status rs WHERE rs.user_id = ? AND rs.book_uuid = ?"
+        .to_owned()
+}
+
+/// Summary row → record, reading the stored tokens fail-open.
+fn record_from_row(
+    book_uuid: String,
+    row: &sqlx::sqlite::SqliteRow,
+) -> Result<ReadStatusRecord, sqlx::Error> {
+    let status = omnibus_shared::ReadingStatus::from_db(&row.try_get::<String, _>("status")?);
+    let chosen: Option<String> = row.try_get("chosen")?;
+    Ok(ReadStatusRecord {
+        book_uuid,
+        status: status.into(),
+        reading_status: status,
+        updated_at: row.try_get("updated_at")?,
+        updated_at_iso: None,
+        finished_at: row.try_get("finished_at")?,
+        started_at: row.try_get("started_at")?,
+        stopped_at: row.try_get("stopped_at")?,
+        read_count: row.try_get("read_count")?,
+        has_finished_read: row.try_get("has_finished_read")?,
+        chosen: chosen.map(|c| omnibus_shared::ReadingStatus::from_db(&c)),
+        chosen_at: row.try_get("chosen_at")?,
+    }
+    .with_iso())
 }
 
 /// Fetch the current read state for `(user, book_uuid)`. Returns `Ok(None)` for
 /// an unknown book uuid or for a book the user has no row for yet — callers
-/// treat the absence as [`ReadStatus::Unread`].
+/// treat the absence as unread.
 pub async fn get_read_status(
     pool: &SqlitePool,
     user_id: i64,
@@ -251,14 +386,11 @@ pub async fn get_read_status(
     let Some(canonical) = resolve_canonical_book_uuid(pool, book_uuid).await? else {
         return Ok(None);
     };
-    let Some(row) = sqlx::query(
-        "SELECT status, updated_at, finished_at FROM book_read_status
-         WHERE user_id = ? AND book_uuid = ?",
-    )
-    .bind(user_id)
-    .bind(&canonical)
-    .fetch_optional(pool)
-    .await?
+    let Some(row) = sqlx::query(&summary_sql())
+        .bind(user_id)
+        .bind(&canonical)
+        .fetch_optional(pool)
+        .await?
     else {
         return Ok(None);
     };

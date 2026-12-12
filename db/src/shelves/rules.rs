@@ -120,21 +120,25 @@ fn condition_sql(rule: &ShelfRule, owner_id: i64) -> Result<(String, Vec<Bind>),
 /// Read-state condition over the owner's `book_read_status` rows. `unread`
 /// matches both an explicit `unread` row and the absence of any row (the
 /// convention everywhere read state is consumed), so it is a `NOT EXISTS` over
-/// the two "touched" states; `reading` / `finished` are a plain `EXISTS` on the
-/// matching status. Only the `is` op reaches here (the field accepts no other).
+/// every other stored status, Want to read and DNF included; `reading` /
+/// `finished` are a plain `EXISTS` on the matching status. Only the `is` op
+/// reaches here (the field accepts no other).
 fn status_condition(v: &str, owner_id: i64) -> Result<(String, Vec<Bind>), ShelfError> {
     let status = ReadStatus::from_str(v.trim())
         .ok_or_else(|| ShelfError::InvalidRule(format!("unknown read status {v:?}")))?;
     let sql = match status {
         ReadStatus::Unread => "NOT EXISTS (SELECT 1 FROM book_read_status rs \
              WHERE rs.book_uuid = b.uuid AND rs.user_id = ? \
-               AND rs.status IN ('reading', 'finished'))"
+               AND rs.status <> 'unread')"
             .to_string(),
-        ReadStatus::Reading | ReadStatus::Finished => format!(
-            "EXISTS (SELECT 1 FROM book_read_status rs \
-             WHERE rs.book_uuid = b.uuid AND rs.user_id = ? AND rs.status = '{}')",
-            status.as_str()
-        ),
+        // A legacy Reading rule keeps the books it matched: Rereading is still reading.
+        ReadStatus::Reading => "EXISTS (SELECT 1 FROM book_read_status rs \
+             WHERE rs.book_uuid = b.uuid AND rs.user_id = ? \
+               AND rs.status IN ('reading', 'rereading'))"
+            .to_string(),
+        ReadStatus::Finished => "EXISTS (SELECT 1 FROM book_read_status rs \
+             WHERE rs.book_uuid = b.uuid AND rs.user_id = ? AND rs.status = 'finished')"
+            .to_string(),
     };
     Ok((sql, vec![Bind::Int(owner_id)]))
 }
@@ -434,7 +438,7 @@ mod rule_tests {
     }
 
     #[test]
-    fn status_unread_negates_the_touched_states() {
+    fn status_unread_negates_every_other_stored_status() {
         let p = membership_predicate(
             &[rule(RuleField::Status, RuleOp::Is, "unread")],
             MatchMode::Any,
@@ -442,11 +446,7 @@ mod rule_tests {
         )
         .unwrap();
         assert!(p.sql.contains("NOT EXISTS"), "sql was {}", p.sql);
-        assert!(
-            p.sql.contains("('reading', 'finished')"),
-            "sql was {}",
-            p.sql
-        );
+        assert!(p.sql.contains("rs.status <> 'unread'"), "sql was {}", p.sql);
     }
 
     #[test]

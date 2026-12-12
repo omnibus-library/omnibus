@@ -87,15 +87,13 @@ fn update_at(uuid: &str, percent: i64, at: i64) -> ProgressUpdate {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(at),
+        read_client_id: None,
     }
 }
 
 /// A status the web stored, dated `at`.
 async fn web_status(pool: &SqlitePool, uid: i64, uuid: &str, status: ReadStatus, at: i64) {
-    let update = SetReadStatus {
-        book_uuid: uuid.to_owned(),
-        status,
-    };
+    let update = SetReadStatus::legacy(uuid.to_owned(), status);
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
     db::read_status::set_read_status_at_tx(&mut tx, uid, &update, at)
         .await
@@ -370,6 +368,40 @@ mod put {
             (Some(70), t2)
         );
         assert_eq!(status.unwrap().status, ReadStatus::Finished);
+    }
+
+    #[tokio::test]
+    async fn put_state_complete_dated_before_a_web_read_records_its_own_finished_read() {
+        let (app, pool, token, uid, uuid) = seeded().await;
+        let (t1, t2, t3) = (now() - 300, now() - 200, now() - 100);
+        web_position(&pool, uid, &uuid, 10, t2).await;
+        web_position(&pool, uid, &uuid, 20, t3).await;
+
+        let res = put(
+            &app,
+            &token,
+            &uuid,
+            json!({ "status": "complete", "event_at": t1 }),
+        )
+        .await;
+
+        assert_eq!(res.status(), StatusCode::OK);
+        let status = web_view(&pool, uid, &uuid).await.1.unwrap();
+        assert_eq!(
+            (status.reading_status, status.read_count),
+            (omnibus_shared::ReadingStatus::Rereading, 2)
+        );
+        let reads = db::read_status::list_reads(&pool, uid, &uuid)
+            .await
+            .unwrap();
+        let ends: Vec<_> = reads.iter().map(|r| (r.outcome, r.ended_at)).collect();
+        assert_eq!(
+            ends,
+            vec![
+                (omnibus_shared::ReadOutcome::Open, None),
+                (omnibus_shared::ReadOutcome::Finished, Some(t1)),
+            ]
+        );
     }
 
     #[tokio::test]
