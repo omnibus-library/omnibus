@@ -16,6 +16,7 @@ import {
   sectionHref,
 } from "../../settingsIndex";
 import { ApiTokensCard } from "./ApiTokensCard";
+import { DeleteAccountCard } from "./DeleteAccountCard";
 import { GoalsSection } from "./GoalsSection";
 import { KindleCard } from "./KindleCard";
 import { KoboCard } from "./KoboCard";
@@ -36,6 +37,15 @@ function Security() {
   );
 }
 
+function Profile() {
+  return (
+    <>
+      <ProfileSection />
+      <DeleteAccountCard />
+    </>
+  );
+}
+
 function Devices() {
   return (
     <>
@@ -48,7 +58,7 @@ function Devices() {
 
 // A Record, so a section added to the slugs cannot be left without a body.
 const BODIES: Record<PersonalSlug, ComponentType> = {
-  profile: ProfileSection,
+  profile: Profile,
   preferences: PreferencesSection,
   goals: GoalsSection,
   devices: Devices,

@@ -59,13 +59,14 @@ export function useCurrentUser(): User {
   return data;
 }
 
-/** Leaves the session: to /login, with every cached answer and typed write dropped. */
+/** Leaves the session: to `to` (the sign-in page by default), with every cached answer and typed write dropped. */
 export function endSession(
   client: QueryClient,
   navigate: (to: string, options: { replace: true }) => void,
+  to = "/login",
 ) {
   generation += 1;
-  navigate("/login", { replace: true });
+  navigate(to, { replace: true });
   // A read still in flight would sign you back in.
   void client.cancelQueries({ queryKey: meQuery.queryKey });
   // Null, not cleared: the gate unmounts the signed-in screens before

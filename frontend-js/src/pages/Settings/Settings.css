@@ -373,3 +373,78 @@
   font-size: 0.85rem;
   color: var(--ink-1);
 }
+
+/* The one danger zone: a bordered card, unlike the flat settings cards, so the selector outranks `.settings-content > .card`. */
+.settings-content > .card.delete-account-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--bg-1);
+  border: 1px solid color-mix(in oklch, var(--bad) 55%, transparent);
+  border-radius: var(--r-lg);
+}
+.settings-content > .card.delete-account-card h3 {
+  color: var(--bad);
+}
+.delete-account-card .btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.delete-account-modal .del-title {
+  font-size: clamp(1.75rem, 7vw, 2.5rem);
+  --lh: 1.2;
+}
+.delete-account-lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+.delete-account-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: var(--ink-1);
+}
+.delete-account-list li::before {
+  content: "·";
+  margin-right: 0.3em;
+}
+.delete-account-modal .auth-field-input-wrap {
+  max-width: 26rem;
+}
+.delete-account-refusal {
+  margin-top: -0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.delete-account-refusal p {
+  margin: 0;
+}
+.delete-account-refusal-message {
+  color: var(--bad);
+}
+.delete-account-hint {
+  margin-top: 0.2rem;
+  color: var(--ink-2);
+}
+@media (max-width: 720px) {
+  .settings-content > .card.delete-account-card {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.75rem;
+  }
+  .delete-account-card .btn {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
+  .delete-account-lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
