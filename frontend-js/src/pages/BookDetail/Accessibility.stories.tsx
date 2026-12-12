@@ -20,6 +20,11 @@ import {
   reviewHandlers,
 } from "../../testing/handlers";
 import { PIRANESI_15 } from "../../testing/highlightBooks";
+import {
+  aFakeRead,
+  aFakeSitting,
+  readsFake,
+} from "../../testing/readsHandlers";
 import { withATouchScreen } from "../../testing/touch";
 import { atWidth } from "../../testing/viewport";
 import {
@@ -295,7 +300,7 @@ export const AWishlistEyebrowIsReadable: Story = {
   },
 };
 
-export const StatusMenuNoteIsReadable: Story = {
+export const StatusMenuIsReadable: Story = {
   beforeEach({ msw }) {
     msw.use(
       ...readStatusHandlers(
@@ -314,15 +319,63 @@ export const StatusMenuNoteIsReadable: Story = {
     await userEvent.click(pill);
 
     const menu = await canvas.findByRole("menu", { name: "Read status" });
-    const note = menu.querySelector(".shd-menu-note") as HTMLElement;
     await expect(smallText(menu)).toEqual([]);
-    // Muted, but still readable against the menu it sits on.
-    await expect(
-      contrast(
-        getComputedStyle(note).color,
-        getComputedStyle(menu).backgroundColor,
-      ),
-    ).toBeGreaterThanOrEqual(4.5);
+  },
+};
+
+// Finished, stopped at a third, and open now, each with sessions of every kind.
+const LOGGED = () =>
+  readsFake(String(UUID), [
+    aFakeRead({ id: 1, started_at: null, ended_at: 1_713_400_000 }),
+    aFakeRead({
+      id: 2,
+      started_at: 1_749_000_000,
+      ended_at: 1_751_000_000,
+      outcome: "dnf",
+      furthest_percent: 34,
+      sessions: [
+        aFakeSitting(1_750_900_000, { format: "mixed" }),
+        aFakeSitting(1_750_000_000, { format: "listening" }),
+      ],
+    }),
+    aFakeRead({
+      id: 3,
+      started_at: 1_764_000_000,
+      ended_at: null,
+      outcome: "open",
+      furthest_percent: 62,
+      sessions: [aFakeSitting(1_765_000_000, { seconds: 4800 })],
+    }),
+  ]).handlers;
+
+export const ReadingLogTextIsNeverUnder13px: Story = {
+  beforeEach({ msw }) {
+    msw.use(...LOGGED());
+  },
+  play: async ({ canvas }) => {
+    const log = await canvas.findByTestId("reading-log");
+    await canvas.findAllByTestId("reading-log-session");
+
+    await expect(smallText(log)).toEqual([]);
+  },
+};
+
+export const ReadingLogStaysInsideAPhone: Story = {
+  ...phone,
+  beforeEach({ msw }) {
+    msw.use(...LOGGED());
+  },
+  play: async ({ canvas }) => {
+    const log = await canvas.findByTestId("reading-log");
+    await canvas.findAllByTestId("reading-log-session");
+
+    // The rail scrolls inside the card; the page never scrolls sideways.
+    await expect(sizeOf(log).right).toBeLessThanOrEqual(window.innerWidth);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+      window.innerWidth,
+    );
+    const slip = await canvas.findByTestId("reading-log-slip");
+    await expect(slip.scrollWidth).toBeLessThanOrEqual(slip.clientWidth + 1);
   },
 };
 

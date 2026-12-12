@@ -1,0 +1,329 @@
+/* The reading log: ribbons hung from a rod, one column per read, over a slip of the picked read's sessions. */
+.rl-log {
+  --rl-col: 133px;
+  --rl-ink-faint: color-mix(in oklch, var(--ink-0) 22%, transparent);
+  --rl-ink-rule: color-mix(in oklch, var(--ink-0) 12%, transparent);
+  --rl-plate: color-mix(in oklch, var(--ink-0) 6%, transparent);
+  margin-top: 24px;
+}
+/* Nothing on the book page is set under 13px, so the comp's small mono sizes come up to it. */
+.rl-label {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  font: 500 13px / 1.4 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The rail scrolls sideways inside its fixed height once the reads outrun the card. */
+.rl-rail {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.rl-track {
+  position: relative;
+  display: flex;
+  width: max(100%, calc(var(--reads) * var(--rl-col)));
+  height: 240px;
+}
+.rl-track:focus {
+  outline: none;
+}
+/* The rod, with a finial at each end, runs the whole track. */
+.rl-track::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  inset-inline: 6px;
+  height: 2px;
+  background: color-mix(in oklch, var(--ink-0) 38%, transparent);
+}
+.rl-track::after {
+  content: "";
+  position: absolute;
+  top: 11px;
+  inset-inline: 3px;
+  height: 6px;
+  background:
+    radial-gradient(circle 3px, var(--ink-2) 98%, transparent) left / 6px 6px
+    no-repeat,
+    radial-gradient(circle 3px, var(--ink-2) 98%, transparent) right / 6px 6px
+    no-repeat;
+}
+.rl-track-loading .rl-read {
+  display: grid;
+  place-items: center;
+  padding: 24px 40px;
+}
+.rl-track-loading .ld-skel {
+  width: 100%;
+  height: 100%;
+}
+
+.rl-read {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 var(--rl-col);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+/* The picked read stands on a plate. */
+.rl-read::before {
+  content: "";
+  position: absolute;
+  inset: 2px 3px 0;
+  z-index: -1;
+  border-radius: var(--r-md);
+  background: transparent;
+  transition: background 0.15s;
+}
+.rl-read.is-picked::before {
+  background: var(--rl-plate);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+@media (hover: hover) {
+  .rl-read:not(.is-picked):hover::before {
+    background: color-mix(in oklch, var(--ink-0) 3%, transparent);
+  }
+}
+.rl-read:focus-visible {
+  outline: none;
+}
+.rl-read:focus-visible::before {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.rl-ribbon {
+  flex: none;
+  width: 28px;
+  height: 116px;
+  margin-top: 9px;
+  overflow: visible;
+  color: var(--rl-ink-faint);
+  fill: currentColor;
+}
+.rl-read.is-picked .rl-ribbon {
+  color: var(--bp-accent-fill, var(--accent));
+}
+.rl-fold {
+  fill: black;
+  opacity: 0.22;
+}
+.rl-dashed,
+.rl-threads {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+.rl-dashed {
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+.rl-threads {
+  stroke-width: 1;
+}
+
+.rl-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 7px;
+  text-align: center;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.rl-title {
+  margin-bottom: 2px;
+  color: color-mix(in oklch, var(--ink-0) 72%, transparent);
+  font-size: 15px;
+  font-weight: 500;
+}
+.rl-read.is-picked .rl-title {
+  color: var(--ink-0);
+  font-weight: 600;
+}
+.rl-outcome {
+  color: var(--ink-1);
+  font-size: 13px;
+  font-weight: 500;
+}
+.rl-read.is-open .rl-outcome {
+  color: var(--bp-accent-text, var(--accent));
+}
+.rl-date {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.rl-time {
+  margin-top: 2px;
+  color: var(--ink-0);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* The slip: the picked read's sessions, as a ruled table that scrolls with a fade at its foot. */
+.rl-slip {
+  margin-top: 8px;
+  padding: 12px 14px 14px;
+  border-radius: var(--r-md);
+  background: var(--rl-plate);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.rl-slip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.rl-slip-head .rl-label {
+  margin: 0;
+}
+.rl-delete {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bp-accent-text, var(--accent));
+  font: 500 13px / 1.3 var(--sans);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .rl-delete:hover {
+    text-decoration: underline;
+  }
+}
+.rl-delete:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.rl-note {
+  color: var(--bad);
+}
+
+.rl-table-scroll {
+  position: relative;
+  max-height: 264px;
+  overflow-y: auto;
+  border: 1px solid var(--rl-ink-rule);
+  border-radius: 6px;
+  scrollbar-width: thin;
+  /* The fade says there is more below without a Show more. */
+  mask-image: linear-gradient(to bottom, black calc(100% - 44px), transparent);
+}
+.rl-table-scroll:has(tbody tr:nth-child(-n + 5):last-child) {
+  mask-image: none;
+}
+.rl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.rl-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 30px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--rl-ink-rule);
+  background: var(--bg-1);
+  color: var(--ink-2);
+  font: 400 13px / 1 var(--mono);
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.rl-table th:last-child,
+.rl-length {
+  text-align: right;
+}
+.rl-table td {
+  height: 40px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--rl-ink-rule);
+  white-space: nowrap;
+}
+/* The stamp is the one cell that may wrap, on a narrow card. */
+.rl-table td:nth-child(3) {
+  white-space: normal;
+}
+.rl-table th + th,
+.rl-table td + td {
+  border-left: 1px solid color-mix(in oklch, var(--ink-0) 10%, transparent);
+}
+.rl-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.rl-day,
+.rl-clock {
+  font: 400 13px / 1 var(--mono);
+  text-transform: uppercase;
+}
+.rl-day {
+  color: var(--ink-0);
+}
+.rl-clock {
+  color: color-mix(in oklch, var(--ink-0) 72%, transparent);
+}
+.rl-length {
+  color: var(--ink-0);
+  font-size: 13px;
+  font-weight: 500;
+}
+.rl-table .ld-rows {
+  padding: 8px 0;
+}
+
+/* The kind of a session, pressed in like a library stamp. */
+.rl-stamp {
+  display: inline-block;
+  min-width: 30px;
+  min-height: 24px;
+  padding: 2px 5px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font: 700 13px / 18px var(--mono);
+  text-transform: uppercase;
+  transform: rotate(-1deg);
+}
+.rl-stamp.is-reading {
+  color: color-mix(in oklch, var(--ink-0) 88%, transparent);
+}
+.rl-stamp.is-listening {
+  color: color-mix(in oklch, var(--ink-0) 61%, transparent);
+  transform: rotate(-2deg);
+}
+.rl-stamp.is-mixed {
+  color: var(--bp-accent-text, var(--accent));
+  transform: rotate(2deg);
+}
+.rl-stamp.is-next {
+  width: 30px;
+  border-style: dashed;
+  color: color-mix(in oklch, var(--ink-0) 38%, transparent);
+  transform: none;
+}
+
+.rl-table .rl-empty-row td {
+  border-left: 0;
+}
+.rl-empty {
+  color: var(--ink-1);
+  font-size: 13px;
+  text-align: center;
+}
+.rl-empty span {
+  padding: 8px 10px;
+  background: var(--bg-1);
+}

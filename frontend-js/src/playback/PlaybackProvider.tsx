@@ -35,6 +35,7 @@ import { nowSecs } from "../format";
 import {
   bookQuery,
   readStatusQuery,
+  readsQuery,
   shelvesQuery,
 } from "../pages/BookDetail/queries";
 import { SessionTracker } from "../readingSession";
@@ -331,12 +332,13 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  // The read status may have moved; only it, the smart shelves and the series' per-reader progress read it (not the edit form's query).
+  // The read status may have moved; only it, the reads, the smart shelves and the series' per-reader progress read it (not the edit form's query).
   const markRead = useCallback(
     (uuid: BookUuid, atEnd: boolean) =>
       void applyAutoReadStatus(uuid, atEnd).then(() => {
         for (const { queryKey } of [
           readStatusQuery(uuid),
+          readsQuery(uuid),
           shelvesQuery(uuid),
           seriesListQuery,
         ]) {

@@ -1084,20 +1084,6 @@ export function deletionHandlers(
   ];
 }
 
-/** `GET /api/stats/sessions` in pages of `pageSize`, the cursor being the offset of the next page. */
-export function sessionLogHandler(entries: SessionLogEntry[], pageSize = 2) {
-  return http.get("/api/stats/sessions", ({ request }) => {
-    const start = Number(
-      new URL(request.url).searchParams.get("before") ?? "0",
-    );
-    const end = start + pageSize;
-    return HttpResponse.json({
-      entries: entries.slice(start, end),
-      next_before: end < entries.length ? String(end) : null,
-    });
-  });
-}
-
 /**
  * The read status `GET` and `PUT` keep between them, starting at `initial`;
  * a `PUT` answers the record it stored and appends its body to `writes`.

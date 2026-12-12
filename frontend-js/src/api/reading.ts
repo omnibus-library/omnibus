@@ -21,7 +21,6 @@ import {
   getReadSessions,
   getReads,
   getRecentProgress,
-  getSessionLog,
   postBookmark,
   postHighlight,
   postProgress,
@@ -43,7 +42,6 @@ import type {
   ReadStatusRecord as ReadStatusWire,
   ResumePoint as ResumePointWire,
   SessionLogEntry as SessionLogEntryWire,
-  SessionLogPageOutput,
   SessionReport as SessionReportWire,
 } from "./generated/schemas";
 import {
@@ -366,35 +364,6 @@ export async function setFollow(
   await send(getPostCrossFormatFollowUrl(encodeURIComponent(uuid)), "POST", {
     enabled,
   });
-}
-
-function toSessionLogPage(wire: SessionLogPageOutput) {
-  return {
-    sittings: wire.entries.map((e) => ({
-      bookUuid: e.book_uuid,
-      startedAt: e.started_at,
-      seconds: e.seconds,
-      format: e.format,
-    })),
-    next: wire.next_before ?? null,
-  };
-}
-
-export type SessionLogPage = ReturnType<typeof toSessionLogPage>;
-
-/** One page of the reader's sittings in a book, newest first; pass `""` for the first page. */
-export async function fetchSessionLog(
-  uuid: BookUuid,
-  before: string,
-): Promise<SessionLogPage> {
-  return toSessionLogPage(
-    ok(
-      await getSessionLog({
-        book: uuid,
-        ...(before ? { before } : {}),
-      }),
-    ),
-  );
 }
 
 /** The screen's shape of one saved passage; the placement fields are `null` for one the server can't place. */

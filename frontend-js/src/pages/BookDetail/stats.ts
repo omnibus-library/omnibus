@@ -1,5 +1,5 @@
-import type { HouseholdActivity, Insights, ReadStatusValue } from "../../api";
-import { count, formatLongDate, plural, spacedDuration } from "../../format";
+import type { HouseholdActivity, Insights, ReadStatusRecord } from "../../api";
+import { count, formatMediumDate, plural, spacedDuration } from "../../format";
 
 /** How many days the spark covers, ending today. */
 export const SPARK_DAYS = 14;
@@ -102,25 +102,29 @@ export function pacedLeft(i: Insights, percent: number): number | null {
 }
 
 /**
- * The top line of Your reading: where the reader stands, from their saved status first and
- * their sittings second. `null` while the status is unknown, so nothing is claimed.
+ * The reads line under Your reading: how many reads, then the one date the status calls for,
+ * `3 reads · Started Dec 1, 2026`. Unread and Want to read show the count alone, as does an
+ * unknown date; `null` with no reads, or while the status is unknown.
  */
-export function readingStatusLine(o: {
-  status: ReadStatusValue | undefined;
-  startedAt: number | null;
-  finishedAt: number | null;
-  audioOnly: boolean;
-}): string | null {
-  const { status, startedAt, finishedAt } = o;
-  if (status === undefined) return null;
-  if (status === "finished") {
-    if (finishedAt === null) return "Finished";
-    if (startedAt === null) return `Finished ${formatLongDate(finishedAt)}`;
-    return `Finished ${formatLongDate(finishedAt)} at ${clockTime(finishedAt)}, after ${daysLabel(spanDays(startedAt, finishedAt))}`;
-  }
-  const doing = o.audioOnly ? "Listening" : "Reading";
-  if (startedAt !== null) return `${doing} since ${formatLongDate(startedAt)}`;
-  return status === "reading" ? doing : "Not started yet";
+export function readsLine(
+  record: Pick<
+    ReadStatusRecord,
+    "status" | "readCount" | "startedAt" | "finishedAt" | "stoppedAt"
+  >,
+): string | null {
+  if (record.readCount === 0) return null;
+  const reads = count(record.readCount, "read");
+  const [word, at] =
+    record.status === "reading" || record.status === "rereading"
+      ? ["Started", record.startedAt]
+      : record.status === "finished"
+        ? ["Finished", record.finishedAt]
+        : record.status === "dnf"
+          ? ["Stopped", record.stoppedAt]
+          : [null, null];
+  return word && at !== null
+    ? `${reads} · ${word} ${formatMediumDate(at)}`
+    : reads;
 }
 
 /** `YYYY-MM-DD` as days since the epoch; `null` for a malformed or impossible date such as 2026-02-31. */

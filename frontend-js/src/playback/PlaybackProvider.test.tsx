@@ -344,7 +344,11 @@ describe("PlaybackProvider", () => {
       expect(client.getQueryState(seriesPage)?.isInvalidated).toBe(true);
       expect(client.getQueryState(edit)?.isInvalidated).toBe(false);
       expect(wrote(writes, "PUT /api/read-status")).toEqual([
-        { book_uuid: UUID, status: "reading" },
+        expect.objectContaining({
+          book_uuid: UUID,
+          reading_status: "reading",
+          status: "reading",
+        }),
       ]);
     });
   });
