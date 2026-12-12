@@ -21,6 +21,8 @@ export type MoreMenuItem = {
   note?: string;
   /** A second line under the label, read as the item's description rather than its name. */
   description?: string;
+  /** The item's spoken name, when it should say more than the label shows. */
+  ariaLabel?: string;
   /** Leaves the menu open once chosen, for a checkbox among several that can be ticked together. */
   keepOpen?: boolean;
 };
@@ -110,6 +112,7 @@ export function MoreMenu({
                   "aria-checked": item.checked,
                 })}
             data-testid={item.testId}
+            aria-label={item.ariaLabel}
             aria-describedby={
               item.description ? `${id}-${item.testId}` : undefined
             }

@@ -8,6 +8,7 @@ import {
   getCrossFormatResume,
   getDeleteBookmarkUrl,
   getDeleteHighlightUrl,
+  getDeleteReadUrl,
   getEbookChapters,
   getGetBookInsightsUrl,
   getGetProgressUrl,
@@ -17,6 +18,8 @@ import {
   getPatchHighlightNoteUrl,
   getPostCrossFormatFollowUrl,
   getPostSyncPointUrl,
+  getReadSessions,
+  getReads,
   getRecentProgress,
   getSessionLog,
   postBookmark,
@@ -34,9 +37,12 @@ import type {
   CrossFormatResumeOutput as CrossFormatResume,
   Highlight as HighlightWire,
   ProgressRecord as PositionWire,
+  ReadingAttempt as ReadingAttemptWire,
+  ReadingStatus as ReadingStatusWire,
   ReadStatus as ReadState,
   ReadStatusRecord as ReadStatusWire,
   ResumePoint as ResumePointWire,
+  SessionLogEntry as SessionLogEntryWire,
   SessionLogPageOutput,
   SessionReport as SessionReportWire,
 } from "./generated/schemas";
@@ -209,10 +215,34 @@ export async function fetchChapterList(uuid: BookUuid): Promise<ChapterList> {
   return toChapterList(ok(await getEbookChapters(encodeURIComponent(uuid))));
 }
 
-export type ReadStatusValue = ReadState;
+/** Where the reader is with a book: one of the six statuses, worked out by the server from their reads. */
+export type ReadStatusValue = ReadingStatusWire;
+
+/** The three-value status older clients know, sent beside the full one. */
+export function legacyStatus(status: ReadStatusValue): ReadState {
+  switch (status) {
+    case "unread":
+    case "want_to_read":
+      return "unread";
+    case "reading":
+    case "rereading":
+    case "dnf":
+      return "reading";
+    case "finished":
+      return "finished";
+  }
+}
 
 function toReadStatus(wire: ReadStatusWire) {
-  return { status: wire.status, finishedAt: wire.finished_at ?? null };
+  return {
+    // A server that predates the six statuses sends only the legacy one.
+    status: wire.reading_status ?? wire.status,
+    finishedAt: wire.finished_at ?? null,
+    startedAt: wire.started_at ?? null,
+    stoppedAt: wire.stopped_at ?? null,
+    readCount: wire.read_count ?? 0,
+    hasFinishedRead: wire.has_finished_read ?? wire.status === "finished",
+  };
 }
 
 export type ReadStatusRecord = ReturnType<typeof toReadStatus>;
@@ -228,12 +258,105 @@ export async function fetchReadStatus(
   return data && toReadStatus(data);
 }
 
+/** Chooses a status, dated now; the answer is the status the server worked out, which can differ from the choice. */
 export async function saveReadStatus(
   uuid: BookUuid,
   status: ReadStatusValue,
 ): Promise<ReadStatusRecord> {
-  return toReadStatus(ok(await putReadStatus({ book_uuid: uuid, status })));
+  return toReadStatus(
+    ok(
+      await putReadStatus({
+        book_uuid: uuid,
+        reading_status: status,
+        status: legacyStatus(status),
+        at: nowSecs(),
+      }),
+    ),
+  );
 }
+
+function toRead(wire: ReadingAttemptWire) {
+  return {
+    id: wire.id,
+    number: wire.number,
+    startedAt: wire.started_at ?? null,
+    endedAt: wire.ended_at ?? null,
+    outcome: wire.outcome,
+    furthestPercent: wire.furthest_percent ?? null,
+    seconds: wire.seconds,
+  };
+}
+
+/** One of the reader's reads of a book. */
+export type Read = ReturnType<typeof toRead>;
+
+/** The reader's reads of a book, newest first. */
+export async function fetchReads(uuid: BookUuid): Promise<Read[]> {
+  return ok(await getReads(encodeURIComponent(uuid))).map(toRead);
+}
+
+/** One sitting in a read: when it began, how long, and whether it was read, listened or both. */
+export type Sitting = {
+  startedAt: number;
+  seconds: number;
+  format: SessionLogEntryWire["format"];
+};
+
+/** Every sitting in one read, newest first. */
+export async function fetchReadSessions(id: number): Promise<Sitting[]> {
+  return ok(await getReadSessions(id)).map((e) => ({
+    startedAt: e.started_at,
+    seconds: e.seconds,
+    format: e.format,
+  }));
+}
+
+/** Deletes one read; the status is worked out again from the reads left. */
+export async function deleteRead(id: number): Promise<void> {
+  await send(getDeleteReadUrl(id), "DELETE");
+}
+
+/**
+ * Moves the reader's place in one format to the start, dated now, for a reread. A PDF or comic
+ * keeps its anchor kind at page 0; an ebook is percent 0 with no CFI. Audio starts at one
+ * second: the server refuses a write under a second over a position deep in the same file,
+ * as the trace of a player tearing down.
+ */
+export async function saveStartPosition(
+  uuid: BookUuid,
+  start:
+    | { format: "epub"; anchor: string | null }
+    | { format: "audio"; fileId: number | null },
+): Promise<void> {
+  const at = nowSecs();
+  if (start.format === "audio") {
+    ok(
+      await postProgress({
+        book_uuid: uuid,
+        format: "audio",
+        audio_position_seconds: AUDIO_START_SECONDS,
+        ...(start.fileId === null ? {} : { book_file_id: start.fileId }),
+        client_updated_at: at,
+      }),
+    );
+    return;
+  }
+  const page = start.anchor?.match(/^(pdf|comic)-page:/)?.[1];
+  await inOrder(positionWrites, uuid, async () => {
+    ok(
+      await postProgress({
+        book_uuid: uuid,
+        format: "epub",
+        ...(page ? { epub_cfi: `${page}-page:0` } : {}),
+        progress_percent: 0,
+        client_updated_at: at,
+      }),
+    );
+  });
+}
+
+/** Where a reread puts the audio: the server's teardown guard refuses anything under a second. */
+export const AUDIO_START_SECONDS = 1;
 
 /** Turns follow mode on or off for a linked book. */
 export async function setFollow(

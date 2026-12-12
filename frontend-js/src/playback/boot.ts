@@ -118,6 +118,15 @@ export function saveLocalPosition(uuid: string, seconds: number) {
   write(positionKey(uuid), String(seconds));
 }
 
+/** Drops this device's saved seconds, so a reread that moved the server's row to the start plays from there. */
+export function forgetLocalPosition(uuid: string) {
+  try {
+    localStorage.removeItem(positionKey(uuid));
+  } catch {
+    // Storage blocked: there is nothing saved to drop.
+  }
+}
+
 /** The speed this device last saved for the book, if it is one the server would take. */
 export function loadLocalRate(userId: number, uuid: string): number | null {
   const rate = parse(read(rateKey(userId, uuid)));

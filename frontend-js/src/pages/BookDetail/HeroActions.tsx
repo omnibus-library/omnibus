@@ -25,6 +25,7 @@ import {
   readStatusQuery,
 } from "./queries";
 import { ReadStatus } from "./ReadStatus";
+import { RereadPrompt } from "./RereadPrompt";
 import {
   chapterSegments,
   continueLabel,
@@ -274,9 +275,14 @@ export function HeroActions({
   const pct = Math.min(Math.max(percent ?? 0, 0), 100);
   // The saved status alone: unknown until it is read, and Unread for a book with no record.
   const status = savedStatus(recorded.data);
+  // A reread leaves the finish standing, so it takes nothing down.
   useEffect(() => {
-    if (status !== "finished") onUnfinish();
+    if (status !== "finished" && status !== "rereading") onUnfinish();
   }, [status, onUnfinish]);
+  const [rereading, setRereading] = useState(false);
+  // The bar stays where the reader stopped while a read is open or ended DNF.
+  const partway =
+    status === "reading" || status === "rereading" || status === "dnf";
   const audioSeconds =
     alignment.data?.audioFiles.reduce((sum, f) => sum + f.seconds, 0) ?? 0;
 
@@ -290,7 +296,7 @@ export function HeroActions({
         ? `about ${spacedDuration(paced)} left at your pace`
         : null;
 
-  const fill = status === "finished" ? 100 : status === "reading" ? pct : 0;
+  const fill = status === "finished" ? 100 : partway ? pct : 0;
   const label =
     status === undefined
       ? audioOnly
@@ -322,8 +328,7 @@ export function HeroActions({
 
   const audioFiles = book.bookFiles.filter(isAudioFile);
   const runtime = runtimeLine(book, audioSeconds);
-  const barShown =
-    hasFiles && status === "reading" && percent !== null && pct > 0;
+  const barShown = hasFiles && partway && percent !== null && pct > 0;
   return (
     <div className="bp-lower">
       {hasFiles && status === "finished" ? (
@@ -355,7 +360,17 @@ export function HeroActions({
           </p>
         ) : (
           <>
-            {hasEbook ? (
+            {status === "finished" ? (
+              // Read again asks first: a reread is a choice, not a side effect of opening the book.
+              <button
+                type="button"
+                className={continueClass}
+                data-testid="read-again"
+                onClick={() => setRereading(true)}
+              >
+                {body(audioOnly ? <Equalizer /> : <PageTurn />)}
+              </button>
+            ) : hasEbook ? (
               <FilePicker
                 uuid={uuid}
                 kind="read"
@@ -413,9 +428,13 @@ export function HeroActions({
           uuid={uuid}
           onFinish={onFinish}
           onFinishRefused={onUnfinish}
+          onReread={() => setRereading(true)}
         />
         <MoreActions book={book} onOpenDialog={onOpenDialog} />
       </div>
+      {rereading && (
+        <RereadPrompt uuid={uuid} onClose={() => setRereading(false)} />
+      )}
     </div>
   );
 }

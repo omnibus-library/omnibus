@@ -107,7 +107,7 @@ function Pager({ uuid }: { uuid: BookUuid }) {
   const count = loaded ? (book.pageCount ?? 0) : 0;
 
   useReadingSession(uuid);
-  useAutoReadStatus(uuid, count > 0 && page + 1 === count);
+  useAutoReadStatus(uuid, count > 0 ? page + 1 === count : null);
 
   // Every control funnels through here, so a page is never shown without being saved.
   function goto(target: number) {

@@ -22,16 +22,22 @@ import { aWireReadStatus } from "./testing/wire";
 const BOOK = "book-a" as BookUuid;
 
 describe("autoTransition", () => {
+  // Each status turning onto the end, opening at the end, and away from the end.
   it.each([
-    ["unread", false, "reading"],
-    ["reading", false, null],
-    ["finished", false, null],
-    ["unread", true, "finished"],
-    ["reading", true, "finished"],
-    ["finished", true, null],
-  ] as const)("moves %s at atEnd=%s to %s", (current, atEnd, next) => {
-    expect(autoTransition(current, atEnd)).toBe(next);
-  });
+    ["unread", "finished", null, "reading"],
+    ["want_to_read", "finished", null, null],
+    ["reading", "finished", null, null],
+    ["rereading", "finished", null, null],
+    ["finished", null, null, null],
+    ["dnf", "finished", null, null],
+  ] as const)(
+    "moves %s to %s at the end it turned onto, %s at the end it opened at, %s away from it",
+    (current, turnedOnto, openedAt, away) => {
+      expect(autoTransition(current, true, false)).toBe(turnedOnto);
+      expect(autoTransition(current, true, true)).toBe(openedAt);
+      expect(autoTransition(current, false, false)).toBe(away);
+    },
+  );
 });
 
 describe("useAutoReadStatus", () => {
@@ -46,7 +52,7 @@ describe("useAutoReadStatus", () => {
       "fetch",
       vi.fn(async (_url: string, init?: RequestInit) => {
         if (init?.method !== "PUT") return Response.json(null);
-        const { status } = JSON.parse(String(init.body));
+        const { reading_status: status } = JSON.parse(String(init.body));
         if (status === "reading") await held.promise;
         stored.push(status);
         return Response.json(aWireReadStatus({ status }));
@@ -54,7 +60,7 @@ describe("useAutoReadStatus", () => {
     );
 
     const { rerender } = renderHook(
-      ({ atEnd }) => useAutoReadStatus(BOOK, atEnd),
+      ({ atEnd }: { atEnd: boolean | null }) => useAutoReadStatus(BOOK, atEnd),
       { initialProps: { atEnd: false } },
     );
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
@@ -62,6 +68,55 @@ describe("useAutoReadStatus", () => {
     held.release();
 
     await waitFor(() => expect(stored).toEqual(["reading", "finished"]));
+  });
+});
+
+describe("useAutoReadStatus at the end", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** A server holding `stored`; returns the statuses it was sent. */
+  function serve(stored: ReadStatusValue) {
+    const puts: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method !== "PUT") {
+          return Response.json(aWireReadStatus({ reading_status: stored }));
+        }
+        const { reading_status } = JSON.parse(String(init.body));
+        puts.push(reading_status);
+        return Response.json(aWireReadStatus({ reading_status }));
+      }),
+    );
+    return puts;
+  }
+
+  it("writes nothing for a book that opens at its end", async () => {
+    const puts = serve("rereading");
+    const { rerender } = renderHook(
+      ({ atEnd }: { atEnd: boolean | null }) => useAutoReadStatus(BOOK, atEnd),
+      { initialProps: { atEnd: null as boolean | null } },
+    );
+    rerender({ atEnd: true });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await new Promise((done) => setTimeout(done, 20));
+
+    expect(puts).toEqual([]);
+  });
+
+  it("finishes a book once the reader leaves the end and turns back onto it", async () => {
+    const puts = serve("rereading");
+    const { rerender } = renderHook(
+      ({ atEnd }: { atEnd: boolean | null }) => useAutoReadStatus(BOOK, atEnd),
+      { initialProps: { atEnd: true } },
+    );
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    rerender({ atEnd: false });
+    rerender({ atEnd: true });
+
+    await waitFor(() => expect(puts).toEqual(["finished"]));
   });
 });
 
@@ -95,7 +150,13 @@ describe("applyAutoReadStatus", () => {
 
     await applyAutoReadStatus(BOOK, false);
 
-    expect(puts).toEqual([{ book_uuid: BOOK, status: "reading" }]);
+    expect(puts).toEqual([
+      expect.objectContaining({
+        book_uuid: BOOK,
+        reading_status: "reading",
+        status: "reading",
+      }),
+    ]);
   });
 
   it("writes nothing when the status could not be read, so finished is never downgraded", async () => {
@@ -111,7 +172,13 @@ describe("applyAutoReadStatus", () => {
 
     await applyAutoReadStatus(BOOK, true);
 
-    expect(puts).toEqual([{ book_uuid: BOOK, status: "finished" }]);
+    expect(puts).toEqual([
+      expect.objectContaining({
+        book_uuid: BOOK,
+        reading_status: "finished",
+        status: "finished",
+      }),
+    ]);
   });
 
   it("ends at finished when the end comes while the first play's reading write is still in flight", async () => {
@@ -119,11 +186,13 @@ describe("applyAutoReadStatus", () => {
     let stored: ReadStatusValue | null = null;
     server.use(
       http.get("/api/read-status/:uuid", () =>
-        HttpResponse.json(stored ? aWireReadStatus({ status: stored }) : null),
+        HttpResponse.json(
+          stored ? aWireReadStatus({ reading_status: stored }) : null,
+        ),
       ),
       http.put("/api/read-status", async ({ request }) => {
-        const { status } = (await request.json()) as {
-          status: ReadStatusValue;
+        const { reading_status: status } = (await request.json()) as {
+          reading_status: ReadStatusValue;
         };
         if (status === "reading") await held.promise;
         stored = status;

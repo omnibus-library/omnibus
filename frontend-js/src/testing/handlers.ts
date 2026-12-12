@@ -1,5 +1,5 @@
 import { delay, HttpResponse, http } from "msw";
-import type { FilterClause, FilterField } from "../api";
+import { type FilterClause, type FilterField, legacyStatus } from "../api";
 import {
   getGetAlignmentMockHandler200,
   getGetAuthorByIdMockHandler200,
@@ -1105,7 +1105,7 @@ export function sessionLogHandler(entries: SessionLogEntry[], pageSize = 2) {
  */
 export function readStatusHandlers(
   initial: ReadStatusRecord | null,
-  writes: { status: string }[] = [],
+  writes: { book_uuid?: string; status: string }[] = [],
   reads = { count: 0 },
 ) {
   let current = initial;
@@ -1116,12 +1116,15 @@ export function readStatusHandlers(
     }),
     http.put("/api/read-status", async ({ request }) => {
       const body = PutReadStatusBody.parse(await request.json());
-      const status = body.status ?? "unread";
-      writes.push({ status });
+      const status = body.reading_status ?? body.status ?? "unread";
+      writes.push({ book_uuid: body.book_uuid, status });
       current = aWireReadStatus({
         book_uuid: body.book_uuid,
-        status,
+        status: legacyStatus(status),
+        reading_status: status,
         finished_at: status === "finished" ? nowSecs() : null,
+        has_finished_read:
+          status === "finished" || current?.has_finished_read === true,
       });
       return HttpResponse.json(current);
     }),
