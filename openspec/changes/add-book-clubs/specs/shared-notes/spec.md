@@ -167,7 +167,7 @@ Cards on the tab SHALL carry no audience tag, since every note there is shared w
 - **THEN** there is no recolour, no delete and no "Open in book"
 
 ### Requirement: Club notes follow membership
-A note shared with a club SHALL stay visible to that club's members after the club finishes the book and after its author leaves or is removed from the club; its audience SHALL be unchanged. A user who leaves or is removed SHALL no longer see that club's notes from other members. Binds: REST API.
+A note shared with a club SHALL stay visible to that club's members after the club finishes the book and after its author leaves or is removed from the club; its audience SHALL be unchanged. A note whose author deletes their account is removed with it (account-deletion). A user who leaves or is removed SHALL no longer see that club's notes from other members. Binds: REST API.
 
 #### Scenario: Author leaves the club
 - **WHEN** a member who shared notes with a club leaves it
