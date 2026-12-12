@@ -273,7 +273,10 @@ async fn confirm_password_locks_after_the_threshold() {
         .await
         .unwrap_err();
 
-    assert!(matches!(err, AuthError::AccountLocked { .. }), "got {err:?}");
+    assert!(
+        matches!(err, AuthError::AccountLocked { .. }),
+        "got {err:?}"
+    );
 }
 
 /// Unlike `verify_login`, a signed-in caller is told about the lock whatever
@@ -303,10 +306,7 @@ async fn confirm_password_does_not_move_the_lock_window() {
         let _ = confirm_password(&p, u.id, password).await;
     }
 
-    assert_eq!(
-        lock_state(&p, u.id).await,
-        (LOCKOUT_MIN_AFTER, Some(until))
-    );
+    assert_eq!(lock_state(&p, u.id).await, (LOCKOUT_MIN_AFTER, Some(until)));
 }
 
 #[tokio::test]
