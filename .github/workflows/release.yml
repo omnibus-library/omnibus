@@ -24,14 +24,46 @@ permissions:
   pull-requests: read
 
 jobs:
+  # The Android client releases on its own (android-release.yml), so a PR that
+  # changes nothing outside clients/android — besides the docs and CI the
+  # shared action already skips — cuts no server release. A version label
+  # still opts in, as it does for the action's own docs/CI skip.
+  scope:
+    name: detect server changes
+    if: >
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    outputs:
+      server: ${{ steps.files.outputs.server }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          if jq -e 'index("minor version") or index("patch version")' <<< "$LABELS" >/dev/null; then
+            echo "server=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          OUTSIDE="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename' \
+            | grep -Ev '^clients/android/|\.md$|^docs/|^\.github/' || true)"
+          if [ -z "$OUTSIDE" ]; then
+            echo "server=false" >> "$GITHUB_OUTPUT"
+            echo "⏭️ **No release cut** — PR #$PR only touches the Android client, docs or CI." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "server=true" >> "$GITHUB_OUTPUT"
+          fi
+
   create-release:
     name: create release
     # Every merge to main cuts a release: unlabeled merges default to a patch
     # bump; the 'minor version' label opts into a minor bump instead. The
     # bump/skip/dispatch logic lives in the shared release action.
-    if: >
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.base.ref == 'main'
+    needs: scope
+    if: needs.scope.outputs.server == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: seamus-sloan/gh-actions/release@release-v1
