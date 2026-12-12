@@ -6,7 +6,6 @@
 use axum::{
     body::Body,
     http::{header, Request},
-    response::Response,
 };
 use omnibus_db::{self as db, auth::SessionKind};
 use serde_json::json;
@@ -16,9 +15,10 @@ use tower::ServiceExt;
 use crate::auth::test_support::{
     bearer_token, create_admin, create_user_with_password, fake_auth_user, set_request_flags,
 };
+use crate::backend::test_support::body_text;
 
 use super::super::*;
-use super::{app, bearer_req, json_req};
+use super::{app, bearer_req, login_status};
 
 const PASSWORD: &str = "correct horse battery 1";
 /// Wrong passwords it takes to lock an account.
@@ -38,28 +38,9 @@ fn delete_req(token: Option<&str>, password: &str) -> Request<Body> {
         .unwrap()
 }
 
-async fn body_text(res: Response) -> String {
-    let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    String::from_utf8(bytes.to_vec()).unwrap()
-}
-
 async fn me_status(app: &Router, token: &str) -> StatusCode {
     app.clone()
         .oneshot(bearer_req("GET", "/api/auth/me", token))
-        .await
-        .unwrap()
-        .status()
-}
-
-async fn login_status(app: &Router, password: &str) -> StatusCode {
-    app.clone()
-        .oneshot(json_req(
-            "/api/auth/login",
-            "POST",
-            json!({ "username": "alice", "password": password }),
-        ))
         .await
         .unwrap()
         .status()
@@ -295,4 +276,19 @@ async fn delete_account_allowed_when_registration_disabled() {
         .unwrap();
 
     assert_eq!(res.status(), StatusCode::NO_CONTENT);
+}
+
+// Called directly: closing the pool first would fail the `AuthUser` extractor itself.
+#[tokio::test]
+async fn delete_account_returns_500_when_pool_closed() {
+    let (_app, pool) = app().await;
+    pool.close().await;
+    let user = fake_auth_user(1, 1);
+    let body = DeleteAccountRequest {
+        password: PASSWORD.to_string(),
+    };
+
+    let res = delete_account_handler(user, State(AppState::new(pool)), Json(body)).await;
+
+    assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }
