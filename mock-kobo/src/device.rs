@@ -170,7 +170,8 @@ impl Device {
         Ok(())
     }
 
-    /// Stamp `book`'s status `Reading` and its bookmark, both at `now`. Needs a downloaded book.
+    /// Stamp `book`'s status `Reading` and its bookmark, both at `now`. Needs a downloaded
+    /// book. Opening an unstarted or finished book counts as starting it again.
     pub fn read(
         &mut self,
         id: &str,
@@ -178,12 +179,38 @@ impl Device {
         location: Option<KoboSpan>,
         now: i64,
     ) -> Result<(), DeviceError> {
+        self.open(id, percent, location, now, false)
+    }
+
+    /// [`Self::read`], always counting a new start, as the firmware's read-again does
+    /// even for a book it already shows as `Reading`.
+    pub fn restart(
+        &mut self,
+        id: &str,
+        percent: Percent,
+        location: Option<KoboSpan>,
+        now: i64,
+    ) -> Result<(), DeviceError> {
+        self.open(id, percent, location, now, true)
+    }
+
+    fn open(
+        &mut self,
+        id: &str,
+        percent: Percent,
+        location: Option<KoboSpan>,
+        now: i64,
+        restart: bool,
+    ) -> Result<(), DeviceError> {
         let book = self
             .library
             .get_mut(id)
             .ok_or_else(|| DeviceError::UnknownBook(id.to_owned()))?;
         if !book.downloaded {
             return Err(DeviceError::NotDownloaded(id.to_owned()));
+        }
+        if restart || book.reading.status != ReadStatus::Reading {
+            book.reading.times_started = book.reading.times_started.saturating_add(1);
         }
         book.reading.status = ReadStatus::Reading;
         book.reading.status_modified = Some(now);

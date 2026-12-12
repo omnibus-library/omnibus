@@ -68,6 +68,7 @@ fn book_with_bookmark(bookmark: Option<crate::reading::Bookmark>) -> Book {
         reading: crate::reading::Reading {
             status: crate::reading::ReadStatus::Reading,
             status_modified: None,
+            times_started: 0,
             bookmark,
         },
         ..crate::test_support::book("book-1", "Reader Fixture").1

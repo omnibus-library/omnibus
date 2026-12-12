@@ -318,6 +318,26 @@ async fn read_sends_the_position_and_keeps_it_on_the_device() {
 }
 
 #[tokio::test]
+async fn read_with_restart_bumps_the_count() {
+    let stub = spawn_stub(Stub::default()).await;
+    let dir = TempDir::new().unwrap();
+    let control = stub_control_with(
+        &stub,
+        device_holding_downloaded_book_1(&stub),
+        dir.path().join("kobo.json"),
+    );
+    let percent = Percent::new(1).unwrap();
+    control.read("book-1".into(), percent, None).await.unwrap();
+
+    let result = control.restart("book-1".into(), percent, None).await;
+
+    match result.unwrap() {
+        Acted::Done(view) => assert_eq!(view.library["book-1"].reading.times_started, 2),
+        other => panic!("expected Done, got {other:?}"),
+    }
+}
+
+#[tokio::test]
 async fn read_reports_state_put_result_when_a_sub_result_is_not_success() {
     let stub = spawn_stub(Stub {
         state_reply: Some(json!({
