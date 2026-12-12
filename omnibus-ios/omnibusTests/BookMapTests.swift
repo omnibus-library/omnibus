@@ -546,6 +546,72 @@ struct ReadingCFITests {
     }
 }
 
+@Suite("Club reading position")
+struct ClubReadingCFITests {
+    private func epub(cfi: String? = nil, percent: Int64?, derived: String? = nil) -> ProgressRecord {
+        ProgressRecord(
+            bookUUID: "book", format: .epub, epubCFI: cfi, progressPercent: percent, updatedAt: 1,
+            derivedEpubCFI: derived
+        )
+    }
+
+    @Test("is the EPUB position while its percent is the one the club shows")
+    func isTheEPUBPositionWhileItsPercentIsTheOneTheClubShows() {
+        let cfi = BookMapRules.clubReadingCFI(
+            clubPercent: 20, finished: false, epub: epub(cfi: "epubcfi(/6/58!/4/2)", percent: 20)
+        )
+
+        #expect(cfi == "epubcfi(/6/58!/4/2)")
+    }
+
+    @Test("is the server's derived CFI for a percent-only save")
+    func isTheServersDerivedCFIForAPercentOnlySave() {
+        let cfi = BookMapRules.clubReadingCFI(
+            clubPercent: 20, finished: false, epub: epub(percent: 20, derived: "epubcfi(/6/58!/4/2)")
+        )
+
+        #expect(cfi == "epubcfi(/6/58!/4/2)")
+    }
+
+    @Test("is nothing while listening is further than reading")
+    func isNothingWhileListeningIsFurtherThanReading() {
+        let cfi = BookMapRules.clubReadingCFI(
+            clubPercent: 60, finished: false, epub: epub(cfi: "epubcfi(/6/58!/4/2)", percent: 20)
+        )
+
+        #expect(cfi == nil)
+    }
+
+    @Test("is nothing once the book is finished")
+    func isNothingOnceTheBookIsFinished() {
+        let cfi = BookMapRules.clubReadingCFI(
+            clubPercent: 100, finished: true, epub: epub(cfi: "epubcfi(/6/200!/4/2)", percent: 100)
+        )
+
+        #expect(cfi == nil)
+    }
+
+    @Test("puts the marker in the column of a passage highlighted at the reading position")
+    func putsTheMarkerInTheColumnOfAPassageHighlightedAtTheReadingPosition() throws {
+        // An illustrated book with no table of contents: its early documents are short, so 20% of the
+        // text lies well past 20% of its 101 sections.
+        let structure = try #require(
+            BookMapRules.structure(toc: [], list: chapterList(spineCount: 101), hasEpub: true)
+        )
+        let passage = aHighlight(anchor: "epubcfi(/6/58!/4/2/98,/1:440,/1:674)", spine: 28)
+        let map = BookMapRules.build([passage], structure: structure)
+        let cfi = BookMapRules.clubReadingCFI(
+            clubPercent: 20, finished: false, epub: epub(cfi: "epubcfi(/6/58!/4/2/96/1:0)", percent: 20)
+        )
+
+        let mark = BookMapRules.readerMark(structure, percent: 20, readingCFI: cfi)
+
+        #expect(map.columns[28].highlights.map(\.id) == [passage.id])
+        #expect(mark?.column == 28)
+        #expect(mark?.percent == 20)
+    }
+}
+
 @Suite("Dot sizing")
 struct DotLayoutTests {
     private let plate = 64.0

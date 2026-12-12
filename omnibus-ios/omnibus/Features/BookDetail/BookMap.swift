@@ -316,6 +316,13 @@ enum BookMapRules {
         listening ? nil : (cfi ?? derived)
     }
 
+    /// The reading position a club's marker is placed by: your EPUB position while its percent is the
+    /// one the club shows, the furthest across formats; none once finished or while listening is ahead.
+    static func clubReadingCFI(clubPercent: Int64?, finished: Bool, epub: ProgressRecord?) -> String? {
+        guard !finished, let clubPercent, let epub, epub.progressPercent == clubPercent else { return nil }
+        return epub.epubCFI ?? epub.derivedEpubCFI
+    }
+
     /// Where the marker sits. `percent` is the whole-book percent the page shows, and `readingCFI` the
     /// reading position it came from — absent when the percent is a listening one.
     static func readerMark(

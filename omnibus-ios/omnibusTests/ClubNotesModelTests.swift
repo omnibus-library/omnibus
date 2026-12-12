@@ -56,6 +56,31 @@ struct ClubNotesModelTests {
         #expect(model.state(hasBook: true, tracked: true) == .notes)
     }
 
+    @Test func loadReadsYourReadingPositionInTheBook() async {
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(readingPosition: { uuid in
+                ProgressRecord(bookUUID: uuid, format: .epub, epubCFI: "epubcfi(/6/58!/4/2)", updatedAt: 1)
+            })
+        )
+        await model.load(bookUUID: "u-p")
+        #expect(model.readingPosition?.epubCFI == "epubcfi(/6/58!/4/2)")
+    }
+
+    @Test func loadKeepsTheNotesWhenYourReadingPositionCantBeRead() async {
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                clubNotes: { _ in SharedNotes(notes: [note(9, spine: 2, bp: 3000)], lockedCount: 0) },
+                readingPosition: { _ in throw APIError.offline }
+            )
+        )
+        await model.load(bookUUID: "u-p")
+        #expect(model.phase == .loaded)
+        #expect(model.readingPosition == nil)
+        #expect(model.notes.map(\.id) == [9])
+    }
+
     @Test func loadShowsTheOfflineStateWhenTheServerCantBeReached() async {
         let model = ClubNotesModel(clubId: 1, api: fakeClubsAPI(clubNotes: { _ in throw APIError.offline }))
         await model.load(bookUUID: "u-p")

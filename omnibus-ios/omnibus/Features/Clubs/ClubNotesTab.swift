@@ -127,10 +127,16 @@ struct ClubNotesTab: View {
         }
     }
 
-    /// The marker sits at your place in the club's book.
+    /// The marker sits at your place in the club's book: by your reading position, as a highlight is
+    /// placed by its own, so a passage you just highlighted sits in your column.
     private func readerMark(_ structure: HighlightsStructure) -> ReaderMark? {
         guard case .ready(let built) = structure else { return nil }
-        return BookMapRules.readerMark(built, percent: readerPercent, readingCFI: nil)
+        return BookMapRules.readerMark(
+            built, percent: readerPercent,
+            readingCFI: BookMapRules.clubReadingCFI(
+                clubPercent: mine?.percent, finished: mine?.state == .finished, epub: notes.readingPosition
+            )
+        )
     }
 
     @ViewBuilder

@@ -49,6 +49,8 @@ struct ClubsAPI: Sendable {
     var bookNotes: @Sendable (String) async throws -> SharedNotes
     /// Your own highlights in a book, as the server holds them now.
     var myHighlights: @Sendable (String) async throws -> [Highlight]
+    /// Your saved reading position in a book, nil when you have none: where the Notes map's marker goes.
+    var readingPosition: @Sendable (String) async throws -> ProgressRecord?
     /// Who can see one highlight of yours.
     var setAudience: @Sendable (Highlight, SetAudience) async throws -> Void
     /// One audience for several highlights of yours.
@@ -120,6 +122,12 @@ struct ClubsAPI: Sendable {
         clubNotes: { try await APIClient.shared.get("/api/clubs/\($0)/notes") },
         bookNotes: { try await APIClient.shared.get("/api/books/\(ClubsAPI.pathSegment($0))/shared-notes") },
         myHighlights: { try await APIClient.shared.get("/api/highlights/book/\(ClubsAPI.pathSegment($0))") },
+        readingPosition: { uuid in
+            let progress: BookProgress? = try await APIClient.shared.get(
+                "/api/progress/\(ClubsAPI.pathSegment(uuid))", query: ["format": ProgressFormat.epub.rawValue]
+            )
+            return progress?.record(for: .epub)
+        },
         setAudience: { try await UserDataService.setHighlightAudience($0, to: $1) },
         setAudiences: { try await UserDataService.setHighlightsAudience($0, to: $1) }
     )
