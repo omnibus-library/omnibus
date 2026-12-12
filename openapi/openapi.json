@@ -2144,6 +2144,49 @@
         }
       }
     },
+    "/api/auth/account": {
+      "delete": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Delete your account",
+        "description": "Deletes your account on this library right away and for good. It can't be undone, and the\nresponse signs you out. Send your password to confirm: a wrong one deletes nothing and\ncounts toward the same lockout as signing in.\n\nRemoved with it: your reading progress, stats and goals, bookmarks, highlights and notes\n(including ones shared with clubs), journal, reviews and their share links, shelves and\nwishlist, book requests, club memberships (a club you own passes to its earliest member),\navatar, preferences, sessions, API tokens, Kobo devices and KOReader sync key. Metadata\nedits and merges you made, books you added to other readers' shelves, physical copies and\nbooks you suggested to clubs stay, with your name taken off.\n\nSign in with your password to call it: an API token, HTTP Basic or an admin signed in as\nyou can't. It works whether or not registration is open.",
+        "operationId": "delete_account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The account is deleted and the session cookie is cleared."
+          },
+          "403": {
+            "description": "`password` is wrong, an admin is signed in as you, or the request is authenticated by an API token or HTTP Basic rather than a session. The body says which."
+          },
+          "409": {
+            "description": "You are the only administrator. Make another reader an admin first."
+          },
+          "429": {
+            "description": "Too many wrong passwords: the account is locked for the number of seconds in `Retry-After`, and nothing is checked until then.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "description": "Seconds until the account unlocks."
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/api-tokens": {
       "get": {
         "tags": [
@@ -14931,6 +14974,19 @@
           "format": {
             "$ref": "#/components/schemas/ProgressFormat",
             "description": "The format you're using."
+          }
+        }
+      },
+      "DeleteAccountRequest": {
+        "type": "object",
+        "description": "The password `DELETE /api/auth/account` takes.",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Your password now, to prove it is you."
           }
         }
       },

@@ -1,7 +1,8 @@
-//! Tests for the auth register/login/logout/me handlers, split by
+//! Tests for the auth register/login/logout/me/account handlers, split by
 //! sub-topic into the sibling modules below; the router and JSON request
 //! fixtures they share live here.
 
+mod account;
 mod book_requests;
 mod password;
 mod register_login;
