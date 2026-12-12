@@ -2,7 +2,9 @@ import type { ListeningResume, ListeningRow } from "../api";
 import { read, write } from "../viewPrefs";
 
 // The localStorage keys for a book's position and rate, and the player volume.
-const positionKey = (uuid: string) => `omn.listening::${uuid}`;
+/** The localStorage key prefix of a book's local listening position. */
+export const LISTENING_POSITION_PREFIX = "omn.listening::";
+const positionKey = (uuid: string) => `${LISTENING_POSITION_PREFIX}${uuid}`;
 const rateKey = (userId: number, uuid: string) =>
   `omn.listening.rate::${userId}::${uuid}`;
 const VOLUME_KEY = "omnibus.listen.volume";

@@ -191,6 +191,44 @@ class LibraryScreenTest {
         assertEquals(1, shown)
     }
 
+    // Scenario: account-deletion › Deleting from the active library with another library left
+    @Test
+    fun snackbarShowsTheDeletedAccountNoticeOnce() {
+        val notice = mutableStateOf<String?>("Your account on Home Library was deleted.")
+        val unrelated = mutableStateOf(0)
+        var shown = 0
+        rule.setContent {
+            OmnibusTheme(darkTheme = true) {
+                Box(Modifier.fillMaxSize()) {
+                    LibraryScreenContent(
+                        uiState = LibraryUIState(books = listOf(book(1L))),
+                        onRetry = {},
+                        onRefresh = {},
+                        onLoadMore = {},
+                        onOpenBook = {},
+                        onAddBooks = {},
+                        onTransientErrorShown = {},
+                        notice = notice.value,
+                        onNoticeShown = {
+                            shown++
+                            notice.value = null
+                        },
+                    )
+                    Text("ticks ${unrelated.value}")
+                }
+            }
+        }
+
+        rule.onNodeWithText("Your account on Home Library was deleted.").assertIsDisplayed()
+        assertEquals(1, shown)
+
+        rule.runOnIdle { unrelated.value++ }
+        rule.waitForIdle()
+
+        rule.onAllNodesWithText("Your account on Home Library was deleted.").assertCountEquals(1)
+        assertEquals(1, shown)
+    }
+
     @Test
     fun tc147_tapOpensMenu() {
         setLibrary(LibraryUIState(books = listOf(book(1L))))

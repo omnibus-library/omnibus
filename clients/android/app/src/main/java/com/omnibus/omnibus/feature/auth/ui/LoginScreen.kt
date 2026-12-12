@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,9 +37,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -81,7 +86,7 @@ data object LoginScreenRoute : NavKey
 @Serializable
 data class ReSignInRoute(val libraryId: String) : NavKey
 
-private enum class LoginMode { LOGIN, REGISTER }
+internal enum class LoginMode { LOGIN, REGISTER }
 
 /** Test tags for the re-sign-in screen (#372). */
 internal object ReSignInTestTags {
@@ -120,11 +125,16 @@ sealed interface LoginScreenMode {
     data class ReSignIn(val libraryId: String) : LoginScreenMode
 }
 
+/**
+ * The sign-in screen. [notice] is a finished sentence shown above the form until the caller stops passing it, such as
+ * that the account on this server was deleted.
+ */
 @Composable
 fun LoginScreen(
     onAction: (LoginScreenAction) -> Unit,
     mode: LoginScreenMode = LoginScreenMode.SignIn,
     modifier: Modifier = Modifier,
+    notice: String? = null,
     viewModel: LoginViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -191,6 +201,7 @@ fun LoginScreen(
 
     LoginContent(
         modifier = modifier, uiState = shown,
+        notice = notice,
         onSignIn = { username, password ->
             awaitingLogin = true
             when (mode) {
@@ -243,8 +254,9 @@ internal fun ReSignInContent(
     )
 }
 
+/** The sign-in form. Internal so the instrumented tests can render it with hand-built state. */
 @Composable
-private fun LoginContent(
+internal fun LoginContent(
     modifier: Modifier,
     uiState: LoginUIState,
     initialMode: LoginMode = LoginMode.LOGIN,
@@ -254,6 +266,7 @@ private fun LoginContent(
     lockedUsername: String? = null, // #372: re-sign-in signs in as this account, and the username can't be edited
     sessionEndedName: String? = null, // #372: the body line under the address, naming the library
     onSwitchLibrary: (() -> Unit)? = null, // #372: re-sign-in's "Switch library", in the change-server slot
+    notice: String? = null, // a finished sentence above the header, such as that the account was deleted
 ) {
     val palette = OmnibusTheme.palette
     val haptics = LocalHapticFeedback.current
@@ -316,6 +329,7 @@ private fun LoginContent(
     }
 
     AdaptiveFormLayout(modifier = modifier) {
+        if (notice != null) Notice(notice)
         Header(mode = mode, serverAddress = uiState.serverAddress, sessionEndedName = sessionEndedName)
 
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -448,6 +462,32 @@ private fun LoginContent(
         }
     }
     }
+
+/** The notice card's dot and outline. */
+private object NoticeDefaults {
+    val DotSize = 8.dp
+    val Border = 0.5.dp
+}
+
+/** A card above the sign-in form that tells the reader something that already happened: an ok-coloured dot and a line. */
+@Composable
+private fun Notice(text: String) {
+    val palette = OmnibusTheme.palette
+    val shape = RoundedCornerShape(Radius.md)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(palette.bg2, shape)
+            .border(NoticeDefaults.Border, palette.line, shape)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.md)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(NoticeDefaults.DotSize).background(palette.ok, CircleShape))
+        Text(text = text, style = uiTextStyle(16, FontWeight.Normal, palette.ink0))
+    }
+}
 
 @Composable
 private fun Header(mode: LoginMode, serverAddress: String, sessionEndedName: String?) {

@@ -6,6 +6,7 @@ import {
   CreateApiTokenRequest,
   CreateKoboDevice,
   DailyGoalUpdate,
+  DeleteAccountRequest,
   type KoboDeviceView,
   ReadingGoalUpdate,
   RenameApiTokenRequest,
@@ -48,8 +49,10 @@ export type SettingsServer = {
   tokens: ApiTokenView[];
   /** The reader's sessions; the one flagged `is_current` is the page's own. */
   sessions: SessionView[];
-  /** The password `POST /api/auth/password` expects as the current one. */
+  /** The password `POST /api/auth/password` and `DELETE /api/auth/account` expect. */
   password: string;
+  /** Whether `DELETE /api/auth/account` has deleted the account. */
+  accountDeleted: boolean;
 };
 
 export const aSettingsServer = (
@@ -65,6 +68,7 @@ export const aSettingsServer = (
   kosyncConfigured: false,
   kosyncPasswords: 0,
   password: "old-password-123",
+  accountDeleted: false,
   sessions: [],
   tokens: [],
   ...init,
@@ -252,6 +256,14 @@ export function settingsHandlers(server: SettingsServer) {
       server.password = body.new_password;
       // Every other session is signed out; this one stays.
       server.sessions = server.sessions.filter((s) => s.is_current);
+      return empty(204);
+    }),
+    http.delete("/api/auth/account", async ({ request }) => {
+      const body = DeleteAccountRequest.parse(await request.json());
+      if (body.password !== server.password) {
+        return new HttpResponse("Password is incorrect.", { status: 403 });
+      }
+      server.accountDeleted = true;
       return empty(204);
     }),
     http.post("/api/account/hidden-formats", async ({ request }) => {

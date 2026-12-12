@@ -36,6 +36,11 @@ test.describe("profile section", () => {
       await expect(section.saveDisplayNameButton).toBeDisabled();
     });
 
+    await test.step("check the delete account card", async () => {
+      await expect(section.deleteCard).toBeVisible();
+      await expect(section.deleteAccountButton).toBeVisible();
+    });
+
     // The picker's file input is visually hidden but still in the tab order.
     await test.step("check the picture picker takes keyboard focus", async () => {
       await section.focusAvatarPicker();

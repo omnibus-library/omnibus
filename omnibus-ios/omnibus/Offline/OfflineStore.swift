@@ -1553,8 +1553,10 @@ actor OfflineStore {
             }
             cacheDeletePrefix(CacheKey.libraryPagePrefix, containing: CacheKey.shelfClauseMarker)
             cacheDeletePrefix(CacheKey.libraryPagePrefix, containing: CacheKey.statusClauseMarker)
-            clearOps()
         }
+        // Also with no one recorded: a wipe forgets the user, and a write racing it
+        // is not the next reader's.
+        clearOps()
         metaPut("last_user", username)
         return previous != nil
     }
