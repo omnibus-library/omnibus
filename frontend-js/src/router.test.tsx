@@ -6,8 +6,8 @@ import {
   createBrowserRouter,
   createMemoryRouter,
   type RouteObject,
-  RouterProvider,
 } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import {
   afterAll,
   afterEach,
@@ -21,7 +21,7 @@ import {
 import { toUser, type User } from "./api";
 import { AtriumRoot } from "./components/Theme/AtriumRoot";
 import { routes } from "./router";
-import { meQuery } from "./session";
+import { endSession, meQuery } from "./session";
 import { ADA, harnessClient } from "./testing/AppHarness";
 import { listenHandlers } from "./testing/audioHandlers";
 import { aWireBook, WIRE_ADA } from "./testing/wire";
@@ -570,6 +570,22 @@ describe("routes", () => {
         expect(router.state.location.pathname).toBe("/login"),
       );
       expect(router.state.location.search).toBe("?next=%2Fshelves%2F9");
+    });
+  });
+
+  describe("signing out from inside the app", () => {
+    it("lands where the sign-out sent the reader, not on a redirect back to the page they left", async () => {
+      const { router, client } = renderRoute("/settings?section=profile");
+      await screen.findByRole("heading", { level: 1, name: "Settings" });
+
+      // From a callback outside React, as a mutation's `onSuccess` runs it.
+      setTimeout(() => endSession(client, router.navigate, "/login?deleted=1"));
+
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe("/login"),
+      );
+      await new Promise((settled) => setTimeout(settled, 50));
+      expect(router.state.location.search).toBe("?deleted=1");
     });
   });
 
