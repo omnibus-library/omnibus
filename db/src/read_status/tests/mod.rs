@@ -8,6 +8,8 @@ use omnibus_shared::{EbookMetadata, ReadStatus, SetReadStatus};
 use super::*;
 use crate::{init_db, replace_books};
 
+mod migration;
+
 async fn seed(pool: &SqlitePool, library: &str, title: &str) -> (i64, String) {
     replace_books(
         pool,

@@ -369,7 +369,7 @@ async fn move_book_files(
 
 /// Every table that soft-references `books.uuid` and must follow the book
 /// across a merge; the contract is in `.claude/rules/06-migrations.md`.
-pub(super) const RETARGET_TABLES: [&str; 23] = [
+pub(super) const RETARGET_TABLES: [&str; 24] = [
     "reading_progress",
     "reading_progress_marks",
     "reading_progress_daily",
@@ -383,6 +383,7 @@ pub(super) const RETARGET_TABLES: [&str; 23] = [
     "kobo_annotations_sync",
     "journal_entries",
     "book_read_status",
+    "reading_attempts",
     "reviews",
     "shelf_books",
     "physical_copies",
