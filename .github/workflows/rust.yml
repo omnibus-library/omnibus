@@ -150,6 +150,9 @@ jobs:
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
+        # Pinned: v3.25.0 breaks cache-nix-action's store-DB merge (#3307).
+        with:
+          source-tag: v3.24.5
 
       - name: Cache Nix store
         uses: nix-community/cache-nix-action@v7
@@ -238,6 +241,9 @@ jobs:
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
+        # Pinned: v3.25.0 breaks cache-nix-action's store-DB merge (#3307).
+        with:
+          source-tag: v3.24.5
 
       - name: Cache Nix store
         uses: nix-community/cache-nix-action@v7
@@ -316,6 +322,9 @@ jobs:
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
+        # Pinned: v3.25.0 breaks cache-nix-action's store-DB merge (#3307).
+        with:
+          source-tag: v3.24.5
 
       # Cache the Nix store across runs. Auto-purges caches with the same
       # prefix that haven't been touched in 7 days so we stay under the 10 GB

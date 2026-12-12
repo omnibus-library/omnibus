@@ -58,6 +58,9 @@ jobs:
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
+        # Pinned: v3.25.0 breaks cache-nix-action's store-DB merge (#3307).
+        with:
+          source-tag: v3.24.5
 
       # Its own prefix so this and the other workflows don't evict each other.
       # The `.#e2e` shell carries the Chromium bundle the story tests run in.
