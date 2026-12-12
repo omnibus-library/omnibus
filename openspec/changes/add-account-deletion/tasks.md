@@ -28,9 +28,9 @@
 
 ## 5. Android
 
-- [ ] 5.1 Add the delete call to `AuthRepository` and `DefaultAuthRepository.kt`. Verify with unit tests for `204` and each refusal.
-- [ ] 5.2 Add Delete account to `LibraryDetailScreen` with its confirm dialog, per the comp, calling the server of the library shown. Verify with a `LibraryDetailScreenTest` device test and a view-model unit test covering success, wrong password, locked and last admin, following `clients/android/docs/conventions/`.
-- [ ] 5.3 On `204`, remove an inactive library through `DefaultLibraryRemoval`. For the active library, clear its token and call `openRemoveActive`, with a flag that skips `removeActive()`'s pre-switch sync and a `PendingOpening` field that shows the deleted-account notice after the restart. Verify with `SwitchingViewModelRemoveActiveTest` and `DefaultLibrarySwitchRemoveActiveTest` cases for the three Android scenarios (inactive, active with another left, only library), and that the other library's token, downloads and queued writes are untouched.
+- [x] 5.1 Add the delete call to `AuthRepository` and `DefaultAuthRepository.kt`. Verify with unit tests for `204` and each refusal.
+- [x] 5.2 Add Delete account to `LibraryDetailScreen` with its confirm dialog, per the comp, calling the server of the library shown. Verify with a `LibraryDetailScreenTest` device test and a view-model unit test covering success, wrong password, locked and last admin, following `clients/android/docs/conventions/`.
+- [x] 5.3 On `204`, remove an inactive library through `DefaultLibraryRemoval`. For the active library, clear its token and call `openRemoveActive`, with a flag that skips `removeActive()`'s pre-switch sync and a `PendingOpening` field that shows the deleted-account notice after the restart. Verify with `SwitchingViewModelRemoveActiveTest` and `DefaultLibrarySwitchRemoveActiveTest` cases for the three Android scenarios (inactive, active with another left, only library), and that the other library's token, downloads and queued writes are untouched.
 
 ## 6. Close out
 
