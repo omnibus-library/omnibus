@@ -46,7 +46,12 @@ enum OpKind {
     /// another field by field (`SyncEngine.writeFieldPatch`); a delete
     /// replaces everything queued before it.
     static func review(_ uuid: String) -> String { "review:\(uuid)" }
+    /// A status choice. Choices that close a read (Finished, DNF) are kept in
+    /// order; the rest coalesce onto them (`OfflineStore.enqueueReadStatus`).
     static func readStatus(_ uuid: String) -> String { "read_status:\(uuid)" }
+    /// Deleting one read, named by server id or handle. Never coalesced: each
+    /// delete names its own read.
+    static func read(_ uuid: String) -> String { "read:\(uuid)" }
     static func playbackRate(_ uuid: String) -> String { "playback_rate:\(uuid)" }
     static let highlight = "highlight"
     static let bookmark = "bookmark"
@@ -161,6 +166,33 @@ actor SyncEngine {
         }
         await drain()
         return !(await OfflineStore.shared.hasOp(id))
+    }
+
+    /// Record a status choice and push it. A queued choice that closed a read
+    /// stays queued behind this one, so an offline Finished then Unread reaches
+    /// the server as both; any other queued choice is replaced. Answers as
+    /// `write` does.
+    @discardableResult
+    func writeReadStatus(kind: String, path: String, body: SetReadStatus) async -> Bool {
+        let id = await enqueueReadStatus(body, kind: kind, path: path)
+        await drain()
+        return !(await OfflineStore.shared.hasOp(id))
+    }
+
+    /// Queue a status choice as `writeReadStatus` does, without pushing it — for
+    /// a caller queueing more behind it before the drain.
+    @discardableResult
+    func enqueueReadStatus(
+        _ body: SetReadStatus, kind: String? = nil, path: String = ReadOutbox.statusPath
+    ) async -> Int64 {
+        let kind = kind ?? OpKind.readStatus(body.bookUUID)
+        guard let data = try? JSONEncoder().encode(body) else { return 0 }
+        let id = await OfflineStore.shared.enqueueReadStatus(kind: kind, path: path, body: data)
+        await MainActor.run {
+            Connectivity.shared.notePendingChanged()
+            ReplicaInvalidations.shared.note(kind: kind)
+        }
+        return id
     }
 
     /// Record a mutation without pushing it, for a caller that emits the same

@@ -18,6 +18,7 @@ struct BookOverviewTab: View {
     var jumpClearance: CGFloat = 0
 
     @Environment(\.palette) private var palette
+    @State private var showsLog = false
 
     private var record: DetailReadRecord? { DetailStats.record(from: model.sessions) }
 
@@ -106,31 +107,49 @@ struct BookOverviewTab: View {
                 .font(.display(26, weight: .semibold))
                 .foregroundStyle(palette.ink0Color)
 
-            let line = DetailStats.readingLine(
-                status: model.readStatus,
-                wishlistOnly: model.isWishlistOnly,
-                hasFile: model.hasFile,
-                hasPhysical: book.hasPhysical,
-                hasPosition: model.hasPosition,
-                record: record,
-                finishedAt: model.finishedAt,
-                history: model.sessionsAnswer
-            )
-            if !line.isEmpty {
-                Text(line)
-                    .font(.ui(15))
-                    .foregroundStyle(palette.ink1Color)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 4)
+            let readsLine = model.isWishlistOnly ? nil : DetailStats.readsLine(record: model.readRecord)
+            if let readsLine {
+                HStack(spacing: 8) {
+                    ReadsMark(accent: palette.bookRibbon)
+                    Text(readsLine)
+                        .font(.ui(15))
+                        .foregroundStyle(palette.ink1Color)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 4)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("reads-line")
+            } else {
+                let line = DetailStats.readingLine(
+                    wishlistOnly: model.isWishlistOnly,
+                    hasFile: model.hasFile,
+                    hasPhysical: book.hasPhysical,
+                    hasPosition: model.hasPosition,
+                    record: record,
+                    history: model.sessionsAnswer
+                )
+                if !line.isEmpty {
+                    Text(line)
+                        .font(.ui(15))
+                        .foregroundStyle(palette.ink1Color)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 4)
+                }
             }
 
             if let record, !model.isWishlistOnly {
                 ReadingStats(
                     rows: DetailStats.rows(
-                        record: record, percent: percent, status: model.readStatus
+                        record: record, percent: percent, status: model.readStatus,
+                        includesStart: readsLine == nil
                     )
                 )
                 .padding(.top, 16)
+            }
+
+            if readsLine != nil {
+                ReadingLogRow { showsLog = true }
+                    .padding(.top, record == nil ? 12 : 0)
             }
         }
         .padding(20)
@@ -138,6 +157,9 @@ struct BookOverviewTab: View {
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.bg1Color)
         )
+        .sheet(isPresented: $showsLog) {
+            ReadingLogSheet(book: book, model: model)
+        }
     }
 
     // MARK: - Activity
@@ -395,6 +417,31 @@ private struct ReadingStats: View {
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+}
+
+/// The card's last row, which opens the reading log.
+private struct ReadingLogRow: View {
+    var open: () -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Text("Reading log")
+                .font(.ui(15, weight: .medium))
+                .foregroundStyle(palette.ink0Color)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(palette.ink2Color)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .tapRow(perform: open)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("reading-log-open")
     }
 }
 

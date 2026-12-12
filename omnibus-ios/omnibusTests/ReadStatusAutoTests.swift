@@ -13,11 +13,11 @@ import Testing
 struct ReadStatusAutoTrackerTests {
     /// What the tracker wrote, in order — the whole observable surface.
     private final class Log {
-        var writes: [ReadStatus] = []
+        var writes: [ReadingStatus] = []
     }
 
     private func tracker(
-        stored: ReadStatus?, log: Log, online: Bool = true
+        stored: ReadingStatus?, log: Log, online: Bool = true
     ) -> ReadStatusAuto {
         ReadStatusAuto(
             fetch: { stored },
@@ -31,10 +31,10 @@ struct ReadStatusAutoTrackerTests {
     /// comes back. Counts fetches, so "does not ask again" is assertable.
     private final class Device {
         var online = false
-        var answer: ReadStatus?
+        var answer: ReadingStatus?
         private(set) var fetches = 0
 
-        func fetch() -> ReadStatus? {
+        func fetch() -> ReadingStatus? {
             fetches += 1
             return answer
         }
@@ -45,6 +45,7 @@ struct ReadStatusAutoTrackerTests {
         let log = Log()
         let auto = tracker(stored: .unread, log: log)
         await auto.bookOpened()
+        await auto.positionChanged(atEnd: false)
         await auto.positionChanged(atEnd: true)
         #expect(log.writes == [.reading, .finished])
     }
@@ -67,18 +68,40 @@ struct ReadStatusAutoTrackerTests {
         #expect(log.writes.isEmpty)
     }
 
-    @Test("an end observed before the fetch lands settles it with one write")
-    func endBeforeFetchStillFinishes() async {
-        // The comic restored onto its last page: the opening position is fed
-        // before the status fetch settles. Reaching the end pulls the status
-        // itself rather than waiting, and the later open must not re-run the
-        // transition it already applied.
+    @Test("a book that opens at its end finishes only once the reader turns back onto it")
+    func openingAtTheEndFinishesNothing() async {
+        // The comic restored onto its last page, as an unticked Reread leaves
+        // it: opening there is no reading, so nothing is finished.
         let log = Log()
-        let auto = tracker(stored: .reading, log: log)
+        let auto = tracker(stored: .rereading, log: log)
+        await auto.positionChanged(atEnd: true)
+        await auto.bookOpened()
+        #expect(log.writes.isEmpty)
+        await auto.positionChanged(atEnd: false)
         await auto.positionChanged(atEnd: true)
         #expect(log.writes == [.finished])
-        await auto.bookOpened()
+    }
+
+    @Test("an audiobook played out finishes even when it loaded at its end")
+    func playedToEndAlwaysFinishes() async {
+        let log = Log()
+        let auto = tracker(stored: .reading, log: log)
+        await auto.playedToEnd()
         #expect(log.writes == [.finished])
+    }
+
+    @Test("each status turning onto the end, opening there, and away from it")
+    func transitionTable() {
+        for status in ReadingStatus.allCases {
+            let turned = ReadStatusAuto.transition(current: status, atEnd: true, openedAtEnd: false)
+            #expect(turned == (status == .finished ? nil : .finished), "turned onto the end: \(status)")
+            #expect(
+                ReadStatusAuto.transition(current: status, atEnd: true, openedAtEnd: true) == nil,
+                "opened at the end: \(status)"
+            )
+            let open = ReadStatusAuto.transition(current: status, atEnd: false, openedAtEnd: false)
+            #expect(open == (status == .unread ? .reading : nil), "not at the end: \(status)")
+        }
     }
 
     @Test("paging back and forth past the end writes finished once")
@@ -144,6 +167,7 @@ struct ReadStatusAutoTrackerTests {
             fetch: {
                 if reentry.armed {
                     reentry.armed = false
+                    await reentry.tracker?.positionChanged(atEnd: false)
                     await reentry.tracker?.positionChanged(atEnd: true)
                 }
                 return .unread
@@ -154,7 +178,8 @@ struct ReadStatusAutoTrackerTests {
         reentry.tracker = auto
 
         await auto.bookOpened()
-        #expect(log.writes == [.finished])
+        // Started, then finished, each once: the late answer replays neither.
+        #expect(log.writes == [.reading, .finished])
     }
 
     @Test("reaching the end retries the status even while offline")

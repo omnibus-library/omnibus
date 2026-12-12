@@ -29,13 +29,12 @@ import Testing
 }
 
 private func readingLine(
-    status: ReadStatus = .unread, wishlistOnly: Bool = false, hasFile: Bool = false,
-    hasPhysical: Bool = false, hasPosition: Bool = false, record: DetailReadRecord? = nil,
-    finishedAt: Int64? = nil
+    wishlistOnly: Bool = false, hasFile: Bool = false,
+    hasPhysical: Bool = false, hasPosition: Bool = false, record: DetailReadRecord? = nil
 ) -> String {
     DetailStats.readingLine(
-        status: status, wishlistOnly: wishlistOnly, hasFile: hasFile, hasPhysical: hasPhysical,
-        hasPosition: hasPosition, record: record, finishedAt: finishedAt
+        wishlistOnly: wishlistOnly, hasFile: hasFile, hasPhysical: hasPhysical,
+        hasPosition: hasPosition, record: record
     )
 }
 
@@ -53,18 +52,86 @@ private func readingLine(
     #expect(line == "Sittings of a minute or more show here once they sync.")
 }
 
-@Test func readingCardSaysWhenItStartedAndWhenItFinished() {
+@Test func readingCardLineSaysNothingOnceThereAreSittings() {
     let record = DetailStats.record(
         from: [sitting(start: 100_000, seconds: 600)], now: Date(timeIntervalSince1970: 200_000)
     )
-    // The start is a row now, so the line doesn't say it again.
-    #expect(readingLine(status: .reading, hasFile: true, record: record).isEmpty)
-    #expect(
-        readingLine(status: .finished, hasFile: true, record: record, finishedAt: 150_000)
-            .hasPrefix("Finished ")
+    // The rows say when it started, and the reads line says when it finished.
+    #expect(readingLine(hasFile: true, record: record).isEmpty)
+}
+
+// MARK: - Reads line
+
+private func readRecord(
+    _ status: ReadingStatus, count: Int64, started: Int64? = nil, finished: Int64? = nil,
+    stopped: Int64? = nil
+) -> ReadStatusRecord {
+    ReadStatusRecord(
+        bookUUID: "b", status: status.legacy, readingStatus: status, updatedAt: 0,
+        finishedAt: finished, startedAt: started, stoppedAt: stopped, readCount: count
     )
-    // No date on record: the page falls back rather than inventing one.
-    #expect(readingLine(status: .finished, hasFile: true, record: record).isEmpty)
+}
+
+/// Noon UTC on a day, so the date reads the same in any zone the suite runs in.
+private func noon(_ year: Int, _ month: Int, _ day: Int) -> Int64 {
+    var parts = DateComponents(year: year, month: month, day: day, hour: 12)
+    parts.timeZone = TimeZone(identifier: "UTC")
+    return Int64(Calendar(identifier: .gregorian).date(from: parts)!.timeIntervalSince1970)
+}
+
+@Test func readsLineStatesTheDateThatFitsTheStatus() {
+    let us = Locale(identifier: "en_US")
+    #expect(
+        DetailStats.readsLine(record: readRecord(.rereading, count: 3, started: noon(2026, 12, 1)), locale: us)
+            == "3 reads · Started Dec 1, 2026"
+    )
+    #expect(
+        DetailStats.readsLine(record: readRecord(.finished, count: 1, finished: noon(2026, 5, 17)), locale: us)
+            == "1 read · Finished May 17, 2026"
+    )
+    #expect(
+        DetailStats.readsLine(record: readRecord(.dnf, count: 1, stopped: noon(2026, 5, 17)), locale: us)
+            == "1 read · Stopped May 17, 2026"
+    )
+    #expect(DetailStats.readsLine(record: readRecord(.reading, count: 1, started: noon(2026, 1, 2)), locale: us)
+        == "1 read · Started Jan 2, 2026")
+    #expect(DetailStats.readsLine(record: readRecord(.wantToRead, count: 1), locale: us) == "1 read")
+    #expect(DetailStats.readsLine(record: readRecord(.unread, count: 2), locale: us) == "2 reads")
+}
+
+@Test func readsLineLeavesAnUnknownDateOutAndHidesAtZeroReads() {
+    #expect(DetailStats.readsLine(record: readRecord(.finished, count: 1)) == "1 read")
+    #expect(DetailStats.readsLine(record: readRecord(.unread, count: 0)) == nil)
+    // An older server sends no count: there is nothing to say.
+    #expect(DetailStats.readsLine(record: ReadStatusRecord.unmarked(uuid: "b")) == nil)
+    #expect(DetailStats.readsLine(record: nil) == nil)
+}
+
+@Test func cardRowsLeaveTheStartToTheReadsLine() {
+    let record = DetailStats.record(
+        from: [sitting(start: 100_000, seconds: 1_800)], now: Date(timeIntervalSince1970: 300_000)
+    )
+    let rows = DetailStats.rows(
+        record: try! #require(record), percent: 50, status: .rereading, includesStart: false,
+        now: Date(timeIntervalSince1970: 300_000)
+    )
+    #expect(!rows.map(\.key).contains("Started"))
+    #expect(rows.map(\.key).contains("Time left"))
+}
+
+@Test func actionLabelContinuesADnfOrRereadBookAndStartsAWantToReadOne() {
+    #expect(
+        DetailRead.actionLabel(status: .dnf, hasPosition: true, toPlayer: false, chapter: nil)
+            == "Continue reading"
+    )
+    #expect(
+        DetailRead.actionLabel(status: .rereading, hasPosition: false, toPlayer: true, chapter: nil)
+            == "Continue listening"
+    )
+    #expect(
+        DetailRead.actionLabel(status: .wantToRead, hasPosition: false, toPlayer: false, chapter: nil)
+            == "Start reading"
+    )
 }
 
 // MARK: - Language
@@ -671,7 +738,7 @@ private func member(_ id: Int64, _ index: String? = nil) -> Book {
 
 private func finishTarget(
     reviewKnown: Bool = true, rated: Bool = true, bookID: Int64 = 2, members: [Book] = [],
-    statuses: [String: ReadStatus] = [:]
+    statuses: [String: ReadingStatus] = [:]
 ) -> FinishTarget? {
     FinishCopy.target(
         reviewKnown: reviewKnown, rated: rated, bookID: bookID, members: members,
@@ -712,6 +779,8 @@ private let holmes = [member(1, "1"), member(2, "2"), member(3, "3")]
 
 @Test func aSeriesReadToTheEndHasNothingToSuggest() {
     #expect(finishTarget(members: holmes, statuses: ["u1": .finished, "u3": .finished]) == nil)
+    // A book being reread was finished once, so the card doesn't point back at it.
+    #expect(finishTarget(members: holmes, statuses: ["u1": .rereading, "u3": .finished]) == nil)
 }
 
 @Test func totalsCountDaysSessionsAndHighlights() {
@@ -756,8 +825,8 @@ private let holmes = [member(1, "1"), member(2, "2"), member(3, "3")]
 @Test func anUnansweredSessionReadIsNotAnEmptyHistory() {
     func line(_ history: ReadAnswer) -> String {
         DetailStats.readingLine(
-            status: .reading, wishlistOnly: false, hasFile: true, hasPhysical: false,
-            hasPosition: false, record: nil, finishedAt: nil, history: history
+            wishlistOnly: false, hasFile: true, hasPhysical: false,
+            hasPosition: false, record: nil, history: history
         )
     }
     #expect(line(.waiting).isEmpty)

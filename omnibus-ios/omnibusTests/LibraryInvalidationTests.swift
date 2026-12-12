@@ -79,13 +79,26 @@ struct ContinueRailMarkingTests {
         #expect(after.map(\.record.bookUUID) == ["b-2"])
     }
 
-    @Test("marking a book reading leaves the rail as it was")
+    @Test("marking a book reading or rereading leaves the rail as it was")
     func readingKeepsTheRail() {
         let rail = [point("b-1"), point("b-2")]
-        #expect(
-            UserDataService.resumePoints(rail, marking: "b-1", as: .reading).map(\.id)
-                == rail.map(\.id)
-        )
+        for status in [ReadingStatus.reading, .rereading] {
+            #expect(
+                UserDataService.resumePoints(rail, marking: "b-1", as: status).map(\.id)
+                    == rail.map(\.id)
+            )
+        }
+    }
+
+    @Test("a DNF, Want to read or Unread book leaves the rail")
+    func dnfLeavesTheRail() {
+        let rail = [point("b-1"), point("b-2")]
+        for status in [ReadingStatus.dnf, .wantToRead, .unread] {
+            #expect(
+                UserDataService.resumePoints(rail, marking: "b-1", as: status).map(\.record.bookUUID)
+                    == ["b-2"]
+            )
+        }
     }
 }
 

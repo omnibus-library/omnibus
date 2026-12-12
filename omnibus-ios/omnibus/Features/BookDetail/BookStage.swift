@@ -505,25 +505,32 @@ struct BookStage: View {
 
     // MARK: - Status and rating
 
+    /// The menu's selection: it reads the derived status, and a pick goes
+    /// through the model, which may ask before starting a reread.
+    private var statusPick: Binding<ReadingStatus> {
+        Binding(
+            get: { model.readStatus },
+            set: { status in
+                Haptics.select()
+                Task { await model.pick(status, uuid: book.uuid) }
+            }
+        )
+    }
+
     private var statusPill: some View {
         Menu {
-            ForEach(ReadStatus.allCases, id: \.self) { status in
-                Button {
-                    guard status != model.readStatus else { return }
-                    Haptics.select()
-                    Task { await model.setStatus(status, uuid: book.uuid) }
-                } label: {
-                    Text(status.label)
-                    if status == .finished, model.readStatus == .finished,
-                       let finishedAt = model.finishedAt
-                    {
-                        Text(DetailFormat.shortDay(unix: finishedAt))
+            Picker("Read status", selection: statusPick) {
+                ForEach(BookDetailModel.menuStatuses(hasFinishedRead: model.hasFinishedRead)) { status in
+                    Label {
+                        Text(status.label)
+                    } icon: {
+                        StatusGlyph.templateImage(status)
                     }
-                    if status == model.readStatus {
-                        Image(systemName: "checkmark")
-                    }
+                    .accessibilityLabel(status.accessibilityLabel)
+                    .tag(status)
                 }
             }
+            .pickerStyle(.inline)
         } label: {
             HStack(spacing: 7) {
                 Text(model.readStatusKnown ? model.readStatus.label : "Reading status")
@@ -541,7 +548,7 @@ struct BookStage: View {
         }
         .menuOrder(.fixed)
         .accessibilityLabel(
-            model.readStatusKnown ? "Read status: \(model.readStatus.label)" : "Read status"
+            model.readStatusKnown ? "Read status: \(model.readStatus.accessibilityLabel)" : "Read status"
         )
         .accessibilityIdentifier("book-read-status")
     }
@@ -576,9 +583,10 @@ struct BookStage: View {
     private var place: some View {
         if model.hasFile {
             switch model.readStatus {
-            case .reading:
+            case .reading, .rereading, .dnf:
+                // A DNF book keeps its bar where the reader stopped.
                 reading
-            case .unread:
+            case .unread, .wantToRead:
                 EmptyView()
             case .finished:
                 FinishCard(book: book, model: model, onReview: onReview)

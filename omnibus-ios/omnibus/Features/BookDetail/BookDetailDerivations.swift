@@ -67,6 +67,16 @@ enum DetailFormat {
         )
     }
 
+    /// `Dec 1, 2026`, always with the year — a read's dates span years.
+    static func fullDay(
+        unix: Int64, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        formatted(
+            Date(timeIntervalSince1970: TimeInterval(unix)), template: "yMMMd",
+            calendar: calendar, locale: locale
+        )
+    }
+
     /// `Today, 08:02`, `Yesterday, 22:14`, `October 12, 22:14`.
     static func lastRead(
         unix: Int64, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current
@@ -156,10 +166,10 @@ enum DetailRead {
 
     /// The primary action's label, which states what the tap does next.
     static func actionLabel(
-        status: ReadStatus, hasPosition: Bool, toPlayer: Bool, chapter: Int64?
+        status: ReadingStatus, hasPosition: Bool, toPlayer: Bool, chapter: Int64?
     ) -> String {
         if status == .finished { return toPlayer ? "Listen again" : "Read again" }
-        guard status == .reading || hasPosition else {
+        guard status.isOpen || status == .dnf || hasPosition else {
             return toPlayer ? "Start listening" : "Start reading"
         }
         if toPlayer { return "Continue listening" }
@@ -405,17 +415,14 @@ enum DetailStats {
         }
     }
 
-    /// The sentence under the card's heading.
+    /// The sentence under the card's heading when the book has no reads line.
     static func readingLine(
-        status: ReadStatus, wishlistOnly: Bool, hasFile: Bool, hasPhysical: Bool,
-        hasPosition: Bool, record: DetailReadRecord?, finishedAt: Int64?,
-        history: ReadAnswer = .known, now: Date = Date()
+        wishlistOnly: Bool, hasFile: Bool, hasPhysical: Bool,
+        hasPosition: Bool, record: DetailReadRecord?,
+        history: ReadAnswer = .known
     ) -> String {
         if wishlistOnly {
             return "Add an ebook or an audiobook to start tracking your reading stats for this book."
-        }
-        if status == .finished, let finishedAt {
-            return "Finished \(DetailFormat.day(unix: finishedAt, now: now))"
         }
         // The rows under this line state the rest, starting with when it began.
         if record != nil { return "" }
@@ -439,18 +446,21 @@ enum DetailStats {
         return "The library holds no copy of this book, so there is nothing to track yet."
     }
 
-    /// The card's rows. A finished book has no time left to state.
+    /// The card's rows. A finished book has no time left to state, and with a
+    /// reads line above them the start is already said there.
     static func rows(
-        record: DetailReadRecord, percent: Int?, status: ReadStatus, now: Date = Date()
+        record: DetailReadRecord, percent: Int?, status: ReadingStatus,
+        includesStart: Bool = true, now: Date = Date()
     ) -> [DetailStatRow] {
         let sessions = StatsFormat.counted(Int64(record.sessions), "session")
-        var rows = [
-            DetailStatRow(key: "Started", value: DetailFormat.day(unix: record.startedAt, now: now)),
-            DetailStatRow(
-                key: record.readSeconds > 0 ? "Time read" : "Time listened",
-                value: "\(DetailFormat.duration(record.totalSeconds)) · \(sessions)"
-            )
-        ]
+        var rows: [DetailStatRow] = []
+        if includesStart {
+            rows.append(DetailStatRow(key: "Started", value: DetailFormat.day(unix: record.startedAt, now: now)))
+        }
+        rows.append(DetailStatRow(
+            key: record.readSeconds > 0 ? "Time read" : "Time listened",
+            value: "\(DetailFormat.duration(record.totalSeconds)) · \(sessions)"
+        ))
         if let percent, percent > 0, record.totalSeconds > 0 {
             let perHour = (Double(percent) / (Double(record.totalSeconds) / 3600)).rounded()
             rows.append(DetailStatRow(key: "Pace", value: "About \(Int(perHour))% an hour"))
@@ -467,6 +477,23 @@ enum DetailStats {
             rows.append(DetailStatRow(key: "Time left", value: "About \(DetailFormat.duration(left))"))
         }
         return rows
+    }
+
+    /// "3 reads · Started Dec 1, 2026": how many reads the book has and the one
+    /// date that fits the status — the open read's start, the latest finish,
+    /// or where a DNF stopped. No date for Unread or Want to read, or when the
+    /// date isn't known. `nil` with no reads, or before the server says.
+    static func readsLine(record: ReadStatusRecord?, locale: Locale = .current) -> String? {
+        guard let record, let count = record.readCount, count > 0 else { return nil }
+        let reads = count == 1 ? "1 read" : "\(count) reads"
+        let dated: (String, Int64?)? = switch record.effective {
+        case .reading, .rereading: ("Started", record.startedAt)
+        case .finished: ("Finished", record.finishedAt)
+        case .dnf: ("Stopped", record.stoppedAt)
+        case .unread, .wantToRead: nil
+        }
+        guard let dated, let unix = dated.1 else { return reads }
+        return "\(reads) · \(dated.0) \(DetailFormat.fullDay(unix: unix, locale: locale))"
     }
 
     /// One row of the household's activity on this book.

@@ -1119,7 +1119,7 @@ final class AudioPlayer {
                 // fewer files than the manifest names ends mid-book, and this
                 // handler had no way to tell that apart from a listener
                 // reaching the end. `localCovers` is what keeps it true.
-                await tracker?.positionChanged(atEnd: true)
+                await tracker?.playedToEnd()
             }
         }
 

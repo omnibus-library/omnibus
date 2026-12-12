@@ -168,6 +168,11 @@ struct BookDetailView: View {
             ) else { return }
             Task { await model.loadReviews(uuid: uuid) }
         }
+        .sheet(item: rereadPrompt) { entry in
+            RereadSheet { fromBeginning in
+                confirmReread(entry, fromBeginning: fromBeginning)
+            }
+        }
         .sheet(isPresented: $showAlignment) {
             if let book = model.book {
                 AlignmentSheet(book: book) {
@@ -903,7 +908,10 @@ struct BookDetailView: View {
 
         Button {
             Haptics.tap()
-            if toPlayer {
+            if model.readStatus == .finished {
+                // Read again goes through the Reread prompt, then opens.
+                model.rereadPrompt = toPlayer ? .listen : .read
+            } else if toPlayer {
                 listen(book)
             } else {
                 leafTurns += 1
@@ -977,13 +985,33 @@ struct BookDetailView: View {
     private var covered: Double {
         switch model.readStatus {
         case .finished: 1
-        case .reading: model.fraction ?? 0
-        case .unread: 0
+        case .reading, .rereading, .dnf: model.fraction ?? 0
+        case .unread, .wantToRead: 0
         }
     }
 
     private func read(_ book: Book) {
         Presentation.shared.openReader(book)
+    }
+
+    private var rereadPrompt: Binding<RereadEntry?> {
+        Binding(get: { model.rereadPrompt }, set: { model.rereadPrompt = $0 })
+    }
+
+    /// Start the reread, then open the reader or player when Read again or
+    /// Listen again asked for it — once the start positions are in the replica,
+    /// so it opens where the reread begins.
+    private func confirmReread(_ entry: RereadEntry, fromBeginning: Bool) {
+        Task {
+            await model.reread(fromBeginning: fromBeginning, uuid: uuid) {
+                guard let book = model.book else { return }
+                switch entry {
+                case .menu: break
+                case .read: read(book)
+                case .listen: listen(book)
+                }
+            }
+        }
     }
 
     /// The immersive read: the reader with the audiobook running under it —
