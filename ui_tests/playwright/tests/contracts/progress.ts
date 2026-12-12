@@ -33,6 +33,17 @@ export const progress = {
     },
   }),
 
+  /** The ebook start a Reread from the beginning writes: percent 0 and no CFI, dated now. */
+  saveStart: (bookUuid: string): ExpectMutationOptions => ({
+    ...progress.save(),
+    expectedBody: {
+      book_uuid: bookUuid,
+      format: "epub",
+      progress_percent: 0,
+      client_updated_at: expect.any(Number),
+    },
+  }),
+
   /** The save a contents jump makes, once the new chapter has rendered. */
   saveAfterJump: (): ExpectMutationOptions => ({
     ...progress.save(),

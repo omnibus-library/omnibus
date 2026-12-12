@@ -8,6 +8,7 @@ export const FILTER_FIELDS = [
   "author",
   "series",
   "format",
+  "status",
 ] as const;
 
 export type FilterField = (typeof FILTER_FIELDS)[number];
@@ -80,6 +81,16 @@ export const clauses = {
     field: "author",
     mode: "exclude",
     picks: [{ label: "Ravi Sethi", search: "Sethi" }],
+  },
+  includeWantToRead: {
+    field: "status",
+    mode: "include",
+    picks: [{ label: "Want to read" }],
+  },
+  excludeDnfAndFinished: {
+    field: "status",
+    mode: "exclude",
+    picks: [{ label: "Did not finish" }, { label: "Finished" }],
   },
   excludeWells: {
     field: "author",
