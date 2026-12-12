@@ -101,4 +101,20 @@ class TestAuthRepository : AuthRepository {
         newLibraryGate?.await()
         return newLibraryResult ?: unscripted("signInToNewLibrary")
     }
+
+    // #3296
+    /** Returned by [deleteAccount]. */
+    var deleteAccountResult: AuthDeleteAccountResult? = null
+
+    /** When set, [deleteAccount] suspends until this completes, to observe pending state. */
+    var deleteAccountGate: CompletableDeferred<Unit>? = null
+
+    /** Every (libraryId, password) pair passed to [deleteAccount], in order. */
+    val deleteAccountAttempts = mutableListOf<Pair<String, String>>()
+
+    override suspend fun deleteAccount(libraryId: String, password: String): AuthDeleteAccountResult {
+        deleteAccountAttempts += libraryId to password
+        deleteAccountGate?.await()
+        return deleteAccountResult ?: unscripted("deleteAccount")
+    }
 }

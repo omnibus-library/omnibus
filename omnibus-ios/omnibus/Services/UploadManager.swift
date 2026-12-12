@@ -235,7 +235,7 @@ final class UploadManager {
     nonisolated static func mayHaveReachedTheServer(_ error: Error) -> Bool {
         guard let error = error as? APIError else { return false }
         switch error {
-        case .http: return true
+        case .http, .tooManyRequests: return true
         case .decoding: return true
         // The two sign-in refusals cannot reach an upload — they are raised
         // only for `/api/auth/login` and `/api/auth/register` — and both mean

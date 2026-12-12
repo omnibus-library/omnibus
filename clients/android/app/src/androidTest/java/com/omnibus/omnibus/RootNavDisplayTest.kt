@@ -51,6 +51,7 @@ class RootNavDisplayTest {
     private val stack = mutableStateListOf<NavKey>(SignedInShellRoute)
     private val isSignedIn = mutableStateOf<Boolean?>(true)
     private val reSignInLibraryId = mutableStateOf<String?>(null) // #372
+    private val signOutHeld = mutableStateOf(false)
 
     private fun setRoot(shell: @Composable () -> Unit = { TestShell() }) {
         rule.setContent {
@@ -59,6 +60,7 @@ class RootNavDisplayTest {
                     backstack = stack,
                     isSignedIn = isSignedIn.value,
                     reSignInLibraryId = reSignInLibraryId.value,
+                    signOutHeld = signOutHeld.value,
                     entryProvider = entryProvider {
                         entry<SignedInShellRoute> { shell() }
                         entry<ReaderRoute> { key ->
@@ -212,6 +214,33 @@ class RootNavDisplayTest {
 
         rule.onNodeWithTag(FAKE_LOGIN).assertIsDisplayed()
         assertEquals(listOf<NavKey>(LoginScreenRoute), stack.toList())
+    }
+
+    // #3296
+    @Test
+    fun aSignOutWhileTheAccountIsBeingDeletedKeepsTheShell() {
+        setRoot()
+        rule.runOnIdle { signOutHeld.value = true }
+
+        rule.runOnIdle { isSignedIn.value = false }
+        rule.waitForIdle()
+
+        rule.onNodeWithTag(COUNTER).assertIsDisplayed()
+        rule.onAllNodesWithTag(FAKE_LOGIN).assertCountEquals(0)
+    }
+
+    // #3296
+    @Test
+    fun releasingTheHoldAfterASignOutGoesToLogin() {
+        setRoot()
+        rule.runOnIdle { signOutHeld.value = true }
+        rule.runOnIdle { isSignedIn.value = false }
+        rule.waitForIdle()
+
+        rule.runOnIdle { signOutHeld.value = false }
+        rule.waitForIdle()
+
+        rule.onNodeWithTag(FAKE_LOGIN).assertIsDisplayed()
     }
 
     /** The shell stand-in: a counter that survives leaving the reader, and a tab bar node. */

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -18,15 +19,27 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.testing.TestLifecycleOwner
 import com.omnibus.omnibus.R
+import com.omnibus.omnibus.data.auth.AuthDeleteAccountResult
+import com.omnibus.omnibus.data.auth.AuthNewLibraryResult
+import com.omnibus.omnibus.data.auth.AuthRegisterResult
+import com.omnibus.omnibus.data.auth.AuthRepository
+import com.omnibus.omnibus.data.auth.AuthSessionResult
+import com.omnibus.omnibus.data.auth.AuthSignInResult
+import com.omnibus.omnibus.data.auth.AuthSignOutResult
+import com.omnibus.omnibus.data.auth.CurrentUser
+import com.omnibus.omnibus.data.auth.SignOutHold
 import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
 import com.omnibus.omnibus.data.libraries.LibraryRemoval
 import com.omnibus.omnibus.data.libraries.LibrarySyncResult
+import com.omnibus.omnibus.data.libraries.local.LibraryTokenStore
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -236,6 +249,9 @@ class LibraryDetailScreenTest {
             libraries = libraryListOf(home),
             persistScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
             removal = unusedRemoval(),
+            auth = authAnswering(AuthDeleteAccountResult.ServerError),
+            tokens = tokenStore(hasToken = true),
+            signOutHold = SignOutHold(),
         )
         rule.setContent {
             OmnibusTheme(darkTheme = true) {
@@ -259,6 +275,111 @@ class LibraryDetailScreenTest {
         rule.onNodeWithText("Remove Home?").assertDoesNotExist()
     }
 
+    /** Shows the real screen for [library], with the server answering [result] to a delete. */
+    private fun showScreen(
+        library: Library = home,
+        result: AuthDeleteAccountResult = AuthDeleteAccountResult.ServerError,
+        hasToken: Boolean = true,
+        onDeleteActiveAccount: (String) -> Unit = {},
+    ) {
+        // Built outside the composition, as the screen's own factory would build it.
+        val viewModel = LibraryDetailViewModel(
+            libraryId = library.id,
+            libraries = libraryListOf(library),
+            persistScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+            removal = unusedRemoval(),
+            auth = authAnswering(result),
+            tokens = tokenStore(hasToken),
+            signOutHold = SignOutHold(),
+        )
+        rule.setContent {
+            OmnibusTheme(darkTheme = true) {
+                LibraryDetailScreen(
+                    libraryId = library.id,
+                    onBack = {},
+                    onDeleteActiveAccount = onDeleteActiveAccount,
+                    viewModel = viewModel,
+                )
+            }
+        }
+    }
+
+    /** Waits until the screen has read its library, which the view model's flow delivers after composition. */
+    private fun waitForText(text: String) {
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    // Scenario: account-deletion › Reader finds the option
+    @Test
+    fun offersDeleteAccount() {
+        showScreen(home.copy(isActive = false))
+        waitForText("Delete account…")
+
+        rule.onNodeWithText("Delete account…").performScrollTo().assertIsDisplayed()
+    }
+
+    // Scenario: account-deletion › Reader finds the option
+    @Test
+    fun offersDeleteAccountOnTheActiveLibraryToo() {
+        showScreen(home.copy(isActive = true))
+        waitForText("Delete account…")
+
+        rule.onNodeWithText("Delete account…").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun namesTheServersHostUnderDeleteAccount() {
+        showScreen(home.copy(isActive = false))
+        waitForText("Delete account…")
+
+        rule.onNode(hasText("Deletes your account on books.home.lan", substring = true)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun saysUnderRemoveLibraryThatTheAccountStays() {
+        showScreen()
+        waitForText(rule.activity.getString(R.string.libraries_remove_button))
+
+        rule.onNode(hasText("Your account stays.", substring = true)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun hidesDeleteAccountWhileTheLibraryHoldsNoToken() {
+        showScreen(hasToken = false)
+        // Remove library shows once the library is read, and the token is read alongside it.
+        waitForText(rule.activity.getString(R.string.libraries_remove_button))
+        rule.waitForIdle()
+
+        rule.onNodeWithText("Delete account…").assertDoesNotExist()
+    }
+
+    /** Deletes the active library's account through the dialog, and returns the libraries the screen asked to switch away from. */
+    private fun deleteTheActiveLibrarysAccount(): List<String> {
+        val calls = mutableListOf<String>()
+        showScreen(home.copy(isActive = true), AuthDeleteAccountResult.Deleted) { calls += it }
+        waitForText("Delete account…")
+
+        rule.onNodeWithText("Delete account…").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Password").performTextInput("hunter2")
+        rule.onNodeWithText("Delete account").performClick()
+        rule.waitUntil(timeoutMillis = 5_000) { calls.isNotEmpty() }
+        return calls
+    }
+
+    @Test
+    fun deletingTheActiveLibrarysAccountAsksForTheSwitchingScreenOnce() {
+        val calls = deleteTheActiveLibrarysAccount()
+
+        rule.runOnIdle { assertEquals(listOf(home.id), calls) }
+    }
+
+    @Test
+    fun deletingTheActiveLibrarysAccountClosesTheDialog() {
+        deleteTheActiveLibrarysAccount()
+
+        rule.onNodeWithText("Delete your account on Home?").assertDoesNotExist()
+    }
+
     /** A library list that holds [library] alone. The calls this screen never makes throw, so a stray one fails loudly. */
     private fun libraryListOf(library: Library): LibrariesRepository = object : LibrariesRepository {
         override fun getLibrariesFlow(): Flow<List<Library>> = flowOf(listOf(library))
@@ -276,5 +397,29 @@ class LibraryDetailScreenTest {
     private fun unusedRemoval(): LibraryRemoval = object : LibraryRemoval {
         override suspend fun sync(libraryId: String): LibrarySyncResult = error("unused")
         override suspend fun remove(libraryId: String) = error("unused")
+    }
+
+    /** A token store whose every library holds a token, or none does. Writes throw: this screen makes none for these tests. */
+    private fun tokenStore(hasToken: Boolean): LibraryTokenStore = object : LibraryTokenStore {
+        override fun getTokenFlow(libraryId: String): Flow<String?> = flowOf("token".takeIf { hasToken })
+        override suspend fun save(libraryId: String, token: String) = error("unused")
+        override suspend fun clear(libraryId: String) = error("unused")
+    }
+
+    /** An auth repository that answers [result] to a delete. Every other call throws: this screen makes none. */
+    private fun authAnswering(result: AuthDeleteAccountResult): AuthRepository = object : AuthRepository {
+        override val isSignedIn: Flow<Boolean> get() = error("unused")
+        override val currentUser: Flow<CurrentUser?> get() = error("unused")
+        override suspend fun signIn(username: String, password: String): AuthSignInResult = error("unused")
+        override suspend fun register(username: String, password: String): AuthRegisterResult = error("unused")
+        override suspend fun signOut(): AuthSignOutResult = error("unused")
+        override suspend fun verifySession(): AuthSessionResult = error("unused")
+        override suspend fun signInToNewLibrary(
+            address: String,
+            username: String,
+            password: String,
+            createAccount: Boolean,
+        ): AuthNewLibraryResult = error("unused")
+        override suspend fun deleteAccount(libraryId: String, password: String): AuthDeleteAccountResult = result
     }
 }

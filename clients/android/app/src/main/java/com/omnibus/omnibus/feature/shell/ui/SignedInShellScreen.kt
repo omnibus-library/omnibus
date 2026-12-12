@@ -87,6 +87,8 @@ data object SignedInShellRoute : NavKey
  * @param onOpenPlayer opens the player on the root stack, over the shell and its tab bar, at the given file and position
  *   (or the saved ones when they are null). Book Detail reaches it through `BookDetailDestination.Player`; the Continue
  *   card through the Library.
+ * @param notice a finished sentence the Library tab tells the reader once, such as that an account was deleted.
+ * @param onNoticeShown called once the Library tab has shown [notice], so the caller clears it.
  */
 @Composable
 fun SignedInShellScreen(
@@ -99,6 +101,9 @@ fun SignedInShellScreen(
     onSwitchLibrary: (libraryId: String) -> Unit = {},
     onAddLibrary: () -> Unit = {},
     onRemoveActiveLibrary: (libraryId: String) -> Unit = {}, // #374
+    onDeleteActiveAccount: (libraryId: String) -> Unit = {},
+    notice: String? = null,
+    onNoticeShown: () -> Unit = {},
 ) {
     val navigator = rememberShellNavigator()
     val activity = LocalActivity.current
@@ -115,6 +120,9 @@ fun SignedInShellScreen(
         onSwitchLibrary = onSwitchLibrary,
         onAddLibrary = onAddLibrary,
         onRemoveActiveLibrary = onRemoveActiveLibrary, // #374
+        onDeleteActiveAccount = onDeleteActiveAccount,
+        notice = notice,
+        onNoticeShown = onNoticeShown,
         modifier = modifier,
     )
 }
@@ -139,6 +147,9 @@ private fun SignedInShellContent(
     onSwitchLibrary: (libraryId: String) -> Unit,
     onAddLibrary: () -> Unit,
     onRemoveActiveLibrary: (libraryId: String) -> Unit, // #374
+    onDeleteActiveAccount: (libraryId: String) -> Unit,
+    notice: String?,
+    onNoticeShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tabBarItems = ShellTab.entries.map {
@@ -231,6 +242,8 @@ private fun SignedInShellContent(
                                 onOpenShelves = { navigator.navigateTo(ShelvesRoute, ShellTab.Library) },
                                 onOpenShelf = { navigator.navigateTo(ShelfDetailRoute(it), ShellTab.Library) },
                                 onOpenScanner = onOpenScanner,
+                                notice = notice,
+                                onNoticeShown = onNoticeShown,
                             )
                         }
                         entry<BookDetailRoute> { key ->
@@ -361,6 +374,7 @@ private fun SignedInShellContent(
                                     libraryId = key.libraryId,
                                     onBack = { navigator.back(navigator.ownerOf(key)) },
                                     onRemoveActiveLibrary = onRemoveActiveLibrary, // #374
+                                    onDeleteActiveAccount = onDeleteActiveAccount,
                                 )
                             }
                         }
