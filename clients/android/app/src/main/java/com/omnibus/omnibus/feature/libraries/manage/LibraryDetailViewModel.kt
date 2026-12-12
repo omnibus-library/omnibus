@@ -261,30 +261,18 @@ class LibraryDetailViewModel @AssistedInject constructor(
     }
 
     /**
-     * The server deleted the account. An inactive library loses its token and is removed here, without its sync, and the
-     * screen leaves when the list drops it. The active one is removed on the switching screen, after a restart, and the
-     * hold on sign-outs stays until the screen has opened it.
+     * The server deleted the account, and the repository has cleared the library's token. An inactive library is removed
+     * here, without its sync, and the screen leaves when the list drops it. The active one is removed on the switching
+     * screen, after a restart, and the hold on sign-outs stays until the screen has opened it.
      */
     private suspend fun afterDeleted() {
         if (_uiState.value.library?.isActive == true) {
             _uiState.update { it.copy(deleteState = DeleteAccountState.Hidden, deleteActiveRequested = true) }
             return
         }
-        // The removal swallows storage failures, so the token goes first: a library left behind holds nothing of the account.
-        clearToken()
+        // The removal can return without removing, so the dialog closes either way.
         removeLibrary()
         setDeleteState(DeleteAccountState.Hidden)
-    }
-
-    /** Clears the library's token. A failure is ignored: the removal that follows deletes the token as well. */
-    private suspend fun clearToken() {
-        try {
-            tokens.clear(libraryId)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            // Nothing to do: the removal that follows deletes the token as well.
-        }
     }
 
     private fun setDeleteState(state: DeleteAccountState) {

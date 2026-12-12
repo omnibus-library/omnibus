@@ -32,7 +32,7 @@ class DeleteAccountStateTest : DescribeSpec({
         }
     }
 
-    describe("the minutes to wait after a lock") {
+    describe("the minutes to wait") {
         it("rounds the seconds up to whole minutes") {
             val cases = listOf(60L to 1, 61L to 2, 120L to 2, 600L to 10, 601L to 11)
             checkAll(Exhaustive.collection(cases)) { (seconds, minutes) ->

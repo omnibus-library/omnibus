@@ -39,14 +39,14 @@ interface AuthRepository {
     /**
      * Deletes the reader's account on [libraryId]'s server (`DELETE api/auth/account`), confirming with [password].
      * It uses that library's address and token, so it works for an inactive library too, and a 401 clears only that
-     * library's token. Nothing is removed locally here: the caller removes the library after [AuthDeleteAccountResult.Deleted].
+     * library's token, as does a 204. The caller removes the library after [AuthDeleteAccountResult.Deleted].
      */
     suspend fun deleteAccount(libraryId: String, password: String): AuthDeleteAccountResult
 }
 
-/** The outcome of deleting an account. Only [Deleted] changes anything on the server; [SessionEnded] clears a token. */
+/** The outcome of deleting an account. Only [Deleted] and [SessionEnded] change anything here: they clear the library's token. */
 sealed interface AuthDeleteAccountResult {
-    /** The server deleted the account (204). */
+    /** The server deleted the account (204), and that library's token has been cleared. */
     data object Deleted : AuthDeleteAccountResult
 
     /** The password was wrong (403). */

@@ -10,8 +10,8 @@ interface LibrarySwitch {
      * Commits a switch of [kind] to [targetLibraryId]: stops playback and waits for it to save, saves the pending
      * opening, makes the target active, then restarts the app. Never changes another library's token or rows.
      *
-     * With [accountDeleted], a [SwitchKind.RemoveActive] also clears the removed library's token, after the pending
-     * opening is saved and before the restart. It is ignored for every other kind.
+     * With [accountDeleted], a [SwitchKind.RemoveActive] records in the pending opening that the removed library's
+     * account was deleted, so the next launch tells the reader. It is ignored for every other kind.
      */
     suspend fun commit(targetLibraryId: String, kind: SwitchKind, accountDeleted: Boolean = false)
 

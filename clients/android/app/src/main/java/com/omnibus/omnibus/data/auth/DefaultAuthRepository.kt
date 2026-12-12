@@ -312,9 +312,12 @@ class DefaultAuthRepository @Inject constructor(
         }
 
     private suspend fun sendDelete(libraryId: String, password: String): AuthDeleteAccountResult {
-        val (baseUrl, token) = deleteTarget(libraryId) ?: return AuthDeleteAccountResult.ServerError
+        val library = libraries.getLibrariesFlow().first().firstOrNull { it.id == libraryId }
+        val baseUrl = library?.let { ServerAddress.normalize(it.address)?.toHttpUrlOrNull() }
+            ?: return AuthDeleteAccountResult.ServerError
         // No token is no session: the library is signed out, as a 401 would have left it.
-        if (token == null) return AuthDeleteAccountResult.SessionEnded
+        val token = libraryTokens.getTokenFlow(libraryId).first()?.takeIf { it.isNotBlank() }
+            ?: return AuthDeleteAccountResult.SessionEnded
         // newCall, not execute: a 401 about another library must not clear the active library's token.
         val request = omnibusHttpClient.request(baseUrl, ACCOUNT_PATH, token)
             .delete(DeleteAccountRequestDto(password).toJsonRequest())
@@ -331,7 +334,11 @@ class DefaultAuthRepository @Inject constructor(
             Log.d(TAG, "Delete account status: ${result.code}")
             when {
                 // Only a plain 204: OkHttp follows a redirect of a DELETE as a GET, and a login page's 200 deletes nothing.
-                result.code == 204 && result.priorResponse == null -> AuthDeleteAccountResult.Deleted
+                result.code == 204 && result.priorResponse == null -> {
+                    // The account is gone, so its token is too. The active library's sign-out is held back until it is switched away from.
+                    clearToken(libraryId)
+                    AuthDeleteAccountResult.Deleted
+                }
                 result.code == 403 -> AuthDeleteAccountResult.IncorrectPassword
                 result.code == 409 -> AuthDeleteAccountResult.LastAdmin
                 result.code == 429 -> retryAfterSeconds(result)
@@ -350,24 +357,14 @@ class DefaultAuthRepository @Inject constructor(
     private fun retryAfterSeconds(result: Response): Long? =
         result.header("Retry-After")?.trim()?.toLongOrNull()?.takeIf { it >= 0 }
 
-    /**
-     * The address and token to delete on [libraryId]'s server. Null when it has no library or usable address; the token
-     * is null when the library is signed out.
-     */
-    private suspend fun deleteTarget(libraryId: String): Pair<HttpUrl, String?>? {
-        val library = libraries.getLibrariesFlow().first().firstOrNull { it.id == libraryId }
-        val baseUrl = library?.let { ServerAddress.normalize(it.address)?.toHttpUrlOrNull() } ?: return null
-        return baseUrl to libraryTokens.getTokenFlow(libraryId).first()?.takeIf { it.isNotBlank() }
-    }
-
-    /** Clears [libraryId]'s token after its server ended the session. A storage failure is logged, not thrown. */
+    /** Clears [libraryId]'s token after its server ended the session or deleted the account. A storage failure is logged, not thrown. */
     private suspend fun clearToken(libraryId: String) {
         try {
             libraryTokens.clear(libraryId)
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
-            Log.e(TAG, "Unable to clear the token of a library whose session ended", ex)
+            Log.e(TAG, "Unable to clear the token of a library whose session or account ended", ex)
         }
     }
 

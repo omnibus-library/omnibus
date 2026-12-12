@@ -1269,6 +1269,22 @@ class DefaultAuthRepositoryTest : DescribeSpec({
                 }
             }
 
+        /** Two libraries with a token each, and the first deleted from a server that answers [response]. */
+        class Answered(val library: Library, val other: Library, val otherToken: String, val tokens: TestLibraryTokenStore)
+
+        suspend fun deletingWithTokens(response: MockResponse): Answered =
+            withMockServer(response) { server ->
+                val library = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'), isActive = false)
+                val other = randomLibrary()
+                val otherToken = randomString()
+                val store = TestLibraryTokenStore(mapOf(library.id to randomString(), other.id to otherToken))
+
+                sut(libraries = TestLibrariesRepository(listOf(library, other)), libraryTokens = store)
+                    .deleteAccount(library.id, randomString())
+
+                Answered(library, other, otherToken, store)
+            }
+
         context("when the library is saved with a token") {
             it("sends a DELETE to api/auth/account on that library's address") {
                 val request = sendingDelete().request
@@ -1297,6 +1313,32 @@ class DefaultAuthRepositoryTest : DescribeSpec({
         context("when the server answers 204") {
             it("returns Deleted") {
                 deleteAnswering(reply(204)) shouldBe AuthDeleteAccountResult.Deleted
+            }
+
+            it("clears that library's token") {
+                val answered = deletingWithTokens(reply(204))
+
+                answered.tokens.getTokenFlow(answered.library.id).first().shouldBeNull()
+            }
+
+            it("leaves every other library's token alone") {
+                val answered = deletingWithTokens(reply(204))
+
+                answered.tokens.getTokenFlow(answered.other.id).first() shouldBe answered.otherToken
+            }
+
+            context("when clearing the token fails") {
+                it("still returns Deleted") {
+                    withMockServer(reply(204)) { server ->
+                        val library = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'))
+                        val tokens = TestLibraryTokenStore(mapOf(library.id to randomString())).also {
+                            it.clearFailure = IOException("disk full")
+                        }
+
+                        sut(libraries = TestLibrariesRepository(listOf(library)), libraryTokens = tokens)
+                            .deleteAccount(library.id, randomString()) shouldBe AuthDeleteAccountResult.Deleted
+                    }
+                }
             }
         }
 
@@ -1356,31 +1398,16 @@ class DefaultAuthRepositoryTest : DescribeSpec({
         }
 
         context("when the server answers 401") {
-            /** Two libraries with a token each; deleting on the first, whose server answers 401. */
-            class Refused(val library: Library, val other: Library, val otherToken: String, val tokens: TestLibraryTokenStore)
-
-            suspend fun refusedDelete(): Refused = withMockServer(reply(401)) { server ->
-                val library = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'), isActive = false)
-                val other = randomLibrary()
-                val otherToken = randomString()
-                val tokens = TestLibraryTokenStore(mapOf(library.id to randomString(), other.id to otherToken))
-
-                sut(libraries = TestLibrariesRepository(listOf(library, other)), libraryTokens = tokens)
-                    .deleteAccount(library.id, randomString())
-
-                Refused(library, other, otherToken, tokens)
-            }
-
             it("clears that library's token") {
-                val refused = refusedDelete()
+                val answered = deletingWithTokens(reply(401))
 
-                refused.tokens.getTokenFlow(refused.library.id).first().shouldBeNull()
+                answered.tokens.getTokenFlow(answered.library.id).first().shouldBeNull()
             }
 
             it("leaves every other library's token alone") {
-                val refused = refusedDelete()
+                val answered = deletingWithTokens(reply(401))
 
-                refused.tokens.getTokenFlow(refused.other.id).first() shouldBe refused.otherToken
+                answered.tokens.getTokenFlow(answered.other.id).first() shouldBe answered.otherToken
             }
 
             it("leaves the active library's token alone, whose library is another one") {

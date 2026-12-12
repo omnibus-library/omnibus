@@ -617,24 +617,26 @@ class LibraryDetailViewModelTest : DescribeSpec({
     }
 
     describe("offering to delete the account") {
-        context("when the library is read and holds a token") {
-            it("offers Delete account, for an inactive library and for the active one") {
-                checkAll(Exhaustive.of(false, true)) { active ->
-                    val (library, tokens) = withSession(randomLibrary().copy(isActive = active))
-                    val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)), tokens = tokens)
+        context("when the library is read") {
+            context("when it holds a token") {
+                it("offers Delete account, for an inactive library and for the active one") {
+                    checkAll(Exhaustive.of(false, true)) { active ->
+                        val (library, tokens) = withSession(randomLibrary().copy(isActive = active))
+                        val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)), tokens = tokens)
 
-                    vm.uiState.value.canDeleteAccount shouldBe true
+                        vm.uiState.value.canDeleteAccount shouldBe true
+                    }
                 }
-            }
 
-            context("when its token is cleared later") {
-                it("stops offering it") {
-                    val (library, tokens) = withSession()
-                    val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)), tokens = tokens)
+                context("when its token is cleared later") {
+                    it("stops offering it") {
+                        val (library, tokens) = withSession()
+                        val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)), tokens = tokens)
 
-                    tokens.clear(library.id)
+                        tokens.clear(library.id)
 
-                    vm.uiState.value.canDeleteAccount shouldBe false
+                        vm.uiState.value.canDeleteAccount shouldBe false
+                    }
                 }
             }
         }
@@ -678,16 +680,6 @@ class LibraryDetailViewModelTest : DescribeSpec({
                 val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)), tokens = pending)
 
                 vm.uiState.value.canDeleteAccount shouldBe false
-            }
-        }
-
-        context("when only another library holds no token") {
-            it("still offers Delete account") {
-                val (library, tokens) = withSession()
-                tokens.clear(randomString())
-                val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)), tokens = tokens)
-
-                vm.uiState.value.canDeleteAccount shouldBe true
             }
         }
 
@@ -928,7 +920,7 @@ class LibraryDetailViewModelTest : DescribeSpec({
         }
     }
 
-    describe("a delete the server refuses") {
+    describe("refusals of a delete") {
         /** The state of a view model that has confirmed with [result] as the server's answer. */
         fun confirmed(result: AuthDeleteAccountResult): DeleteAccountState {
             val auth = TestAuthRepository().also { it.deleteAccountResult = result }
@@ -1093,7 +1085,7 @@ class LibraryDetailViewModelTest : DescribeSpec({
         }
     }
 
-    describe("a delete the server accepts") {
+    describe("acceptance of a delete") {
         context("when the library is inactive") {
             // Scenario: account-deletion › Deleting from an inactive library
             it("removes that library only") {
@@ -1135,17 +1127,6 @@ class LibraryDetailViewModelTest : DescribeSpec({
                 removal.syncCalls.shouldBeEmpty()
             }
 
-            it("clears the library's token") {
-                val library = randomLibrary().copy(isActive = false)
-                val tokens = TestLibraryTokenStore(mapOf(library.id to randomString()))
-                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.Deleted }
-                val vm = confirming(library, auth = auth, tokens = tokens)
-
-                vm.confirmDeleteAccount()
-
-                tokens.getTokenFlow(library.id).first().shouldBeNull()
-            }
-
             it("reports the library as missing, so the screen leaves") {
                 val library = randomLibrary().copy(isActive = false)
                 val repository = TestLibrariesRepository(listOf(library))
@@ -1167,17 +1148,6 @@ class LibraryDetailViewModelTest : DescribeSpec({
 
                     vm.uiState.value.deleteState shouldBe DeleteAccountState.Hidden
                 }
-
-                it("has cleared the library's token anyway") {
-                    val library = randomLibrary().copy(isActive = false)
-                    val tokens = TestLibraryTokenStore(mapOf(library.id to randomString()))
-                    val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.Deleted }
-                    val vm = confirming(library, removal = TestLibraryRemoval(), auth = auth, tokens = tokens)
-
-                    vm.confirmDeleteAccount()
-
-                    tokens.getTokenFlow(library.id).first().shouldBeNull()
-                }
             }
 
             context("when the removal throws") {
@@ -1191,21 +1161,6 @@ class LibraryDetailViewModelTest : DescribeSpec({
                     vm.confirmDeleteAccount()
 
                     vm.uiState.value.deleteState shouldBe DeleteAccountState.Hidden
-                }
-            }
-
-            context("when clearing the token throws") {
-                it("still removes the library") {
-                    val library = randomLibrary().copy(isActive = false)
-                    val repository = TestLibrariesRepository(listOf(library))
-                    val removal = TestLibraryRemoval(repository)
-                    val tokens = TestLibraryTokenStore(mapOf(library.id to randomString())).also { it.clearFailure = IOException("disk full") }
-                    val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.Deleted }
-                    val vm = confirming(library, repository, removal, auth, tokens)
-
-                    vm.confirmDeleteAccount()
-
-                    removal.removeCalls shouldBe listOf(library.id)
                 }
             }
         }
@@ -1269,7 +1224,7 @@ class LibraryDetailViewModelTest : DescribeSpec({
         }
     }
 
-    describe("holding the sign-out back while the active library's account is deleted") {
+    describe("holding the sign-out back") {
         context("when the library is active") {
             it("holds it while the request runs") {
                 val library = randomLibrary().copy(isActive = true)
