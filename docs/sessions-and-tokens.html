@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Sessions and API tokens · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Sessions and API tokens · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Change your Omnibus password, see every device signed in to your account and sign one out, and create, rename and revoke API tokens for scripts and AI assistants.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="clubs.html">Book clubs</a></li>
+    <li><a href="shared-notes.html">Shared notes</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html" aria-current="page">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Your account</p>
+<!-- /docs:crumbs -->
+<h1>Sessions and API tokens</h1>
+<p class="lede">Everything about how you sign in lives in <strong>Settings › Sign-in &amp; security</strong>: your password, the list of devices and browsers signed in to your account, and the API tokens that let a script or an AI assistant act as you.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li></ul>
+
+<h2 id="changing-your-password">Changing your password</h2>
+<ol class="steps">
+  <li><p>Open <strong>Settings › Sign-in &amp; security</strong>. The <strong>Password</strong> card is first.</p></li>
+  <li><p>Type your <strong>Current password</strong> and your <strong>New password</strong>. The strength meter under the new one is advice; the server's rules are what count.</p></li>
+  <li><p>Choose <strong>Change password</strong>. The card says <strong>Password changed.</strong> when it's done.</p></li>
+</ol>
+<p>A new password needs 10 to 128 characters and can't be one of the most common passwords. Changing it signs out every other device and browser on your account straight away; the one you're using stays signed in. API tokens and e-reader connections aren't affected, so revoke those separately if you're changing your password because something leaked (see <a href="#if-something-goes-missing">If something goes missing</a>).</p>
+<p>Forgotten your password? There is no reset by email. Ask an admin to set a new one for you; see <a href="admin-people.html">People and permissions</a>.</p>
+
+<h2 id="sessions">Sessions</h2>
+<p>A session is one sign-in: a browser, the iPhone app, or any other client you've signed in to with your password. The <strong>Sessions</strong> card lists every one that is still live.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Column</th><th>What it shows</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Client</strong></td><td>A browser shows as its name and system, such as <em>Firefox on macOS</em>. An app shows the name of the device it runs on. <strong>(this device)</strong> marks the one you're using. If Omnibus can't tell, it says <strong>Unknown client</strong>.</td></tr>
+    <tr><td><strong>Signed in</strong></td><td>The day the session started.</td></tr>
+    <tr><td><strong>Last used</strong></td><td>The day it last talked to the server.</td></tr>
+  </tbody>
+</table></div>
+<p>Sessions end on their own. A browser stays signed in for up to 30 days and an app for up to 90, and any session left unused for 7 days ends early. After that, the device asks you to sign in again.</p>
+<p>If an admin has signed in as you to check something (see <a href="admin-people.html#impersonating">impersonating</a>), that session shows here too while it lasts, with <strong>· Impersonated by</strong> and their name after the client.</p>
+
+<h3 id="signing-a-session-out">Signing a session out</h3>
+<ol class="steps">
+  <li><p>Find the session in the <strong>Sessions</strong> card and choose <strong>Revoke</strong>.</p></li>
+  <li><p>Confirm with <strong>Revoke session</strong>.</p></li>
+</ol>
+<p>The device is signed out at once and has to sign in again with your password. The iPhone app goes back to its sign-in screen with <em>Your session expired. Sign in again.</em></p>
+<p>The session you're using has no <strong>Revoke</strong> button. To end it, choose <strong>Sign out</strong> from your menu at the top right. An admin can also see and revoke your sessions from <strong>Administration › People</strong>.</p>
+
+<h2 id="api-tokens">API tokens</h2>
+<p>An API token is a long-lived key that lets something outside your browser reach your library as you: an AI assistant through the <a href="mcp.html">MCP server</a>, a script, a shortcut. You only need one if something like that has to reach your library.</p>
+<ul>
+  <li><strong>A token carries your account's permissions, in full.</strong> The card lists them as chips (<strong>Admin</strong>, <strong>Upload</strong>, <strong>Edit</strong>, <strong>Download</strong>). If you're an admin, so is every token you make.</li>
+  <li><strong>Tokens never expire on their own.</strong> One keeps working until you revoke it.</li>
+  <li><strong>A token can't change your password.</strong> That needs a real sign-in, so a leaked token can't take over the account.</li>
+</ul>
+
+<h3 id="creating-a-token">Creating a token</h3>
+<ol class="steps">
+  <li><p>In <strong>Settings › Sign-in &amp; security</strong>, scroll to <strong>API tokens</strong>.</p></li>
+  <li><p>Type a <strong>Token name</strong> (up to 100 characters) after the machine or client that will hold it, such as <em>MCP on my laptop</em>. The name is all you'll have to go on when deciding what to revoke later.</p></li>
+  <li><p>Choose <strong>Create token</strong> (<strong>Create first token</strong> if it's your first).</p></li>
+  <li><p>A panel marked <strong>shown once</strong> holds the secret, which starts with <code>omni_</code>. Choose <strong>Copy secret</strong> and paste it into the client now. Omnibus keeps only a one-way hash of it, so it can never show the secret again.</p></li>
+  <li><p>Under <strong>Connect an MCP client</strong>, the panel also shows a ready-made command with the secret filled in. Copy it if that's what the token is for.</p></li>
+  <li><p>Choose <strong>Hide secret</strong> when you're done. Dismissing hides it for good.</p></li>
+</ol>
+<p>If you lose the secret, revoke the token and make another.</p>
+
+<h3 id="using-a-token">Using a token</h3>
+<p>Send the secret in an <code>Authorization</code> header on any request to the <a href="rest-api.html">REST API</a>:</p>
+<pre><code>curl -H "Authorization: Bearer omni_…" https://books.example.com/api/auth/me</code></pre>
+<p>For an AI assistant, the command the token panel shows looks like this, with your server's address and secret in it:</p>
+<pre><code>claude mcp add --transport http omnibus https://books.example.com/mcp --header "Authorization: Bearer omni_…"</code></pre>
+<p>The <code>/mcp</code> address answers only once an admin has turned on <strong>Hosted MCP endpoint</strong> under <strong>Administration › Integrations</strong>. <a href="mcp.html">MCP server</a> has the rest.</p>
+
+<h3 id="the-token-list">The token list</h3>
+<p>Below the form, each live token has a row. The count at the top of the card says how many you have.</p>
+<dl>
+  <div><dt><strong>Token</strong></dt><dd>Its name and the last four characters of its secret (<code>omni_…a1b2</code>), so you can match it to the client that holds it.</dd></div>
+  <div><dt><strong>Status</strong></dt><dd><strong>Never used</strong> until it first reaches the server, <strong>Active</strong> if it was used in the last 30 days, and <strong>Idle</strong> with a day count after that. An idle token is a good one to revoke.</dd></div>
+  <div><dt><strong>Created</strong> and <strong>Last used</strong></dt><dd>When it was made and when it last reached the server.</dd></div>
+</dl>
+
+<h3 id="renaming-and-revoking-a-token">Renaming and revoking a token</h3>
+<ul>
+  <li><strong>Rename:</strong> choose <strong>Rename</strong> on its row, type the new name and choose <strong>Save name</strong>. The secret doesn't change.</li>
+  <li><strong>Revoke:</strong> choose <strong>Revoke</strong>, then <strong>Revoke token</strong> to confirm. The client using it stops working on its next request. This can't be undone; to reconnect that client, create a new token.</li>
+</ul>
+
+<h2 id="if-something-goes-missing">If something goes missing</h2>
+<p>If a laptop, phone or e-reader is lost, or you think a password or token has leaked:</p>
+<ol class="steps">
+  <li><p>Revoke the device's session under <strong>Sessions</strong>, and any token it held under <strong>API tokens</strong>.</p></li>
+  <li><p>Change your password. That signs out every other session at once.</p></li>
+  <li><p>For a Kobo, go to <strong>Settings › Devices</strong> and choose <strong>Remove</strong> (or <strong>Regenerate</strong> to give it a new sync address). A KOReader has its own <strong>Remove</strong>; one connected without the plugin also needs <strong>Generate a new password</strong>, because every no-plugin KOReader on your account shares one login. See <a href="kobo.html">Kobo</a> and <a href="koreader.html">KOReader</a>.</p></li>
+</ol>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="settings.html"><small>Previous</small><span>Settings</span></a>
+  <a class="next" href="admin-people.html"><small>Next</small><span>People and permissions</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/sessions-and-tokens.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

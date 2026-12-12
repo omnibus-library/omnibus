@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Journal, ratings and reviews · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Journal, ratings and reviews · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Rate books in half stars, write reviews with private notes, share a review by link, keep a shared reading journal with images and spoilers, and see who in the household reads what.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html" aria-current="page">Journal, ratings and reviews</a></li>
+    <li><a href="clubs.html">Book clubs</a></li>
+    <li><a href="shared-notes.html">Shared notes</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Reading and listening</p>
+<!-- /docs:crumbs -->
+<h1>Journal, ratings and reviews</h1>
+<p class="lede">Rate a book in half stars, write a review for the household with private notes beside it, send that review to someone outside the house by link, and keep a journal of your thoughts as you read. This page covers each, and who sees what.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone</li><li>Android</li></ul>
+
+<p>All three live on the book's page. Ratings, reviews and the journal are all on the <strong>Reviews &amp; Journal</strong> tab, with your stars also under the title at the top of the page. On a wide screen the journal sits beside the reviews; on a narrow one (a browser window 720 pixels wide or less) it follows them, and your review is one compact card: your stars with <strong>Write a review</strong> beside them until you've written something, then a short preview of your text, with <strong>Read your review</strong> opening the whole card, private notes included, and <strong>Show less</strong> folding it back.</p>
+
+<h2 id="who-sees-what">Who sees what</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>What</th><th>Who can see it</th></tr></thead>
+  <tbody>
+    <tr><td>Your star rating</td><td>Everyone with an account on your Omnibus</td></tr>
+    <tr><td>Your review text</td><td>Everyone with an account, under your name</td></tr>
+    <tr><td>Your private notes</td><td>Only you</td></tr>
+    <tr><td>A published journal entry</td><td>Everyone with an account, under your name</td></tr>
+    <tr><td>A journal draft</td><td>Only you</td></tr>
+    <tr><td>A review you <a href="#sharing-a-review">share by link</a></td><td>Anyone with the link, without an account: your stars and review text, under your name, never your private notes</td></tr>
+  </tbody>
+</table></div>
+<p>Only the person who wrote a review or a journal entry can change or delete it. The name shown is your display name, which you set in <a href="settings.html">Settings</a>.</p>
+
+<h2 id="rating">Rating a book</h2>
+<ol class="steps">
+  <li><p>Open the book's page. Your stars sit under the title, labelled <strong>Not rated yet</strong> until you use them. The same stars are on the <strong>Reviews &amp; Journal</strong> tab.</p></li>
+  <li><p>Click a star. Click its left half for a half star, so a rating can be anything from half a star to five. As you move the pointer, the label previews the rating you'd give.</p></li>
+  <li><p>The rating saves at once, and the label changes to <strong>You rated it 4.5</strong>.</p></li>
+</ol>
+<p>To change it, click a different star. To clear it, click the rating you already gave; the label says <strong>Clear your rating</strong> as you point at it. From the keyboard, tab to the stars and use the arrow keys to move by half a star, or <kbd>Home</kbd> and <kbd>End</kbd> for half a star and five.</p>
+<p>Once at least two people have rated a book, the top of its page also shows the <strong>Household average</strong> and how many reviews there are; click the count to go to the <strong>Reviews &amp; Journal</strong> tab.</p>
+<p>Finishing a book puts a <strong>You finished</strong> card on its page with <strong>Leave a review</strong>, which takes you to your stars, until you've rated it.</p>
+
+<h2 id="reviews">Writing a review</h2>
+<ol class="steps">
+  <li><p>On the book's page, open the <strong>Reviews &amp; Journal</strong> tab. Your card, <strong>Your review</strong>, comes first.</p></li>
+  <li><p>Press the pencil, <strong>Write review</strong>. Two fields open:</p>
+    <ul>
+      <li><strong>Review text</strong> is what the household reads. Write it the way you'd tell a friend.</li>
+      <li><strong>Private notes</strong> are marked <strong>only you can see these</strong>. Use them for anything you want to remember and not share.</li>
+    </ul>
+  </li>
+  <li><p>If the review gives away the story, tick <strong>Contains spoilers</strong> under the review text.</p></li>
+  <li><p>Press <strong>Save review</strong>. <strong>Cancel</strong> closes the editor without saving.</p></li>
+</ol>
+<p>Both fields have the same formatting toolbar as the journal, including images and <strong>From highlights</strong>; see <a href="#formatting">Formatting</a>. You can save a review with stars and no text, or text and no stars. Stars, text and notes are kept separately, so clearing your stars leaves your text alone.</p>
+<h3 id="editing-a-review">Editing or deleting a review</h3>
+<p>To edit, press the pencil again; it now says <strong>Edit review</strong>. To delete, press the bin, <strong>Delete review</strong>, and confirm with <strong>Delete</strong>. Deleting removes your stars, your review text and your private notes together, for good.</p>
+
+<h3 id="sharing-a-review">Sharing a review by link</h3>
+<p>You can send your review to someone who doesn't use your Omnibus. A link opens a page with your stars, your review text, your name and the book's title, authors and cover. Your private notes are never on it, and nothing else on your server is.</p>
+<p>Nothing is public until you make a link. An admin also has to allow it first; see the note below.</p>
+<ol class="steps">
+  <li><p>On the <strong>Reviews &amp; Journal</strong> tab, press the link icon, <strong>Share review</strong>, at the right end of the <strong>Your review</strong> heading. It's there once your review has stars or text and your server allows review links.</p></li>
+  <li><p>Press <strong>Create link</strong>.</p></li>
+  <li><p>Press <strong>Copy link</strong> and paste it wherever you like, or press <strong>Share…</strong> to use your device's share sheet where the browser offers one.</p></li>
+</ol>
+<p>The page is dressed for its book: the cover stands on a stage in the cover's own colours, your stars land one at a time, and a review of four stars or more opens with a burst of ribbons. It holds still for anyone whose device asks for reduced motion.</p>
+<p>Anyone who has the link can read the review, including anyone it's passed on to. Chat apps show a preview with the book's cover, your stars and the start of your review. If you marked the review <strong>Contains spoilers</strong>, the preview leaves the text out and the page keeps it hidden behind <strong>Show review</strong>. A <code>||spoiler||</code> inside the text stays blurred until it's clicked, and reads as <strong>[spoiler]</strong> in the preview.</p>
+<p>Under the review, a short note tells the visitor that it comes from someone's own Omnibus and links to the Omnibus website, in case they'd like to host one too. They can dismiss it, and their browser remembers that for every review on your server.</p>
+<p>The page always shows your review as it is now, so an edit appears there too. Your review keeps the same link: press <strong>Share review</strong> again to copy it. To end it, press <strong>Share review</strong>, then <strong>Stop sharing</strong>; the link then opens a page saying there's nothing to read, and sharing again makes a new link. Deleting the review, or leaving it with only private notes, ends the link for good too.</p>
+<aside class="callout note">
+  <p>Review links are off until an admin turns on <strong>Allow review links</strong> and sets the server's public URL; see <a href="admin-sharing.html#public-reviews">Server address and sharing</a>. Until both are done you won't see the link icon. An admin can see every shared review and stop any link, and turning review links off stops them all until they're turned back on. A link only works for people who can reach your server's public address.</p>
+</aside>
+
+<h2 id="household-reviews">Reading the household's reviews</h2>
+<p>Under your own card, the <strong>Household</strong> section has a card for every other reader who rated or reviewed the book, with their stars and their review. Someone who rated without writing shows as <strong>Rated only</strong>. A long review is cut short with <strong>Read more</strong>, which opens it in place, and <strong>Show less</strong> folds it again. Other readers' private notes are never shown.</p>
+<p>On a narrow screen the household's reviews sit in one row that scrolls sideways, under a heading that gives their number and average rating. <strong>See all</strong>, at the right end of that heading, lists every review stacked at full width; its back button, <strong>Reviews &amp; Journal</strong>, returns you to the row.</p>
+<p>A review marked <strong>Contains spoilers</strong> carries a <strong>spoilers</strong> tag. Until you've marked the book <strong>Finished</strong>, its text is hidden behind <strong>This review gives away the story.</strong>; press <strong>Show review</strong> to read it anyway. Once you've finished the book, spoiler reviews show in full.</p>
+<p>If nobody else has rated or reviewed the book, the tab says <strong>No ratings or reviews yet</strong>.</p>
+
+<h2 id="journal">The reading journal</h2>
+<p>The journal is a shared notebook for each book. Anyone reading it can add an entry: a reaction to a chapter, a theory, a passage that stayed with them. Entries appear newest first, each with the writer's name and the date, and yours are tagged <strong>you</strong>.</p>
+<h3 id="writing-an-entry">Writing an entry</h3>
+<ol class="steps">
+  <li><p>On the book's page, open the <strong>Reviews &amp; Journal</strong> tab and press <strong>New entry</strong>.</p></li>
+  <li><p>Write in the editor. It shows formatting marks such as <code>**</code> as you type, faded except on the line you're on; press <strong>Preview</strong> to see the entry as it will look, and <strong>Write</strong> to go back.</p></li>
+  <li><p>To record how far through the book you were, tick <strong>Progress</strong> and move the slider. The entry then says, for example, <strong>at 40%</strong>.</p></li>
+  <li><p>Press <strong>Publish entry</strong> to share it, or <strong>Save draft</strong> to keep it to yourself for now.</p></li>
+</ol>
+<p>While you write, the entry is saved as a draft every couple of seconds after you stop typing (<strong>Auto-saved just now</strong>), so a closed tab doesn't lose it. <strong>Cancel</strong> throws the draft away. Clicking outside the editor doesn't close it.</p>
+<h3 id="managing-entries">Drafts, editing and deleting</h3>
+<p>Your own entries have buttons under them:</p>
+<dl>
+  <div><dt>Publish</dt><dd>On a draft, which is marked <strong>Draft</strong>: shares it with the household.</dd></div>
+  <div><dt>Edit</dt><dd>Opens the entry in place. Press <strong>Save</strong> to keep the change or <strong>Cancel</strong> to drop it.</dd></div>
+  <div><dt>Delete</dt><dd>Asks <strong>Delete entry?</strong> Press <strong>Delete</strong> to remove it for good.</dd></div>
+</dl>
+<p>A long entry shows its first lines with <strong>Read more</strong>. If someone has rated the book but written nothing in its journal, a note under the entries says so.</p>
+
+<h2 id="formatting">Formatting, images and spoilers</h2>
+<p>Journal entries and reviews are written in Markdown. Type it, or use the toolbar above the editor:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Toolbar button</th><th>Or type</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Bold</strong>, <strong>Italic</strong>, <strong>Strikethrough</strong></td><td><code>**bold**</code>, <code>*italic*</code>, <code>~~struck~~</code></td></tr>
+    <tr><td><strong>Heading 1</strong>, <strong>Heading 2</strong></td><td><code># Title</code>, <code>## Subtitle</code></td></tr>
+    <tr><td><strong>Quote</strong></td><td><code>&gt; a quoted line</code></td></tr>
+    <tr><td><strong>Bullet list</strong>, <strong>Numbered list</strong></td><td><code>- item</code>, <code>1. item</code></td></tr>
+    <tr><td><strong>Checklist</strong></td><td><code>- [ ] item</code></td></tr>
+    <tr><td><strong>Inline code</strong></td><td><code>`code`</code></td></tr>
+    <tr><td><strong>Link</strong></td><td><code>[text](https://example.com)</code></td></tr>
+    <tr><td><strong>Spoiler</strong></td><td><code>||hidden words||</code></td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li><strong>Line breaks</strong> are kept as you type them. A blank line starts a new paragraph.</li>
+  <li><strong>Spoilers</strong> appear blurred until someone clicks them, or tabs to them and presses <kbd>Enter</kbd>.</li>
+  <li><strong>Checklists</strong> show as ticked or unticked boxes; they can't be ticked from the saved entry.</li>
+  <li><strong>From highlights</strong> lists your saved passages from this book; pick one to insert it as a quote. See <a href="highlights-and-bookmarks.html">Highlights and bookmarks</a>.</li>
+  <li><strong>Insert image</strong> uploads a JPEG, PNG, WebP or GIF of up to 10 MB and adds it with the caption <strong>Add a caption</strong>. Replace that text with your own; it shows under the image. An image deleted from every entry and review that used it is removed from the server, unless a highlight note still shows it.</li>
+</ul>
+
+<h2 id="other-devices">On your phone</h2>
+<ul>
+  <li><strong>iPhone and iPad.</strong> You can rate, review and write journal entries in the app. Journal entries there show bold, italics, code, strikethrough, links, headings, quotes, lists and spoilers, while images, tables and checklists appear as the characters that were typed. See <a href="ios.html">iPhone and iPad app</a>.</li>
+  <li><strong>Android.</strong> The app shows the household's reviews and the journal, and has your own rating and review. See <a href="android.html">Android app</a>.</li>
+</ul>
+<p>Sharing a review by link is on the web only for now. A link you make there opens in any browser, phones included.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="highlights-and-bookmarks.html"><small>Previous</small><span>Highlights and bookmarks</span></a>
+  <a class="next" href="clubs.html"><small>Next</small><span>Book clubs</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/journal-and-reviews.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>
