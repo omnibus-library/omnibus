@@ -46,7 +46,7 @@ interface AuthRepository {
 
 /** The outcome of deleting an account. Only [Deleted] changes anything on the server; [SessionEnded] clears a token. */
 sealed interface AuthDeleteAccountResult {
-    /** The server deleted the account (2xx). */
+    /** The server deleted the account (204). */
     data object Deleted : AuthDeleteAccountResult
 
     /** The password was wrong (403). */
@@ -61,13 +61,13 @@ sealed interface AuthDeleteAccountResult {
     /** The account is the server's only administrator (409). */
     data object LastAdmin : AuthDeleteAccountResult
 
-    /** The session is gone (401), and that library's token has been cleared. */
+    /** The session is gone: the server answered 401 and the library's token is cleared, or it had no token and nothing was sent. */
     data object SessionEnded : AuthDeleteAccountResult
 
     /** The request failed before the server responded. The account may or may not be deleted. */
     data object Unreachable : AuthDeleteAccountResult
 
-    /** Any other status, or no library, token or usable address to send to. */
+    /** Any other status, including a 2xx that isn't 204 or follows a redirect, or no library or usable address. */
     data object ServerError : AuthDeleteAccountResult
 }
 
