@@ -33,11 +33,15 @@ Next to the count, the reads line SHALL show one full date: "Started" with the o
 - **THEN** the card shows "1 read" with no date
 
 ### Requirement: The reading log lists every read
-The reading log SHALL list the reader's reads of the book, newest first, numbered from the oldest, which is Read 1. A read with no start time SHALL be placed by its end. When a read is deleted, the numbers of the reads after it SHALL close up. On web the log SHALL take the place of the book page's whole-book session list; on iOS it SHALL open from the Your reading card.
+The reading log SHALL list the reader's reads of the book, newest first, numbered from the oldest, which is Read 1. A read with no start time SHALL be placed by its end. When a read is deleted, the numbers of the reads after it SHALL close up. On web the log SHALL take the place of the book page's whole-book session list, below the card's 14-day reading chart, and SHALL show whenever the book has a read; on iOS it SHALL open from the Your reading card.
 
 #### Scenario: Three reads
 - **WHEN** a reader finished a book in 2024, stopped a reread at 34% in 2025 and is reading it again now
 - **THEN** the log lists Read 3, Read 2 and Read 1, in that order
+
+#### Scenario: The 14-day chart stays
+- **WHEN** a reader with reads opens a book's page on web
+- **THEN** the Your reading card shows the 14-day reading chart, with the reading log below it
 
 #### Scenario: Numbers close up
 - **WHEN** a reader with three reads deletes Read 2

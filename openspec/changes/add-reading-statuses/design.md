@@ -170,7 +170,7 @@ The issue to retire `status` names every place it is kept only for compatibility
 
 Confirming the Reread prompt makes two writes:
 1. `PUT /api/read-status` with `rereading`, which opens the read.
-2. If the box is ticked, for each format the reader has a position in, an ordinary position write at the start, with `client_updated_at` set to now. A start position is percent 0 at the first spine item for an ebook, 0 s for audio, and the first page for a PDF or comic.
+2. If the box is ticked, for each format the reader has a position in, an ordinary position write at the start, with `client_updated_at` set to now. A start position is percent 0 at the first spine item for an ebook, 1 s into the first file for audio (the server ignores a move under 1 s in a long audiobook), and the first page for a PDF or comic. A player that has the book loaded is stopped before the audio write, so its next save can't undo it.
 
 The status menu's Reading and Rereading on a finished book open the same prompt, so every way into a reread goes through it.
 
@@ -184,12 +184,12 @@ Positions are written, never deleted. A deleted row would let a device's older p
 
 - **Sessions per read:** a sitting from `stats::sessionize::stitched` belongs to the read whose span holds its start. A read with an unknown start begins where the previous read ended. Reads can only overlap after a merge or backfill, and then the later-started read takes the sitting.
 - **Numbering** is computed on read: oldest first by `started_at`, falling back to `ended_at`, then `id`. Deletes close the gaps because nothing stores the number.
-- **Web:** `YourReading.tsx` swaps its status line for the reads line, and its `Sessions` disclosure becomes the reading log, built from `SessionLog`'s rows. The layout comes from the Figma comps.
+- **Web:** `YourReading.tsx` swaps its status line for the reads line. Its `Sessions` disclosure is gone: the reading log shows whenever the book has a read, below the card's 14-day reading chart, and replaces `SessionLog`. The layout comes from the Figma comps: the log from Direction A2, everything else from Direction C.
 - **iOS:** the Your reading card shows the reads line and opens the log in a sheet. iOS gets a session list for the first time.
 
 ### Deleting offline on iOS
 
-- **Read handles.** The app keeps one current handle (a UUID) per book and sends it as `read_client_id` on every status, position and session write for that book, so coalescing a queued write can't drop it. It mints a new handle after a local delete.
+- **Read handles.** The app keeps one current handle (a UUID) per book and sends it as `read_client_id` on every status, position and session write for that book, so coalescing a queued write can't drop it. It mints a new handle after a local delete, and before any write while the current handle sits on a read that has closed or been removed, so every read it opens carries its own handle and an offline delete can always name it.
 - **The delete** is a new non-coalescing `OpKind`, `read:<uuid>`, naming the read by server id or handle. It declares `CacheKey.readStatus(uuid)`, a new reads key, `recentProgress`, `recentAudio` and `stats:` in `OutboxScope`. The `read_status:`, `progress:` and `session` kinds also declare the reads key.
 - **Order doesn't matter.** Cross-kind order isn't guaranteed by `SyncEngine.sweep`, so the server side has to commute: a delete that lands first leaves a tombstone, and the start that lands later opens nothing.
 - **`read_status:` stops coalescing writes that record a closed read** (`finished` or `dnf`). Otherwise an offline Finished then Unread would reach the server as Unread alone, and the finish the replica shows would never be recorded.
@@ -221,7 +221,7 @@ Positions are written, never deleted. A deleted row would let a device's older p
   - `unread` becomes `NOT EXISTS (… rs.status <> 'unread')`, so Want to read and DNF are no longer counted as unread;
   - `RuleField::Status`'s allowed operators become `[Is, IsNot]`;
   - the web `STATUS_VALUES` and the MCP rule text list all six values.
-- **`FilterField::Status`:** compiles to the same status predicate for the asking reader, in `db/src/shelves/filter.rs` and the books-page clause compiler. Include and Exclude work as for the other fields.
+- **`FilterField::Status`:** compiles to the same status predicate for the asking reader, in `db/src/shelves/filter.rs` and the books-page clause compiler. Include and Exclude work as for the other fields. Stats exclusions refuse a Status clause when they are saved (422), since a per-reader status would feed back into the stats. On iOS the clause is answered by the server, like a Shelf clause.
 - **`reading_sql`:**
   - counts `rereading` with `finished` and keeps `dnf` apart;
   - `series_progress::row_if_in_progress` requires a reading, rereading or finished book;
