@@ -1117,7 +1117,8 @@ export function readStatusHandlers(
     http.put("/api/read-status", async ({ request }) => {
       const body = PutReadStatusBody.parse(await request.json());
       const status = body.status ?? "unread";
-      writes.push({ status });
+      const write = { book_uuid: body.book_uuid, status };
+      writes.push(write);
       current = aWireReadStatus({
         book_uuid: body.book_uuid,
         status,
