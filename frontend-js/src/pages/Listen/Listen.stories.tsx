@@ -342,7 +342,11 @@ export const FirstPlayMarksTheBookReading: Story = {
 
     await waitFor(() =>
       expect(wrote(writes, "PUT /api/read-status")).toEqual([
-        { book_uuid: UUID, status: "reading" },
+        expect.objectContaining({
+          book_uuid: UUID,
+          reading_status: "reading",
+          status: "reading",
+        }),
       ]),
     );
   },
@@ -426,7 +430,11 @@ export const EndOfTheLastFileFinishesTheBook: Story = {
 
     await waitFor(() =>
       expect(wrote(writes, "PUT /api/read-status")).toEqual([
-        { book_uuid: UUID, status: "finished" },
+        expect.objectContaining({
+          book_uuid: UUID,
+          reading_status: "finished",
+          status: "finished",
+        }),
       ]),
     );
   },

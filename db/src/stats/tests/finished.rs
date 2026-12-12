@@ -128,6 +128,25 @@ async fn books_per_month_returns_twelve_months_with_zeroed_gaps_and_excludes_old
 }
 
 #[tokio::test]
+async fn books_per_month_counts_a_journal_finish_beside_a_years_old_finished_read() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let user = seed_user(&pool, "alice").await;
+    let now = this_month_secs(&pool).await;
+    finish_read_status(&pool, user, "uuid-1", months_ago_secs(&pool, 36).await).await;
+    finish_journal(&pool, user, "uuid-1", now).await;
+
+    let months = books_per_month(&pool, user, 0).await.unwrap();
+
+    let thirty_days = finished_count(&pool, user, now - 30 * 86_400)
+        .await
+        .unwrap();
+    assert_eq!(thirty_days, 1);
+    assert_eq!(months.iter().map(|m| m.books).sum::<i64>(), 1);
+    assert_eq!(months.last().unwrap().books, 1);
+}
+
+#[tokio::test]
 async fn books_per_month_never_includes_a_future_month() {
     let pool = init_db("sqlite::memory:").await.unwrap();
     seed_minimal_books(&pool, 1).await;

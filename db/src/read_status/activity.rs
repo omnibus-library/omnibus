@@ -1,8 +1,11 @@
 //! Reads opened by reading rather than by choice: every accepted position and
 //! every recorded session reports here. A moving position opens a read on an
 //! Unread or Want to read book; a finished or DNF book reopens only on real
-//! reading — a sitting of five minutes, or one that ends a point past where it
-//! began — or a device reporting a reread.
+//! reading — a sitting of five minutes, or a point gained since the close — or a
+//! device reporting a reread. On a finished book the five minutes count only with
+//! a move after the finish, since a tab left open on the last page reads forever;
+//! a move that opens nothing is kept on the latest closed read's
+//! `last_activity_at`, past its end, so a sitting arriving later still sees it.
 //!
 //! Real reading is judged on the stitched *sitting*, not the row: clients flush
 //! checkpoint rows on a timer, so one sitting arrives as many short ones. Both
@@ -15,7 +18,7 @@ use sqlx::{Sqlite, Transaction};
 use crate::stats::sessionize::{IDLE_GAP_SECS, MIN_SITTING_SECS};
 use crate::stats::{book_sittings, BookSitting};
 
-use super::attempts::{self, NewRead};
+use super::attempts::{self, Attempt, NewRead};
 use super::derive::latest_closed;
 use super::rules::{self, ChosenRule};
 
@@ -93,9 +96,7 @@ pub async fn record_activity_tx(
     // one a switch-away removes.
     let reading_in = activity.forward
         || (activity.session_recorded
-            && sitting_holding(tx, user_id, book_uuid, activity.at)
-                .await?
-                .is_some_and(|s| s.secs >= MIN_SITTING_SECS));
+            && session_holds_a_minute(tx, user_id, book_uuid, activity.at).await?);
     if note_on_open_read(tx, user_id, book_uuid, activity, reading_in).await? {
         return Ok(());
     }
@@ -189,46 +190,80 @@ async fn reopening(
 ) -> Result<Option<Opening>, sqlx::Error> {
     let reads = attempts::load_reads(tx, user_id, book_uuid).await?;
     let facts: Vec<_> = reads.iter().map(|r| r.fact()).collect();
-    let last_close = latest_closed(&facts).and_then(|r| r.ended_at).unwrap_or(0);
+    let latest = latest_closed(&facts).and_then(|f| reads.iter().find(|r| r.id == f.id));
+    let last_close = latest.and_then(|r| r.ended_at).unwrap_or(0);
     // Backlog from a device that was offline belongs to the read it happened in.
     if activity.at <= last_close {
         return Ok(None);
     }
+    // Evidence the device started the book, not that anything was read in it: a peek
+    // switched back to Finished leaves no read behind.
     if activity.device_reread && status == ReadingStatus::Finished {
         return Ok(Some(Opening {
             started_at: activity.at,
-            last_activity_at: Some(activity.at),
+            last_activity_at: None,
         }));
     }
-    if !(activity.session_recorded || activity.forward) {
+    if !(activity.session_recorded || activity.forward || activity.moved) {
         return Ok(None);
     }
     // A position alone, with no sitting behind it, is never real reading.
     let sittings = book_sittings(tx, user_id, book_uuid, last_close).await?;
-    let Some(sitting) = sittings.last() else {
+    let real = match sittings.last() {
+        Some(sitting) => {
+            let long = sitting.secs >= REAL_READING_SECS
+                && (status == ReadingStatus::Dnf
+                    || moved_during(activity, latest, last_close, sitting));
+            let real = long || gained_a_point(tx, user_id, book_uuid, sitting, last_close).await?;
+            real.then_some(sitting.started_at)
+        }
+        None => None,
+    };
+    let Some(sitting_start) = real else {
+        if let (true, Some(latest)) = (activity.moved, latest) {
+            attempts::note_move_after_close(tx, latest.id, activity.at).await?;
+        }
         return Ok(None);
     };
-    let real = sitting.secs >= REAL_READING_SECS
-        || gained_a_point(tx, user_id, book_uuid, sitting).await?;
-    Ok(real.then(|| Opening {
+    Ok(Some(Opening {
         // So the sitting that reopened the book shows under the new read.
-        started_at: sitting.started_at.max(last_close),
+        started_at: sitting_start.max(last_close),
         last_activity_at: Some(activity.at),
     }))
 }
 
-/// Whether the ledger's sitting around `sitting` ended at least one point past
-/// where it began. A jump to a highlight and back ends where it began.
+/// Whether the position moved after the close, within reach of `sitting`: this
+/// activity's own move, or one an earlier write left on the closed read.
+fn moved_during(
+    activity: &Activity<'_>,
+    latest: Option<&Attempt>,
+    last_close: i64,
+    sitting: &BookSitting,
+) -> bool {
+    let earlier = latest
+        .and_then(|r| r.last_activity_at)
+        .filter(|&t| t > last_close);
+    [activity.moved.then_some(activity.at), earlier]
+        .into_iter()
+        .flatten()
+        .any(|t| sitting.started_at - IDLE_GAP_SECS <= t && t <= sitting.ended_at + IDLE_GAP_SECS)
+}
+
+/// Whether the ledger's sitting around `sitting` gained at least a point since the
+/// close. A jump to a highlight and back ends where it began, and a close
+/// re-baselines the sitting, so progress made before the finish never counts.
 async fn gained_a_point(
     tx: &mut Transaction<'_, Sqlite>,
     user_id: i64,
     book_uuid: &str,
     sitting: &BookSitting,
+    last_close: i64,
 ) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM reading_progress_marks
                         WHERE user_id = ? AND book_uuid = ? AND format = 'epub'
                           AND sitting_observed_at BETWEEN ? AND ?
+                          AND sitting_observed_at > ?
                           AND sitting_max_percent
                               - COALESCE(sitting_base_percent, sitting_max_percent) >= 1)",
     )
@@ -236,19 +271,32 @@ async fn gained_a_point(
     .bind(book_uuid)
     .bind(sitting.started_at - IDLE_GAP_SECS)
     .bind(sitting.ended_at + IDLE_GAP_SECS)
+    .bind(last_close)
     .fetch_one(&mut **tx)
     .await
 }
 
-/// The stitched sitting holding the moment `at`, if any.
-async fn sitting_holding(
+/// Whether the stitched sitting holding the moment `at` reaches a minute, counting
+/// only rows from the open read's start: time read before a reread began can't
+/// make a mistaken reread stick.
+async fn session_holds_a_minute(
     tx: &mut Transaction<'_, Sqlite>,
     user_id: i64,
     book_uuid: &str,
     at: i64,
-) -> Result<Option<BookSitting>, sqlx::Error> {
-    let sittings = book_sittings(tx, user_id, book_uuid, 0).await?;
+) -> Result<bool, sqlx::Error> {
+    let open_start: Option<Option<i64>> = sqlx::query_scalar(
+        "SELECT started_at FROM reading_attempts
+          WHERE user_id = ? AND book_uuid = ? AND outcome IS NULL AND deleted_at IS NULL",
+    )
+    .bind(user_id)
+    .bind(book_uuid)
+    .fetch_optional(&mut **tx)
+    .await?;
+    let since = open_start.flatten().unwrap_or(0);
+    let sittings = book_sittings(tx, user_id, book_uuid, since).await?;
     Ok(sittings
-        .into_iter()
-        .find(|s| s.started_at <= at && at <= s.ended_at))
+        .iter()
+        .find(|s| s.started_at <= at && at <= s.ended_at)
+        .is_some_and(|s| s.secs >= MIN_SITTING_SECS))
 }

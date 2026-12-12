@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { previewShelfRule } from "../../api";
 import type { MatchMode, RuleField } from "../../api/generated/schemas";
+import { STATUS_LABELS } from "../../readingStatuses";
 import { useDebounced } from "../../useDebounced";
 import { CoverImage } from "../Cover/CoverImage";
 import { Loading, Stale } from "../Loading/Loading";
@@ -14,6 +15,7 @@ import {
   previewRequest,
   previewState,
   type RuleDraft,
+  STATUS_SEED,
   STATUS_VALUES,
   UNITS,
   withField,
@@ -105,12 +107,12 @@ function ValueInputs({ draft, onChange }: RowProps) {
       <select
         className="shelf-select"
         aria-label="Condition value"
-        value={value || STATUS_VALUES[0]}
+        value={value || STATUS_SEED}
         onChange={(e) => set({ value: e.target.value })}
       >
         {STATUS_VALUES.map((status) => (
           <option key={status} value={status}>
-            {status}
+            {STATUS_LABELS[status]}
           </option>
         ))}
       </select>

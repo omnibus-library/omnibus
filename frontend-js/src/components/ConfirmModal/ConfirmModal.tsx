@@ -125,25 +125,35 @@ export type ConfirmAction = {
   /** Makes this an action that can work: it swaps to this label with a ring while `busy`. */
   busyLabel?: string;
   busy?: boolean;
-  tone: "ghost" | "danger";
+  tone: "ghost" | "danger" | "primary";
   disabled?: boolean;
   onClick: () => void;
 };
 
 type ConfirmBodyProps = {
   title: string;
-  body: string;
+  /** The copy under the title; left out when the title says it all. */
+  body?: string;
+  /** Anything between the copy and the note, such as an option to tick. */
+  children?: ReactNode;
   /** Shown above the buttons, in front of what caused it. */
   note?: ReactNode;
   actions: ConfirmAction[];
 };
 
 /** A title, copy, an optional note and a row of buttons: the body of a "confirm one thing" dialog. */
-export function ConfirmBody({ title, body, note, actions }: ConfirmBodyProps) {
+export function ConfirmBody({
+  title,
+  body,
+  children,
+  note,
+  actions,
+}: ConfirmBodyProps) {
   return (
     <div className="del-body">
       <h3 className="del-title">{title}</h3>
-      <p className="del-copy">{body}</p>
+      {body && <p className="del-copy">{body}</p>}
+      {children}
       {note}
       <div className="del-actions">
         {actions.map((action) => {
@@ -152,9 +162,7 @@ export function ConfirmBody({ title, body, note, actions }: ConfirmBodyProps) {
             <button
               key={action.testId}
               type="button"
-              className={
-                action.tone === "danger" ? "del-btn-danger" : "del-btn-ghost"
-              }
+              className={`del-btn-${action.tone}`}
               data-testid={action.testId}
               disabled={action.disabled}
               aria-busy={working}
@@ -181,7 +189,7 @@ type ConfirmDialogProps = {
   /** The dialog's id; its buttons are `{testId}-cancel` and `{testId}-confirm`. */
   testId: string;
   title: string;
-  body: string;
+  body?: string;
   /** The destructive button's label, and the one it shows while working. */
   action: string;
   busyLabel: string;

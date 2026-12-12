@@ -1,5 +1,6 @@
 //! Contract tests for `GET`/`PUT /koreader/v1/books/{uuid}/state`: what a KOReader write
-//! leaves for the web and iOS readers, and who wins when two devices disagree.
+//! leaves for the web and iOS readers, and who wins when two devices disagree. The six
+//! statuses' mapping to KOReader's tokens lives in `status`.
 
 use axum::{http::StatusCode, response::Response};
 use omnibus_db as db;
@@ -18,6 +19,8 @@ use crate::backend::{rest_router, AppState};
 use super::super::test_support::{
     fixture, seeded_two_chapter_epub, SECOND_PARAGRAPH_CFI, SECOND_PARAGRAPH_XPOINTER,
 };
+
+mod status;
 
 const MISSING: &str = "99999999-9999-9999-9999-999999999999";
 
@@ -223,25 +226,6 @@ mod put {
     }
 
     #[tokio::test]
-    async fn put_state_does_not_sync_an_abandoned_status() {
-        let (app, pool, token, uid, uuid) = seeded().await;
-        web_status(&pool, uid, &uuid, ReadStatus::Finished, now() - 100).await;
-
-        let res = put(
-            &app,
-            &token,
-            &uuid,
-            json!({ "percent": 30, "status": "abandoned", "event_at": now() - 5 }),
-        )
-        .await;
-
-        assert_eq!(res.status(), StatusCode::OK);
-        let (epub, status) = web_view(&pool, uid, &uuid).await;
-        assert_eq!(epub.unwrap().progress_percent, Some(30));
-        assert_eq!(status.unwrap().status, ReadStatus::Finished);
-    }
-
-    #[tokio::test]
     async fn put_state_does_not_sync_an_unknown_status() {
         let (app, pool, token, uid, uuid) = seeded().await;
         web_status(&pool, uid, &uuid, ReadStatus::Finished, now() - 100).await;
@@ -368,6 +352,40 @@ mod put {
             (Some(70), t2)
         );
         assert_eq!(status.unwrap().status, ReadStatus::Finished);
+    }
+
+    #[tokio::test]
+    async fn put_state_complete_dated_before_a_web_read_records_its_own_finished_read() {
+        let (app, pool, token, uid, uuid) = seeded().await;
+        let (t1, t2, t3) = (now() - 300, now() - 200, now() - 100);
+        web_position(&pool, uid, &uuid, 10, t2).await;
+        web_position(&pool, uid, &uuid, 20, t3).await;
+
+        let res = put(
+            &app,
+            &token,
+            &uuid,
+            json!({ "status": "complete", "event_at": t1 }),
+        )
+        .await;
+
+        assert_eq!(res.status(), StatusCode::OK);
+        let status = web_view(&pool, uid, &uuid).await.1.unwrap();
+        assert_eq!(
+            (status.reading_status, status.read_count),
+            (omnibus_shared::ReadingStatus::Rereading, 2)
+        );
+        let reads = db::read_status::list_reads(&pool, uid, &uuid)
+            .await
+            .unwrap();
+        let ends: Vec<_> = reads.iter().map(|r| (r.outcome, r.ended_at)).collect();
+        assert_eq!(
+            ends,
+            vec![
+                (omnibus_shared::ReadOutcome::Open, None),
+                (omnibus_shared::ReadOutcome::Finished, Some(t1)),
+            ]
+        );
     }
 
     #[tokio::test]

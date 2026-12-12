@@ -266,6 +266,44 @@ function FinishedList({ summary }: { summary: StatsSummary }) {
   );
 }
 
+/** "DNF at 34%", or "DNF" for a read with no position recorded. */
+export const dnfLabel = (percent: number | null | undefined) =>
+  percent == null ? "DNF" : `DNF at ${percent}%`;
+
+/** The reads in the window the reader did not finish, newest first; nothing when there are none. */
+function DnfList({ summary }: { summary: StatsSummary }) {
+  const reads = summary.dnf_reads ?? [];
+  if (reads.length === 0) return null;
+  return (
+    <>
+      <div className="label st-drill-section-label">Didn’t finish</div>
+      <ul className="st-drill-finished-list" data-testid="stats-drill-dnf-list">
+        {reads.map((read) => (
+          <li
+            key={`${read.book_uuid}-${read.ended_at}`}
+            className="st-drill-finished-row"
+          >
+            <div className="st-drill-finished-cover">
+              <FinishedCover book={read} sizes="40px" />
+            </div>
+            <div className="st-drill-finished-body">
+              <div className="st-drill-finished-title">{read.title}</div>
+              {read.author && (
+                <div className="mono st-drill-finished-author">
+                  {read.author}
+                </div>
+              )}
+            </div>
+            <div className="st-drill-finished-rating mono">
+              {dnfLabel(read.furthest_percent)}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /**
  * The metric's detail sheet: its tile's own delta, its trend, and what the face has no room for.
  * `summary` is the one the sheet was opened on, so the delta names the window it was measured over.
@@ -341,6 +379,7 @@ export function DrillInSheet({
             </div>
             <LengthRows summary={summary} />
             <FinishedList summary={summary} />
+            <DnfList summary={summary} />
           </>
         )}
       </div>

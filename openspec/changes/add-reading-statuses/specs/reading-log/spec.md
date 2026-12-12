@@ -142,6 +142,10 @@ A delete SHALL remove only the read the reader deleted. A read deleted offline S
 - **WHEN** a read started offline reaches the server only after its queued delete
 - **THEN** the server still opens no read for it, and the position the start carried still applies
 
+#### Scenario: A handle kept past a finish
+- **WHEN** a device sends the handle of a read it finished with a later Rereading and its sessions
+- **THEN** a new read opens without that handle and the status is `rereading`
+
 #### Scenario: Finished, then Unread, offline
 - **WHEN**, offline, a reader marks a book Finished and then Unread, then reconnects
 - **THEN** the server has a finished read for the book and the status is `unread`

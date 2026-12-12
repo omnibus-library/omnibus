@@ -168,7 +168,9 @@ pub async fn upsert_koreader_progress_tx(
         .await?;
     }
     let position = PositionFields::of(&record);
-    let moved = existing.as_ref().is_none_or(|e| e.position != position);
+    let moved = existing
+        .as_ref()
+        .is_none_or(|e| e.position.anchor(update) != position.anchor(update));
     forward |= audio_moved_forward(existing.as_ref(), &record);
     let activity = Activity::position(
         record.client_updated_at,
@@ -301,7 +303,7 @@ async fn execute_upsert_query(
     Ok(())
 }
 
-/// The stored position fields whose change counts as the position moving.
+/// The stored position fields a write's anchor is read from.
 #[derive(Debug, Clone, PartialEq)]
 struct PositionFields {
     epub_cfi: Option<String>,
@@ -321,6 +323,32 @@ impl PositionFields {
             kobo_location: record.kobo_location.clone(),
         }
     }
+
+    /// The part of the row that `update`'s own anchor lands on. Fields the server
+    /// attaches off the request path (a derived Kobo location or percent) are left
+    /// out, or a re-sent unchanged position would read as a move.
+    fn anchor(&self, update: &ProgressUpdate) -> Anchor {
+        let carries =
+            |field: &Option<String>| field.as_deref().is_some_and(|s| !s.trim().is_empty());
+        if carries(&update.epub_cfi) {
+            Anchor::Cfi(self.epub_cfi.clone())
+        } else if carries(&update.kobo_location) {
+            Anchor::Kobo(self.kobo_location.clone())
+        } else if update.audio_position_seconds.is_some() {
+            Anchor::Audio(self.audio_position_seconds, self.book_file_id)
+        } else {
+            Anchor::Percent(self.progress_percent)
+        }
+    }
+}
+
+/// One write's anchor as stored, compared before and after the upsert.
+#[derive(Debug, Clone, PartialEq)]
+enum Anchor {
+    Cfi(Option<String>),
+    Kobo(Option<String>),
+    Audio(Option<f64>, Option<i64>),
+    Percent(Option<i64>),
 }
 
 /// A `(user, book, format)` row as it stood immediately before an upsert.

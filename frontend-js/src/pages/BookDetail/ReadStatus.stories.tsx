@@ -1,0 +1,377 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { ComponentProps } from "react";
+import { expect, fn, waitFor } from "storybook/test";
+import { toBookDetail } from "../../api";
+import {
+  getGetAlignmentMockHandler200,
+  getGetProgressMockHandler200,
+} from "../../api/generated/omnibus.msw";
+import { ToastProvider } from "../../components/Toast/Toast";
+import { bookDetailHandlers, failing } from "../../testing/handlers";
+import { aFakeRead, readsFake } from "../../testing/readsHandlers";
+import {
+  aWireAlignment,
+  aWireBook,
+  aWireFile,
+  aWirePosition,
+  aWireProgress,
+} from "../../testing/wire";
+import { Hero } from "./Hero";
+import { useMyRating } from "./useMyRating";
+import "./BookDetail.css";
+import "./BookPage.css";
+
+const UUID = "ec8495e8-0ce8-4cb1-8c1d-b646b0a717e0";
+const EPUB = aWireFile({ id: 11, format: "EPUB" });
+const AUDIO = aWireFile({ id: 21, format: "M4B", filename: "a.m4b" });
+
+/** The hero inside the stage's dark scope, with its toasts. */
+function HeroInPage(props: Omit<ComponentProps<typeof Hero>, "rating">) {
+  const rating = useMyRating(props.book.uuid);
+  return (
+    <ToastProvider>
+      <div className="bp-root">
+        <div className="bp-stage">
+          <div className="bp-stage-body">
+            <Hero {...props} rating={rating} />
+          </div>
+        </div>
+      </div>
+    </ToastProvider>
+  );
+}
+
+const meta = {
+  title: "Pages/BookDetail/ReadStatus",
+  component: HeroInPage,
+  args: {
+    book: toBookDetail(
+      aWireBook({ formats: ["EPUB", "M4B"], book_files: [EPUB, AUDIO] }),
+    ),
+    onShowSeries: fn(),
+    onOpenReviews: fn(),
+    onOpenDialog: fn(),
+    onLeaveReview: fn(),
+  },
+  beforeEach({ msw }) {
+    // First, so they win over the book's defaults.
+    msw.use(
+      getGetProgressMockHandler200(
+        aWireProgress(
+          aWirePosition({
+            epub_cfi: "epubcfi(/6/40!/4/2/1:0)",
+            progress_percent: 100,
+          }),
+          aWirePosition({
+            format: "audio",
+            progress_percent: null,
+            audio_position_seconds: 21_000,
+            book_file_id: 22,
+          }),
+        ),
+      ),
+      getGetAlignmentMockHandler200(
+        aWireAlignment({
+          audio_files: [
+            {
+              book_file_id: 21,
+              duration_seconds: 10_000,
+              chapter_starts: [],
+              label: "Part 1",
+            },
+            {
+              book_file_id: 22,
+              duration_seconds: 11_420,
+              chapter_starts: [],
+              label: "Part 2",
+            },
+          ],
+        }),
+      ),
+      ...bookDetailHandlers(aWireBook()),
+    );
+  },
+} satisfies Meta<typeof HeroInPage>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const pill = { name: /^Read status: (?!loading)/ };
+const FINISHED = [aFakeRead({ id: 1 })];
+
+let fake = readsFake(UUID);
+
+export const StatusMenuListsSixStatusesInOrder: Story = {
+  beforeEach({ msw }) {
+    fake = readsFake(UUID, [
+      ...FINISHED,
+      aFakeRead({
+        id: 2,
+        started_at: 1_760_000_000,
+        ended_at: null,
+        outcome: "open",
+      }),
+    ]);
+    msw.use(...fake.handlers);
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Read status: Rereading" }),
+    );
+    const items = await canvas.findAllByRole("menuitemradio");
+
+    await expect(items.map((item) => item.textContent)).toEqual([
+      "Unread",
+      "Want to read",
+      "Reading",
+      "Rereading",
+      "Finished",
+      "DNF",
+    ]);
+    await expect(
+      canvas.getByRole("menuitemradio", { name: "Rereading" }),
+    ).toHaveAttribute("aria-checked", "true");
+  },
+};
+
+export const StatusMenuHidesRereadingWithoutAFinishedRead: Story = {
+  beforeEach({ msw }) {
+    fake = readsFake(UUID, [
+      aFakeRead({ started_at: 1_760_000_000, ended_at: null, outcome: "open" }),
+    ]);
+    msw.use(...fake.handlers);
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Read status: Reading" }),
+    );
+
+    await expect(await canvas.findAllByRole("menuitemradio")).toHaveLength(5);
+    await expect(
+      canvas.queryByRole("menuitemradio", { name: "Rereading" }),
+    ).not.toBeInTheDocument();
+  },
+};
+
+export const DnfIsAnnouncedAsDidNotFinish: Story = {
+  beforeEach({ msw }) {
+    fake = readsFake(UUID, [
+      aFakeRead({ outcome: "dnf", furthest_percent: 34 }),
+    ]);
+    msw.use(...fake.handlers);
+  },
+  play: async ({ canvas, userEvent }) => {
+    const button = await canvas.findByRole("button", {
+      name: "Read status: Did not finish",
+    });
+    await expect(button).toHaveTextContent("DNF");
+
+    await userEvent.click(button);
+
+    await expect(
+      await canvas.findByRole("menuitemradio", { name: "Did not finish" }),
+    ).toHaveTextContent("DNF");
+  },
+};
+
+export const StatusMenuShowsTheDerivedStatusAfterAWrite: Story = {
+  beforeEach({ msw }) {
+    // A finished read, then a DNF: Reading opens a read after a finish, so the server says Rereading.
+    fake = readsFake(UUID, [
+      ...FINISHED,
+      aFakeRead({
+        id: 2,
+        started_at: 1_740_000_000,
+        ended_at: 1_750_000_000,
+        outcome: "dnf",
+      }),
+    ]);
+    msw.use(...fake.handlers);
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", {
+        name: "Read status: Did not finish",
+      }),
+    );
+    await userEvent.click(
+      await canvas.findByRole("menuitemradio", { name: "Reading" }),
+    );
+
+    await expect(
+      await canvas.findByRole("button", { name: "Read status: Rereading" }),
+    ).toBeInTheDocument();
+    await expect(fake.writes).toEqual(["reading"]);
+  },
+};
+
+export const StatusMenuOffersNoDateBesideFinished: Story = {
+  beforeEach({ msw }) {
+    fake = readsFake(UUID, FINISHED);
+    msw.use(...fake.handlers);
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Read status: Finished" }),
+    );
+
+    await expect(
+      await canvas.findByRole("menuitemradio", { name: "Finished" }),
+    ).toHaveTextContent(/^Finished$/);
+  },
+};
+
+/** Opens the Reread prompt from the hero's Read again. */
+async function openPrompt({
+  canvas,
+  userEvent,
+}: Parameters<NonNullable<Story["play"]>>[0]) {
+  await userEvent.click(
+    await canvas.findByRole("button", { name: "Read again" }),
+  );
+  return canvas.findByRole("dialog", { name: "Start a reread?" });
+}
+
+export const RereadPromptSendsStatusThenStartPositionsWhenTicked: Story = {
+  beforeEach({ msw }) {
+    fake = readsFake(UUID, FINISHED);
+    msw.use(...fake.handlers);
+  },
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    await openPrompt(context);
+    await expect(
+      canvas.getByRole("checkbox", { name: "Start from the beginning" }),
+    ).toBeChecked();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Reread" }));
+
+    await waitFor(() => expect(fake.positions).toHaveLength(2));
+    await expect(fake.writes).toEqual(["rereading"]);
+    await expect(fake.positions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ format: "epub", progress_percent: 0 }),
+        expect.objectContaining({
+          format: "audio",
+          audio_position_seconds: 1,
+          book_file_id: 21,
+        }),
+      ]),
+    );
+    await expect(
+      await canvas.findByRole("button", { name: "Read status: Rereading" }),
+    ).toBeInTheDocument();
+  },
+};
+
+export const RereadPromptSendsOnlyTheStatusWhenUnticked: Story = {
+  beforeEach({ msw }) {
+    fake = readsFake(UUID, FINISHED);
+    msw.use(...fake.handlers);
+  },
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    await openPrompt(context);
+    await userEvent.click(
+      canvas.getByRole("checkbox", { name: "Start from the beginning" }),
+    );
+
+    await userEvent.click(canvas.getByRole("button", { name: "Reread" }));
+
+    await expect(
+      await canvas.findByRole("button", { name: "Read status: Rereading" }),
+    ).toBeInTheDocument();
+    await expect(fake.writes).toEqual(["rereading"]);
+    await expect(fake.positions).toEqual([]);
+  },
+};
+
+export const RereadPromptCancelChangesNothing: Story = {
+  beforeEach({ msw }) {
+    fake = readsFake(UUID, FINISHED);
+    msw.use(...fake.handlers);
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Read status: Finished" }),
+    );
+    await userEvent.click(
+      await canvas.findByRole("menuitemradio", { name: "Rereading" }),
+    );
+    await canvas.findByRole("dialog", { name: "Start a reread?" });
+
+    await userEvent.click(canvas.getByRole("button", { name: "Cancel" }));
+
+    await expect(
+      canvas.queryByRole("dialog", { name: "Start a reread?" }),
+    ).not.toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: "Read status: Finished" }),
+    ).toBeInTheDocument();
+    await expect(fake.writes).toEqual([]);
+  },
+};
+
+export const PickingReadingOnAFinishedBookShowsRereadingAfterThePrompt: Story =
+  {
+    beforeEach({ msw }) {
+      fake = readsFake(UUID, FINISHED);
+      msw.use(...fake.handlers);
+    },
+    play: async ({ canvas, userEvent }) => {
+      await userEvent.click(
+        await canvas.findByRole("button", { name: "Read status: Finished" }),
+      );
+      await userEvent.click(
+        await canvas.findByRole("menuitemradio", { name: "Reading" }),
+      );
+      await userEvent.click(
+        await canvas.findByRole("button", { name: "Reread" }),
+      );
+
+      await expect(
+        await canvas.findByRole("button", { name: "Read status: Rereading" }),
+      ).toBeInTheDocument();
+      await expect(fake.writes).toEqual(["rereading"]);
+    },
+  };
+
+export const RereadPromptKeepsItsPlaceWhenTheStatusIsRefused: Story = {
+  beforeEach({ msw }) {
+    fake = readsFake(UUID, FINISHED);
+    msw.use(
+      failing("put", "/api/read-status", 500),
+      ...fake.handlers.slice(0, 1),
+    );
+  },
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    const dialog = await openPrompt(context);
+
+    await userEvent.click(canvas.getByRole("button", { name: "Reread" }));
+
+    await expect(
+      await canvas.findByText("Couldn’t start the reread."),
+    ).toBeInTheDocument();
+    await expect(dialog).toBeInTheDocument();
+    await expect(canvas.getByRole("button", pill)).toHaveAccessibleName(
+      "Read status: Finished",
+    );
+  },
+};
+
+export const RereadPromptSitsAboveThePage: Story = {
+  beforeEach({ msw }) {
+    fake = readsFake(UUID, FINISHED);
+    msw.use(...fake.handlers);
+  },
+  play: async (context) => {
+    const { canvasElement } = context;
+    const dialog = await openPrompt(context);
+    const stage = canvasElement.querySelector(".bp-stage") as HTMLElement;
+
+    // The menu has closed, so only the open dialog can lift the stage over the tabs.
+    await expect(getComputedStyle(stage).zIndex).toBe("4");
+    await expect(dialog).toBeVisible();
+  },
+};

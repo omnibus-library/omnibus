@@ -15,8 +15,8 @@ import {
   physicalHandlers,
   readStatusHandlers,
   reviewHandlers,
-  sessionLogHandler,
 } from "../../testing/handlers";
+import { aFakeRead, readsFake } from "../../testing/readsHandlers";
 import {
   aWireBook,
   aWireBookHouseholdReader,
@@ -30,6 +30,8 @@ import {
   aWireWishlist,
 } from "../../testing/wire";
 import { YourReading } from "./YourReading";
+
+const UUID = "ec8495e8-0ce8-4cb1-8c1d-b646b0a717e0";
 
 const meta = {
   title: "Pages/BookDetail/YourReading",
@@ -76,18 +78,18 @@ export const LoadingInsights: Story = {
       canvas.getByRole("heading", { name: "Your reading" }),
     ).toBeInTheDocument();
     await expect(canvas.getByText("Tallying your reading")).toBeInTheDocument();
-    await expect(canvas.queryByText("Not started yet")).not.toBeInTheDocument();
+    await expect(canvas.queryByTestId("reads-line")).not.toBeInTheDocument();
   },
 };
 
 export const NoSessions: Story = {
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText("Not started yet"),
+      await canvas.findByText(/No reading recorded yet/),
     ).toBeInTheDocument();
-    await expect(
-      canvas.getByText(/No reading recorded yet/),
-    ).toBeInTheDocument();
+    // A book with no reads has no reads line and no log.
+    await expect(canvas.queryByTestId("reads-line")).not.toBeInTheDocument();
+    await expect(canvas.queryByTestId("reading-log")).not.toBeInTheDocument();
     await expect(canvas.queryByTestId("bp-stats")).not.toBeInTheDocument();
     // The rating lives on the Reviews tab.
     await expect(
@@ -120,9 +122,6 @@ export const ListsTimePaceLastReadLongestTimeLeftAndRatings: Story = {
   },
   play: async ({ canvas }) => {
     const list = await canvas.findByTestId("bp-stats");
-    await expect(
-      await canvas.findByText(/^Reading since /),
-    ).toBeInTheDocument();
     await waitFor(() =>
       expect(rowsOf(list)).toEqual([
         ["Time read", "1 h over 3 sessions"],
@@ -141,38 +140,27 @@ export const ListsTimePaceLastReadLongestTimeLeftAndRatings: Story = {
   },
 };
 
-export const ShowSessionsRevealsTheSparkAndLog: Story = {
+export const SparkSitsAboveTheReadingLog: Story = {
   beforeEach({ msw }) {
     msw.use(
       getGetBookInsightsMockHandler200(aWireInsights()),
-      sessionLogHandler([
-        aWireSession({ started_at: 1_700_000_000, seconds: 2700 }),
-        aWireSession({
-          started_at: 1_699_900_000,
-          seconds: 7500,
-          format: "listening",
-        }),
-      ]),
+      ...readsFake(UUID, [aFakeRead()]).handlers,
     );
   },
-  play: async ({ canvas, userEvent }) => {
-    const summary = await canvas.findByText("Show sessions");
-    // Closed by default: nothing of the log is asked for or drawn.
-    await expect(canvas.queryByTestId("session-log")).not.toBeInTheDocument();
-
-    await userEvent.click(summary);
-
-    await expect(await canvas.findByText("Hide sessions")).toBeInTheDocument();
+  play: async ({ canvas, canvasElement }) => {
     await expect(
-      canvas.getByText(/^Minutes a day, last 14 days/),
+      await canvas.findByText(/^Minutes a day, last 14 days/),
     ).toBeInTheDocument();
     await expect(canvas.getByTestId("bp-spark")).toHaveAccessibleName(
       /^Minutes read per day over the last 14 days/,
     );
-    const log = await canvas.findByRole("list", {
-      name: "Sessions, newest first",
-    });
-    await expect(log.querySelectorAll("li")).toHaveLength(2);
+    const log = await canvas.findByTestId("reading-log");
+    const spark = canvas.getByTestId("bp-spark");
+    // The chart comes first, then the log.
+    await expect(
+      spark.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await expect(canvasElement.querySelector("details")).toBeNull();
   },
 };
 
@@ -204,7 +192,7 @@ export const HouseholdBlockShowsOtherReadersActivity: Story = {
 
 export const NoHouseholdBlockWhenNobodyElseOpenedIt: Story = {
   play: async ({ canvas }) => {
-    await canvas.findByText("Not started yet");
+    await canvas.findByText(/No reading recorded yet/);
     await waitFor(() =>
       expect(
         canvas.queryByText("Gathering your household"),
@@ -254,7 +242,7 @@ export const HouseholdFailureLeavesTheBlockOut: Story = {
       canvas.queryByRole("heading", { name: "Household" }),
     ).not.toBeInTheDocument();
     await expect(
-      await canvas.findByText("Not started yet"),
+      await canvas.findByText(/No reading recorded yet/),
     ).toBeInTheDocument();
   },
 };
@@ -293,10 +281,6 @@ export const AudioOnlyBookCountsTimeListened: Story = {
     await expect(await canvas.findByText("Time listened")).toBeInTheDocument();
     // Pages an hour means nothing for a recording.
     await expect(canvas.queryByText("Pace")).not.toBeInTheDocument();
-    await expect(canvas.getByText(/^Listening since /)).toBeInTheDocument();
-
-    await userEvent.click(canvas.getByText("Show sessions"));
-
     await expect(await canvas.findByTestId("bp-spark")).toHaveAccessibleName(
       /^Minutes listened per day/,
     );
@@ -307,9 +291,7 @@ export const SparkLabelsItsDaysAndMarksTheActiveOnes: Story = {
   beforeEach({ msw }) {
     msw.use(getGetBookInsightsMockHandler200(aWireInsights()));
   },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByText("Show sessions"));
-
+  play: async ({ canvas }) => {
     const spark = await canvas.findByTestId("bp-spark");
     await expect(spark).toHaveAccessibleName(
       "Minutes read per day over the last 14 days: 60 minutes across 2 days, most on Aug 20 with 30 minutes.",
@@ -350,69 +332,84 @@ export const NoPaceRowsJustAfterStarting: Story = {
   },
 };
 
-export const FinishedBookSaysWhenAndAfterHowLong: Story = {
+export const ReadsLineWhileRereading: Story = {
   beforeEach({ msw }) {
     msw.use(
-      getGetBookInsightsMockHandler200(
-        aWireInsights({ started_at: noon(10, 2) }),
-      ),
-      readAt(100),
-      ...readStatusHandlers(
-        aWireReadStatus({ status: "finished", finished_at: noon(10, 18) }),
-      ),
+      ...readsFake(UUID, [
+        aFakeRead({ id: 1 }),
+        aFakeRead({
+          id: 2,
+          started_at: 1_740_000_000,
+          ended_at: 1_750_000_000,
+        }),
+        aFakeRead({
+          id: 3,
+          started_at: noon(12, 1, 2026),
+          ended_at: null,
+          outcome: "open",
+        }),
+      ]).handlers,
     );
   },
   play: async ({ canvas }) => {
-    await expect(
-      await canvas.findByText(
-        /^Finished October 18, \d{4} at 12:00, after 17 days$/,
-      ),
-    ).toBeInTheDocument();
+    await expect(await canvas.findByTestId("reads-line")).toHaveTextContent(
+      "3 reads · Started Dec 1, 2026",
+    );
+  },
+};
+
+export const ReadsLineWhenFinished: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      getGetBookInsightsMockHandler200(aWireInsights()),
+      readAt(100),
+      ...readsFake(UUID, [
+        aFakeRead({
+          started_at: noon(5, 1, 2026),
+          ended_at: noon(5, 17, 2026),
+        }),
+      ]).handlers,
+    );
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByTestId("reads-line")).toHaveTextContent(
+      "1 read · Finished May 17, 2026",
+    );
     // Done: nothing left to estimate.
     await expect(canvas.queryByText("Time left")).not.toBeInTheDocument();
   },
 };
 
-export const FinishedInOneDayReadsSingular: Story = {
+export const ReadsLineWhenStopped: Story = {
   beforeEach({ msw }) {
     msw.use(
-      getGetBookInsightsMockHandler200(
-        aWireInsights({ started_at: noon(10, 18) }),
-      ),
-      readAt(100),
-      ...readStatusHandlers(
-        aWireReadStatus({ status: "finished", finished_at: noon(10, 18) }),
-      ),
+      ...readsFake(UUID, [
+        aFakeRead({
+          outcome: "dnf",
+          started_at: noon(5, 1, 2026),
+          ended_at: noon(5, 17, 2026),
+          furthest_percent: 34,
+        }),
+      ]).handlers,
     );
   },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText(/, after 1 day$/)).toBeInTheDocument();
+    await expect(await canvas.findByTestId("reads-line")).toHaveTextContent(
+      "1 read · Stopped May 17, 2026",
+    );
   },
 };
 
-export const FinishedWithoutSessionsStillSaysFinished: Story = {
+export const ReadsLineForWantToReadAfterAFinish: Story = {
   beforeEach({ msw }) {
     msw.use(
-      ...readStatusHandlers(
-        aWireReadStatus({ status: "finished", finished_at: noon(10, 18) }),
-      ),
+      ...readsFake(UUID, [aFakeRead()], { chosen: "want_to_read" }).handlers,
     );
   },
   play: async ({ canvas }) => {
-    await expect(
-      await canvas.findByText(/^Finished October 18, \d{4}$/),
-    ).toBeInTheDocument();
-    await expect(canvas.queryByText("Not started yet")).not.toBeInTheDocument();
-  },
-};
-
-export const ReadingWithoutSessionsStillSaysReading: Story = {
-  beforeEach({ msw }) {
-    msw.use(...readStatusHandlers(aWireReadStatus({ status: "reading" })));
-  },
-  play: async ({ canvas }) => {
-    await expect(await canvas.findByText("Reading")).toBeInTheDocument();
-    await expect(canvas.queryByText("Not started yet")).not.toBeInTheDocument();
+    await expect(await canvas.findByTestId("reads-line")).toHaveTextContent(
+      /^1 read$/,
+    );
   },
 };
 
@@ -426,14 +423,15 @@ export const SaysNothingAboutWhereYouStandWhileTheStatusLoads: Story = {
       expect(canvas.queryByText(/Gathering|Tallying/)).not.toBeInTheDocument(),
     );
 
-    await expect(canvas.queryByText("Not started yet")).not.toBeInTheDocument();
+    await expect(canvas.queryByTestId("reads-line")).not.toBeInTheDocument();
   },
 };
 
-export const UnreadableRecordOffersRetryAndKeepsTheSessionLog: Story = {
+export const UnreadableRecordOffersRetryAndKeepsTheReadingLog: Story = {
   beforeEach({ msw }) {
     let reads = 0;
     msw.use(
+      ...readsFake(UUID, [aFakeRead()]).handlers,
       http.get("/api/books/:uuid/insights", () =>
         reads++ === 0
           ? new HttpResponse("failed with 500", { status: 500 })
@@ -445,32 +443,12 @@ export const UnreadableRecordOffersRetryAndKeepsTheSessionLog: Story = {
     await expect(await canvas.findByRole("alert")).toHaveTextContent(
       "Couldn’t load your reading record",
     );
-    await expect(canvas.queryByText("Not started yet")).not.toBeInTheDocument();
-    // The sessions are asked for separately, and still there to open.
-    await userEvent.click(canvas.getByText("Show sessions"));
-    await expect(await canvas.findByTestId("session-log")).toBeInTheDocument();
+    // The reads are asked for separately, and still there.
+    await expect(await canvas.findByTestId("reading-log")).toBeInTheDocument();
 
     await userEvent.click(canvas.getByRole("button", { name: "Retry" }));
 
     await expect(await canvas.findByTestId("bp-stats")).toBeInTheDocument();
-  },
-};
-
-export const SessionsFailing: Story = {
-  beforeEach({ msw }) {
-    msw.use(
-      getGetBookInsightsMockHandler200(aWireInsights()),
-      failing("get", "/api/stats/sessions", 500),
-    );
-  },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByText("Show sessions"));
-
-    await expect(await canvas.findByRole("alert")).toHaveTextContent(
-      "Couldn't load your session log",
-    );
-    // The record is still the record.
-    await expect(canvas.getByTestId("bp-stats")).toBeInTheDocument();
   },
 };
 
@@ -483,6 +461,6 @@ export const WishlistOnlyBookHasNothingToTally: Story = {
     await expect(
       await canvas.findByText(/Add an ebook or an audiobook to start tracking/),
     ).toBeInTheDocument();
-    await expect(canvas.queryByText("Show sessions")).not.toBeInTheDocument();
+    await expect(canvas.queryByTestId("reading-log")).not.toBeInTheDocument();
   },
 };

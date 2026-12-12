@@ -47,6 +47,37 @@ const state = (
   ...overrides,
 });
 
+describe("nextUp across the six statuses", () => {
+  it("passes over a DNF book to the first not started, Want to read included", () => {
+    const books = [
+      aSeriesBook(UUID_A),
+      aSeriesBook(UUID_B),
+      aSeriesBook(UUID_C),
+    ];
+    const states = new Map([
+      [UUID_A, state("finished")],
+      [UUID_B, state("dnf")],
+      [UUID_C, state("want_to_read")],
+    ]);
+
+    expect(nextUp(books, states)).toMatchObject({
+      kind: "start",
+      book: { uuid: UUID_C },
+      fresh: false,
+    });
+  });
+
+  it("resumes a book being reread", () => {
+    const books = [aSeriesBook(UUID_A), aSeriesBook(UUID_B)];
+    const states = new Map([[UUID_A, state("rereading", { lastReadAt: 5 })]]);
+
+    expect(nextUp(books, states)).toMatchObject({
+      kind: "resume",
+      book: { uuid: UUID_A },
+    });
+  });
+});
+
 describe("nextUp", () => {
   it("resumes the book in progress over an earlier unread one", () => {
     const books = [aSeriesBook(UUID_A), aSeriesBook(UUID_B)];
@@ -110,6 +141,18 @@ describe("nextUp", () => {
 
 describe("inProgress", () => {
   const books = [aSeriesBook(UUID_A), aSeriesBook(UUID_B), aSeriesBook(UUID_C)];
+
+  it("is false for a series whose only touched book is DNF", () => {
+    const states = new Map([[UUID_A, state("dnf")]]);
+
+    expect(inProgress(books, states)).toBe(false);
+  });
+
+  it("is true for a series with a book being reread", () => {
+    const states = new Map([[UUID_A, state("rereading")]]);
+
+    expect(inProgress(books, states)).toBe(true);
+  });
 
   it.each([
     ["finished", "finished"],

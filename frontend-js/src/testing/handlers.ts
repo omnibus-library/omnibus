@@ -1,5 +1,5 @@
 import { delay, HttpResponse, http } from "msw";
-import type { FilterClause, FilterField } from "../api";
+import { type FilterClause, type FilterField, legacyStatus } from "../api";
 import {
   getGetAlignmentMockHandler200,
   getGetAuthorByIdMockHandler200,
@@ -152,19 +152,23 @@ function carried(book: EbookMetadata, field: FilterField): string[] {
     case "format":
       return book.formats ?? [];
     case "shelf":
+    case "status":
       return [];
   }
 }
 
 /** Whether `book` passes every clause, as the server decides: any value matches, exclude inverts. */
 function passes(book: EbookMetadata, clauses: FilterClause[]): boolean {
-  return clauses
-    .filter((c) => c.field !== "shelf")
-    .every((c) => {
-      const held = carried(book, c.field);
-      const hit = c.values.some((v) => held.some((h) => sameName(h, v)));
-      return c.mode === "include" ? hit : !hit;
-    });
+  return (
+    clauses
+      // Shelf and status are per reader, which a book alone can't answer.
+      .filter((c) => c.field !== "shelf" && c.field !== "status")
+      .every((c) => {
+        const held = carried(book, c.field);
+        const hit = c.values.some((v) => held.some((h) => sameName(h, v)));
+        return c.mode === "include" ? hit : !hit;
+      })
+  );
 }
 
 /**
@@ -1084,20 +1088,6 @@ export function deletionHandlers(
   ];
 }
 
-/** `GET /api/stats/sessions` in pages of `pageSize`, the cursor being the offset of the next page. */
-export function sessionLogHandler(entries: SessionLogEntry[], pageSize = 2) {
-  return http.get("/api/stats/sessions", ({ request }) => {
-    const start = Number(
-      new URL(request.url).searchParams.get("before") ?? "0",
-    );
-    const end = start + pageSize;
-    return HttpResponse.json({
-      entries: entries.slice(start, end),
-      next_before: end < entries.length ? String(end) : null,
-    });
-  });
-}
-
 /**
  * The read status `GET` and `PUT` keep between them, starting at `initial`;
  * a `PUT` answers the record it stored and appends its body to `writes`.
@@ -1105,7 +1095,7 @@ export function sessionLogHandler(entries: SessionLogEntry[], pageSize = 2) {
  */
 export function readStatusHandlers(
   initial: ReadStatusRecord | null,
-  writes: { status: string }[] = [],
+  writes: { book_uuid?: string; status: string }[] = [],
   reads = { count: 0 },
 ) {
   let current = initial;
@@ -1116,12 +1106,15 @@ export function readStatusHandlers(
     }),
     http.put("/api/read-status", async ({ request }) => {
       const body = PutReadStatusBody.parse(await request.json());
-      const status = body.status ?? "unread";
-      writes.push({ status });
+      const status = body.reading_status ?? body.status ?? "unread";
+      writes.push({ book_uuid: body.book_uuid, status });
       current = aWireReadStatus({
         book_uuid: body.book_uuid,
-        status,
+        status: legacyStatus(status),
+        reading_status: status,
         finished_at: status === "finished" ? nowSecs() : null,
+        has_finished_read:
+          status === "finished" || current?.has_finished_read === true,
       });
       return HttpResponse.json(current);
     }),

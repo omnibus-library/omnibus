@@ -6,7 +6,6 @@ use axum::{
     http::{Request, StatusCode},
 };
 use omnibus_db::{self as db, test_support::seed_synced_ebook};
-use omnibus_shared::ReadStatus;
 use sqlx::Row;
 use tower::ServiceExt;
 
@@ -41,11 +40,13 @@ async fn put_state_accepts_a_statistics_block_but_stores_none_without_a_position
 
     assert_eq!(res.status(), StatusCode::OK);
     assert_eq!(body_json(res).await["RequestResult"], "Success");
-    let rec = db::read_status::get_read_status(&pool, uid, &uuid)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(rec.status, ReadStatus::Reading);
+    assert!(
+        db::read_status::get_read_status(&pool, uid, &uuid)
+            .await
+            .unwrap()
+            .is_none(),
+        "a Kobo's Reading sets no status"
+    );
     assert!(
         db::progress::get_progress(&pool, uid, &uuid, omnibus_shared::ProgressFormat::Epub)
             .await

@@ -1,6 +1,7 @@
 import { highlights } from "../contracts/highlights";
 import { kindle } from "../contracts/kindle";
 import { readStatus } from "../contracts/readStatus";
+import { STATUS_MENU } from "../data/readStatus";
 import {
   AUDIOBOOK_BOOK_COUNT,
   AUDIOBOOK_BOOKS,
@@ -599,11 +600,16 @@ test.describe("book detail page", () => {
 
   // Read status outlives a test, so the ones that rely on it park it first.
   test.describe("read status", () => {
-    test("show the read status control with its three statuses", async ({
+    test("show the read status control with its six statuses", async ({
       bookDetailPage,
       request,
+      presetReadStatus,
     }) => {
       const uuid = await fetchBookUuidByTitle(request, READ_STATUS_BOOK.title);
+
+      await test.step("park the book rereading", async () => {
+        await presetReadStatus(uuid, "rereading");
+      });
 
       await test.step("open the book", async () => {
         await bookDetailPage.goto(uuid);
@@ -614,16 +620,74 @@ test.describe("book detail page", () => {
       await test.step("check the control shows", async () => {
         await expect(control.root).toBeVisible();
         await expect(control.pill).toBeEnabled();
+        await expect(control.pill).toHaveAccessibleName(
+          "Read status: Rereading",
+        );
       });
 
       await test.step("open its menu", async () => {
         await control.openMenu();
       });
 
-      await test.step("check the menu offers the three statuses", async () => {
-        await expect(control.option("unread")).toBeVisible();
-        await expect(control.option("reading")).toBeVisible();
-        await expect(control.option("finished")).toBeVisible();
+      await test.step("check the menu lists the six statuses in order", async () => {
+        await expect(control.options).toHaveText(
+          STATUS_MENU.map(([, label]) => label),
+        );
+        await expect(control.option("rereading")).toHaveAttribute(
+          "aria-checked",
+          "true",
+        );
+        await expect(control.option("dnf")).toHaveAccessibleName(
+          "Did not finish",
+        );
+      });
+    });
+
+    test("leave Rereading out of the menu for a book never finished", async ({
+      bookDetailPage,
+      request,
+      presetReadStatus,
+    }) => {
+      const control = bookDetailPage.readStatus;
+      const uuid = await fetchBookUuidByTitle(request, READ_STATUS_BOOK.title);
+
+      await test.step("park the book reading with no finished read", async () => {
+        await presetReadStatus(uuid, "reading");
+      });
+
+      await test.step("open the book and its status menu", async () => {
+        await bookDetailPage.goto(uuid);
+        await expect(control.pill).toHaveAccessibleName("Read status: Reading");
+        await control.openMenu();
+      });
+
+      await test.step("check Rereading is not listed", async () => {
+        await expect(control.options).toHaveCount(5);
+        await expect(control.option("rereading")).toHaveCount(0);
+      });
+    });
+
+    test("announce a DNF book as Did not finish", async ({
+      bookDetailPage,
+      request,
+      presetReadStatus,
+    }) => {
+      const control = bookDetailPage.readStatus;
+      const uuid = await fetchBookUuidByTitle(request, READ_STATUS_BOOK.title);
+
+      await test.step("park the book DNF", async () => {
+        await presetReadStatus(uuid, "dnf");
+      });
+
+      await test.step("open the book", async () => {
+        await bookDetailPage.goto(uuid);
+      });
+
+      await test.step("check the pill shows DNF and says Did not finish", async () => {
+        await expect(control.pill).toHaveAccessibleName(
+          "Read status: Did not finish",
+        );
+        await expect(control.pill).toHaveText("DNF");
       });
     });
 
