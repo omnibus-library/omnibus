@@ -7,7 +7,15 @@
     <string name="book_detail_details_language">Language</string>
     <string name="book_detail_details_isbn">ISBN</string>
     <string name="book_detail_details_added">Added</string>
-    <string name="book_detail_details_file">File</string>
+    <!-- The row listing the name of every file the book holds, one per line. -->
+    <string name="book_detail_details_files">Files</string>
+    <!-- Under a Files row cut to its first four files: expands it. %1$d is how many files the book holds. -->
+    <plurals name="book_detail_details_files_view_all">
+        <item quantity="one">View all %1$d file</item>
+        <item quantity="other">View all %1$d files</item>
+    </plurals>
+    <!-- Under an expanded Files row: cuts it back to its first four files. -->
+    <string name="book_detail_details_files_show_fewer">Show fewer</string>
     <!-- The Series row. %1$s is the series name, %2$s the book's number in it, such as "Sherlock Holmes, book 2". -->
     <string name="book_detail_details_series_book">%1$s, book %2$s</string>
     <!-- The Language row for a book whose language is undetermined. -->

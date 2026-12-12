@@ -7,9 +7,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.feature.bookdetail.detailText
@@ -38,11 +45,82 @@ class BookDetailsTest {
     @Test
     fun tc7_aCutValueIsReadOutWhole() {
         val long = "Start_" + "x".repeat(300) + "_end.epub"
-        show(listOf(DetailItem(DetailRow.File, long)))
+        show(listOf(DetailItem(DetailRow.Files, long)))
 
-        rule.onNodeWithTag(tags.row(DetailRow.File))
-            .assertContentDescriptionEquals(detailText(R.string.book_detail_details_row_description, "File", long))
+        rule.onNodeWithTag(tags.row(DetailRow.Files))
+            .assertContentDescriptionEquals(detailText(R.string.book_detail_details_row_description, "Files", long))
     }
+
+    @Test
+    fun theFilesRowIsReadAsFilesThenEveryFilename() {
+        show(listOf(DetailItem(DetailRow.Files, listOf("Piranesi.epub", "Piranesi.m4b"))))
+
+        rule.onNodeWithTag(tags.row(DetailRow.Files)).assertContentDescriptionEquals(
+            detailText(R.string.book_detail_details_row_description, "Files", "Piranesi.epub, Piranesi.m4b"),
+        )
+        shownLines().assertCountEquals(2)
+        rule.onNodeWithTag(tags.toggle(DetailRow.Files)).assertDoesNotExist()
+    }
+
+    @Test
+    fun fourFilesShowAllFourAndNoButton() {
+        show(listOf(DetailItem(DetailRow.Files, files(4))))
+
+        shownLines().assertCountEquals(4)
+        rule.onNodeWithTag(tags.toggle(DetailRow.Files)).assertDoesNotExist()
+    }
+
+    @Test
+    fun thirteenFilesShowFourUntilViewAllIsPressed() {
+        show(listOf(DetailItem(DetailRow.Files, files(13))))
+        val toggle = rule.onNodeWithTag(tags.toggle(DetailRow.Files), useUnmergedTree = true)
+
+        shownLines().assertCountEquals(4)
+        toggle.assertTextEquals("View all 13 files")
+
+        toggle.performClick()
+        shownLines().assertCountEquals(13)
+        toggle.assertTextEquals("Show fewer")
+
+        toggle.performClick()
+        shownLines().assertCountEquals(4)
+        toggle.assertTextEquals("View all 13 files")
+    }
+
+    @Test
+    fun aCollapsedRowIsStillReadWithEveryFilename() {
+        val names = files(13)
+        show(listOf(DetailItem(DetailRow.Files, names)))
+
+        rule.onNodeWithTag(tags.row(DetailRow.Files)).assertContentDescriptionEquals(
+            detailText(R.string.book_detail_details_row_description, "Files", names.joinToString(", ")),
+        )
+    }
+
+    @Test
+    fun aRowComposedAgainStartsCollapsed() {
+        var onScreen by mutableStateOf(true)
+        rule.setContent {
+            OmnibusTheme(darkTheme = true) {
+                if (onScreen) BookDetails(listOf(DetailItem(DetailRow.Files, files(13))), Modifier.fillMaxWidth())
+            }
+        }
+        rule.onNodeWithTag(tags.toggle(DetailRow.Files), useUnmergedTree = true).performClick()
+        shownLines().assertCountEquals(13)
+
+        onScreen = false
+        rule.waitForIdle()
+        onScreen = true
+        rule.waitForIdle()
+
+        shownLines().assertCountEquals(4)
+    }
+
+    /** The lines the Files row shows. */
+    private fun shownLines() = rule.onNodeWithTag(tags.value(DetailRow.Files), useUnmergedTree = true).onChildren()
+
+    /** [count] part names, in part order. */
+    private fun files(count: Int) = List(count) { "Part ${it + 1}.mp3" }
 
     // TC-8 (AC3)
     @Test
