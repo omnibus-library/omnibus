@@ -2,6 +2,7 @@ import type { AuthorId, Book, BookState, SeriesBook } from "../../api";
 import {
   type BookStates,
   currentBook,
+  isOpen,
   notStarted,
   readAgo,
   tally,
@@ -50,12 +51,26 @@ export function inProgress(
   return books.length >= 2 && finished + reading > 0 && finished < books.length;
 }
 
-/** The book in progress, else the first not started in reading order (a DNF book is passed over); `null` once none is left. */
+/**
+ * The server's next book: the open book read last, or for a reread the book after it whatever
+ * its status; with none open, the first not started in reading order (a DNF book is passed
+ * over). `null` once none is left.
+ */
 export function nextUp(
   books: readonly SeriesBook[],
   states: BookStates,
 ): NextUp | null {
   const current = currentBook(books, states);
+  const after =
+    current?.state.status === "rereading"
+      ? books[books.indexOf(current.book) + 1]
+      : undefined;
+  if (after) {
+    const state = states.get(after.uuid) ?? null;
+    return isOpen(state)
+      ? { kind: "resume", book: after, state }
+      : { kind: "start", book: after, state, fresh: false };
+  }
   if (current) return { kind: "resume", ...current };
   const fresh = (book: SeriesBook) => notStarted(states.get(book.uuid));
   const book = books.find(fresh);
@@ -70,8 +85,11 @@ export function nextUp(
 
 /** "Book 3 · 42% · read 3 days ago" to resume, "Up next · Book 4" or "Start here · Book 1" to start; each part dropped when unknown. */
 export function nextMeta(next: NextUp, now: number, zoneSecs: number): string {
+  // A finished book suggested after a reread shows no 100%.
   const percent = (state: BookState | null) =>
-    state?.percent == null ? null : `${state.percent}%`;
+    state?.percent == null || state.status === "finished"
+      ? null
+      : `${state.percent}%`;
   const parts =
     next.kind === "resume"
       ? [

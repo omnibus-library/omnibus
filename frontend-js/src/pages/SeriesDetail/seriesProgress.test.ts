@@ -67,13 +67,59 @@ describe("nextUp across the six statuses", () => {
     });
   });
 
-  it("resumes a book being reread", () => {
+  it("points past a book being reread to the one after it, finished or not", () => {
+    const books = [
+      aSeriesBook(UUID_A),
+      aSeriesBook(UUID_B),
+      aSeriesBook(UUID_C),
+    ];
+    const states = new Map([
+      [UUID_A, state("rereading", { lastReadAt: 5 })],
+      [UUID_B, state("finished")],
+      [UUID_C, state("finished")],
+    ]);
+
+    expect(nextUp(books, states)).toMatchObject({
+      kind: "start",
+      book: { uuid: UUID_B },
+      fresh: false,
+    });
+  });
+
+  it("points past a book being reread to a DNF book after it", () => {
     const books = [aSeriesBook(UUID_A), aSeriesBook(UUID_B)];
-    const states = new Map([[UUID_A, state("rereading", { lastReadAt: 5 })]]);
+    const states = new Map([
+      [UUID_A, state("rereading", { lastReadAt: 5 })],
+      [UUID_B, state("dnf")],
+    ]);
+
+    expect(nextUp(books, states)).toMatchObject({ book: { uuid: UUID_B } });
+  });
+
+  it("resumes a later book read more recently than the reread", () => {
+    const books = [
+      aSeriesBook(UUID_A),
+      aSeriesBook(UUID_B),
+      aSeriesBook(UUID_C),
+    ];
+    const states = new Map([
+      [UUID_A, state("rereading", { lastReadAt: 5 })],
+      [UUID_C, state("reading", { lastReadAt: 9 })],
+    ]);
 
     expect(nextUp(books, states)).toMatchObject({
       kind: "resume",
-      book: { uuid: UUID_A },
+      book: { uuid: UUID_C },
+    });
+  });
+
+  it("resumes the last book of a series being reread", () => {
+    const books = [aSeriesBook(UUID_A), aSeriesBook(UUID_B)];
+    const states = new Map([[UUID_B, state("rereading", { lastReadAt: 5 })]]);
+
+    expect(nextUp(books, states)).toMatchObject({
+      kind: "resume",
+      book: { uuid: UUID_B },
     });
   });
 });
@@ -229,6 +275,15 @@ describe("nextMeta", () => {
     expect(
       nextMeta({ kind: "start", book, state: kept, fresh: true }, DAY, 0),
     ).toBe("Up next · Book 1 · 12%");
+  });
+
+  it("leaves out the 100% of a finished book suggested after a reread", () => {
+    const book = aSeriesBook(UUID_B, { index: "2" });
+    const done = state("finished", { percent: 100 });
+
+    expect(
+      nextMeta({ kind: "start", book, state: done, fresh: false }, DAY, 0),
+    ).toBe("Up next · Book 2");
   });
 });
 
