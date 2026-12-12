@@ -258,6 +258,11 @@ final class AppState {
         await APIClient.shared.configure(baseURL: nil)
         phase = .needsServer
         await ImageCache.shared.clearDisk()
+        // The Home Screen is outside the app's sandbox, so a snapshot left
+        // behind here keeps showing the previous server's books — titles and
+        // cover art — to whoever picks the phone up next. Spotlight likewise.
+        await WidgetSnapshotWriter.shared.refresh()
+        await LibrarySpotlight.shared.refresh()
     }
 
     /// Delete the signed-in account, then clear what this device held for it.
@@ -267,26 +272,30 @@ final class AppState {
     /// logout and every queued write would only get a 401.
     func deleteAccount(password: String) async throws {
         try await AuthService.deleteAccount(password: password)
-        await wipeLocalData()
+        // Before the wipe, so the notice is up however the phase turns over.
         accountDeleted = true
-        phase = .needsLogin
+        await wipeLocalData()
+        // Not over a server the reader has since chosen to leave.
+        if phase == .ready || phase == .needsLogin { phase = .needsLogin }
         // After the phase moves: clearing announces to every cover on screen,
         // and each would re-ask for its art with no session to ask under.
         await ImageCache.shared.clearDisk()
+        // The Home Screen and Spotlight outlive the account, as in `changeServer`.
+        await WidgetSnapshotWriter.shared.refresh()
+        await LibrarySpotlight.shared.refresh()
     }
 
     /// Everything this device holds for the account on the server it points at:
-    /// the session, the replica, the downloads and what the system surfaces show.
-    /// The server address stays with the caller.
+    /// the session, the replica and the downloads. The server address stays with
+    /// the caller, as do the Home Screen, Spotlight and covers, which follow the phase.
     private func wipeLocalData() async {
+        // Stops it queueing the next write for an account that no longer exists.
+        AudioPlayer.shared.close(flushing: false)
         await APIClient.shared.setToken(nil)
         user = nil
-        // Whatever is signed into next is a different library or a different
-        // account. Nothing this device holds describes it: not the mirror, not
-        // the cached pages, not the downloads — whose files came from somewhere
-        // else entirely. The account-switch wipe can't cover this, since it keys
-        // on the username and a username says nothing about which server issued
-        // it, or whether a deleted account's name has since been taken.
+        // The next sign-in may be another account or server, and nothing held
+        // here describes it. The account-switch wipe can't cover that: it keys
+        // on the username, and a deleted name can be taken by someone else.
         await OfflineStore.shared.resetForServerChange()
         // Its shelf ids would name the new server's shelves.
         LibraryFilterStore.shared.clear()
@@ -294,13 +303,9 @@ final class AppState {
         // what it already holds, so re-reading an emptied table would leave
         // the previous server's downloads sitting in memory.
         DownloadManager.shared.forgetAll()
+        try? FileManager.default.removeItem(at: PDFDocumentSource.cacheDirectory)
         await Connectivity.shared.refreshPendingCount()
         MyClubs.shared.reset()
-        // The Home Screen is outside the app's sandbox, so a snapshot left
-        // behind here keeps showing the previous server's books — titles and
-        // cover art — to whoever picks the phone up next. Spotlight likewise.
-        await WidgetSnapshotWriter.shared.refresh()
-        await LibrarySpotlight.shared.refresh()
     }
 
     func signedIn(_ user: UserSummary) {

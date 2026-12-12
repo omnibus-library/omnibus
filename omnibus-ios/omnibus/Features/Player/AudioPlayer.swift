@@ -934,8 +934,10 @@ final class AudioPlayer {
 
     /// Stop playback and put the player away — what the mini bar's dismiss
     /// means. The position and the session are flushed before the book is
-    /// released, since both are keyed on it.
-    func close() {
+    /// released, since both are keyed on it. `flushing: false` drops both unsent,
+    /// for a book whose account is gone: a write queued now would reach the next
+    /// reader to sign in.
+    func close(flushing: Bool = true) {
         // Everything the flush needs, captured before the teardown clears it.
         // Doing the flush inside a `Task` and tearing down around it doesn't
         // work in either order: the `Task` body only runs once this synchronous
@@ -963,7 +965,7 @@ final class AudioPlayer {
         duration = 0
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
 
-        guard let closing else { return }
+        guard flushing, let closing else { return }
         Task {
             if Self.shouldPersistOnClose(settled: settled, finalPosition: finalPosition) {
                 await UserDataService.saveProgress(
