@@ -41,9 +41,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.libraries.LibraryHost
+import com.omnibus.omnibus.feature.libraries.deleteaccount.DeleteAccountDialog
+import com.omnibus.omnibus.feature.libraries.deleteaccount.DeleteAccountSection
 import com.omnibus.omnibus.feature.libraries.displayName
-import com.omnibus.omnibus.feature.libraries.remove.RemoveLibraryButton
 import com.omnibus.omnibus.feature.libraries.remove.RemoveLibraryDialog
+import com.omnibus.omnibus.feature.libraries.remove.RemoveLibrarySection
 import com.omnibus.omnibus.ui.components.OmnibusTextField
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Spacing
@@ -66,12 +68,15 @@ internal object LibraryDetailTestTags {
  * @param onBack Called when the reader leaves, by the back arrow or because the library is gone.
  * @param onRemoveActiveLibrary Called once when the reader confirms removing the active library, to open the switching
  * screen (#374).
+ * @param onDeleteActiveAccount Called once when the server has deleted the active library's account, to open the
+ * switching screen that removes the library without syncing it.
  */
 @Composable
 fun LibraryDetailScreen(
     libraryId: String,
     onBack: () -> Unit,
     onRemoveActiveLibrary: (libraryId: String) -> Unit = {}, // #374
+    onDeleteActiveAccount: (libraryId: String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: LibraryDetailViewModel = hiltViewModel<LibraryDetailViewModel, LibraryDetailViewModel.Factory>(
         creationCallback = { it.create(libraryId) },
@@ -85,13 +90,25 @@ fun LibraryDetailScreen(
             viewModel.removeActiveHandled()
         }
     }
+    LaunchedEffect(uiState.deleteActiveRequested) {
+        if (uiState.deleteActiveRequested) {
+            onDeleteActiveAccount(libraryId)
+            viewModel.deleteActiveHandled()
+        }
+    }
     LibraryDetailScreenContent(
         uiState = uiState,
         onNameChange = viewModel::nameChanged,
         onLeave = viewModel::save,
         onBack = onBack,
         modifier = modifier,
-        actions = { if (uiState.canRemove) RemoveLibraryButton(onClick = viewModel::removeClicked) },
+        actions = {
+            if (uiState.canRemove) RemoveLibrarySection(onClick = viewModel::removeClicked)
+            val host = uiState.library?.let { LibraryHost.of(it.address) }
+            if (uiState.canDeleteAccount && host != null) {
+                DeleteAccountSection(host = host, onClick = viewModel::deleteAccountClicked)
+            }
+        },
     )
     val library = uiState.library
     if (library != null && !uiState.isMissing) {
@@ -102,6 +119,14 @@ fun LibraryDetailScreen(
             onRemove = viewModel::confirmRemove,
             onRemoveAnyway = viewModel::removeAnyway,
         )
+        DeleteAccountDialog(
+            state = uiState.deleteState,
+            name = library.displayName(),
+            host = LibraryHost.of(library.address),
+            onPasswordChange = viewModel::deletePasswordChanged,
+            onCancel = viewModel::cancelDeleteAccount,
+            onConfirm = viewModel::confirmDeleteAccount,
+        )
     }
 }
 
@@ -111,7 +136,7 @@ fun LibraryDetailScreen(
  * @param onLeave Called when the reader leaves: the back arrow, the app stopping, or the screen leaving composition.
  * Saving is idempotent, so repeated calls are harmless.
  * @param onBack Called to leave the screen.
- * @param actions Shown under the fields: Remove library.
+ * @param actions Shown under the fields: Remove library and Delete account.
  */
 @Composable
 internal fun LibraryDetailScreenContent(

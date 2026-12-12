@@ -2,12 +2,18 @@ package com.omnibus.omnibus.feature.libraries.manage
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.omnibus.omnibus.data.auth.AuthDeleteAccountResult
+import com.omnibus.omnibus.data.auth.AuthRepository
 import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
 import com.omnibus.omnibus.data.libraries.LibraryHost
 import com.omnibus.omnibus.data.libraries.LibraryRemoval
+import com.omnibus.omnibus.data.libraries.LibrarySessions
 import com.omnibus.omnibus.data.libraries.LibrarySyncResult
 import com.omnibus.omnibus.di.ApplicationScope
+import com.omnibus.omnibus.feature.libraries.deleteaccount.DeleteAccountError
+import com.omnibus.omnibus.feature.libraries.deleteaccount.DeleteAccountState
+import com.omnibus.omnibus.feature.libraries.deleteaccount.lockedMinutes
 import com.omnibus.omnibus.feature.libraries.remove.RemoveLibraryState
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -31,6 +37,10 @@ import kotlinx.coroutines.launch
  * @property removeState Where removing the library has got to.
  * @property removeActiveRequested Set when the reader confirmed removing the active library, until the screen has
  * opened the switching screen (#374).
+ * @property deleteState Where deleting the account on this library's server has got to.
+ * @property deleteActiveRequested Set when the active library's account was deleted, until the screen has opened the
+ * switching screen to remove the library.
+ * @property signedOut Whether the library has lost its session, so there is no account to delete from here.
  */
 data class LibraryDetailUIState(
     val library: Library? = null,
@@ -38,10 +48,17 @@ data class LibraryDetailUIState(
     val isMissing: Boolean = false,
     val removeState: RemoveLibraryState = RemoveLibraryState.Hidden,
     val removeActiveRequested: Boolean = false, // #374
+    val deleteState: DeleteAccountState = DeleteAccountState.Hidden,
+    val deleteActiveRequested: Boolean = false,
+    val signedOut: Boolean = false,
 ) {
     /** Whether Remove library is offered: for every library once read. The active one is removed on the switching screen (#374). */
     val canRemove: Boolean
         get() = library != null
+
+    /** Whether Delete account is offered: for every library once read, unless its session has ended. */
+    val canDeleteAccount: Boolean
+        get() = library != null && !signedOut
 
     /** The title: the field trimmed, or the host (with its port) when that is blank. Empty until the library is read. */
     val title: String
@@ -52,7 +69,8 @@ data class LibraryDetailUIState(
  * Owns one library's detail screen: its name field, saved when the reader leaves. Saving runs on the application
  * scope, so a save outlives the screen.
  *
- * @property persistScope Runs the saves and a removal, so they finish even after this view model is cleared.
+ * @property persistScope Runs the saves, a removal and an account deletion, so they finish even after this view model
+ * is cleared.
  */
 @HiltViewModel(assistedFactory = LibraryDetailViewModel.Factory::class)
 class LibraryDetailViewModel @AssistedInject constructor(
@@ -60,6 +78,8 @@ class LibraryDetailViewModel @AssistedInject constructor(
     private val libraries: LibrariesRepository,
     @param:ApplicationScope private val persistScope: CoroutineScope,
     private val removal: LibraryRemoval,
+    private val auth: AuthRepository,
+    private val sessions: LibrarySessions,
 ) : ViewModel() {
 
     /** Creates the view model for one library. */
@@ -92,6 +112,12 @@ class LibraryDetailViewModel @AssistedInject constructor(
                     // Never overwrite what the reader typed.
                     _uiState.update { it.copy(library = library) }
                 }
+            }
+        }
+        viewModelScope.launch {
+            // An unreadable set leaves the library offered as signed in.
+            sessions.getSignedOutLibraryIdsFlow().catch { }.collect { ids ->
+                _uiState.update { it.copy(signedOut = libraryId in ids) }
             }
         }
     }
@@ -158,14 +184,80 @@ class LibraryDetailViewModel @AssistedInject constructor(
     }
 
     /** Removes the library. The libraries flow then drops it, and the screen leaves. A failure closes the dialog. */
-    private suspend fun remove() {
+    private suspend fun remove() = removeLibrary { setRemoveState(RemoveLibraryState.Hidden) }
+
+    /** Removes the library, and runs [onFailure] when that fails, so the caller's dialog never stays busy. */
+    private suspend fun removeLibrary(onFailure: () -> Unit) {
         try {
             removal.remove(libraryId)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            setRemoveState(RemoveLibraryState.Hidden)
+            onFailure()
         }
+    }
+
+    /** Opens the delete dialog, for a library whose session is live. */
+    fun deleteAccountClicked() {
+        val state = _uiState.value
+        if (!state.canDeleteAccount || state.deleteState != DeleteAccountState.Hidden) return
+        setDeleteState(DeleteAccountState.Confirming())
+    }
+
+    /** Sets the password field. A refusal already showing stays until the next Delete tap. */
+    fun deletePasswordChanged(password: String) {
+        val state = _uiState.value.deleteState as? DeleteAccountState.Confirming ?: return
+        setDeleteState(state.copy(password = password))
+    }
+
+    /** Closes the dialog without sending anything. Ignored while the request runs. */
+    fun cancelDeleteAccount() {
+        if (_uiState.value.deleteState is DeleteAccountState.Confirming) setDeleteState(DeleteAccountState.Hidden)
+    }
+
+    /** Deletes the account on this library's server, then removes the library, or shows why the server refused. */
+    fun confirmDeleteAccount() {
+        val state = _uiState.value.deleteState
+        if (!state.canDelete) return
+        val password = (state as DeleteAccountState.Confirming).password
+        setDeleteState(DeleteAccountState.Deleting(password))
+        persistScope.launch { finishDelete(password, auth.deleteAccount(libraryId, password)) }
+    }
+
+    /** Called once the screen has opened the switching screen for the active library's deleted account. */
+    fun deleteActiveHandled() {
+        _uiState.update { it.copy(deleteActiveRequested = false) }
+    }
+
+    private suspend fun finishDelete(password: String, result: AuthDeleteAccountResult) {
+        val refusal = when (result) {
+            AuthDeleteAccountResult.Deleted -> return afterDeleted()
+            // The repository has already cleared the token, so the library shows signed out and the button hides.
+            AuthDeleteAccountResult.SessionEnded -> return setDeleteState(DeleteAccountState.Hidden)
+            AuthDeleteAccountResult.IncorrectPassword -> DeleteAccountError.IncorrectPassword
+            is AuthDeleteAccountResult.Locked -> DeleteAccountError.Locked(lockedMinutes(result.retryAfterSeconds))
+            AuthDeleteAccountResult.TooManyAttempts -> DeleteAccountError.TooManyAttempts
+            AuthDeleteAccountResult.LastAdmin -> DeleteAccountError.LastAdmin
+            AuthDeleteAccountResult.Unreachable -> DeleteAccountError.Unreachable
+            AuthDeleteAccountResult.ServerError -> DeleteAccountError.ServerError
+        }
+        setDeleteState(DeleteAccountState.Confirming(password, refusal))
+    }
+
+    /**
+     * The server deleted the account. An inactive library is removed here, without its sync, and the screen leaves when
+     * the list drops it. The active one is removed on the switching screen, after a restart.
+     */
+    private suspend fun afterDeleted() {
+        if (_uiState.value.library?.isActive == true) {
+            _uiState.update { it.copy(deleteState = DeleteAccountState.Hidden, deleteActiveRequested = true) }
+        } else {
+            removeLibrary { setDeleteState(DeleteAccountState.Hidden) }
+        }
+    }
+
+    private fun setDeleteState(state: DeleteAccountState) {
+        _uiState.update { it.copy(deleteState = state) }
     }
 
     private fun setRemoveState(state: RemoveLibraryState) {

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Deleting your account on a library's server, from its detail screen. -->
+    <string name="libraries_delete_account_button">Delete account…</string>
+    <!-- %1$s is the server's host. -->
+    <string name="libraries_delete_account_hint">Deletes your account on %1$s, with your reading history, notes and shelves. Your other libraries keep theirs. This cannot be undone.</string>
+    <!-- %1$s is the library's display name. -->
+    <string name="libraries_delete_account_title">Delete your account on %1$s?</string>
+    <!-- %1$s is the server's host. -->
+    <string name="libraries_delete_account_body">Your account on %1$s is deleted right away. Your other libraries aren’t affected. This cannot be undone.</string>
+    <string name="libraries_delete_account_removed_label">Removed</string>
+    <string name="libraries_delete_account_removed">Reading progress and stats · highlights and notes, including shared ones · journal and reviews · shelves and wishlist · book requests · club memberships (clubs you own pass to the next member)</string>
+    <string name="libraries_delete_account_stays_label">Stays</string>
+    <string name="libraries_delete_account_stays">Books · metadata edits and merges · club suggestions</string>
+    <string name="libraries_delete_account_password">Password</string>
+    <string name="libraries_delete_account_cancel">Cancel</string>
+    <string name="libraries_delete_account_confirm">Delete account</string>
+    <string name="libraries_delete_account_deleting">Deleting</string>
+    <string name="libraries_delete_account_incorrect_password">Password is incorrect.</string>
+    <plurals name="libraries_delete_account_locked">
+        <item quantity="one">Your account is locked after too many failed password attempts. Try again in %d minute.</item>
+        <item quantity="other">Your account is locked after too many failed password attempts. Try again in %d minutes.</item>
+    </plurals>
+    <string name="libraries_delete_account_last_admin">Cannot remove the last administrator</string>
+    <!-- %1$s is the deleted library's display name. -->
+    <string name="libraries_delete_account_notice">Your account on %1$s was deleted.</string>
+</resources>

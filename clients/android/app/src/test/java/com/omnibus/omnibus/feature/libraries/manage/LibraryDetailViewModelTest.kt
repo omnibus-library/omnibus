@@ -4,12 +4,20 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.omnibus.omnibus.data.auth.AuthDeleteAccountResult
+import com.omnibus.omnibus.data.auth.AuthRepository
+import com.omnibus.omnibus.data.auth.TestAuthRepository
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
+import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.data.libraries.LibraryRemoval
+import com.omnibus.omnibus.data.libraries.LibrarySessions
 import com.omnibus.omnibus.data.libraries.LibrarySyncResult
 import com.omnibus.omnibus.data.libraries.TestLibrariesRepository
 import com.omnibus.omnibus.data.libraries.TestLibraryRemoval
+import com.omnibus.omnibus.data.libraries.TestLibrarySessions
 import com.omnibus.omnibus.data.libraries.randomLibrary
+import com.omnibus.omnibus.feature.libraries.deleteaccount.DeleteAccountError
+import com.omnibus.omnibus.feature.libraries.deleteaccount.DeleteAccountState
 import com.omnibus.omnibus.feature.libraries.remove.RemoveLibraryState
 import com.omnibus.omnibus.testing.randomString
 import io.kotest.core.spec.style.DescribeSpec
@@ -18,6 +26,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.property.Exhaustive
 import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.collection
+import io.kotest.property.exhaustive.of
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +47,9 @@ class LibraryDetailViewModelTest : DescribeSpec({
         repository: LibrariesRepository = TestLibrariesRepository(),
         persistScope: CoroutineScope = CoroutineScope(UnconfinedTestDispatcher()),
         removal: LibraryRemoval = TestLibraryRemoval(),
-    ): LibraryDetailViewModel = LibraryDetailViewModel(libraryId, repository, persistScope, removal)
+        auth: AuthRepository = TestAuthRepository(),
+        sessions: LibrarySessions = TestLibrarySessions(),
+    ): LibraryDetailViewModel = LibraryDetailViewModel(libraryId, repository, persistScope, removal, auth, sessions)
 
     describe("the title of a library's detail") {
         context("when the name field has a name") {
@@ -174,6 +185,8 @@ class LibraryDetailViewModelTest : DescribeSpec({
                                 repository,
                                 CoroutineScope(UnconfinedTestDispatcher()),
                                 TestLibraryRemoval(repository),
+                                TestAuthRepository(),
+                                TestLibrarySessions(),
                             )
                         }
                     },
@@ -556,6 +569,8 @@ class LibraryDetailViewModelTest : DescribeSpec({
                                 repository,
                                 CoroutineScope(UnconfinedTestDispatcher()),
                                 removal,
+                                TestAuthRepository(),
+                                TestLibrarySessions(),
                             )
                         }
                     },
@@ -567,6 +582,458 @@ class LibraryDetailViewModelTest : DescribeSpec({
                 gate.complete(LibrarySyncResult.Synced)
 
                 removal.removeCalls shouldBe listOf(library.id)
+            }
+        }
+    }
+
+    // #3296
+    /** The view model of [library], with the delete dialog open and a password typed. */
+    fun confirming(
+        library: Library = randomLibrary().copy(isActive = false),
+        repository: TestLibrariesRepository = TestLibrariesRepository(listOf(library)),
+        removal: TestLibraryRemoval = TestLibraryRemoval(repository),
+        auth: TestAuthRepository = TestAuthRepository(),
+    ): LibraryDetailViewModel {
+        val vm = sut(libraryId = library.id, repository = repository, removal = removal, auth = auth)
+        vm.deleteAccountClicked()
+        vm.deletePasswordChanged(randomString())
+        return vm
+    }
+
+    describe("offering to delete the account") {
+        context("when the library is read and signed in") {
+            it("offers Delete account, for an inactive library and for the active one") {
+                checkAll(Exhaustive.of(false, true)) { active ->
+                    val library = randomLibrary().copy(isActive = active)
+                    val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)))
+
+                    vm.uiState.value.canDeleteAccount shouldBe true
+                }
+            }
+
+            it("stops offering it once the library's session ends") {
+                val library = randomLibrary()
+                val sessions = TestLibrarySessions()
+                val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)), sessions = sessions)
+
+                sessions.signedOut.value = setOf(library.id)
+
+                vm.uiState.value.canDeleteAccount shouldBe false
+            }
+        }
+
+        context("when the library is signed out") {
+            it("doesn't offer Delete account, and ignores a tap on it") {
+                val library = randomLibrary()
+                val vm = sut(
+                    libraryId = library.id,
+                    repository = TestLibrariesRepository(listOf(library)),
+                    sessions = TestLibrarySessions(setOf(library.id)),
+                )
+
+                vm.deleteAccountClicked()
+
+                vm.uiState.value.canDeleteAccount shouldBe false
+                vm.uiState.value.deleteState shouldBe DeleteAccountState.Hidden
+            }
+        }
+
+        context("before the library is read") {
+            it("doesn't offer Delete account, and ignores a tap on it") {
+                val vm = sut(repository = TestLibrariesRepository())
+
+                vm.deleteAccountClicked()
+
+                vm.uiState.value.canDeleteAccount shouldBe false
+                vm.uiState.value.deleteState shouldBe DeleteAccountState.Hidden
+            }
+        }
+
+        context("when another library is signed out") {
+            it("still offers Delete account") {
+                val library = randomLibrary()
+                val vm = sut(
+                    libraryId = library.id,
+                    repository = TestLibrariesRepository(listOf(library)),
+                    sessions = TestLibrarySessions(setOf(randomString())),
+                )
+
+                vm.uiState.value.canDeleteAccount shouldBe true
+            }
+        }
+    }
+
+    describe("opening the delete dialog") {
+        it("opens it empty, with no error") {
+            val library = randomLibrary()
+            val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)))
+
+            vm.deleteAccountClicked()
+
+            vm.uiState.value.deleteState shouldBe DeleteAccountState.Confirming()
+        }
+    }
+
+    describe("typing the password") {
+        it("keeps what is typed") {
+            val library = randomLibrary()
+            val password = randomString()
+            val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)))
+            vm.deleteAccountClicked()
+
+            vm.deletePasswordChanged(password)
+
+            vm.uiState.value.deleteState shouldBe DeleteAccountState.Confirming(password)
+        }
+
+        it("is ignored while the dialog is closed") {
+            val vm = sut(repository = TestLibrariesRepository())
+
+            vm.deletePasswordChanged(randomString())
+
+            vm.uiState.value.deleteState shouldBe DeleteAccountState.Hidden
+        }
+    }
+
+    describe("cancelling the delete") {
+        context("when the dialog is open") {
+            // Scenario: account-deletion › Reader cancels
+            it("closes it") {
+                val vm = confirming()
+
+                vm.cancelDeleteAccount()
+
+                vm.uiState.value.deleteState shouldBe DeleteAccountState.Hidden
+            }
+
+            // Scenario: account-deletion › Reader cancels
+            it("sends no request and removes nothing") {
+                val library = randomLibrary().copy(isActive = false)
+                val repository = TestLibrariesRepository(listOf(library))
+                val removal = TestLibraryRemoval(repository)
+                val auth = TestAuthRepository()
+                val vm = confirming(library, repository, removal, auth)
+
+                vm.cancelDeleteAccount()
+
+                auth.deleteAccountAttempts.shouldBeEmpty()
+                removal.removeCalls.shouldBeEmpty()
+                repository.libraries.value shouldBe listOf(library)
+            }
+        }
+
+        context("while the account is being deleted") {
+            it("is ignored") {
+                val auth = TestAuthRepository().also { it.deleteAccountGate = CompletableDeferred() }
+                val vm = confirming(auth = auth)
+                vm.confirmDeleteAccount()
+
+                vm.cancelDeleteAccount()
+
+                vm.uiState.value.deleteState.isDeleting shouldBe true
+            }
+        }
+    }
+
+    describe("confirming the delete") {
+        context("when no password is typed") {
+            it("sends nothing") {
+                val library = randomLibrary()
+                val auth = TestAuthRepository()
+                val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)), auth = auth)
+                vm.deleteAccountClicked()
+
+                vm.confirmDeleteAccount()
+
+                auth.deleteAccountAttempts.shouldBeEmpty()
+                vm.uiState.value.deleteState shouldBe DeleteAccountState.Confirming()
+            }
+        }
+
+        context("when the request is running") {
+            it("shows Deleting with the typed password") {
+                val library = randomLibrary()
+                val password = randomString()
+                val auth = TestAuthRepository().also { it.deleteAccountGate = CompletableDeferred() }
+                val vm = sut(libraryId = library.id, repository = TestLibrariesRepository(listOf(library)), auth = auth)
+                vm.deleteAccountClicked()
+                vm.deletePasswordChanged(password)
+
+                vm.confirmDeleteAccount()
+
+                vm.uiState.value.deleteState shouldBe DeleteAccountState.Deleting(password)
+            }
+
+            it("sends one request, for the library on screen and not the active one") {
+                val active = randomLibrary().copy(isActive = true)
+                val shown = randomLibrary().copy(isActive = false)
+                val password = randomString()
+                val auth = TestAuthRepository().also { it.deleteAccountGate = CompletableDeferred() }
+                val vm = sut(
+                    libraryId = shown.id,
+                    repository = TestLibrariesRepository(listOf(active, shown)),
+                    auth = auth,
+                )
+                vm.deleteAccountClicked()
+                vm.deletePasswordChanged(password)
+
+                vm.confirmDeleteAccount()
+                vm.confirmDeleteAccount()
+
+                auth.deleteAccountAttempts shouldBe listOf(shown.id to password)
+            }
+        }
+
+        context("when the view model is cleared while the request runs") {
+            it("still removes the library once the account is deleted") {
+                val library = randomLibrary().copy(isActive = false)
+                val gate = CompletableDeferred<Unit>()
+                val repository = TestLibrariesRepository(listOf(library))
+                val removal = TestLibraryRemoval(repository)
+                val auth = TestAuthRepository().also {
+                    it.deleteAccountGate = gate
+                    it.deleteAccountResult = AuthDeleteAccountResult.Deleted
+                }
+                val store = ViewModelStore()
+                val vm = ViewModelProvider.create(
+                    store,
+                    viewModelFactory {
+                        initializer {
+                            LibraryDetailViewModel(
+                                library.id,
+                                repository,
+                                CoroutineScope(UnconfinedTestDispatcher()),
+                                removal,
+                                auth,
+                                TestLibrarySessions(),
+                            )
+                        }
+                    },
+                )[LibraryDetailViewModel::class]
+                vm.deleteAccountClicked()
+                vm.deletePasswordChanged(randomString())
+                vm.confirmDeleteAccount()
+
+                store.clear()
+                gate.complete(Unit)
+
+                removal.removeCalls shouldBe listOf(library.id)
+            }
+        }
+    }
+
+    describe("a refused delete") {
+        context("when the password is wrong") {
+            // Scenario: account-deletion › Wrong password in the app
+            it("keeps the dialog open and shows the error, with the typed password") {
+                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.IncorrectPassword }
+                val vm = confirming(auth = auth)
+                val password = (vm.uiState.value.deleteState as DeleteAccountState.Confirming).password
+
+                vm.confirmDeleteAccount()
+
+                vm.uiState.value.deleteState shouldBe
+                    DeleteAccountState.Confirming(password, DeleteAccountError.IncorrectPassword)
+            }
+
+            // Scenario: account-deletion › Wrong password in the app
+            it("removes nothing locally and keeps the library") {
+                val library = randomLibrary().copy(isActive = false)
+                val repository = TestLibrariesRepository(listOf(library))
+                val removal = TestLibraryRemoval(repository)
+                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.IncorrectPassword }
+                val vm = confirming(library, repository, removal, auth)
+
+                vm.confirmDeleteAccount()
+
+                removal.removeCalls.shouldBeEmpty()
+                repository.libraries.value shouldBe listOf(library)
+                vm.uiState.value.deleteActiveRequested shouldBe false
+            }
+        }
+
+        context("when the account is locked") {
+            // Scenario: account-deletion › Locked account in the app
+            it("shows the wait in whole minutes") {
+                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.Locked(600) }
+                val vm = confirming(auth = auth)
+
+                vm.confirmDeleteAccount()
+
+                (vm.uiState.value.deleteState as DeleteAccountState.Confirming).error shouldBe
+                    DeleteAccountError.Locked(10)
+            }
+        }
+
+        context("when the server's only administrator deletes") {
+            // Scenario: account-deletion › Last admin in the app
+            it("shows the last administrator refusal") {
+                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.LastAdmin }
+                val vm = confirming(auth = auth)
+
+                vm.confirmDeleteAccount()
+
+                (vm.uiState.value.deleteState as DeleteAccountState.Confirming).error shouldBe
+                    DeleteAccountError.LastAdmin
+            }
+        }
+
+        context("when the response is lost") {
+            // Scenario: account-deletion › Response lost after the server deleted the account
+            it("keeps the dialog open with the unreachable error and removes nothing") {
+                val library = randomLibrary().copy(isActive = false)
+                val repository = TestLibrariesRepository(listOf(library))
+                val removal = TestLibraryRemoval(repository)
+                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.Unreachable }
+                val vm = confirming(library, repository, removal, auth)
+
+                vm.confirmDeleteAccount()
+
+                (vm.uiState.value.deleteState as DeleteAccountState.Confirming).error shouldBe
+                    DeleteAccountError.Unreachable
+                removal.removeCalls.shouldBeEmpty()
+            }
+        }
+
+        it("shows the matching error for the other refusals") {
+            val cases = listOf(
+                AuthDeleteAccountResult.TooManyAttempts to DeleteAccountError.TooManyAttempts,
+                AuthDeleteAccountResult.ServerError to DeleteAccountError.ServerError,
+            )
+            checkAll(Exhaustive.collection(cases)) { (result, error) ->
+                val auth = TestAuthRepository().also { it.deleteAccountResult = result }
+                val vm = confirming(auth = auth)
+
+                vm.confirmDeleteAccount()
+
+                (vm.uiState.value.deleteState as DeleteAccountState.Confirming).error shouldBe error
+            }
+        }
+
+        context("after a refusal") {
+            it("keeps the error while the reader types") {
+                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.IncorrectPassword }
+                val vm = confirming(auth = auth)
+                vm.confirmDeleteAccount()
+
+                vm.deletePasswordChanged(randomString())
+
+                (vm.uiState.value.deleteState as DeleteAccountState.Confirming).error shouldBe
+                    DeleteAccountError.IncorrectPassword
+            }
+
+            it("clears the error at the next Delete tap") {
+                val auth = TestAuthRepository().also {
+                    it.deleteAccountResult = AuthDeleteAccountResult.IncorrectPassword
+                }
+                val vm = confirming(auth = auth)
+                vm.confirmDeleteAccount()
+                auth.deleteAccountGate = CompletableDeferred()
+
+                vm.confirmDeleteAccount()
+
+                vm.uiState.value.deleteState.isDeleting shouldBe true
+            }
+        }
+    }
+
+    describe("a session that has ended") {
+        context("when the server answers that the session is gone") {
+            it("closes the dialog and removes nothing") {
+                val library = randomLibrary().copy(isActive = false)
+                val repository = TestLibrariesRepository(listOf(library))
+                val removal = TestLibraryRemoval(repository)
+                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.SessionEnded }
+                val vm = confirming(library, repository, removal, auth)
+
+                vm.confirmDeleteAccount()
+
+                vm.uiState.value.deleteState shouldBe DeleteAccountState.Hidden
+                removal.removeCalls.shouldBeEmpty()
+            }
+        }
+    }
+
+    describe("a deleted account") {
+        context("when the library is inactive") {
+            // Scenario: account-deletion › Deleting from an inactive library
+            it("removes that library only, and leaves the active one in the list") {
+                val active = randomLibrary().copy(isActive = true)
+                val inactive = randomLibrary().copy(isActive = false)
+                val repository = TestLibrariesRepository(listOf(active, inactive))
+                val removal = TestLibraryRemoval(repository)
+                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.Deleted }
+                val vm = confirming(inactive, repository, removal, auth)
+
+                vm.confirmDeleteAccount()
+
+                removal.removeCalls shouldBe listOf(inactive.id)
+                repository.libraries.value shouldBe listOf(active)
+                vm.uiState.value.deleteActiveRequested shouldBe false
+            }
+
+            // Scenario: account-deletion › Deleting from an inactive library
+            it("never syncs the library first") {
+                val library = randomLibrary().copy(isActive = false)
+                val repository = TestLibrariesRepository(listOf(library))
+                val removal = TestLibraryRemoval(repository)
+                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.Deleted }
+                val vm = confirming(library, repository, removal, auth)
+
+                vm.confirmDeleteAccount()
+
+                removal.syncCalls.shouldBeEmpty()
+            }
+
+            it("reports the library as missing, so the screen leaves") {
+                val library = randomLibrary().copy(isActive = false)
+                val repository = TestLibrariesRepository(listOf(library))
+                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.Deleted }
+                val vm = confirming(library, repository, auth = auth)
+
+                vm.confirmDeleteAccount()
+
+                vm.uiState.value.isMissing shouldBe true
+            }
+
+            it("closes the dialog when the removal fails, rather than leaving it deleting") {
+                val library = randomLibrary().copy(isActive = false)
+                val repository = TestLibrariesRepository(listOf(library))
+                val removal = TestLibraryRemoval(repository).also { it.removeFailure = IllegalStateException("disk full") }
+                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.Deleted }
+                val vm = confirming(library, repository, removal, auth)
+
+                vm.confirmDeleteAccount()
+
+                vm.uiState.value.deleteState shouldBe DeleteAccountState.Hidden
+            }
+        }
+
+        context("when the library is active") {
+            it("removes nothing here, closes the dialog and asks the switching screen to open") {
+                val library = randomLibrary().copy(isActive = true)
+                val repository = TestLibrariesRepository(listOf(library))
+                val removal = TestLibraryRemoval(repository)
+                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.Deleted }
+                val vm = confirming(library, repository, removal, auth)
+
+                vm.confirmDeleteAccount()
+
+                removal.removeCalls.shouldBeEmpty()
+                removal.syncCalls.shouldBeEmpty()
+                vm.uiState.value.deleteState shouldBe DeleteAccountState.Hidden
+                vm.uiState.value.deleteActiveRequested shouldBe true
+            }
+
+            it("clears the request once the screen has handled it") {
+                val library = randomLibrary().copy(isActive = true)
+                val auth = TestAuthRepository().also { it.deleteAccountResult = AuthDeleteAccountResult.Deleted }
+                val vm = confirming(library, auth = auth)
+                vm.confirmDeleteAccount()
+
+                vm.deleteActiveHandled()
+
+                vm.uiState.value.deleteActiveRequested shouldBe false
             }
         }
     }
