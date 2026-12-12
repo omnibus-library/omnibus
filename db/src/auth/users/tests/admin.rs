@@ -4,19 +4,20 @@
 //! updates that refuse to demote the last admin, and deletion that cascades,
 //! leaves library changes unattributed and protects the last admin.
 
-use super::super::*;
+use md5::{Digest, Md5};
+use omnibus_shared::{
+    ClubVisibility, CreateClubRequest, MetadataOverrides, ReviewPatch, UserPermissions,
+};
+
 use crate::auth::test_support::pool;
 use crate::clubs::{create_club, join_club, suggest_book};
 use crate::kosync::{generate_kosync_password, verify_kosync_key};
 use crate::reviews::{shares::share_review, update_review};
 use crate::test_support::seed_minimal_books;
-use crate::{upsert_metadata_overrides, Viewer};
+use crate::{add_physical_copy, upsert_metadata_overrides, Viewer};
 
+use super::super::*;
 use super::{ADMIN, READER};
-use md5::{Digest, Md5};
-use omnibus_shared::{
-    ClubVisibility, CreateClubRequest, MetadataOverrides, ReviewPatch, UserPermissions,
-};
 
 /// Bulk-insert `count` user rows without going through `create_user` /
 /// `admin_create_user` — used only to exercise `list_users`'s
@@ -366,16 +367,20 @@ async fn delete_user_removes_personal_rows_and_keeps_library_changes_unattribute
     .await
     .unwrap();
     suggest_book(&p, member, club, "uuid-1").await.unwrap();
+    add_physical_copy(&p, "uuid-1", None, Some(bob.id), None)
+        .await
+        .unwrap();
 
     let override_by = "SELECT updated_by FROM metadata_overrides";
     let merge_by = "SELECT merged_by FROM merge_log";
     let suggested_by = "SELECT suggested_by FROM club_suggestions";
+    let copy_by = "SELECT added_by_user_id FROM physical_copies";
     assert_eq!(personal_rows(&p).await, (1, 1, 1, 1));
     assert_eq!(
         verify_kosync_key(&p, "bob", &kosync_auth).await.unwrap(),
         Some(bob.id)
     );
-    for sql in [override_by, merge_by, suggested_by] {
+    for sql in [override_by, merge_by, suggested_by, copy_by] {
         assert_eq!(attributed_to(&p, sql).await, Some(bob.id), "{sql}");
     }
 
@@ -386,7 +391,7 @@ async fn delete_user_removes_personal_rows_and_keeps_library_changes_unattribute
         verify_kosync_key(&p, "bob", &kosync_auth).await.unwrap(),
         None
     );
-    for sql in [override_by, merge_by, suggested_by] {
+    for sql in [override_by, merge_by, suggested_by, copy_by] {
         assert_eq!(attributed_to(&p, sql).await, None, "{sql}");
     }
 }
