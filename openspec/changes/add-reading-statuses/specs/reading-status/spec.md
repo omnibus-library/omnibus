@@ -94,7 +94,7 @@ Choosing `unread` or `want_to_read` SHALL close any open read as DNF, ending now
 - **THEN** its finished read is kept, and the book reports no finish time while it is Want to read
 
 ### Requirement: Switching away from a read with no reading in it removes the read
-An open read has reading in it once a reading session is recorded in it or the position moves forward in it. Before choosing `finished`, `unread` or `want_to_read`, the system SHALL remove an open read with no reading in it, as if it had never opened, and then apply the choice. Moving the position backward, including the Reread action's move to the start, SHALL NOT count as reading.
+Before choosing `finished`, `unread` or `want_to_read`, the system SHALL remove an open read with no reading in it, as if it had never opened, and then apply the choice. An open read has reading in it once it holds a sitting of at least 60 seconds, or once the position moves forward in it. Moving the position backward, including the Reread action's move to the start, SHALL NOT count as reading.
 
 #### Scenario: Undoing a reread started by mistake
 - **WHEN** a reader starts a reread of a finished book by mistake and, without reading, chooses Finished
@@ -107,6 +107,10 @@ An open read has reading in it once a reading session is recorded in it or the p
 #### Scenario: Unread after some reading
 - **WHEN** a reader reads a book for ten minutes and then chooses Unread
 - **THEN** the read closes as DNF and is kept
+
+#### Scenario: A twenty-second session
+- **WHEN** a reader picks Reading on an Unread book, has the book open for twenty seconds without moving forward, and switches back to Unread
+- **THEN** the book has no reads and the status is `unread`, because a sitting shorter than a minute, which the reading log doesn't show either, is not reading
 
 ### Requirement: A moving position opens a read on an Unread or Want to read book
 When a reader's saved position in an `unread` or `want_to_read` book moves and the book has no open read, the system SHALL open a read starting at that position's time. A position re-sent unchanged SHALL NOT count as moving. A DNF or finished book SHALL open a read only on real reading.
@@ -205,6 +209,13 @@ Read-status responses SHALL carry `reading_status` with the full status, and SHA
 #### Scenario: Older client sets Finished
 - **WHEN** a client sends only `{"status": "finished"}`
 - **THEN** the Finished rule applies as if `reading_status` were `finished`
+
+### Requirement: A status choice keeps the time the reader made it
+`PUT /api/read-status` SHALL accept the time the reader made the choice, `at`, and SHALL count a time in the future as now. The choice, and the start or end of a read it opens, closes or records, SHALL take that time, or the time the request arrives when `at` is left out.
+
+#### Scenario: A finish made offline keeps its time
+- **WHEN** a reader marks a book Finished on May 17 while offline, and the app sends it with that time when it reconnects on May 18
+- **THEN** the finished read ends on May 17, and the reads line shows "Finished May 17"
 
 ### Requirement: Web and iOS set the status from the book page
 The status control on the book page SHALL list Unread, Want to read, Reading, Rereading, Finished and DNF, in that order, on web and iOS, and SHALL show the derived status after any change. Rereading SHALL be listed only on a book with a finished read. Choosing a status SHALL follow the rules above, so the shown result MAY differ from the choice.

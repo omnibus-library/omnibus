@@ -91,7 +91,7 @@ CREATE TABLE reading_attempt_tombstones (     -- handles of deleted reads, so a 
 - **Times are instants.** Stats keep cutting days on the asking client's calendar, as rule 10 requires and as `finished_at` does today. The follow-up that adds editing decides how a typed date is turned into an instant.
 - **`furthest_percent` is a high-water mark** on the open read. It is raised on every accepted position write that carries a percent, and frozen when the read closes. That is the only way to answer "DNF at N%", because nothing else records past positions.
   *Alternative:* add a percent column to sessions. Rejected: Kobo and KOReader positions don't arrive as sessions, and it would need its own backfill.
-- **`last_activity_at` says whether an open read has reading in it.** `record_activity_tx` sets it on a recorded session or a forward move. A backward move, such as a jump to a highlight or the Reread action's move to the start, leaves it alone.
+- **`last_activity_at` says whether an open read has reading in it.** `record_activity_tx` sets it on a forward move, or on a recorded session whose stitched sitting holds at least 60 s — `stats::sessionize`'s sitting floor, so a read whose reading log would be empty is always the one a switch-away removes. A backward move, such as a jump to a highlight or the Reread action's move to the start, leaves it alone.
 - **The partial unique index enforces one open read.** An insert that would break it is a logic error, not a race, because every writer runs under `BEGIN IMMEDIATE`.
 
 ### `book_read_status` stays, as a cached summary plus the reader's choice
@@ -116,7 +116,7 @@ The module splits into:
 
 All writes go through four entry points, each running in the caller's transaction and ending by rewriting the summary row and calling `stats::invalidate_user`:
 
-- `choose_tx(user, book, ReadingStatus, at)`: the manual rules in `reading-status`. `set_read_status_tx` and `set_read_status_at_tx` become thin wrappers that pass the legacy or full status through. The newest-wins guard stays in the `_at` variant.
+- `choose_tx(user, book, ReadingStatus, at)`: the manual rules in `reading-status`. `set_read_status_tx` and `set_read_status_at_tx` become thin wrappers that pass the legacy or full status through. `at` is the client's `SetReadStatus.at` clamped to now when sent, so a finish made offline keeps its real end, else the receipt time; device writes pass their event time. The newest-wins guard stays in the `_at` variant.
   - Before `finished`, `unread` or `want_to_read`, it deletes an open read whose `last_activity_at` is NULL. The row is deleted outright rather than soft-deleted, because nothing was read in it, and its `client_id`, if any, goes into `reading_attempt_tombstones`.
   - `rereading` on a book with no finished read is handled as `reading`.
 - `record_activity_tx(user, book, Activity)`: positions and sessions. `Activity` carries:
@@ -150,6 +150,7 @@ Both apps send `reading_status` along with the legacy `status`.
 - **`SetReadStatus`**:
   - `status` becomes `Option<ReadStatus>` with `#[serde(default)]`, and `reading_status: Option<ReadingStatus>` is added;
   - `validate()` requires at least one of them, and `reading_status` wins when both are sent;
+  - an optional `at` (unix seconds, like `client_updated_at` on positions) carries when the reader chose, clamped to now;
   - new clients send both, so they still work against an older server, which ignores the unknown field.
 - **`BookReading`** gains `reading_status`.
 - **`AuthorReading` and `SeriesReading`** gain `dnf: usize`.
