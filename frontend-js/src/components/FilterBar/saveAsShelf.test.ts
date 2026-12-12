@@ -40,6 +40,18 @@ describe("saveAsShelf", () => {
     ]);
   });
 
+  it("turns a status include into is and a status exclude into is_not", () => {
+    expect(seed(include("status", "want_to_read")).drafts).toEqual([
+      { ...BLANK_DRAFT, field: "status", op: "is", value: "want_to_read" },
+    ]);
+    const excluded = seed(exclude("status", "dnf", "finished"));
+    expect(excluded.drafts.map((d) => [d.field, d.op, d.value])).toEqual([
+      ["status", "is_not", "dnf"],
+      ["status", "is_not", "finished"],
+    ]);
+    expect(excluded.name).toBe("not DNF · not Finished");
+  });
+
   it("carries a sole multi-value include as one condition per value under any", () => {
     const { drafts, matchMode } = seed(include("tag", "Cozy", "Dark"));
 

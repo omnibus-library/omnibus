@@ -152,19 +152,23 @@ function carried(book: EbookMetadata, field: FilterField): string[] {
     case "format":
       return book.formats ?? [];
     case "shelf":
+    case "status":
       return [];
   }
 }
 
 /** Whether `book` passes every clause, as the server decides: any value matches, exclude inverts. */
 function passes(book: EbookMetadata, clauses: FilterClause[]): boolean {
-  return clauses
-    .filter((c) => c.field !== "shelf")
-    .every((c) => {
-      const held = carried(book, c.field);
-      const hit = c.values.some((v) => held.some((h) => sameName(h, v)));
-      return c.mode === "include" ? hit : !hit;
-    });
+  return (
+    clauses
+      // Shelf and status are per reader, which a book alone can't answer.
+      .filter((c) => c.field !== "shelf" && c.field !== "status")
+      .every((c) => {
+        const held = carried(book, c.field);
+        const hit = c.values.some((v) => held.some((h) => sameName(h, v)));
+        return c.mode === "include" ? hit : !hit;
+      })
+  );
 }
 
 /**
