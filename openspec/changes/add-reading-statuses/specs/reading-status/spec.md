@@ -170,7 +170,7 @@ Activity dated before the latest finished read ended SHALL join that read, and S
 - **THEN** no read opens and the status stays `finished`
 
 ### Requirement: Reaching the end finishes the open read
-When a reader's web or iOS app reports the book finished, because the reader turned onto its end, the system SHALL close the open read as finished. With no open read, it SHALL follow the Finished rule. Opening a book whose position is already at its end SHALL NOT finish it.
+When a reader's web or iOS app reports the book finished, because the reader turned onto its end, the system SHALL close the open read as finished. With no open read, it SHALL follow the Finished rule. Opening a book whose position is already at its end SHALL NOT finish it; an Unread book opened there SHALL become Reading.
 
 #### Scenario: Rereading reaches the end
 - **WHEN** a reader who is Rereading reaches the end of the book
@@ -179,6 +179,10 @@ When a reader's web or iOS app reports the book finished, because the reader tur
 #### Scenario: Opened already at the end
 - **WHEN** a reader confirms Reread with the box unticked, leaving the position at the end, and opens the book
 - **THEN** nothing is finished and the status stays `rereading`
+
+#### Scenario: A one-page book
+- **WHEN** a reader opens an Unread comic or PDF that has one page
+- **THEN** the status is `reading`, and nothing is finished
 
 #### Scenario: DNF book read to the end
 - **WHEN** a reader reaches the end of a book whose status is DNF, with no open read and no finished read

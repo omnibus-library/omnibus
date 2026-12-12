@@ -90,7 +90,7 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
 - [x] 2.3 Add `TimesStartedReading` and `LastTimeStartedReading` to `mock-kobo`'s state and control API. Test in the mock-kobo crate. Update the `kobo-validate` skill per rule 98.
 - [x] 2.4 KOReader: in `server/src/backend/koreader/state.rs`, map `abandoned` to DNF in both directions, and send no status for Want to read. In `omnibussync.lua`, stop dropping `abandoned`. Tests: Rust tests in `koreader/` for each mapping, and for reading a Want to read book opening a read; `just koreader-plugin-test` covers the plugin's sending and receiving `abandoned`.
 - [x] 2.5 Update `docs/kobo.md` (the mapping table, and ReadyToRead no longer setting unread) and `docs/koreader.md` (the On hold ↔ DNF line). Re-check the `koreader-validate` skill.
-- [ ] 2.6 Hands-on: run `kobo-validate` and `koreader-validate` against a dev server, covering DNF, Want to read, finishing a reread on the device, and a reread from the beginning reaching each device.
+- [ ] 2.6 Hands-on: run `kobo-validate` and `koreader-validate` against a dev server, covering DNF, Want to read, finishing a reread on the device, and a reread from the beginning reaching each device. The Kobo half passed with two mock Kobos; the KOReader half is still to run (it needs Docker).
 
 ## 3. Filters, series, Continue and stats (db, shared, server)
 
@@ -114,10 +114,10 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
 
 - [x] 4.1 Regenerate the API client. Then:
   - `ReadStatus.tsx` lists the six statuses in order, lists Rereading only with a finished read, and shows the derived status after a write; DNF's accessible name is "Did not finish";
-  - the book page shows "Finished <month year>" or "Started <month year>" next to the status;
+  - the Your reading card shows the reads line from the `reading-log` spec in place of the status line, with a full date (no date beside the status itself);
   - `autoReadStatus.ts` sends `reading_status`, finishes when the reader turns onto the end (not when the book opens there), and leaves want_to_read and DNF alone on open.
 
-  Tests: `autoReadStatus.test.ts` covers each status turning onto the end, opening at the end, and not at the end; `ReadStatus` story `play`s cover Reading on a finished book showing Rereading after the prompt, and the date line.
+  Tests: `autoReadStatus.test.ts` covers each status turning onto the end, opening at the end, and not at the end; `ReadStatus` story `play`s cover Reading on a finished book showing Rereading after the prompt, and the reads line.
 - [x] 4.2 Reread action: the prompt from the spec, opened by the Reread button and by Reading or Rereading in the menu on a finished book, the checkbox ticked by default, and the status write followed by start-position writes for each format with a position. The story `play` asserts both requests when ticked and only the status request when unticked.
 - [x] 4.3 FilterBar: add a Status field with the six values, including in "Save as shelf". Update the `ShelfForm` `STATUS_VALUES` and allow "is not". Update `filters.test.ts` and the `FilterBar` and `ShelfForm` stories.
 - [x] 4.4 Use the derived status in the rest of the app:
@@ -127,14 +127,14 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
   - the drill-in lists DNF reads as "DNF at N%".
 
   Unit tests and stories for each.
-- [x] 4.5 Reading log: `YourReading.tsx` swaps its status line for the reads line, and its `Sessions` disclosure becomes the reading log per the comps: the reads list apart from the picked read's sessions, the newest read picked, every session of that read in one list, and Delete read behind the confirmation. Stories with `play` for the reads line in each status, picking a read, and deleting (finished and unfinished confirmation text).
+- [x] 4.5 Reading log: `YourReading.tsx` swaps its status line for the reads line, and its `Sessions` disclosure is replaced by the reading log per the comps (always shown when the book has a read, below the 14-day chart): the reads list apart from the picked read's sessions, the newest read picked, every session of that read in one list, and Delete read behind the confirmation. Stories with `play` for the reads line in each status, picking a read, and deleting (finished and unfinished confirmation text).
 - [x] 4.6 Playwright: specs for the status menu, the Reread prompt, the Status filter, the smart-shelf "is not" rule, and the reading log (pick a read, delete it, status and reads line update). Run `just e2e-ci` on them. Update the affected flow docs under `docs/qa/agentic_exploration/flows/` and `site/src/docs/`, and re-check `ui-validate` and `add-playwright-flow` per rule 98.
 
 ## 5. iOS client (omnibus-ios)
 
 - [x] 5.1 Models:
   - add `ReadingStatus` alongside `ReadStatus`, and `ReadingAttempt`;
-  - keep one read handle per book and send it as `read_client_id` on every status, position and session write, minting a new one after a local delete;
+  - keep one read handle per book and send it as `read_client_id` on every status, position and session write, minting a new one after a local delete and before any write while the current one sits on a closed or removed read;
   - stop coalescing `read_status:` writes that record a closed read (`finished` or `dnf`);
   - decode `reading_status` as optional, falling back to the legacy `status` against an older server;
   - send both fields from `UserDataService.setReadStatus`.
@@ -148,9 +148,9 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
 
 ## 6. Integration
 
-- [ ] 6.1 Run `just check` and the `frontend-js` checks (biome, tsc, vitest). All must be green.
-- [ ] 6.2 Upgrade check: start a dev server on a copy of a pre-change database with finished, reading and unread books, sessions and journal completions. Confirm that each status, the finished counts and the goal are unchanged on web and iOS, and that each finished book now has one read.
-- [ ] 6.3 File the GitHub issue to retire the legacy `status` field and `ReadStatus` from the wire (`ReadStatusRecord`, `SetReadStatus`, `BookReading`), listing the clients that must update first. Link it from #3211.
+- [x] 6.1 Run `just check` and the `frontend-js` checks (biome, tsc, vitest). All must be green. Covered by CI on each stack PR (#3299–#3303).
+- [x] 6.2 Upgrade check: start a dev server on a copy of a pre-change database with finished, reading and unread books, sessions and journal completions. Confirm that each status, the finished counts and the goal are unchanged on web and iOS, and that each finished book now has one read.
+- [x] 6.3 File the GitHub issue to retire the legacy `status` field and `ReadStatus` from the wire (`ReadStatusRecord`, `SetReadStatus`, `BookReading`), listing the clients that must update first. Link it from #3211. Filed as #3314.
 
 ## Workflow follow-up
 
