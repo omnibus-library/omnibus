@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useEffect } from "react";
 import { expect, fn, waitFor } from "storybook/test";
-import { toBookDetail } from "../../api";
+import { type BookUuid, toBookDetail } from "../../api";
 import {
   getGetAlignmentMockHandler200,
   getGetProgressMockHandler200,
 } from "../../api/generated/omnibus.msw";
 import { ToastProvider } from "../../components/Toast/Toast";
+import { usePlayback } from "../../playback/PlaybackProvider";
+import { listenHandlers } from "../../testing/audioHandlers";
 import { bookDetailHandlers, failing } from "../../testing/handlers";
 import { aFakeRead, readsFake } from "../../testing/readsHandlers";
 import {
@@ -261,6 +263,54 @@ export const RereadPromptSendsStatusThenStartPositionsWhenTicked: Story = {
     await expect(
       await canvas.findByRole("button", { name: "Read status: Rereading" }),
     ).toBeInTheDocument();
+  },
+};
+
+/** The book loaded into the player, as the dock holds it, and the book the player now holds. */
+function Docked() {
+  const { open, uuid, ready } = usePlayback();
+  useEffect(() => open(UUID as BookUuid, null), [open]);
+  return (
+    <output data-testid="player-holds" data-ready={ready}>
+      {uuid ?? "nothing"}
+    </output>
+  );
+}
+
+// The player's own routes; the book's progress stays the meta's, with a place in both formats.
+const PLAYER_ROUTES = listenHandlers(aWireBook({ formats: ["M4B"] })).filter(
+  (handler) => /audiobooks|cross-format/.test(String(handler.info.path)),
+);
+
+export const RereadWhileTheBookIsDockedStopsThePlayerBeforeTheStart: Story = {
+  render: (args) => (
+    <>
+      <Docked />
+      <HeroInPage {...args} />
+    </>
+  ),
+  beforeEach({ msw }) {
+    fake = readsFake(UUID, FINISHED);
+    msw.use(...fake.handlers, ...PLAYER_ROUTES);
+  },
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    const holds = canvas.getByTestId("player-holds");
+    await waitFor(() => expect(holds).toHaveAttribute("data-ready", "true"));
+    await openPrompt(context);
+
+    await userEvent.click(canvas.getByRole("button", { name: "Reread" }));
+
+    // Stopped, so neither a heartbeat nor a later play saves the old place over the start.
+    await waitFor(() => expect(holds).toHaveTextContent("nothing"));
+    await waitFor(() =>
+      expect(fake.positions).toContainEqual(
+        expect.objectContaining({ format: "audio", audio_position_seconds: 1 }),
+      ),
+    );
+    await expect(
+      fake.positions.filter((p) => p.format === "audio"),
+    ).toHaveLength(1);
   },
 };
 
