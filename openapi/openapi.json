@@ -15174,6 +15174,57 @@
           }
         }
       },
+      "DnfRead": {
+        "type": "object",
+        "description": "A read in the period that you did not finish, newest first in `StatsSummary.dnf_reads`.\nShow it as \"DNF at N%\" with `furthest_percent`, or \"DNF\" when that is null.",
+        "required": [
+          "book_uuid",
+          "title",
+          "ended_at"
+        ],
+        "properties": {
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The book's first author. Null when it has none."
+          },
+          "book_uuid": {
+            "type": "string"
+          },
+          "cover_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`/api/covers/{uuid}` when the book has a cover. Null when it has none."
+          },
+          "ended_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the read ended, in Unix seconds."
+          },
+          "ended_at_iso": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The same moment as `ended_at`, as an ISO 8601 string in UTC."
+          },
+          "furthest_percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The furthest whole-book percent reached during the read, rounded down. Null when\nthe read recorded no position."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "DownloadClientKind": {
         "type": "string",
         "description": "Which download client program the server talks to.",
@@ -15811,7 +15862,7 @@
       },
       "FinishedBook": {
         "type": "object",
-        "description": "A book finished in the period. A book counts as finished when its read status is set\nto `finished`, or a journal entry on it says 100 percent.",
+        "description": "A book finished in the period: one finished read, or a journal entry on a book that says\n100 percent. A book finished twice is listed twice.",
         "required": [
           "book_uuid",
           "title",
@@ -15838,7 +15889,7 @@
           "finished_at": {
             "type": "integer",
             "format": "int64",
-            "description": "When the book was finished, in Unix seconds. The latest time, if it was finished\nmore than once."
+            "description": "When the book was finished, in Unix seconds: the end of the finished read."
           },
           "finished_at_iso": {
             "type": [
@@ -20983,7 +21034,7 @@
       },
       "StatsSummary": {
         "type": "object",
-        "description": "One reader's stats for one period, as `GET /api/stats` returns them. Days are cut on\nthe request's `utc_offset_minutes`. A book counts as finished when its read status is\nset to `finished` or a journal entry on it says 100 percent. It counts once if both\nhappen, and only while the book is still in the library. Every finished-book figure\nuses this rule. `pages_read` measures ground covered instead.",
+        "description": "One reader's stats for one period, as `GET /api/stats` returns them. Days are cut on\nthe request's `utc_offset_minutes`. Each finished read counts as a completion at its\nend, so a book reread counts again; a journal entry saying 100 percent counts once for\na book with no finished read in the period. A DNF read is never a completion, though\nits reading time counts. Only books still in the library count. Every finished-book\nfigure uses this rule. `pages_read` measures ground covered instead.",
         "required": [
           "range",
           "reading_seconds",
@@ -21068,6 +21119,13 @@
               "$ref": "#/components/schemas/WeekdayBucket"
             },
             "description": "Seconds read and listened in the period by weekday, for all 7, Monday first, zeros\nincluded. It counts the same sessions as `hour_of_day`, so the two add up to the same\ntotal."
+          },
+          "dnf_reads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DnfRead"
+            },
+            "description": "Reads in the period you did not finish, by when they ended, newest first, up to 100.\nNone of them count in `books_finished`."
           },
           "finished_books": {
             "type": "array",
