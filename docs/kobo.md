@@ -152,7 +152,7 @@ status. A Kobo reports `ReadyToRead` for every book it hasn't opened and
 unread on the Kobo leaves it as it is in Omnibus. Reading on the Kobo still
 moves the status: a new position opens a read on an Unread or Want to read
 book, and five minutes of reading (the device's `LeaveContent` session) reopens
-a DNF or finished one.
+a DNF one, or a finished one once its position has also moved since the finish.
 
 A finished book also reopens as a reread when the Kobo starts it again: its
 `TimesStartedReading` rises past the highest count Omnibus has seen from your
