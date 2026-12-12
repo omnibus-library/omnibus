@@ -282,7 +282,26 @@ struct ReadingLogModelTests {
         #expect(ReadingLogText.time(list[1]) == "3 h 05 m")
         #expect(ReadingLogText.start(ReadingAttempt(outcome: .finished)) == "Unknown")
         #expect(ReadingLogText.head(list[0], sessions: 9) == "Read 03 · 9 sessions")
+        #expect(ReadingLogText.head(list[0], sessions: 0) == "Read 03 · 0 sessions")
         #expect(ReadingLogText.spoken(list[1], locale: us).hasPrefix("Read 2, stopped at 34%, "))
+    }
+
+    @Test("a read only this device knows shows neither a session count nor No sessions")
+    func anUnsyncedReadShowsNoCountOrEmptyNote() {
+        let local = ReadingAttempt(clientID: "h", number: 2, startedAt: 10, outcome: .open)
+        #expect(ReadingLogText.head(local, sessions: 0) == "Read 02")
+        #expect(!ReadingLogText.saysNoSessions(local, sessions: []))
+        let synced = ReadingAttempt(serverID: 4, number: 2, startedAt: 10, outcome: .open)
+        #expect(ReadingLogText.saysNoSessions(synced, sessions: []))
+        #expect(!ReadingLogText.saysNoSessions(synced, sessions: nil))
+    }
+
+    @Test("session times are a 24-hour clock whatever the locale")
+    func sessionTimesUseA24HourClock() throws {
+        let utc = try #require(TimeZone(identifier: "UTC"))
+        // 2026-03-04 17:05 and 09:03 UTC.
+        #expect(ReadingLogText.sessionTime(unix: 1_772_643_900, timeZone: utc) == "17:05")
+        #expect(ReadingLogText.sessionTime(unix: 1_772_614_980, timeZone: utc) == "09:03")
     }
 
     @Test("numbers close up after a delete")

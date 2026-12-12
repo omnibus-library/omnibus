@@ -126,11 +126,27 @@ enum ReadingLogText {
         return parts.joined(separator: ", ")
     }
 
-    /// "Read 03 · 9 sessions".
+    /// "Read 03 · 9 sessions"; no count for a read the server hasn't
+    /// numbered, whose sittings it can't list yet.
     static func head(_ read: ReadingAttempt, sessions: Int?) -> String {
         let number = String(format: "Read %02lld", read.number)
-        guard let sessions else { return number }
+        guard let sessions, read.serverID != nil else { return number }
         return "\(number) · \(StatsFormat.counted(Int64(sessions), "session"))"
+    }
+
+    /// Whether the slip says "No sessions in this read": only once the server
+    /// has the read and answered none, never for one only this device knows.
+    static func saysNoSessions(_ read: ReadingAttempt, sessions: [SessionLogEntry]?) -> Bool {
+        read.serverID != nil && sessions?.isEmpty == true
+    }
+
+    /// A sitting's start as a 24-hour "17:05", whatever the locale's clock.
+    static func sessionTime(unix: Int64, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let date = Date(timeIntervalSince1970: TimeInterval(unix))
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
 
     /// The delete confirmation's message: only a finish has stats to lose.
@@ -381,6 +397,8 @@ private struct ReadSlip: View {
                     .font(.ui(13, weight: .medium))
                     .foregroundStyle(palette.bookText)
                     .frame(minHeight: 44)
+                    // Every read the replica shows has a name; one without could never reach the server.
+                    .disabled(ReadOutbox.deletePath(read) == nil)
                     .accessibilityLabel("Delete read \(read.number)")
                     .accessibilityIdentifier("read-delete")
             }
@@ -434,7 +452,7 @@ private struct SessionTable: View {
             if let sessions {
                 if read.isOpen { nextSessionRow }
                 if sessions.isEmpty {
-                    emptyRows
+                    emptyRows(note: ReadingLogText.saysNoSessions(read, sessions: sessions))
                 } else {
                     ForEach(sessions) { session in sessionRow(session) }
                 }
@@ -466,7 +484,7 @@ private struct SessionTable: View {
         let date = Date(timeIntervalSince1970: TimeInterval(session.startedAt))
         return row(
             date: Text(date, format: .dateTime.month(.abbreviated).day().year()),
-            time: Text(date, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)),
+            time: Text(ReadingLogText.sessionTime(unix: session.startedAt)),
             kind: SessionStamp(format: session.format),
             length: Text(DetailFormat.duration(session.seconds))
         )
@@ -489,10 +507,11 @@ private struct SessionTable: View {
         .accessibilityHidden(true)
     }
 
-    private var emptyRows: some View {
+    /// Three blank rules, the middle one saying there are no sessions when that is known.
+    private func emptyRows(note: Bool) -> some View {
         VStack(spacing: 0) {
             ForEach(0..<3, id: \.self) { index in
-                if index == 1 {
+                if index == 1, note {
                     // The middle row carries the note, unruled, so no column line runs through it.
                     Text("No sessions in this read")
                         .font(.ui(13.5))
