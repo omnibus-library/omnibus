@@ -33,6 +33,7 @@ pub mod logs;
 pub mod merge;
 pub mod metadata_lookup;
 pub mod notifications;
+pub mod omnisync;
 pub mod opds;
 pub mod pdf_anchor;
 pub mod physical;

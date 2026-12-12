@@ -61,7 +61,7 @@ Do not use Chrome DevTools MCP or Claude in Chrome for routine agent verificatio
 
 ## Architecture
 
-Six-crate Cargo workspace: `shared/` (serde wire types), `db/` (data layer + indexer), `server/` (the `omnibus` axum binary: the REST router, the device-sync routes, and the React build served at `/` from `OMNIBUS_REACT_DIR`), `mcp/` (MCP tool layer speaking the `/api/*` REST surface — a stdio binary plus the library `server/` mounts at the hosted `/mcp` endpoint behind an admin toggle; out of default-members), `mock-kobo/` (a fake Kobo e-reader that syncs against the Kobo routes to reproduce firmware-side bugs; dev tooling, also out of default-members), `mock-requests/` (a fake Prowlarr plus fake qBittorrent, Transmission, SABnzbd, NZBGet and ntfy on one loopback port, so a book request and its notification run end to end without real services; dev tooling, also out of default-members — [docs/mock-requests.md](docs/mock-requests.md)).
+Seven-crate Cargo workspace: `shared/` (serde wire types), `db/` (data layer + indexer), `server/` (the `omnibus` axum binary: the REST router, the device-sync routes, and the React build served at `/` from `OMNIBUS_REACT_DIR`), `mcp/` (MCP tool layer speaking the `/api/*` REST surface — a stdio binary plus the library `server/` mounts at the hosted `/mcp` endpoint behind an admin toggle; out of default-members), `omnisync/` (the Omnisync aligner: word-level forced alignment of a book's text to its audio with ONNX Runtime, a library plus the `omnisync` binary; out of default-members), `mock-kobo/` (a fake Kobo e-reader that syncs against the Kobo routes to reproduce firmware-side bugs; dev tooling, also out of default-members), `mock-requests/` (a fake Prowlarr plus fake qBittorrent, Transmission, SABnzbd, NZBGet and ntfy on one loopback port, so a book request and its notification run end to end without real services; dev tooling, also out of default-members — [docs/mock-requests.md](docs/mock-requests.md)).
 
 The web client is `frontend-js/`, a React SPA (Vite + pnpm) whose API client is generated from the OpenAPI document; its own checks are biome, tsc and vitest (unit + Storybook), run by `frontend-js.yml`.
 
@@ -115,9 +115,9 @@ pnpm --dir frontend-js install && pnpm --dir frontend-js run build
 OMNIBUS_REACT_DIR=frontend-js/dist cargo run -p omnibus
 
 # Tests & lint — aggregate targets cover the full crate matrix in one go
-just test                                                   # Rust suites (db + server + shared + mcp + mock-kobo + mock-requests), then the script suites
+just test                                                   # Rust suites (db + server + shared + mcp + mock-kobo + mock-requests + omnisync), then the script suites
 just test-rust                                              # the Rust suites alone
-just lint                                                   # cargo fmt --check + clippy -D warnings (default members + mcp + mock-kobo + mock-requests) + stylelint + migration numbers vs origin/main
+just lint                                                   # cargo fmt --check + clippy -D warnings (default members + mcp + mock-kobo + mock-requests + omnisync) + stylelint + migration numbers vs origin/main
 just lint-css                                               # structural CSS lint only (stylelint; catches unclosed rules and duplicate selectors in frontend-js/src and public)
 just lint-ts                                                # Playwright TS: biome check + tsc --noEmit (TypeScript 7), in .#e2e
 just check                                                  # lint then test
@@ -132,6 +132,7 @@ cargo test -p omnibus-shared                                # shared serde / ebo
 cargo test -p omnibus-mcp                                   # MCP tool-layer tests (crate is out of default-members)
 cargo test -p omnibus-mock-kobo                             # fake Kobo firmware tests (crate is out of default-members)
 cargo nextest run -p omnibus-mock-requests                  # fake Prowlarr / download client / ntfy tests (crate is out of default-members; nextest, not cargo test)
+cargo nextest run -p omnisync                               # forced-aligner tests (crate is out of default-members; its real-model tests are #[ignore]d — `just omnisync-eval` runs them)
 cargo clippy                                                # lint default-members (server, shared)
 cargo fmt                                                   # format all crates
 
@@ -157,6 +158,14 @@ just ios-test-ui                                            # omnibusUITests
 just ios-release-guard                                      # DEBUG-only hooks absent from a Release build
 just ios-sim                                                # boot newest iPhone sim, build, install, launch
 just ios-pose open                                          # fold/rotate a sim without Device Hub: open|close|half|hinge <deg>|rotate <o>|show|screenshot <f>
+
+# Omnisync forced aligner (omnisync/ crate — out of default-members; needs
+# ffmpeg, and ONNX Runtime via ORT_DYLIB_PATH, both in the default shell)
+just omnisync-model                                         # fetch the model bundle into .omnisync-model/omnisync-model-v1/
+just omnisync-eval                                          # prove the aligner on the real model: short-fixture tests, the full book against Whisper's word times, and a wrong pair that must fail
+cargo run -q -p omnibus-db --example omnisync_manifest -- book.epub 01.mp3 02.mp3 > m.json   # the aligner's manifest for any book
+cargo run -q --release -p omnisync -- align --manifest m.json --model .omnisync-model/omnisync-model-v1 > s.jsonl
+cargo run -q --release -p omnisync -- eval --manifest m.json --segments s.jsonl --reference ref.jsonl   # score a run against reference word times
 
 # MCP stdio server (mcp/ crate — out of default-members, build explicitly).
 # `just test` / `just lint` / CI name it explicitly, so its suite gates a merge.

@@ -347,6 +347,28 @@ Python numbers include interpreter overhead that the Rust search won't have.
 | Clip every 1 min, clock time | 39% | 0.35 s | 1.7 s | 75% | 99.5% |
 | One clip at switch time (120 trials each way) | 1–2 clips per switch | 0.00–0.01 s | 0.01 s | 99.2–100% | — |
 
+**The Rust aligner, full book** (`just omnisync-eval`)
+
+Same pair and reference as above. Ryzen 7 7800X3D, 4 threads, ONNX Runtime 1.22 from nixpkgs, release build. The book aligns as one stream: the fixture's chapters don't pair, because its MP3 files carry no chapter titles the anchors can match.
+
+| | Rust aligner | Prototype (Conformer), rerun |
+|---|---|---|
+| Realtime factor (whole book, 4 threads) | 141× (72 s for 2.83 h) | 122.6× on chapter 1 (original run) |
+| Coverage | 97.7% | 98.2–100% per chapter (original run) |
+| Word starts: median / p90 | 0.08 / 0.20 s | 0.08 / 0.20 s |
+| Word starts within 0.5 s / 1 s | 99.0% / 99.86% | 99.0% / 99.87% |
+| Sentence starts: median / p90 | 0.19 / 0.40 s | 0.18 / 0.40 s |
+| Sentence starts within 1 s | 98.35% (1,191 of 1,211) | 98.63% (1,223 of 1,240) |
+
+- **The prototype column is a rerun**, not the tables above. `align.py --model conformer` and `compare.py`, on the same model bundle, fixture and `reference.jsonl`, give 98.63% of sentence starts within 1 s, with skip arcs off or at 50. The 0.26 s median and 99.1% above don't reproduce against the committed reference: word medians moved by the same step (0.10 to 0.08 s), so those runs were scored against an earlier Whisper reference. Task 1.12's parity bar is this rerun.
+- **Every accuracy floor is met**, on the short fixture and on the whole book, and parity holds: sentence starts within 1 s are 0.28 points under the rerun.
+- **The misses are almost all shared.** The prototype misses 17 sentence starts by more than 1 s; the Rust aligner misses the same 17 and three more:
+  - shared: 15 are 1.0–1.6 s late, each the first words after a long pause, where Whisper's own start time sits early in the silence; 1 is 4 s early mid-chapter; 1 is the heading of *The Last Night*, 7 s early;
+  - Rust only: the headings of chapters 3 and 9, placed 9.5 s and 6 s early inside the LibriVox announcement that names the chapter before the reading starts. Aligned as one stream, the title's first hearing wins; the prototype pairs each chapter with its file and lands both. And one sentence 1.00 s late.
+- **Pairing the chapters by hand** (one per MP3 file) gives 98.59%.
+- **A wrong pair** (*The Great Gatsby* against the same audio) matched 0% of the text and failed on coverage.
+- **Short fixture** (chapters 3 and 7): word starts 0.08 s median, 98.4% within 0.5 s; sentence starts 0.20 s median, 100% within 1 s; coverage 96.4%.
+
 **Raspberry Pi projection** (to be replaced by measurement, task 4.1)
 
 These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a further 2–3× slower.

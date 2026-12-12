@@ -30,6 +30,11 @@ ui_tests/**/node_modules/
 frontend-js/node_modules/
 frontend-js/dist/
 
+# The Omnisync model bundle and fixtures: the model is downloaded at run time,
+# and fixtures are test data.
+.omnisync-model/
+test_data/omnisync/
+
 # Local secrets — must not leak into an image layer.
 .env
 

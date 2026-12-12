@@ -11,35 +11,35 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
 
 ## 1. The aligner: real files in, a sync map out
 
-- [ ] 1.1 Environment, before any alignment code:
+- [x] 1.1 Environment, before any alignment code:
   - `flake.nix` adds `onnxruntime` and `ffmpeg` to the default shell (the aligner decodes audio with ffmpeg, which only the `web` shell has today) and exports `ORT_DYLIB_PATH`; update rule 01's shell table;
   - `scripts/fetch-omnisync-model.sh` and `just omnisync-model` download `omnisync-model-v1` into the dev data dir and check each file against `manifest.json`;
   - point `scripts/fetch-fixtures.sh` at `fixtures-v3` after confirming the archive holds two short Jekyll & Hyde chapter files (about 10 min of audio), the Gutenberg EPUB and their reference word timings as JSON; add `scripts/fetch-omnisync-full.sh` for the full 10-file fixture. Republish an asset only if one is wrong;
   - document `ORT_DYLIB_PATH` in `docs/environment.md` and `.env.example`.
   Verify inside `nix develop` that the library named by `ORT_DYLIB_PATH` loads, and that `just fixtures` and the `db` public-domain tests still pass.
-- [ ] 1.2 Scaffold the `omnisync/` workspace crate (library and binary, out of default-members like `mcp`):
+- [x] 1.2 Scaffold the `omnisync/` workspace crate (library and binary, out of default-members like `mcp`):
   - a `//!` doc on every module (rule 05);
   - a `thiserror` `OmnisyncError` for predictable failures (bad manifest, model missing or hash mismatch, ffmpeg failure);
   - `ort` with `load-dynamic`; run `cargo deny check` against it and the FFT crate.
   Wire it into `just test`, `just lint` and CI the way `mcp` is. Verify that the crate's suite and clippy run clean.
-- [ ] 1.3 Unigram tokenizer (`tokenizer.rs`): a Viterbi over `tokens.tsv` scores, with the word-boundary marker. Tests:
+- [x] 1.3 Unigram tokenizer (`tokenizer.rs`): a Viterbi over `tokens.tsv` scores, with the word-boundary marker. Tests:
   - `tokenize_matches_reference_segmentation_for_fixture_words`, with expected pieces from the NeMo tokenizer checked in as data;
   - `tokenize_drops_characters_outside_the_vocabulary`.
-- [ ] 1.4 Kaldi fbank features (`features.rs`): 80 bins, Povey window, 10 ms hop, pre-emphasis 0.97, no dither, `snip_edges = false`, per-chunk per-feature normalization. Test `fbank_matches_golden_frames_within_1e3` against a small golden array generated once by the prototype's torchaudio path and checked in.
-- [ ] 1.5 Inference and emission ring buffer (`model.rs`, `emissions.rs`): an ONNX session with configured threads; 30 s chunks with 2 s of context; blank moved to column 0; a star column appended; only the chunks the current window spans are kept. Tests:
+- [x] 1.4 Kaldi fbank features (`features.rs`): 80 bins, Povey window, 10 ms hop, pre-emphasis 0.97, no dither, `snip_edges = false`, per-chunk per-feature normalization. Test `fbank_matches_golden_frames_within_1e3` against a small golden array generated once by the prototype's torchaudio path and checked in.
+- [x] 1.5 Inference and emission ring buffer (`model.rs`, `emissions.rs`): an ONNX session with configured threads; 30 s chunks with 2 s of context; blank moved to column 0; a star column appended; only the chunks the current window spans are kept. Tests:
   - `emissions_ring_evicts_chunks_behind_the_window` (pure);
   - real-model `decode_transcribes_fixture_clip`: a greedy decode of a fixture clip has a word error rate under 10% against the reference text. This is the first proof that features, model and tokens agree, so it passes before 1.6 starts.
-- [ ] 1.6 Sentence splitting and speech normalization (`text/`): rule-based sentence ends, abbreviation and closing-quote handling, a 40-word soft split, and a normalized copy that maps back to original offsets. Port the cases that broke the prototype. Tests in `text/tests.rs`:
+- [x] 1.6 Sentence splitting and speech normalization (`text/`): rule-based sentence ends, abbreviation and closing-quote handling, a 40-word soft split, and a normalized copy that maps back to original offsets. Port the cases that broke the prototype. Tests in `text/tests.rs`:
   - `split_keeps_mr_and_dr_inside_a_sentence`
   - `split_caps_curly_quoted_dialogue_at_forty_words`
   - `normalize_spells_numbers_and_maps_offsets_back`
-- [ ] 1.7 CTC search (`search.rs`): Viterbi with a free end, star tokens, skip arcs (cost per skipped sentence, maximum 6) and `i16` backpointers. Tests on synthetic emissions:
+- [x] 1.7 CTC search (`search.rs`): Viterbi with a free end, star tokens, skip arcs (cost per skipped sentence, maximum 6) and `i16` backpointers. Tests on synthetic emissions:
   - `search_stops_early_when_text_outlasts_audio`
   - `search_parks_unexplained_audio_in_star`
   - `search_skips_sentences_with_no_audio`
   - `search_backpointers_handle_skips_beyond_i8`
   - `search_reports_first_frame_of_each_words_first_token`
-- [ ] 1.8 Windowing, confidence and coverage (`window.rs`): 90 s windows with a 15 s margin and 1.5× slack, commit and slide rules, a 0.5 confidence floor per word, word coverage that leaves out front- and back-matter documents, and failure below 90%. Tests:
+- [x] 1.8 Windowing, confidence and coverage (`window.rs`): 90 s windows with a 15 s margin and 1.5× slack, commit and slide rules, a 0.5 confidence floor per word, word coverage that leaves out front- and back-matter documents, and failure below 90%. Tests:
   - `window_commits_only_sentences_ending_before_margin`
   - `window_slides_past_audio_with_no_text`
   - `word_below_confidence_floor_is_unmatched_with_no_time`
@@ -47,20 +47,21 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
   - `coverage_leaves_out_documents_marked_as_back_matter`
   - `run_below_ninety_percent_coverage_reports_failure_with_share`
   - `expanded_number_takes_start_of_its_first_spoken_word`, where `1886` maps back to one original word
-- [ ] 1.9 Manifest builder in `db` (`db/src/omnisync/manifest.rs`): spine texts of one EPUB from the `epub_spine_stats` walk, skipping non-linear, navigation and footnote documents; paths and timeline offsets of the chosen audio files; chapter pairs from `anchors.rs`. It takes file paths, not table rows, so it runs before the tables exist. Add an `omnibus-db` example, `omnisync_manifest`, that writes a manifest for any EPUB and audio files. Tests:
+- [x] 1.9 Manifest builder in `db` (`db/src/omnisync/manifest.rs`): spine texts of one EPUB from the `epub_spine_stats` walk, skipping non-linear, navigation and footnote documents; paths and timeline offsets of the chosen audio files; chapter pairs from `anchors.rs`. It takes a book's EPUB file id and audio file ids and reads only the tables the scanner already fills, so it runs before the Omnisync tables exist. Add an `omnibus-db` example, `omnisync_manifest`, that writes a manifest for any EPUB and audio files. Tests:
   - `manifest_offsets_match_spine_stats_ruler` on a fixture EPUB;
   - `manifest_falls_back_to_one_stream_when_chapters_do_not_pair`.
-- [ ] 1.10 `omnisync align` worker protocol (`cli/align.rs`): reads the manifest JSON; streams ffmpeg audio per chapter pair; prints `progress`, `segment` (with its word offsets and starts) and `summary` JSON lines; exits non-zero with an error line on failure. Tests:
+- [x] 1.10 `omnisync align` worker protocol (`cli/align.rs`): reads the manifest JSON; streams ffmpeg audio per chapter pair; prints `progress`, `segment` (with its word offsets and starts) and `summary` JSON lines; exits non-zero with an error line on failure. Tests:
   - `align_manifest_rejects_unknown_version`
   - `align_reports_model_hash_mismatch`
-- [ ] 1.11 `omnisync eval --segments --reference`: matches words through `similar`'s diff, counts only runs of 3 or more, and reports median, p90, the shares within 0.5 s and 1 s and drift slope, for sentence starts and for word starts, plus coverage. Add `just omnisync-eval`, which fetches the model and fixtures, builds a manifest with the 1.9 example, aligns, scores, and runs the real-model tests. Document the recipes in CLAUDE.md's quick commands. Unit tests in `cli/eval/tests.rs`:
+- [x] 1.11 `omnisync eval --segments --reference`: matches words through `similar`'s diff, counts only runs of 3 or more, and reports median, p90, the shares within 0.5 s and 1 s and drift slope, for sentence starts and for word starts, plus coverage. Add `just omnisync-eval`, which fetches the model and fixtures, builds a manifest with the 1.9 example, aligns, scores, and runs the real-model tests. Document the recipes in CLAUDE.md's quick commands. Unit tests in `cli/eval/tests.rs`:
   - `eval_ignores_matches_shorter_than_three_words`
   - `eval_reports_zero_slope_for_constant_offset`
-- [ ] 1.12 **Done when:** `just omnisync-eval` passes inside `nix develop` with the real model:
+- [x] 1.12 **Done when:** `just omnisync-eval` passes inside `nix develop` with the real model:
   - on the short fixture: sentence-start median at or under 0.5 s and at least 97% within 1 s; word-start median at or under 0.2 s and at least 97% within 0.5 s; coverage at or above 90%;
   - on the full Jekyll & Hyde fixture: within 0.05 s of the prototype's sentence and word medians and within 0.5 points of its within-1 s shares, at a realtime factor at least as high;
   - a deliberately mismatched pair (the fixture audio against another fixture EPUB) fails on coverage.
   Record the Rust numbers and the machine in design.md's Benchmarks, and paste the `eval` output into the PR.
+  - **Parity is against the prototype rerun** on the committed reference (98.63% of sentence starts within 1 s), not the 99.1% from the original benchmark, which doesn't reproduce against it. Benchmarks has both and the per-miss breakdown.
 
 ## 2. The backend: generate a map and serve positions from it
 
