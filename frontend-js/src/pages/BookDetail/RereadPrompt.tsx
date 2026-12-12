@@ -15,6 +15,7 @@ import {
 } from "../../components/ConfirmModal/ConfirmModal";
 import { useToast } from "../../components/Toast/Toast";
 import { forgetLocalPosition as forgetListening } from "../../playback/boot";
+import { usePlayback } from "../../playback/PlaybackProvider";
 import { forgetLocalPosition as forgetReading } from "../Reader/start";
 import {
   afterReadsChange,
@@ -81,6 +82,7 @@ export function RereadPrompt({
   onClose: () => void;
 }) {
   const client = useQueryClient();
+  const playback = usePlayback();
   const toast = useToast();
   const [fromStart, setFromStart] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -101,6 +103,8 @@ export function RereadPrompt({
       return;
     }
     if (fromStart) {
+      // A player holding the book would save its old place over the start, so it stops first.
+      if (playback.uuid === uuid) playback.close();
       await moveToStart(client, uuid).catch(() =>
         toast("Reread started. Couldn’t move your place to the start."),
       );

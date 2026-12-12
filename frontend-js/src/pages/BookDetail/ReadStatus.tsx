@@ -115,6 +115,7 @@ export function ReadStatus({
         <MoreMenu
           label="Read status"
           radio
+          checkAtEnd
           onClose={() => setOpen(false)}
           items={menuStatuses(record.data ?? null).map((status) => ({
             label: STATUS_LABELS[status],

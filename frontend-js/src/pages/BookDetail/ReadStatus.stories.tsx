@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useEffect } from "react";
 import { expect, fn, waitFor } from "storybook/test";
-import { toBookDetail } from "../../api";
+import { type BookUuid, toBookDetail } from "../../api";
 import {
   getGetAlignmentMockHandler200,
   getGetProgressMockHandler200,
 } from "../../api/generated/omnibus.msw";
 import { ToastProvider } from "../../components/Toast/Toast";
+import { usePlayback } from "../../playback/PlaybackProvider";
+import { listenHandlers } from "../../testing/audioHandlers";
 import { bookDetailHandlers, failing } from "../../testing/handlers";
 import { aFakeRead, readsFake } from "../../testing/readsHandlers";
 import {
@@ -20,6 +22,7 @@ import { Hero } from "./Hero";
 import { useMyRating } from "./useMyRating";
 import "./BookDetail.css";
 import "./BookPage.css";
+import "../../components/TopNav/TopNav.css";
 
 const UUID = "ec8495e8-0ce8-4cb1-8c1d-b646b0a717e0";
 const EPUB = aWireFile({ id: 11, format: "EPUB" });
@@ -131,6 +134,12 @@ export const StatusMenuListsSixStatusesInOrder: Story = {
     await expect(
       canvas.getByRole("menuitemradio", { name: "Rereading" }),
     ).toHaveAttribute("aria-checked", "true");
+    // The checked row carries the trailing check as well as its tint; no other row does.
+    await expect(
+      items.map(
+        (item) => item.querySelector(".shd-menu-check-end svg") !== null,
+      ),
+    ).toEqual([false, false, false, true, false, false]);
   },
 };
 
@@ -264,6 +273,54 @@ export const RereadPromptSendsStatusThenStartPositionsWhenTicked: Story = {
   },
 };
 
+/** The book loaded into the player, as the dock holds it, and the book the player now holds. */
+function Docked() {
+  const { open, uuid, ready } = usePlayback();
+  useEffect(() => open(UUID as BookUuid, null), [open]);
+  return (
+    <output data-testid="player-holds" data-ready={ready}>
+      {uuid ?? "nothing"}
+    </output>
+  );
+}
+
+// The player's own routes; the book's progress stays the meta's, with a place in both formats.
+const PLAYER_ROUTES = listenHandlers(aWireBook({ formats: ["M4B"] })).filter(
+  (handler) => /audiobooks|cross-format/.test(String(handler.info.path)),
+);
+
+export const RereadWhileTheBookIsDockedStopsThePlayerBeforeTheStart: Story = {
+  render: (args) => (
+    <>
+      <Docked />
+      <HeroInPage {...args} />
+    </>
+  ),
+  beforeEach({ msw }) {
+    fake = readsFake(UUID, FINISHED);
+    msw.use(...fake.handlers, ...PLAYER_ROUTES);
+  },
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    const holds = canvas.getByTestId("player-holds");
+    await waitFor(() => expect(holds).toHaveAttribute("data-ready", "true"));
+    await openPrompt(context);
+
+    await userEvent.click(canvas.getByRole("button", { name: "Reread" }));
+
+    // Stopped, so neither a heartbeat nor a later play saves the old place over the start.
+    await waitFor(() => expect(holds).toHaveTextContent("nothing"));
+    await waitFor(() =>
+      expect(fake.positions).toContainEqual(
+        expect.objectContaining({ format: "audio", audio_position_seconds: 1 }),
+      ),
+    );
+    await expect(
+      fake.positions.filter((p) => p.format === "audio"),
+    ).toHaveLength(1);
+  },
+};
+
 export const RereadPromptSendsOnlyTheStatusWhenUnticked: Story = {
   beforeEach({ msw }) {
     fake = readsFake(UUID, FINISHED);
@@ -360,18 +417,43 @@ export const RereadPromptKeepsItsPlaceWhenTheStatusIsRefused: Story = {
   },
 };
 
-export const RereadPromptSitsAboveThePage: Story = {
+/** The point at the middle of `el`, and what a click there would land on. */
+function hitAt(el: Element) {
+  const box = el.getBoundingClientRect();
+  return document.elementFromPoint(
+    box.left + box.width / 2,
+    box.top + box.height / 2,
+  );
+}
+
+export const RereadPromptSitsAboveThePageAndTheTopBar: Story = {
+  render: (args) => (
+    <>
+      <header className="atrium-topbar" data-testid="top-bar">
+        <button type="button">Library</button>
+      </header>
+      <HeroInPage {...args} />
+    </>
+  ),
   beforeEach({ msw }) {
     fake = readsFake(UUID, FINISHED);
     msw.use(...fake.handlers);
   },
   play: async (context) => {
-    const { canvasElement } = context;
+    const { canvas, canvasElement } = context;
     const dialog = await openPrompt(context);
     const stage = canvasElement.querySelector(".bp-stage") as HTMLElement;
 
-    // The menu has closed, so only the open dialog can lift the stage over the tabs.
-    await expect(getComputedStyle(stage).zIndex).toBe("4");
+    // The menu has closed, so only the open dialog lifts the stage, over the top bar's 5.
+    await expect(getComputedStyle(stage).zIndex).toBe("6");
     await expect(dialog).toBeVisible();
+    const cancel = canvas.getByRole("button", { name: "Cancel" });
+    const reread = canvas.getByRole("button", { name: "Reread" });
+    await expect(cancel.contains(hitAt(cancel))).toBe(true);
+    await expect(reread.contains(hitAt(reread))).toBe(true);
+    // The backdrop, not the bar's button, takes a click on the bar.
+    await expect(
+      dialog.contains(hitAt(canvas.getByRole("button", { name: "Library" }))),
+    ).toBe(true);
   },
 };

@@ -79,4 +79,20 @@ export class ReadStatusControlComponent extends BaseComponent {
   async cancelReread(): Promise<void> {
     await this.rereadCancelButton.click();
   }
+
+  /**
+   * Whether the open Reread prompt is painted over the centre of `target`: its backdrop
+   * takes a click there. Hit-testing is the honest check, as a dim look proves nothing.
+   */
+  async promptCovers(target: Locator): Promise<boolean> {
+    const box = await target.boundingBox();
+    if (!box) throw new Error("the target has no box to hit-test");
+    return this.rereadPrompt.evaluate(
+      (prompt, point) => {
+        const hit = document.elementFromPoint(point.x, point.y);
+        return hit !== null && prompt.contains(hit);
+      },
+      { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    );
+  }
 }

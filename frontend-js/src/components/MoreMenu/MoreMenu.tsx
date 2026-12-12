@@ -5,6 +5,7 @@ import {
   useId,
   useRef,
 } from "react";
+import { CheckGlyph } from "../Glyphs/Glyphs";
 import "./MoreMenu.css";
 
 export type MoreMenuItem = {
@@ -40,6 +41,7 @@ export function MoreMenu({
   onClose,
   radio = false,
   checkBesideIcon = false,
+  checkAtEnd = false,
 }: {
   label: string;
   items: MoreMenuItem[];
@@ -48,10 +50,13 @@ export function MoreMenu({
   radio?: boolean;
   /** Keep the check in the gutter of an item that also has an icon, instead of the icon replacing it. */
   checkBesideIcon?: boolean;
+  /** Draw the checked item's check after its label, as a list of statuses does, with no gutter in front. */
+  checkAtEnd?: boolean;
 }) {
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
-  const gutter = items.some((item) => item.checked !== undefined);
+  const gutter =
+    !checkAtEnd && items.some((item) => item.checked !== undefined);
   useEffect(() => {
     const opener = document.activeElement;
     const all = [...(menu.current?.querySelectorAll<HTMLElement>(ITEMS) ?? [])];
@@ -148,6 +153,11 @@ export function MoreMenu({
               item.label
             )}
             {item.note && <span className="shd-menu-note">{item.note}</span>}
+            {checkAtEnd && item.checked && (
+              <span className="shd-menu-check-end" aria-hidden="true">
+                <CheckGlyph size={14} />
+              </span>
+            )}
           </button>
         ))}
       </div>

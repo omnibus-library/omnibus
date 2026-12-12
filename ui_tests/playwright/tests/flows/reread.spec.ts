@@ -149,6 +149,14 @@ test.describe("reread", () => {
       await expect(control.rereadPrompt).toBeVisible();
     });
 
+    await test.step("check the prompt dims the top bar and takes its clicks", async () => {
+      expect(
+        await control.promptCovers(bookDetailPage.topNav.libraryLink),
+      ).toBe(true);
+      expect(await control.promptCovers(control.rereadCancelButton)).toBe(true);
+      expect(await control.promptCovers(control.rereadButton)).toBe(true);
+    });
+
     await test.step("cancel the prompt", async () => {
       await control.cancelReread();
       await expect(control.rereadPrompt).toHaveCount(0);

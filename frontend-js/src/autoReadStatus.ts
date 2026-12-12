@@ -12,16 +12,16 @@ const statusWrites = new Map<string, Promise<void>>();
 /**
  * The status to write for a book stored as `current`; `null` for no write. At the end it is
  * `finished` only when the reader turned onto the end in this open: a book that opened there
- * (an unticked Reread, say) records no finish without any reading. Off the end only an `unread`
- * book moves, to `reading`; Want to read and DNF are left to the server, which opens a read once
- * the position moves.
+ * (an unticked Reread, a one-page PDF) records no finish without any reading. Anywhere else,
+ * an open end included, only an `unread` book moves, to `reading`; Want to read and DNF are
+ * left to the server, which opens a read once the position moves.
  */
 export function autoTransition(
   current: ReadStatusValue,
   atEnd: boolean,
   openedAtEnd: boolean,
 ): ReadStatusValue | null {
-  if (atEnd) return current === "finished" || openedAtEnd ? null : "finished";
+  if (atEnd && !openedAtEnd) return current === "finished" ? null : "finished";
   return current === "unread" ? "reading" : null;
 }
 
@@ -37,7 +37,7 @@ export async function applyAutoReadStatus(
       () => null,
     );
     if (stored === null) return;
-    // Playback that reaches its end was started, so the end is always turned onto.
+    // The player reports an end only after playback moved this session, so it was turned onto.
     const next = autoTransition(stored, atEnd, false);
     if (next === null) return;
     await saveReadStatus(uuid, next).catch(() => {});

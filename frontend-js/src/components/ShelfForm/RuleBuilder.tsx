@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { previewShelfRule } from "../../api";
 import type { MatchMode, RuleField } from "../../api/generated/schemas";
-import { STATUS_LABELS } from "../../readingStatuses";
+import { STATUS_LABELS, statusAccessibleName } from "../../readingStatuses";
 import { useDebounced } from "../../useDebounced";
 import { CoverImage } from "../Cover/CoverImage";
 import { Loading, Stale } from "../Loading/Loading";
@@ -111,7 +111,14 @@ function ValueInputs({ draft, onChange }: RowProps) {
         onChange={(e) => set({ value: e.target.value })}
       >
         {STATUS_VALUES.map((status) => (
-          <option key={status} value={status}>
+          <option
+            key={status}
+            value={status}
+            // DNF keeps its short text and is said in words.
+            aria-label={
+              status === "dnf" ? statusAccessibleName(status) : undefined
+            }
+          >
             {STATUS_LABELS[status]}
           </option>
         ))}

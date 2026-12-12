@@ -425,6 +425,10 @@ export const EndOfTheLastFileFinishesTheBook: Story = {
   },
   play: async ({ canvas }) => {
     await canvas.findByText("Now playing · Chapter 1 of 3");
+    // Listened toward the end, so the end is one played onto.
+    const forward = canvas.getByRole("button", { name: "Forward 30 seconds" });
+    fireEvent.click(forward);
+    fireEvent.click(forward);
 
     fireEvent.ended(audioOf(canvas));
 
@@ -437,6 +441,26 @@ export const EndOfTheLastFileFinishesTheBook: Story = {
         }),
       ]),
     );
+  },
+};
+
+export const EndReachedWithoutPlayingFinishesNothing: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...listenHandlers(BOOK, {
+        writes,
+        readStatus: aWireReadStatus({ reading_status: "rereading" }),
+      }),
+    );
+  },
+  play: async ({ canvas }) => {
+    await canvas.findByText("Now playing · Chapter 1 of 3");
+
+    // Booted at its end, as an unticked reread is: the end comes before anything plays.
+    fireEvent.ended(audioOf(canvas));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    await expect(wrote(writes, "PUT /api/read-status")).toEqual([]);
   },
 };
 

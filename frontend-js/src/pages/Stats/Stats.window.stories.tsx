@@ -909,8 +909,18 @@ export const DrillInListsDnfReads: Story = {
         .getAllByRole("listitem")
         .map((row) => row.textContent),
     ).toEqual([
-      expect.stringMatching(/Red RisingPierce BrownDNF at 34%$/),
-      expect.stringMatching(/Golden SonDNF$/),
+      expect.stringMatching(
+        /Red RisingPierce BrownDNF at 34%Did not finish at 34%$/,
+      ),
+      expect.stringMatching(/Golden SonDNFDid not finish$/),
     ]);
+    // Shown short, said in words.
+    await expect(within(dnf).getByText("Did not finish at 34%")).toHaveClass(
+      "sr-only",
+    );
+    await expect(within(dnf).getByText("DNF at 34%")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
   },
 };

@@ -1,4 +1,5 @@
 import { nowSecs } from "../format";
+import { afterListeningSaves } from "./audio";
 import { toBook } from "./books";
 import type { BookUuid, UserId } from "./core";
 import { fetchJson, inOrder, ok, send, utcOffsetMinutes } from "./core";
@@ -328,15 +329,19 @@ export async function saveStartPosition(
 ): Promise<void> {
   const at = nowSecs();
   if (start.format === "audio") {
-    ok(
-      await postProgress({
-        book_uuid: uuid,
-        format: "audio",
-        audio_position_seconds: AUDIO_START_SECONDS,
-        ...(start.fileId === null ? {} : { book_file_id: start.fileId }),
-        client_updated_at: at,
-      }),
-    );
+    const fileId = start.fileId;
+    // Behind the player's saves still queued, so none of them lands over the start.
+    await afterListeningSaves(uuid, async () => {
+      ok(
+        await postProgress({
+          book_uuid: uuid,
+          format: "audio",
+          audio_position_seconds: AUDIO_START_SECONDS,
+          ...(fileId === null ? {} : { book_file_id: fileId }),
+          client_updated_at: at,
+        }),
+      );
+    });
     return;
   }
   const page = start.anchor?.match(/^(pdf|comic)-page:/)?.[1];

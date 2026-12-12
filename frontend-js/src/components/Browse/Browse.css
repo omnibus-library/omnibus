@@ -432,7 +432,8 @@
 }
 .au-tally {
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 4px 24px;
   margin: 14px 0 0;
   font-family: var(--mono);
   font-size: 13px;

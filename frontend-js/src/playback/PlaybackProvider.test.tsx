@@ -353,6 +353,51 @@ describe("PlaybackProvider", () => {
     });
   });
 
+  describe("the end of the book", () => {
+    const finishes = () =>
+      wrote(writes, "PUT /api/read-status").filter(
+        (body) =>
+          (body as { reading_status: string }).reading_status === "finished",
+      );
+
+    it("writes no finish when a book booted at its end ends at once, as an unticked reread does", async () => {
+      mount();
+      act(() => player.open(UUID, null));
+      await waitFor(() => expect(player.ready).toBe(true));
+
+      act(() => {
+        audio().dispatchEvent(new Event("play"));
+        audio().dispatchEvent(new Event("ended"));
+      });
+      await waitFor(() =>
+        expect(wrote(writes, "PUT /api/read-status")).toHaveLength(1),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(finishes()).toEqual([]);
+    });
+
+    it("finishes a book once playback moved before its end", async () => {
+      mount();
+      act(() => player.open(UUID, null));
+      await waitFor(() => expect(player.ready).toBe(true));
+      act(() => {
+        player.seek(10_700);
+        player.seek(10_795);
+      });
+
+      act(() => {
+        audio().dispatchEvent(new Event("ended"));
+      });
+
+      await waitFor(() =>
+        expect(finishes()).toEqual([
+          expect.objectContaining({ book_uuid: UUID }),
+        ]),
+      );
+    });
+  });
+
   describe("unmount", () => {
     it("sends none of the position saves still queued, as the next account would send them", async () => {
       const held = deferred();

@@ -270,6 +270,10 @@ function FinishedList({ summary }: { summary: StatsSummary }) {
 export const dnfLabel = (percent: number | null | undefined) =>
   percent == null ? "DNF" : `DNF at ${percent}%`;
 
+/** What a screen reader says for the same row: "Did not finish at 34%". */
+const dnfSpoken = (percent: number | null | undefined) =>
+  percent == null ? "Did not finish" : `Did not finish at ${percent}%`;
+
 /** The reads in the window the reader did not finish, newest first; nothing when there are none. */
 function DnfList({ summary }: { summary: StatsSummary }) {
   const reads = summary.dnf_reads ?? [];
@@ -295,7 +299,10 @@ function DnfList({ summary }: { summary: StatsSummary }) {
               )}
             </div>
             <div className="st-drill-finished-rating mono">
-              {dnfLabel(read.furthest_percent)}
+              <span aria-hidden="true">{dnfLabel(read.furthest_percent)}</span>
+              <span className="sr-only">
+                {dnfSpoken(read.furthest_percent)}
+              </span>
             </div>
           </li>
         ))}
