@@ -1,21 +1,24 @@
 //  DeleteAccountTests.swift
-//  Deleting your own account: how long a locked account is told to wait, and
-//  what a refused delete says under the password field.
+//  Deleting your own account: how long a locked account is told to wait, what
+//  a refused delete says under the password field, and when Delete is offered.
 //
 //  The server answers a lockout with a 429 whose `Retry-After` is the only
-//  place the wait lives, and `APIClient` used to drop response headers, so the
-//  wait has to survive the trip into `APIError`.
+//  place the wait lives, so it has to survive the trip into `APIError`.
 
 import Foundation
 import Testing
 
 @testable import omnibus
 
-private func response(retryAfter: String?) throws -> HTTPURLResponse {
-    let url = try #require(URL(string: "https://books.example.org/api/auth/account"))
+private let accountPath = "/api/auth/account"
+
+private func response(
+    status: Int = 429, path: String = accountPath, retryAfter: String?
+) throws -> HTTPURLResponse {
+    let url = try #require(URL(string: "https://books.example.org\(path)"))
     return try #require(
         HTTPURLResponse(
-            url: url, statusCode: 429, httpVersion: "HTTP/1.1",
+            url: url, statusCode: status, httpVersion: "HTTP/1.1",
             headerFields: retryAfter.map { ["Retry-After": $0] }
         )
     )
@@ -41,10 +44,77 @@ struct RetryAfterTests {
     }
 }
 
+@Suite("APIClient.httpFailure")
+struct HTTPFailureTests {
+    @Test("returns the wait for a 429 with Retry-After on the delete route")
+    func returnsTheWaitForA429WithRetryAfterOnTheDeleteRoute() throws {
+        let body = Data("Account locked after too many failed password attempts".utf8)
+        let error = APIClient.httpFailure(try response(retryAfter: "600"), data: body)
+        guard case let .tooManyRequests(wait, message) = error else {
+            Issue.record("expected tooManyRequests, got \(error)")
+            return
+        }
+        #expect(wait == 600)
+        #expect(message == "Account locked after too many failed password attempts")
+    }
+
+    @Test("keeps a 429 with Retry-After on another route as http")
+    func keepsA429WithRetryAfterOnAnotherRouteAsHTTP() throws {
+        let error = APIClient.httpFailure(
+            try response(path: "/api/requests", retryAfter: "30"), data: Data()
+        )
+        guard case let .http(status, _) = error else {
+            Issue.record("expected http, got \(error)")
+            return
+        }
+        #expect(status == 429)
+    }
+
+    @Test("keeps a 429 without Retry-After on the delete route as http")
+    func keepsA429WithoutRetryAfterOnTheDeleteRouteAsHTTP() throws {
+        let error = APIClient.httpFailure(try response(retryAfter: nil), data: Data())
+        guard case let .http(status, _) = error else {
+            Issue.record("expected http, got \(error)")
+            return
+        }
+        #expect(status == 429)
+    }
+
+    @Test("carries the server's text for another status on the delete route")
+    func carriesTheServersTextForAnotherStatusOnTheDeleteRoute() throws {
+        let body = Data("Cannot remove the last administrator".utf8)
+        let error = APIClient.httpFailure(try response(status: 409, retryAfter: nil), data: body)
+        guard case let .http(status, message) = error else {
+            Issue.record("expected http, got \(error)")
+            return
+        }
+        #expect(status == 409)
+        #expect(message == "Cannot remove the last administrator")
+    }
+}
+
+@Suite("DeleteAccountSheet.canConfirm")
+struct CanConfirmTests {
+    @Test("waits for a password")
+    func waitsForAPassword() {
+        #expect(!DeleteAccountSheet.canConfirm(password: "", isDeleting: false))
+    }
+
+    @Test("accepts a typed password")
+    func acceptsATypedPassword() {
+        #expect(DeleteAccountSheet.canConfirm(password: "hunter2", isDeleting: false))
+    }
+
+    @Test("waits out a delete already in flight")
+    func waitsOutADeleteAlreadyInFlight() {
+        #expect(!DeleteAccountSheet.canConfirm(password: "hunter2", isDeleting: true))
+    }
+}
+
 @Suite("DeleteAccountRefusal.from")
 struct DeleteAccountRefusalTests {
-    @Test("shows the server message and marks the password for a 403")
-    func showsTheServerMessageAndMarksThePasswordForA403() {
+    @Test("returns the server message as a password error for a 403")
+    func returnsTheServerMessageAsAPasswordErrorForA403() {
         let refusal = DeleteAccountRefusal.from(
             APIError.http(status: 403, message: "Password is incorrect.")
         )
@@ -76,8 +146,8 @@ struct DeleteAccountRefusalTests {
         #expect(refusal == DeleteAccountRefusal(message: message, isPasswordError: false))
     }
 
-    @Test("shows the server message and leaves the password unmarked for the last administrator")
-    func showsTheServerMessageForTheLastAdministrator() {
+    @Test("returns the server message as a plain error for the last administrator")
+    func returnsTheServerMessageAsAPlainErrorForTheLastAdministrator() {
         let refusal = DeleteAccountRefusal.from(
             APIError.http(status: 409, message: "Cannot remove the last administrator")
         )

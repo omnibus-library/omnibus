@@ -40,6 +40,8 @@ markers=(
   "--uitest-reset"
   "--uitest-shell"
   "--uitest-book"
+  "--uitest-delete-account-succeeds"
+  "--uitest-delete-account-password"
   "omnibus.debug.screen"
   "omnibus.debug.orientation"
 )

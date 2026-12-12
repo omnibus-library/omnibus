@@ -15,7 +15,7 @@ enum APIError: LocalizedError {
     case invalidCredentials
     case tooManyAttempts
     case http(status: Int, message: String)
-    /// A 429 outside sign-in that said how long to wait, in seconds.
+    /// A locked account's 429 from the delete route, with the seconds to wait.
     case tooManyRequests(retryAfter: Int, message: String)
     case decoding(String)
     case transport(String)
@@ -512,10 +512,18 @@ actor APIClient {
             }
             throw APIError.unauthorized
         }
-        if http.statusCode == 429, let wait = Self.retryAfter(http) {
-            throw APIError.tooManyRequests(retryAfter: wait, message: Self.errorMessage(from: data))
+        throw Self.httpFailure(http, data: data)
+    }
+
+    /// The error for a non-success answer. Only the delete route's lockout 429
+    /// carries its wait: any other 429, a proxy's included, stays `.http`.
+    static func httpFailure(_ http: HTTPURLResponse, data: Data) -> APIError {
+        let message = errorMessage(from: data)
+        if http.statusCode == 429, http.url?.path.hasSuffix("/api/auth/account") == true,
+           let wait = retryAfter(http) {
+            return .tooManyRequests(retryAfter: wait, message: message)
         }
-        throw APIError.http(status: http.statusCode, message: Self.errorMessage(from: data))
+        return .http(status: http.statusCode, message: message)
     }
 
     /// `Retry-After` as whole seconds; `nil` when absent or an HTTP-date.
