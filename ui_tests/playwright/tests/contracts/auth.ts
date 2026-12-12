@@ -20,9 +20,9 @@ export const auth = {
   register: (status = 200): ExpectMutationOptions =>
     post(authUrls.register, undefined, status),
 
-  deleteAccount: (): ExpectMutationOptions => ({
+  deleteAccount: (status = 204): ExpectMutationOptions => ({
     method: "DELETE",
     url: authUrls.account,
-    expectedStatus: 204,
+    expectedStatus: status,
   }),
 };

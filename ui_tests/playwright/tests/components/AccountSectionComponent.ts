@@ -26,6 +26,7 @@ export class AccountSectionComponent extends BaseComponent {
   readonly deleteDialog: Locator;
   readonly deletePasswordField: Locator;
   readonly confirmDeleteButton: Locator;
+  readonly deleteError: Locator;
 
   readonly passwordHeading: Locator;
   readonly passwordCard: Locator;
@@ -72,6 +73,7 @@ export class AccountSectionComponent extends BaseComponent {
     this.deleteDialog = page.getByTestId("delete-account-dialog");
     this.deletePasswordField = this.deleteDialog.getByLabel("Password");
     this.confirmDeleteButton = page.getByTestId("delete-account-confirm");
+    this.deleteError = this.deleteDialog.getByRole("alert");
 
     this.passwordHeading = page.getByRole("heading", {
       level: 3,
