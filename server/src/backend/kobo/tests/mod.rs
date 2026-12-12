@@ -13,6 +13,7 @@ mod origin;
 mod resources;
 mod state;
 mod state_statistics;
+mod status;
 mod sync;
 
 use axum::{

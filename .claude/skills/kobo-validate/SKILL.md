@@ -33,18 +33,18 @@ The control API listens on `127.0.0.1:<port>`. Every action answers `{"code", "m
 
 | Route | Body | Does |
 |---|---|---|
-| `GET /device` | | the device's library: per book `archived`, `downloaded`, `reading.status`, `reading.bookmark` |
+| `GET /device` | | the device's library: per book `archived`, `downloaded`, `reading.status`, `reading.bookmark`, `reading.times_started` |
 | `POST /actions/sync` | `{}` | one full sync → `synced` |
 | `POST /actions/download` | `{"books":[uuid…]}` | download as KEPUB → `downloaded` |
 | `POST /actions/read-to` | `{"book","passage"}` | read to a passage (six words from a `koboSpan` in the device's own file) and push state → `state_sent` |
-| `POST /actions/read` | `{"book","percent","location"?}` | read to a percent (optionally a `{"source","value"}` KoboSpan) → `state_sent` |
+| `POST /actions/read` | `{"book","percent","location"?,"restart"?}` | read to a percent (optionally a `{"source","value"}` KoboSpan) → `state_sent`. Opening a `ReadyToRead` or `Finished` book adds one to `TimesStartedReading`; `"restart":true` adds one even while `Reading` |
 | `POST /actions/finish` | `{"book"}` | finish a book → `state_sent` |
 | `POST /actions/highlight-words` | `{"book","passage","color","note"}` | highlight a passage |
 | `POST /actions/highlight` | `{"book","text","color","note"?,"location"}` | highlight an exact span range |
 | `POST /actions/delete-highlight` | `{"book","highlight"}` | delete a highlight by id |
 | `GET /requests` · `PUT /reset` | | the requests the device made; wipe the device |
 
-Check every result from the web side (`GET /api/progress/<uuid>`, `GET /api/read-status/<uuid>`, the book's highlights). Never trust the device's own view alone.
+Check every result from the web side (`GET /api/progress/<uuid>`, `GET /api/read-status/<uuid>` — read `reading_status`, the six-valued one — `GET /api/read-status/<uuid>/reads`, the book's highlights). Set a status on the web with `PUT /api/read-status` `{"book_uuid","reading_status"}`. Never trust the device's own view alone.
 
 ## 4. Scenarios
 
@@ -53,13 +53,19 @@ Run these, each with an observable pass condition:
 1. **Delivery:** after a sync both shelf books are in the library, and they download as KEPUB (the file holds `koboSpan`s).
 2. **Position, device → web:** `read-to` a passage, sync. The web shows the same percent and a `kobo_location`.
 3. **Position, web → device:** post a web position at least 10 points away, sync. The device's bookmark moves to it.
-4. **Read status both ways:** finish on the device → the web shows `finished`. Mark it `reading` on the web → the device follows.
+4. **Read status both ways:** finish on the device → the web shows `finished`. Mark it `reading` on the web → the device follows. The full mapping is in [docs/kobo.md](../../../docs/kobo.md#read-status):
+   - **DNF:** mark it `dnf` on the web, sync → the device shows `Reading` and keeps its bookmark. A device `read` at the same percent leaves the web on `dnf`.
+   - **Want to read:** mark it `want_to_read`, sync → the device shows `ReadyToRead`; then `read` a few percent → the web shows `reading` with one open read.
+   - **Finishing a reread:** with the book `rereading` on the web, `finish` on the device → `finished`, with two finished reads.
+   - **Restart:** with the book `finished` on the device and the web, `read` it (a new start) → the web shows `rereading`. `finish` → `finished` again.
+   - **Reread from the beginning:** on a finished book, choose `reading` on the web and `POST /api/progress` `{"book_uuid","format":"epub","progress_percent":0}`, sync → the device's bookmark is at 0.
 5. **Highlights both ways:** a device highlight reaches the web with its colour and note. A web highlight reaches the device. A delete on either side disappears from the other.
 6. **Removal:** turning the shelf's sync off archives its books on the next sync.
 
 Then the **cross-client interleavings**, where one client changes one field and the other client then acts on a different one. These catch what one-way flows miss:
 
 - web marks **Unread**, then the device reads → the web shows `reading` again;
+- web marks **Finished** while the device still shows `Reading`, then the device reads on before syncing → a `rereading` read opens, because the mock re-stamps `StatusInfo.LastModified` on every `read`, so its `Reading` is dated after the finish. Only a status dated before the finish leaves it `finished`; the server suite's `kobo_stale_reading_before_finish_opens_nothing` covers that case;
 - web moves the position, then the device changes the status (and the reverse): neither change erases the other;
 - a web change in the **same second** as a sync: the next sync announces it, and a state saved in the sync's own second is announced again on the next request within that second (at most about a second of repeats, also across the pages of one `continue` chain), then settles, so a repeated identical item is expected, not a bug. Report a missed change, and don't sleep it away.
 

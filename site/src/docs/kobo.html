@@ -186,7 +186,7 @@ api_endpoint=http://192.168.1.10:3000/kobo/&lt;the rest of your URL&gt;</code></
     <tr><td>Books</td><td>Every book on your synced shelves. An EPUB goes as a KEPUB; a book that's only a comic (CBZ) or only a PDF goes as that file. Audiobooks never go.</td><td>No</td></tr>
     <tr><td>Book details</td><td>Title, authors, series and number, description, language and cover, with your edits</td><td>No</td></tr>
     <tr><td>Your place</td><td>Yes</td><td>Yes</td></tr>
-    <tr><td>Read status</td><td>Unread, reading or finished</td><td>Unread, reading or finished</td></tr>
+    <tr><td>Read status</td><td>Unread and Want to read show as unread; Reading, Rereading and DNF as reading, so the Kobo keeps your place; Finished as finished</td><td>Finishing a book on the Kobo finishes it. Starting a finished book again on the Kobo starts a reread.</td></tr>
     <tr><td>Highlights and notes</td><td>EPUB only</td><td>EPUB only</td></tr>
     <tr><td>Reading time</td><td>No</td><td>Each sitting, counted in <a href="stats-and-goals.html">Stats</a></td></tr>
     <tr><td>Star rating</td><td>No</td><td>Rating a book on the Kobo sets your rating; clearing it clears yours</td></tr>
@@ -196,6 +196,9 @@ api_endpoint=http://192.168.1.10:3000/kobo/&lt;the rest of your URL&gt;</code></
 <h3 id="your-place">Your place</h3>
 <p>Read on the Kobo, then open the book on the web or your phone, and it opens where you stopped; it works the other way round too. For an EPUB, Omnibus translates between the Kobo's position and the web reader's, so both land on the same passage. When it can't place a position exactly, they meet at the same percentage. PDFs and comics always sync by percentage.</p>
 <p>When two devices disagree, the change that happened last wins, by when you made it on its own device rather than when it reached the server. If you've linked a book's ebook and audiobook and set them to follow each other, the Kobo opens where you stopped listening; see <a href="ebook-and-audiobook.html">Ebook and audiobook together</a>.</p>
+
+<h3 id="read-status">Read status</h3>
+<p>The Kobo has three statuses to Omnibus's six, so it shows each the nearest way it can. Coming back, only finishing a book on the Kobo changes its status in Omnibus. Marking a book unread on the Kobo doesn't, because the Kobo calls every book it hasn't opened unread. Reading does: open an unread or Want to read book on the Kobo and it becomes Reading; read a DNF book for five minutes, turn pages in a finished one and read it for five minutes, or start a finished one again, and a new read opens.</p>
 
 <h3 id="highlights">Highlights and notes</h3>
 <p>Highlights you make on the Kobo go up to Omnibus on the next sync. They show on the book's <strong>Highlights</strong> tab, and in Omnibus's readers at the same words wherever Omnibus can work out the matching place. Highlights you make in Omnibus go down to the Kobo, and later recolours, note edits and deletes follow them. See <a href="highlights-and-bookmarks.html">Highlights and bookmarks</a> for making them.</p>

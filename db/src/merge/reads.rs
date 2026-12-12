@@ -7,12 +7,17 @@
 //! summary is then worked out again from the merged reads rather than trusted
 //! to the latest-wins dedupe, keeping the newer of the two Unread / Want to read
 //! choices.
+//!
+//! A snapshot written before reads existed names none: the upgrade made one read
+//! on the survivor from the merged status. Undo then gives each book a read that
+//! matches the status the snapshot restores to it, so working the status out again
+//! keeps that status.
 
 use sqlx::Transaction;
 
 use crate::read_status::{resummarize_tx, ReadStatusError};
 
-use super::curation::{ClosedRead, ReadStatusRow};
+use super::curation::{ClosedRead, CurationSnapshot, ReadStatusRow};
 use super::MergeError;
 
 impl From<ReadStatusError> for MergeError {
@@ -96,14 +101,15 @@ pub(super) async fn settle_summaries(
 
 /// During undo, once the reads are back on their books: reopen each read the merge
 /// closed that still ends where the merge ended it (a reader who changed it since
-/// keeps their change), then work every reader's status out again on both books.
+/// keeps their change), give a snapshot from before reads its matching reads, then
+/// work every reader's status out again on both books.
 pub(super) async fn restore_reads(
     tx: &mut Transaction<'_, sqlx::Sqlite>,
     source_uuid: &str,
     target_uuid: &str,
-    closed: &[ClosedRead],
+    snap: &CurationSnapshot,
 ) -> Result<(), MergeError> {
-    for read in closed {
+    for read in &snap.closed_open_reads {
         sqlx::query(
             "UPDATE reading_attempts SET outcome = NULL, ended_at = NULL
               WHERE id = ?1 AND outcome = 'dnf' AND ended_at = ?2 AND deleted_at IS NULL
@@ -118,11 +124,154 @@ pub(super) async fn restore_reads(
         .execute(&mut **tx)
         .await?;
     }
+    restore_pre_reads_status(tx, source_uuid, target_uuid, snap).await?;
     for book in [source_uuid, target_uuid] {
         for user in readers_of(tx, &[book]).await? {
             resummarize_tx(tx, user, book).await?;
         }
     }
+    Ok(())
+}
+
+/// The read a pre-reads summary row stood for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PreRead {
+    /// A finished read ending at the row's `finished_at`, which may be unknown.
+    Finished(Option<i64>),
+    Open,
+}
+
+impl PreRead {
+    fn ended_at(self) -> Option<i64> {
+        match self {
+            Self::Finished(end) => end,
+            Self::Open => None,
+        }
+    }
+}
+
+/// The read a summary row from before reads existed stood for; `None` for a row
+/// with no read behind it, or one written since, which carries its count.
+fn pre_reads_read(row: &ReadStatusRow) -> Option<PreRead> {
+    match row.status.as_str() {
+        _ if row.read_count > 0 => None,
+        "finished" => Some(PreRead::Finished(row.finished_at)),
+        "reading" => Some(PreRead::Open),
+        _ => None,
+    }
+}
+
+/// Hand each book a read matching the pre-reads status undo restored to it: the
+/// source takes the read the upgrade made on the survivor unless the target's own
+/// status needs it too, and whichever book still lacks one gets one made up.
+async fn restore_pre_reads_status(
+    tx: &mut Transaction<'_, sqlx::Sqlite>,
+    source_uuid: &str,
+    target_uuid: &str,
+    snap: &CurationSnapshot,
+) -> Result<(), sqlx::Error> {
+    for row in &snap.source_status {
+        let Some(read) = pre_reads_read(row) else {
+            continue;
+        };
+        if !restored(tx, source_uuid, row).await?
+            || matching_read(tx, row.user_id, source_uuid, read)
+                .await?
+                .is_some()
+        {
+            continue;
+        }
+        let target_needs_it = snap
+            .target_status
+            .iter()
+            .any(|t| t.user_id == row.user_id && pre_reads_read(t) == Some(read));
+        let found = if target_needs_it {
+            None
+        } else {
+            matching_read(tx, row.user_id, target_uuid, read).await?
+        };
+        match found {
+            Some(id) => {
+                sqlx::query("UPDATE reading_attempts SET book_uuid = ? WHERE id = ?")
+                    .bind(source_uuid)
+                    .bind(id)
+                    .execute(&mut **tx)
+                    .await?;
+            }
+            None => insert_pre_reads_read(tx, row.user_id, source_uuid, read).await?,
+        }
+    }
+    for row in &snap.target_status {
+        let Some(read) = pre_reads_read(row) else {
+            continue;
+        };
+        if restored(tx, target_uuid, row).await?
+            && matching_read(tx, row.user_id, target_uuid, read)
+                .await?
+                .is_none()
+        {
+            insert_pre_reads_read(tx, row.user_id, target_uuid, read).await?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether undo left `row`'s status on `book_uuid`: it skips readers a later merge
+/// or a deleted account claimed.
+async fn restored(
+    tx: &mut Transaction<'_, sqlx::Sqlite>,
+    book_uuid: &str,
+    row: &ReadStatusRow,
+) -> Result<bool, sqlx::Error> {
+    let status: Option<String> = sqlx::query_scalar(
+        "SELECT status FROM book_read_status WHERE user_id = ? AND book_uuid = ?",
+    )
+    .bind(row.user_id)
+    .bind(book_uuid)
+    .fetch_optional(&mut **tx)
+    .await?;
+    Ok(status.as_deref() == Some(row.status.as_str()))
+}
+
+/// A live read of `user_id` on `book_uuid` like `read` (see [`pre_reads_read`]).
+async fn matching_read(
+    tx: &mut Transaction<'_, sqlx::Sqlite>,
+    user_id: i64,
+    book_uuid: &str,
+    read: PreRead,
+) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT id FROM reading_attempts
+          WHERE user_id = ?1 AND book_uuid = ?2 AND deleted_at IS NULL
+            AND CASE WHEN ?3 THEN outcome = 'finished' AND ended_at IS ?4
+                     ELSE outcome IS NULL END
+          ORDER BY id LIMIT 1",
+    )
+    .bind(user_id)
+    .bind(book_uuid)
+    .bind(read != PreRead::Open)
+    .bind(read.ended_at())
+    .fetch_optional(&mut **tx)
+    .await
+}
+
+/// Make up the read the upgrade would have made for a pre-reads status.
+async fn insert_pre_reads_read(
+    tx: &mut Transaction<'_, sqlx::Sqlite>,
+    user_id: i64,
+    book_uuid: &str,
+    read: PreRead,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO reading_attempts (user_id, book_uuid, ended_at, outcome, origin)
+         VALUES (?, ?, ?, ?, 'migration')",
+    )
+    .bind(user_id)
+    .bind(book_uuid)
+    .bind(read.ended_at())
+    .bind((read != PreRead::Open).then_some("finished"))
+    .execute(&mut **tx)
+    .await?;
     Ok(())
 }
 

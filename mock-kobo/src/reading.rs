@@ -79,6 +79,10 @@ pub struct Reading {
     pub status: ReadStatus,
     pub status_modified: Option<i64>,
     pub bookmark: Option<Bookmark>,
+    /// How many times the device has started the book (`TimesStartedReading`). The
+    /// device's own count: the server never sends one back.
+    #[serde(default)]
+    pub times_started: u32,
 }
 
 impl Reading {
@@ -132,12 +136,16 @@ pub fn rfc3339(epoch: i64) -> String {
         .unwrap_or_else(|_| "1970-01-01T00:00:00Z".to_owned())
 }
 
-/// The `PUT library/<book>/state` body for `reading`'s current status (and,
-/// for a read, its bookmark), every sub-object stamped RFC 3339.
+/// The `PUT library/<book>/state` body for `reading`'s current status and start
+/// count (and, for a read, its bookmark), every sub-object stamped RFC 3339.
 pub fn state_put_body(reading: &Reading, sent: StateSent) -> Value {
     let status_at = reading.status_modified.unwrap_or(0);
     let mut entry = json!({
-        "StatusInfo": { "Status": reading.status, "LastModified": rfc3339(status_at) },
+        "StatusInfo": {
+            "Status": reading.status,
+            "LastModified": rfc3339(status_at),
+            "TimesStartedReading": reading.times_started,
+        },
     });
     if sent == StateSent::Read {
         if let Some(bookmark) = &reading.bookmark {

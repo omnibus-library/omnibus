@@ -65,6 +65,7 @@ fn reading_apply_adopts_a_status_stamped_newer_than_its_own() {
     let mut reading = Reading {
         status: ReadStatus::ReadyToRead,
         status_modified: Some(1_000),
+        times_started: 0,
         bookmark: None,
     };
 
@@ -79,6 +80,7 @@ fn reading_apply_keeps_its_status_when_the_server_stamp_is_older() {
     let mut reading = Reading {
         status: ReadStatus::Reading,
         status_modified: Some(2_000),
+        times_started: 0,
         bookmark: None,
     };
 
@@ -97,6 +99,7 @@ fn reading_apply_keeps_its_bookmark_when_the_server_stamp_is_equal() {
     let mut reading = Reading {
         status: ReadStatus::Reading,
         status_modified: None,
+        times_started: 0,
         bookmark: Some(own.clone()),
     };
 
@@ -124,6 +127,7 @@ fn reading_apply_reconciles_status_and_bookmark_independently() {
     let mut reading = Reading {
         status: ReadStatus::Reading,
         status_modified: Some(5_000),
+        times_started: 0,
         bookmark: None,
     };
 
@@ -144,6 +148,7 @@ fn reading_apply_adopts_a_newer_ready_to_read_over_its_own_reading_status() {
     let mut reading = Reading {
         status: ReadStatus::Reading,
         status_modified: Some(1_000),
+        times_started: 0,
         bookmark: None,
     };
 
@@ -185,6 +190,7 @@ async fn sync_now_keeps_its_own_bookmark_when_the_server_sends_it_unstamped() {
     device.library.get_mut("book-1").unwrap().reading = Reading {
         status: ReadStatus::ReadyToRead,
         status_modified: None,
+        times_started: 0,
         bookmark: Some(Bookmark {
             percent: Percent::new(30),
             location: None,
@@ -247,6 +253,7 @@ async fn attempt_state_puts_status_and_bookmark_stamped_rfc3339() {
     let mut device = device_with_reading(Reading {
         status: ReadStatus::Reading,
         status_modified: Some(1_700_000_000),
+        times_started: 0,
         bookmark: Some(Bookmark {
             percent: Percent::new(42),
             location: None,
@@ -270,12 +277,30 @@ async fn attempt_state_puts_status_and_bookmark_stamped_rfc3339() {
     );
 }
 
+#[test]
+fn state_put_body_carries_times_started_reading() {
+    let reading = Reading {
+        status: ReadStatus::Reading,
+        status_modified: Some(1_700_000_000),
+        bookmark: None,
+        times_started: 3,
+    };
+
+    let body = super::state_put_body(&reading, StateSent::Finish);
+
+    assert_eq!(
+        body["ReadingStates"][0]["StatusInfo"]["TimesStartedReading"],
+        3
+    );
+}
+
 #[tokio::test]
 async fn attempt_state_puts_only_status_info_for_a_finish() {
     let stub = spawn_stub(Stub::default()).await;
     let mut device = device_with_reading(Reading {
         status: ReadStatus::Finished,
         status_modified: Some(1_700_000_000),
+        times_started: 0,
         bookmark: None,
     });
 
@@ -296,6 +321,7 @@ async fn attempt_state_sends_the_kobospan_location_when_given() {
     let mut device = device_with_reading(Reading {
         status: ReadStatus::Reading,
         status_modified: Some(1_700_000_000),
+        times_started: 0,
         bookmark: Some(Bookmark {
             percent: Percent::new(42),
             location: Some(KoboSpan {
@@ -335,6 +361,7 @@ async fn attempt_state_fails_with_state_put_result_when_a_sub_result_is_not_succ
     let mut device = device_with_reading(Reading {
         status: ReadStatus::Finished,
         status_modified: Some(1),
+        times_started: 0,
         bookmark: None,
     });
 
@@ -362,6 +389,7 @@ async fn attempt_state_fails_rejected_when_the_put_answers_500() {
     let mut device = device_with_reading(Reading {
         status: ReadStatus::Finished,
         status_modified: Some(1),
+        times_started: 0,
         bookmark: None,
     });
 
@@ -380,6 +408,7 @@ async fn attempt_state_fails_bad_response_when_the_reply_is_not_a_state_reply() 
     let mut device = device_with_reading(Reading {
         status: ReadStatus::Finished,
         status_modified: Some(1),
+        times_started: 0,
         bookmark: None,
     });
 
@@ -393,6 +422,7 @@ async fn attempt_state_fails_with_transport_when_the_server_is_unreachable() {
     let mut device = device_with_reading(Reading {
         status: ReadStatus::Finished,
         status_modified: Some(1),
+        times_started: 0,
         bookmark: None,
     });
 
