@@ -383,17 +383,19 @@ class SwitchingViewModelRemoveActiveTest : DescribeSpec({
 
             context("when another library remains") {
 
-                it("syncs first, when the library has unsent changes") {
-                    val sync = TestLibrarySync().apply { hasUnsynced = true }
+                context("when the library has unsent changes") {
+                    it("syncs first") {
+                        val sync = TestLibrarySync().apply { hasUnsynced = true }
 
-                    sut(
-                        route = SwitchingRoute("home", kind = SwitchKind.RemoveActive),
-                        libraries = TestLibrariesRepository(listOf(home(), work())),
-                        sync = sync,
-                    )
-                    mainDispatcher.scheduler.advanceUntilIdle()
+                        sut(
+                            route = SwitchingRoute("home", kind = SwitchKind.RemoveActive),
+                            libraries = TestLibrariesRepository(listOf(home(), work())),
+                            sync = sync,
+                        )
+                        mainDispatcher.scheduler.advanceUntilIdle()
 
-                    sync.syncCalls shouldBe 1
+                        sync.syncCalls shouldBe 1
+                    }
                 }
 
                 it("commits the removal without the flag") {

@@ -9,7 +9,7 @@
     <!-- %1$s is the server's host. -->
     <string name="libraries_delete_account_body">Your account on %1$s is deleted right away. Your other libraries aren’t affected. This cannot be undone.</string>
     <string name="libraries_delete_account_removed_label">Removed</string>
-    <string name="libraries_delete_account_removed">Reading progress and stats · highlights and notes, including shared ones · journal and reviews · shelves and wishlist · book requests · club memberships (clubs you own pass to the next member)</string>
+    <string name="libraries_delete_account_removed">Reading progress and stats · highlights and notes, including shared ones · journal and reviews, and their share links · shelves and wishlist · book requests · club memberships (clubs you own pass to the next member)</string>
     <string name="libraries_delete_account_stays_label">Stays</string>
     <string name="libraries_delete_account_stays">Books · metadata edits and merges · club suggestions</string>
     <string name="libraries_delete_account_password">Password</string>

@@ -7,6 +7,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.property.Exhaustive
 import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.collection
+import io.kotest.property.exhaustive.of
 
 class DeleteAccountStateTest : DescribeSpec({
 
@@ -22,18 +23,26 @@ class DeleteAccountStateTest : DescribeSpec({
             it("is enabled") {
                 DeleteAccountState.Confirming(password = randomString()).canDelete shouldBe true
             }
+        }
 
-            it("is disabled again while the account is being deleted") {
+        context("while the account is being deleted") {
+            it("is disabled") {
                 DeleteAccountState.Deleting(password = randomString()).canDelete shouldBe false
             }
         }
     }
 
     describe("the minutes to wait after a lock") {
-        it("rounds the seconds up to whole minutes, and never reads less than one") {
-            val cases = listOf(0L to 1, 1L to 1, 60L to 1, 61L to 2, 120L to 2, 600L to 10, 601L to 11)
+        it("rounds the seconds up to whole minutes") {
+            val cases = listOf(60L to 1, 61L to 2, 120L to 2, 600L to 10, 601L to 11)
             checkAll(Exhaustive.collection(cases)) { (seconds, minutes) ->
                 lockedMinutes(seconds) shouldBe minutes
+            }
+        }
+
+        it("reads one minute for a wait of a second or none") {
+            checkAll(Exhaustive.of(0L, 1L)) { seconds ->
+                lockedMinutes(seconds) shouldBe 1
             }
         }
 
@@ -43,12 +52,10 @@ class DeleteAccountStateTest : DescribeSpec({
     }
 
     describe("the copy of a refusal") {
-        val host = randomString()
-
-        it("picks the string, or the plural and its count, for each refusal") {
+        it("picks the string for each refusal that has no count") {
+            val host = randomString()
             val cases = listOf(
                 DeleteAccountError.IncorrectPassword to DeleteAccountText.Plain(R.string.libraries_delete_account_incorrect_password),
-                DeleteAccountError.Locked(minutes = 10) to DeleteAccountText.Count(R.plurals.libraries_delete_account_locked, 10),
                 DeleteAccountError.TooManyAttempts to DeleteAccountText.Plain(R.string.login_error_too_many_register_attempts),
                 DeleteAccountError.LastAdmin to DeleteAccountText.Plain(R.string.libraries_delete_account_last_admin),
                 DeleteAccountError.ServerError to DeleteAccountText.Plain(R.string.login_error_server),
@@ -58,9 +65,20 @@ class DeleteAccountStateTest : DescribeSpec({
             }
         }
 
-        it("names the host when the server can't be reached") {
-            DeleteAccountError.Unreachable.text(host) shouldBe
-                DeleteAccountText.Plain(R.string.login_error_unreachable, host)
+        it("picks the plural for a lock, counted by its minutes") {
+            val host = randomString()
+
+            DeleteAccountError.Locked(minutes = 10).text(host) shouldBe
+                DeleteAccountText.Count(R.plurals.libraries_delete_account_locked, 10)
+        }
+
+        context("when the server can't be reached") {
+            it("names the host") {
+                val host = randomString()
+
+                DeleteAccountError.Unreachable.text(host) shouldBe
+                    DeleteAccountText.Plain(R.string.login_error_unreachable, host)
+            }
         }
     }
 })

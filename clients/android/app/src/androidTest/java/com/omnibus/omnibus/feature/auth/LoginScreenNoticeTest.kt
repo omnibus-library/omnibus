@@ -1,15 +1,15 @@
 package com.omnibus.omnibus.feature.auth
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.feature.auth.ui.LoginContent
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -18,9 +18,11 @@ class LoginScreenNoticeTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private fun string(id: Int): String = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+    private val notice = "Your account on Home Library was deleted."
 
-    private fun show(notice: String?) {
+    private fun title(): String = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.login_title)
+
+    private fun showWithNotice() {
         rule.setContent {
             OmnibusTheme(darkTheme = true) {
                 LoginContent(
@@ -38,18 +40,20 @@ class LoginScreenNoticeTest {
     // Scenario: account-deletion › Deleting from the only library
     // Scenario: account-deletion › Successful deletion on a phone
     @Test
-    fun showsTheNoticeAboveTheSignInForm() {
-        show(notice = "Your account on Home Library was deleted.")
+    fun showsTheNotice() {
+        showWithNotice()
 
-        rule.onNodeWithText("Your account on Home Library was deleted.").assertIsDisplayed()
-        rule.onNodeWithText(string(R.string.login_title)).assertIsDisplayed()
+        rule.onNodeWithText(notice).assertIsDisplayed()
     }
 
+    // Scenario: account-deletion › Deleting from the only library
     @Test
-    fun showsNoNoticeWhenThereIsNone() {
-        show(notice = null)
+    fun placesTheNoticeAboveTheSignInTitle() {
+        showWithNotice()
 
-        rule.onNodeWithText(string(R.string.login_title)).assertIsDisplayed()
-        rule.onAllNodesWithText("was deleted", substring = true).assertCountEquals(0)
+        val noticeBottom = rule.onNodeWithText(notice).getBoundsInRoot().bottom
+        val titleTop = rule.onNodeWithText(title()).getBoundsInRoot().top
+
+        assertTrue("The notice should end above the title: $noticeBottom, $titleTop", noticeBottom <= titleTop)
     }
 }

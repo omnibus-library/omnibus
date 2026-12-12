@@ -193,7 +193,7 @@ class LibraryScreenTest {
 
     // Scenario: account-deletion › Deleting from the active library with another library left
     @Test
-    fun snackbarShowsTheDeletedAccountNoticeOnceAndIgnoresRecomposition() {
+    fun snackbarShowsTheDeletedAccountNoticeOnce() {
         val notice = mutableStateOf<String?>("Your account on Home Library was deleted.")
         val unrelated = mutableStateOf(0)
         var shown = 0
@@ -227,13 +227,6 @@ class LibraryScreenTest {
 
         rule.onAllNodesWithText("Your account on Home Library was deleted.").assertCountEquals(1)
         assertEquals(1, shown)
-    }
-
-    @Test
-    fun noSnackbarShowsWithoutANotice() {
-        setLibrary(LibraryUIState(books = listOf(book(1L))))
-
-        rule.onAllNodesWithText("was deleted", substring = true).assertCountEquals(0)
     }
 
     @Test

@@ -463,6 +463,12 @@ internal fun LoginContent(
     }
     }
 
+/** The notice card's dot and outline. */
+private object NoticeDefaults {
+    val DotSize = 8.dp
+    val Border = 0.5.dp
+}
+
 /** A card above the sign-in form that tells the reader something that already happened: an ok-coloured dot and a line. */
 @Composable
 private fun Notice(text: String) {
@@ -472,13 +478,13 @@ private fun Notice(text: String) {
         Modifier
             .fillMaxWidth()
             .background(palette.bg2, shape)
-            .border(0.5.dp, palette.line, shape)
+            .border(NoticeDefaults.Border, palette.line, shape)
             .padding(horizontal = Spacing.lg, vertical = Spacing.md)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(8.dp).background(palette.ok, CircleShape))
+        Box(Modifier.size(NoticeDefaults.DotSize).background(palette.ok, CircleShape))
         Text(text = text, style = uiTextStyle(16, FontWeight.Normal, palette.ink0))
     }
 }

@@ -1346,9 +1346,11 @@ class DefaultAuthRepositoryTest : DescribeSpec({
                 }
             }
 
-            it("returns TooManyAttempts when Retry-After is absent, not a number or negative") {
-                checkAll(Exhaustive.of(null, "", "soon", "-5", "Wed, 21 Oct 2026 07:28:00 GMT")) { retryAfter ->
-                    deleteAnswering(tooMany(retryAfter)) shouldBe AuthDeleteAccountResult.TooManyAttempts
+            context("when Retry-After is absent, not a number or negative") {
+                it("returns TooManyAttempts") {
+                    checkAll(Exhaustive.of(null, "", "soon", "-5", "Wed, 21 Oct 2026 07:28:00 GMT")) { retryAfter ->
+                        deleteAnswering(tooMany(retryAfter)) shouldBe AuthDeleteAccountResult.TooManyAttempts
+                    }
                 }
             }
         }

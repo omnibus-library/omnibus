@@ -11,32 +11,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Radius
 import com.omnibus.omnibus.ui.theme.Spacing
 import com.omnibus.omnibus.ui.theme.uiTextStyle
-
-/** Test tags for deleting an account. */
-internal object DeleteAccountTestTags {
-    const val BUTTON = "delete-account-button"
-    const val TITLE = "delete-account-title"
-    const val PASSWORD = "delete-account-password"
-    const val CONFIRM = "delete-account-confirm"
-    const val CANCEL = "delete-account-cancel"
-}
-
-/** The values the "Delete account…" button derives from the palette. */
-private object DeleteAccountButtonDefaults {
-    /** The danger colour as a faint tint behind the button, so it reads as more serious than Remove library. */
-    val container: Color
-        @Composable get() = OmnibusTheme.palette.badText.copy(alpha = 0.12f)
-}
 
 /**
  * The "Delete account…" button on the detail screen, tinted in the danger colour, with the line under it that says
@@ -52,11 +33,10 @@ internal fun DeleteAccountSection(host: String, onClick: () -> Unit, modifier: M
             onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .testTag(DeleteAccountTestTags.BUTTON),
-            border = BorderStroke(1.dp, palette.badText),
+                .heightIn(min = DeleteAccountDefaults.MinButtonHeight),
+            border = BorderStroke(DeleteAccountDefaults.ButtonBorder, palette.badText),
             colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = DeleteAccountButtonDefaults.container,
+                containerColor = DeleteAccountDefaults.tint(palette),
                 contentColor = palette.badText,
             ),
             shape = RoundedCornerShape(Radius.lg),
@@ -68,7 +48,7 @@ internal fun DeleteAccountSection(host: String, onClick: () -> Unit, modifier: M
         }
         Text(
             stringResource(R.string.libraries_delete_account_hint, host),
-            style = uiTextStyle(14, FontWeight.Normal, palette.ink2),
+            style = uiTextStyle(DeleteAccountDefaults.HintSize, FontWeight.Normal, palette.ink2),
         )
     }
 }

@@ -14,7 +14,6 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -41,7 +40,6 @@ import com.omnibus.omnibus.data.libraries.LibrariesRepository
 import com.omnibus.omnibus.data.libraries.LibraryRemoval
 import com.omnibus.omnibus.data.libraries.LibrarySyncResult
 import com.omnibus.omnibus.data.libraries.local.LibraryTokenStore
-import com.omnibus.omnibus.feature.libraries.deleteaccount.DeleteAccountTestTags
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -306,67 +304,80 @@ class LibraryDetailScreenTest {
         }
     }
 
-    // Scenario: account-deletion › Reader finds the option
-    @Test
-    fun offersDeleteAccountWithTheServersHostAndWhatItDeletes() {
-        showScreen(home.copy(isActive = false))
-
-        rule.waitUntil(timeoutMillis = 5_000) {
-            rule.onAllNodesWithTag(DeleteAccountTestTags.BUTTON).fetchSemanticsNodes().isNotEmpty()
-        }
-        rule.onNodeWithTag(DeleteAccountTestTags.BUTTON).performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Delete account…").assertIsDisplayed()
-        rule.onNode(hasText("Deletes your account on books.home.lan", substring = true)).assertIsDisplayed()
+    /** Waits until the screen has read its library, which the view model's flow delivers after composition. */
+    private fun waitForText(text: String) {
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    // Scenario: account-deletion › Reader finds the option
     @Test
-    fun saysUnderRemoveLibraryThatTheAccountStays() {
-        showScreen()
+    fun offersDeleteAccount() {
+        showScreen(home.copy(isActive = false))
+        waitForText("Delete account…")
 
-        rule.waitUntil(timeoutMillis = 5_000) {
-            rule.onAllNodesWithText(rule.activity.getString(R.string.libraries_remove_button)).fetchSemanticsNodes().isNotEmpty()
-        }
-        rule.onNode(hasText("Your account stays.", substring = true)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Delete account…").performScrollTo().assertIsDisplayed()
     }
 
     // Scenario: account-deletion › Reader finds the option
     @Test
     fun offersDeleteAccountOnTheActiveLibraryToo() {
         showScreen(home.copy(isActive = true))
+        waitForText("Delete account…")
 
-        rule.waitUntil(timeoutMillis = 5_000) {
-            rule.onAllNodesWithTag(DeleteAccountTestTags.BUTTON).fetchSemanticsNodes().isNotEmpty()
-        }
-        rule.onNodeWithTag(DeleteAccountTestTags.BUTTON).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Delete account…").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun namesTheServersHostUnderDeleteAccount() {
+        showScreen(home.copy(isActive = false))
+        waitForText("Delete account…")
+
+        rule.onNode(hasText("Deletes your account on books.home.lan", substring = true)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun saysUnderRemoveLibraryThatTheAccountStays() {
+        showScreen()
+        waitForText(rule.activity.getString(R.string.libraries_remove_button))
+
+        rule.onNode(hasText("Your account stays.", substring = true)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun hidesDeleteAccountWhileTheLibraryHoldsNoToken() {
         showScreen(hasToken = false)
-
-        // The library arrives from the view model's flow, and Remove library is the sign that it has.
-        rule.waitUntil(timeoutMillis = 5_000) {
-            rule.onAllNodesWithText(rule.activity.getString(R.string.libraries_remove_button)).fetchSemanticsNodes().isNotEmpty()
-        }
+        // Remove library shows once the library is read, and the token is read alongside it.
+        waitForText(rule.activity.getString(R.string.libraries_remove_button))
         rule.waitForIdle()
-        rule.onNodeWithTag(DeleteAccountTestTags.BUTTON).assertDoesNotExist()
+
+        rule.onNodeWithText("Delete account…").assertDoesNotExist()
+    }
+
+    /** Deletes the active library's account through the dialog, and returns the libraries the screen asked to switch away from. */
+    private fun deleteTheActiveLibrarysAccount(): List<String> {
+        val calls = mutableListOf<String>()
+        showScreen(home.copy(isActive = true), AuthDeleteAccountResult.Deleted) { calls += it }
+        waitForText("Delete account…")
+
+        rule.onNodeWithText("Delete account…").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Password").performTextInput("hunter2")
+        rule.onNodeWithText("Delete account").performClick()
+        rule.waitUntil(timeoutMillis = 5_000) { calls.isNotEmpty() }
+        return calls
     }
 
     @Test
     fun deletingTheActiveLibrarysAccountAsksForTheSwitchingScreenOnce() {
-        val calls = mutableListOf<String>()
-        showScreen(home.copy(isActive = true), AuthDeleteAccountResult.Deleted) { calls += it }
+        val calls = deleteTheActiveLibrarysAccount()
 
-        rule.waitUntil(timeoutMillis = 5_000) {
-            rule.onAllNodesWithTag(DeleteAccountTestTags.BUTTON).fetchSemanticsNodes().isNotEmpty()
-        }
-        rule.onNodeWithTag(DeleteAccountTestTags.BUTTON).performScrollTo().performClick()
-        rule.onNodeWithTag(DeleteAccountTestTags.PASSWORD).performTextInput("hunter2")
-        rule.onNodeWithTag(DeleteAccountTestTags.CONFIRM).performClick()
-
-        rule.waitUntil(timeoutMillis = 5_000) { calls.isNotEmpty() }
         rule.runOnIdle { assertEquals(listOf(home.id), calls) }
-        rule.onNodeWithTag(DeleteAccountTestTags.CONFIRM).assertDoesNotExist()
+    }
+
+    @Test
+    fun deletingTheActiveLibrarysAccountClosesTheDialog() {
+        deleteTheActiveLibrarysAccount()
+
+        rule.onNodeWithText("Delete account").assertDoesNotExist()
     }
 
     /** A library list that holds [library] alone. The calls this screen never makes throw, so a stray one fails loudly. */

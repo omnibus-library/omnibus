@@ -21,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -34,8 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.ui.components.InlineError
@@ -84,10 +81,8 @@ internal fun DeleteAccountDialog(
         title = {
             Text(
                 stringResource(R.string.libraries_delete_account_title, name),
-                style = displayTextStyle(24, palette.ink0),
-                modifier = Modifier
-                    .testTag(DeleteAccountTestTags.TITLE)
-                    .semantics { heading() },
+                style = displayTextStyle(DeleteAccountDefaults.TitleSize, palette.ink0),
+                modifier = Modifier.semantics { heading() },
             )
         },
         text = {
@@ -98,28 +93,30 @@ internal fun DeleteAccountDialog(
             ) {
                 Text(
                     stringResource(R.string.libraries_delete_account_body, host),
-                    style = uiTextStyle(16, FontWeight.Normal, palette.ink1),
+                    style = uiTextStyle(DeleteAccountDefaults.BodySize, FontWeight.Normal, palette.ink1),
                 )
                 ConsequenceList(R.string.libraries_delete_account_removed_label, R.string.libraries_delete_account_removed)
                 ConsequenceList(R.string.libraries_delete_account_stays_label, R.string.libraries_delete_account_stays)
-                OmnibusTextField(
-                    value = password,
-                    onValueChange = onPasswordChange,
-                    placeholder = passwordLabel,
-                    modifier = Modifier
-                        .testTag(DeleteAccountTestTags.PASSWORD)
-                        .semantics {
+                // A label that stays once a password is typed, which a placeholder wouldn't.
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text(passwordLabel, style = uiTextStyle(DeleteAccountDefaults.HintSize, FontWeight.Normal, palette.ink2))
+                    OmnibusTextField(
+                        value = password,
+                        onValueChange = onPasswordChange,
+                        placeholder = "",
+                        modifier = Modifier.semantics {
                             contentDescription = passwordLabel
                             contentType = ContentType.Password
                         },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Go,
-                    ),
-                    keyboardActions = KeyboardActions(onGo = { if (state.canDelete) onConfirm() }),
-                    visualTransformation = PasswordVisualTransformation(),
-                )
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Go,
+                        ),
+                        keyboardActions = KeyboardActions(onGo = { if (state.canDelete) onConfirm() }),
+                        visualTransformation = PasswordVisualTransformation(),
+                    )
+                }
                 // A live region, so TalkBack reads a refusal when it appears.
                 InlineError(
                     message = error?.text(host)?.resolve(),
@@ -131,21 +128,19 @@ internal fun DeleteAccountDialog(
             TextButton(
                 onClick = onConfirm,
                 enabled = state.canDelete,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag(DeleteAccountTestTags.CONFIRM),
+                modifier = Modifier.heightIn(min = DeleteAccountDefaults.MinButtonHeight),
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = palette.badText,
                     // Full strength while Deleting, so the spinner and label stay readable; dim for an empty password.
-                    disabledContentColor = if (isDeleting) palette.badText else palette.badText.copy(alpha = 0.38f),
+                    disabledContentColor = if (isDeleting) palette.badText else DeleteAccountDefaults.disabled(palette.badText),
                 ),
             ) {
                 if (isDeleting) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(DeleteAccountDefaults.SpinnerSize),
                             color = palette.badText,
-                            strokeWidth = 2.dp,
+                            strokeWidth = DeleteAccountDefaults.SpinnerStroke,
                         )
                         Spacer(Modifier.width(Spacing.sm))
                         Text(stringResource(R.string.libraries_delete_account_deleting))
@@ -159,12 +154,10 @@ internal fun DeleteAccountDialog(
             TextButton(
                 onClick = onCancel,
                 enabled = !isDeleting,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag(DeleteAccountTestTags.CANCEL),
+                modifier = Modifier.heightIn(min = DeleteAccountDefaults.MinButtonHeight),
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = palette.accentText,
-                    disabledContentColor = palette.accentText.copy(alpha = 0.38f),
+                    disabledContentColor = DeleteAccountDefaults.disabled(palette.accentText),
                 ),
             ) {
                 Text(stringResource(R.string.libraries_delete_account_cancel))
@@ -183,9 +176,10 @@ private fun ConsequenceList(@StringRes label: Int, @StringRes items: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(
             stringResource(label).uppercase(),
-            style = monoTextStyle(11.sp, palette.ink3).copy(letterSpacing = 1.sp),
+            style = monoTextStyle(DeleteAccountDefaults.ListLabelSize, palette.ink3)
+                .copy(letterSpacing = DeleteAccountDefaults.ListLabelSpacing),
         )
-        Text(stringResource(items), style = uiTextStyle(15, FontWeight.Normal, palette.ink1))
+        Text(stringResource(items), style = uiTextStyle(DeleteAccountDefaults.ListSize, FontWeight.Normal, palette.ink1))
     }
 }
 

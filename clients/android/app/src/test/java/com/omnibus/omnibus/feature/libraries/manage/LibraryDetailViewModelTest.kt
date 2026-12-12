@@ -1305,56 +1305,60 @@ class LibraryDetailViewModelTest : DescribeSpec({
                 hold.held.value shouldBe false
             }
 
-            it("releases it when the server refuses, whichever way") {
-                val refusals = listOf(
-                    AuthDeleteAccountResult.IncorrectPassword,
-                    AuthDeleteAccountResult.Locked(60),
-                    AuthDeleteAccountResult.TooManyAttempts,
-                    AuthDeleteAccountResult.LastAdmin,
-                    AuthDeleteAccountResult.SessionEnded,
-                    AuthDeleteAccountResult.Unreachable,
-                    AuthDeleteAccountResult.ServerError,
-                )
-                checkAll(Exhaustive.collection(refusals)) { result ->
-                    val library = randomLibrary().copy(isActive = true)
-                    val hold = SignOutHold()
-                    val auth = TestAuthRepository().also { it.deleteAccountResult = result }
-                    val vm = confirming(library, auth = auth, hold = hold)
+            context("when the server refuses") {
+                it("releases it, whichever way") {
+                    val refusals = listOf(
+                        AuthDeleteAccountResult.IncorrectPassword,
+                        AuthDeleteAccountResult.Locked(60),
+                        AuthDeleteAccountResult.TooManyAttempts,
+                        AuthDeleteAccountResult.LastAdmin,
+                        AuthDeleteAccountResult.SessionEnded,
+                        AuthDeleteAccountResult.Unreachable,
+                        AuthDeleteAccountResult.ServerError,
+                    )
+                    checkAll(Exhaustive.collection(refusals)) { result ->
+                        val library = randomLibrary().copy(isActive = true)
+                        val hold = SignOutHold()
+                        val auth = TestAuthRepository().also { it.deleteAccountResult = result }
+                        val vm = confirming(library, auth = auth, hold = hold)
 
-                    vm.confirmDeleteAccount()
+                        vm.confirmDeleteAccount()
 
-                    hold.held.value shouldBe false
+                        hold.held.value shouldBe false
+                    }
                 }
             }
 
-            it("releases it when the view model is cleared first") {
-                val library = randomLibrary().copy(isActive = true)
-                val hold = SignOutHold()
-                val auth = TestAuthRepository().also { it.deleteAccountGate = CompletableDeferred() }
-                val store = ViewModelStore()
-                val vm = ViewModelProvider.create(
-                    store,
-                    viewModelFactory {
-                        initializer {
-                            LibraryDetailViewModel(
-                                library.id,
-                                TestLibrariesRepository(listOf(library)),
-                                CoroutineScope(UnconfinedTestDispatcher()),
-                                TestLibraryRemoval(),
-                                auth,
-                                TestLibraryTokenStore(mapOf(library.id to randomString())),
-                                hold,
-                            )
-                        }
-                    },
-                )[LibraryDetailViewModel::class]
-                vm.deleteAccountClicked()
-                vm.deletePasswordChanged(randomString())
-                vm.confirmDeleteAccount()
+            context("when the view model is cleared first") {
+                it("releases it") {
+                    val library = randomLibrary().copy(isActive = true)
+                    val hold = SignOutHold()
+                    val auth = TestAuthRepository().also { it.deleteAccountGate = CompletableDeferred() }
+                    val store = ViewModelStore()
+                    val vm = ViewModelProvider.create(
+                        store,
+                        viewModelFactory {
+                            initializer {
+                                LibraryDetailViewModel(
+                                    library.id,
+                                    TestLibrariesRepository(listOf(library)),
+                                    CoroutineScope(UnconfinedTestDispatcher()),
+                                    TestLibraryRemoval(),
+                                    auth,
+                                    TestLibraryTokenStore(mapOf(library.id to randomString())),
+                                    hold,
+                                )
+                            }
+                        },
+                    )[LibraryDetailViewModel::class]
+                    vm.deleteAccountClicked()
+                    vm.deletePasswordChanged(randomString())
+                    vm.confirmDeleteAccount()
 
-                store.clear()
+                    store.clear()
 
-                hold.held.value shouldBe false
+                    hold.held.value shouldBe false
+                }
             }
         }
 
