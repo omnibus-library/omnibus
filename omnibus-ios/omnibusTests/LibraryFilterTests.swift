@@ -766,6 +766,31 @@ struct AccountSwitchFilterTests {
         #expect(LibraryFilterPreference.load(from: defaults).clauses.isEmpty)
     }
 
+    @Test func aFirstSignInAfterAWipeDropsWhatWasQueuedMeanwhile() async {
+        let (store, path) = await scratchStore(filePrefix: "filter-store")
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        await store.enqueue(
+            kind: "test:queued", path: "/api/test", method: "POST", body: nil, coalesce: false
+        )
+
+        await store.noteUser("ana")
+
+        #expect(await store.pendingCount() == 0, "nothing queued with no one recorded is ana's")
+    }
+
+    @Test func theSameAccountSigningInAgainKeepsWhatItQueued() async {
+        let (store, path) = await scratchStore(filePrefix: "filter-store")
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        await store.noteUser("ana")
+        await store.enqueue(
+            kind: "test:queued", path: "/api/test", method: "POST", body: nil, coalesce: false
+        )
+
+        await store.noteUser("ana")
+
+        #expect(await store.pendingCount() == 1)
+    }
+
     @Test func theSameAccountSigningInAgainKeepsTheClauses() async {
         let (store, path) = await scratchStore(filePrefix: "filter-store")
         defer { try? FileManager.default.removeItem(atPath: path) }

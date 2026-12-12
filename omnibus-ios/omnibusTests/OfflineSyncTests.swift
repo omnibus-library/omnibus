@@ -1254,6 +1254,11 @@ struct ClosePositionFlushTests {
     func settledCloseWithProgressWrites() {
         #expect(AudioPlayer.shouldPersistOnClose(settled: true, finalPosition: 42))
     }
+
+    @Test("a close that must not flush writes nothing, settled and with progress")
+    func nonFlushingCloseWritesNothing() {
+        #expect(!AudioPlayer.shouldPersistOnClose(settled: true, finalPosition: 42, flushing: false))
+    }
 }
 
 // MARK: - Audiobook file selection

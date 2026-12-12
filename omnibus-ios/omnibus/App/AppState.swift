@@ -225,6 +225,7 @@ final class AppState {
     // MARK: - Transitions
 
     func setServer(_ url: String) async {
+        accountDeleted = false
         serverURL = url
         ServerURLStore.save(url)
         await APIClient.shared.configure(baseURL: url)
@@ -271,12 +272,14 @@ final class AppState {
     /// Neither `signOut` nor a drain: the session died with the account, so the
     /// logout and every queued write would only get a 401.
     func deleteAccount(password: String) async throws {
+        let server = serverURL
         try await AuthService.deleteAccount(password: password)
+        // A reader who moved to another server meanwhile was wiped by `changeServer`.
+        guard serverURL == server, phase == .ready || phase == .needsLogin else { return }
         // Before the wipe, so the notice is up however the phase turns over.
         accountDeleted = true
         await wipeLocalData()
-        // Not over a server the reader has since chosen to leave.
-        if phase == .ready || phase == .needsLogin { phase = .needsLogin }
+        phase = .needsLogin
         // After the phase moves: clearing announces to every cover on screen,
         // and each would re-ask for its art with no session to ask under.
         await ImageCache.shared.clearDisk()
