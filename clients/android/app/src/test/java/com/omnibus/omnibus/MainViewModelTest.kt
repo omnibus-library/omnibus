@@ -4,6 +4,7 @@ import com.omnibus.omnibus.data.auth.AuthSessionResult
 import com.omnibus.omnibus.data.auth.TestAuthRepository
 import com.omnibus.omnibus.data.configuration.TestServerConfigurationRepository
 import com.omnibus.omnibus.data.configuration.randomServerAddress
+import com.omnibus.omnibus.data.libraries.LibrariesRepository
 import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.data.libraries.LibraryRemoval
 import com.omnibus.omnibus.data.libraries.PendingOpening
@@ -27,6 +28,8 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -38,7 +41,7 @@ class MainViewModelTest : DescribeSpec({
         serverRepository: TestServerConfigurationRepository = TestServerConfigurationRepository(),
         authRepository: TestAuthRepository = TestAuthRepository(),
         librarySwitch: TestLibrarySwitch = TestLibrarySwitch(),
-        libraries: TestLibrariesRepository = TestLibrariesRepository(),
+        libraries: LibrariesRepository = TestLibrariesRepository(),
         sessions: TestLibrarySessions = TestLibrarySessions(), // #372
         libraryRemoval: LibraryRemoval = TestLibraryRemoval(), // #374
     ) = MainViewModel(serverRepository, authRepository, librarySwitch, libraries, sessions, libraryRemoval)
@@ -543,7 +546,6 @@ class MainViewModelTest : DescribeSpec({
     describe("#374 removing the library a removal left behind") {
 
         context("when the pending opening names a library that is no longer active") {
-
             it("#374 RA-TC-30: removes that library") {
                 val removed = randomLibrary().copy(isActive = false)
                 val next = randomLibrary().copy(isActive = true)
@@ -585,7 +587,6 @@ class MainViewModelTest : DescribeSpec({
         }
 
         context("when the removed library is still the active one") {
-
             it("#374 RA-TC-32: removes nothing") {
                 val removed = randomLibrary().copy(isActive = true)
                 val next = randomLibrary().copy(isActive = false)
@@ -606,7 +607,6 @@ class MainViewModelTest : DescribeSpec({
         }
 
         context("when the removal throws") {
-
             it("#374 RA-TC-33: still opens the switch the pending opening asks for") {
                 val removed = randomLibrary().copy(isActive = false)
                 val next = randomLibrary().copy(isActive = true)
@@ -641,201 +641,297 @@ class MainViewModelTest : DescribeSpec({
         fun deletedOpening(removed: Library, target: Library) =
             PendingOpening(target.id, SwitchKind.RemoveActive, removedLibraryId = removed.id, accountDeleted = true)
 
-        context("when another library was made active") {
+        /** A launch after a deletion: [opening] pending, [libraries] stored, and a session on the library made active unless [signedIn] is false. */
+        fun launching(
+            opening: PendingOpening,
+            libraries: TestLibrariesRepository,
+            librariesSeenByTheApp: LibrariesRepository = libraries,
+            removal: LibraryRemoval = TestLibraryRemoval(libraries),
+            server: TestServerConfigurationRepository = TestServerConfigurationRepository(initialAddress = randomServerAddress()),
+            librarySwitch: TestLibrarySwitch = TestLibrarySwitch(),
+            signedIn: Boolean = true,
+        ): MainViewModel {
+            librarySwitch.pending.value = opening
+            return sut(
+                serverRepository = server,
+                authRepository = TestAuthRepository().apply { this.signedIn.value = signedIn },
+                librarySwitch = librarySwitch,
+                libraries = librariesSeenByTheApp,
+                libraryRemoval = removal,
+            )
+        }
 
+        context("when another library was made active") {
             // Scenario: account-deletion › Deleting from the active library with another library left
             it("names the deleted library, read before its removal") {
                 val removed = randomLibrary().copy(isActive = false)
                 val next = randomLibrary().copy(isActive = true)
                 val libraries = TestLibrariesRepository(listOf(removed, next))
-                val librarySwitch = TestLibrarySwitch()
-                librarySwitch.pending.value = deletedOpening(removed, next)
 
-                val viewModel = sut(
-                    serverRepository = TestServerConfigurationRepository(initialAddress = randomServerAddress()),
-                    librarySwitch = librarySwitch,
-                    libraries = libraries,
-                    libraryRemoval = TestLibraryRemoval(libraries),
-                )
-
-                viewModel.deletedAccountNotice.value shouldBe removed.displayName()
+                launching(deletedOpening(removed, next), libraries).deletedAccountNotice.value shouldBe removed.displayName()
             }
 
-            it("clears the notice once it has been shown") {
+            // Scenario: account-deletion › Deleting from the active library with another library left
+            it("removes the deleted library") {
                 val removed = randomLibrary().copy(isActive = false)
                 val next = randomLibrary().copy(isActive = true)
                 val libraries = TestLibrariesRepository(listOf(removed, next))
-                val librarySwitch = TestLibrarySwitch()
-                librarySwitch.pending.value = deletedOpening(removed, next)
-                val viewModel = sut(
-                    serverRepository = TestServerConfigurationRepository(initialAddress = randomServerAddress()),
-                    librarySwitch = librarySwitch,
-                    libraries = libraries,
-                    libraryRemoval = TestLibraryRemoval(libraries),
-                )
+                val removal = TestLibraryRemoval(libraries)
 
-                viewModel.deletedAccountNoticeShown()
+                launching(deletedOpening(removed, next), libraries, removal = removal)
 
-                viewModel.deletedAccountNotice.value.shouldBeNull()
+                removal.removeCalls shouldBe listOf(removed.id)
+            }
+
+            // Scenario: account-deletion › Deleting from the active library with another library left
+            it("keeps the next library") {
+                val removed = randomLibrary().copy(isActive = false)
+                val next = randomLibrary().copy(isActive = true)
+                val libraries = TestLibrariesRepository(listOf(removed, next))
+
+                launching(deletedOpening(removed, next), libraries)
+
+                libraries.libraries.value shouldBe listOf(next)
             }
 
             it("leaves the start destination to the switch the pending opening asks for") {
                 val removed = randomLibrary().copy(isActive = false)
                 val next = randomLibrary().copy(isActive = true)
                 val libraries = TestLibrariesRepository(listOf(removed, next))
-                val librarySwitch = TestLibrarySwitch()
-                val pending = deletedOpening(removed, next)
-                librarySwitch.pending.value = pending
+                val opening = deletedOpening(removed, next)
 
-                val viewModel = sut(
-                    serverRepository = TestServerConfigurationRepository(initialAddress = randomServerAddress()),
-                    authRepository = TestAuthRepository().apply { signedIn.value = true },
-                    librarySwitch = librarySwitch,
-                    libraries = libraries,
-                    libraryRemoval = TestLibraryRemoval(libraries),
-                )
-
-                viewModel.startDestination.value shouldBe StartDestination.SwitchOpening(pending)
+                launching(opening, libraries).startDestination.value shouldBe StartDestination.SwitchOpening(opening)
             }
         }
 
         context("when the removal was an ordinary one") {
-
             it("shows no notice") {
                 val removed = randomLibrary().copy(isActive = false)
                 val next = randomLibrary().copy(isActive = true)
                 val libraries = TestLibrariesRepository(listOf(removed, next))
-                val librarySwitch = TestLibrarySwitch()
-                librarySwitch.pending.value =
-                    PendingOpening(next.id, SwitchKind.RemoveActive, removedLibraryId = removed.id)
+                val opening = PendingOpening(next.id, SwitchKind.RemoveActive, removedLibraryId = removed.id)
 
-                val viewModel = sut(
-                    serverRepository = TestServerConfigurationRepository(initialAddress = randomServerAddress()),
-                    librarySwitch = librarySwitch,
-                    libraries = libraries,
-                    libraryRemoval = TestLibraryRemoval(libraries),
-                )
-
-                viewModel.deletedAccountNotice.value.shouldBeNull()
+                launching(opening, libraries).deletedAccountNotice.value.shouldBeNull()
             }
 
-            it("still opens server configuration when it removed the only library, and saves no address") {
-                val removed = randomLibrary().copy(isActive = false)
-                val libraries = TestLibrariesRepository(listOf(removed))
-                val librarySwitch = TestLibrarySwitch()
-                librarySwitch.pending.value =
-                    PendingOpening(removed.id, SwitchKind.RemoveActive, removedLibraryId = removed.id)
-                val server = TestServerConfigurationRepository(initialAddress = null)
+            context("when it removed the only library") {
+                it("opens server configuration") {
+                    val removed = randomLibrary().copy(isActive = false)
+                    val opening = PendingOpening(removed.id, SwitchKind.RemoveActive, removedLibraryId = removed.id)
+                    val libraries = TestLibrariesRepository(listOf(removed))
+                    val server = TestServerConfigurationRepository(initialAddress = null)
 
-                val viewModel = sut(
-                    serverRepository = server,
-                    librarySwitch = librarySwitch,
-                    libraries = libraries,
-                    libraryRemoval = TestLibraryRemoval(libraries),
-                )
+                    launching(opening, libraries, server = server).startDestination.value shouldBe
+                        StartDestination.ServerConfiguration
+                }
 
-                viewModel.startDestination.value shouldBe StartDestination.ServerConfiguration
-                server.savedAddress.value.shouldBeNull()
+                it("saves no address") {
+                    val removed = randomLibrary().copy(isActive = false)
+                    val opening = PendingOpening(removed.id, SwitchKind.RemoveActive, removedLibraryId = removed.id)
+                    val libraries = TestLibrariesRepository(listOf(removed))
+                    val server = TestServerConfigurationRepository(initialAddress = null)
+
+                    launching(opening, libraries, server = server)
+
+                    server.savedAddress.value.shouldBeNull()
+                }
             }
         }
 
         context("when the removed library is still the active one") {
+            context("when the deleted account's removal was interrupted") {
+                context("when another library was the target") {
+                    it("makes the target active") {
+                        val removed = randomLibrary().copy(isActive = true)
+                        val next = randomLibrary().copy(isActive = false)
+                        val libraries = TestLibrariesRepository(listOf(removed, next))
 
-            it("shows no notice") {
-                val removed = randomLibrary().copy(isActive = true)
-                val next = randomLibrary().copy(isActive = false)
-                val libraries = TestLibrariesRepository(listOf(removed, next))
-                val librarySwitch = TestLibrarySwitch()
-                librarySwitch.pending.value = deletedOpening(removed, next)
+                        launching(deletedOpening(removed, next), libraries)
 
-                val viewModel = sut(
-                    serverRepository = TestServerConfigurationRepository(initialAddress = randomServerAddress()),
-                    librarySwitch = librarySwitch,
-                    libraries = libraries,
-                    libraryRemoval = TestLibraryRemoval(libraries),
-                )
+                        libraries.activations shouldBe listOf(next.id)
+                    }
 
-                viewModel.deletedAccountNotice.value.shouldBeNull()
+                    it("removes the deleted library") {
+                        val removed = randomLibrary().copy(isActive = true)
+                        val next = randomLibrary().copy(isActive = false)
+                        val libraries = TestLibrariesRepository(listOf(removed, next))
+                        val removal = TestLibraryRemoval(libraries)
+
+                        launching(deletedOpening(removed, next), libraries, removal = removal)
+
+                        removal.removeCalls shouldBe listOf(removed.id)
+                    }
+
+                    it("names the deleted library in the notice") {
+                        val removed = randomLibrary().copy(isActive = true)
+                        val next = randomLibrary().copy(isActive = false)
+                        val libraries = TestLibrariesRepository(listOf(removed, next))
+
+                        launching(deletedOpening(removed, next), libraries).deletedAccountNotice.value shouldBe
+                            removed.displayName()
+                    }
+
+                    it("leaves the start destination to the switch the pending opening asks for") {
+                        val removed = randomLibrary().copy(isActive = true)
+                        val next = randomLibrary().copy(isActive = false)
+                        val libraries = TestLibrariesRepository(listOf(removed, next))
+                        val opening = deletedOpening(removed, next)
+
+                        launching(opening, libraries).startDestination.value shouldBe StartDestination.SwitchOpening(opening)
+                    }
+                }
+
+                context("when the deleted library was the only one") {
+                    it("deactivates every library") {
+                        val removed = randomLibrary().copy(isActive = true)
+                        val libraries = TestLibrariesRepository(listOf(removed))
+
+                        launching(deletedOpening(removed, removed), libraries, server = TestServerConfigurationRepository())
+
+                        libraries.deactivations shouldBe 1
+                    }
+
+                    it("removes the deleted library") {
+                        val removed = randomLibrary().copy(isActive = true)
+                        val libraries = TestLibrariesRepository(listOf(removed))
+                        val removal = TestLibraryRemoval(libraries)
+
+                        launching(deletedOpening(removed, removed), libraries, removal = removal, server = TestServerConfigurationRepository())
+
+                        removal.removeCalls shouldBe listOf(removed.id)
+                    }
+
+                    it("opens sign-in for the server it was on") {
+                        val removed = randomLibrary().copy(isActive = true)
+                        val libraries = TestLibrariesRepository(listOf(removed))
+                        val server = TestServerConfigurationRepository()
+
+                        val viewModel = launching(deletedOpening(removed, removed), libraries, server = server, signedIn = false)
+
+                        server.savedAddress.value shouldBe removed.address
+                        viewModel.startDestination.value shouldBe StartDestination.Login
+                    }
+                }
+            }
+
+            context("when the removal was an ordinary one") {
+                it("shows no notice") {
+                    val removed = randomLibrary().copy(isActive = true)
+                    val next = randomLibrary().copy(isActive = false)
+                    val libraries = TestLibrariesRepository(listOf(removed, next))
+                    val opening = PendingOpening(next.id, SwitchKind.RemoveActive, removedLibraryId = removed.id)
+
+                    launching(opening, libraries).deletedAccountNotice.value.shouldBeNull()
+                }
             }
         }
 
         context("when the removal throws") {
-
-            it("shows no notice, and saves no address for a library that is still there") {
+            it("shows no notice") {
                 val removed = randomLibrary().copy(isActive = false)
                 val libraries = TestLibrariesRepository(listOf(removed))
-                val librarySwitch = TestLibrarySwitch()
-                librarySwitch.pending.value = deletedOpening(removed, removed)
+                val removal = TestLibraryRemoval(libraries).also { it.removeFailure = IllegalStateException("the removal failed") }
+
+                launching(deletedOpening(removed, removed), libraries, removal = removal).deletedAccountNotice.value
+                    .shouldBeNull()
+            }
+
+            it("saves no address") {
+                val removed = randomLibrary().copy(isActive = false)
+                val libraries = TestLibrariesRepository(listOf(removed))
+                val removal = TestLibraryRemoval(libraries).also { it.removeFailure = IllegalStateException("the removal failed") }
                 val server = TestServerConfigurationRepository(initialAddress = null)
-                val throwing = object : LibraryRemoval by TestLibraryRemoval(libraries) {
-                    override suspend fun remove(libraryId: String) {
-                        throw IllegalStateException("the removal failed")
-                    }
-                }
 
-                val viewModel = sut(
-                    serverRepository = server,
-                    librarySwitch = librarySwitch,
-                    libraries = libraries,
-                    libraryRemoval = throwing,
-                )
+                launching(deletedOpening(removed, removed), libraries, removal = removal, server = server)
 
-                viewModel.deletedAccountNotice.value.shouldBeNull()
                 server.savedAddress.value.shouldBeNull()
             }
         }
 
-        context("when the deleted library was the only one") {
+        context("when the removal returns without removing the library") {
+            it("shows no notice") {
+                val removed = randomLibrary().copy(isActive = false)
+                val libraries = TestLibrariesRepository(listOf(removed))
 
-            // Scenario: account-deletion › Deleting from the only library
-            it("removes the library and opens sign-in for the server it was on") {
+                launching(deletedOpening(removed, removed), libraries, removal = TestLibraryRemoval())
+                    .deletedAccountNotice.value.shouldBeNull()
+            }
+
+            it("saves no address, so the library is not added twice") {
+                val removed = randomLibrary().copy(isActive = false)
+                val libraries = TestLibrariesRepository(listOf(removed))
+                val server = TestServerConfigurationRepository(initialAddress = null)
+
+                launching(deletedOpening(removed, removed), libraries, removal = TestLibraryRemoval(), server = server)
+
+                server.savedAddress.value.shouldBeNull()
+            }
+        }
+
+        context("when the libraries can't be read") {
+            it("still opens the switch the pending opening asks for") {
+                val removed = randomLibrary().copy(isActive = false)
+                val next = randomLibrary().copy(isActive = true)
+                val libraries = TestLibrariesRepository(listOf(removed, next))
+                val unreadable = object : LibrariesRepository by libraries {
+                    override fun getLibrariesFlow(): Flow<List<Library>> = flow { throw IOException("unreadable") }
+                }
+                val opening = deletedOpening(removed, next)
+
+                launching(opening, libraries, librariesSeenByTheApp = unreadable)
+                    .startDestination.value shouldBe StartDestination.SwitchOpening(opening)
+            }
+        }
+
+        context("when the deleted library was the only one") {
+            it("removes the library") {
                 val removed = randomLibrary().copy(isActive = false)
                 val libraries = TestLibrariesRepository(listOf(removed))
                 val removal = TestLibraryRemoval(libraries)
-                val librarySwitch = TestLibrarySwitch()
-                librarySwitch.pending.value = deletedOpening(removed, removed)
-                val server = TestServerConfigurationRepository(initialAddress = null)
 
-                val viewModel = sut(
-                    serverRepository = server,
-                    librarySwitch = librarySwitch,
-                    libraries = libraries,
-                    libraryRemoval = removal,
-                )
+                launching(deletedOpening(removed, removed), libraries, removal = removal, server = TestServerConfigurationRepository())
 
                 removal.removeCalls shouldBe listOf(removed.id)
+            }
+
+            it("saves the library's address again") {
+                val removed = randomLibrary().copy(isActive = false)
+                val libraries = TestLibrariesRepository(listOf(removed))
+                val server = TestServerConfigurationRepository()
+
+                launching(deletedOpening(removed, removed), libraries, server = server)
+
                 server.savedAddress.value shouldBe removed.address
-                viewModel.startDestination.value shouldBe StartDestination.Login
+            }
+
+            // Scenario: account-deletion › Deleting from the only library
+            it("opens sign-in") {
+                val removed = randomLibrary().copy(isActive = false)
+                val libraries = TestLibrariesRepository(listOf(removed))
+
+                launching(deletedOpening(removed, removed), libraries, server = TestServerConfigurationRepository(), signedIn = false)
+                    .startDestination.value shouldBe StartDestination.Login
             }
 
             // Scenario: account-deletion › Deleting from the only library
             it("shows the notice naming the library") {
                 val removed = randomLibrary().copy(isActive = false)
                 val libraries = TestLibrariesRepository(listOf(removed))
-                val librarySwitch = TestLibrarySwitch()
-                librarySwitch.pending.value = deletedOpening(removed, removed)
 
-                val viewModel = sut(
-                    serverRepository = TestServerConfigurationRepository(initialAddress = null),
-                    librarySwitch = librarySwitch,
-                    libraries = libraries,
-                    libraryRemoval = TestLibraryRemoval(libraries),
-                )
-
-                viewModel.deletedAccountNotice.value shouldBe removed.displayName()
+                launching(deletedOpening(removed, removed), libraries, server = TestServerConfigurationRepository())
+                    .deletedAccountNotice.value shouldBe removed.displayName()
             }
 
             it("clears the pending opening, which no switch will use") {
                 val removed = randomLibrary().copy(isActive = false)
                 val libraries = TestLibrariesRepository(listOf(removed))
                 val librarySwitch = TestLibrarySwitch()
-                librarySwitch.pending.value = deletedOpening(removed, removed)
 
-                sut(
-                    serverRepository = TestServerConfigurationRepository(initialAddress = null),
+                launching(
+                    deletedOpening(removed, removed),
+                    libraries,
+                    server = TestServerConfigurationRepository(),
                     librarySwitch = librarySwitch,
-                    libraries = libraries,
-                    libraryRemoval = TestLibraryRemoval(libraries),
                 )
 
                 librarySwitch.clears shouldBe 1

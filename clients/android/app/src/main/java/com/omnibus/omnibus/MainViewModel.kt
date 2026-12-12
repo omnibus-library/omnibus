@@ -70,8 +70,11 @@ class MainViewModel @Inject constructor(
         // cache opens. Only once the removed library is no longer active, so it never runs on the library in use.
         val pendingAtLaunch = librarySwitch.getPendingOpeningFlow().first()
         val removedId = pendingAtLaunch?.removedLibraryId
-        if (removedId != null && libraries.getActiveLibraryFlow().first()?.id != removedId) {
-            removeLeftBehind(removedId, pendingAtLaunch.accountDeleted)
+        if (removedId != null) {
+            val stillActive = libraries.getActiveLibraryFlow().first()?.id == removedId
+            // A deleted account's switch that died before leaving the library is unfinished, not stale: its token is
+            // already gone, so leaving it would strand the reader on re-sign-in for an account that no longer exists.
+            if (!stillActive || pendingAtLaunch.accountDeleted) removeLeftBehind(pendingAtLaunch, removedId, stillActive)
         }
         emitAll(
             combine(
@@ -111,16 +114,20 @@ class MainViewModel @Inject constructor(
         )
 
     /**
-     * Removes the library a removal left behind. For a deleted account it then sets [deletedAccountNotice], and when
-     * no library is left it saves the library's address again, so the app opens on sign-in for that server. A failure
-     * is logged and leaves everything as it was.
+     * Removes the library a removal left behind, first moving off it when it is [stillActive]. For a deleted account it
+     * then sets [deletedAccountNotice], and when no library is left it saves the library's address again, so the app
+     * opens on sign-in for that server. A failure is logged and leaves everything as it was.
      */
-    private suspend fun removeLeftBehind(removedId: String, accountDeleted: Boolean) {
-        // Read before the removal, which deletes the row.
-        val removed = if (accountDeleted) libraries.getLibrariesFlow().first().firstOrNull { it.id == removedId } else null
+    private suspend fun removeLeftBehind(pending: PendingOpening, removedId: String, stillActive: Boolean) {
         try {
+            // Read before the removal, which deletes the row.
+            val removed = if (pending.accountDeleted) libraries.getLibrariesFlow().first().firstOrNull { it.id == removedId } else null
+            if (stillActive) {
+                if (pending.libraryId == removedId) libraries.deactivateAll() else libraries.setActive(pending.libraryId)
+            }
             libraryRemoval.remove(removedId)
-            if (removed != null) {
+            // A removal that returns without throwing can still have left the row, which then isn't a deleted library to announce.
+            if (removed != null && libraries.getLibrariesFlow().first().none { it.id == removedId }) {
                 _deletedAccountNotice.value = removed.displayName()
                 if (libraries.getActiveLibraryFlow().first() == null) serverConfigRepo.saveServerConfig(removed.address)
             }

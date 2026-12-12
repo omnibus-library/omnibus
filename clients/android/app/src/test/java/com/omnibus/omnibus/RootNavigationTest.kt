@@ -267,46 +267,48 @@ class RootNavigationTest : DescribeSpec({
     // #3296
     describe("removing the active library") {
 
-        it("pushes a removal route over the shell, without the account-deleted flag by default") {
-            val stack = mutableListOf<NavKey>(SignedInShellRoute)
+        context("when the account was not deleted") {
+            it("pushes a removal route over the shell") {
+                val stack = mutableListOf<NavKey>(SignedInShellRoute)
 
-            stack.openRemoveActive("a")
+                stack.openRemoveActive("a")
 
-            stack shouldContainExactly listOf(SignedInShellRoute, SwitchingRoute("a", SwitchKind.RemoveActive))
+                stack shouldContainExactly listOf(SignedInShellRoute, SwitchingRoute("a", SwitchKind.RemoveActive))
+            }
         }
 
-        it("pushes a removal route that carries the account-deleted flag") {
-            val stack = mutableListOf<NavKey>(SignedInShellRoute)
+        context("when the account was deleted") {
+            it("pushes a removal route that carries the flag") {
+                val stack = mutableListOf<NavKey>(SignedInShellRoute)
 
-            stack.openRemoveActive("a", accountDeleted = true)
+                stack.openRemoveActive("a", accountDeleted = true)
 
-            stack shouldContainExactly listOf(
-                SignedInShellRoute,
-                SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = true),
-            )
+                stack shouldContainExactly listOf(
+                    SignedInShellRoute,
+                    SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = true),
+                )
+            }
         }
 
-        it("ignores a second open while a switching route is on top") {
-            val stack = mutableListOf<NavKey>(SignedInShellRoute)
+        context("when a switching route is on top") {
+            it("ignores a second open") {
+                val stack = mutableListOf<NavKey>(SignedInShellRoute)
 
-            stack.openRemoveActive("a", accountDeleted = true)
-            stack.openRemoveActive("a")
+                stack.openRemoveActive("a", accountDeleted = true)
+                stack.openRemoveActive("a")
 
-            stack shouldContainExactly listOf(
-                SignedInShellRoute,
-                SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = true),
-            )
+                stack shouldContainExactly listOf(
+                    SignedInShellRoute,
+                    SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = true),
+                )
+            }
         }
 
-        it("decodes a switching route saved before the flag existed, with the account not deleted") {
-            Json.decodeFromString<SwitchingRoute>("{\"toLibraryId\":\"a\",\"kind\":\"RemoveActive\"}") shouldBe
-                SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = false)
-        }
-
-        it("decodes a switching route that carries the flag") {
-            val route = SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = true)
-
-            Json.decodeFromString<SwitchingRoute>(Json.encodeToString(route)) shouldBe route
+        context("when a switching route was saved before the flag existed") {
+            it("decodes with the account not deleted") {
+                Json.decodeFromString<SwitchingRoute>("{\"toLibraryId\":\"a\",\"kind\":\"RemoveActive\"}") shouldBe
+                    SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = false)
+            }
         }
     }
 

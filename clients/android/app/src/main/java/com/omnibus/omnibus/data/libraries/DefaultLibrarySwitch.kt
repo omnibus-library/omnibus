@@ -47,12 +47,9 @@ class DefaultLibrarySwitch @Inject constructor(
                 val removed = activeLibrary.id()
                 audiobook.stop()
                 withTimeoutOrNull(STOP_WAIT) { audiobook.state.first { it.book == null } }
-                val deletedAccount = removed.takeIf { accountDeleted }
-                pendingOpening.save(
-                    PendingOpening(targetLibraryId, kind, removedLibraryId = removed, accountDeleted = deletedAccount != null),
-                )
+                pendingOpening.save(PendingOpening(targetLibraryId, kind, removedLibraryId = removed, accountDeleted = accountDeleted))
                 // After the marker, with the switching screen on top: the shell must not see the sign-out and leave for sign-in.
-                deletedAccount?.let { clearToken(it) }
+                if (accountDeleted && removed != null) clearToken(removed)
                 // No other library remains when the target is the removed one: leave none active, so the new process lands on Connect.
                 if (targetLibraryId == removed) libraries.deactivateAll() else libraries.setActive(targetLibraryId)
                 restarter.restart()

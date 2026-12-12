@@ -280,6 +280,150 @@ class SwitchingViewModelRemoveActiveTest : DescribeSpec({
                 }
             }
         }
+
+        // #3296
+        context("when its account was deleted") {
+
+            /** The route of a removal after the server deleted the active library's account. */
+            fun deleted() = SwitchingRoute("home", kind = SwitchKind.RemoveActive, accountDeleted = true)
+
+            /** A sync that has unsent changes, and would be seen if it ran. */
+            fun unsynced() = TestLibrarySync().apply { hasUnsynced = true }
+
+            context("when another library remains") {
+
+                // Scenario: account-deletion › Deleting from the active library with another library left
+                // Scenario: account-deletion › Successful deletion on a phone
+                it("never syncs, though the library has unsent changes") {
+                    val sync = unsynced()
+
+                    sut(
+                        route = deleted(),
+                        libraries = TestLibrariesRepository(listOf(home(), work())),
+                        sync = sync,
+                    )
+
+                    sync.syncCalls shouldBe 0
+                }
+
+                // Scenario: account-deletion › Deleting from the active library with another library left
+                it("goes straight to the fade, though the library has unsent changes") {
+                    val viewModel = sut(
+                        route = deleted(),
+                        libraries = TestLibrariesRepository(listOf(home(), work())),
+                        sync = unsynced(),
+                    )
+
+                    viewModel.uiState.value.bookcase.transition shouldBe BookcaseTransition.FadeOut("home")
+                }
+
+                // Scenario: account-deletion › Deleting from the active library with another library left
+                it("commits the removal with the flag to the most recently used of the others") {
+                    val switch = TestLibrarySwitch()
+                    sut(
+                        route = deleted(),
+                        libraries = TestLibrariesRepository(
+                            listOf(
+                                home(),
+                                work().copy(lastUsedAt = 20),
+                                randomLibrary().copy(id = "reading", name = "Reading", isActive = false, lastUsedAt = 30),
+                            ),
+                        ),
+                        sync = unsynced(),
+                        librarySwitch = switch,
+                    )
+                    mainDispatcher.scheduler.advanceUntilIdle()
+
+                    switch.commitCalls shouldBe listOf(
+                        TestLibrarySwitch.Commit("reading", SwitchKind.RemoveActive, accountDeleted = true),
+                    )
+                }
+            }
+
+            context("when no library remains") {
+
+                // Scenario: account-deletion › Deleting from the only library
+                it("commits the removal of the only library with the flag") {
+                    val switch = TestLibrarySwitch()
+                    sut(
+                        route = deleted(),
+                        libraries = TestLibrariesRepository(listOf(home())),
+                        sync = unsynced(),
+                        librarySwitch = switch,
+                    )
+                    mainDispatcher.scheduler.advanceUntilIdle()
+
+                    switch.commitCalls shouldBe listOf(
+                        TestLibrarySwitch.Commit("home", SwitchKind.RemoveActive, accountDeleted = true),
+                    )
+                }
+
+                // Scenario: account-deletion › Deleting from the only library
+                it("never syncs, though the library has unsent changes") {
+                    val sync = unsynced()
+
+                    sut(route = deleted(), libraries = TestLibrariesRepository(listOf(home())), sync = sync)
+                    mainDispatcher.scheduler.advanceUntilIdle()
+
+                    sync.syncCalls shouldBe 0
+                }
+
+                // Scenario: account-deletion › Deleting from the only library
+                it("stays on the removing stage and never lifts") {
+                    val viewModel = sut(route = deleted(), libraries = TestLibrariesRepository(listOf(home())))
+                    mainDispatcher.scheduler.advanceUntilIdle()
+
+                    viewModel.uiState.value.stage shouldBe SwitchingStage.Removing
+                }
+            }
+        }
+
+        // #3296
+        context("when its account was not deleted") {
+
+            context("when another library remains") {
+
+                it("syncs first, when the library has unsent changes") {
+                    val sync = TestLibrarySync().apply { hasUnsynced = true }
+
+                    sut(
+                        route = SwitchingRoute("home", kind = SwitchKind.RemoveActive),
+                        libraries = TestLibrariesRepository(listOf(home(), work())),
+                        sync = sync,
+                    )
+                    mainDispatcher.scheduler.advanceUntilIdle()
+
+                    sync.syncCalls shouldBe 1
+                }
+
+                it("commits the removal without the flag") {
+                    val switch = TestLibrarySwitch()
+                    sut(
+                        route = SwitchingRoute("home", kind = SwitchKind.RemoveActive),
+                        libraries = TestLibrariesRepository(listOf(home(), work())),
+                        librarySwitch = switch,
+                    )
+                    mainDispatcher.scheduler.advanceUntilIdle()
+
+                    switch.commitCalls.map { it.accountDeleted } shouldBe listOf(false)
+                }
+            }
+
+            context("when no library remains") {
+
+                it("commits the removal without the flag") {
+                    val switch = TestLibrarySwitch()
+                    sut(
+                        route = SwitchingRoute("home", kind = SwitchKind.RemoveActive),
+                        libraries = TestLibrariesRepository(listOf(home())),
+                        librarySwitch = switch,
+                    )
+                    mainDispatcher.scheduler.advanceUntilIdle()
+
+                    switch.commitCalls.map { it.accountDeleted } shouldBe listOf(false)
+                }
+            }
+        }
     }
 
     describe("#374 other kinds still commit the route's library") {
@@ -319,120 +463,8 @@ class SwitchingViewModelRemoveActiveTest : DescribeSpec({
 
             switch.commits shouldBe listOf("added" to SwitchKind.Add)
         }
-    }
 
-    // #3296
-    describe("removing the active library whose account was deleted") {
-
-        /** The route of a removal after the server deleted the active library's account. */
-        fun deleted() = SwitchingRoute("home", kind = SwitchKind.RemoveActive, accountDeleted = true)
-
-        /** A sync that has unsent changes, and would be seen if it ran. */
-        fun unsynced() = TestLibrarySync().apply { hasUnsynced = true }
-
-        context("when another library remains") {
-
-            // Scenario: account-deletion › Deleting from the active library with another library left
-            // Scenario: account-deletion › Successful deletion on a phone
-            it("never syncs, though the library has unsent changes, and goes straight to the fade") {
-                val sync = unsynced()
-
-                val viewModel = sut(
-                    route = deleted(),
-                    libraries = TestLibrariesRepository(listOf(home(), work())),
-                    sync = sync,
-                )
-
-                sync.syncCalls shouldBe 0
-                viewModel.uiState.value.bookcase.transition shouldBe BookcaseTransition.FadeOut("home")
-            }
-
-            // Scenario: account-deletion › Deleting from the active library with another library left
-            it("commits the removal with the flag to the most recently used of the others") {
-                val switch = TestLibrarySwitch()
-                sut(
-                    route = deleted(),
-                    libraries = TestLibrariesRepository(
-                        listOf(
-                            home(),
-                            work().copy(lastUsedAt = 20),
-                            randomLibrary().copy(id = "reading", name = "Reading", isActive = false, lastUsedAt = 30),
-                        ),
-                    ),
-                    sync = unsynced(),
-                    librarySwitch = switch,
-                )
-                mainDispatcher.scheduler.advanceUntilIdle()
-
-                switch.commitCalls shouldBe listOf(
-                    TestLibrarySwitch.Commit("reading", SwitchKind.RemoveActive, accountDeleted = true),
-                )
-            }
-        }
-
-        context("when no library remains") {
-
-            // Scenario: account-deletion › Deleting from the only library
-            it("commits the removal of the only library with the flag, without syncing") {
-                val switch = TestLibrarySwitch()
-                val sync = unsynced()
-                sut(
-                    route = deleted(),
-                    libraries = TestLibrariesRepository(listOf(home())),
-                    sync = sync,
-                    librarySwitch = switch,
-                )
-                mainDispatcher.scheduler.advanceUntilIdle()
-
-                sync.syncCalls shouldBe 0
-                switch.commitCalls shouldBe listOf(
-                    TestLibrarySwitch.Commit("home", SwitchKind.RemoveActive, accountDeleted = true),
-                )
-            }
-
-            // Scenario: account-deletion › Deleting from the only library
-            it("stays on the removing stage and never lifts") {
-                val viewModel = sut(
-                    route = deleted(),
-                    libraries = TestLibrariesRepository(listOf(home())),
-                )
-                mainDispatcher.scheduler.advanceUntilIdle()
-
-                viewModel.uiState.value.stage shouldBe SwitchingStage.Removing
-            }
-        }
-    }
-
-    // #3296
-    describe("committing without the account-deleted flag") {
-
-        it("a removal commits no flag, and still syncs first") {
-            val switch = TestLibrarySwitch()
-            val sync = TestLibrarySync().apply { hasUnsynced = true }
-            sut(
-                route = SwitchingRoute("home", kind = SwitchKind.RemoveActive),
-                libraries = TestLibrariesRepository(listOf(home(), work())),
-                sync = sync,
-                librarySwitch = switch,
-            )
-            mainDispatcher.scheduler.advanceUntilIdle()
-
-            sync.syncCalls shouldBe 1
-            switch.commitCalls.map { it.accountDeleted } shouldBe listOf(false)
-        }
-
-        it("a removal of the only library commits no flag") {
-            val switch = TestLibrarySwitch()
-            sut(
-                route = SwitchingRoute("home", kind = SwitchKind.RemoveActive),
-                libraries = TestLibrariesRepository(listOf(home())),
-                librarySwitch = switch,
-            )
-            mainDispatcher.scheduler.advanceUntilIdle()
-
-            switch.commitCalls.map { it.accountDeleted } shouldBe listOf(false)
-        }
-
+        // #3296
         it("a switch commits no flag") {
             val switch = TestLibrarySwitch()
             sut(

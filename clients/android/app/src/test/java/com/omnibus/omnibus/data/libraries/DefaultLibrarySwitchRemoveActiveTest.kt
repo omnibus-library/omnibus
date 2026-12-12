@@ -15,6 +15,9 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.property.Exhaustive
+import io.kotest.property.checkAll
+import io.kotest.property.exhaustive.of
 import java.io.IOException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -169,11 +172,11 @@ class DefaultLibrarySwitchRemoveActiveTest : DescribeSpec({
     }
 
     // #3296
-    describe("committing the removal of a library whose account was deleted") {
+    describe("committing the removal of the active library whose account was deleted") {
 
         context("when another library remains") {
 
-            it("saves the pending opening with the flag, then clears the removed library's token, then makes the target active, then restarts") {
+            it("saves the marker, then clears the removed library's token, then makes the target active, then restarts") {
                 runTest {
                     val log = mutableListOf<String>()
                     val active = randomLibrary().copy(isActive = true)
@@ -207,13 +210,46 @@ class DefaultLibrarySwitchRemoveActiveTest : DescribeSpec({
                     switch.commit(next.id, SwitchKind.RemoveActive, accountDeleted = true)
 
                     log shouldBe listOf("save", "clearToken", "setActive", "restart")
+                }
+            }
+
+            it("saves the pending opening with the flag, naming the removed library") {
+                runTest {
+                    val active = randomLibrary().copy(isActive = true)
+                    val next = randomLibrary().copy(isActive = false)
+                    val pending = TestPendingOpeningStore()
+                    val switch = sut(
+                        libraries = TestLibrariesRepository(listOf(active, next)),
+                        activeLibrary = TestActiveLibrary(active.id),
+                        pendingOpening = pending,
+                    )
+
+                    switch.commit(next.id, SwitchKind.RemoveActive, accountDeleted = true)
+
                     pending.saves shouldBe listOf(
                         PendingOpening(next.id, SwitchKind.RemoveActive, removedLibraryId = active.id, accountDeleted = true),
                     )
                 }
             }
 
-            it("clears the removed library's token and no other library's") {
+            it("clears the removed library's token") {
+                runTest {
+                    val active = randomLibrary().copy(isActive = true)
+                    val next = randomLibrary().copy(isActive = false)
+                    val tokens = TestLibraryTokenStore(mapOf(active.id to randomString(), next.id to randomString()))
+                    val switch = sut(
+                        libraries = TestLibrariesRepository(listOf(active, next)),
+                        activeLibrary = TestActiveLibrary(active.id),
+                        tokens = tokens,
+                    )
+
+                    switch.commit(next.id, SwitchKind.RemoveActive, accountDeleted = true)
+
+                    tokens.getTokenFlow(active.id).first().shouldBeNull()
+                }
+            }
+
+            it("keeps the other library's token") {
                 runTest {
                     val active = randomLibrary().copy(isActive = true)
                     val next = randomLibrary().copy(isActive = false)
@@ -227,8 +263,36 @@ class DefaultLibrarySwitchRemoveActiveTest : DescribeSpec({
 
                     switch.commit(next.id, SwitchKind.RemoveActive, accountDeleted = true)
 
-                    tokens.getTokenFlow(active.id).first().shouldBeNull()
                     tokens.getTokenFlow(next.id).first() shouldBe nextToken
+                }
+            }
+
+            context("when clearing the token fails") {
+
+                it("still makes the target active, then restarts") {
+                    runTest {
+                        val log = mutableListOf<String>()
+                        val active = randomLibrary().copy(isActive = true)
+                        val next = randomLibrary().copy(isActive = false)
+                        val libraries = TestLibrariesRepository(listOf(active, next))
+                        val switch = sut(
+                            libraries = object : LibrariesRepository by libraries {
+                                override suspend fun setActive(libraryId: String) {
+                                    log += "setActive"
+                                    libraries.setActive(libraryId)
+                                }
+                            },
+                            activeLibrary = TestActiveLibrary(active.id),
+                            restarter = AppRestarter { log += "restart" },
+                            tokens = TestLibraryTokenStore(mapOf(active.id to randomString())).also {
+                                it.clearFailure = IOException("disk full")
+                            },
+                        )
+
+                        switch.commit(next.id, SwitchKind.RemoveActive, accountDeleted = true)
+
+                        log shouldBe listOf("setActive", "restart")
+                    }
                 }
             }
         }
@@ -264,79 +328,84 @@ class DefaultLibrarySwitchRemoveActiveTest : DescribeSpec({
                 }
             }
         }
-
-        context("when clearing the token fails") {
-
-            it("still makes the target active and restarts") {
-                runTest {
-                    val log = mutableListOf<String>()
-                    val active = randomLibrary().copy(isActive = true)
-                    val next = randomLibrary().copy(isActive = false)
-                    val libraries = TestLibrariesRepository(listOf(active, next))
-                    val switch = sut(
-                        libraries = object : LibrariesRepository by libraries {
-                            override suspend fun setActive(libraryId: String) {
-                                log += "setActive"
-                                libraries.setActive(libraryId)
-                            }
-                        },
-                        activeLibrary = TestActiveLibrary(active.id),
-                        restarter = AppRestarter { log += "restart" },
-                        tokens = TestLibraryTokenStore(mapOf(active.id to randomString())).also {
-                            it.clearFailure = IOException("disk full")
-                        },
-                    )
-
-                    switch.commit(next.id, SwitchKind.RemoveActive, accountDeleted = true)
-
-                    log shouldBe listOf("setActive", "restart")
-                }
-            }
-        }
     }
 
     // #3296
-    describe("committing without the account-deleted flag") {
+    describe("committing the removal of the active library whose account was not deleted") {
 
-        it("keeps every token when the active library is removed") {
+        it("keeps the removed library's token") {
             runTest {
                 val active = randomLibrary().copy(isActive = true)
                 val next = randomLibrary().copy(isActive = false)
                 val activeToken = randomString()
                 val tokens = TestLibraryTokenStore(mapOf(active.id to activeToken))
-                val pending = TestPendingOpeningStore()
                 val switch = sut(
                     libraries = TestLibrariesRepository(listOf(active, next)),
                     activeLibrary = TestActiveLibrary(active.id),
-                    pendingOpening = pending,
                     tokens = tokens,
                 )
 
                 switch.commit(next.id, SwitchKind.RemoveActive)
 
                 tokens.getTokenFlow(active.id).first() shouldBe activeToken
-                pending.saves.single().accountDeleted shouldBe false
             }
         }
 
-        it("ignores the flag on a switch and on an add, keeping the token and saving no flag") {
+        it("saves the pending opening without the flag") {
             runTest {
-                listOf(SwitchKind.Switch, SwitchKind.Add).forEach { kind ->
+                val active = randomLibrary().copy(isActive = true)
+                val next = randomLibrary().copy(isActive = false)
+                val pending = TestPendingOpeningStore()
+                val switch = sut(
+                    libraries = TestLibrariesRepository(listOf(active, next)),
+                    activeLibrary = TestActiveLibrary(active.id),
+                    pendingOpening = pending,
+                )
+
+                switch.commit(next.id, SwitchKind.RemoveActive)
+
+                pending.saves.single().accountDeleted shouldBe false
+            }
+        }
+    }
+
+    // #3296
+    describe("committing a switch or an add with the account-deleted flag") {
+
+        it("keeps the active library's token") {
+            runTest {
+                checkAll(Exhaustive.of(SwitchKind.Switch, SwitchKind.Add)) { kind ->
                     val active = randomLibrary().copy(isActive = true)
                     val next = randomLibrary().copy(isActive = false)
                     val activeToken = randomString()
                     val tokens = TestLibraryTokenStore(mapOf(active.id to activeToken))
-                    val pending = TestPendingOpeningStore()
                     val switch = sut(
                         libraries = TestLibrariesRepository(listOf(active, next)),
                         activeLibrary = TestActiveLibrary(active.id),
-                        pendingOpening = pending,
                         tokens = tokens,
                     )
 
                     switch.commit(next.id, kind, accountDeleted = true)
 
                     tokens.getTokenFlow(active.id).first() shouldBe activeToken
+                }
+            }
+        }
+
+        it("saves the pending opening without the flag") {
+            runTest {
+                checkAll(Exhaustive.of(SwitchKind.Switch, SwitchKind.Add)) { kind ->
+                    val active = randomLibrary().copy(isActive = true)
+                    val next = randomLibrary().copy(isActive = false)
+                    val pending = TestPendingOpeningStore()
+                    val switch = sut(
+                        libraries = TestLibrariesRepository(listOf(active, next)),
+                        activeLibrary = TestActiveLibrary(active.id),
+                        pendingOpening = pending,
+                    )
+
+                    switch.commit(next.id, kind, accountDeleted = true)
+
                     pending.saves shouldBe listOf(PendingOpening(next.id, kind))
                 }
             }
