@@ -45,8 +45,9 @@ pub(super) async fn get_series(_user: AuthUser, State(state): State<AppState>) -
 
 /// List your progress through each series
 ///
-/// For each series whose books you have opened or marked: how many you have finished, how
-/// many you are reading, and when you last read one. Series you haven't started are left
+/// For each series whose books you have opened or marked: how many you have finished
+/// (rereads included), how many you are reading, how many you did not finish, and when you
+/// last read one. Series you haven't started are left
 /// out.
 #[utoipa::path(
     get,
@@ -72,8 +73,9 @@ pub(super) async fn get_series_reading(user: AuthUser, State(state): State<AppSt
 /// List the series you are partway through
 ///
 /// The series you have started and not finished, for a home page: at least two books in the
-/// library, at least one you are reading or have finished, and at least one not finished.
-/// Series you hid are left out; starting a book of one you hadn't started brings it back.
+/// library, at least one you are reading or have finished, and at least one not finished or
+/// one being reread. A book you did not finish doesn't start a series. Series you hid are
+/// left out; starting a book of one you hadn't started brings it back.
 /// Most recently read first, then by name. Each carries its books and your state on them as
 /// `GET /api/series/{id}` does, plus the book to open next.
 #[utoipa::path(

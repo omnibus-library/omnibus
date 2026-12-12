@@ -6,13 +6,13 @@
 
 use std::collections::{HashMap, HashSet};
 
-use omnibus_shared::{BookReading, EbookMetadata, ReadStatus, SeriesInProgress};
+use omnibus_shared::{BookReading, EbookMetadata, ReadingStatus, SeriesInProgress};
 use sqlx::{Sqlite, SqlitePool, Transaction};
 
 use crate::metadata_overrides::sql::{
     effective_series_sql, override_present_sql, overrides_win_sql,
 };
-use crate::{book_reading, book_uuids, get_series, list_series, series_reading};
+use crate::{book_reading, book_uuids, get_series, list_series, series_reading_counts};
 use crate::{BrowseError, DiscoveryError};
 
 /// Failure space for the series-in-progress reads and writes.
@@ -85,8 +85,9 @@ pub async fn is_hidden(
 }
 
 /// The series you are partway through: at least two books in the library, at least one you
-/// are reading or have finished, and not all finished, minus the ones you hid. Latest read
-/// first, then by name; each row is the series page's own read, so the two agree.
+/// are reading, rereading or have finished, and not all finished unless one is being reread,
+/// minus the ones you hid. A DNF book alone doesn't start a series. Latest read first, then
+/// by name; each row is the series page's own read, so the two agree.
 pub async fn in_progress(
     pool: &SqlitePool,
     user_id: i64,
@@ -101,10 +102,11 @@ pub async fn in_progress(
     let mut rows = Vec::new();
     // shortcut: one series read per candidate, after counts drop the single-book and
     // finished series; revisit if readers hold hundreds of series partway.
-    for counts in series_reading(pool, user_id, library_paths).await? {
+    for (counts, rereading) in series_reading_counts(pool, user_id, library_paths).await? {
         let size = sizes.get(&counts.series_id).copied().unwrap_or(0);
         let started = counts.finished + counts.reading > 0;
-        if hidden.contains(&counts.series_id) || size < 2 || !started || counts.finished >= size {
+        let all_done = counts.finished >= size && rereading == 0;
+        if hidden.contains(&counts.series_id) || size < 2 || !started || all_done {
             continue;
         }
         let Some(series) = get_series(pool, counts.series_id).await? else {
@@ -126,9 +128,12 @@ fn row_if_in_progress(
     mut series: omnibus_shared::SeriesDetail,
     reading: Vec<BookReading>,
 ) -> Option<SeriesInProgress> {
-    let started = reading
-        .iter()
-        .any(|r| matches!(r.status, ReadStatus::Reading | ReadStatus::Finished));
+    let started = reading.iter().any(|r| {
+        matches!(
+            r.reading_status,
+            ReadingStatus::Reading | ReadingStatus::Rereading | ReadingStatus::Finished
+        )
+    });
     if series.books.len() < 2 || !started {
         return None;
     }
@@ -145,30 +150,42 @@ fn row_if_in_progress(
     })
 }
 
-/// The book to open next: the one being read that was read last (the later book on a tie),
-/// else the first unread one in `books`' order. `None` when every book is finished.
+/// The book to open next. With a book open, the one read last (the later book on a tie):
+/// that book itself, or for a reread the book after it whatever its status. Otherwise the
+/// first book in `books`' order not started, finished or given up on (Want to read counts
+/// as not started). `None` when no book qualifies.
 pub fn next_book<'a>(
     books: &'a [EbookMetadata],
     reading: &[BookReading],
 ) -> Option<&'a EbookMetadata> {
-    let state_of = |book: &EbookMetadata| {
+    let status_of = |book: &EbookMetadata| {
         reading
             .iter()
             .find(|r| Some(&r.book_uuid) == book.unique_identifier.as_ref())
     };
-    let being_read = books
+    let open = books
         .iter()
-        .filter_map(|b| {
-            state_of(b)
-                .filter(|r| r.status == ReadStatus::Reading)
-                .map(|r| (b, r))
+        .enumerate()
+        .filter_map(|(i, b)| {
+            status_of(b)
+                .filter(|r| r.reading_status.is_open())
+                .map(|r| (i, r))
         })
         // `max_by_key` keeps the last of equal keys, so the later book wins a tie.
         .max_by_key(|(_, r)| r.last_read_at);
-    being_read.map(|(book, _)| book).or_else(|| {
-        books
-            .iter()
-            .find(|b| state_of(b).is_none_or(|r| r.status == ReadStatus::Unread))
+    if let Some((i, r)) = open {
+        if r.reading_status == ReadingStatus::Rereading {
+            return books.get(i + 1).or(books.get(i));
+        }
+        return books.get(i);
+    }
+    books.iter().find(|b| {
+        status_of(b).is_none_or(|r| {
+            matches!(
+                r.reading_status,
+                ReadingStatus::Unread | ReadingStatus::WantToRead
+            )
+        })
     })
 }
 

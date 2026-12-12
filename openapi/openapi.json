@@ -2605,7 +2605,7 @@
           "Discovery"
         ],
         "summary": "List your progress through each author",
-        "description": "For each author whose books you have opened or marked: how many you have finished, how\nmany you are reading, and when you last read one. Authors you haven't started are left\nout.",
+        "description": "For each author whose books you have opened or marked: how many you have finished\n(rereads included), how many you are reading, how many you did not finish, and when you\nlast read one. Authors you haven't started are left\nout.",
         "operationId": "get_author_reading",
         "responses": {
           "200": {
@@ -9067,7 +9067,7 @@
           "Discovery"
         ],
         "summary": "List the series you are partway through",
-        "description": "The series you have started and not finished, for a home page: at least two books in the\nlibrary, at least one you are reading or have finished, and at least one not finished.\nSeries you hid are left out; starting a book of one you hadn't started brings it back.\nMost recently read first, then by name. Each carries its books and your state on them as\n`GET /api/series/{id}` does, plus the book to open next.",
+        "description": "The series you have started and not finished, for a home page: at least two books in the\nlibrary, at least one you are reading or have finished, and at least one not finished or\none being reread. A book you did not finish doesn't start a series. Series you hid are\nleft out; starting a book of one you hadn't started brings it back.\nMost recently read first, then by name. Each carries its books and your state on them as\n`GET /api/series/{id}` does, plus the book to open next.",
         "operationId": "get_series_in_progress",
         "responses": {
           "200": {
@@ -9092,7 +9092,7 @@
           "Discovery"
         ],
         "summary": "List your progress through each series",
-        "description": "For each series whose books you have opened or marked: how many you have finished, how\nmany you are reading, and when you last read one. Series you haven't started are left\nout.",
+        "description": "For each series whose books you have opened or marked: how many you have finished\n(rereads included), how many you are reading, how many you did not finish, and when you\nlast read one. Series you haven't started are left\nout.",
         "operationId": "get_series_reading",
         "responses": {
           "200": {
@@ -12106,9 +12106,14 @@
             "type": "integer",
             "format": "int64"
           },
+          "dnf": {
+            "type": "integer",
+            "description": "How many of the author's books you did not finish, counted as neither finished nor\nreading.",
+            "minimum": 0
+          },
           "finished": {
             "type": "integer",
-            "description": "How many of the author's books you have finished.",
+            "description": "How many of the author's books you have finished, the ones you are rereading\nincluded.",
             "minimum": 0
           },
           "last_read_at": {
@@ -12121,7 +12126,7 @@
           },
           "reading": {
             "type": "integer",
-            "description": "How many of the author's books you are reading now.",
+            "description": "How many of the author's books you are reading now. A book you are rereading counts\nas finished, not here.",
             "minimum": 0
           }
         }
@@ -19861,7 +19866,7 @@
               },
               "next_book_uuid": {
                 "type": "string",
-                "description": "The uuid of the book to open next: the one you are reading that you read last,\nelse the first unread one in reading order."
+                "description": "The uuid of the book to open next: the one you are reading that you read last, or\nwhen that is a reread, the book after it whatever its status; else the first book in\nreading order you haven't started, finished or given up on. Want to read counts as\nnot started."
               }
             }
           }
@@ -19877,9 +19882,14 @@
           "reading"
         ],
         "properties": {
+          "dnf": {
+            "type": "integer",
+            "description": "How many of the series' books you did not finish, counted as neither finished nor\nreading.",
+            "minimum": 0
+          },
           "finished": {
             "type": "integer",
-            "description": "How many of the series' books you have finished.",
+            "description": "How many of the series' books you have finished, the ones you are rereading\nincluded.",
             "minimum": 0
           },
           "last_read_at": {
@@ -19892,7 +19902,7 @@
           },
           "reading": {
             "type": "integer",
-            "description": "How many of the series' books you are reading now.",
+            "description": "How many of the series' books you are reading now. A book you are rereading counts\nas finished, not here.",
             "minimum": 0
           },
           "series_id": {
