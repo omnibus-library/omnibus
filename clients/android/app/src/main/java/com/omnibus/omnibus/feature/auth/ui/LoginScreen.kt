@@ -133,8 +133,8 @@ sealed interface LoginScreenMode {
 fun LoginScreen(
     onAction: (LoginScreenAction) -> Unit,
     mode: LoginScreenMode = LoginScreenMode.SignIn,
-    notice: String? = null,
     modifier: Modifier = Modifier,
+    notice: String? = null,
     viewModel: LoginViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()

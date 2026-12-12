@@ -76,8 +76,8 @@ fun LibraryDetailScreen(
     libraryId: String,
     onBack: () -> Unit,
     onRemoveActiveLibrary: (libraryId: String) -> Unit = {}, // #374
-    onDeleteActiveAccount: (libraryId: String) -> Unit = {},
     modifier: Modifier = Modifier,
+    onDeleteActiveAccount: (libraryId: String) -> Unit = {},
     viewModel: LibraryDetailViewModel = hiltViewModel<LibraryDetailViewModel, LibraryDetailViewModel.Factory>(
         creationCallback = { it.create(libraryId) },
     ),

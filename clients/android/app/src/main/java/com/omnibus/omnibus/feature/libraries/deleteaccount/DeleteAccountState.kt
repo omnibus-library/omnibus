@@ -25,14 +25,22 @@ sealed interface DeleteAccountState {
 
 /** Why the server refused the deletion, shown under the password field. */
 sealed interface DeleteAccountError {
+    /** The password doesn't match the account's. */
     data object IncorrectPassword : DeleteAccountError
 
     /** The account is locked for [minutes] more. */
     data class Locked(val minutes: Int) : DeleteAccountError
 
+    /** Too many attempts, with no wait to name. */
     data object TooManyAttempts : DeleteAccountError
+
+    /** The account is the server's only administrator. */
     data object LastAdmin : DeleteAccountError
+
+    /** The server couldn't be reached, so the account may or may not be deleted. */
     data object Unreachable : DeleteAccountError
+
+    /** The server answered with something else, or the library has no token to send. */
     data object ServerError : DeleteAccountError
 
     /** The copy for this refusal. [host] is the server's, for when it can't be reached. */
