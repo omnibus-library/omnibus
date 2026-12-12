@@ -322,6 +322,49 @@ async fn unread_status_rule_matches_books_with_no_row() {
 }
 
 #[tokio::test]
+async fn unread_rule_does_not_match_a_rereading_want_to_read_or_dnf_book() {
+    let (pool, _covers) = seed_discovery_fixture().await;
+    let owner = make_user(&pool, "owner", false).await;
+    let titles = ["Saga: Book One", "Saga: Book Two", "Standalone"];
+    for (title, status) in titles.into_iter().zip(["rereading", "want_to_read", "dnf"]) {
+        sqlx::query("INSERT INTO book_read_status (user_id, book_uuid, status) VALUES (?, ?, ?)")
+            .bind(owner)
+            .bind(uuid_by_title(&pool, title).await)
+            .bind(status)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let rule = ShelfRule {
+        field: RuleField::Status,
+        op: RuleOp::Is,
+        value: "unread".into(),
+    };
+    let shelf = create_shelf(
+        &pool,
+        owner,
+        &smart_req("To read", MatchMode::Any, vec![rule]),
+    )
+    .await
+    .unwrap();
+
+    let page = shelf_page(
+        &pool,
+        &shelf,
+        SortKey::Title,
+        SortDir::Asc,
+        &ViewFilters::default(),
+        Viewer::default(),
+    )
+    .await
+    .unwrap();
+    let listed: Vec<Option<&str>> = page.books.iter().map(|b| b.title.as_deref()).collect();
+    for title in titles {
+        assert!(!listed.contains(&Some(title)), "{title} is not unread");
+    }
+}
+
+#[tokio::test]
 async fn preview_rule_reports_matched_and_total() {
     let (pool, _covers) = seed_discovery_fixture().await;
     let owner = make_user(&pool, "owner", false).await;

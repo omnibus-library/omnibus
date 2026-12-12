@@ -201,7 +201,8 @@ async fn viewer_clubs_by_note(
 }
 
 /// How far the viewer has reached, in basis points: 10000 once they marked the
-/// book read, else their furthest floored percent × 100; `None` when unknown.
+/// book read (a reread keeps it), else their furthest floored percent × 100;
+/// `None` when unknown.
 async fn viewer_reach_bp(
     pool: &SqlitePool,
     viewer_id: i64,
@@ -209,7 +210,8 @@ async fn viewer_reach_bp(
 ) -> Result<Option<i64>, SharedNoteError> {
     let finished: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM book_read_status
-                       WHERE user_id = ? AND book_uuid = ? AND status = 'finished')",
+                       WHERE user_id = ? AND book_uuid = ?
+                         AND status IN ('finished', 'rereading'))",
     )
     .bind(viewer_id)
     .bind(canonical)

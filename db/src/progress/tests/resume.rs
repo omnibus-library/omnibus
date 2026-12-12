@@ -730,3 +730,18 @@ async fn resolve_listening_propagates_db_error_when_pool_is_closed() {
         Err(ProgressError::Sqlx(_))
     ));
 }
+
+#[tokio::test]
+async fn recent_progress_keeps_a_rereading_book() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid) = seed(&pool, "/lib", "Book A").await;
+    seed_epub_position(&pool, user, &uuid).await;
+    set_status(&pool, user, &uuid, omnibus_shared::ReadStatus::Finished).await;
+
+    // Reading a finished book again is a reread, which is something to continue.
+    set_status(&pool, user, &uuid, omnibus_shared::ReadStatus::Reading).await;
+
+    let rows = recent_progress(&pool, user, 10, None).await.unwrap();
+    assert_eq!(rows.len(), 1);
+}

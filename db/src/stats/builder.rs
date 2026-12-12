@@ -11,7 +11,7 @@
 //! [`series_rows`], never a change to a query planner.
 //!
 //! Every fragment here is **reused** from the module that owns it —
-//! `compute::live_finished_events`, `pages::book_pages_source`,
+//! `compute::live_completions`, `pages::book_pages_source`,
 //! `pages::ledger_in_window`, `ratings::LIVE_RATINGS`. A builder that
 //! re-derived them could quietly disagree with the curated card sitting beside
 //! it, which is the same failure `composition::PUB_YEAR` exists to prevent.
@@ -26,7 +26,7 @@ use omnibus_shared::{
 use sqlx::{Row, SqlitePool};
 
 use super::calendar;
-use super::compute::{live_finished_events, window_start};
+use super::compute::{live_completions, window_start};
 use super::pages::{book_pages_source, ledger_in_window};
 use super::ratings::LIVE_RATINGS;
 use super::StatsError;
@@ -86,20 +86,18 @@ fn bucket_start_day(bucket: ChartBucket, key: &str) -> String {
     }
 }
 
-/// The distinct `(bucket, book)` pairs a reader completed in the window.
-/// Deduplicated on purpose: `FINISHED_EVENTS` unions the journal and the
-/// read-status table, so one completion routinely yields two rows, which would
-/// count and weight a book twice. Both completion measures build on this
-/// subquery. Binds: `user_id, user_id, start`.
+/// One `(bucket, book)` row per completion in the window: a book finished both
+/// ways is one completion, a reread another (see `compute::live_completions`).
+/// Both completion measures build on this subquery. Binds: `user_id, user_id,
+/// start`.
 fn completion_pairs(bucket: ChartBucket, offset_minutes: i64) -> String {
     let k = bucket_expr(
         bucket,
         &calendar::local_day("f.finished_at", offset_minutes),
     );
     format!(
-        "SELECT DISTINCT {k} AS k, f.book_uuid AS uuid \
-         FROM ({}) f WHERE f.finished_at >= ?",
-        live_finished_events()
+        "SELECT {k} AS k, f.book_uuid AS uuid FROM ({}) f",
+        live_completions("f.finished_at >= ?")
     )
 }
 

@@ -43,7 +43,7 @@ pub async fn recent_progress(
              LEFT JOIN book_read_status rs
                     ON rs.user_id = rp.user_id AND rs.book_uuid = rp.book_uuid
              WHERE rp.user_id = ?
-               AND (rs.status IS NULL OR rs.status = 'reading')
+               AND (rs.status IS NULL OR rs.status IN ('reading', 'rereading'))
                AND (? IS NULL OR rp.format = ?)
          )
          WHERE rn = 1

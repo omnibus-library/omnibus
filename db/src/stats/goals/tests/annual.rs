@@ -10,20 +10,10 @@ use super::{seed_user, seed_user_with_id};
 use crate::init_db;
 use crate::test_support::seed_minimal_books;
 
-/// Stamp an explicit read-status `finished` on a book at `finished_at` — one
+/// Record a finished read of a book ending at `finished_at` — one
 /// of the two `FINISHED_EVENTS` sources, and the cheaper one to seed.
 async fn finish(pool: &SqlitePool, user: i64, uuid: &str, finished_at: i64) {
-    sqlx::query(
-        "INSERT INTO book_read_status (user_id, book_uuid, status, updated_at, finished_at)
-         VALUES (?, ?, 'finished', ?, ?)",
-    )
-    .bind(user)
-    .bind(uuid)
-    .bind(finished_at)
-    .bind(finished_at)
-    .execute(pool)
-    .await
-    .unwrap();
+    crate::test_support::seed_finished_read(pool, user, uuid, finished_at).await;
 }
 
 /// Unix seconds at noon on Jan 2nd of `year` — safely inside the year on

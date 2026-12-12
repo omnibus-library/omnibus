@@ -108,7 +108,7 @@ fn reading_sql(n: usize, effective: &str, group: &str) -> String {
             SELECT b.id AS book_id,
                    COALESCE(rs.status, 'reading') AS status,
                    COALESCE(pos.at,
-                            CASE WHEN rs.status IN ('reading', 'finished')
+                            CASE WHEN rs.status NOT IN ('unread', 'want_to_read')
                                  THEN rs.updated_at END) AS at
               FROM books b
               LEFT JOIN book_read_status rs
@@ -117,9 +117,10 @@ fn reading_sql(n: usize, effective: &str, group: &str) -> String {
              WHERE rs.book_uuid IS NOT NULL OR pos.book_uuid IS NOT NULL
         )
         SELECT e.group_id,
-               SUM(s.status = 'finished') AS finished,
+               SUM(s.status IN ('finished', 'rereading')) AS finished,
                SUM(s.status = 'reading') AS reading,
-               MAX(CASE WHEN s.status != 'unread' THEN s.at END) AS last_read_at
+               MAX(CASE WHEN s.status NOT IN ('unread', 'want_to_read') THEN s.at END)
+                   AS last_read_at
           FROM effective e
           JOIN state s ON s.book_id = e.book_id
          GROUP BY e.group_id

@@ -361,3 +361,23 @@ fn book_uuids_keeps_the_books_that_carry_an_identifier() {
     ];
     assert_eq!(book_uuids(&books), vec!["a".to_string()]);
 }
+
+#[tokio::test]
+async fn series_reading_counts_rereading_as_finished() {
+    let (pool, _guard) = seed_discovery_fixture().await;
+    let user = seed_user(&pool, "reader").await;
+    let one = uuid_by_title(&pool, "Saga: Book One").await;
+    mark_status(&pool, user, &one, ReadStatus::Finished).await;
+    mark_status(&pool, user, &one, ReadStatus::Reading).await;
+
+    let rows = series_reading(&pool, user, &["/lib"]).await.unwrap();
+
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!((rows[0].finished, rows[0].reading), (1, 0));
+    let reading = book_reading(&pool, user, &[one]).await.unwrap();
+    assert_eq!(
+        reading[0].reading_status,
+        omnibus_shared::ReadingStatus::Rereading
+    );
+    assert_eq!(reading[0].status, ReadStatus::Reading);
+}

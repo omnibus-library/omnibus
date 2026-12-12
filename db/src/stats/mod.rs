@@ -1,5 +1,5 @@
 //! Reading-stats aggregation over the `reading_sessions` /
-//! `listening_sessions` tables plus `journal_entries` / `book_read_status`
+//! `listening_sessions` tables plus `journal_entries` / `reading_attempts`
 //! for completion, minus the books a reader's exclusion rule leaves out
 //! (`exclusions`). This module owns the cache; the per-scope aggregation bodies
 //! it wraps live in the submodules.
