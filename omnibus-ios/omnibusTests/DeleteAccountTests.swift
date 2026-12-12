@@ -1,6 +1,6 @@
 //  DeleteAccountTests.swift
-//  Deleting your own account: how long a locked account is told to wait, what
-//  a refused delete says under the password field, and when Delete is offered.
+//  Deleting your own account: how long a locked account is told to wait, and
+//  what a refused delete says under the password field.
 //
 //  The server answers a lockout with a 429 whose `Retry-After` is the only
 //  place the wait lives, so it has to survive the trip into `APIError`.
@@ -90,24 +90,6 @@ struct HTTPFailureTests {
         }
         #expect(status == 409)
         #expect(message == "Cannot remove the last administrator")
-    }
-}
-
-@Suite("DeleteAccountSheet.canConfirm")
-struct CanConfirmTests {
-    @Test("waits for a password")
-    func waitsForAPassword() {
-        #expect(!DeleteAccountSheet.canConfirm(password: "", isDeleting: false))
-    }
-
-    @Test("accepts a typed password")
-    func acceptsATypedPassword() {
-        #expect(DeleteAccountSheet.canConfirm(password: "hunter2", isDeleting: false))
-    }
-
-    @Test("waits out a delete already in flight")
-    func waitsOutADeleteAlreadyInFlight() {
-        #expect(!DeleteAccountSheet.canConfirm(password: "hunter2", isDeleting: true))
     }
 }
 

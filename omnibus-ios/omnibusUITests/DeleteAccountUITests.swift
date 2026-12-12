@@ -79,7 +79,8 @@ final class DeleteAccountUITests: XCTestCase {
             "the sign-in screen should say why it is there"
         )
         XCTAssertTrue(app.staticTexts["Welcome back"].firstMatch.exists, "the reader should land on sign-in")
-        XCTAssertFalse(app.staticTexts["Connect to Omnibus"].firstMatch.exists, "the server address should be kept")
+        // The sign-in header names the server the shell was seeded with.
+        XCTAssertTrue(app.staticTexts["127.0.0.1:9"].firstMatch.exists, "the server address should be kept")
 
         // No reset and no shell: a token left behind would carry this launch back in.
         app.terminate()
