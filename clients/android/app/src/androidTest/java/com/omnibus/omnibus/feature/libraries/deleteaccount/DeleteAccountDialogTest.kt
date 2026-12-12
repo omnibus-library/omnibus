@@ -113,13 +113,6 @@ class DeleteAccountDialogTest {
     }
 
     @Test
-    fun passwordLabelStaysWhileAPasswordIsTyped() {
-        show(DeleteAccountState.Confirming(password = "secret"))
-
-        rule.onNodeWithText("Password").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
     fun passwordFieldIsMasked() {
         show(DeleteAccountState.Confirming(password = "secret"))
 
@@ -188,6 +181,17 @@ class DeleteAccountDialogTest {
         rule.waitForIdle()
 
         assertEquals(1, cancels)
+    }
+
+    @Test
+    fun backDoesNotConfirm() {
+        var confirms = 0
+        show(DeleteAccountState.Confirming(password = "secret"), onConfirm = { confirms++ })
+
+        rule.pressBack()
+        rule.waitForIdle()
+
+        assertEquals(0, confirms)
     }
 
     @Test

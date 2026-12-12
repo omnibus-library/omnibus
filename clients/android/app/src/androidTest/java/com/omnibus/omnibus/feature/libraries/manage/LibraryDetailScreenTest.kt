@@ -377,7 +377,7 @@ class LibraryDetailScreenTest {
     fun deletingTheActiveLibrarysAccountClosesTheDialog() {
         deleteTheActiveLibrarysAccount()
 
-        rule.onNodeWithText("Delete account").assertDoesNotExist()
+        rule.onNodeWithText("Delete your account on Home?").assertDoesNotExist()
     }
 
     /** A library list that holds [library] alone. The calls this screen never makes throw, so a stray one fails loudly. */

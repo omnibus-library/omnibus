@@ -24,6 +24,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
@@ -99,7 +100,12 @@ internal fun DeleteAccountDialog(
                 ConsequenceList(R.string.libraries_delete_account_stays_label, R.string.libraries_delete_account_stays)
                 // A label that stays once a password is typed, which a placeholder wouldn't.
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text(passwordLabel, style = uiTextStyle(DeleteAccountDefaults.HintSize, FontWeight.Normal, palette.ink2))
+                    // The field announces its own label, so the visible one is skipped rather than read twice.
+                    Text(
+                        passwordLabel,
+                        style = uiTextStyle(DeleteAccountDefaults.HintSize, FontWeight.Normal, palette.ink2),
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
                     OmnibusTextField(
                         value = password,
                         onValueChange = onPasswordChange,
