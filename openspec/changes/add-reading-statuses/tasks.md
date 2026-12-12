@@ -127,7 +127,7 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
 
   Unit tests and stories for each.
 - [x] 4.5 Reading log: `YourReading.tsx` swaps its status line for the reads line, and its `Sessions` disclosure becomes the reading log per the comps: the reads list apart from the picked read's sessions, the newest read picked, every session of that read in one list, and Delete read behind the confirmation. Stories with `play` for the reads line in each status, picking a read, and deleting (finished and unfinished confirmation text).
-- [ ] 4.6 Playwright: specs for the status menu, the Reread prompt, the Status filter, the smart-shelf "is not" rule, and the reading log (pick a read, delete it, status and reads line update). Run `just e2e-ci` on them. Update the affected flow docs under `docs/qa/agentic_exploration/flows/` and `site/src/docs/`, and re-check `ui-validate` and `add-playwright-flow` per rule 98.
+- [x] 4.6 Playwright: specs for the status menu, the Reread prompt, the Status filter, the smart-shelf "is not" rule, and the reading log (pick a read, delete it, status and reads line update). Run `just e2e-ci` on them. Update the affected flow docs under `docs/qa/agentic_exploration/flows/` and `site/src/docs/`, and re-check `ui-validate` and `add-playwright-flow` per rule 98.
 
 ## 5. iOS client (omnibus-ios)
 
