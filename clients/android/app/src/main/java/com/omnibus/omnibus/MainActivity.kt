@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -63,6 +64,9 @@ class MainActivity : ComponentActivity() {
             val startDestination by viewModel.startDestination.collectAsState()
             val isSignedIn by viewModel.isSignedIn.collectAsState()
             val reSignInLibraryId by viewModel.reSignInLibraryId.collectAsState() // #372
+            // The finished sentence for the account a removal deleted, or null. The Library tab and sign-in show it.
+            val notice = viewModel.deletedAccountNotice.collectAsState().value
+                ?.let { stringResource(R.string.libraries_delete_account_notice, it) }
 
             val destination = startDestination
             val startRoute: NavKey? = when (destination) {
@@ -86,6 +90,8 @@ class MainActivity : ComponentActivity() {
                         startRoute = startRoute,
                         isSignedIn = isSignedIn,
                         reSignInLibraryId = reSignInLibraryId,
+                        notice = notice,
+                        onNoticeShown = viewModel::deletedAccountNoticeShown,
                     )
                 }
             }
@@ -94,7 +100,13 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun OmnibusNavigation(startRoute: NavKey, isSignedIn: Boolean?, reSignInLibraryId: String?) {
+private fun OmnibusNavigation(
+    startRoute: NavKey,
+    isSignedIn: Boolean?,
+    reSignInLibraryId: String?,
+    notice: String?,
+    onNoticeShown: () -> Unit,
+) {
     // Saveable, so after rotation or process death the restored stack wins over startRoute.
     val backstack = rememberNavBackStack(startRoute)
     // A book the scanner's "View book" chose, for the shell to open on its Library tab.
@@ -116,15 +128,19 @@ private fun OmnibusNavigation(startRoute: NavKey, isSignedIn: Boolean?, reSignIn
                 })
             }
             entry<LoginScreenRoute> {
-                LoginScreen(onAction = { action ->
+                // The notice is for this sign-in only: signing in or choosing another server ends it, so the shell
+                // never shows it a second time.
+                LoginScreen(notice = notice, onAction = { action ->
                     when (action) {
                         is LoginScreenAction.Login -> {
+                            onNoticeShown()
                             // Add before removing so the back stack is never empty.
                             backstack.add(SignedInShellRoute)
                             backstack.removeAll { it != SignedInShellRoute }
                         }
 
                         is LoginScreenAction.ChangeServer -> {
+                            onNoticeShown()
                             backstack.removeLastOrNull()
                             backstack.add(ServerConfigurationScreenRoute)
                         }
@@ -142,6 +158,8 @@ private fun OmnibusNavigation(startRoute: NavKey, isSignedIn: Boolean?, reSignIn
                     onAddLibrary = { backstack.openAddLibrary() },
                     onRemoveActiveLibrary = { backstack.openRemoveActive(it) }, // #374
                     onDeleteActiveAccount = { backstack.openRemoveActive(it, accountDeleted = true) },
+                    notice = notice,
+                    onNoticeShown = onNoticeShown,
                 )
             }
             entry<SwitchingRoute> { key ->

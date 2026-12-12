@@ -10,10 +10,13 @@ import com.omnibus.omnibus.data.libraries.LibraryRemoval
 import com.omnibus.omnibus.data.libraries.LibrarySessions
 import com.omnibus.omnibus.data.libraries.LibrarySwitch
 import com.omnibus.omnibus.data.libraries.PendingOpening
+import com.omnibus.omnibus.feature.libraries.displayName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
@@ -34,31 +37,41 @@ import javax.inject.Inject
  * observed only so a session that ends returns to login, or to re-sign-in when the active library
  * has a username (#372; see [reSignInLibraryId]).
  *
- * A pending opening that names a removed library (#374) removes it before the start destination is decided.
+ * A pending opening that names a removed library (#374) removes it before the start destination is decided. When that
+ * library's account was deleted, it also sets [deletedAccountNotice], and with no library left it saves the library's
+ * address again, so the app opens on sign-in for that server rather than on Connect.
  */
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    serverConfigRepo: ServerConfigurationRepository,
+    private val serverConfigRepo: ServerConfigurationRepository,
     authRepository: AuthRepository,
     librarySwitch: LibrarySwitch,
-    libraries: LibrariesRepository,
+    private val libraries: LibrariesRepository,
     sessions: LibrarySessions, // #372
-    libraryRemoval: LibraryRemoval, // #374
+    private val libraryRemoval: LibraryRemoval, // #374
 ) : ViewModel() {
+
+    private val _deletedAccountNotice = MutableStateFlow<String?>(null)
+
+    /**
+     * The display name of the library whose account was deleted before this launch, until the notice for it has been
+     * shown. Null when there is nothing to tell the reader.
+     */
+    val deletedAccountNotice: StateFlow<String?> = _deletedAccountNotice.asStateFlow()
+
+    /** Called once the notice has been shown, so it isn't shown again. */
+    fun deletedAccountNoticeShown() {
+        _deletedAccountNotice.value = null
+    }
 
     /** [StartDestination.Loading] until the saved server, the session and the pending opening have all been read. */
     val startDestination: StateFlow<StartDestination> = flow {
         // #374: a removal of the library that was active finishes here, in the new process, before any screen or cover
         // cache opens. Only once the removed library is no longer active, so it never runs on the library in use.
-        val removedId = librarySwitch.getPendingOpeningFlow().first()?.removedLibraryId
+        val pendingAtLaunch = librarySwitch.getPendingOpeningFlow().first()
+        val removedId = pendingAtLaunch?.removedLibraryId
         if (removedId != null && libraries.getActiveLibraryFlow().first()?.id != removedId) {
-            try {
-                libraryRemoval.remove(removedId)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                Log.e(TAG, "Unable to remove the library left by a removal", error)
-            }
+            removeLeftBehind(removedId, pendingAtLaunch.accountDeleted)
         }
         emitAll(
             combine(
@@ -96,6 +109,27 @@ class MainViewModel @Inject constructor(
             started = SharingStarted.Eagerly,
             initialValue = StartDestination.Loading,
         )
+
+    /**
+     * Removes the library a removal left behind. For a deleted account it then sets [deletedAccountNotice], and when
+     * no library is left it saves the library's address again, so the app opens on sign-in for that server. A failure
+     * is logged and leaves everything as it was.
+     */
+    private suspend fun removeLeftBehind(removedId: String, accountDeleted: Boolean) {
+        // Read before the removal, which deletes the row.
+        val removed = if (accountDeleted) libraries.getLibrariesFlow().first().firstOrNull { it.id == removedId } else null
+        try {
+            libraryRemoval.remove(removedId)
+            if (removed != null) {
+                _deletedAccountNotice.value = removed.displayName()
+                if (libraries.getActiveLibraryFlow().first() == null) serverConfigRepo.saveServerConfig(removed.address)
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to remove the library left by a removal", error)
+        }
+    }
 
     /**
      * Whether a session is stored, or null until that has been read.
