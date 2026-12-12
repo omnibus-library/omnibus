@@ -950,3 +950,75 @@ async fn api_get_recent_progress_with_user_id_returns_500_when_the_target_read_f
         .unwrap();
     assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }
+
+#[tokio::test]
+async fn post_progress_carries_the_read_handle() {
+    let (app, _state, pool) = fixture().await;
+    let (_, uuid) = seed_book_with_uuid(&pool, "/lib", "Book A").await;
+    let user = auth_test_support::create_user(&pool, "alice").await;
+    let token = auth_test_support::bearer_token(&pool, user.id).await;
+    let body = serde_json::json!({
+        "book_uuid": uuid,
+        "format": "epub",
+        "progress_percent": 12,
+        "read_client_id": "h1",
+    });
+
+    let res = app
+        .oneshot(request("POST", "/api/progress", Some(&token), Some(body)))
+        .await
+        .unwrap();
+
+    assert_eq!(res.status(), StatusCode::OK);
+    let handle: Option<String> =
+        sqlx::query_scalar("SELECT client_id FROM reading_attempts WHERE user_id = ?")
+            .bind(user.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(handle.as_deref(), Some("h1"));
+}
+
+#[tokio::test]
+async fn post_sessions_opens_a_reread_after_five_minutes() {
+    let (app, _state, pool) = fixture().await;
+    let (_, uuid) = seed_book_with_uuid(&pool, "/lib", "Book A").await;
+    let user = auth_test_support::create_user(&pool, "alice").await;
+    let token = auth_test_support::bearer_token(&pool, user.id).await;
+    let finished =
+        omnibus_shared::SetReadStatus::legacy(uuid.clone(), omnibus_shared::ReadStatus::Finished);
+    omnibus_db::read_status::set_read_status(&pool, user.id, &finished)
+        .await
+        .unwrap();
+    let now = omnibus_db::read_status::get_read_status(&pool, user.id, &uuid)
+        .await
+        .unwrap()
+        .unwrap()
+        .updated_at;
+    let body = serde_json::json!([
+        { "book_uuid": uuid, "format": "epub", "started_at": now + 1,
+          "ended_at": now + 151, "progress_units": 150 },
+        { "book_uuid": uuid, "format": "epub", "started_at": now + 161,
+          "ended_at": now + 311, "progress_units": 150 },
+    ]);
+
+    let res = app
+        .oneshot(request(
+            "POST",
+            "/api/progress/sessions",
+            Some(&token),
+            Some(body),
+        ))
+        .await
+        .unwrap();
+
+    assert_eq!(res.status(), StatusCode::OK);
+    let status = omnibus_db::read_status::get_read_status(&pool, user.id, &uuid)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        status.reading_status,
+        omnibus_shared::ReadingStatus::Rereading
+    );
+}

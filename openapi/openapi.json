@@ -7270,7 +7270,7 @@
           "Progress"
         ],
         "summary": "Save a position",
-        "description": "Records where you are in a book in one format: `epub` with an `epub_cfi`, a\n`progress_percent` or both, or `audio` with `audio_position_seconds`. The latest\nposition wins, judged by `client_updated_at` (the server's clock when absent), so a\nwrite older than the stored position changes nothing. An `audio` position without\n`book_file_id` also loses to a stored one that names a file of a multi-file audiobook.\nFor an EPUB `epub_cfi` the server stores its own `progress_percent` for that position, where\nit has measured the book, in place of the one you sent. The response is the position the\nserver kept, yours or the stored one. A book you\nhaven't given a read status becomes `reading`; one you have keeps its status. Starting a book\nyou hadn't started this way brings back a series you hid from your home page.",
+        "description": "Records where you are in a book in one format: `epub` with an `epub_cfi`, a\n`progress_percent` or both, or `audio` with `audio_position_seconds`. The latest\nposition wins, judged by `client_updated_at` (the server's clock when absent), so a\nwrite older than the stored position changes nothing. An `audio` position without\n`book_file_id` also loses to a stored one that names a file of a multi-file audiobook.\nFor an EPUB `epub_cfi` the server stores its own `progress_percent` for that position, where\nit has measured the book, in place of the one you sent. The response is the position the\nserver kept, yours or the stored one. A position that moves on a book that is `unread` or\n`want_to_read` opens a read, so the book becomes `reading`; a finished or DNF book reopens\nonly on real reading (see `POST /api/progress/sessions`). `read_client_id` names a read this\nwrite opens. Starting a book you hadn't started this way brings back a series you hid from\nyour home page.",
         "operationId": "post_progress",
         "requestBody": {
           "content": {
@@ -7294,7 +7294,7 @@
             }
           },
           "400": {
-            "description": "The position doesn't fit its format: it is missing or blank, sets a field of the other format, has `progress_percent` outside 0 to 100, a `book_file_id` below 1 or a negative `client_updated_at`, or `book_uuid` is blank."
+            "description": "The position doesn't fit its format: it is missing or blank, sets a field of the other format, has `progress_percent` outside 0 to 100, a `book_file_id` below 1 or a negative `client_updated_at`, `book_uuid` is blank, or `read_client_id` is blank or over 64 characters."
           },
           "404": {
             "description": "No book has that `book_uuid`."
@@ -7370,7 +7370,7 @@
           "Progress"
         ],
         "summary": "Record reading sessions",
-        "description": "Stores a batch of up to 500 reading or listening sessions, each a stretch of time spent\nin one book. Sessions for a book the server doesn't know are dropped. Give each session a\n`client_id` and a batch is safe to send again: a repeated `client_id` isn't stored twice.\nThe batch is stored whole or not at all.",
+        "description": "Stores a batch of up to 500 reading or listening sessions, each a stretch of time spent\nin one book. Sessions for a book the server doesn't know are dropped. Give each session a\n`client_id` and a batch is safe to send again: a repeated `client_id` isn't stored twice.\nThe batch is stored whole or not at all. Real reading reopens a finished or DNF book: a\nsitting (sessions with no break over 15 minutes) of five minutes, or one that ends a\npercentage point past where it began. A sitting of a minute or more marks reading in an\nopen read. `read_client_id` names a read a session opens.",
         "operationId": "post_sessions",
         "requestBody": {
           "content": {
@@ -7397,7 +7397,7 @@
             }
           },
           "400": {
-            "description": "A session is invalid: `book_uuid` is blank, a time is negative, `ended_at` is before `started_at`, `progress_units` is negative, `client_id` or `time_zone` is blank or too long, or `utc_offset_minutes` is outside -720 to 840."
+            "description": "A session is invalid: `book_uuid` is blank, a time is negative, `ended_at` is before `started_at`, `progress_units` is negative, `client_id`, `time_zone` or `read_client_id` is blank or too long, or `utc_offset_minutes` is outside -720 to 840."
           },
           "422": {
             "description": "The batch holds more than 500 sessions."
@@ -7605,7 +7605,7 @@
           "Read status"
         ],
         "summary": "Set a book's read status",
-        "description": "Marks a book as unread, reading or finished for you, replacing its previous status.\nMoving a book you hadn't started to `reading` brings back a series you hid from your home\npage.",
+        "description": "Chooses a status for you on a book. Send `status` (older clients), `reading_status` or\nboth; `reading_status` wins. The status stored is worked out from your reads, so it can\ndiffer from the one you chose: `reading` on a finished book gives `rereading`;\n`finished`, `unread` or `want_to_read` remove an open read with no reading in it;\n`unread` and `want_to_read` close an open read as DNF; choosing `finished` again keeps\nthe earlier finish. Starting a book you hadn't started brings back a series you hid\nfrom your home page. The response is the status as stored.",
         "operationId": "put_read_status",
         "requestBody": {
           "content": {
@@ -7629,7 +7629,7 @@
             }
           },
           "400": {
-            "description": "`book_uuid` is blank or over 64 bytes."
+            "description": "`book_uuid` is blank or over 64 bytes, neither `status` nor `reading_status` is sent, `read_client_id` is blank or over 64 characters, or `at` is negative."
           },
           "404": {
             "description": "No book has that `book_uuid`."
@@ -7643,7 +7643,7 @@
           "Read status"
         ],
         "summary": "Get a book's read status",
-        "description": "Your read status for the book. Saving a position sets `reading` when you have no\nstatus. The body is `null` when you have neither set one nor saved a position, or no\nbook has the uuid; treat that as `unread`.",
+        "description": "Your read status for the book, with the date the reads line shows and how many reads\nyou have. A position that moves on a book you haven't started starts it. The body is\n`null` when you have neither set a status nor saved a position, or no book has the\nuuid; treat that as `unread`.",
         "operationId": "get_read_status",
         "parameters": [
           {
@@ -7673,6 +7673,141 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/read-status/{uuid}/reads": {
+      "get": {
+        "tags": [
+          "Read status"
+        ],
+        "summary": "List your reads of a book",
+        "description": "Every read you have of the book, newest first. Each is numbered from your oldest read,\nwhich is 1, and carries its start and end, how it ended, and the reading and listening\ntime recorded in it. Deleted reads are left out, and the numbers close up after one.",
+        "operationId": "get_reads",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your reads, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReadingAttempt"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book has that uuid."
+          }
+        }
+      }
+    },
+    "/api/reads/client/{client_id}": {
+      "delete": {
+        "tags": [
+          "Read status"
+        ],
+        "summary": "Delete a read by its handle",
+        "description": "Deletes the read a device opened with this `read_client_id`, as `DELETE /api/reads/{id}`\ndoes, for a device that queued the delete before it learned the read's id. The handle\nis remembered even when no read has it yet, so a write that would open that read and\narrives later opens nothing. Answers 204 whether or not a read had the handle.",
+        "operationId": "delete_read_by_client_id",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "description": "The `read_client_id` the device sent.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The read is gone, or no read had the handle."
+          },
+          "400": {
+            "description": "`client_id` is blank or over 64 characters."
+          }
+        }
+      }
+    },
+    "/api/reads/{id}": {
+      "delete": {
+        "tags": [
+          "Read status"
+        ],
+        "summary": "Delete a read",
+        "description": "Deletes one of your reads. Your status is worked out again from the reads left and\nthe `unread` or `want_to_read` you last chose; your positions don't move. A deleted\nfinished read no longer counts toward books finished, and its reading time still\ncounts. Answers 204 whether or not you had such a read.",
+        "operationId": "delete_read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The read's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The read is gone, or never was yours."
+          }
+        }
+      }
+    },
+    "/api/reads/{id}/sessions": {
+      "get": {
+        "tags": [
+          "Read status"
+        ],
+        "summary": "List a read's sessions",
+        "description": "Every sitting in one of your reads, newest first, unpaged. A sitting is recorded time\non the book with no break over 15 minutes, and sittings under a minute are left out,\nas in the session log. A sitting belongs to the read whose start and end it falls\nbetween.",
+        "operationId": "get_read_sessions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The read's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The read's sittings, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionLogEntry"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You have no read with that id, or it was deleted."
           }
         }
       }
@@ -18360,6 +18495,29 @@
           }
         }
       },
+      "ReadOrigin": {
+        "type": "string",
+        "description": "What recorded a read.",
+        "enum": [
+          "manual",
+          "web",
+          "ios",
+          "kobo",
+          "koreader",
+          "kosync",
+          "migration",
+          "merge"
+        ]
+      },
+      "ReadOutcome": {
+        "type": "string",
+        "description": "How a read ended, or that it hasn't.",
+        "enum": [
+          "open",
+          "finished",
+          "dnf"
+        ]
+      },
       "ReadStatus": {
         "type": "string",
         "description": "Where one user is with a book, in the three values older clients know. Newer\nclients read `reading_status` instead.",
@@ -18452,6 +18610,85 @@
               "null"
             ],
             "description": "The same moment as `updated_at`, as an ISO 8601 string in UTC."
+          }
+        }
+      },
+      "ReadingAttempt": {
+        "type": "object",
+        "description": "One of your reads of a book, from `GET /api/read-status/{uuid}/reads`.",
+        "required": [
+          "id",
+          "number",
+          "outcome",
+          "seconds",
+          "origin"
+        ],
+        "properties": {
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The handle the device that opened the read gave it, if any."
+          },
+          "ended_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the read ended, in Unix seconds. Absent while it is open, or when it isn't\nknown."
+          },
+          "ended_at_iso": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The same moment as `ended_at`, as an ISO 8601 string in UTC."
+          },
+          "furthest_percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The furthest whole-book percent reached during the read, from 0 to 100. Absent\nwhen no position was recorded in it."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The read's id, which `DELETE /api/reads/{id}` and `GET /api/reads/{id}/sessions`\ntake."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The read's place among your reads of the book, 1 for the oldest. Reads are ordered\nby start, or by end when the start isn't known. Numbers close up after a delete."
+          },
+          "origin": {
+            "$ref": "#/components/schemas/ReadOrigin"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ReadOutcome"
+          },
+          "seconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds of reading and listening recorded in the read's sessions."
+          },
+          "started_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the read started, in Unix seconds. Absent when it isn't known."
+          },
+          "started_at_iso": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The same moment as `started_at`, as an ISO 8601 string in UTC."
           }
         }
       },

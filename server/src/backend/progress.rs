@@ -32,9 +32,11 @@ const RECENT_LIMIT_CAP: i64 = 20;
 /// `book_file_id` also loses to a stored one that names a file of a multi-file audiobook.
 /// For an EPUB `epub_cfi` the server stores its own `progress_percent` for that position, where
 /// it has measured the book, in place of the one you sent. The response is the position the
-/// server kept, yours or the stored one. A book you
-/// haven't given a read status becomes `reading`; one you have keeps its status. Starting a book
-/// you hadn't started this way brings back a series you hid from your home page.
+/// server kept, yours or the stored one. A position that moves on a book that is `unread` or
+/// `want_to_read` opens a read, so the book becomes `reading`; a finished or DNF book reopens
+/// only on real reading (see `POST /api/progress/sessions`). `read_client_id` names a read this
+/// write opens. Starting a book you hadn't started this way brings back a series you hid from
+/// your home page.
 #[utoipa::path(
     post,
     path = "/api/progress",
@@ -42,7 +44,7 @@ const RECENT_LIMIT_CAP: i64 = 20;
     request_body = ProgressUpdate,
     responses(
         (status = 200, description = "The position the server kept.", body = ProgressRecord),
-        (status = 400, description = "The position doesn't fit its format: it is missing or blank, sets a field of the other format, has `progress_percent` outside 0 to 100, a `book_file_id` below 1 or a negative `client_updated_at`, or `book_uuid` is blank."),
+        (status = 400, description = "The position doesn't fit its format: it is missing or blank, sets a field of the other format, has `progress_percent` outside 0 to 100, a `book_file_id` below 1 or a negative `client_updated_at`, `book_uuid` is blank, or `read_client_id` is blank or over 64 characters."),
         (status = 404, description = "No book has that `book_uuid`."),
     ),
 )]
@@ -133,7 +135,10 @@ pub(super) async fn get_recent_progress(
 /// Stores a batch of up to 500 reading or listening sessions, each a stretch of time spent
 /// in one book. Sessions for a book the server doesn't know are dropped. Give each session a
 /// `client_id` and a batch is safe to send again: a repeated `client_id` isn't stored twice.
-/// The batch is stored whole or not at all.
+/// The batch is stored whole or not at all. Real reading reopens a finished or DNF book: a
+/// sitting (sessions with no break over 15 minutes) of five minutes, or one that ends a
+/// percentage point past where it began. A sitting of a minute or more marks reading in an
+/// open read. `read_client_id` names a read a session opens.
 #[utoipa::path(
     post,
     path = "/api/progress/sessions",
@@ -141,7 +146,7 @@ pub(super) async fn get_recent_progress(
     request_body = Vec<SessionReport>,
     responses(
         (status = 200, description = "The batch is stored.", body = SessionsRecorded),
-        (status = 400, description = "A session is invalid: `book_uuid` is blank, a time is negative, `ended_at` is before `started_at`, `progress_units` is negative, `client_id` or `time_zone` is blank or too long, or `utc_offset_minutes` is outside -720 to 840."),
+        (status = 400, description = "A session is invalid: `book_uuid` is blank, a time is negative, `ended_at` is before `started_at`, `progress_units` is negative, `client_id`, `time_zone` or `read_client_id` is blank or too long, or `utc_offset_minutes` is outside -720 to 840."),
         (status = 422, description = "The batch holds more than 500 sessions."),
     ),
 )]

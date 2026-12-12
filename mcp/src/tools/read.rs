@@ -11,8 +11,9 @@ use serde::{Deserialize, Serialize};
 use omnibus_shared::{
     AuthorDetail, AuthorSummary, BookProgress, BookReviews, Bookmark, EbookLibrary, EbookMetadata,
     GenreWeight, Highlight, HouseholdReader, JournalEntry, LibraryContents, PhysicalCopy,
-    ProgressFormat, ReadStatusRecord, ResumePoint, ReviewSummary, SeriesDetail, SeriesSummary,
-    SessionLogPage, Shelf, ShelfSummary, SortDir, SortKey, StatsRange, StatsSummary, TagWeight,
+    ProgressFormat, ReadStatusRecord, ReadingAttempt, ResumePoint, ReviewSummary, SeriesDetail,
+    SeriesSummary, SessionLogPage, Shelf, ShelfSummary, SortDir, SortKey, StatsRange, StatsSummary,
+    TagWeight,
 };
 
 use crate::client::ClientError;
@@ -25,8 +26,8 @@ mod tests;
 
 use views::{
     BookProgressView, BookmarkView, HighlightView, JournalEntryView, OwnReviewView,
-    PhysicalCopyView, ProgressRecordView, ReadStatusView, ResumePointView, ReviewView,
-    SessionLogEntryView, SessionLogPageView,
+    PhysicalCopyView, ProgressRecordView, ReadStatusView, ReadingAttemptView, ResumePointView,
+    ReviewView, SessionLogEntryView, SessionLogPageView,
 };
 
 /// A single book handle, as returned in `unique_identifier` by the listing
@@ -44,7 +45,8 @@ pub struct BookRef {
 pub enum BookInclude {
     /// Saved positions, one per format the reader has opened.
     Progress,
-    /// unread / reading / finished.
+    /// The reading status (unread, want_to_read, reading, rereading, finished, dnf) and
+    /// the reader's reads of the book.
     ReadStatus,
     /// Kept lines with their notes.
     Highlights,
@@ -77,6 +79,9 @@ pub struct BookDetail {
     pub progress: Option<Vec<ProgressRecordView>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub read_status: Option<Option<ReadStatusView>>,
+    /// The reader's reads of the book, newest first; sent with `read_status`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reads: Option<Vec<ReadingAttemptView>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub highlights: Option<Vec<HighlightView>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -250,6 +255,8 @@ pub struct BookProgressAnswer {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ReadStatusAnswer {
     pub read_status: Option<ReadStatusView>,
+    /// The reader's reads of the book, newest first; deleted reads are left out.
+    pub reads: Vec<ReadingAttemptView>,
 }
 
 /// `book_highlights`' answer.
@@ -348,6 +355,7 @@ impl OmnibusMcp {
             book,
             progress: None,
             read_status: None,
+            reads: None,
             highlights: None,
             bookmarks: None,
             sessions: None,
@@ -358,9 +366,9 @@ impl OmnibusMcp {
             detail.progress = Some(self.progress_every_format(&p.uuid).await?);
         }
         if include.contains(&BookInclude::ReadStatus) {
-            let path = format!("/api/read-status/{}", p.uuid);
-            let record: Option<ReadStatusRecord> = self.client.get_json(&path, &[]).await?;
-            detail.read_status = Some(record.map(Into::into));
+            let answer = self.read_status_and_reads(&p.uuid).await?;
+            detail.read_status = Some(answer.read_status);
+            detail.reads = Some(answer.reads);
         }
         if include.contains(&BookInclude::Highlights) {
             let path = format!("/api/highlights/book/{}", p.uuid);
@@ -400,6 +408,27 @@ impl OmnibusMcp {
             }
             result => result.map_err(Into::into),
         }
+    }
+
+    /// The reader's status on one book and their reads of it, newest first. An unknown
+    /// uuid answers no status and no reads.
+    async fn read_status_and_reads(&self, uuid: &str) -> Result<ReadStatusAnswer, ErrorData> {
+        let record: Option<ReadStatusRecord> = self
+            .client
+            .get_json(&format!("/api/read-status/{uuid}"), &[])
+            .await?;
+        let reads: Option<Vec<ReadingAttempt>> = self
+            .client
+            .get_json_opt(&format!("/api/read-status/{uuid}/reads"), &[])
+            .await?;
+        Ok(ReadStatusAnswer {
+            read_status: record.map(Into::into),
+            reads: reads
+                .unwrap_or_default()
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+        })
     }
 
     /// Every format's saved position for one book, skipping the formats the
@@ -627,17 +656,13 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "The signed-in user's read state for one book: unread, reading or finished. `read_status` is null when the book has no state yet — treat that as unread. Ratings and reviews come from book_reviews. updated_at and finished_at are ISO 8601, with unix seconds alongside under the same name plus _epoch."
+        description = "The signed-in user's reading status for one book and every time they have read it. `reading_status` is unread, want_to_read, reading, rereading (reading again after a finish), finished or dnf (did not finish); `status` is the same in three values. `has_finished_read` says whether any read finished. `reads` lists each read newest first with its number (1 is the oldest), outcome (open, finished or dnf), start and end (absent when unknown or still open), seconds read, and for a DNF read how far it got as furthest_percent. `read_status` is null when the book has no state yet — treat that as unread. Ratings and reviews come from book_reviews. Timestamps are ISO 8601, with unix seconds alongside under the same name plus _epoch. Read-only: nothing here changes a status or a read."
     )]
     pub async fn book_read_status(
         &self,
         Parameters(p): Parameters<BookRef>,
     ) -> Result<Json<ReadStatusAnswer>, ErrorData> {
-        let path = format!("/api/read-status/{}", p.uuid);
-        let record: Option<ReadStatusRecord> = self.client.get_json(&path, &[]).await?;
-        Ok(Json(ReadStatusAnswer {
-            read_status: record.map(Into::into),
-        }))
+        Ok(Json(self.read_status_and_reads(&p.uuid).await?))
     }
 
     #[tool(
