@@ -593,7 +593,7 @@ fn synthetic_book(n: usize, last_modified_epoch: i64) -> KoboBookRow {
 /// A delivered state with only its clock set.
 fn state_at(state_updated_at: i64) -> KoboBookState {
     KoboBookState {
-        status: omnibus_shared::ReadStatus::Reading,
+        status: omnibus_shared::ReadingStatus::Reading,
         percent: None,
         kobo_location: None,
         epub_cfi: None,

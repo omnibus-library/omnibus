@@ -5,8 +5,8 @@
 mod metadata;
 
 use omnibus_shared::{
-    Contributor, CreateShelfRequest, MatchMode, MetadataOverrides, RuleField, RuleOp, ShelfKind,
-    ShelfRule,
+    Contributor, CreateShelfRequest, MatchMode, MetadataOverrides, ReadStatus, ReadingStatus,
+    RuleField, RuleOp, ShelfKind, ShelfRule,
 };
 
 use super::*;
@@ -506,12 +506,12 @@ async fn reading_state_for_returns_status_and_position_per_book() {
     .unwrap();
 
     let finished = states.get(&read).expect("status-only book present");
-    assert_eq!(finished.status, ReadStatus::Finished);
+    assert_eq!(finished.status, ReadingStatus::Finished);
     assert_eq!(finished.percent, None);
     assert!(finished.state_updated_at > 0);
 
     let pos = states.get(&positioned).expect("position-only book present");
-    assert_eq!(pos.status, ReadStatus::Unread, "no row ⇒ default unread");
+    assert_eq!(pos.status, ReadingStatus::Unread, "no row ⇒ default unread");
     assert_eq!(pos.percent, Some(64));
     assert_eq!(
         pos.kobo_location.as_deref(),

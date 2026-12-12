@@ -26,6 +26,7 @@ mod rules;
 pub use activity::Activity;
 pub use derive::{derive, latest_closed, ReadFact};
 pub use log::{assign_sittings, Span};
+pub use rules::PastFinish;
 
 /// Failure space for the read-status reads and writes.
 #[derive(Debug, thiserror::Error)]
@@ -197,6 +198,33 @@ pub async fn record_activity_tx(
     activity: &Activity<'_>,
 ) -> Result<(), ReadStatusError> {
     Ok(activity::record_activity_tx(tx, user_id, book_uuid, activity).await?)
+}
+
+/// Record `finish` on canonical `book_uuid` as a finished read of its own, leaving
+/// every other read as it is, unless a finished read already covers its end: what a
+/// device reports when its own evidence shows a whole read the server never saw.
+pub async fn record_past_finish_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    book_uuid: &str,
+    finish: &PastFinish,
+    origin: ReadOrigin,
+) -> Result<ReadStatusRecord, ReadStatusError> {
+    let prior = rules::load_prior(tx, user_id, book_uuid).await?;
+    let reads = attempts::load_reads(tx, user_id, book_uuid).await?;
+    rules::record_past_finish(tx, user_id, book_uuid, &reads, finish, None, origin).await?;
+    crate::progress::rebaseline_sittings_tx(tx, user_id, book_uuid).await?;
+    let chosen = rules::ChosenRule::ClearIfWinning(prior.as_ref().and_then(|p| p.chosen));
+    Ok(rules::rewrite_summary_tx(
+        tx,
+        user_id,
+        book_uuid,
+        prior.as_ref(),
+        chosen,
+        finish.ended_at,
+        true,
+    )
+    .await?)
 }
 
 /// Work canonical `book_uuid`'s status out again from its reads and stored choice,
