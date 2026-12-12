@@ -246,12 +246,28 @@ final class AppState {
 
     func changeServer() async {
         await AuthService.logout()
+        await wipeLocalData()
+        ServerURLStore.clear()
+        serverURL = nil
+        publicURL = nil
+        // Whether clubs are on belonged to the server being left.
+        ClubsAvailability.shared.reset()
+        await APIClient.shared.configure(baseURL: nil)
+        phase = .needsServer
+    }
+
+    /// Everything this device holds for the account on the server it points at:
+    /// the session, the replica, the downloads and what the system surfaces show.
+    /// The server address stays with the caller.
+    private func wipeLocalData() async {
+        await APIClient.shared.setToken(nil)
         user = nil
-        // A different server is a different library. Nothing this device holds
-        // describes the new one: not the mirror, not the cached pages, not the
-        // downloads — whose files came from somewhere else entirely. The
-        // account-switch wipe can't cover this, since it keys on the username
-        // and a username says nothing about which server issued it.
+        // Whatever is signed into next is a different library or a different
+        // account. Nothing this device holds describes it: not the mirror, not
+        // the cached pages, not the downloads — whose files came from somewhere
+        // else entirely. The account-switch wipe can't cover this, since it keys
+        // on the username and a username says nothing about which server issued
+        // it, or whether a deleted account's name has since been taken.
         await OfflineStore.shared.resetForServerChange()
         // Its shelf ids would name the new server's shelves.
         LibraryFilterStore.shared.clear()
@@ -260,14 +276,7 @@ final class AppState {
         // the previous server's downloads sitting in memory.
         DownloadManager.shared.forgetAll()
         await Connectivity.shared.refreshPendingCount()
-        ServerURLStore.clear()
-        serverURL = nil
-        publicURL = nil
-        // Whether clubs are on belonged to the server being left.
-        ClubsAvailability.shared.reset()
         MyClubs.shared.reset()
-        await APIClient.shared.configure(baseURL: nil)
-        phase = .needsServer
         // The Home Screen is outside the app's sandbox, so a snapshot left
         // behind here keeps showing the previous server's books — titles and
         // cover art — to whoever picks the phone up next. Spotlight likewise.
