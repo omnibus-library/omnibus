@@ -310,6 +310,52 @@ export const ASpoilerOpensForAReaderWhoFinished: Story = {
   },
 };
 
+export const SpoilersUnlockWhileRereading: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...reviewHandlers({ others: [LINUS] }, writes),
+      ...readStatusHandlers(
+        aWireReadStatus({
+          status: "reading",
+          reading_status: "rereading",
+          has_finished_read: true,
+        }),
+      ),
+    );
+  },
+  play: async ({ canvas }) => {
+    const card = await canvas.findByTestId("review-card");
+
+    await waitFor(() =>
+      expect(within(card).getByTestId("review-text")).toHaveTextContent(
+        "all along",
+      ),
+    );
+  },
+};
+
+export const SpoilersStayShutAfterADnf: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...reviewHandlers({ others: [LINUS] }, writes),
+      ...readStatusHandlers(
+        aWireReadStatus({
+          status: "reading",
+          reading_status: "dnf",
+          has_finished_read: false,
+        }),
+      ),
+    );
+  },
+  play: async ({ canvas }) => {
+    const card = await canvas.findByTestId("review-card");
+
+    await expect(
+      within(card).getByTestId("review-spoiler-veil"),
+    ).toBeInTheDocument();
+  },
+};
+
 export const ALongReviewOpensClippedBehindReadMore: Story = {
   beforeEach: withReviews(null, [TOVE]),
   play: async ({ canvas, userEvent }) => {

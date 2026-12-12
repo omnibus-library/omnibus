@@ -10,8 +10,10 @@ import {
   shelvesQuery,
 } from "../../api";
 import { trapTab } from "../../focusTrap";
+import { isReadStatus, statusAccessibleName } from "../../readingStatuses";
 import { useCurrentUser } from "../../session";
 import { Button } from "../Button/Button";
+import { StatusGlyph } from "../Glyphs/StatusGlyphs";
 import { Loading } from "../Loading/Loading";
 import {
   CLOUD_LIMIT,
@@ -28,6 +30,7 @@ import {
   type OptionList,
   shelfOptions,
   statusLine,
+  statusOptions,
   togglePick,
   withStranded,
 } from "./filters";
@@ -46,11 +49,14 @@ type Loaded =
   | { state: "failed"; message: string; retry?: () => void }
   | { state: "ready"; list: OptionList };
 
-/** Where the field's values stand: a fetch for shelves and names, a constant for formats. */
+/** Where the field's values stand: a fetch for shelves and names, a constant for formats and statuses. */
 function useOptions(field: FilterField): Loaded {
   const viewerId = useCurrentUser().id;
   const shelves = useQuery(shelvesQuery);
-  const named = field === "format" || field === "shelf" ? null : field;
+  const named =
+    field === "format" || field === "shelf" || field === "status"
+      ? null
+      : field;
   // The raw rows are keyed as the bulk editor's suggestions are, so one fetch serves both.
   const shape = useCallback(
     (rows: NamedCount[]) => (named ? shapeNamed(named, rows) : undefined),
@@ -64,6 +70,9 @@ function useOptions(field: FilterField): Loaded {
   });
   if (field === "format") {
     return { state: "ready", list: { options: formatOptions(), cap: null } };
+  }
+  if (field === "status") {
+    return { state: "ready", list: { options: statusOptions(), cap: null } };
   }
   if (field === "shelf") {
     if (shelves.data) {
@@ -101,6 +110,7 @@ type PickerProps = {
 };
 
 function Rows({
+  field,
   plural,
   query,
   picked,
@@ -108,6 +118,7 @@ function Rows({
   list,
   onToggle,
 }: {
+  field: FilterField;
   plural: string;
   query: string;
   picked: string[];
@@ -133,15 +144,26 @@ function Rows({
       <div className="fb-options" role="group" aria-label={plural}>
         {found.shown.map((option) => {
           const on = isPicked(picked, option.value);
+          const status =
+            field === "status" && isReadStatus(option.value)
+              ? option.value
+              : null;
           return (
             <label key={option.value} className="fb-opt">
               <input
                 type="checkbox"
-                aria-label={option.label}
+                aria-label={
+                  status ? statusAccessibleName(status) : option.label
+                }
                 checked={on}
                 disabled={!on && atCap}
                 onChange={() => onToggle(option.value)}
               />
+              {status && (
+                <span className="fb-opt-glyph" aria-hidden="true">
+                  <StatusGlyph status={status} />
+                </span>
+              )}
               <span className="fb-opt-label">{option.label}</span>
               {option.count !== null && (
                 <span className="fb-opt-count" aria-hidden="true">
@@ -223,14 +245,17 @@ export function FilterPicker({
               </button>
             ))}
           </div>
-          <input
-            className="fb-search"
-            type="search"
-            aria-label={`Search ${plural}`}
-            placeholder={`Search ${plural}…`}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          {/* Six statuses need no search. */}
+          {field !== "status" && (
+            <input
+              className="fb-search"
+              type="search"
+              aria-label={`Search ${plural}`}
+              placeholder={`Search ${plural}…`}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          )}
           <div className="fb-list">
             {loaded.state === "loading" && (
               <Loading kind="sheet" label={`Loading ${plural}…`} />
@@ -248,6 +273,7 @@ export function FilterPicker({
             )}
             {loaded.state === "ready" && (
               <Rows
+                field={field}
                 plural={plural}
                 query={query}
                 picked={picked}

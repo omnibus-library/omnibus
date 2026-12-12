@@ -28,6 +28,7 @@ import type {
   SeriesReading as SeriesReadingWire,
   SeriesSummary as SeriesSummaryWire,
 } from "./generated/schemas";
+import type { ReadStatusValue } from "./reading";
 
 /** The screen's shape of one `GET /api/authors` entry. */
 export function toAuthorSummary(wire: AuthorSummaryWire) {
@@ -57,6 +58,7 @@ export function toAuthorReading(wire: AuthorReadingWire) {
     authorId: wire.author_id as AuthorId,
     finished: wire.finished,
     reading: wire.reading,
+    dnf: wire.dnf ?? 0,
     lastReadAt: wire.last_read_at ?? null,
   };
 }
@@ -76,7 +78,7 @@ export const authorReadingQuery = queryOptions({
 
 /** The reader's state on one book: where they are and when they last read it. */
 export type BookState = {
-  status: "unread" | "reading" | "finished";
+  status: ReadStatusValue;
   percent: number | null;
   lastReadAt: number | null;
   format: ProgressFormat | null;
@@ -85,7 +87,8 @@ export type BookState = {
 
 function toBookState(wire: BookReadingWire): BookState {
   return {
-    status: wire.status,
+    // A server that predates the six statuses sends only the legacy one.
+    status: wire.reading_status ?? wire.status,
     percent: wire.percent ?? null,
     lastReadAt: wire.last_read_at ?? null,
     format: wire.format ?? null,
@@ -200,6 +203,7 @@ export function toSeriesReading(wire: SeriesReadingWire) {
     seriesId: wire.series_id as SeriesId,
     finished: wire.finished,
     reading: wire.reading,
+    dnf: wire.dnf ?? 0,
     lastReadAt: wire.last_read_at ?? null,
   };
 }

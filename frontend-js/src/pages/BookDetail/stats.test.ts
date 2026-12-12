@@ -6,7 +6,7 @@ import {
   lastActivityLabel,
   pacedLeft,
   paceLabel,
-  readingStatusLine,
+  readsLine,
   SPARK_DAYS,
   spanDays,
   sparkBuckets,
@@ -261,55 +261,57 @@ describe("sparkSummary", () => {
   });
 });
 
-describe("readingStatusLine", () => {
-  const noon = (month: number, day: number) =>
-    new Date(2026, month - 1, day, 12).getTime() / 1000;
-  const line = (
-    status: Parameters<typeof readingStatusLine>[0]["status"],
-    startedAt: number | null = null,
-    finishedAt: number | null = null,
-    audioOnly = false,
-  ) => readingStatusLine({ status, startedAt, finishedAt, audioOnly });
+describe("readsLine", () => {
+  const day = (month: number, date: number, year = 2026) =>
+    new Date(year, month - 1, date, 12).getTime() / 1000;
+  const none = { startedAt: null, finishedAt: null, stoppedAt: null };
 
-  it("says nothing while the status is unknown", () => {
-    expect(line(undefined, noon(10, 2))).toBeNull();
+  it("counts the reads and gives the open read's start while rereading", () => {
+    expect(
+      readsLine({
+        ...none,
+        status: "rereading",
+        readCount: 3,
+        startedAt: day(12, 1),
+      }),
+    ).toBe("3 reads · Started Dec 1, 2026");
   });
 
-  it("says when a finished book was started, finished, and after how long", () => {
-    expect(line("finished", noon(10, 2), noon(10, 18))).toBe(
-      "Finished October 18, 2026 at 12:00, after 17 days",
+  it("gives the finish of a finished book", () => {
+    expect(
+      readsLine({
+        ...none,
+        status: "finished",
+        readCount: 1,
+        finishedAt: day(5, 17),
+      }),
+    ).toBe("1 read · Finished May 17, 2026");
+  });
+
+  it("gives when a DNF book stopped", () => {
+    expect(
+      readsLine({
+        ...none,
+        status: "dnf",
+        readCount: 1,
+        stoppedAt: day(5, 17),
+      }),
+    ).toBe("1 read · Stopped May 17, 2026");
+  });
+
+  it("gives the count alone for Want to read", () => {
+    expect(readsLine({ ...none, status: "want_to_read", readCount: 1 })).toBe(
+      "1 read",
     );
   });
 
-  it("counts a single day as one", () => {
-    expect(line("finished", noon(10, 18), noon(10, 18))).toBe(
-      "Finished October 18, 2026 at 12:00, after 1 day",
+  it("gives the count alone when the date isn't known", () => {
+    expect(readsLine({ ...none, status: "finished", readCount: 2 })).toBe(
+      "2 reads",
     );
   });
 
-  it("says when a finished book with no sittings was finished", () => {
-    expect(line("finished", null, noon(10, 18))).toBe(
-      "Finished October 18, 2026",
-    );
-  });
-
-  it("says finished for a book with no date", () => {
-    expect(line("finished")).toBe("Finished");
-  });
-
-  it("says since when the sittings began", () => {
-    expect(line("reading", noon(10, 2))).toBe("Reading since October 2, 2026");
-    expect(line("reading", noon(10, 2), null, true)).toBe(
-      "Listening since October 2, 2026",
-    );
-  });
-
-  it("says reading or listening with no sittings yet", () => {
-    expect(line("reading")).toBe("Reading");
-    expect(line("reading", null, null, true)).toBe("Listening");
-  });
-
-  it("says not started only for an unread book with no sittings", () => {
-    expect(line("unread")).toBe("Not started yet");
+  it("says nothing for a book with no reads", () => {
+    expect(readsLine({ ...none, status: "unread", readCount: 0 })).toBeNull();
   });
 });

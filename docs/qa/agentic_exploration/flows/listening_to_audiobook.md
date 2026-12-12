@@ -81,8 +81,9 @@ position, file, and rate.
 
 ## Sharp edges
 
-- **First play sets read status to reading**, and finishing every file marks it
-  finished. Both are automatic.
+- **First play sets an Unread book's status to reading**, and finishing every
+  file marks it finished. Both are automatic. A Want to read or DNF book is left
+  to the server, which opens a read once the position moves.
 - The first few seconds may buffer while the server prepares the audio. Give it
   a moment before calling it a stall.
 - The chapters panel lists chapter **durations**, not start offsets, so the

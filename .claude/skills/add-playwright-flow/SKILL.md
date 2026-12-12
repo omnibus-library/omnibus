@@ -141,6 +141,7 @@ locator half: see [04d](../../rules/04d-playwright-page-objects.md#lint).
 | a text selection in the EPUB reader | `epubReaderPage.section.selectText(text)`; the glue reports it and `epubReaderPage.selection` holds the popover (swatches, Who can see it) |
 | a mutation's method, URL, body and status | a `contracts/` builder |
 | a payload type or a unique test value | `data/` |
+| a book at a read status | `presetReadStatus` (put back after the test) or `setReadStatus` / `parkBook` in `fixtures/dataFixtures.ts`; each deletes the book's reads before moving it, so use a book reserved for the spec ([04](../../rules/04-playwright.md)) |
 | data that must be deleted after the test | a `cleanupSet` fixture (`fixtures/lifecycle.ts`) in `dataFixtures.ts`, or `accountFixtures.ts` for account state |
 | a service the suite can't run (Prowlarr, qBittorrent) | a loopback `node:http` stand-in in `utils/` (`mockProwlarr.ts`, `mockQbittorrent.ts`), started and pointed at by a `dataFixtures.ts` fixture that restores the setting after (`prowlarrFor`, `qbittorrentFor`); the scratch server runs with `OMNIBUS_BOOK_REQUESTS=1`, so the admin may request. A configured download client makes the poller act on every picked request, so keep the specs that set one in a serial file, and wait for `waitForWorkerIdle` before an import: it awaits a library scan |
 

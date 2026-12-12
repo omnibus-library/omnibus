@@ -13,6 +13,7 @@ import {
   MAX_FILTER_CLAUSES,
   pickLimit,
   revealBelow,
+  spokenStatusFacet,
   withFieldClause,
   withoutField,
 } from "./filters";
@@ -25,6 +26,8 @@ type FilterBarProps = {
   onChange: (clauses: FilterClause[]) => void;
   /** Offers to save the filters as a smart shelf; only right where the bar filters the whole library. */
   saveAsShelf?: boolean;
+  /** The facets to offer, in order; every field by default. */
+  fields?: FilterField[];
 };
 
 function Facet({
@@ -50,6 +53,10 @@ function Facet({
         className="fb-facet"
         aria-haspopup="dialog"
         aria-expanded={open}
+        // DNF is spelled out for a screen reader.
+        aria-label={
+          clause && field === "status" ? spokenStatusFacet(clause) : undefined
+        }
         disabled={atCap}
         title={atCap ? `At most ${MAX_FILTER_CLAUSES} filters` : undefined}
         onClick={() => {
@@ -122,7 +129,7 @@ export function FilterBar(props: FilterBarProps) {
     <>
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset brings a default border and min-width that the fb rules never reset */}
       <div className="fb" role="group" aria-label="Library filters">
-        {FILTER_FIELDS.map((field) => (
+        {(props.fields ?? FILTER_FIELDS).map((field) => (
           <Facet key={field} field={field} {...props} />
         ))}
         {props.clauses.length > 0 && (

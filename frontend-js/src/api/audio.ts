@@ -168,6 +168,14 @@ export async function saveListeningPosition(
   }).catch(() => {});
 }
 
+/** Runs `run` after every listening save already queued for the book, so it lands last. */
+export function afterListeningSaves<T>(
+  uuid: BookUuid,
+  run: () => Promise<T>,
+): Promise<T> {
+  return inOrder(positionWrites, uuid, run);
+}
+
 /** A reading position mapped onto the audio, with what an offer of it needs to say. */
 export type ListeningCandidate = ListeningRow & {
   /** When the reading position was saved, in Unix seconds: the offer's re-arm clock. */
