@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { forgetAccountData } from "./localData";
 
 const stored = () => Object.keys(localStorage).sort();
 
 describe("forgetAccountData", () => {
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
 
   it("removes what this browser keeps for the account, and its books' local positions", () => {
     for (const key of [
@@ -47,5 +50,13 @@ describe("forgetAccountData", () => {
     forgetAccountData(7);
 
     expect(stored()).toEqual(["omn.listening.rate::17::book-a"]);
+  });
+
+  it("does not throw when the browser blocks storage", () => {
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+
+    expect(() => forgetAccountData(7)).not.toThrow();
   });
 });

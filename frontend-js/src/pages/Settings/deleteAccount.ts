@@ -3,20 +3,22 @@ import { count } from "../../format";
 
 const WRONG_PASSWORD = "Password is incorrect.";
 
-/** Whether the server no longer knows the session, which takes the reader through the normal sign-out. */
-export const endsSession = (error: Error) =>
-  error instanceof ApiError && error.status === 401;
-
-/** What a refused delete says: `field` when it is the password's fault, `hint` a second line on how to go on. */
+/** What a refused delete says: `field` when it is the password's fault, `hint` a second line on how to go on, `clearPassword` when the typed password is no use any more. */
 export type DeleteRefusal = {
   message: string;
   hint: string | null;
   field: boolean;
+  clearPassword: boolean;
 };
 
 /** Turns a refused or failed delete into what the dialog shows. */
 export function deleteRefusal(error: Error): DeleteRefusal {
-  const refusal = { message: error.message, hint: null, field: false };
+  const refusal = {
+    message: error.message,
+    hint: null,
+    field: false,
+    clearPassword: false,
+  };
   if (!(error instanceof ApiError)) return refusal;
   switch (error.status) {
     case 403:
@@ -30,6 +32,7 @@ export function deleteRefusal(error: Error): DeleteRefusal {
     case 429:
       return {
         ...refusal,
+        clearPassword: true,
         message:
           error.retryAfterSecs === null
             ? "Too many attempts. Wait a minute and try again."

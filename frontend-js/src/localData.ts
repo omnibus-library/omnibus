@@ -1,22 +1,22 @@
+import { READING_POSITION_PREFIX } from "./pages/Reader/start";
+import { LISTENING_POSITION_PREFIX } from "./playback/boot";
+
 // A book's position kept on this device, whoever was signed in.
-const POSITION_PREFIXES = ["omn.reading::", "omn.listening::"];
+const POSITION_PREFIXES = [READING_POSITION_PREFIX, LISTENING_POSITION_PREFIX];
 
 /** Removes what this browser stored for `userId`: their per-account keys and the local book positions. Device preferences (views, theme, typography) stay. */
-export function forgetAccountData(
-  userId: number,
-  storage: Storage = localStorage,
-) {
+export function forgetAccountData(userId: number) {
   const owned = `::${userId}::`;
   try {
-    const keys = Array.from({ length: storage.length }, (_, i) =>
-      storage.key(i),
+    const keys = Array.from({ length: localStorage.length }, (_, i) =>
+      localStorage.key(i),
     ).filter((key): key is string => key !== null);
     for (const key of keys) {
       if (
         key.includes(owned) ||
         POSITION_PREFIXES.some((prefix) => key.startsWith(prefix))
       ) {
-        storage.removeItem(key);
+        localStorage.removeItem(key);
       }
     }
   } catch {

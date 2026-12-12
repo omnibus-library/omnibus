@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { ApiError, deleteAccount } from "../../api";
 import { Button } from "../../components/Button/Button";
@@ -10,13 +10,10 @@ import {
 import { Field } from "../../components/Field/Field";
 import { forgetAccountData } from "../../localData";
 import { endSession, useCurrentUser } from "../../session";
-import {
-  type DeleteRefusal,
-  deleteRefusal,
-  endsSession,
-} from "./deleteAccount";
+import { type DeleteRefusal, deleteRefusal } from "./deleteAccount";
 
 const TITLE = "Delete your account on this library?";
+const PASSWORD_ID = "delete-account-password";
 
 const REMOVED = [
   "Reading progress, stats and goals",
@@ -62,7 +59,6 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { id: userId } = useCurrentUser();
-  const form = useRef<HTMLFormElement>(null);
   const [password, setPassword] = useState("");
   const [refusal, setRefusal] = useState<DeleteRefusal | null>(null);
   const remove = useMutation({
@@ -73,13 +69,14 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
       endSession(queryClient, navigate, "/login?deleted=1");
     },
     onError: (error) => {
-      // A lost response: the account is already gone, so this is the ordinary sign-out.
-      if (endsSession(error)) return endSession(queryClient, navigate);
+      // A 401 means the session is already gone (expired or ended elsewhere): the ordinary sign-out, nothing local to clear.
+      if (error instanceof ApiError && error.status === 401) {
+        return endSession(queryClient, navigate);
+      }
       const next = deleteRefusal(error);
       setRefusal(next);
-      // A locked account takes no password, so the typed one goes.
-      if (error instanceof ApiError && error.status === 429) setPassword("");
-      if (next.field) form.current?.querySelector("input")?.focus();
+      if (next.clearPassword) setPassword("");
+      if (next.field) document.getElementById(PASSWORD_ID)?.focus();
     },
   });
   const canDelete = password !== "" && !remove.isPending;
@@ -106,14 +103,13 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
               <Consequences label="Stays" items={STAYS} />
             </div>
             <form
-              ref={form}
               onSubmit={(event) => {
                 event.preventDefault();
                 submit();
               }}
             >
               <Field
-                id="delete-account-password"
+                id={PASSWORD_ID}
                 label="Password"
                 type="password"
                 autoComplete="current-password"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api";
-import { deleteRefusal, endsSession } from "./deleteAccount";
+import { deleteRefusal } from "./deleteAccount";
 
 describe("deleteRefusal", () => {
   describe("a locked account", () => {
@@ -22,6 +22,7 @@ describe("deleteRefusal", () => {
         message: `Your account is locked after too many failed password attempts. Try again in ${wait}.`,
         hint: null,
         field: false,
+        clearPassword: true,
       });
     });
 
@@ -32,6 +33,7 @@ describe("deleteRefusal", () => {
         message: "Too many attempts. Wait a minute and try again.",
         hint: null,
         field: false,
+        clearPassword: true,
       });
     });
   });
@@ -45,6 +47,7 @@ describe("deleteRefusal", () => {
       message: "Cannot remove the last administrator",
       hint: "Make another reader an admin in Administration first.",
       field: false,
+      clearPassword: false,
     });
   });
 
@@ -55,6 +58,7 @@ describe("deleteRefusal", () => {
       message: "Password is incorrect.",
       hint: null,
       field: true,
+      clearPassword: false,
     });
   });
 
@@ -70,7 +74,12 @@ describe("deleteRefusal", () => {
   ])("leaves the field alone for a 403 to %s", (_caller, text) => {
     const refusal = deleteRefusal(new ApiError(403, text));
 
-    expect(refusal).toEqual({ message: text, hint: null, field: false });
+    expect(refusal).toEqual({
+      message: text,
+      hint: null,
+      field: false,
+      clearPassword: false,
+    });
   });
 
   it("passes on the message of any other failure", () => {
@@ -80,19 +89,7 @@ describe("deleteRefusal", () => {
       message: "Failed to fetch",
       hint: null,
       field: false,
+      clearPassword: false,
     });
-  });
-});
-
-describe("endsSession", () => {
-  it("reads a 401 as the session being gone", () => {
-    expect(endsSession(new ApiError(401, "unauthorized"))).toBe(true);
-  });
-
-  it.each([
-    ["a refusal", new ApiError(403, "Password is incorrect.")],
-    ["a network failure", new TypeError("Failed to fetch")],
-  ])("does not read %s as the session being gone", (_case, error) => {
-    expect(endsSession(error)).toBe(false);
   });
 });
