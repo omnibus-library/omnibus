@@ -612,10 +612,14 @@ struct ProgressUpdate: Codable, Sendable {
     /// it. `nil` encodes as an absent field, so a server that predates the
     /// column sees the same payload it always has.
     var bookFileID: Int64?
+    /// The handle of the read this position may open, stamped at the save; see
+    /// `ReadHandleStore`. Absent for a server that predates reads.
+    var readClientID: String?
 
     enum CodingKeys: String, CodingKey {
         case format
         case bookUUID = "book_uuid"
+        case readClientID = "read_client_id"
         case epubCFI = "epub_cfi"
         case audioPositionSeconds = "audio_position_seconds"
         case progressPercent = "progress_percent"
@@ -868,6 +872,9 @@ struct SessionReport: Codable, Sendable {
     /// database). It is sent now because it cannot be recovered from an offset
     /// after the fact. Defaulted at init, like the offset beside it.
     var timeZone: String? = SessionReport.localTimeZoneName()
+    /// The handle of the read this session may open, stamped when it is
+    /// reported; see `ReadHandleStore`.
+    var readClientID: String?
 
     /// This device's current offset from UTC, in whole minutes.
     ///
@@ -899,6 +906,7 @@ struct SessionReport: Codable, Sendable {
         case clientID = "client_id"
         case utcOffsetMinutes = "utc_offset_minutes"
         case timeZone = "time_zone"
+        case readClientID = "read_client_id"
     }
 }
 
@@ -1238,51 +1246,6 @@ extension CreateBookmark {
     }
 }
 
-// MARK: - Read status
-
-enum ReadStatus: String, Codable, CaseIterable, Sendable {
-    case unread, reading, finished
-
-    var label: String {
-        switch self {
-        case .unread: "Unread"
-        case .reading: "Reading"
-        case .finished: "Finished"
-        }
-    }
-}
-
-struct SetReadStatus: Codable, Sendable {
-    var bookUUID: String
-    var status: ReadStatus
-
-    enum CodingKeys: String, CodingKey {
-        case status
-        case bookUUID = "book_uuid"
-    }
-}
-
-struct ReadStatusRecord: Codable, Sendable {
-    var bookUUID: String
-    var status: ReadStatus
-    var updatedAt: Int64
-    var finishedAt: Int64?
-
-    /// The record for a book nobody has marked — what the server means by the
-    /// `null` body it answers with when there is no row. Both clocks are zero
-    /// because no write has ever happened.
-    static func unmarked(uuid: String) -> ReadStatusRecord {
-        ReadStatusRecord(bookUUID: uuid, status: .unread, updatedAt: 0, finishedAt: nil)
-    }
-
-    enum CodingKeys: String, CodingKey {
-        case status
-        case bookUUID = "book_uuid"
-        case updatedAt = "updated_at"
-        case finishedAt = "finished_at"
-    }
-}
-
 // MARK: - Journals
 
 enum JournalStatus: String, Codable, Sendable {
@@ -1393,7 +1356,7 @@ enum RuleField: String, Codable, CaseIterable, Sendable {
         switch self {
         case .tag, .genre, .author, .series: [.is, .isNot, .contains, .startsWith]
         case .rating: [.is, .gte]
-        case .status: [.is]
+        case .status: [.is, .isNot]
         case .format: [.includes, .contains, .startsWith]
         case .year: [.is, .gte]
         case .dateAdded, .dateUpdated: [.inLast, .between, .before, .after]
@@ -1989,6 +1952,8 @@ struct StatsSummary: Codable, Sendable {
     /// cannot describe.
     var genreTaggedBooks: Int64 = 0
     var finishedBooks: [FinishedBook] = []
+    /// Reads in the window that ended DNF, newest first; none count as finished.
+    var dnfReads: [DnfRead] = []
     var booksPerMonth: [MonthCount] = []
     /// Daily listening seconds inside the window — the Listening drill-in's
     /// trend. Windowed, unlike `booksPerMonth`.
@@ -2064,6 +2029,7 @@ struct StatsSummary: Codable, Sendable {
         case genreTaggedBooks = "genre_tagged_books"
         case dailyGoals = "daily_goals"
         case finishedBooks = "finished_books"
+        case dnfReads = "dnf_reads"
         case booksPerMonth = "books_per_month"
         case listeningDaily = "listening_daily"
         case ratingMonthly = "rating_monthly"
@@ -2112,6 +2078,7 @@ struct StatsSummary: Codable, Sendable {
         genreShare = try c.decodeIfPresent([GenreShare].self, forKey: .genreShare) ?? []
         genreTaggedBooks = try c.decodeIfPresent(Int64.self, forKey: .genreTaggedBooks) ?? 0
         finishedBooks = try c.decodeIfPresent([FinishedBook].self, forKey: .finishedBooks) ?? []
+        dnfReads = try c.decodeIfPresent([DnfRead].self, forKey: .dnfReads) ?? []
         booksPerMonth = try c.decodeIfPresent([MonthCount].self, forKey: .booksPerMonth) ?? []
         listeningDaily =
             try c.decodeIfPresent([DayActivity].self, forKey: .listeningDaily) ?? []

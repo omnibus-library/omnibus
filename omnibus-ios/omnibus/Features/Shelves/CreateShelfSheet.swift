@@ -255,6 +255,10 @@ struct RuleEditorRow: View {
                                 if !field.acceptedOps.contains(rule.op) {
                                     rule.op = field.acceptedOps.first ?? .is
                                 }
+                                // A status rule takes a status token; free text would be refused.
+                                if field == .status, ReadingStatus(rawValue: rule.value) == nil {
+                                    rule.value = ReadingStatus.unread.rawValue
+                                }
                             }
                         }
                     }
@@ -279,9 +283,32 @@ struct RuleEditorRow: View {
                 .padding(.top, 12)
                 .padding(.bottom, 10)
 
-                PlateField(label: "Value", text: $rule.value)
+                if rule.field == .status {
+                    statusValue
+                } else {
+                    PlateField(label: "Value", text: $rule.value)
+                }
             }
         }
+    }
+
+    /// The six statuses to pick from, by label, in the status menu's order.
+    private var statusValue: some View {
+        HStack {
+            Text("Value")
+                .font(.ui(13))
+                .foregroundStyle(palette.ink2Color)
+            Spacer(minLength: 0)
+            menu(ReadingStatus(rawValue: rule.value)?.label ?? rule.value) {
+                ForEach(ReadingStatus.allCases) { status in
+                    Button(status.label) { rule.value = status.rawValue }
+                        .accessibilityLabel(status.accessibilityLabel)
+                }
+            }
+            .accessibilityIdentifier("rule-status-value")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
     }
 
     private func menu<Content: View>(

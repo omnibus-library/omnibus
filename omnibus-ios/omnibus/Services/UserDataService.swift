@@ -180,7 +180,12 @@ enum UserDataService {
     /// moments that matter for handoff — closing the book, backgrounding,
     /// opening another — pass `true`. See `SyncEngine.record`.
     static func saveProgress(_ update: ProgressUpdate, push: Bool = true) async {
+        var update = update
+        // Stamped here, in the body, so coalescing a queued position can't drop it.
+        update.readClientID = await activityHandle(uuid: update.bookUUID)
         let key = CacheKey.progress(update.bookUUID, update.format)
+        let held: ProgressRecord? = await Cache.cachedOnly(key)
+        let move = positionMove(from: held, to: update)
         let optimistic = ProgressRecord(
             bookUUID: update.bookUUID,
             format: update.format,
@@ -197,6 +202,9 @@ enum UserDataService {
         )
         await Cache.write(key, optimistic)
         await noteResumePoint(optimistic)
+        await noteActivity(
+            uuid: update.bookUUID, moved: move.moved, forward: move.forward, at: update.clientUpdatedAt
+        )
 
         let kind = OpKind.progress(update.bookUUID, update.format)
         if push {
@@ -299,6 +307,11 @@ enum UserDataService {
 
     static func reportSessions(_ reports: [SessionReport]) async {
         guard !reports.isEmpty else { return }
+        var reports = reports
+        for index in reports.indices {
+            reports[index].readClientID = await activityHandle(uuid: reports[index].bookUUID)
+        }
+        await noteSessions(reports)
         await SyncEngine.shared.write(
             kind: OpKind.session, path: "/api/progress/sessions", body: reports, coalesce: false
         )
@@ -418,76 +431,6 @@ enum UserDataService {
             else { return nil }
             return try? JSONEncoder().encode(list.replacingReview(of: uuid, with: reviews.mine))
         }
-    }
-
-    // MARK: - Read status
-
-    /// A book's read state, replica first.
-    ///
-    /// `null` — no row — is an answer, not a failure: it says nobody has
-    /// marked this book, which is `unread`. Decoding the record non-optionally
-    /// made the two fail alike, so an unmarked book could never reach the
-    /// replica however often it was read online. That is what left the readers
-    /// with nothing to decide against offline (#2289).
-    static func readStatus(
-        uuid: String
-    ) -> AsyncThrowingStream<CacheRead<ReadStatusRecord>, Error> {
-        Cache.live(CacheKey.readStatus(uuid)) { try await fetchReadStatus(uuid: uuid) }
-    }
-
-    /// The server's status for a book, unmarked when it holds none.
-    static func fetchReadStatus(uuid: String) async throws -> ReadStatusRecord {
-        let record: ReadStatusRecord? = try await APIClient.shared.get("/api/read-status/\(uuid)")
-        return record ?? .unmarked(uuid: uuid)
-    }
-
-    /// The stored status the readers' auto transitions decide against.
-    ///
-    /// The replica answers when a queued write makes it the newest truth, and
-    /// again when the server can't be asked; otherwise the server does. `nil`
-    /// here means nothing is known, and the caller must stay inert — acting on
-    /// a guess could downgrade an unfetched `finished`.
-    static func storedReadStatus(uuid: String) async -> ReadStatus? {
-        let key = CacheKey.readStatus(uuid)
-        let cached: ReadStatusRecord? = await Cache.cachedOnly(key)
-        // Same guard as `Cache.live`'s revalidation: with a write queued for
-        // this book, the server's answer predates the replica.
-        if await Cache.isBlocked(key) { return cached?.status }
-        do {
-            return try await fetchReadStatus(uuid: uuid).status
-        } catch {
-            return cached?.status
-        }
-    }
-
-    static func setReadStatus(uuid: String, status: ReadStatus) async {
-        let update = SetReadStatus(bookUUID: uuid, status: status)
-        await Cache.write(
-            CacheKey.readStatus(uuid),
-            ReadStatusRecord(
-                bookUUID: uuid, status: status,
-                updatedAt: Int64(Date().timeIntervalSince1970),
-                finishedAt: status == .finished ? Int64(Date().timeIntervalSince1970) : nil
-            )
-        )
-        for key in [CacheKey.recentProgress, CacheKey.recentAudio] {
-            await Cache.mutate(key) { (points: inout [ResumePoint]) in
-                points = resumePoints(points, marking: uuid, as: status)
-            }
-        }
-        await SyncEngine.shared.write(
-            kind: OpKind.readStatus(uuid), path: "/api/read-status",
-            method: "PUT", body: update, coalesce: true
-        )
-    }
-
-    /// The Continue rail after marking `uuid`: the server's rail leaves out
-    /// unread and finished books, so the replica drops every card for it too.
-    static func resumePoints(
-        _ points: [ResumePoint], marking uuid: String, as status: ReadStatus
-    ) -> [ResumePoint] {
-        guard status != .reading else { return points }
-        return points.filter { $0.record.bookUUID != uuid && $0.book.uuid != uuid }
     }
 
     // MARK: - Highlights
@@ -1429,6 +1372,7 @@ enum UserDataService {
             group.addTask { for await _ in journals(uuid: uuid).values() {} }
             group.addTask { for await _ in reviews(uuid: uuid).values() {} }
             group.addTask { for await _ in readStatus(uuid: uuid).values() {} }
+            group.addTask { for await _ in reads(uuid: uuid).values() {} }
         }
     }
 }

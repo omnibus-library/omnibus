@@ -14,6 +14,8 @@ struct LibraryFilterBar: View {
     let store: LibraryFilterStore
     /// Who is looking, for naming another reader's shelf on its facet.
     var viewerId: Int64?
+    /// The facets offered, in the row's order.
+    var fields: [FilterField] = FilterField.allCases
 
     @Environment(\.palette) private var palette
     /// The shelves a shelf facet is named from.
@@ -23,7 +25,7 @@ struct LibraryFilterBar: View {
     var body: some View {
         SideRail {
             HStack(spacing: 7) {
-                ForEach(FilterField.allCases) { field in
+                ForEach(fields) { field in
                     facet(field)
                 }
                 if !store.clauses.isEmpty {
