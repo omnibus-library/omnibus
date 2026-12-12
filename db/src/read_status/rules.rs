@@ -416,9 +416,12 @@ async fn apply_finish(
         if switch_away(tx, user_id, open, ReadOutcome::Finished, at).await? {
             return Ok(());
         }
-        // The removed read's handle is tombstoned now; the finish still records, with
-        // none, and the tombstone keeps a late start with it from opening anything.
-        handle = None;
+        // The removed read's handle is tombstoned now: a finish sent with that same
+        // handle records with none, and the tombstone keeps a late start from opening
+        // anything. A fresh handle still names the finish, so it stays deletable.
+        if handle.is_some() && handle == open.client_id.as_deref() {
+            handle = None;
+        }
     }
     let closed: Vec<_> = reads
         .iter()

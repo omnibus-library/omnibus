@@ -220,6 +220,24 @@ async fn choose_finished_right_after_reading_with_a_handle_records_a_finished_re
 }
 
 #[tokio::test]
+async fn choose_finished_with_a_fresh_handle_over_an_empty_read_keeps_that_handle() {
+    let (pool, uuid, user) = fixture().await;
+    choose_with(&pool, user, &uuid, S::Reading, T, Some("h1")).await;
+
+    choose_with(&pool, user, &uuid, S::Finished, T + 30, Some("h2")).await;
+
+    let handles: Vec<Option<String>> = sqlx::query_scalar(
+        "SELECT client_id FROM reading_attempts WHERE user_id = ? AND book_uuid = ?",
+    )
+    .bind(user)
+    .bind(&uuid)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(handles, vec![Some("h2".to_owned())]);
+}
+
+#[tokio::test]
 async fn choose_finished_on_a_handled_reread_with_no_reading_restores_earlier_finish() {
     let (pool, uuid, user) = fixture().await;
     choose(&pool, user, &uuid, S::Finished, T).await;
