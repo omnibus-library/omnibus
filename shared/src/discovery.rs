@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ebook::EbookMetadata;
 use crate::progress::ProgressFormat;
-use crate::read_status::ReadStatus;
+use crate::read_status::{ReadStatus, ReadingStatus};
 use crate::series_stacks::SeriesStack;
 use crate::view_prefs::{SortDir, SortKey};
 
@@ -104,7 +104,11 @@ pub struct AuthorDetail {
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct BookReading {
     pub book_uuid: String,
+    /// The status in the three values older clients know.
     pub status: ReadStatus,
+    /// The full status.
+    #[serde(default)]
+    pub reading_status: ReadingStatus,
     /// Your latest position as a whole-book percent, rounded down. Absent without a
     /// position.
     #[serde(default, skip_serializing_if = "Option::is_none")]

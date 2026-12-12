@@ -1116,10 +1116,13 @@ export function readStatusHandlers(
     }),
     http.put("/api/read-status", async ({ request }) => {
       const body = PutReadStatusBody.parse(await request.json());
-      writes.push(body);
+      const status = body.status ?? "unread";
+      const write = { book_uuid: body.book_uuid, status };
+      writes.push(write);
       current = aWireReadStatus({
-        ...body,
-        finished_at: body.status === "finished" ? nowSecs() : null,
+        book_uuid: body.book_uuid,
+        status,
+        finished_at: status === "finished" ? nowSecs() : null,
       });
       return HttpResponse.json(current);
     }),

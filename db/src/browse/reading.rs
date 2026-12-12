@@ -7,7 +7,8 @@
 //! counts as reading, the rule the Continue rail already applies.
 
 use omnibus_shared::{
-    AuthorReading, BookReading, EbookMetadata, ProgressFormat, ReadStatus, SeriesReading,
+    AuthorReading, BookReading, EbookMetadata, ProgressFormat, ReadStatus, ReadingStatus,
+    SeriesReading,
 };
 use sqlx::{Row, SqlitePool};
 
@@ -107,7 +108,7 @@ fn reading_sql(n: usize, effective: &str, group: &str) -> String {
             SELECT b.id AS book_id,
                    COALESCE(rs.status, 'reading') AS status,
                    COALESCE(pos.at,
-                            CASE WHEN rs.status IN ('reading', 'finished')
+                            CASE WHEN rs.status NOT IN ('unread', 'want_to_read')
                                  THEN rs.updated_at END) AS at
               FROM books b
               LEFT JOIN book_read_status rs
@@ -116,9 +117,10 @@ fn reading_sql(n: usize, effective: &str, group: &str) -> String {
              WHERE rs.book_uuid IS NOT NULL OR pos.book_uuid IS NOT NULL
         )
         SELECT e.group_id,
-               SUM(s.status = 'finished') AS finished,
+               SUM(s.status IN ('finished', 'rereading')) AS finished,
                SUM(s.status = 'reading') AS reading,
-               MAX(CASE WHEN s.status != 'unread' THEN s.at END) AS last_read_at
+               MAX(CASE WHEN s.status NOT IN ('unread', 'want_to_read') THEN s.at END)
+                   AS last_read_at
           FROM effective e
           JOIN state s ON s.book_id = e.book_id
          GROUP BY e.group_id
@@ -200,9 +202,10 @@ pub fn book_uuids(books: &[EbookMetadata]) -> Vec<String> {
 
 /// One [`book_reading`] row to the wire type.
 fn map_book_reading(r: &sqlx::sqlite::SqliteRow) -> BookReading {
-    let status = r
+    let reading_status = r
         .get::<Option<String>, _>("status")
-        .map_or(ReadStatus::Reading, |s| ReadStatus::from_db(&s));
+        .map_or(ReadingStatus::Reading, |s| ReadingStatus::from_db(&s));
+    let status = ReadStatus::from(reading_status);
     // The position's client time, as the Continue rail orders by: a status
     // stamps server receipt, so a replayed offline write would read as today.
     // A book marked unread hasn't been read lately, whatever it kept.
@@ -214,6 +217,7 @@ fn map_book_reading(r: &sqlx::sqlite::SqliteRow) -> BookReading {
     BookReading {
         book_uuid: r.get("book_uuid"),
         status,
+        reading_status,
         percent: r.get("percent"),
         format: r
             .get::<Option<String>, _>("format")

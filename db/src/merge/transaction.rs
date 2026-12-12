@@ -11,7 +11,7 @@ use crate::covers::{find_cover_file, write_cover_file};
 use crate::sync::delete_fts;
 
 use super::snapshot::{build_snapshot, SourceSnapshot};
-use super::{curation, links, overrides, relocation};
+use super::{curation, links, overrides, reads, relocation};
 use super::{MergeError, MergeOutcome};
 
 /// Merge the book identified by `source_uuid` into the one identified by
@@ -42,8 +42,18 @@ pub async fn merge_books(
         Some(links::capture_target_author_sort(&mut tx, target_id).await?);
     snapshot.links_added_to_target = links::move_links(&mut tx, source_id, target_id).await?;
     let relocated = relocation::capture_pre(&mut tx, source_uuid, target_uuid).await?;
+    // Before the retarget, which the one-open-read index would refuse otherwise.
+    snapshot.curation.closed_open_reads =
+        reads::settle_open_reads(&mut tx, source_uuid, target_uuid).await?;
     move_progress_and_history(&mut tx, source_id, target_id).await?;
-    // These record what the preceding step *did*, so they run after it and
+    reads::settle_summaries(
+        &mut tx,
+        target_uuid,
+        &snapshot.curation.source_status,
+        &snapshot.curation.target_status,
+    )
+    .await?;
+    // These record what the preceding steps *did*, so they run after them and
     // before `finalize_merge` serializes the snapshot.
     snapshot.relocation = relocation::capture_post(&mut tx, target_uuid, relocated).await?;
     curation::capture_post(&mut tx, target_uuid, &mut snapshot.curation).await?;
@@ -369,7 +379,7 @@ async fn move_book_files(
 
 /// Every table that soft-references `books.uuid` and must follow the book
 /// across a merge; the contract is in `.claude/rules/06-migrations.md`.
-pub(super) const RETARGET_TABLES: [&str; 23] = [
+pub(super) const RETARGET_TABLES: [&str; 24] = [
     "reading_progress",
     "reading_progress_marks",
     "reading_progress_daily",
@@ -383,6 +393,7 @@ pub(super) const RETARGET_TABLES: [&str; 23] = [
     "kobo_annotations_sync",
     "journal_entries",
     "book_read_status",
+    "reading_attempts",
     "reviews",
     "shelf_books",
     "physical_copies",

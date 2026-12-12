@@ -143,10 +143,7 @@ async fn pin_state_clocks(
     db::read_status::set_read_status(
         pool,
         user_id,
-        &omnibus_shared::SetReadStatus {
-            book_uuid: uuid.to_owned(),
-            status: ReadStatus::Reading,
-        },
+        &omnibus_shared::SetReadStatus::legacy(uuid.to_owned(), ReadStatus::Reading),
     )
     .await
     .unwrap();
@@ -173,6 +170,7 @@ async fn pin_state_clocks(
             ),
             book_file_id: None,
             client_updated_at: Some(progress_at),
+            read_client_id: None,
         },
     )
     .await

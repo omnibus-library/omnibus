@@ -250,7 +250,10 @@ function FinishedList({ summary }: { summary: StatsSummary }) {
         data-testid="stats-drill-finished-list"
       >
         {books.map((book) => (
-          <FinishedRow key={book.book_uuid} book={book} />
+          <FinishedRow
+            key={`${book.book_uuid}-${book.finished_at}`}
+            book={book}
+          />
         ))}
       </ul>
       {summary.books_finished > books.length && (

@@ -102,6 +102,11 @@ pub struct ProgressUpdate {
     /// server uses the time the update arrives.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_updated_at: Option<i64>,
+    /// The device's handle for the read this position may open, up to 64 characters.
+    /// Stored only on a read this write opens; see `read_client_id` on
+    /// `PUT /api/read-status`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_client_id: Option<String>,
 }
 
 impl ProgressUpdate {
@@ -115,6 +120,7 @@ impl ProgressUpdate {
         if self.client_updated_at.is_some_and(|ts| ts < 0) {
             return Err("client_updated_at must be non-negative".into());
         }
+        crate::validate_read_client_id(self.read_client_id.as_deref())?;
         // Checked before the format split so an out-of-range percent is a 400
         // rather than falling through to the row CHECK as a 500.
         if self
@@ -421,6 +427,11 @@ pub struct SessionReport {
     // Captured ahead of any reader: a zone cannot be recovered from an offset later.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_zone: Option<String>,
+    /// The device's handle for the read this session may open, up to 64 characters.
+    /// Stored only on a read this session opens; see `read_client_id` on
+    /// `PUT /api/read-status`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_client_id: Option<String>,
 }
 
 impl SessionReport {
@@ -458,6 +469,7 @@ impl SessionReport {
         if self.progress_units < 0 {
             return Err("progress_units must be non-negative".into());
         }
+        crate::validate_read_client_id(self.read_client_id.as_deref())?;
         // Same ceiling as the annotation handles: this one indexes a batched
         // route, so an unbounded string would go straight into a unique
         // index once per report in the batch.

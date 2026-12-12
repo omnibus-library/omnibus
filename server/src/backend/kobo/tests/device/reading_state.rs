@@ -102,6 +102,7 @@ async fn attempt_state_loses_to_a_newer_web_position_when_the_device_write_is_ol
             kobo_location: None,
             book_file_id: None,
             client_updated_at: None,
+            read_client_id: None,
         },
     )
     .await
@@ -184,6 +185,7 @@ async fn sync_now_lands_a_web_position_on_a_span_the_downloaded_kepub_holds() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(1_700_000_000),
+            read_client_id: None,
         },
     )
     .await

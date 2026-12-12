@@ -6,7 +6,7 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
 
 ## 1. Reads, the rules engine and the REST contract (db, shared, server, mcp)
 
-- [ ] 1.1 Add migration `NNNN_reading_attempts.sql` per rule 06:
+- [x] 1.1 Add migration `NNNN_reading_attempts.sql` per rule 06:
   - rebuild `book_read_status` with the six-status `CHECK`;
   - create `reading_attempts` with its indexes;
   - backfill finished and reading rows as design.md describes.
@@ -16,13 +16,13 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
   - `migration_backfills_reading_row_as_open_read_with_current_percent`;
   - `migration_leaves_start_unknown_when_no_session_or_slot`;
   - `migration_leaves_journal_completions_alone`.
-- [ ] 1.2 Add `ReadingStatus`, its `From` into the legacy `ReadStatus`, `ReadingAttempt`, and the new fields on `ReadStatusRecord`, `SetReadStatus` (both optional, `validate` requires one), `BookReading`, `AuthorReading` and `SeriesReading`. Serde tests in `shared/src/read_status/tests.rs`:
+- [x] 1.2 Add `ReadingStatus`, its `From` into the legacy `ReadStatus`, `ReadingAttempt`, and the new fields on `ReadStatusRecord`, `SetReadStatus` (both optional, `validate` requires one) and `BookReading`; the `dnf` counts on `AuthorReading` and `SeriesReading` ship with 3.3, where `reading_sql` fills them. Serde tests in `shared/src/read_status/tests.rs`:
   - legacy mapping of every variant;
   - a body with only `status` decodes;
   - a body with both prefers `reading_status`;
   - an empty body fails `validate`.
-- [ ] 1.3 Split `db/src/read_status/` into `attempts.rs`, `derive.rs` and `rules.rs`, and move its tests to `tests/{mod,derive,manual,activity,finish}.rs`. `derive` is table-tested over every derivation case in the `reading-status` spec (`derive_returns_rereading_when_open_read_follows_a_finish`, and one per case).
-- [ ] 1.4 Implement `choose_tx`, with `set_read_status_tx` and `set_read_status_at_tx` as wrappers that keep the newest-wins guard. One test per scenario of these `reading-status` requirements: choosing Reading or Rereading, Finished or DNF, and Unread or Want to read. For example:
+- [x] 1.3 Split `db/src/read_status/` into `attempts.rs`, `derive.rs` and `rules.rs`, and move its tests to `tests/{mod,derive,manual,activity,finish}.rs`. `derive` is table-tested over every derivation case in the `reading-status` spec (`derive_returns_rereading_when_open_read_follows_a_finish`, and one per case).
+- [x] 1.4 Implement `choose_tx`, with `set_read_status_tx` and `set_read_status_at_tx` as wrappers that keep the newest-wins guard. One test per scenario of these `reading-status` requirements: choosing Reading or Rereading, Finished or DNF, and Unread or Want to read. For example:
   - `choose_reading_on_finished_book_opens_reread`;
   - `choose_rereading_without_finish_opens_reading`;
   - `choose_finished_on_reread_with_no_reading_restores_earlier_finish`;
@@ -30,14 +30,14 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
   - `choose_finished_twice_reuses_latest_finished_read`;
   - `choose_unread_closes_open_read_as_dnf`;
   - `choose_want_to_read_keeps_finished_reads`.
-- [ ] 1.5 Implement `record_activity_tx` and `finish_tx`. Replace `mark_started` in `progress/upsert.rs`, fold in `start_unread_at_tx`, and call it from `record_session_tx` with `meaningful_session`. Raise `furthest_percent` on accepted writes. Tests:
+- [x] 1.5 Implement `record_activity_tx` and `finish_tx`. Replace `mark_started` in `progress/upsert.rs`, fold in `start_unread_at_tx`, and call it from `record_session_tx` with `meaningful_session`. Raise `furthest_percent` on accepted writes. Tests:
   - `moving_position_opens_read_on_want_to_read_book`;
   - `unchanged_position_leaves_dnf`;
   - `small_forward_move_on_finished_book_opens_nothing`;
   - `highlight_jump_on_finished_book_opens_nothing`;
   - `highlight_jump_on_dnf_book_opens_nothing`;
   - `jump_away_and_back_in_one_session_opens_nothing`;
-  - `meaningful_session_on_finished_book_opens_reread`;
+  - `moving_back_then_reading_five_minutes_on_finished_book_opens_reread`, `leaving_the_last_page_open_after_finishing_opens_nothing`, `finishing_then_a_trailing_session_on_the_last_page_opens_nothing`;
   - `meaningful_session_on_dnf_book_opens_read`;
   - `forward_move_sets_last_activity_and_backward_move_does_not`;
   - `backlog_session_before_finish_opens_nothing`;
@@ -45,15 +45,15 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
   - `finish_on_dnf_book_records_finished_read`;
   - `furthest_percent_tracks_high_water_mark`;
   - a statement-count test that a position write on a book with an open read adds a bounded number of queries.
-- [ ] 1.6 Merge: add `reading_attempts` to `RETARGET_TABLES`, close the earlier open read as DNF on a collision, record it in `curation`, and restore it on undo. Tests in `db/src/merge/` for the two `reading-status` merge scenarios, plus `merge_with_two_open_reads_keeps_later_open`.
-- [ ] 1.7 REST:
+- [x] 1.6 Merge: add `reading_attempts` to `RETARGET_TABLES`, close the earlier open read as DNF on a collision, record it in `curation`, and restore it on undo. Tests in `db/src/merge/` for the two `reading-status` merge scenarios, plus `merge_with_two_open_reads_keeps_later_open`.
+- [x] 1.7 REST:
   - `PUT /api/read-status` takes either field;
   - `GET /api/read-status/{uuid}` returns `reading_status` and `has_finished_read`;
   - a new `GET /api/read-status/{uuid}/reads` with `#[utoipa::path]`, registered with `routes!`.
 
   Integration tests in `server/src/backend/read_status/tests.rs`: an older client's `status` round-trip for every legacy mapping; `reading_status` wins; 400 for a body with neither; 404 for an unknown book; reads listed newest first; 401 unauthenticated; 5xx on a closed pool.
-- [ ] 1.8 MCP: `book_read_status`, and `get_book` with `include=read_status`, return `reading_status`, `has_finished_read` and `reads`, with `furthest_percent` on DNF reads. Tests in `mcp/src/tools/read/tests.rs` for a book read twice and being reread.
-- [ ] 1.9 Reading log, server side:
+- [x] 1.8 MCP: `book_read_status`, and `get_book` with `include=read_status`, return `reading_status`, `has_finished_read` and `reads`, with `furthest_percent` on DNF reads. Tests in `mcp/src/tools/read/tests.rs` for a book read twice and being reread.
+- [x] 1.9 Reading log, server side:
   - `reading_attempts.client_id` with its unique index, `reading_attempt_tombstones`, and `book_read_status`'s `chosen`, `chosen_at`, `started_at`, `stopped_at` and `read_count`, all in the 1.1 migration;
   - `delete_read_tx` by server id or handle, user-scoped, soft, re-deriving from `chosen`;
   - the optional read handle on `choose_tx`, `record_activity_tx` and `finish_tx`: stored only on a read that write opens, never on an existing one, and a tombstoned handle opens nothing;
@@ -75,7 +75,7 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
   - `read_numbers_close_up_after_delete`.
 
   REST tests: 204 for a replayed or unknown delete, 401 unauthenticated, another reader's read untouched, sessions of a read newest first.
-- [ ] 1.10 Run `just openapi-gen` and commit `openapi/openapi.json`. Re-check the `add-backend-route` skill per rule 98 (`db/migrations/` and `shared/src/lib.rs` changed). Run `cargo test -p omnibus-db -p omnibus -p omnibus-shared -p omnibus-mcp`; all must be green.
+- [x] 1.10 Run `just openapi-gen` and commit `openapi/openapi.json`. Re-check the `add-backend-route` skill per rule 98 (`db/migrations/` and `shared/src/lib.rs` changed). Run `cargo test -p omnibus-db -p omnibus -p omnibus-shared -p omnibus-mcp`; all must be green.
 
 ## 2. Device sync (server, koreader plugin, mock-kobo)
 

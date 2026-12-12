@@ -16,17 +16,7 @@ use crate::stats::tests::{
 /// Mark a book finished through the read-status path (the other half of the
 /// `FINISHED_EVENTS` union from `finish_journal`).
 async fn finish_status(pool: &sqlx::SqlitePool, user: i64, uuid: &str, at: i64) {
-    sqlx::query(
-        "INSERT INTO book_read_status (user_id, book_uuid, status, updated_at, finished_at)
-         VALUES (?, ?, 'finished', ?, ?)",
-    )
-    .bind(user)
-    .bind(uuid)
-    .bind(at)
-    .bind(at)
-    .execute(pool)
-    .await
-    .unwrap();
+    crate::test_support::seed_finished_read(pool, user, uuid, at).await;
 }
 
 #[tokio::test]
