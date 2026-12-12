@@ -37,7 +37,7 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
   - `highlight_jump_on_finished_book_opens_nothing`;
   - `highlight_jump_on_dnf_book_opens_nothing`;
   - `jump_away_and_back_in_one_session_opens_nothing`;
-  - `meaningful_session_on_finished_book_opens_reread`;
+  - `moving_back_then_reading_five_minutes_on_finished_book_opens_reread`, `leaving_the_last_page_open_after_finishing_opens_nothing`, `finishing_then_a_trailing_session_on_the_last_page_opens_nothing`;
   - `meaningful_session_on_dnf_book_opens_read`;
   - `forward_move_sets_last_activity_and_backward_move_does_not`;
   - `backlog_session_before_finish_opens_nothing`;

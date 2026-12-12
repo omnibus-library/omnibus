@@ -27,6 +27,9 @@ use crate::config::Config;
 
 const BOOK: &str = "uuid-piranesi";
 
+/// A book whose reader deleted the reread they opened, leaving one finished read.
+const AFTER_DELETE: &str = "uuid-after-delete";
+
 /// A fixed instant with an unambiguous ISO rendering, so a test asserts the
 /// stamp outright rather than against a recomputed conversion.
 const WHEN: i64 = 1_772_582_400; // 2026-03-04T00:00:00Z
@@ -138,6 +141,22 @@ async fn recent(
 }
 
 async fn read_status(Path(uuid): Path<String>) -> AxumJson<Option<ReadStatusRecord>> {
+    if uuid == AFTER_DELETE {
+        return AxumJson(Some(ReadStatusRecord {
+            book_uuid: AFTER_DELETE.into(),
+            status: ReadStatus::Finished,
+            reading_status: omnibus_shared::ReadingStatus::Finished,
+            updated_at: WHEN,
+            updated_at_iso: None,
+            finished_at: Some(WHEN - 5_000),
+            started_at: None,
+            stopped_at: None,
+            read_count: 1,
+            has_finished_read: true,
+            chosen: None,
+            chosen_at: None,
+        }));
+    }
     if uuid != BOOK {
         return AxumJson(None);
     }
@@ -159,9 +178,6 @@ async fn read_status(Path(uuid): Path<String>) -> AxumJson<Option<ReadStatusReco
 
 /// Finished twice, now rereading, as the server lists them: newest first.
 async fn reads(Path(uuid): Path<String>) -> Result<AxumJson<Vec<ReadingAttempt>>, StatusCode> {
-    if uuid != BOOK {
-        return Err(StatusCode::NOT_FOUND);
-    }
     let read = |number: i64, outcome, ended_at, furthest_percent| ReadingAttempt {
         id: number,
         client_id: None,
@@ -175,6 +191,14 @@ async fn reads(Path(uuid): Path<String>) -> Result<AxumJson<Vec<ReadingAttempt>>
         started_at_iso: None,
         ended_at_iso: None,
     };
+    // The server leaves a deleted read out and closes the numbers up.
+    if uuid == AFTER_DELETE {
+        let finished = read(1, ReadOutcome::Finished, Some(WHEN - 5_000), Some(100));
+        return Ok(AxumJson(vec![finished]));
+    }
+    if uuid != BOOK {
+        return Err(StatusCode::NOT_FOUND);
+    }
     Ok(AxumJson(vec![
         read(3, ReadOutcome::Open, None, Some(12)),
         read(2, ReadOutcome::Finished, Some(WHEN - 5_000), Some(100)),
@@ -865,6 +889,28 @@ async fn book_read_status_reports_rereading_with_three_reads() {
         answer.reads[1].ended_at.as_deref(),
         Some(iso(WHEN - 5_000).as_str())
     );
+}
+
+#[tokio::test]
+async fn book_read_status_leaves_out_a_deleted_read() {
+    let service = stub_service().await;
+
+    let answer = service
+        .book_read_status(Parameters(BookRef {
+            uuid: AFTER_DELETE.into(),
+        }))
+        .await
+        .unwrap()
+        .0;
+
+    let status = answer.read_status.unwrap();
+    assert_eq!(
+        status.reading_status,
+        omnibus_shared::ReadingStatus::Finished
+    );
+    let reads: Vec<(i64, ReadOutcome)> =
+        answer.reads.iter().map(|r| (r.number, r.outcome)).collect();
+    assert_eq!(reads, vec![(1, ReadOutcome::Finished)]);
 }
 
 #[tokio::test]

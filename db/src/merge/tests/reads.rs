@@ -190,3 +190,103 @@ async fn delete_after_merge_still_finds_the_read() {
     assert!(reads_on(&pool, &target).await.is_empty());
     assert_eq!(status_of(&pool, user, &target).await, ReadingStatus::Unread);
 }
+
+/// Rewrite merge `merge_log_id`'s snapshot as a merge from before reads existed
+/// wrote it, and leave the survivor with the one read the upgrade made from the
+/// merged status.
+async fn as_pre_reads_merge(pool: &sqlx::SqlitePool, merge_log_id: i64) {
+    let json: String = sqlx::query_scalar("SELECT source_metadata FROM merge_log WHERE id = ?")
+        .bind(merge_log_id)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    let mut snap: serde_json::Value = serde_json::from_str(&json).unwrap();
+    snap["relocation"]["moved"]
+        .as_object_mut()
+        .unwrap()
+        .remove("reading_attempts");
+    let curation = snap["curation"].as_object_mut().unwrap();
+    curation.remove("closed_open_reads");
+    for rows in ["source_status", "target_status", "merged_status"] {
+        for row in curation[rows].as_array_mut().unwrap() {
+            let row = row.as_object_mut().unwrap();
+            for key in [
+                "chosen",
+                "chosen_at",
+                "started_at",
+                "stopped_at",
+                "read_count",
+            ] {
+                row.remove(key);
+            }
+        }
+    }
+    sqlx::query("UPDATE merge_log SET source_metadata = ? WHERE id = ?")
+        .bind(snap.to_string())
+        .bind(merge_log_id)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE reading_attempts SET origin = 'migration'")
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn undo_of_a_merge_from_before_reads_puts_the_finish_back_on_its_book() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "reader").await;
+    let (source, target) = two_books(&pool).await;
+    choose(&pool, user, &source, ReadingStatus::Finished, T).await;
+    let out = merge_books(&pool, &source, &target, Some(user))
+        .await
+        .unwrap();
+    as_pre_reads_merge(&pool, out.merge_log_id).await;
+
+    undo_merge(&pool, out.merge_log_id).await.unwrap();
+
+    assert_eq!(
+        status_of(&pool, user, &source).await,
+        ReadingStatus::Finished
+    );
+    assert_eq!(
+        reads_on(&pool, &source).await,
+        vec![(Some("finished".into()), None)]
+    );
+    assert_eq!(status_of(&pool, user, &target).await, ReadingStatus::Unread);
+    assert!(reads_on(&pool, &target).await.is_empty());
+}
+
+#[tokio::test]
+async fn undo_of_a_merge_from_before_reads_gives_both_finished_books_a_read() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "reader").await;
+    let (source, target) = two_books(&pool).await;
+    choose(&pool, user, &target, ReadingStatus::Finished, T).await;
+    choose(&pool, user, &source, ReadingStatus::Finished, T + 1_000).await;
+    let out = merge_books(&pool, &source, &target, Some(user))
+        .await
+        .unwrap();
+    as_pre_reads_merge(&pool, out.merge_log_id).await;
+    // The upgrade made one read, from the merged (newer) status.
+    sqlx::query("DELETE FROM reading_attempts WHERE ended_at = ?")
+        .bind(T)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    undo_merge(&pool, out.merge_log_id).await.unwrap();
+
+    let finished_at = |uuid: String| {
+        let pool = pool.clone();
+        async move {
+            get_read_status(&pool, user, &uuid)
+                .await
+                .unwrap()
+                .and_then(|r| r.finished_at)
+        }
+    };
+    assert_eq!(finished_at(source.clone()).await, Some(T + 1_000));
+    assert_eq!(finished_at(target.clone()).await, Some(T));
+}

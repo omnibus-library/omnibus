@@ -7370,7 +7370,7 @@
           "Progress"
         ],
         "summary": "Record reading sessions",
-        "description": "Stores a batch of up to 500 reading or listening sessions, each a stretch of time spent\nin one book. Sessions for a book the server doesn't know are dropped. Give each session a\n`client_id` and a batch is safe to send again: a repeated `client_id` isn't stored twice.\nThe batch is stored whole or not at all. Real reading reopens a finished or DNF book: a\nsitting (sessions with no break over 15 minutes) of five minutes, or one that ends a\npercentage point past where it began. A sitting of a minute or more marks reading in an\nopen read. `read_client_id` names a read a session opens.",
+        "description": "Stores a batch of up to 500 reading or listening sessions, each a stretch of time spent\nin one book. Sessions for a book the server doesn't know are dropped. Give each session a\n`client_id` and a batch is safe to send again: a repeated `client_id` isn't stored twice.\nThe batch is stored whole or not at all. Real reading reopens a finished or DNF book: a\nsitting (sessions with no break over 15 minutes) of five minutes, which on a finished\nbook also needs the position to have moved since the finish, or a percentage point gained\nsince the book was last closed. A sitting of a minute or more marks reading in an open\nread. `read_client_id` names a read a session opens.",
         "operationId": "post_sessions",
         "requestBody": {
           "content": {

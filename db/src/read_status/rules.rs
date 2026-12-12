@@ -87,7 +87,9 @@ pub async fn rewrite_summary_tx(
     let changed = prior.is_none_or(|p| p.status != status);
     let updated_at = match prior {
         Some(p) if !explicit && !changed => p.updated_at,
-        _ => at.min(now),
+        // Never backwards, or a stale newest-wins write could slip past a newer one.
+        Some(p) => p.updated_at.max(at.min(now)),
+        None => at.min(now),
     };
     let auto_started = match prior {
         _ if explicit => false,
@@ -232,7 +234,11 @@ pub async fn choose_tx(
     let chosen = prior.as_ref().and_then(|p| p.chosen);
     let reads = attempts::load_reads(tx, user_id, book_uuid).await?;
     let open = reads.iter().find(|r| r.outcome == ReadOutcome::Open);
+    // A choice dated before the open read began (an offline device catching up) is
+    // not about that read: it neither closes nor removes it.
+    let stale = open.is_some_and(|r| r.started_at.is_some_and(|start| at < start));
     let rule = match status {
+        _ if stale => ChosenRule::Keep(stale_choice(status, chosen, at)),
         ReadingStatus::Reading | ReadingStatus::Rereading => {
             if open.is_none() {
                 let opened = NewRead {
@@ -251,20 +257,38 @@ pub async fn choose_tx(
         }
         ReadingStatus::Finished => {
             apply_finish(tx, user_id, book_uuid, &reads, at, handle, origin).await?;
+            crate::progress::rebaseline_sittings_tx(tx, user_id, book_uuid).await?;
             ChosenRule::ClearIfWinning(chosen)
         }
         ReadingStatus::Dnf => {
             apply_dnf(tx, user_id, book_uuid, &reads, at, handle, origin).await?;
+            crate::progress::rebaseline_sittings_tx(tx, user_id, book_uuid).await?;
             ChosenRule::ClearIfWinning(chosen)
         }
         ReadingStatus::Unread | ReadingStatus::WantToRead => {
             if let Some(open) = open {
                 switch_away(tx, user_id, open, ReadOutcome::Dnf, at).await?;
+                crate::progress::rebaseline_sittings_tx(tx, user_id, book_uuid).await?;
             }
             ChosenRule::Keep(Some((status, at)))
         }
     };
     rewrite_summary_tx(tx, user_id, book_uuid, prior.as_ref(), rule, at, true).await
+}
+
+/// The choice a stale `status` leaves stored: an Unread or Want to read is kept when
+/// it is the newer one, though the open read outranks it; anything else changes nothing.
+fn stale_choice(
+    status: ReadingStatus,
+    chosen: Option<(ReadingStatus, i64)>,
+    at: i64,
+) -> Option<(ReadingStatus, i64)> {
+    match status {
+        ReadingStatus::Unread | ReadingStatus::WantToRead => {
+            chosen.into_iter().chain([(status, at)]).max_by_key(|c| c.1)
+        }
+        _ => chosen,
+    }
 }
 
 /// Finish canonical `book_uuid` at `at`: what a client's `finished`, a Kobo

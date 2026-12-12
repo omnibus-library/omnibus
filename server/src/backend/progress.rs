@@ -136,9 +136,10 @@ pub(super) async fn get_recent_progress(
 /// in one book. Sessions for a book the server doesn't know are dropped. Give each session a
 /// `client_id` and a batch is safe to send again: a repeated `client_id` isn't stored twice.
 /// The batch is stored whole or not at all. Real reading reopens a finished or DNF book: a
-/// sitting (sessions with no break over 15 minutes) of five minutes, or one that ends a
-/// percentage point past where it began. A sitting of a minute or more marks reading in an
-/// open read. `read_client_id` names a read a session opens.
+/// sitting (sessions with no break over 15 minutes) of five minutes, which on a finished
+/// book also needs the position to have moved since the finish, or a percentage point gained
+/// since the book was last closed. A sitting of a minute or more marks reading in an open
+/// read. `read_client_id` names a read a session opens.
 #[utoipa::path(
     post,
     path = "/api/progress/sessions",

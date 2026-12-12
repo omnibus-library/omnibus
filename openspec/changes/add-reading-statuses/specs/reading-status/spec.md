@@ -124,11 +124,11 @@ When a reader's saved position in an `unread` or `want_to_read` book moves and t
 - **THEN** no read opens and the status stays `dnf`
 
 ### Requirement: Real reading reopens a DNF or finished book
-When a DNF or finished book has no open read, the system SHALL open a read on real reading: a reading session that lasts at least five minutes, a reading session that ends at least one percentage point past where it started, or, for a finished book, a device reporting a reread (see `reading-status-device-sync`). A finished book SHALL become `rereading`. Opening the book, or jumping to another place in it, SHALL NOT count on its own.
+When a DNF or finished book has no open read, the system SHALL open a read on real reading: a reading session of at least five minutes, at least one percentage point of progress made after the book's latest close, or, for a finished book, a device reporting a reread (see `reading-status-device-sync`). A finished book SHALL become `rereading`. Opening the book, or jumping to another place in it, SHALL NOT count on its own.
 
-#### Scenario: Reading a finished book again
-- **WHEN** a reader reads a finished book for five minutes
-- **THEN** a new read opens and the status is `rereading`
+#### Scenario: Progress made before the finish
+- **WHEN** a reader turns onto the last page, marks the book Finished, and the app's last session row for that sitting arrives just after the finish
+- **THEN** no read opens and the status stays `finished`
 
 #### Scenario: Opening a finished book by accident
 - **WHEN** a reader opens a finished book and closes it without reading
@@ -149,6 +149,17 @@ When a DNF or finished book has no open read, the system SHALL open a read on re
 #### Scenario: Giving a DNF book another go
 - **WHEN** a reader reads a DNF book for five minutes
 - **THEN** a new read opens and the status is `reading`
+
+### Requirement: Five minutes in a finished book count only after a move
+On a finished book, a five-minute session SHALL count as real reading only when the reader's position also moved after the finish, by a page turn or an audio seek, during or close to that session. A position re-sent unchanged SHALL NOT count as a move. A DNF book SHALL reopen on five minutes alone.
+
+#### Scenario: Reading a finished book again
+- **WHEN** a reader goes back to the start of a finished book and reads for five minutes
+- **THEN** a new read opens and the status is `rereading`
+
+#### Scenario: Leaving the last page open after finishing
+- **WHEN** a reader finishes a book and leaves it open on the last page for an hour without turning a page
+- **THEN** no read opens and the status stays `finished`
 
 
 ### Requirement: Late activity joins the read it belongs to
