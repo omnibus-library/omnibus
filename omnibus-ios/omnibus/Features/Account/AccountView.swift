@@ -471,6 +471,7 @@ struct AccountView: View {
             actionRow("Change server", icon: "server.rack", tint: palette.ink1Color, isFirst: true) {
                 Task { await app.changeServer() }
             }
+            .accessibilityIdentifier("you-change-server")
             actionRow("Sign out", icon: "rectangle.portrait.and.arrow.right", tint: palette.badColor) {
                 showSignOutConfirm = true
             }
@@ -485,22 +486,19 @@ struct AccountView: View {
             Button {
                 showDeleteAccount = true
             } label: {
-                HStack(spacing: Spacing.md) {
-                    rowTitle("Delete account\u{2026}", tint: palette.badColor)
-                    Spacer(minLength: 0)
-                    chevron
+                Plate {
+                    HStack(spacing: Spacing.md) {
+                        rowTitle("Delete account\u{2026}", tint: palette.badColor)
+                        Spacer(minLength: 0)
+                        chevron
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 14)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 14)
-                .background(
-                    RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
-                        .fill(palette.bg1Color)
-                )
                 .overlay(
                     RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
                         .strokeBorder(palette.badColor.opacity(0.5), lineWidth: 1)
                 )
-                .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle())
             .accessibilityIdentifier("you-delete-account")

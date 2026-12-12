@@ -6,6 +6,7 @@
 //  08). A refusal shows under the password field and the sheet stays open; a
 //  success never returns here, because the root swaps to sign-in.
 
+import Foundation
 import SwiftUI
 
 /// What a refused delete shows under the password field.
@@ -43,11 +44,27 @@ struct DeleteAccountSheet: View {
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
 
-    @State private var password = ""
+    @State private var password = Self.launchPassword
     @State private var refusal: DeleteAccountRefusal?
     @State private var isDeleting = false
 
-    private var canDelete: Bool { !password.isEmpty && !isDeleting }
+    #if DEBUG
+    /// Launch argument that opens the sheet with a password in, so omnibusUITests
+    /// can confirm without the on-screen keyboard, which they must not drive.
+    static let uiTestPasswordArgument = "--uitest-delete-account-password"
+    private static var launchPassword: String {
+        ProcessInfo.processInfo.arguments.contains(uiTestPasswordArgument) ? "uitest" : ""
+    }
+    #else
+    private static let launchPassword = ""
+    #endif
+
+    /// Delete waits for a password, and for a delete already sent to answer.
+    nonisolated static func canConfirm(password: String, isDeleting: Bool) -> Bool {
+        !password.isEmpty && !isDeleting
+    }
+
+    private var canDelete: Bool { Self.canConfirm(password: password, isDeleting: isDeleting) }
 
     var body: some View {
         NavigationStack {
@@ -82,6 +99,7 @@ struct DeleteAccountSheet: View {
         }
         // Closing mid-delete would hide the outcome while the request runs on.
         .interactiveDismissDisabled(isDeleting)
+        .presentationDetents([.fraction(0.65), .large])
     }
 
     /// What deleting takes with it and what it leaves, as the server does them.
@@ -151,6 +169,8 @@ struct DeleteAccountSheet: View {
     }
 
     private func confirm() async {
+        // Before any suspension, so a second tap queued behind this one stops here.
+        guard canDelete else { return }
         isDeleting = true
         refusal = nil
         defer { isDeleting = false }
