@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use omnibus_shared::{
     Contributor, EbookMetadata, MetadataOverrides, ProgressFormat, ProgressUpdate, ReadStatus,
-    SetReadStatus,
+    ReadingStatus, SetReadStatus,
 };
 use sqlx::SqlitePool;
 
@@ -1288,6 +1288,14 @@ pub async fn mark_status(pool: &SqlitePool, user: i64, uuid: &str, status: ReadS
     )
     .await
     .unwrap();
+}
+
+/// Choose `status` for `(user, uuid)` through the public write path, as a client
+/// sending both status fields would.
+pub async fn choose_status(pool: &SqlitePool, user: i64, uuid: &str, status: ReadingStatus) {
+    crate::read_status::set_read_status(pool, user, &SetReadStatus::new(uuid.to_string(), status))
+        .await
+        .unwrap();
 }
 
 /// Save an epub position at `percent`, stamped client time `at`, through the public write path.

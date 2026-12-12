@@ -24,6 +24,7 @@ mod builder;
 mod calendar;
 mod composition;
 mod compute;
+mod dnf;
 mod genre;
 mod goals;
 mod household;

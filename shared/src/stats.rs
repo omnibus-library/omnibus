@@ -132,8 +132,8 @@ pub struct GenreShare {
     pub books: i64,
 }
 
-/// A book finished in the period. A book counts as finished when its read status is set
-/// to `finished`, or a journal entry on it says 100 percent.
+/// A book finished in the period: one finished read, or a journal entry on a book that says
+/// 100 percent. A book finished twice is listed twice.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
@@ -142,8 +142,7 @@ pub struct FinishedBook {
     pub title: String,
     /// The book's first author. Null when it has none.
     pub author: Option<String>,
-    /// When the book was finished, in Unix seconds. The latest time, if it was finished
-    /// more than once.
+    /// When the book was finished, in Unix seconds: the end of the finished read.
     pub finished_at: i64,
     /// The same moment as `finished_at`, as an ISO 8601 string in UTC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -155,6 +154,30 @@ pub struct FinishedBook {
     /// it.
     #[serde(default)]
     pub rating: Option<f64>,
+}
+
+/// A read in the period that you did not finish, newest first in `StatsSummary.dnf_reads`.
+/// Show it as "DNF at N%" with `furthest_percent`, or "DNF" when that is null.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct DnfRead {
+    pub book_uuid: String,
+    pub title: String,
+    /// The book's first author. Null when it has none.
+    pub author: Option<String>,
+    /// `/api/covers/{uuid}` when the book has a cover. Null when it has none.
+    #[serde(default)]
+    pub cover_url: Option<String>,
+    /// When the read ended, in Unix seconds.
+    pub ended_at: i64,
+    /// The same moment as `ended_at`, as an ISO 8601 string in UTC.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended_at_iso: Option<String>,
+    /// The furthest whole-book percent reached during the read, rounded down. Null when
+    /// the read recorded no position.
+    #[serde(default)]
+    pub furthest_percent: Option<i64>,
 }
 
 /// How many books were finished in one calendar month.
@@ -409,10 +432,11 @@ pub struct PeriodComparison {
 }
 
 /// One reader's stats for one period, as `GET /api/stats` returns them. Days are cut on
-/// the request's `utc_offset_minutes`. A book counts as finished when its read status is
-/// set to `finished` or a journal entry on it says 100 percent. It counts once if both
-/// happen, and only while the book is still in the library. Every finished-book figure
-/// uses this rule. `pages_read` measures ground covered instead.
+/// the request's `utc_offset_minutes`. Each finished read counts as a completion at its
+/// end, so a book reread counts again; a journal entry saying 100 percent counts once for
+/// a book with no finished read in the period. A DNF read is never a completion, though
+/// its reading time counts. Only books still in the library count. Every finished-book
+/// figure uses this rule. `pages_read` measures ground covered instead.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
@@ -472,6 +496,10 @@ pub struct StatsSummary {
     /// Books finished in the period, newest first, up to 100. `books_finished` has the full
     /// count.
     pub finished_books: Vec<FinishedBook>,
+    /// Reads in the period you did not finish, by when they ended, newest first, up to 100.
+    /// None of them count in `books_finished`.
+    #[serde(default)]
+    pub dnf_reads: Vec<DnfRead>,
     /// Books finished in each of the last 12 calendar months, oldest first, ending with the
     /// current month so far. It doesn't depend on `range`.
     #[serde(default)]
@@ -1069,6 +1097,15 @@ impl FinishedBook {
     #[must_use]
     pub fn with_iso(mut self) -> Self {
         self.finished_at_iso = Some(crate::to_iso8601(self.finished_at));
+        self
+    }
+}
+
+impl DnfRead {
+    /// Fill [`Self::ended_at_iso`] from the epoch already on the row.
+    #[must_use]
+    pub fn with_iso(mut self) -> Self {
+        self.ended_at_iso = Some(crate::to_iso8601(self.ended_at));
         self
     }
 }

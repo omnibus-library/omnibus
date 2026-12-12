@@ -569,7 +569,7 @@ impl OmnibusMcp {
     }
 
     #[tool(
-        description = "Reading/listening stats over a window (week, month, year, all_time) — the signed-in user's, or another household reader's when user_id is given (ids from list_household_readers): totals, streaks, per-day activity, top books/authors, superlatives, and goal progress. A reader who doesn't share their stats answers with an error saying so. Day-granularity fields (as_of_day, busiest_week_start, every heatmap day) are already YYYY-MM-DD; the one exception is finished_books[].finished_at, which is unix seconds."
+        description = "Reading/listening stats over a window (week, month, year, all_time) — the signed-in user's, or another household reader's when user_id is given (ids from list_household_readers): totals, streaks, per-day activity, top books/authors, superlatives, and goal progress. Every finished read counts as a completion, so a reread book counts twice in books_finished and appears twice in finished_books; dnf_reads lists the reads the reader gave up on (did not finish) in the window, with furthest_percent (how far they got, absent when no position was recorded) — they never count as finished, though their reading time does. A reader who doesn't share their stats answers with an error saying so. Day-granularity fields (as_of_day, busiest_week_start, every heatmap day) are already YYYY-MM-DD; the exceptions are finished_books[].finished_at and dnf_reads[].ended_at, which are unix seconds (dnf_reads[].ended_at_iso carries the ISO form)."
     )]
     pub async fn reading_stats(
         &self,

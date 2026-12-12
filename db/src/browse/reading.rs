@@ -4,7 +4,8 @@
 //! parent module, which every reader shares and other surfaces reuse.
 //!
 //! A book's status is the stored one; with none stored, a saved position
-//! counts as reading, the rule the Continue rail already applies.
+//! counts as reading, the rule the Continue rail already applies. Rereading
+//! counts as finished, Want to read as unread, and DNF on its own.
 
 use omnibus_shared::{
     AuthorReading, BookReading, EbookMetadata, ProgressFormat, ReadStatus, ReadingStatus,
@@ -33,7 +34,7 @@ const LATEST_POSITION_CTE: &str = "pos AS (
      GROUP BY rp.book_uuid
 )";
 
-/// Finished/reading counts and the latest read time for every author with a
+/// Finished/reading/DNF counts and the latest read time for every author with a
 /// book the reader `user_id` has opened or marked, over the same visible,
 /// override-aware membership [`super::list_authors`] counts.
 pub async fn author_reading(
@@ -49,6 +50,7 @@ pub async fn author_reading(
             author_id: r.get("group_id"),
             finished: count(r.get("finished")),
             reading: count(r.get("reading")),
+            dnf: count(r.get("dnf")),
             last_read_at: r.get("last_read_at"),
         })
         .collect())
@@ -61,15 +63,30 @@ pub async fn series_reading(
     user_id: i64,
     library_paths: &[&str],
 ) -> Result<Vec<SeriesReading>, BrowseError> {
+    let rows = series_reading_counts(pool, user_id, library_paths).await?;
+    Ok(rows.into_iter().map(|(counts, _)| counts).collect())
+}
+
+/// [`series_reading`] with how many of each series' books are being reread, which its
+/// `finished` already counts and the series list needs apart.
+pub async fn series_reading_counts(
+    pool: &SqlitePool,
+    user_id: i64,
+    library_paths: &[&str],
+) -> Result<Vec<(SeriesReading, usize)>, BrowseError> {
     let sql = reading_sql(library_paths.len(), effective_series_sql!(), "series_id");
     let rows = fetch_reading(pool, &sql, user_id, library_paths).await?;
     Ok(rows
         .iter()
-        .map(|r| SeriesReading {
-            series_id: r.get("group_id"),
-            finished: count(r.get("finished")),
-            reading: count(r.get("reading")),
-            last_read_at: r.get("last_read_at"),
+        .map(|r| {
+            let counts = SeriesReading {
+                series_id: r.get("group_id"),
+                finished: count(r.get("finished")),
+                reading: count(r.get("reading")),
+                dnf: count(r.get("dnf")),
+                last_read_at: r.get("last_read_at"),
+            };
+            (counts, count(r.get("rereading")))
         })
         .collect())
 }
@@ -119,6 +136,8 @@ fn reading_sql(n: usize, effective: &str, group: &str) -> String {
         SELECT e.group_id,
                SUM(s.status IN ('finished', 'rereading')) AS finished,
                SUM(s.status = 'reading') AS reading,
+               SUM(s.status = 'dnf') AS dnf,
+               SUM(s.status = 'rereading') AS rereading,
                MAX(CASE WHEN s.status NOT IN ('unread', 'want_to_read') THEN s.at END)
                    AS last_read_at
           FROM effective e
