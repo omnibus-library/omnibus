@@ -555,10 +555,14 @@ struct ClubReadingCFITests {
         )
     }
 
-    @Test("is the EPUB position while its percent is the one the club shows")
-    func isTheEPUBPositionWhileItsPercentIsTheOneTheClubShows() {
+    private func progress(_ records: [ProgressRecord], furthest: ProgressFormat?) -> BookProgress {
+        BookProgress(bookUUID: "book", records: records, furthest: furthest)
+    }
+
+    @Test("is the EPUB position while reading is the format furthest through")
+    func isTheEPUBPositionWhileReadingIsTheFormatFurthestThrough() {
         let cfi = BookMapRules.clubReadingCFI(
-            clubPercent: 20, finished: false, epub: epub(cfi: "epubcfi(/6/58!/4/2)", percent: 20)
+            finished: false, progress: progress([epub(cfi: "epubcfi(/6/58!/4/2)", percent: 20)], furthest: .epub)
         )
 
         #expect(cfi == "epubcfi(/6/58!/4/2)")
@@ -567,16 +571,34 @@ struct ClubReadingCFITests {
     @Test("is the server's derived CFI for a percent-only save")
     func isTheServersDerivedCFIForAPercentOnlySave() {
         let cfi = BookMapRules.clubReadingCFI(
-            clubPercent: 20, finished: false, epub: epub(percent: 20, derived: "epubcfi(/6/58!/4/2)")
+            finished: false, progress: progress([epub(percent: 20, derived: "epubcfi(/6/58!/4/2)")], furthest: .epub)
         )
 
         #expect(cfi == "epubcfi(/6/58!/4/2)")
     }
 
+    @Test("is the EPUB position read after the club's percent, while reading is still furthest")
+    func isTheEPUBPositionReadAfterTheClubsPercentWhileReadingIsStillFurthest() throws {
+        // The club summary still says 20 while the notes reload already sees the reader at 25.
+        let structure = try #require(
+            BookMapRules.structure(toc: [], list: chapterList(spineCount: 101), hasEpub: true)
+        )
+        let cfi = BookMapRules.clubReadingCFI(
+            finished: false, progress: progress([epub(cfi: "epubcfi(/6/70!/4/2/1:0)", percent: 25)], furthest: .epub)
+        )
+
+        let mark = BookMapRules.readerMark(structure, percent: 20, readingCFI: cfi)
+
+        #expect(cfi == "epubcfi(/6/70!/4/2/1:0)")
+        #expect(mark?.column == 34)
+    }
+
     @Test("is nothing while listening is further than reading")
     func isNothingWhileListeningIsFurtherThanReading() {
+        let audio = ProgressRecord(bookUUID: "book", format: .audio, progressPercent: 60, updatedAt: 1)
         let cfi = BookMapRules.clubReadingCFI(
-            clubPercent: 60, finished: false, epub: epub(cfi: "epubcfi(/6/58!/4/2)", percent: 20)
+            finished: false,
+            progress: progress([audio, epub(cfi: "epubcfi(/6/58!/4/2)", percent: 20)], furthest: .audio)
         )
 
         #expect(cfi == nil)
@@ -585,7 +607,7 @@ struct ClubReadingCFITests {
     @Test("is nothing once the book is finished")
     func isNothingOnceTheBookIsFinished() {
         let cfi = BookMapRules.clubReadingCFI(
-            clubPercent: 100, finished: true, epub: epub(cfi: "epubcfi(/6/200!/4/2)", percent: 100)
+            finished: true, progress: progress([epub(cfi: "epubcfi(/6/200!/4/2)", percent: 100)], furthest: .epub)
         )
 
         #expect(cfi == nil)
@@ -601,7 +623,8 @@ struct ClubReadingCFITests {
         let passage = aHighlight(anchor: "epubcfi(/6/58!/4/2/98,/1:440,/1:674)", spine: 28)
         let map = BookMapRules.build([passage], structure: structure)
         let cfi = BookMapRules.clubReadingCFI(
-            clubPercent: 20, finished: false, epub: epub(cfi: "epubcfi(/6/58!/4/2/96/1:0)", percent: 20)
+            finished: false,
+            progress: progress([epub(cfi: "epubcfi(/6/58!/4/2/96/1:0)", percent: 20)], furthest: .epub)
         )
 
         let mark = BookMapRules.readerMark(structure, percent: 20, readingCFI: cfi)

@@ -34,7 +34,7 @@ func fakeClubsAPI(
     clubNotes: @escaping @Sendable (Int64) async throws -> SharedNotes = { _ in .none },
     bookNotes: @escaping @Sendable (String) async throws -> SharedNotes = { _ in .none },
     myHighlights: @escaping @Sendable (String) async throws -> [Highlight] = { _ in [] },
-    readingPosition: @escaping @Sendable (String) async throws -> ProgressRecord? = { _ in nil },
+    readingPosition: @escaping @Sendable (String) async throws -> BookProgress? = { _ in nil },
     setAudience: @escaping @Sendable (Highlight, SetAudience) async throws -> Void = { _, _ in throw FakeFailure() },
     setAudiences: @escaping @Sendable ([Highlight], SetAudience) async throws -> Void = { _, _ in throw FakeFailure() }
 ) -> ClubsAPI {

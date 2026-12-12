@@ -134,7 +134,7 @@ struct ClubNotesTab: View {
         return BookMapRules.readerMark(
             built, percent: readerPercent,
             readingCFI: BookMapRules.clubReadingCFI(
-                clubPercent: mine?.percent, finished: mine?.state == .finished, epub: notes.readingPosition
+                finished: mine?.state == .finished, progress: notes.readingPosition
             )
         )
     }

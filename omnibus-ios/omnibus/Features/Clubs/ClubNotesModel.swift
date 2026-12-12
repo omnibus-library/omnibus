@@ -42,8 +42,8 @@ final class ClubNotesModel {
     var mine: [Highlight] { fetched.map(audienceDrafts.shown) }
     /// Your highlights as the server last answered.
     private var fetched: [Highlight] = []
-    /// Your saved reading position in the current book, which places the map's marker; nil when unknown.
-    private(set) var readingPosition: ProgressRecord?
+    /// Your saved progress in the current book, which places the map's marker; nil when unknown.
+    private(set) var readingPosition: BookProgress?
     /// What the sorts and the search read off every note on the tab, worked out when they arrive.
     private(set) var index = HighlightIndex([])
     private(set) var isBusy = false
@@ -75,12 +75,14 @@ final class ClubNotesModel {
             async let highlights = api.myHighlights(bookUUID)
             async let position = api.readingPosition(bookUUID)
             let answered = try await (notes, highlights)
-            adopt(answered.0, mine: answered.1)
             // Without it the marker falls back on the club's percent, so a failed read never fails the tab.
-            readingPosition = try? await position
+            let progress = try? await position
+            adopt(answered.0, mine: answered.1)
+            readingPosition = progress
             phase = .loaded
         } catch {
             guard !(error is CancellationError) else { return }
+            readingPosition = nil
             switch ClubFailure(error) {
             case .offline: phase = .offline
             case .notFound: phase = .notFound
