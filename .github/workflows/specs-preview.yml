@@ -4,7 +4,8 @@ name: Specs preview
 # to its rendered preview on the specs site, and labels it `openspec`, the label
 # the specs home page lists open PRs by. One sticky comment per PR, edited on
 # every push. The preview itself needs no deploy: the site renders it in the
-# browser from the PR's files.
+# browser from the PR's files. A PR whose only spec edit is ticking off a
+# change's `tasks.md` is implementation work, so it gets neither.
 #
 # Same-repo PRs only. A fork's token cannot write, and `pull_request_target`
 # would hand a write token to an event that untrusted code triggers.
@@ -15,6 +16,7 @@ on:
     paths:
       - "openspec/changes/**"
       - "openspec/specs/**"
+      - "!openspec/changes/*/tasks.md"
 
 permissions:
   contents: read
