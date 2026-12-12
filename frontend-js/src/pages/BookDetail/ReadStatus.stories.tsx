@@ -22,6 +22,7 @@ import { Hero } from "./Hero";
 import { useMyRating } from "./useMyRating";
 import "./BookDetail.css";
 import "./BookPage.css";
+import "../../components/TopNav/TopNav.css";
 
 const UUID = "ec8495e8-0ce8-4cb1-8c1d-b646b0a717e0";
 const EPUB = aWireFile({ id: 11, format: "EPUB" });
@@ -133,6 +134,12 @@ export const StatusMenuListsSixStatusesInOrder: Story = {
     await expect(
       canvas.getByRole("menuitemradio", { name: "Rereading" }),
     ).toHaveAttribute("aria-checked", "true");
+    // The checked row carries the trailing check as well as its tint; no other row does.
+    await expect(
+      items.map(
+        (item) => item.querySelector(".shd-menu-check-end svg") !== null,
+      ),
+    ).toEqual([false, false, false, true, false, false]);
   },
 };
 
@@ -410,18 +417,43 @@ export const RereadPromptKeepsItsPlaceWhenTheStatusIsRefused: Story = {
   },
 };
 
-export const RereadPromptSitsAboveThePage: Story = {
+/** The point at the middle of `el`, and what a click there would land on. */
+function hitAt(el: Element) {
+  const box = el.getBoundingClientRect();
+  return document.elementFromPoint(
+    box.left + box.width / 2,
+    box.top + box.height / 2,
+  );
+}
+
+export const RereadPromptSitsAboveThePageAndTheTopBar: Story = {
+  render: (args) => (
+    <>
+      <header className="atrium-topbar" data-testid="top-bar">
+        <button type="button">Library</button>
+      </header>
+      <HeroInPage {...args} />
+    </>
+  ),
   beforeEach({ msw }) {
     fake = readsFake(UUID, FINISHED);
     msw.use(...fake.handlers);
   },
   play: async (context) => {
-    const { canvasElement } = context;
+    const { canvas, canvasElement } = context;
     const dialog = await openPrompt(context);
     const stage = canvasElement.querySelector(".bp-stage") as HTMLElement;
 
-    // The menu has closed, so only the open dialog can lift the stage over the tabs.
-    await expect(getComputedStyle(stage).zIndex).toBe("4");
+    // The menu has closed, so only the open dialog lifts the stage, over the top bar's 5.
+    await expect(getComputedStyle(stage).zIndex).toBe("6");
     await expect(dialog).toBeVisible();
+    const cancel = canvas.getByRole("button", { name: "Cancel" });
+    const reread = canvas.getByRole("button", { name: "Reread" });
+    await expect(cancel.contains(hitAt(cancel))).toBe(true);
+    await expect(reread.contains(hitAt(reread))).toBe(true);
+    // The backdrop, not the bar's button, takes a click on the bar.
+    await expect(
+      dialog.contains(hitAt(canvas.getByRole("button", { name: "Library" }))),
+    ).toBe(true);
   },
 };
