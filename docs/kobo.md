@@ -134,6 +134,33 @@ A KOReader has its own card beside this one; see [KOReader](koreader.md).
 To stop syncing, point `api_endpoint` back at the Kobo store URL you replaced,
 or remove the device from **Settings → Devices → Kobo**.
 
+### Read status
+
+A Kobo has three statuses to Omnibus's six, so each sync maps them down:
+
+| Omnibus | Kobo shows |
+|---|---|
+| Unread, Want to read | `ReadyToRead` |
+| Reading, Rereading | `Reading` |
+| DNF | `Reading` — so the device keeps your bookmark |
+| Finished | `Finished` |
+
+Coming back, only a Kobo's `Finished` sets a status: it finishes the book,
+closing an open read or recording a finished one, unless Omnibus holds a newer
+status. A Kobo reports `ReadyToRead` for every book it hasn't opened and
+`Reading` for every book it has, so neither changes the status — marking a book
+unread on the Kobo leaves it as it is in Omnibus. Reading on the Kobo still
+moves the status: a new position opens a read on an Unread or Want to read
+book, and five minutes of reading (the device's `LeaveContent` session) reopens
+a DNF or finished one.
+
+A finished book also reopens as a reread when the Kobo starts it again: its
+`TimesStartedReading` rises past the highest count Omnibus has seen from your
+Kobos for that book, or it reports `Reading` with a `LastModified` later than
+the finish. The first count Omnibus sees is only stored, never taken as a
+restart, and a `Reading` dated before the finish — a Kobo that hasn't synced
+since you finished on the web — opens nothing.
+
 ### Highlights and notes
 
 Highlights sync both ways. Highlights made **on the device** flow up to
@@ -478,7 +505,7 @@ port is in its header). Every reply is `{status, code, message, details}`:
 | `POST /actions/sync` `{"download": "none" \| "all" \| ["<uuid>", …]}` (body optional, defaults to `none`) | 200 `synced` · 400 `invalid_request` · 502 `sync_failed` · 409 `sync_in_progress` · 500 `state_not_saved` |
 | `POST /actions/download` `{"books": ["<uuid>", …]}` | 200 `downloaded` · 400 `invalid_request` · 404 `unknown_book` · 409 `not_synced` · 409 `sync_in_progress` · 500 `state_not_saved` · 502 `download_failed` |
 | `POST /actions/remove-download` `{"book": "<uuid>"}` | 200 `download_removed` · 400 `invalid_request` · 404 `unknown_book` · 409 `sync_in_progress` · 500 `state_not_saved` |
-| `POST /actions/read` `{"book": "<uuid>", "percent": 0..=100, "location": {"source","value"}?}` | 200 `state_sent` · 400 `invalid_request` · 404 `unknown_book` · 409 `not_downloaded` · 409 `sync_in_progress` · 500 `state_not_saved` · 502 `state_failed` |
+| `POST /actions/read` `{"book": "<uuid>", "percent": 0..=100, "location": {"source","value"}?, "restart": bool?}` — `restart` counts a new start (`TimesStartedReading`) even for a book already `Reading`; opening a `ReadyToRead` or `Finished` book always counts one | 200 `state_sent` · 400 `invalid_request` · 404 `unknown_book` · 409 `not_downloaded` · 409 `sync_in_progress` · 500 `state_not_saved` · 502 `state_failed` |
 | `POST /actions/finish` `{"book": "<uuid>"}` | 200 `state_sent` · 400 `invalid_request` · 404 `unknown_book` · 409 `sync_in_progress` · 500 `state_not_saved` · 502 `state_failed` |
 | `POST /actions/highlight` `{"book": "<uuid>", "text", "color": "yellow"\|"pink"\|"blue"\|"green", "note"?, "location": {"chapter","start_span","start_char","end_span","end_char"}}` | 200 `annotation_sent` · 400 `invalid_request` · 404 `unknown_book` · 409 `not_downloaded` · 409 `not_synced` · 409 `sync_in_progress` · 500 `state_not_saved` · 502 `annotation_failed` |
 | `POST /actions/delete-highlight` `{"book": "<uuid>", "highlight": "<id>"}` | 200 `annotation_sent` · 400 `invalid_request` · 404 `unknown_book` · 404 `unknown_highlight` · 409 `not_synced` · 409 `sync_in_progress` · 500 `state_not_saved` · 502 `annotation_failed` |

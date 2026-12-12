@@ -126,7 +126,7 @@
   <tbody>
     <tr><td>Books from your synced shelves</td><td>Yes</td><td>No; you get books onto the device yourself</td></tr>
     <tr><td>Your place</td><td>Exact spot in an EPUB; percentage for PDF and comics</td><td>EPUB only</td></tr>
-    <tr><td>Reading and finished status</td><td>Yes</td><td>No</td></tr>
+    <tr><td>Read status</td><td>Yes</td><td>No</td></tr>
     <tr><td>Highlights and notes</td><td>EPUB, both ways</td><td>No</td></tr>
     <tr><td>Title, authors, series, description, cover</td><td>Yes</td><td>No</td></tr>
     <tr><td>Install</td><td>A plugin folder on the device</td><td>Nothing; KOReader has it built in</td></tr>
@@ -170,7 +170,7 @@
 <p>Read on KOReader, then open the book on the web or your phone, and it opens where you stopped; it works the other way too. The plugin pulls your place when you open a book, so a newer position from elsewhere is already on the page you land on. It sends your place when you close the book, when the device goes to sleep, and on <strong>Sync now</strong>.</p>
 <ul>
   <li><strong>How exact.</strong> In an EPUB, your place syncs to the exact spot both ways, so KOReader and the web reader open on the same paragraph. When Omnibus can't place a position exactly (unusual markup, text inside preformatted blocks, image-only pages), it falls back to the percentage through the book. PDFs and comics sync by percentage.</li>
-  <li><strong>Status.</strong> <strong>Reading</strong> and <strong>Finished</strong> sync both ways. KOReader's <em>Abandoned</em> doesn't. A book you finish on KOReader counts as finished on the day you finished it, not the day it synced.</li>
+  <li><strong>Status.</strong> KOReader's <em>Reading</em>, <em>Finished</em> and <em>On hold</em> are Omnibus's <strong>Reading</strong>, <strong>Finished</strong> and <strong>DNF</strong>, both ways; <strong>Rereading</strong> shows as <em>Reading</em>. <strong>Unread</strong> and <strong>Want to read</strong> stay off the device until you start the book there. A book you finish on KOReader counts as finished on the day you finished it, not the day it synced.</li>
   <li><strong>Offline.</strong> Changes wait on the device and go with the next open, close, sleep or <strong>Sync now</strong> that has a connection. Only the latest change to each book is sent.</li>
   <li><strong>Newest wins.</strong> The change made last, by the clock of the device it was made on, wins, whichever reaches the server first. Your place and your status are decided separately: finishing a book on KOReader leaves a place saved elsewhere alone. Opening a book and closing it without reading changes nothing.</li>
   <li><strong>Reading time</strong> isn't sent, so time spent on KOReader doesn't add to the reading time in <a href="stats-and-goals.html">Stats</a>.</li>
@@ -223,7 +223,7 @@
 <p>What to expect:</p>
 <ul>
   <li><strong>Only books from Omnibus match.</strong> KOReader recognises a book by a fingerprint of its file. Omnibus knows the fingerprint of every EPUB in the library and of every edited copy it has handed out, for example through the <a href="opds.html">OPDS catalog</a> or a download. A copy from anywhere else isn't recognised, and its place isn't saved.</li>
-  <li><strong>No status,</strong> only your place, except that sending a place for a book marked unread marks it reading.</li>
+  <li><strong>No status,</strong> only your place, except that sending a place for a book that's unread or on your Want to read list marks it reading.</li>
   <li><strong>The newest arrival wins.</strong> Progress sync doesn't say when a change was made, so a place KOReader saved while offline can replace a newer one when it finally gets through.</li>
   <li><strong>KOReader names the device "Omnibus"</strong> when it offers you a newer place, whichever device or app moved it.</li>
   <li>If a book was merged from two EPUB editions, your exact place only carries between copies of the same edition.</li>

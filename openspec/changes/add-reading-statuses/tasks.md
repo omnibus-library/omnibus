@@ -79,16 +79,16 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
 
 ## 2. Device sync (server, koreader plugin, mock-kobo)
 
-- [ ] 2.1 Kobo going out: map the full status in `kobo_status`. Tests in `server/src/backend/kobo/` assert the sync item status for every one of the six statuses.
-- [ ] 2.2 Kobo coming in:
+- [x] 2.1 Kobo going out: map the full status in `kobo_status`. Tests in `server/src/backend/kobo/` assert the sync item status for every one of the six statuses.
+- [x] 2.2 Kobo coming in:
   - `apply_status_info` calls `finish_tx` only for `Finished`;
   - parse `TimesStartedReading` and store the last count seen;
   - pass `device_reread` on a higher count, or on `Reading` dated after the latest finish.
 
   Tests: `kobo_reading_want_to_read_book_opens_read`, `kobo_meaningful_session_on_dnf_book_opens_read`, `kobo_reading_echo_leaves_dnf`, `kobo_ready_to_read_leaves_want_to_read`, `kobo_ready_to_read_leaves_finished`, `kobo_finished_closes_reread`, `kobo_higher_times_started_opens_reread`, `kobo_stale_reading_before_finish_opens_nothing`.
-- [ ] 2.3 Add `TimesStartedReading` to `mock-kobo`'s state and control API. Test in the mock-kobo crate. Update the `kobo-validate` skill per rule 98.
-- [ ] 2.4 KOReader: in `server/src/backend/koreader/state.rs`, map `abandoned` to DNF in both directions, and send no status for Want to read. In `omnibussync.lua`, stop dropping `abandoned`. Tests: Rust tests in `koreader/` for each mapping, and for reading a Want to read book opening a read; `just koreader-plugin-test` covers the plugin's sending and receiving `abandoned`.
-- [ ] 2.5 Update `docs/kobo.md` (the mapping table, and ReadyToRead no longer setting unread) and `docs/koreader.md` (the On hold ↔ DNF line). Re-check the `koreader-validate` skill.
+- [x] 2.3 Add `TimesStartedReading` to `mock-kobo`'s state and control API. Test in the mock-kobo crate. Update the `kobo-validate` skill per rule 98.
+- [x] 2.4 KOReader: in `server/src/backend/koreader/state.rs`, map `abandoned` to DNF in both directions, and send no status for Want to read. In `omnibussync.lua`, stop dropping `abandoned`. Tests: Rust tests in `koreader/` for each mapping, and for reading a Want to read book opening a read; `just koreader-plugin-test` covers the plugin's sending and receiving `abandoned`.
+- [x] 2.5 Update `docs/kobo.md` (the mapping table, and ReadyToRead no longer setting unread) and `docs/koreader.md` (the On hold ↔ DNF line). Re-check the `koreader-validate` skill.
 - [ ] 2.6 Hands-on: run `kobo-validate` and `koreader-validate` against a dev server, covering DNF, Want to read, finishing a reread on the device, and a reread from the beginning reaching each device.
 
 ## 3. Filters, series, Continue and stats (db, shared, server)
