@@ -66,6 +66,7 @@ fn reading_apply_adopts_a_status_stamped_newer_than_its_own() {
         status: ReadStatus::ReadyToRead,
         status_modified: Some(1_000),
         times_started: 0,
+        last_started: None,
         bookmark: None,
     };
 
@@ -81,6 +82,7 @@ fn reading_apply_keeps_its_status_when_the_server_stamp_is_older() {
         status: ReadStatus::Reading,
         status_modified: Some(2_000),
         times_started: 0,
+        last_started: None,
         bookmark: None,
     };
 
@@ -100,6 +102,7 @@ fn reading_apply_keeps_its_bookmark_when_the_server_stamp_is_equal() {
         status: ReadStatus::Reading,
         status_modified: None,
         times_started: 0,
+        last_started: None,
         bookmark: Some(own.clone()),
     };
 
@@ -128,6 +131,7 @@ fn reading_apply_reconciles_status_and_bookmark_independently() {
         status: ReadStatus::Reading,
         status_modified: Some(5_000),
         times_started: 0,
+        last_started: None,
         bookmark: None,
     };
 
@@ -149,6 +153,7 @@ fn reading_apply_adopts_a_newer_ready_to_read_over_its_own_reading_status() {
         status: ReadStatus::Reading,
         status_modified: Some(1_000),
         times_started: 0,
+        last_started: None,
         bookmark: None,
     };
 
@@ -191,6 +196,7 @@ async fn sync_now_keeps_its_own_bookmark_when_the_server_sends_it_unstamped() {
         status: ReadStatus::ReadyToRead,
         status_modified: None,
         times_started: 0,
+        last_started: None,
         bookmark: Some(Bookmark {
             percent: Percent::new(30),
             location: None,
@@ -254,6 +260,7 @@ async fn attempt_state_puts_status_and_bookmark_stamped_rfc3339() {
         status: ReadStatus::Reading,
         status_modified: Some(1_700_000_000),
         times_started: 0,
+        last_started: None,
         bookmark: Some(Bookmark {
             percent: Percent::new(42),
             location: None,
@@ -284,6 +291,7 @@ fn state_put_body_carries_times_started_reading() {
         status_modified: Some(1_700_000_000),
         bookmark: None,
         times_started: 3,
+        last_started: None,
     };
 
     let body = super::state_put_body(&reading, StateSent::Finish);
@@ -301,6 +309,7 @@ async fn attempt_state_puts_only_status_info_for_a_finish() {
         status: ReadStatus::Finished,
         status_modified: Some(1_700_000_000),
         times_started: 0,
+        last_started: None,
         bookmark: None,
     });
 
@@ -322,6 +331,7 @@ async fn attempt_state_sends_the_kobospan_location_when_given() {
         status: ReadStatus::Reading,
         status_modified: Some(1_700_000_000),
         times_started: 0,
+        last_started: None,
         bookmark: Some(Bookmark {
             percent: Percent::new(42),
             location: Some(KoboSpan {
@@ -362,6 +372,7 @@ async fn attempt_state_fails_with_state_put_result_when_a_sub_result_is_not_succ
         status: ReadStatus::Finished,
         status_modified: Some(1),
         times_started: 0,
+        last_started: None,
         bookmark: None,
     });
 
@@ -390,6 +401,7 @@ async fn attempt_state_fails_rejected_when_the_put_answers_500() {
         status: ReadStatus::Finished,
         status_modified: Some(1),
         times_started: 0,
+        last_started: None,
         bookmark: None,
     });
 
@@ -409,6 +421,7 @@ async fn attempt_state_fails_bad_response_when_the_reply_is_not_a_state_reply() 
         status: ReadStatus::Finished,
         status_modified: Some(1),
         times_started: 0,
+        last_started: None,
         bookmark: None,
     });
 
@@ -423,6 +436,7 @@ async fn attempt_state_fails_with_transport_when_the_server_is_unreachable() {
         status: ReadStatus::Finished,
         status_modified: Some(1),
         times_started: 0,
+        last_started: None,
         bookmark: None,
     });
 
@@ -447,4 +461,27 @@ fn percent_of_floors_the_ratio() {
 #[test]
 fn percent_of_is_zero_for_an_empty_whole() {
     assert_eq!(u8::from(Percent::of(0, 0)), 0);
+}
+
+#[test]
+fn state_put_body_carries_last_time_started_reading_once_started() {
+    let mut reading = Reading {
+        status: ReadStatus::Reading,
+        status_modified: Some(1_700_000_000),
+        bookmark: None,
+        times_started: 1,
+        last_started: None,
+    };
+    let unstarted = super::state_put_body(&reading, StateSent::Finish);
+    assert!(unstarted["ReadingStates"][0]["StatusInfo"]
+        .get("LastTimeStartedReading")
+        .is_none());
+
+    reading.last_started = Some(1_700_000_000);
+    let body = super::state_put_body(&reading, StateSent::Finish);
+
+    assert_eq!(
+        body["ReadingStates"][0]["StatusInfo"]["LastTimeStartedReading"],
+        "2023-11-14T22:13:20Z"
+    );
 }

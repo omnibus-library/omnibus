@@ -332,7 +332,11 @@ async fn read_with_restart_bumps_the_count() {
     let result = control.restart("book-1".into(), percent, None).await;
 
     match result.unwrap() {
-        Acted::Done(view) => assert_eq!(view.library["book-1"].reading.times_started, 2),
+        Acted::Done(view) => {
+            let reading = &view.library["book-1"].reading;
+            assert_eq!(reading.times_started, 2);
+            assert!(reading.last_started.is_some());
+        }
         other => panic!("expected Done, got {other:?}"),
     }
 }

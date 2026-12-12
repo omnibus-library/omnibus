@@ -1,7 +1,8 @@
 //! The six statuses over the Kobo wire: what each sends to the device, and which of
 //! a device's `StatusInfo` tokens may change one. Only `Finished` sets a status;
-//! positions open reads, and a rising start count or a `Reading` dated after the
-//! finish reopens a finished book.
+//! positions open reads, and a finished book reopens by status only on that device's
+//! own evidence: its start count rising, a start time after the finish, or a dated
+//! `Reading` once the finish reached it.
 
 use axum::{body::Body, http::Request};
 use omnibus_db::{self as db, test_support::seed_synced_ebook};
@@ -91,10 +92,38 @@ async fn reads(pool: &SqlitePool, uid: i64, uuid: &str) -> Vec<(ReadOutcome, Rea
     reads.into_iter().map(|r| (r.outcome, r.origin)).collect()
 }
 
-/// A book the reader finished on the web well before now, with the Kobo's position
-/// row in place (so a start count has somewhere to be kept).
-async fn finished_book(app: &axum::Router, pool: &SqlitePool, token: &str, uid: i64) -> String {
+/// Run a library sync for the Kobo holding `token`, delivering every state it lacks.
+async fn sync_kobo(app: &axum::Router, token: &str) {
+    let res = app
+        .clone()
+        .oneshot(get(format!("/kobo/{token}/v1/library/sync")))
+        .await
+        .unwrap();
+    body_json(res).await;
+}
+
+/// A second Kobo for `uid`, synced so it holds the opted-in books; returns its token.
+async fn second_kobo(app: &axum::Router, pool: &SqlitePool, uid: i64) -> String {
+    let device =
+        db::kobo_devices::create_device(pool, uid, "Kobo B", omnibus_shared::DeviceKind::Kobo)
+            .await
+            .unwrap();
+    sync_kobo(app, &device.token).await;
+    device.token
+}
+
+/// A book on the reader's Kobo shelf, delivered to the Kobo before anything happened.
+async fn delivered_book(app: &axum::Router, pool: &SqlitePool, token: &str, uid: i64) -> String {
     let uuid = seed_synced_ebook(pool, "dune.epub", "Dune", "Herbert").await;
+    opt_in(pool, uid, std::slice::from_ref(&uuid)).await;
+    sync_kobo(app, token).await;
+    uuid
+}
+
+/// A book the reader finished on the web well before now, after the Kobo was last
+/// synced, with the Kobo's position row in place.
+async fn finished_book(app: &axum::Router, pool: &SqlitePool, token: &str, uid: i64) -> String {
+    let uuid = delivered_book(app, pool, token, uid).await;
     let at = now() - 5_000;
     kobo_put(
         app,
@@ -359,20 +388,20 @@ async fn kobo_first_times_started_is_not_a_reread() {
         summary(&pool, uid, &uuid).await.reading_status,
         ReadingStatus::Finished
     );
-    let stored: Option<i64> = sqlx::query_scalar(
-        "SELECT kobo_times_started_reading FROM reading_progress WHERE book_uuid = ?",
-    )
-    .bind(&uuid)
-    .fetch_one(&pool)
-    .await
-    .unwrap();
+    let stored: Option<i64> =
+        sqlx::query_scalar("SELECT times_started_reading FROM kobo_books_sync WHERE book_uuid = ?")
+            .bind(&uuid)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_eq!(stored, Some(3));
 }
 
 #[tokio::test]
-async fn kobo_reading_dated_after_the_finish_opens_reread() {
+async fn kobo_reading_dated_after_a_delivered_finish_opens_reread() {
     let (app, pool, token, uid) = fixture().await;
     let uuid = finished_book(&app, &pool, &token, uid).await;
+    sync_kobo(&app, &token).await;
 
     let at = now() - 20;
     kobo_put(
@@ -444,4 +473,321 @@ async fn kobo_meaningful_session_on_dnf_book_opens_read() {
             (ReadOutcome::Open, ReadOrigin::Kobo)
         ]
     );
+}
+
+/// POST a `LeaveContent` event for `uuid`: `secs` of reading ending at `at`.
+async fn leave_content(app: &axum::Router, token: &str, uuid: &str, at: i64, secs: i64) {
+    let event = json!({
+        "Events": [{
+            "Id": format!("evt-{at}"),
+            "EventType": "LeaveContent",
+            "Timestamp": stamp(at),
+            "Metrics": { "SecondsRead": secs },
+            "Attributes": { "volumeid": uuid }
+        }]
+    });
+    let request = Request::builder()
+        .uri(format!("/kobo/{token}/v1/analytics/event"))
+        .method("POST")
+        .header("host", "omni.test")
+        .header("content-type", "application/json")
+        .body(Body::from(event.to_string()))
+        .unwrap();
+    let res = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(body_json(res).await["Result"], "Success");
+}
+
+fn finished_count(reads: &[(ReadOutcome, ReadOrigin)]) -> usize {
+    reads
+        .iter()
+        .filter(|r| r.0 == ReadOutcome::Finished)
+        .count()
+}
+
+#[tokio::test]
+async fn kobo_reading_on_before_it_syncs_a_web_finish_counts_one_finish() {
+    let (app, pool, token, uid) = fixture().await;
+    let uuid = delivered_book(&app, &pool, &token, uid).await;
+    let t0 = now() - 5_000;
+    let entry = |status: &str, percent: i64, at: i64| {
+        json!({
+            "StatusInfo": { "Status": status, "LastModified": stamp(at), "TimesStartedReading": 1 },
+            "CurrentBookmark": { "ProgressPercent": percent, "LastModified": stamp(at) }
+        })
+    };
+    kobo_put(&app, &token, &uuid, entry("Reading", 97, t0)).await;
+    choose_at(&pool, uid, &uuid, ReadingStatus::Finished, t0 + 1_000).await;
+
+    // The Kobo never synced the finish; the reader reads the last pages on it.
+    kobo_put(&app, &token, &uuid, entry("Reading", 98, t0 + 2_000)).await;
+    assert_eq!(
+        summary(&pool, uid, &uuid).await.reading_status,
+        ReadingStatus::Finished
+    );
+    kobo_put(&app, &token, &uuid, entry("Finished", 100, t0 + 2_300)).await;
+
+    assert_eq!(finished_count(&reads(&pool, uid, &uuid).await), 1);
+}
+
+#[tokio::test]
+async fn kobo_peek_then_web_finished_counts_one_finish() {
+    let (app, pool, token, uid) = fixture().await;
+    let uuid = finished_book(&app, &pool, &token, uid).await;
+    let echo = json!({ "StatusInfo": { "Status": "Finished", "TimesStartedReading": 1 } });
+    kobo_put(&app, &token, &uuid, echo).await;
+
+    // The reader opens the book on the Kobo and turns no page.
+    let t2 = now() - 100;
+    kobo_put(
+        &app,
+        &token,
+        &uuid,
+        json!({
+            "StatusInfo": { "Status": "Reading", "LastModified": stamp(t2), "TimesStartedReading": 2 },
+            "CurrentBookmark": { "ProgressPercent": 99, "LastModified": stamp(now() - 5_000) }
+        }),
+    )
+    .await;
+    assert_eq!(
+        summary(&pool, uid, &uuid).await.reading_status,
+        ReadingStatus::Rereading
+    );
+    choose(&pool, uid, &uuid, ReadingStatus::Finished).await;
+
+    assert_eq!(
+        reads(&pool, uid, &uuid).await,
+        vec![(ReadOutcome::Finished, ReadOrigin::Kobo)]
+    );
+}
+
+#[tokio::test]
+async fn kobo_open_without_moving_before_it_syncs_the_finish_leaves_finished() {
+    let (app, pool, token, uid) = fixture().await;
+    let uuid = finished_book(&app, &pool, &token, uid).await;
+
+    kobo_put(
+        &app,
+        &token,
+        &uuid,
+        json!({
+            "StatusInfo": { "Status": "Reading", "LastModified": stamp(now() - 50) },
+            "CurrentBookmark": { "ProgressPercent": 99, "LastModified": stamp(now() - 5_000) }
+        }),
+    )
+    .await;
+
+    assert_eq!(
+        summary(&pool, uid, &uuid).await.reading_status,
+        ReadingStatus::Finished
+    );
+}
+
+#[tokio::test]
+async fn kobo_last_time_started_after_the_finish_opens_reread() {
+    let (app, pool, token, uid) = fixture().await;
+    let uuid = finished_book(&app, &pool, &token, uid).await;
+    let started = now() - 30;
+
+    kobo_put(
+        &app,
+        &token,
+        &uuid,
+        json!({ "StatusInfo": {
+            "Status": "Reading",
+            "LastModified": stamp(now() - 20),
+            "LastTimeStartedReading": stamp(started)
+        } }),
+    )
+    .await;
+
+    let record = summary(&pool, uid, &uuid).await;
+    assert_eq!(
+        (record.reading_status, record.started_at),
+        (ReadingStatus::Rereading, Some(started))
+    );
+}
+
+#[tokio::test]
+async fn two_kobos_disagreeing_on_the_count_each_evidence_their_own_reread() {
+    let (app, pool, token, uid) = fixture().await;
+    let uuid = finished_book(&app, &pool, &token, uid).await;
+    let token_b = second_kobo(&app, &pool, uid).await;
+    let finished =
+        |n: i64| json!({ "StatusInfo": { "Status": "Finished", "TimesStartedReading": n } });
+    kobo_put(&app, &token, &uuid, finished(3)).await;
+    kobo_put(&app, &token_b, &uuid, finished(1)).await;
+
+    // Kobo B rereads offline, its count 1 -> 2, below Kobo A's 3; one PUT at the end.
+    let t = now() - 60;
+    kobo_put(
+        &app,
+        &token_b,
+        &uuid,
+        json!({
+            "StatusInfo": { "Status": "Finished", "LastModified": stamp(t), "TimesStartedReading": 2 },
+            "CurrentBookmark": { "ProgressPercent": 100, "LastModified": stamp(t) }
+        }),
+    )
+    .await;
+
+    assert_eq!(
+        reads(&pool, uid, &uuid).await,
+        vec![
+            (ReadOutcome::Finished, ReadOrigin::Kobo),
+            (ReadOutcome::Finished, ReadOrigin::Kobo)
+        ]
+    );
+}
+
+#[tokio::test]
+async fn kobo_finished_with_a_risen_count_records_one_finished_read() {
+    let (app, pool, token, uid) = fixture().await;
+    let uuid = finished_book(&app, &pool, &token, uid).await;
+    let echo = json!({ "StatusInfo": { "Status": "Finished", "TimesStartedReading": 1 } });
+    kobo_put(&app, &token, &uuid, echo).await;
+
+    let (started, ended) = (now() - 3_000, now() - 60);
+    kobo_put(
+        &app,
+        &token,
+        &uuid,
+        json!({ "StatusInfo": {
+            "Status": "Finished",
+            "LastModified": stamp(ended),
+            "TimesStartedReading": 2,
+            "LastTimeStartedReading": stamp(started)
+        } }),
+    )
+    .await;
+
+    let record = summary(&pool, uid, &uuid).await;
+    assert_eq!(
+        (record.reading_status, record.finished_at, record.read_count),
+        (ReadingStatus::Finished, Some(ended), 2)
+    );
+    let newest = &db::read_status::list_reads(&pool, uid, &uuid)
+        .await
+        .unwrap()[0];
+    assert_eq!(
+        (newest.outcome, newest.started_at, newest.ended_at),
+        (ReadOutcome::Finished, Some(started), Some(ended))
+    );
+}
+
+#[tokio::test]
+async fn kobo_finish_then_late_session_stays_finished() {
+    let (app, pool, token, uid) = fixture().await;
+    let uuid = delivered_book(&app, &pool, &token, uid).await;
+    let t0 = now() - 5_000;
+    kobo_put(
+        &app,
+        &token,
+        &uuid,
+        json!({
+            "StatusInfo": { "Status": "Reading", "LastModified": stamp(t0), "TimesStartedReading": 1 },
+            "CurrentBookmark": { "ProgressPercent": 90, "LastModified": stamp(t0) }
+        }),
+    )
+    .await;
+    // The bookmark is stamped a few seconds after the status, the session after both.
+    let t1 = now() - 100;
+    kobo_put(
+        &app,
+        &token,
+        &uuid,
+        json!({
+            "StatusInfo": { "Status": "Finished", "LastModified": stamp(t1), "TimesStartedReading": 1 },
+            "CurrentBookmark": { "ProgressPercent": 100, "LastModified": stamp(t1 + 5) }
+        }),
+    )
+    .await;
+
+    leave_content(&app, &token, &uuid, t1 + 8, 1_800).await;
+
+    let record = summary(&pool, uid, &uuid).await;
+    assert_eq!(
+        (record.reading_status, record.read_count),
+        (ReadingStatus::Finished, 1)
+    );
+}
+
+#[tokio::test]
+async fn kobo_finished_echo_with_a_newer_stamp_adds_no_read() {
+    let (app, pool, token, uid) = fixture().await;
+    let uuid = finished_book(&app, &pool, &token, uid).await;
+    let echo = json!({ "StatusInfo": { "Status": "Finished", "TimesStartedReading": 1 } });
+    kobo_put(&app, &token, &uuid, echo).await;
+
+    kobo_put(
+        &app,
+        &token,
+        &uuid,
+        json!({ "StatusInfo": {
+            "Status": "Finished", "LastModified": stamp(now() - 30), "TimesStartedReading": 1
+        } }),
+    )
+    .await;
+
+    let record = summary(&pool, uid, &uuid).await;
+    assert_eq!(
+        (record.reading_status, record.read_count),
+        (ReadingStatus::Finished, 1)
+    );
+}
+
+#[tokio::test]
+async fn kobo_short_session_that_gains_a_point_reopens_a_dnf_book() {
+    let (app, pool, token, uid) = fixture().await;
+    let uuid = delivered_book(&app, &pool, &token, uid).await;
+    web_position_at(&pool, uid, &uuid, 30, now() - 3_000).await;
+    choose_at(&pool, uid, &uuid, ReadingStatus::Dnf, now() - 2_900).await;
+
+    for (percent, at) in [(31, now() - 300), (33, now() - 200)] {
+        kobo_put(
+            &app,
+            &token,
+            &uuid,
+            json!({
+                "StatusInfo": { "Status": "Reading", "LastModified": stamp(at) },
+                "CurrentBookmark": { "ProgressPercent": percent, "LastModified": stamp(at) }
+            }),
+        )
+        .await;
+    }
+    assert_eq!(
+        summary(&pool, uid, &uuid).await.reading_status,
+        ReadingStatus::Dnf
+    );
+    leave_content(&app, &token, &uuid, now() - 180, 150).await;
+
+    assert_eq!(
+        reads(&pool, uid, &uuid).await,
+        vec![
+            (ReadOutcome::Dnf, ReadOrigin::Web),
+            (ReadOutcome::Open, ReadOrigin::Kobo)
+        ]
+    );
+}
+
+#[test]
+fn status_info_received_keys_names_every_key_and_no_value() {
+    let info: crate::backend::kobo::dto::StatusInfo = serde_json::from_value(json!({
+        "Status": "Reading",
+        "TimesStartedReading": 2,
+        "LastTimeStartedReading": "2026-01-02T03:04:05Z",
+        "FirmwareOnly": "secret-looking value"
+    }))
+    .unwrap();
+
+    assert_eq!(
+        info.received_keys(),
+        vec![
+            "Status",
+            "TimesStartedReading",
+            "LastTimeStartedReading",
+            "FirmwareOnly"
+        ]
+    );
+    let back = serde_json::to_value(&info).unwrap();
+    assert!(back.get("FirmwareOnly").is_none());
 }

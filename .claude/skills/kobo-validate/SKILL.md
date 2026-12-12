@@ -33,11 +33,11 @@ The control API listens on `127.0.0.1:<port>`. Every action answers `{"code", "m
 
 | Route | Body | Does |
 |---|---|---|
-| `GET /device` | | the device's library: per book `archived`, `downloaded`, `reading.status`, `reading.bookmark`, `reading.times_started` |
+| `GET /device` | | the device's library: per book `archived`, `downloaded`, `reading.status`, `reading.bookmark`, `reading.times_started`, `reading.last_started` |
 | `POST /actions/sync` | `{}` | one full sync → `synced` |
 | `POST /actions/download` | `{"books":[uuid…]}` | download as KEPUB → `downloaded` |
 | `POST /actions/read-to` | `{"book","passage"}` | read to a passage (six words from a `koboSpan` in the device's own file) and push state → `state_sent` |
-| `POST /actions/read` | `{"book","percent","location"?,"restart"?}` | read to a percent (optionally a `{"source","value"}` KoboSpan) → `state_sent`. Opening a `ReadyToRead` or `Finished` book adds one to `TimesStartedReading`; `"restart":true` adds one even while `Reading` |
+| `POST /actions/read` | `{"book","percent","location"?,"restart"?}` | read to a percent (optionally a `{"source","value"}` KoboSpan) → `state_sent`. Opening a `ReadyToRead` or `Finished` book adds one to `TimesStartedReading` and stamps `LastTimeStartedReading`; `"restart":true` does both even while `Reading` |
 | `POST /actions/finish` | `{"book"}` | finish a book → `state_sent` |
 | `POST /actions/highlight-words` | `{"book","passage","color","note"}` | highlight a passage |
 | `POST /actions/highlight` | `{"book","text","color","note"?,"location"}` | highlight an exact span range |
@@ -57,7 +57,9 @@ Run these, each with an observable pass condition:
    - **DNF:** mark it `dnf` on the web, sync → the device shows `Reading` and keeps its bookmark. A device `read` at the same percent leaves the web on `dnf`.
    - **Want to read:** mark it `want_to_read`, sync → the device shows `ReadyToRead`; then `read` a few percent → the web shows `reading` with one open read.
    - **Finishing a reread:** with the book `rereading` on the web, `finish` on the device → `finished`, with two finished reads.
-   - **Restart:** with the book `finished` on the device and the web, `read` it (a new start) → the web shows `rereading`. `finish` → `finished` again.
+   - **Restart:** with the book `finished` on the device and the web, `read` it at a low percent (a new start) → the web shows `rereading`, an open read with nothing read in it yet. `read` further on, then `finish` → `finished`, with two finished reads.
+   - **Peek:** on a book `finished` on both, `read` it at a low percent, then choose `finished` on the web → still one finished read.
+   - **Second Kobo:** run a second mock with its own device token, synced. With the book `finished` and the first Kobo's count higher, restart, read on and `finish` on the second → two finished reads.
    - **Reread from the beginning:** on a finished book, choose `reading` on the web and `POST /api/progress` `{"book_uuid","format":"epub","progress_percent":0}`, sync → the device's bookmark is at 0.
 5. **Highlights both ways:** a device highlight reaches the web with its colour and note. A web highlight reaches the device. A delete on either side disappears from the other.
 6. **Removal:** turning the shelf's sync off archives its books on the next sync.
@@ -65,7 +67,7 @@ Run these, each with an observable pass condition:
 Then the **cross-client interleavings**, where one client changes one field and the other client then acts on a different one. These catch what one-way flows miss:
 
 - web marks **Unread**, then the device reads → the web shows `reading` again;
-- web marks **Finished** while the device still shows `Reading`, then the device reads on before syncing → a `rereading` read opens, because the mock re-stamps `StatusInfo.LastModified` on every `read`, so its `Reading` is dated after the finish. Only a status dated before the finish leaves it `finished`; the server suite's `kobo_stale_reading_before_finish_opens_nothing` covers that case;
+- web marks **Finished** while the device still shows `Reading`, then the device reads on before syncing → the web stays `finished`: the device's count doesn't rise and its `last_started` predates the finish, and its `Reading` stamp alone counts only once the device has synced the finish. Reading on past five minutes with a move, or gaining a point within a `LeaveContent` sitting, still reopens it through the common rules;
 - web moves the position, then the device changes the status (and the reverse): neither change erases the other;
 - a web change in the **same second** as a sync: the next sync announces it, and a state saved in the sync's own second is announced again on the next request within that second (at most about a second of repeats, also across the pages of one `continue` chain), then settles, so a repeated identical item is expected, not a bug. Report a missed change, and don't sleep it away.
 

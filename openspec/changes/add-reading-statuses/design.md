@@ -119,7 +119,7 @@ All writes go through four entry points, each running in the caller's transactio
 - `choose_tx(user, book, ReadingStatus, at)`: the manual rules in `reading-status`. `set_read_status_tx` and `set_read_status_at_tx` become thin wrappers that pass the legacy or full status through. `at` is the client's `SetReadStatus.at` clamped to now when sent, so a finish made offline keeps its real end, else the receipt time; device writes pass their event time. The newest-wins guard stays in the `_at` variant.
   - Before `finished`, `unread` or `want_to_read`, it deletes an open read whose `last_activity_at` is NULL. The row is deleted outright rather than soft-deleted, because nothing was read in it, and its `client_id`, if any, goes into `reading_attempt_tombstones`.
   - `rereading` on a book with no finished read is handled as `reading`.
-  - A choice whose `at` is earlier than the open read's start (an offline device catching up) neither closes nor removes that read; an Unread or Want to read is still kept as `chosen` when it is the newer choice. `updated_at` never moves backwards, so a stale write can't then win the newest-wins guard.
+  - A choice whose `at` is earlier than the open read's start (an offline device catching up) neither closes nor removes that read; an Unread or Want to read is still kept as `chosen` when it is the newer choice. A Finished is recorded as a finished read of its own ending at `at`, start unknown, ahead of the open read, unless a finished read already covers `at`: one whose span holds it, or the latest read ending before it, as a re-sent finish is. `updated_at` never moves backwards, so a stale write can't then win the newest-wins guard.
 - `record_activity_tx(user, book, Activity)`: positions and sessions. `Activity` carries:
   - `at`;
   - `moved` (the accepted write changed the stored anchor it carries: the CFI for a CFI write, the Kobo location for a Kobo write, seconds and file for audio, else the percent; fields the server attaches later, such as a derived Kobo location, are left out, so a re-sent position never moves);
@@ -200,10 +200,14 @@ Positions are written, never deleted. A deleted row would let a device's older p
 **Kobo:**
 - **Going out:** `kobo_status` maps the full status as the device-sync spec lays out.
 - **Coming in:** `apply_status_info` calls `finish_tx` only for `Finished`, and otherwise sets no status.
-- **Reread evidence:** `StatusInfo` gains an optional `times_started_reading`, stored as the last count seen beside the Kobo state for that reader and book. Two signals count:
-  - a higher count;
-  - `Reading` with a `LastModified` later than the latest finished read's end. The time check stops a Kobo that hasn't synced yet from turning an Omnibus finish into a reread.
-- `mock-kobo` gains the field so `kobo-validate` can drive it.
+- **Reread evidence:** `StatusInfo` gains optional `times_started_reading` and `last_time_started_reading`. The count is kept per device, as `kobo_books_sync.times_started_reading` (migration `0129`, which drops the cross-device high-water column `0128` added): two Kobos count separately, so a count is compared only with the one the same device sent before, and a first count is never evidence. On a finished book with no open read, the evidence is:
+  - that device's count rising;
+  - `LastTimeStartedReading` later than the latest finished read's end;
+  - only when neither is available, `Reading` with a `LastModified` after the finish, from a device whose `kobo_books_sync.synced_at` is at or after the summary's `updated_at`, so it had been sent the finish. `LastModified` alone is not evidence: a Kobo that hasn't synced dates its own `Reading` after an Omnibus finish.
+- A reread opened on evidence starts at `LastTimeStartedReading` when known and has `last_activity_at` NULL: the device started the book, nothing says it read in it, so a peek switched back to Finished leaves no read. A `Finished` with evidence in the same report is recorded as one finished read (`record_past_finish_tx`, start from `LastTimeStartedReading` or unknown), not opened and closed, since closing an empty read would remove it.
+- A Kobo that just reads on opens nothing by status: its positions and `LeaveContent` sessions go through `record_activity_tx` like any device's.
+- The handler logs the `StatusInfo` keys each device sends, names only, once per device per process, so which evidence a firmware sends can be read off real hardware.
+- `mock-kobo` sends `TimesStartedReading` and `LastTimeStartedReading` so `kobo-validate` can drive them.
 
 **KOReader:**
 - `read_status_for` adds `abandoned` → DNF (through `choose_tx` with DNF), and `StateBody::new` sends `abandoned` for DNF.
