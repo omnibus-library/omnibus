@@ -24,7 +24,7 @@ const BOOK = "book-a" as BookUuid;
 describe("autoTransition", () => {
   // Each status turning onto the end, opening at the end, and away from the end.
   it.each([
-    ["unread", "finished", null, "reading"],
+    ["unread", "finished", "reading", "reading"],
     ["want_to_read", "finished", null, null],
     ["reading", "finished", null, null],
     ["rereading", "finished", null, null],
@@ -92,6 +92,17 @@ describe("useAutoReadStatus at the end", () => {
     );
     return puts;
   }
+
+  it("marks an unread book that opens at its end reading, never finished", async () => {
+    const puts = serve("unread");
+    const { rerender } = renderHook(
+      ({ atEnd }: { atEnd: boolean | null }) => useAutoReadStatus(BOOK, atEnd),
+      { initialProps: { atEnd: null as boolean | null } },
+    );
+    rerender({ atEnd: true });
+
+    await waitFor(() => expect(puts).toEqual(["reading"]));
+  });
 
   it("writes nothing for a book that opens at its end", async () => {
     const puts = serve("rereading");
