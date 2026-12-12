@@ -150,6 +150,28 @@ async fn handle_on_write_with_read_already_open_is_ignored() {
 }
 
 #[tokio::test]
+async fn handle_on_a_finished_read_opens_a_later_read_without_it() {
+    let (pool, uuid, user) = fixture().await;
+    choose_with(&pool, user, &uuid, S::Reading, T, Some("h1")).await;
+    session_with(&pool, user, &uuid, T + 10, 600, Some("h1")).await;
+    choose_with(&pool, user, &uuid, S::Finished, T + 1_000, Some("h1")).await;
+
+    choose_with(&pool, user, &uuid, S::Rereading, T + 2_000, Some("h1")).await;
+    session_with(&pool, user, &uuid, T + 2_100, 400, Some("h1")).await;
+
+    assert_eq!(status_of(&pool, user, &uuid).await, S::Rereading);
+    let handles: Vec<Option<String>> = sqlx::query_scalar(
+        "SELECT client_id FROM reading_attempts WHERE user_id = ? AND book_uuid = ? ORDER BY id",
+    )
+    .bind(user)
+    .bind(&uuid)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(handles, vec![Some("h1".to_owned()), None]);
+}
+
+#[tokio::test]
 async fn delete_by_handle_removes_the_read_it_opened() {
     let (pool, uuid, user) = fixture().await;
     choose_with(&pool, user, &uuid, S::Reading, T, Some("h1")).await;

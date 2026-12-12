@@ -108,6 +108,8 @@ pub async fn insert_read(
 
 /// Close open read `read` with `outcome` at `at`, never before the read began (the
 /// table's CHECK), so an event-time close older than the start ends at the start.
+/// Its `last_activity_at` is held to the end, so a later value means a move after
+/// the close (see [`note_move_after_close`]).
 pub async fn close_read(
     tx: &mut Transaction<'_, Sqlite>,
     read: &Attempt,
@@ -117,12 +119,32 @@ pub async fn close_read(
     let ended_at = read.started_at.map_or(at, |start| at.max(start));
     sqlx::query(
         "UPDATE reading_attempts
-            SET outcome = ?, ended_at = ?, updated_at = strftime('%s','now')
-          WHERE id = ?",
+            SET outcome = ?1, ended_at = ?2, last_activity_at = MIN(last_activity_at, ?2),
+                updated_at = strftime('%s','now')
+          WHERE id = ?3",
     )
     .bind(outcome.as_str())
     .bind(ended_at)
     .bind(read.id)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+/// Record that the position moved at `at`, after closed read `read_id` ended, on that
+/// read's `last_activity_at`: a finished book's five minutes count only with such a
+/// move, which may land before the sitting that completes them.
+pub async fn note_move_after_close(
+    tx: &mut Transaction<'_, Sqlite>,
+    read_id: i64,
+    at: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE reading_attempts SET last_activity_at = MAX(COALESCE(last_activity_at, 0), ?)
+          WHERE id = ?",
+    )
+    .bind(at)
+    .bind(read_id)
     .execute(&mut **tx)
     .await?;
     Ok(())
@@ -169,11 +191,12 @@ pub async fn tombstone(
 /// What a write's read handle allows it to open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HandleUse<'a> {
-    /// No handle: the write may open a read with none.
+    /// No handle, or one a live read already carries: the write may open a read with
+    /// none.
     None,
     /// An unused handle: the read the write opens carries it.
     Fresh(&'a str),
-    /// A handle already on a read, or deleted: the write opens no read.
+    /// A deleted handle: the write opens no read.
     Spent,
 }
 
@@ -189,9 +212,11 @@ impl<'a> HandleUse<'a> {
     }
 }
 
-/// Classify `handle` for `user_id`: spent when it is tombstoned or any read,
-/// deleted or not, already carries it. That makes a queued start and a queued
-/// delete land the same way in either order, and a replayed start open nothing.
+/// Classify `handle` for `user_id`. Spent when it is tombstoned or on a deleted read,
+/// so a queued start and a queued delete land the same way in either order. A handle
+/// a live read already carries never moves to a new read, but doesn't stop one
+/// opening either: the device kept its handle past a finish, and the read it opens
+/// next is still a read.
 pub async fn handle_use<'a>(
     tx: &mut Transaction<'_, Sqlite>,
     user_id: i64,
@@ -200,18 +225,21 @@ pub async fn handle_use<'a>(
     let Some(handle) = handle else {
         return Ok(HandleUse::None);
     };
-    let spent: bool = sqlx::query_scalar(
+    let (spent, live): (bool, bool) = sqlx::query_as(
         "SELECT EXISTS(SELECT 1 FROM reading_attempt_tombstones
                         WHERE user_id = ?1 AND client_id = ?2)
-             OR EXISTS(SELECT 1 FROM reading_attempts WHERE user_id = ?1 AND client_id = ?2)",
+             OR EXISTS(SELECT 1 FROM reading_attempts
+                        WHERE user_id = ?1 AND client_id = ?2 AND deleted_at IS NOT NULL),
+                EXISTS(SELECT 1 FROM reading_attempts
+                        WHERE user_id = ?1 AND client_id = ?2 AND deleted_at IS NULL)",
     )
     .bind(user_id)
     .bind(handle)
     .fetch_one(&mut **tx)
     .await?;
-    Ok(if spent {
-        HandleUse::Spent
-    } else {
-        HandleUse::Fresh(handle)
+    Ok(match (spent, live) {
+        (true, _) => HandleUse::Spent,
+        (false, true) => HandleUse::None,
+        (false, false) => HandleUse::Fresh(handle),
     })
 }

@@ -985,21 +985,37 @@ async fn post_sessions_opens_a_reread_after_five_minutes() {
     let (_, uuid) = seed_book_with_uuid(&pool, "/lib", "Book A").await;
     let user = auth_test_support::create_user(&pool, "alice").await;
     let token = auth_test_support::bearer_token(&pool, user.id).await;
-    let finished =
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let t = i64::try_from(now).unwrap() - 1_000;
+    let mut finished =
         omnibus_shared::SetReadStatus::legacy(uuid.clone(), omnibus_shared::ReadStatus::Finished);
+    finished.at = Some(t);
     omnibus_db::read_status::set_read_status(&pool, user.id, &finished)
         .await
         .unwrap();
-    let now = omnibus_db::read_status::get_read_status(&pool, user.id, &uuid)
+    // On a finished book five minutes count only once the reader has moved.
+    let moved = omnibus_shared::ProgressUpdate {
+        book_uuid: uuid.clone(),
+        format: ProgressFormat::Epub,
+        epub_cfi: None,
+        audio_position_seconds: None,
+        progress_percent: Some(5),
+        kobo_location: None,
+        book_file_id: None,
+        client_updated_at: Some(t + 50),
+        read_client_id: None,
+    };
+    omnibus_db::progress::upsert_progress(&pool, user.id, &moved)
         .await
-        .unwrap()
-        .unwrap()
-        .updated_at;
+        .unwrap();
     let body = serde_json::json!([
-        { "book_uuid": uuid, "format": "epub", "started_at": now + 1,
-          "ended_at": now + 151, "progress_units": 150 },
-        { "book_uuid": uuid, "format": "epub", "started_at": now + 161,
-          "ended_at": now + 311, "progress_units": 150 },
+        { "book_uuid": uuid, "format": "epub", "started_at": t + 1,
+          "ended_at": t + 151, "progress_units": 150 },
+        { "book_uuid": uuid, "format": "epub", "started_at": t + 161,
+          "ended_at": t + 311, "progress_units": 150 },
     ]);
 
     let res = app
