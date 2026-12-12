@@ -153,6 +153,36 @@ export const AUDIOBOOK_BOOKS: readonly ExpectedAudiobook[] = [
     hasCover: true,
     source: "generated",
   },
+
+  // The Omnisync books, RESERVED for the omnisync_*.spec.ts files — see
+  // `fixtures/omnisync_books.ts`. Appended last for the same `.find(...)`
+  // stability reason as the pairs above. "Word for Word" and "The Patient
+  // Queue" attach to their EPUBs; "Word for Word, Read Again" is its own book
+  // until the Omnisync specs merge it into "Word for Word".
+  {
+    title: "Word for Word",
+    author: "Kathleen Booth",
+    format: "MP3",
+    parts: 1,
+    hasCover: true,
+    source: "generated",
+  },
+  {
+    title: "Word for Word, Read Again",
+    author: "Evelyn Berezin",
+    format: "MP3",
+    parts: 1,
+    hasCover: true,
+    source: "generated",
+  },
+  {
+    title: "The Patient Queue",
+    author: "Mary Kenneth Keller",
+    format: "MP3",
+    parts: 1,
+    hasCover: true,
+    source: "generated",
+  },
 ] as const;
 
 /**
@@ -236,6 +266,10 @@ export const SLEEP_SEAM_SECONDS = 460 * (1152 / 44100);
 export const MERGE_ONLY_TITLES: readonly string[] = [
   MERGE_PRIMARY.title,
   MERGE_SECONDARY.title,
+  // The Omnisync books: matched, merged and removed by the Omnisync specs.
+  "Word for Word",
+  "Word for Word, Read Again",
+  "The Patient Queue",
 ];
 
 /** Total audiobook *books* (groups) — not parts — the indexer surfaces. */

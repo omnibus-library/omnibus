@@ -3894,7 +3894,7 @@
           "Progress"
         ],
         "summary": "List what a book's match can be generated from",
-        "description": "The book's EPUB files and audio sources for the generate dialog: each audio file on\nits own and, when there are several, all of them played in order. Each audio choice\ncarries roughly how long generating takes on this server. Needs an admin account.",
+        "description": "The book's EPUB files and audio sources for the generate dialog: each audio file on\nits own and, when there are several, all of them played in order. Needs an admin\naccount.",
         "operationId": "get_omnisync_choices",
         "parameters": [
           {
@@ -3917,6 +3917,38 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "You aren't an admin."
+          },
+          "404": {
+            "description": "No book has that uuid."
+          }
+        }
+      }
+    },
+    "/api/books/{uuid}/omnisync/request": {
+      "delete": {
+        "tags": [
+          "Progress"
+        ],
+        "summary": "Cancel a book's waiting or running match",
+        "description": "Stops the book's generation if one is waiting or running, and takes it out of the\nqueue. A finished map stays in use. Does nothing when no generation is pending. Needs\nan admin account.",
+        "operationId": "cancel_omnisync_request",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cancelled, or nothing was pending."
           },
           "403": {
             "description": "You aren't an admin."

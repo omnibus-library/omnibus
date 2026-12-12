@@ -271,7 +271,10 @@ shell provides it.
   adds the ones that need behaviour: paging headers, a password check, a journal
   that keeps what is posted, reviews that merge each patch and sum the stars
   again on every read, a Kindle send that answers `pending` and then
-  `sent`. `src/testing/adminHandlers.ts` does the same for the admin screens.
+  `sent`. `src/testing/adminHandlers.ts` does the same for the admin screens,
+  and `src/testing/omnisyncHandlers.ts` for a book's word-by-word match (a
+  generate queues the pair it names, a cancel drops the request and keeps the
+  map, a remove clears both).
   A story uses the generated handler itself for a one-route read (the library
   folders, the worker feed, the task list, the cleanup counts and queue, the
   health report) and for the cleanup detect route: it takes a function that is
@@ -280,7 +283,7 @@ shell provides it.
   the generated one to record the log ids. Each other write handler records
   what it received, and those over a setting or a list (the settings, accounts,
   sessions, the relay, the keys, the public URL, the review links switch and
-  shared reviews, the notification connections)
+  shared reviews, the notification connections, the Omnisync switch)
   serve the new state on the next read; a cleanup
   decision, an undo and a job are only recorded.
   `adminHandlers()` is the default set for the sections. Stories for the admin
@@ -297,7 +300,9 @@ shell provides it.
   detail's `readout`, `stats`, `lean`, `identifiers` (the details list included),
   `shelves`, `highlightAnchors`, `highlightList` (colour, scope, search, the select filters and the five sorts),
   `bookMap` (columns, placement, other readers' notes beside the counted ones, dots or bars, the open-chapter rule),
-  `searchMarks`, `journalMarkdown`, `rating`,
+  `searchMarks`, `journalMarkdown`, `rating`, `omnisync` (the sync row's
+  word-match lines, which controls an admin gets, the poll, and the generate
+  dialog's labels and cost line),
   `reviews` (a patch applied to your review and the household's list, what a save sends, the composer's seed, spoiler veiling and the household average) and delete copy, the palette's `selection`, the results page's `results`, Register's
   `refusal`, the library's `filters`, `saveAsShelf`, `libraryView`, `seriesStacks`,
   `seriesInProgress`, `shelfLens`, the clubs' `clubsView`, `clubView` and `notesView` (which of your highlights are the club's, the latest note), the highlight audiences' `audience`, `sorting`, `bulkMetadata` and `inlineEdit`, the editor's `metadata` (form
@@ -317,7 +322,8 @@ shell provides it.
   `composition`, the chart builder's `chart`, `plot`, `notes`, `zoom` and
   `tween`, the admin screens' `sources`, `recentTasks`,
   `workerLines`, `metadataOrder`, `users`, `smtp`, `integrations`,
-  `publicUrl`, `notifications` (what a save or a test sends, which secrets it
+  `publicUrl`, `omnisync` (the switch's label and note, the model line, the
+  queue and the poll), `notifications` (what a save or a test sends, which secrets it
   leaves out, and when a saved one must be typed again), `health` and `logs`,
   and the cleanup review's
   `review`), the two stats pages' refusal to

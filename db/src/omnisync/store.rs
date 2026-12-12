@@ -334,6 +334,21 @@ pub async fn remove_for_book(pool: &SqlitePool, book_id: i64) -> Result<Vec<i64>
     Ok(running)
 }
 
+/// Delete the book's queued or running request, keeping its ready map and
+/// any failed row. Returns the ids of the rows that were running.
+pub async fn cancel_for_book(pool: &SqlitePool, book_id: i64) -> Result<Vec<i64>, OmnisyncError> {
+    let running: Vec<i64> =
+        sqlx::query_scalar("SELECT id FROM omnisync_maps WHERE book_id = ? AND status = 'running'")
+            .bind(book_id)
+            .fetch_all(pool)
+            .await?;
+    sqlx::query("DELETE FROM omnisync_maps WHERE book_id = ? AND status IN ('queued', 'running')")
+        .bind(book_id)
+        .execute(pool)
+        .await?;
+    Ok(running)
+}
+
 /// Delete every queued and running request, as turning Omnisync off does.
 /// Ready maps stay. Returns the ids of the rows that were running.
 pub async fn drop_pending(pool: &SqlitePool) -> Result<Vec<i64>, OmnisyncError> {

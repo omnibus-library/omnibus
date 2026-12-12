@@ -28,6 +28,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import JSZip from "jszip";
+import { WORD_BOOK_PARAGRAPHS } from "../tests/fixtures/omnisync_books";
 
 const REPO_ROOT = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -114,6 +115,12 @@ interface EpubInput {
    * it reproduces today's single-chapter spine byte-for-byte).
    */
   sections?: BookSection[];
+  /**
+   * The chapter's prose, one `<p>` each after the `<h1>` title, in place of
+   * the default paragraph. The Omnisync specs name a word by its paragraph,
+   * so they share this text with `tests/fixtures/omnisync_books.ts`.
+   */
+  paragraphs?: readonly string[];
 }
 
 const FIXTURES: EpubInput[] = [
@@ -507,6 +514,32 @@ const FIXTURES: EpubInput[] = [
     longBody: true,
   },
 
+  // --- Omnisync pairs, RESERVED for the omnisync_*.spec.ts files (see
+  // tests/fixtures/omnisync_books.ts). Each shares a byte-identical (title,
+  // author) with an MP3 in make_audiobook.ts, so the two auto-attach; the
+  // authors appear nowhere else in either generator.
+  {
+    filename: "word-for-word.epub",
+    id: "urn:omnibus-test:word-for-word",
+    title: "Word for Word",
+    authors: ["Kathleen Booth"],
+    publisher: "Omnibus Test Press",
+    published: "1947-03-01",
+    language: "en",
+    withCover: true,
+    paragraphs: WORD_BOOK_PARAGRAPHS,
+  },
+  {
+    filename: "the-patient-queue.epub",
+    id: "urn:omnibus-test:the-patient-queue",
+    title: "The Patient Queue",
+    authors: ["Mary Kenneth Keller"],
+    publisher: "Omnibus Test Press",
+    published: "1965-06-01",
+    language: "en",
+    withCover: true,
+  },
+
   // --- Bulk-edit targets (2 books) ---
   // Reserved for landing_bulk_edit.spec.ts, which bulk-writes publisher/tag
   // overrides to BOTH books (reverted at test end, but the suite is
@@ -623,8 +656,8 @@ const FIXTURES: EpubInput[] = [
 const FIXTURE_FONT = readFileSync(
   resolve(
     REPO_ROOT,
-    "frontend",
-    "assets",
+    "frontend-js",
+    "public",
     "reader-fonts",
     "EBGaramond-Regular.woff2",
   ),
@@ -774,18 +807,22 @@ function buildChapter(input: EpubInput): string {
   }
   const bodyClass = input.publisherBodyColor ? ` class="calibre"` : "";
   // Deterministic (no randomness) so the generated zip stays byte-stable.
-  const prose = input.longBody
-    ? Array.from({ length: 40 }, (_, i) => {
-        const sentence =
-          `Paragraph ${i + 1} of the long-body fixture. ` +
-          "The expedition charted latitude after latitude, logging each " +
-          "reading twice and comparing the drift against the morning's " +
-          "sightings before the fog closed over the instruments again. ".repeat(
-            4,
-          );
-        return `<p>${sentence.trim()}</p>`;
-      }).join("\n")
-    : "<p>Synthetic test content.</p>";
+  // The leading newline keeps the title's last word apart from the first
+  // paragraph's in the visible text, which would otherwise run them together.
+  const prose = input.paragraphs
+    ? `\n${input.paragraphs.map((p) => `<p>${escapeXml(p)}</p>`).join("\n")}`
+    : input.longBody
+      ? Array.from({ length: 40 }, (_, i) => {
+          const sentence =
+            `Paragraph ${i + 1} of the long-body fixture. ` +
+            "The expedition charted latitude after latitude, logging each " +
+            "reading twice and comparing the drift against the morning's " +
+            "sightings before the fog closed over the instruments again. ".repeat(
+              4,
+            );
+          return `<p>${sentence.trim()}</p>`;
+        }).join("\n")
+      : "<p>Synthetic test content.</p>";
   return `<?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head><title>${escapeXml(input.title)}</title>${stylesheet}</head>

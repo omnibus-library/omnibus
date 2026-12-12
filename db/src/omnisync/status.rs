@@ -15,8 +15,8 @@ use sqlx::SqlitePool;
 use super::pair::{pair_choices, resolve_pair, FileChoice, PairChoices};
 use super::settings::generation_available;
 use super::{
-    enqueue, is_english, map_is_stale, maps_for_book, queue_overview, remove_for_book, AudioChoice,
-    MapRow, MapStatus, OmnisyncError,
+    cancel_for_book, enqueue, is_english, map_is_stale, maps_for_book, queue_overview,
+    remove_for_book, AudioChoice, MapRow, MapStatus, OmnisyncError,
 };
 
 /// Resolve a book uuid (merged uuids included) to its id.
@@ -95,11 +95,14 @@ async fn request_info(
     let queue_position = match row.status {
         MapStatus::Queued => Some(
             sqlx::query_scalar::<_, i64>(
+                // `id <> ?`: the runner may have started this row since it was read.
                 "SELECT COUNT(*) FROM omnisync_maps
-                 WHERE status = 'running'
-                    OR (status = 'queued' AND (requested_at, id) < (?, ?))",
+                 WHERE id <> ?3
+                   AND (status = 'running'
+                    OR (status = 'queued' AND (requested_at, id) < (?1, ?2)))",
             )
             .bind(row.requested_at)
+            .bind(row.id)
             .bind(row.id)
             .fetch_one(pool)
             .await?,
@@ -236,6 +239,13 @@ pub async fn request_map(
 pub async fn remove_map(pool: &SqlitePool, book_uuid: &str) -> Result<Vec<i64>, OmnisyncError> {
     let book_id = book_id(pool, book_uuid).await?;
     remove_for_book(pool, book_id).await
+}
+
+/// Cancel a book's waiting or running request, keeping its finished map.
+/// Returns the ids of rows that were running, whose aligners the caller stops.
+pub async fn cancel_request(pool: &SqlitePool, book_uuid: &str) -> Result<Vec<i64>, OmnisyncError> {
+    let book_id = book_id(pool, book_uuid).await?;
+    cancel_for_book(pool, book_id).await
 }
 
 /// The admin card's view: the switch, the model, the running book and the

@@ -12,6 +12,7 @@ import { JournalSectionComponent } from "../components/JournalSectionComponent";
 import { ListenFilePickerComponent } from "../components/ListenFilePickerComponent";
 import { MergeDialogComponent } from "../components/MergeDialogComponent";
 import { MiniDockComponent } from "../components/MiniDockComponent";
+import { OmnisyncRowComponent } from "../components/OmnisyncRowComponent";
 import { PhysicalCopyCardComponent } from "../components/PhysicalCopyCardComponent";
 import { QuoteCardModalComponent } from "../components/QuoteCardModalComponent";
 import { ReadStatusControlComponent } from "../components/ReadStatusControlComponent";
@@ -62,6 +63,7 @@ export class BookDetailPage extends BasePage {
   readonly physicalCopy: PhysicalCopyCardComponent;
   readonly shelfPicker: ShelfPickerComponent;
   readonly syncLink: SyncLinkComponent;
+  readonly omnisync: OmnisyncRowComponent;
   readonly alignmentModal: AlignmentModalComponent;
 
   readonly titleHeading: Locator;
@@ -124,6 +126,7 @@ export class BookDetailPage extends BasePage {
     this.physicalCopy = new PhysicalCopyCardComponent(page);
     this.shelfPicker = new ShelfPickerComponent(page);
     this.syncLink = new SyncLinkComponent(page);
+    this.omnisync = new OmnisyncRowComponent(page);
     this.alignmentModal = new AlignmentModalComponent(page);
     this.titleHeading = page.getByRole("heading", { level: 1 });
     this.authorsLine = page.getByTestId("book-authors");

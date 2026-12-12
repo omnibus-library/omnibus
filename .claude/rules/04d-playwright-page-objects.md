@@ -16,7 +16,7 @@ Every spec is built this way. The `tests/flows/check_in_*.spec.ts` specs are the
 | `tests/apiRequests/` | `<Area>Requests.ts`, extending `BaseRequests`: the API calls a spec makes to seed, clean up or read back |
 | `tests/contracts/` | named `expectMutation` contracts per endpoint family (`scan.checkIn(book)`) and the URL patterns behind them |
 | `tests/data/` | API types and builders that mint values unique across workers |
-| `tests/fixtures/` | `test.extend` layers, each importing the one before it: `test.ts`, `requestFixtures.ts`, `accountFixtures.ts`, `dataFixtures.ts`, `pageFixtures.ts` (what specs import), `readerFixtures.ts` (the page signed in as the reader); the fixture-book tables sit beside them |
+| `tests/fixtures/` | `test.extend` layers, each importing the one before it: `test.ts`, `requestFixtures.ts`, `accountFixtures.ts`, `dataFixtures.ts`, `pageFixtures.ts` (what specs import), `readerFixtures.ts` (the page signed in as the reader), `omnisyncFixtures.ts` (the Omnisync specs', [04f](04f-playwright-omnisync.md)); the fixture-book tables sit beside them |
 
 - **Specs** import `test` and `expect` from a fixtures file, never `@playwright/test`. They never construct a page object or touch `page`: pages, requests and `expectMutation` arrive as fixtures.
 - **Locators** are `readonly` fields assigned in the constructor and named for the element: `isbnField`, `checkInButton`, `cards`. One that takes an argument is a method: `galleryShelfTile(id)`. Prefer a role and name; keep a test id where several elements share a role, where its label changes with state, or where a test asserts it absent, since a renamed label would let that check pass vacuously.

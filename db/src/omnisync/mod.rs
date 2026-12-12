@@ -27,12 +27,13 @@ pub use settings::{
     generation_available, model_state, omnisync_enabled, set_model_state, set_omnisync_enabled,
     ModelState,
 };
-pub use status::{admin_view, book_status, choices, remove_map, request_map};
+pub use status::{admin_view, book_status, cancel_request, choices, remove_map, request_map};
 pub(crate) use store::segment_from_row as segment_row;
 pub use store::{
-    drop_pending, enqueue, fail, finish, insert_segments, map_by_id, maps_for_book, mark_running,
-    next_queued, queue_overview, ready_map, remove_for_book, requeue_running, segment_count,
-    set_progress, AudioChoice, MapRow, MapStatus, QueueOverview, SegmentRow,
+    cancel_for_book, drop_pending, enqueue, fail, finish, insert_segments, map_by_id,
+    maps_for_book, mark_running, next_queued, queue_overview, ready_map, remove_for_book,
+    requeue_running, segment_count, set_progress, AudioChoice, MapRow, MapStatus, QueueOverview,
+    SegmentRow,
 };
 pub use words::{pack_words, unpack_words, WordTiming, WORDS_VERSION};
 

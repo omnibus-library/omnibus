@@ -74,7 +74,18 @@ turn up something cosmetic that no assertion would catch.
    - **If the book has both an ebook and an audiobook**, look for the
      immersive-read invitation and the two separate positions. Reading
      position and listening position are independent; both showing is
-     correct, and one moving because the other did is not.
+     correct, and one moving because the other did is not. On the Files &
+     Details tab the sync row may carry one more line, labelled **Omnisync**,
+     saying whether the two formats are matched word by word: "Matched word
+     by word · Book.epub with all files", "Waiting to match · 2 ahead",
+     "Matching · 38%" over a progress bar, "Out of date" naming the pair,
+     "Couldn’t match" with a reason, or "Language not supported yet". Read it
+     and journal what it said; a line that names a file the book doesn't
+     list, or a percent that never moves while you watch, is a finding.
+     Admins also see **Generate Omnisync Map**, **Cancel** while a match
+     waits or runs, or **Regenerate** and **Remove** beside it — do not press any of them: a
+     map costs the server an hour or more and is instance-wide, so it is on
+     the same rails as Administration.
    - **Walk the tabs.** On the web the page is a hero over four tabs —
      **Overview**, **Reviews & Journal**, **Highlights** and **Files &
      Details** (a narrow window reads them "Reviews" and "Files") — and only
@@ -104,6 +115,8 @@ held; the audit does not check it.
 - Rating and read status take effect immediately and survive a reload.
 - Links go where their label says — every one you found, not just the first.
 - Every tab opens and shows what its name says.
+- The Files & Details sync row's word-by-word line, when there is one, names
+  files the book's Files list shows.
 
 ## Fail
 
@@ -138,3 +151,9 @@ held; the audit does not check it.
   position and put the book on the continue fan. Whether that is intended is
   open; journal exactly what the home page and the detail page show before
   and after the status change rather than deciding.
+- **A book that was never matched word by word shows no Omnisync line** to a
+  reader, and "Not matched word by word yet." only to an admin while Omnisync
+  is on. A reader on a different narration from the one the line names gets
+  syncing by chapter, not by word; the line naming another file is how the
+  page says so, not a mismatch. The line words matching in plain terms on
+  purpose: "alignment" or "CTC" anywhere on the page is a finding.

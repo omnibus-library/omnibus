@@ -95,6 +95,30 @@ const EXPECTED: &[Expected] = &[
         series_index: None,
         has_cover: true,
     },
+    // The Omnisync pairs, reserved for the omnisync_*.spec.ts files — see
+    // `ui_tests/playwright/tests/fixtures/omnisync_books.ts`.
+    Expected {
+        filename: "word-for-word.epub",
+        title: "Word for Word",
+        authors: &["Kathleen Booth"],
+        publisher: Some("Omnibus Test Press"),
+        published: Some("1947-03-01"),
+        language: "en",
+        series: None,
+        series_index: None,
+        has_cover: true,
+    },
+    Expected {
+        filename: "the-patient-queue.epub",
+        title: "The Patient Queue",
+        authors: &["Mary Kenneth Keller"],
+        publisher: Some("Omnibus Test Press"),
+        published: Some("1965-06-01"),
+        language: "en",
+        series: None,
+        series_index: None,
+        has_cover: true,
+    },
     // Reserved for the bulk-edit Playwright spec — see the matching entries
     // (and reservation comment) in `ui_tests/playwright/tests/fixtures/epubs.ts`.
     Expected {

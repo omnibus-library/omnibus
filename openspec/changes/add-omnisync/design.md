@@ -139,6 +139,7 @@ A 300k-word book is about 15–25k segment rows and about 1.2 MB of packed word 
 
 - **Regenerate inserts a new row** beside the current one. The old row and its segments stay in use until the new one is ready, then go in the same transaction. If the new run fails, including on coverage, the old map stays.
 - **Remove deletes** the book's rows and segments, including a queued or running one, whose child is killed. Nothing re-queues on its own, so no tombstone is needed.
+- **Cancel deletes** only the book's queued or running row, and kills its child. The ready map and its segments stay.
 - **Admin state** lives in settings: `omnisync_enabled` (boolean, off by default) and the model's id, status and error.
 - **The `omnisync_` prefix** avoids `alignment`, which already names an endpoint and `db/src/cross_format/alignment.rs`.
 
@@ -240,14 +241,15 @@ There are no Figma comps. This section records the mock-up agreed for version 1,
   | Queued | *Waiting to match · 2 ahead* | *Cancel* |
   | Running | *Matching · 38%*, over a 3px accent progress bar the width of the row | *Cancel* |
   | Ready | *Matched word by word · Book.epub with all files* | *Regenerate*, *Remove* |
-  | Out of date | *Out of date · Book.epub has changed since it was matched*, in `bad` | *Regenerate*, *Remove* |
+  | Out of date | *Out of date · a file changed after Book.epub with all files was matched*, in `bad` (the server doesn't say which file) | *Regenerate*, *Remove* |
   | Failed | *Couldn't match · only 72% of the text lined up*, in `bad` | *Generate Omnisync Map* |
   | Not English | *Language not supported yet · English only for now* | none |
 
   - **Who sees what.** A reader who isn't an admin sees the label and status with no controls, and no line at all on a book that was never matched. Admins see the controls only while Omnisync is on and its model installed (decision 10).
   - **The pair is named** once a map exists (the EPUB file, and *all files* or the single audio file), so a reader on another pair can see why their book isn't matched word by word.
   - **Buttons** are the panel's pills. *Generate Omnisync Map* and *Regenerate* are filled; *Cancel* and *Remove* are unfilled text in `bad`.
-  - *Cancel* and *Remove* are the same request (`DELETE`); the label says what it will do in that state. Both confirm through the shared `ConfirmDialog`.
+  - *Cancel* and *Remove* are different requests. *Cancel* (`DELETE …/omnisync/request`) stops the waiting or running match and leaves a finished map in use, so cancelling a regeneration doesn't cost the reader their map. *Remove* (`DELETE …/omnisync`) deletes the map. Both confirm through the shared `ConfirmDialog`.
+  - While a match waits or runs, *Cancel* is the only control, even over a map in use.
   - **The generate flow.** *Generate Omnisync Map* and *Regenerate* open a dialog titled *Generate Omnisync map*, with the lede *Pick the ebook and the audio to match word by word.* and two single-choice groups, each option a bordered row with its size or duration in Space Mono on the right:
 
     ```

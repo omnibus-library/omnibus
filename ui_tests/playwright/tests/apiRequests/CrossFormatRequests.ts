@@ -11,6 +11,23 @@ export class CrossFormatRequests extends BaseRequests {
     });
   }
 
+  /** Confirms the link with each audio file a full narration and `primaryFileId` the one read along with. */
+  postNarrationsLink(
+    bookUuid: string,
+    primaryFileId: number,
+  ): Promise<APIResponse> {
+    return this.post(`/api/books/${bookUuid}/cross-format-link`, {
+      book_uuid: bookUuid,
+      mode: "narrations",
+      primary_book_file_id: primaryFileId,
+    });
+  }
+
+  /** Where the newer reading position maps onto the audio, as the player asks. */
+  getAudioResume(bookUuid: string): Promise<APIResponse> {
+    return this.get(`/api/books/${bookUuid}/cross-format-resume?target=audio`);
+  }
+
   postUnlink(bookUuid: string): Promise<APIResponse> {
     return this.delete(`/api/books/${bookUuid}/cross-format-link`);
   }

@@ -486,6 +486,33 @@ export const FIXTURE_BOOKS: readonly ExpectedBook[] = [
     hasCover: true,
   },
 
+  // The Omnisync pairs, RESERVED for the omnisync_*.spec.ts files, which
+  // generate and remove word-by-word maps on them and merge a second
+  // narration into "Word for Word" — all library-wide state, so no other spec
+  // may read either. See `fixtures/omnisync_books.ts`.
+  {
+    slug: "word-for-word",
+    filename: "word-for-word.epub",
+    title: "Word for Word",
+    authors: ["Kathleen Booth"],
+    publisher: "Omnibus Test Press",
+    published: "1947-03-01",
+    tags: [],
+    language: "en",
+    hasCover: true,
+  },
+  {
+    slug: "the-patient-queue",
+    filename: "the-patient-queue.epub",
+    title: "The Patient Queue",
+    authors: ["Mary Kenneth Keller"],
+    publisher: "Omnibus Test Press",
+    published: "1965-06-01",
+    tags: [],
+    language: "en",
+    hasCover: true,
+  },
+
   // Reserved for landing_bulk_edit.spec.ts — it bulk-writes publisher/tag
   // overrides to BOTH books (reverted at test end, but the suite is
   // fullyParallel, so no other spec may read them) and files both on shelves
