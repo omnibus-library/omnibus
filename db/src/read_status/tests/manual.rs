@@ -315,11 +315,12 @@ async fn set_read_status_at_tx_leaves_open_a_read_a_position_started_after_the_e
 
     let survivor = set_at(&pool, user, &uuid, ReadStatus::Finished, 1_000).await;
 
-    // A finish from before the read began says nothing about that read.
+    // A finish from before the read began is a read of its own; this one stays open.
     assert_eq!(
         (survivor.status, survivor.updated_at, survivor.finished_at),
         (ReadStatus::Reading, 2_000, None)
     );
+    assert_eq!(survivor.reading_status, ReadingStatus::Rereading);
 }
 
 #[tokio::test]

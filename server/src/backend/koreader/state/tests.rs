@@ -371,6 +371,40 @@ mod put {
     }
 
     #[tokio::test]
+    async fn put_state_complete_dated_before_a_web_read_records_its_own_finished_read() {
+        let (app, pool, token, uid, uuid) = seeded().await;
+        let (t1, t2, t3) = (now() - 300, now() - 200, now() - 100);
+        web_position(&pool, uid, &uuid, 10, t2).await;
+        web_position(&pool, uid, &uuid, 20, t3).await;
+
+        let res = put(
+            &app,
+            &token,
+            &uuid,
+            json!({ "status": "complete", "event_at": t1 }),
+        )
+        .await;
+
+        assert_eq!(res.status(), StatusCode::OK);
+        let status = web_view(&pool, uid, &uuid).await.1.unwrap();
+        assert_eq!(
+            (status.reading_status, status.read_count),
+            (omnibus_shared::ReadingStatus::Rereading, 2)
+        );
+        let reads = db::read_status::list_reads(&pool, uid, &uuid)
+            .await
+            .unwrap();
+        let ends: Vec<_> = reads.iter().map(|r| (r.outcome, r.ended_at)).collect();
+        assert_eq!(
+            ends,
+            vec![
+                (omnibus_shared::ReadOutcome::Open, None),
+                (omnibus_shared::ReadOutcome::Finished, Some(t1)),
+            ]
+        );
+    }
+
+    #[tokio::test]
     async fn put_state_answers_a_losing_status_with_the_stored_one() {
         let (app, pool, token, uid, uuid) = seeded().await;
         let (t1, t2) = (now() - 200, now() - 100);
