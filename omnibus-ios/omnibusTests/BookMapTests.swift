@@ -644,6 +644,19 @@ struct ClubMarkerPositionTests {
         #expect(position.readingCFI == nil)
     }
 
+    @Test("is no percent and no position while the club doesn't track your place")
+    func isNoPercentAndNoPositionWhileTheClubDoesntTrackYourPlace() {
+        // An EPUB write landed without a percent; the server resolved one the club summary hasn't caught.
+        var record = epub(cfi: "epubcfi(/6/58!/4/2)", percent: nil)
+        record.resolved = ResolvedPosition(percentThroughBook: 22, confidence: .high)
+        let position = BookMapRules.clubMarkerPosition(
+            clubPercent: nil, finished: false, progress: progress([record], furthest: .epub)
+        )
+
+        #expect(position.percent == nil)
+        #expect(position.readingCFI == nil)
+    }
+
     @Test("is the end of the book with no position once finished")
     func isTheEndOfTheBookWithNoPositionOnceFinished() {
         let position = BookMapRules.clubMarkerPosition(
