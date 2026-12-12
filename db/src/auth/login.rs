@@ -1,4 +1,4 @@
-//! Login.
+//! Login, and re-checking a signed-in account's password, on one shared lockout ledger.
 
 use sqlx::{Row, SqlitePool};
 
@@ -97,28 +97,69 @@ pub async fn verify_login(pool: &SqlitePool, username: &str, password: &str) -> 
 
     let ok = verify_password(password, &phc)?;
     if !ok {
-        let new_failed = effective_failed + 1;
-        let new_lock = if new_failed >= LOCKOUT_MIN_AFTER {
-            Some(now + LOCKOUT_DURATION_SECS)
-        } else {
-            None
-        };
-        sqlx::query("UPDATE users SET failed_login_count = ?, locked_until = ? WHERE id = ?")
-            .bind(new_failed)
-            .bind(new_lock)
-            .bind(user_id)
-            .execute(pool)
-            .await?;
+        record_failed_attempt(pool, user_id, effective_failed, now).await?;
         return Err(AuthError::InvalidCredentials);
     }
 
-    // Success: clear counters.
+    clear_failed_attempts(pool, user_id).await?;
+
+    Ok(row_to_user(&row))
+}
+
+/// Check a signed-in account's password. Unlike `verify_login` there is no
+/// username to hide, so a locked account answers `AccountLocked` whatever
+/// the password: it is neither checked nor counted, and the window never moves.
+pub async fn confirm_password(pool: &SqlitePool, user_id: i64, password: &str) -> AuthResult<()> {
+    let row = sqlx::query(
+        "SELECT password_hash, failed_login_count, locked_until FROM users WHERE id = ?",
+    )
+    .bind(user_id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(AuthError::UserNotFound)?;
+
+    let now = now_unix();
+    let phc: String = row.get("password_hash");
+    let effective_failed = match row.get::<Option<i64>, _>("locked_until") {
+        Some(until) if until > now => return Err(AuthError::AccountLocked { until_unix: until }),
+        Some(_) => 0,
+        None => row.get("failed_login_count"),
+    };
+
+    if !verify_password(password, &phc)? {
+        record_failed_attempt(pool, user_id, effective_failed, now).await?;
+        return Err(AuthError::InvalidCredentials);
+    }
+
+    clear_failed_attempts(pool, user_id).await
+}
+
+/// Count one more wrong password after `prior_failures`, locking the account
+/// once `LOCKOUT_MIN_AFTER` is reached.
+async fn record_failed_attempt(
+    pool: &SqlitePool,
+    user_id: i64,
+    prior_failures: i64,
+    now: i64,
+) -> AuthResult<()> {
+    let failed = prior_failures + 1;
+    let locked_until = (failed >= LOCKOUT_MIN_AFTER).then_some(now + LOCKOUT_DURATION_SECS);
+    sqlx::query("UPDATE users SET failed_login_count = ?, locked_until = ? WHERE id = ?")
+        .bind(failed)
+        .bind(locked_until)
+        .bind(user_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// A correct password clears the failure counters.
+async fn clear_failed_attempts(pool: &SqlitePool, user_id: i64) -> AuthResult<()> {
     sqlx::query("UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE id = ?")
         .bind(user_id)
         .execute(pool)
         .await?;
-
-    Ok(row_to_user(&row))
+    Ok(())
 }
 
 #[cfg(test)]
