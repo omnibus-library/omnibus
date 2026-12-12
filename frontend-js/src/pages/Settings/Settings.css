@@ -393,8 +393,8 @@
   grid-row: 1 / span 2;
 }
 .delete-account-modal .del-title {
-  font-size: clamp(1.75rem, 7vw, 2.5rem);
-  --lh: 1.2;
+  font-size: clamp(1.75rem, 7vw, 2.875rem);
+  --lh: 1.05;
 }
 .delete-account-lists {
   display: grid;
@@ -416,11 +416,14 @@
   content: "·";
   margin-right: 0.3em;
 }
+.delete-account-modal .auth-field {
+  margin-bottom: 0;
+}
 .delete-account-modal .auth-field-input-wrap {
   max-width: 26rem;
 }
 .delete-account-refusal {
-  margin-top: -0.5rem;
+  margin-top: 0.4rem;
   font-size: 0.78rem;
   line-height: 1.4;
 }

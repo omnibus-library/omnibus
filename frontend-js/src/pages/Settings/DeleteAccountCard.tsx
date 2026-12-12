@@ -134,23 +134,26 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
 export function DeleteAccountCard() {
   const [open, setOpen] = useState(false);
   return (
-    <section
-      className="card delete-account-card"
-      data-testid="account-delete-card"
-    >
-      <h3>Delete account</h3>
-      <p className="subtitle">
-        Permanently delete your account on this library, with your reading
-        history, notes, reviews and shelves. This cannot be undone.
-      </p>
-      <Button
-        variant="danger"
-        data-testid="delete-account-open"
-        onClick={() => setOpen(true)}
+    <>
+      <section
+        className="card delete-account-card"
+        data-testid="account-delete-card"
       >
-        Delete account…
-      </Button>
+        <h3>Delete account</h3>
+        <p className="subtitle">
+          Permanently delete your account on this library, with your reading
+          history, notes, reviews and shelves. This cannot be undone.
+        </p>
+        <Button
+          variant="danger"
+          data-testid="delete-account-open"
+          onClick={() => setOpen(true)}
+        >
+          Delete account…
+        </Button>
+      </section>
+      {/* Beside the card, not in it: a settings card restyles every heading inside it. */}
       {open && <DeleteAccountDialog onClose={() => setOpen(false)} />}
-    </section>
+    </>
   );
 }

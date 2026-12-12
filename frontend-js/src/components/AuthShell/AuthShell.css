@@ -193,7 +193,7 @@
   max-width: 420px;
 }
 .auth-shell-notice {
-  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
 }
 .auth-shell-kicker {
   font-family: var(--auth-mono);
