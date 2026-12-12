@@ -93,7 +93,8 @@ Queued (iOS `OpKind`):
 | `playback_rate:<uuid>` | audiobook speed | yes |
 | `rating:<uuid>` | set / clear rating — replay only, queued before reviews | yes |
 | `review:<uuid>` | review stars, text, notes, spoiler flag; delete | patches merge per field; a delete replaces them |
-| `read_status:<uuid>` | unread / reading / finished | yes |
+| `read_status:<uuid>` | a status choice (six statuses), its time, the read handle | yes, but a choice that closes a read (finished, DNF) stays queued, in order |
+| `read:<uuid>` | delete one read, by server id or read handle | no |
 | `session` | session reports | no |
 | `highlight` | create (with its audience), colour, note, delete | no |
 | `bookmark` | create, delete | no |
@@ -137,6 +138,19 @@ Not queued, by test:
 | `POST` / `DELETE /api/requests/{id}/cover` (take or keep the downloaded cover) | 2 — commands |
 
 These writes go directly to the server and surface failures.
+
+The reading-state rows carry a **read handle** (`ReadHandleStore`): one UUID per
+book, sent as `read_client_id` on every status, position and session write and
+replaced whenever the read it named closes or is deleted, so a read opened
+offline has a name before the server gives it an id. That is what lets
+`read:<uuid>` pass test 3: a delete names its read by id, or by handle when the
+server hasn't seen it. It passes the others as content state (the reader's own
+history), an assertion (deleting a deleted read changes nothing, so a replay
+lands the same), and representable (the replica predicts the status the reads
+left derive to, `ReadRules`, and takes the server's answer once it syncs).
+**Reread** is not a command: it is a `read_status:` choice plus, ticked, one
+ordinary `progress:` write per format at the start, which commute in either
+order.
 
 The wishlist remove is the one entry here that passes all four tests: it names
 its target with a uuid the device already holds and carries no payload. It

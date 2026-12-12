@@ -247,6 +247,16 @@ back at a series read to the end. It says nothing while your review or the serie
 read states are still unknown, rather than point somewhere and move. The burst goes
 off only when the book becomes finished with the page up, and stays until you leave.
 
+The status pill's menu lists the six reading statuses (`ReadingStatus`), Rereading only
+once a read has finished, each with its glyph from `StatusGlyph`, drawn in code and
+rendered once to a template image because a menu row takes an image, not a view. On a
+finished book, Reading, Rereading and the stage's Read again / Listen again open the
+Reread prompt (`RereadSheet`) instead of writing. The Your reading card shows the reads
+line ("3 reads · Started Dec 1, 2026", `DetailStats.readsLine`) in place of its status
+line, and a Reading log row that opens `ReadingLogSheet`: the reads as ribbons on a rail,
+newest first and scrolling sideways past three, and the picked read's sittings
+(`GET /api/reads/{id}/sessions`) with Delete read behind a native alert.
+
 The metadata editor is one sheet, opened from the More menu or a book cell's long
 press. Nothing writes until Save: the fields wait in `MetadataDraft` and a replacement
 cover in `StagedCover` beside it, so "N unsaved changes" and Discard mean the same for
@@ -548,6 +558,17 @@ Other readers' notes are read online-only (`ClubNotesModel` for the club,
 Both tabs lay them out on the Book Map (see The book page above); the
 club's Notes reads its columns from `ClubDetailModel`'s chapters and table of
 contents, and waits on them as the book page does.
+
+**Read status is predicted, then corrected.** A status comes from the book's reads,
+which the server keeps, so a choice or a delete made here is run through `ReadRules`
+(the server's `derive` and choice table, ported to Swift and tested against the same
+cases) to show its result at once, offline included, and the server's status and reads
+replace the prediction once the write lands. A prediction can be wrong: whether
+switching away from a read removes it or closes it as DNF depends on reading other
+devices may have added. Every status, position and session write carries the book's
+read handle (`ReadHandleStore`), so a read opened offline can be deleted offline by
+handle; a new handle is minted whenever the current read closes or is deleted. A status
+filter, like a shelf filter, needs the server: the mirror holds no statuses.
 
 **Offline writes** follow [rule 08](../.claude/rules/08-offline-writes.md): the
 `OpKind` outbox in `Offline/SyncEngine.swift` carries per-user content state
