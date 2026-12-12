@@ -38,11 +38,6 @@ struct ClubNotesTab: View {
         mine.map { $0.state != .notTracked } ?? false
     }
 
-    private var readerPercent: Double? {
-        guard let mine else { return nil }
-        return mine.state == .finished ? 100 : mine.percent.map(Double.init)
-    }
-
     private var state: ClubNotesState { notes.state(hasBook: book != nil, tracked: tracked) }
 
     var body: some View {
@@ -130,13 +125,12 @@ struct ClubNotesTab: View {
     /// The marker sits at your place in the club's book: by your reading position, as a highlight is
     /// placed by its own, so a passage you just highlighted sits in your column.
     private func readerMark(_ structure: HighlightsStructure) -> ReaderMark? {
-        guard case .ready(let built) = structure else { return nil }
-        return BookMapRules.readerMark(
-            built, percent: readerPercent,
-            readingCFI: BookMapRules.clubReadingCFI(
-                finished: mine?.state == .finished, progress: notes.readingPosition
-            )
+        guard case .ready(let built) = structure, let mine else { return nil }
+        let position = BookMapRules.clubMarkerPosition(
+            clubPercent: mine.percent.map(Double.init), finished: mine.state == .finished,
+            progress: notes.readingPosition
         )
+        return BookMapRules.readerMark(built, percent: position.percent, readingCFI: position.readingCFI)
     }
 
     @ViewBuilder

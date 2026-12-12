@@ -63,6 +63,8 @@ final class ClubNotesModel {
 
     /// Read the notes and your highlights for the club's current book; nil between books.
     func load(bookUUID: String?) async {
+        // Another book's position would put this book's marker at that book's place until the answer lands.
+        if bookUUID != self.bookUUID { readingPosition = nil }
         self.bookUUID = bookUUID
         guard let bookUUID else {
             adopt(.none, mine: [])
