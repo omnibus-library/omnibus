@@ -57,8 +57,8 @@
   background: var(--bg-0);
   color: var(--ink-0);
 }
-/* An open menu, or a dialog opened from the stage, sits above the tabs; still under the top bar's 5. */
-.bp-stage:has([aria-expanded="true"], .bdmq-overlay) {
+/* An open menu, or a dialog opened from the stage, sits above the tabs and the panels; still under the top bar's 5. */
+.bp-stage:has([aria-expanded="true"], .bdmq-overlay, [aria-modal="true"]) {
   z-index: 4;
 }
 .bp-stage-body {

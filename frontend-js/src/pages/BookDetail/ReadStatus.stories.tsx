@@ -359,3 +359,19 @@ export const RereadPromptKeepsItsPlaceWhenTheStatusIsRefused: Story = {
     );
   },
 };
+
+export const RereadPromptSitsAboveThePage: Story = {
+  beforeEach({ msw }) {
+    fake = readsFake(UUID, FINISHED);
+    msw.use(...fake.handlers);
+  },
+  play: async (context) => {
+    const { canvasElement } = context;
+    const dialog = await openPrompt(context);
+    const stage = canvasElement.querySelector(".bp-stage") as HTMLElement;
+
+    // The menu has closed, so only the open dialog can lift the stage over the tabs.
+    await expect(getComputedStyle(stage).zIndex).toBe("4");
+    await expect(dialog).toBeVisible();
+  },
+};
