@@ -59,7 +59,7 @@ When the grace of a cancelled request ends, a download it still has in the downl
 - **THEN** nothing is removed from the download client
 
 ### Requirement: Clients offer Cancel on a stuck request
-Web, iOS and Android SHALL offer **Cancel request** on a Stuck lane to a viewer who may cancel it, next to Try again when that is offered. The button SHALL look like the Cancel on other lanes, and SHALL name the requester and book for a screen reader when the request is another reader's.
+Web, iOS and Android SHALL offer **Cancel request** on a Stuck lane to a viewer who may cancel it, in the same row as Try again and after it when that is offered. The button SHALL look like the Cancel on other lanes, and SHALL name the requester and book for a screen reader when the request is another reader's.
 
 #### Scenario: A requester without Pick versions can clear their stuck request
 - **WHEN** a reader who can't pick versions opens their own stuck request

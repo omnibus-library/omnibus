@@ -11,18 +11,18 @@
 ## 2. Web: Cancel on a stuck lane
 
 - [ ] 2.1 Let `isCancellable` in `frontend-js/src/pages/BookRequest/requestView.ts` return true for `stuck` (leave `isLive` alone); verify with a `stuck` row in the `isCancellable` table in `requestView.test.ts`
-- [ ] 2.2 In `BookRequest.tsx`, render a stuck lane's actions after the Stuck block, so Cancel request follows Try again; verify with a `BookRequest.stories.tsx` story whose `play` finds Cancel request on a stuck lane for an asker without Pick versions, and none on another reader's
+- [ ] 2.2 In `BookRequest.tsx`, put a stuck lane's Cancel request in the Stuck block's `rq-actions` row after Try again, so the two sit side by side; verify with a `BookRequest.stories.tsx` story whose `play` finds Cancel request on a stuck lane for an asker without Pick versions, and none on another reader's
 - [ ] 2.3 Extend `ui_tests/playwright/tests/flows/book_request.spec.ts` with a step that cancels a not-found request and sees it Cancelled with Undo; verify with `just e2e-ci tests/flows/book_request.spec.ts`
 
 ## 3. iOS: Cancel on a stuck lane
 
 - [ ] 3.1 Let `BookRequestFlow.isCancellable` return true for `.stuck`; verify with a case in `omnibus-ios/omnibusTests/BookRequestFlowTests.swift` and `just ios-test`
-- [ ] 3.2 Check that the Stuck lane in `RequestLane.swift` shows Cancel request after Try again, labelled for another reader's request; verify with an `ios-validate` screenshot of a stuck lane
+- [ ] 3.2 In the `.stuck` case of `RequestLane.swift`, put Cancel request in one `HStack` with Try again, after it, labelled for another reader's request, and keep it out of the separate actions row; verify with an `ios-validate` screenshot of a stuck lane
 
 ## 4. Android: Cancel on a stuck lane
 
 - [ ] 4.1 Let `isCancellable` in `clients/android/app/src/main/java/com/omnibus/omnibus/feature/requests/RequestRules.kt` return true for `RequestState.Stuck`; verify with an `it("offers Cancel on a stuck request")` in `RequestRulesTest.kt` under "whether Cancel is offered", and `./gradlew test`
-- [ ] 4.2 Check that `LaneActionRow` in `RequestLane.kt` shows Cancel request under Try again on a stuck lane; verify on an emulator against `just mock-requests --local`
+- [ ] 4.2 In `RequestLane.kt`, put a stuck lane's Cancel request in one `Row` with Try again, after it, and keep it out of `LaneActionRow`; verify on an emulator against `just mock-requests --local`
 
 ## 5. Docs and design
 
