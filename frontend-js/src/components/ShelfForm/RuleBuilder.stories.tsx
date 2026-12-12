@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import type {
   MatchMode,
   RulePreviewRequest,
@@ -267,5 +267,8 @@ export const StatusFieldOffersIsNot: Story = {
       "Finished",
       "DNF",
     ]);
+    await expect(
+      within(value).getByRole("option", { name: "Did not finish" }),
+    ).toHaveTextContent("DNF");
   },
 };
