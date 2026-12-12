@@ -1,5 +1,5 @@
-//! Device actions that talk to the server: download, remove-download, read,
-//! finish, highlight and delete-highlight. All but remove-download share the
+//! Device actions that talk to the server: download, remove-download, read
+//! (or restart), finish, highlight and delete-highlight. All but remove-download share the
 //! sync's busy slot and token-wire refusal, running through
 //! `Control::run_exchange`; remove-download touches nothing but the device,
 //! but still holds the busy slot until its file is gone.
@@ -84,12 +84,38 @@ impl Control {
         percent: Percent,
         location: Option<KoboSpan>,
     ) -> Result<Acted, ControlError> {
+        self.open(book, percent, location, false).await
+    }
+
+    /// [`Self::read`], counting a new start of the book (`TimesStartedReading`)
+    /// whatever its status, as the firmware's read-again does.
+    pub async fn restart(
+        self: &Arc<Self>,
+        book: String,
+        percent: Percent,
+        location: Option<KoboSpan>,
+    ) -> Result<Acted, ControlError> {
+        self.open(book, percent, location, true).await
+    }
+
+    async fn open(
+        self: &Arc<Self>,
+        book: String,
+        percent: Percent,
+        location: Option<KoboSpan>,
+        restart: bool,
+    ) -> Result<Acted, ControlError> {
         self.check_downloaded(&book)?;
         let now = now();
         let attempt = self
             .run_exchange(
                 move |mut device, endpoint| async move {
-                    if let Err(error) = device.read(&book, percent, location, now) {
+                    let opened = if restart {
+                        device.restart(&book, percent, location, now)
+                    } else {
+                        device.read(&book, percent, location, now)
+                    };
+                    if let Err(error) = opened {
                         return (
                             device,
                             Attempt {

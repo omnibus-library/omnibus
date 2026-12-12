@@ -1,7 +1,10 @@
 //! Kobo reading-state write path: `PUT v1/library/{uuid}/state`. Splits a
-//! device's batch into read-status writes (`book_read_status`) and bookmark
-//! plus statistics writes (`reading_progress`), sharing one transaction
-//! across the batch.
+//! device's batch into status evidence (`db::kobo::status`, where only a
+//! `Finished` sets a status) and bookmark plus statistics writes
+//! (`reading_progress`), sharing one transaction across the batch.
+
+use std::collections::HashSet;
+use std::sync::{Mutex, OnceLock};
 
 use axum::{
     extract::{Path, State},
@@ -10,7 +13,7 @@ use axum::{
     Json,
 };
 use omnibus_db::{self as db};
-use omnibus_shared::{ProgressFormat, ProgressUpdate, ReadOrigin, ReadStatus, SetReadStatus};
+use omnibus_shared::{ProgressFormat, ProgressUpdate, ReadOrigin};
 use sqlx::{Sqlite, Transaction};
 
 use super::{dto, extractor::KoboAuthUser, reject_oversized_uuid, AppState};
@@ -24,8 +27,8 @@ fn reject_oversized_state_request(body: &dto::StateRequest) -> Option<Response> 
         .then(|| StatusCode::BAD_REQUEST.into_response())
 }
 
-/// `PUT library/<uuid>/state` — persist the device's reading state: `StatusInfo` into
-/// `book_read_status`, the `CurrentBookmark` into `reading_progress` (percent, verbatim
+/// `PUT library/<uuid>/state` — persist the device's reading state: `StatusInfo` as reread
+/// evidence or a finish, the `CurrentBookmark` into `reading_progress` (percent, verbatim
 /// `KoboSpan`, a derived `epub_cfi` when the cached KEPUB allows) at the device's event
 /// time (else server-now), and `Statistics` for echo only (never aggregated into `db::stats`).
 /// One transaction covers the batch: a DB failure rolls back all; `BookNotFound` is skipped.
@@ -47,8 +50,7 @@ pub async fn put_state(
         Err(e) => return internal("kobo put_state begin", e),
     };
     for entry in &body.reading_states {
-        if let Err(rejected) =
-            apply_reading_state_entry(&state, &mut tx, auth.user_id, &uuid, entry).await
+        if let Err(rejected) = apply_reading_state_entry(&state, &mut tx, &auth, &uuid, entry).await
         {
             return rejected;
         }
@@ -56,6 +58,9 @@ pub async fn put_state(
     if let Err(e) = tx.commit().await {
         return internal("kobo put_state commit", e);
     }
+    // The status writes invalidate inside the transaction; again after commit, so a
+    // reader racing the write can't re-cache it stale.
+    db::stats::invalidate_user(auth.user_id);
     Json(dto::StateResponse::success(uuid)).into_response()
 }
 
@@ -66,12 +71,14 @@ pub async fn put_state(
 async fn apply_reading_state_entry(
     state: &AppState,
     tx: &mut Transaction<'_, Sqlite>,
-    user_id: i64,
+    auth: &KoboAuthUser,
     uuid: &str,
     entry: &dto::StateEntry,
 ) -> Result<(), Response> {
+    let user_id = auth.user_id;
     if let Some(info) = &entry.status_info {
-        apply_status_info(tx, user_id, uuid, info).await?;
+        log_status_keys_once(auth.device_id, info);
+        apply_status_info(tx, auth, uuid, entry, info).await?;
     }
     if let Some(bookmark) = &entry.current_bookmark {
         apply_current_bookmark(state, tx, user_id, uuid, entry, bookmark).await?;
@@ -79,26 +86,93 @@ async fn apply_reading_state_entry(
     if let Some(stats) = &entry.statistics {
         apply_statistics(tx, user_id, uuid, stats).await?;
     }
+    // After the bookmark, which creates the position row the count is kept on.
+    if let Some(count) = entry
+        .status_info
+        .as_ref()
+        .and_then(|i| i.times_started_reading)
+        .filter(|n| *n >= 0)
+    {
+        store_times_started(tx, auth.device_id, uuid, count).await?;
+    }
     Ok(())
 }
 
-/// Apply a `StatusInfo` block's read-status write.
+/// Log the keys a device's `StatusInfo` carries, names only, the first time each device
+/// sends one this process: which reread evidence a firmware sends is only known from
+/// hardware (see `docs/kobo.md`).
+fn log_status_keys_once(device_id: i64, info: &dto::StatusInfo) {
+    static LOGGED: OnceLock<Mutex<HashSet<i64>>> = OnceLock::new();
+    let first = LOGGED
+        .get_or_init(Default::default)
+        .lock()
+        .map(|mut seen| seen.insert(device_id))
+        .unwrap_or(false);
+    if first {
+        tracing::info!(
+            device_id,
+            keys = ?info.received_keys(),
+            "kobo StatusInfo keys received"
+        );
+    }
+}
+
+/// Apply a `StatusInfo` block, dated by its own `LastModified`, else the entry's stamp,
+/// else now; every clock is clamped to now.
 async fn apply_status_info(
     tx: &mut Transaction<'_, Sqlite>,
-    user_id: i64,
+    auth: &KoboAuthUser,
     uuid: &str,
+    entry: &dto::StateEntry,
     info: &dto::StatusInfo,
 ) -> Result<(), Response> {
-    let update = SetReadStatus::legacy(uuid.to_owned(), map_status(&info.status));
-    match db::read_status::set_read_status_from_tx(tx, user_id, &update, ReadOrigin::Kobo).await {
-        Ok(_) => Ok(()),
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
+    let status_at = info
+        .last_modified
+        .as_deref()
+        .and_then(dto::parse_kobo_timestamp)
+        .map(|at| at.min(now));
+    let entry_at = entry
+        .last_modified
+        .as_deref()
+        .or(entry.priority_timestamp.as_deref())
+        .and_then(dto::parse_kobo_timestamp);
+    let report = db::kobo::status::StatusReport {
+        device_id: auth.device_id,
+        status: db::kobo::status::KoboStatus::from_token(&info.status),
+        status_at,
+        at: status_at.or(entry_at).unwrap_or(now).min(now),
+        times_started: info.times_started_reading.filter(|n| *n >= 0),
+        last_started: info
+            .last_time_started_reading
+            .as_deref()
+            .and_then(dto::parse_kobo_timestamp)
+            .map(|at| at.min(now)),
+    };
+    match db::kobo::status::apply_status_tx(tx, auth.user_id, uuid, &report).await {
+        Ok(()) => Ok(()),
         // A state push for a book the server never indexed is not fatal
         // to the sync — log and keep the success envelope.
         Err(db::read_status::ReadStatusError::BookNotFound) => {
             tracing::warn!(%uuid, "kobo state PUT for unknown book");
             Ok(())
         }
-        Err(db::read_status::ReadStatusError::Sqlx(e)) => Err(internal("kobo set_read_status", e)),
+        Err(db::read_status::ReadStatusError::Sqlx(e)) => Err(internal("kobo apply_status", e)),
+    }
+}
+
+/// Keep the device's `TimesStartedReading`, so its next rise past it reads as a reread.
+async fn store_times_started(
+    tx: &mut Transaction<'_, Sqlite>,
+    device_id: i64,
+    uuid: &str,
+    count: i64,
+) -> Result<(), Response> {
+    match db::kobo::status::store_times_started_tx(tx, device_id, uuid, count).await {
+        Ok(_) | Err(db::read_status::ReadStatusError::BookNotFound) => Ok(()),
+        Err(db::read_status::ReadStatusError::Sqlx(e)) => {
+            Err(internal("kobo store_times_started", e))
+        }
     }
 }
 
@@ -297,15 +371,5 @@ async fn derive_cfi_for_location(
             tracing::warn!(%uuid, error = %e, "kobo span→cfi task panicked");
             None
         }
-    }
-}
-
-/// Map a Kobo `StatusInfo.Status` token to the internal read status. Unknown
-/// tokens (and `ReadyToRead`) fall back to `Unread`.
-fn map_status(kobo: &str) -> ReadStatus {
-    match kobo {
-        "Finished" => ReadStatus::Finished,
-        "Reading" => ReadStatus::Reading,
-        _ => ReadStatus::Unread,
     }
 }

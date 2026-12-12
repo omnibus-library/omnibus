@@ -1,5 +1,6 @@
 //! Contract tests for `GET`/`PUT /koreader/v1/books/{uuid}/state`: what a KOReader write
-//! leaves for the web and iOS readers, and who wins when two devices disagree.
+//! leaves for the web and iOS readers, and who wins when two devices disagree. The six
+//! statuses' mapping to KOReader's tokens lives in `status`.
 
 use axum::{http::StatusCode, response::Response};
 use omnibus_db as db;
@@ -18,6 +19,8 @@ use crate::backend::{rest_router, AppState};
 use super::super::test_support::{
     fixture, seeded_two_chapter_epub, SECOND_PARAGRAPH_CFI, SECOND_PARAGRAPH_XPOINTER,
 };
+
+mod status;
 
 const MISSING: &str = "99999999-9999-9999-9999-999999999999";
 
@@ -220,25 +223,6 @@ mod put {
             (status.status, status.updated_at),
             (ReadStatus::Finished, t2)
         );
-    }
-
-    #[tokio::test]
-    async fn put_state_does_not_sync_an_abandoned_status() {
-        let (app, pool, token, uid, uuid) = seeded().await;
-        web_status(&pool, uid, &uuid, ReadStatus::Finished, now() - 100).await;
-
-        let res = put(
-            &app,
-            &token,
-            &uuid,
-            json!({ "percent": 30, "status": "abandoned", "event_at": now() - 5 }),
-        )
-        .await;
-
-        assert_eq!(res.status(), StatusCode::OK);
-        let (epub, status) = web_view(&pool, uid, &uuid).await;
-        assert_eq!(epub.unwrap().progress_percent, Some(30));
-        assert_eq!(status.unwrap().status, ReadStatus::Finished);
     }
 
     #[tokio::test]
