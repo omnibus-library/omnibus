@@ -35,6 +35,40 @@ interface AuthRepository {
         password: String,
         createAccount: Boolean = false,
     ): AuthNewLibraryResult
+
+    /**
+     * Deletes the reader's account on [libraryId]'s server (`DELETE api/auth/account`), confirming with [password].
+     * It uses that library's address and token, so it works for an inactive library too, and a 401 clears only that
+     * library's token. Nothing is removed locally here: the caller removes the library after [AuthDeleteAccountResult.Deleted].
+     */
+    suspend fun deleteAccount(libraryId: String, password: String): AuthDeleteAccountResult
+}
+
+/** The outcome of deleting an account. Only [Deleted] changes anything on the server; [SessionEnded] clears a token. */
+sealed interface AuthDeleteAccountResult {
+    /** The server deleted the account (2xx). */
+    data object Deleted : AuthDeleteAccountResult
+
+    /** The password was wrong (403). */
+    data object IncorrectPassword : AuthDeleteAccountResult
+
+    /** The account is locked for [retryAfterSeconds] (429 with a numeric `Retry-After`). */
+    data class Locked(val retryAfterSeconds: Long) : AuthDeleteAccountResult
+
+    /** Rate limited with no wait to report (429 without a numeric `Retry-After`, as the per-IP limiter answers). */
+    data object TooManyAttempts : AuthDeleteAccountResult
+
+    /** The account is the server's only administrator (409). */
+    data object LastAdmin : AuthDeleteAccountResult
+
+    /** The session is gone (401), and that library's token has been cleared. */
+    data object SessionEnded : AuthDeleteAccountResult
+
+    /** The request failed before the server responded. The account may or may not be deleted. */
+    data object Unreachable : AuthDeleteAccountResult
+
+    /** Any other status, or no library, token or usable address to send to. */
+    data object ServerError : AuthDeleteAccountResult
 }
 
 // #371
