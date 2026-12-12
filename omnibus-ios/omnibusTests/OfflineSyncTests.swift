@@ -1531,6 +1531,11 @@ struct UserScopedPrefixTests {
             CacheKey.reviews(uuid),
             CacheKey.myReviews,
             CacheKey.readStatus(uuid),
+            CacheKey.reads(uuid),
+            CacheKey.readSessions(7),
+            ReadHandleStore.key(uuid),
+            // The server answers a status clause for the viewer, so this page is theirs too.
+            libraryPage(filteredBy: [FilterClause(field: .status, mode: .include, values: ["dnf"])]),
             CacheKey.playbackRate(uuid),
             CacheKey.stats(.week),
         ]

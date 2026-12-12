@@ -95,7 +95,11 @@ private struct StatsExclusionsForm: View {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
                     SectionLabel("Books to leave out")
                         .screenPadding()
-                    LibraryFilterBar(store: store, viewerId: app.user?.id)
+                    LibraryFilterBar(
+                        store: store, viewerId: app.user?.id,
+                        // A status clause would feed the stats back into themselves; the server refuses one.
+                        fields: FilterField.allCases.filter { $0 != .status }
+                    )
                 }
                 preview.screenPadding()
                 if let error {

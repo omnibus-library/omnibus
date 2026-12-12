@@ -23,10 +23,11 @@ struct LibraryFilter: Equatable, Sendable {
     /// The reader's library filter, ANDed with everything above.
     var clauses: [FilterClause] = []
 
-    /// Whether the mirror can answer this filter. A shelf clause it can't: who
-    /// is on which shelf is the server's to say, and guessing would serve
-    /// unfiltered rows as if they were filtered.
-    var isMirrorAnswerable: Bool { !clauses.contains { $0.field == .shelf } }
+    /// Whether the mirror can answer this filter. A shelf or status clause it
+    /// can't: who is on which shelf, and where the reader is with each book,
+    /// are the server's to say, and guessing would serve unfiltered rows as if
+    /// they were filtered.
+    var isMirrorAnswerable: Bool { !clauses.contains { $0.field.isServerOnly } }
 
     static let none = LibraryFilter()
 }
@@ -627,7 +628,7 @@ actor LibraryIndex {
         case .format: member = "\(eachElement(of: "formats")) value"
         case .author: member = "\(eachElement(of: "creators")) json_extract(value, '$.name')"
         case .series: member = "WHERE json_extract(CAST(payload AS TEXT), '$.series')"
-        case .shelf: return nil
+        case .shelf, .status: return nil
         }
         let not = clause.mode == .exclude ? "NOT " : ""
         return (sql: "\(not)EXISTS (SELECT 1 \(member) COLLATE NOCASE IN \(list))", bindings: values)

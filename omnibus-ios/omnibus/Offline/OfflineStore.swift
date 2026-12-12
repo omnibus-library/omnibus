@@ -748,6 +748,35 @@ actor OfflineStore {
         return id
     }
 
+    /// Queue a read-status choice (a `PUT /api/read-status` body), dropping the
+    /// pending choices of the same kind it replaces (`ReadStatusQueue.replaced`)
+    /// so a finish queued earlier still reaches the server. One transaction,
+    /// like `enqueueFieldPatch`.
+    @discardableResult
+    func enqueueReadStatus(kind: String, path: String, body: Data) -> Int64 {
+        guard isOpen else { return 0 }
+        exec("BEGIN IMMEDIATE")
+        deleteOps(ReadStatusQueue.replaced(by: pendingOps(kind: kind), adding: body))
+        let id = insertOp(kind: kind, path: path, method: "PUT", body: body)
+        exec(id == 0 ? "ROLLBACK" : "COMMIT")
+        return id
+    }
+
+    /// Every op of `kind` still waiting to replay, oldest first.
+    private func pendingOps(kind: String) -> [PendingOp] {
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        let sql = """
+            SELECT id, kind, path, method, body, created_at, attempts, last_error
+            FROM ops WHERE kind = ? AND last_error IS NULL ORDER BY id
+            """
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        bind(stmt, 1, kind)
+        var ops: [PendingOp] = []
+        while sqlite3_step(stmt) == SQLITE_ROW { ops.append(readOp(stmt)) }
+        return ops
+    }
+
     /// Drop every op of `kind` still waiting to replay; held-aside rejections stay.
     private func deletePendingOps(kind: String) {
         var stmt: OpaquePointer?
@@ -1498,7 +1527,7 @@ actor OfflineStore {
         "bookmarks:", "journals:", "rating:", "ratings_others:", "shelves", "shelf:",
         "shelf_page:", "shelf_previews", "stats:", "reader_cfi:", "audio_pos:",
         "audio_rate:", "read_status:", "shelves_with:", "syncprompt:", "reviews:",
-        "my_reviews",
+        "my_reviews", "reads:", "read_sessions:", ReadHandleStore.prefix,
     ]
 
     /// Whether the account-switch wipe removes `key`: a user-scoped prefix, or
@@ -1507,6 +1536,7 @@ actor OfflineStore {
     static func isUserScoped(_ key: String) -> Bool {
         userScopedPrefixes.contains { key.hasPrefix($0) }
             || (key.hasPrefix(CacheKey.libraryPagePrefix) && key.contains(CacheKey.shelfClauseMarker))
+            || (key.hasPrefix(CacheKey.libraryPagePrefix) && key.contains(CacheKey.statusClauseMarker))
     }
 
     /// Record which account this device's replica belongs to; when a different
@@ -1522,6 +1552,7 @@ actor OfflineStore {
                 cacheDeletePrefix(prefix)
             }
             cacheDeletePrefix(CacheKey.libraryPagePrefix, containing: CacheKey.shelfClauseMarker)
+            cacheDeletePrefix(CacheKey.libraryPagePrefix, containing: CacheKey.statusClauseMarker)
             clearOps()
         }
         metaPut("last_user", username)
