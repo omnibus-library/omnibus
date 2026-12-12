@@ -10,8 +10,8 @@ struct HouseholdReviewsView: View {
 
     /// `nil` until the read answers, which is not the same as a household with no reviews.
     @State private var reviews: BookReviews?
-    /// Unread until the status answers, so a spoiler stays veiled until it says finished.
-    @State private var readStatus: ReadStatus = .unread
+    /// False until the status answers, so a spoiler stays veiled until it says you finished a read.
+    @State private var hasFinishedRead = false
 
     var body: some View {
         Group {
@@ -20,7 +20,7 @@ struct HouseholdReviewsView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         HouseholdHeading(reviews: reviews)
                         ForEach(reviews.others) { review in
-                            OtherReviewRow(review: review, viewerStatus: readStatus)
+                            OtherReviewRow(review: review, hasFinishedRead: hasFinishedRead)
                         }
                     }
                     .screenPadding()
@@ -41,7 +41,7 @@ struct HouseholdReviewsView: View {
         }
         .task {
             for await record in UserDataService.readStatus(uuid: uuid).values() {
-                readStatus = record.status
+                hasFinishedRead = record.finishedBefore
             }
         }
     }

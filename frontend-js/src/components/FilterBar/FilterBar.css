@@ -155,6 +155,11 @@
 .fb-opt input:disabled {
   cursor: not-allowed;
 }
+.fb-opt-glyph {
+  display: inline-flex;
+  flex: none;
+  color: var(--ink-2);
+}
 .fb-opt-label {
   flex: 1 1 auto;
   min-width: 0;

@@ -109,6 +109,7 @@ async fn api_cross_format_resume_serves_a_mapped_candidate() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(2_000),
+            read_client_id: None,
         },
     )
     .await
@@ -375,6 +376,7 @@ async fn api_sync_point_declares_and_conflicts_map_to_409() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(1_000),
+            read_client_id: None,
         },
     )
     .await
@@ -472,6 +474,7 @@ async fn api_sync_point_relinks_a_single_file_book_whose_audio_changed() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(1_000),
+            read_client_id: None,
         },
     )
     .await

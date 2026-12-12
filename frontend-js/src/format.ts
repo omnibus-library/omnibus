@@ -264,6 +264,16 @@ export function formatLongDate(unixSecs: number, timeZone?: string): string {
   });
 }
 
+/** A unix-seconds time as the reader's calendar day with the month cut short, "Dec 1, 2026". */
+export function formatMediumDate(unixSecs: number, timeZone?: string): string {
+  return new Date(unixSecs * 1000).toLocaleDateString("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
 /** A unix-seconds time as a short day, "Oct 19", with the year ("Oct 19, 2025") only when it isn't `now`'s. */
 export function formatShortDate(
   unixSecs: number,

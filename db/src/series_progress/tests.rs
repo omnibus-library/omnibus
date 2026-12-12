@@ -1,11 +1,13 @@
 //! Tests for hiding a series from a reader's home page and for listing the
 //! series a reader is partway through.
 
-use omnibus_shared::{BookReading, EbookMetadata, MetadataOverrides, ReadStatus, SetReadStatus};
+use omnibus_shared::{
+    BookReading, EbookMetadata, MetadataOverrides, ReadStatus, ReadingStatus, SetReadStatus,
+};
 
 use super::*;
 use crate::metadata_overrides::upsert_metadata_overrides;
-use crate::read_status::{set_read_status_at_tx, start_unread_at_tx};
+use crate::read_status::set_read_status_at_tx;
 use crate::test_support::*;
 
 fn book(uuid: &str) -> EbookMetadata {
@@ -15,10 +17,11 @@ fn book(uuid: &str) -> EbookMetadata {
     }
 }
 
-fn state(uuid: &str, status: ReadStatus, last_read_at: Option<i64>) -> BookReading {
+fn state(uuid: &str, status: ReadingStatus, last_read_at: Option<i64>) -> BookReading {
     BookReading {
         book_uuid: uuid.into(),
-        status,
+        status: status.into(),
+        reading_status: status,
         last_read_at,
         ..Default::default()
     }
@@ -168,8 +171,8 @@ async fn hide_propagates_db_error_when_pool_is_closed() {
 fn next_book_picks_the_reading_book_read_last() {
     let books = [book("a"), book("b"), book("c")];
     let reading = [
-        state("a", ReadStatus::Reading, Some(20)),
-        state("b", ReadStatus::Reading, Some(10)),
+        state("a", ReadingStatus::Reading, Some(20)),
+        state("b", ReadingStatus::Reading, Some(10)),
     ];
 
     assert_eq!(next_uuid(&books, &reading).as_deref(), Some("a"));
@@ -179,8 +182,8 @@ fn next_book_picks_the_reading_book_read_last() {
 fn next_book_prefers_the_later_book_when_reading_times_tie() {
     let books = [book("a"), book("b")];
     let reading = [
-        state("a", ReadStatus::Reading, Some(10)),
-        state("b", ReadStatus::Reading, Some(10)),
+        state("a", ReadingStatus::Reading, Some(10)),
+        state("b", ReadingStatus::Reading, Some(10)),
     ];
 
     assert_eq!(next_uuid(&books, &reading).as_deref(), Some("b"));
@@ -189,7 +192,7 @@ fn next_book_prefers_the_later_book_when_reading_times_tie() {
 #[test]
 fn next_book_starts_the_first_unread_book_when_nothing_is_being_read() {
     let books = [book("a"), book("b"), book("c")];
-    let reading = [state("a", ReadStatus::Finished, Some(10))];
+    let reading = [state("a", ReadingStatus::Finished, Some(10))];
 
     assert_eq!(next_uuid(&books, &reading).as_deref(), Some("b"));
 }
@@ -198,8 +201,8 @@ fn next_book_starts_the_first_unread_book_when_nothing_is_being_read() {
 fn next_book_counts_a_book_marked_unread_as_unread() {
     let books = [book("a"), book("b")];
     let reading = [
-        state("a", ReadStatus::Finished, Some(10)),
-        state("b", ReadStatus::Unread, None),
+        state("a", ReadingStatus::Finished, Some(10)),
+        state("b", ReadingStatus::Unread, None),
     ];
 
     assert_eq!(next_uuid(&books, &reading).as_deref(), Some("b"));
@@ -208,9 +211,70 @@ fn next_book_counts_a_book_marked_unread_as_unread() {
 #[test]
 fn next_book_returns_nothing_once_every_book_is_finished() {
     let books = [book("a")];
-    let reading = [state("a", ReadStatus::Finished, Some(10))];
+    let reading = [state("a", ReadingStatus::Finished, Some(10))];
 
     assert_eq!(next_uuid(&books, &reading), None);
+}
+
+#[test]
+fn next_book_skips_a_dnf_book() {
+    let books = [book("a"), book("b"), book("c")];
+    let reading = [
+        state("a", ReadingStatus::Finished, Some(10)),
+        state("b", ReadingStatus::Dnf, Some(20)),
+    ];
+
+    assert_eq!(next_uuid(&books, &reading).as_deref(), Some("c"));
+}
+
+#[test]
+fn next_book_offers_a_want_to_read_book() {
+    let books = [book("a"), book("b")];
+    let reading = [
+        state("a", ReadingStatus::Finished, Some(10)),
+        state("b", ReadingStatus::WantToRead, Some(20)),
+    ];
+
+    assert_eq!(next_uuid(&books, &reading).as_deref(), Some("b"));
+}
+
+#[test]
+fn next_book_follows_a_reread_whatever_the_next_status() {
+    let books = [book("a"), book("b"), book("c")];
+    let finished_series = [
+        state("a", ReadingStatus::Rereading, Some(30)),
+        state("b", ReadingStatus::Finished, Some(10)),
+        state("c", ReadingStatus::Finished, Some(20)),
+    ];
+    assert_eq!(next_uuid(&books, &finished_series).as_deref(), Some("b"));
+
+    let toward_dnf = [
+        state("a", ReadingStatus::Rereading, Some(30)),
+        state("b", ReadingStatus::Dnf, Some(10)),
+    ];
+    assert_eq!(next_uuid(&books, &toward_dnf).as_deref(), Some("b"));
+}
+
+#[test]
+fn next_book_stays_on_a_reread_of_the_last_book() {
+    let books = [book("a"), book("b")];
+    let reading = [
+        state("a", ReadingStatus::Finished, Some(10)),
+        state("b", ReadingStatus::Rereading, Some(20)),
+    ];
+
+    assert_eq!(next_uuid(&books, &reading).as_deref(), Some("b"));
+}
+
+#[test]
+fn next_book_takes_the_open_book_read_last_over_an_older_reread() {
+    let books = [book("a"), book("b"), book("c")];
+    let reading = [
+        state("a", ReadingStatus::Rereading, Some(10)),
+        state("c", ReadingStatus::Reading, Some(20)),
+    ];
+
+    assert_eq!(next_uuid(&books, &reading).as_deref(), Some("c"));
 }
 
 #[tokio::test]
@@ -283,6 +347,57 @@ async fn in_progress_leaves_out_a_series_whose_only_marks_are_unread() {
     mark_status(&pool, reader, &beta, ReadStatus::Unread).await;
 
     assert!(listed(&pool, reader).await.is_empty());
+}
+
+#[tokio::test]
+async fn in_progress_leaves_out_a_series_whose_only_started_book_is_dnf() {
+    let pool = crate::pool::init_db("sqlite::memory:").await.unwrap();
+    seed_series_library(&pool).await;
+    let reader = seed_user(&pool, "reader").await;
+    let beta = uuid_by_title(&pool, "Beta One").await;
+    place_position(&pool, reader, &beta, 30, 1_000).await;
+    choose_status(&pool, reader, &beta, ReadingStatus::Dnf).await;
+
+    assert!(listed(&pool, reader).await.is_empty());
+}
+
+#[tokio::test]
+async fn in_progress_skips_a_dnf_book_for_the_next_one() {
+    let pool = crate::pool::init_db("sqlite::memory:").await.unwrap();
+    seed_series_library(&pool).await;
+    let reader = seed_user(&pool, "reader").await;
+    let one = uuid_by_title(&pool, "Gamma One").await;
+    let novella = uuid_by_title(&pool, "Gamma Novella").await;
+    choose_status(&pool, reader, &one, ReadingStatus::Finished).await;
+    choose_status(&pool, reader, &novella, ReadingStatus::Dnf).await;
+
+    let rows = listed(&pool, reader).await;
+    assert_eq!(names(&rows), ["Gamma"]);
+    assert_eq!(
+        rows[0].next_book_uuid,
+        uuid_by_title(&pool, "Gamma Three").await
+    );
+}
+
+#[tokio::test]
+async fn in_progress_lists_a_finished_series_being_reread_with_the_book_after() {
+    let pool = crate::pool::init_db("sqlite::memory:").await.unwrap();
+    seed_series_library(&pool).await;
+    let reader = seed_user(&pool, "reader").await;
+    let one = uuid_by_title(&pool, "Alpha One").await;
+    let two = uuid_by_title(&pool, "Alpha Two").await;
+    choose_status(&pool, reader, &one, ReadingStatus::Finished).await;
+    choose_status(&pool, reader, &two, ReadingStatus::Finished).await;
+    assert!(listed(&pool, reader).await.is_empty());
+
+    choose_status(&pool, reader, &one, ReadingStatus::Reading).await;
+    let rows = listed(&pool, reader).await;
+    assert_eq!(names(&rows), ["Alpha"]);
+    assert_eq!(rows[0].next_book_uuid, two);
+    let counts = crate::series_reading(&pool, reader, &["/lib"])
+        .await
+        .unwrap();
+    assert_eq!((counts[0].finished, counts[0].reading), (2, 0));
 }
 
 #[tokio::test]
@@ -415,10 +530,7 @@ async fn a_newer_device_status_of_reading_brings_the_series_back() {
     let saga = hide_saga_for(&pool, &[reader]).await;
     let mut tx = pool.begin().await.unwrap();
 
-    let reading = SetReadStatus {
-        book_uuid: one,
-        status: ReadStatus::Reading,
-    };
+    let reading = SetReadStatus::legacy(one, ReadStatus::Reading);
     set_read_status_at_tx(&mut tx, reader, &reading, i64::MAX / 2)
         .await
         .unwrap();
@@ -436,10 +548,7 @@ async fn a_stale_device_status_leaves_the_series_hidden() {
     let saga = hide_saga_for(&pool, &[reader]).await;
     let mut tx = pool.begin().await.unwrap();
 
-    let reading = SetReadStatus {
-        book_uuid: one,
-        status: ReadStatus::Reading,
-    };
+    let reading = SetReadStatus::legacy(one, ReadStatus::Reading);
     // Older than the unread mark just written, so the write loses.
     set_read_status_at_tx(&mut tx, reader, &reading, 1_000)
         .await
@@ -450,18 +559,20 @@ async fn a_stale_device_status_leaves_the_series_hidden() {
 }
 
 #[tokio::test]
-async fn a_koreader_position_on_an_unread_book_brings_the_series_back() {
+async fn a_position_on_an_unread_book_brings_the_series_back() {
     let (pool, _guard) = seed_discovery_fixture().await;
     let reader = seed_user(&pool, "reader").await;
     let one = saga_book(&pool).await;
-    mark_status(&pool, reader, &one, ReadStatus::Unread).await;
-    let saga = hide_saga_for(&pool, &[reader]).await;
     let mut tx = pool.begin().await.unwrap();
-
-    start_unread_at_tx(&mut tx, reader, &one, i64::MAX / 2)
+    let unread = SetReadStatus::legacy(one.clone(), ReadStatus::Unread);
+    set_read_status_at_tx(&mut tx, reader, &unread, 1_000)
         .await
         .unwrap();
     tx.commit().await.unwrap();
+    let saga = hide_saga_for(&pool, &[reader]).await;
+
+    // A position newer than the Unread mark opens a read: a new start.
+    place_position(&pool, reader, &one, 10, i64::MAX / 2).await;
 
     assert!(!is_hidden(&pool, reader, saga).await.unwrap());
 }
@@ -493,10 +604,7 @@ async fn a_rolled_back_start_leaves_the_series_hidden() {
     let saga = hide_saga_for(&pool, &[reader]).await;
     let mut tx = pool.begin().await.unwrap();
 
-    let reading = SetReadStatus {
-        book_uuid: saga_book(&pool).await,
-        status: ReadStatus::Reading,
-    };
+    let reading = SetReadStatus::legacy(saga_book(&pool).await, ReadStatus::Reading);
     crate::read_status::set_read_status_tx(&mut tx, reader, &reading)
         .await
         .unwrap();
@@ -516,10 +624,7 @@ async fn a_start_dated_before_the_hide_leaves_the_series_hidden() {
     // An offline device syncing late: both starts happened before the hide.
     place_position(&pool, reader, &one, 10, 1_000).await;
     let mut tx = pool.begin().await.unwrap();
-    let reading = SetReadStatus {
-        book_uuid: two,
-        status: ReadStatus::Reading,
-    };
+    let reading = SetReadStatus::legacy(two, ReadStatus::Reading);
     set_read_status_at_tx(&mut tx, reader, &reading, 1_000)
         .await
         .unwrap();

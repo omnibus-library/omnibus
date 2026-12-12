@@ -8,10 +8,11 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 
 use omnibus_shared::{
     AudiobookPlaybackRateRecord, AudiobookPlaybackRateUpdate, BookProgress, ProgressFormat,
-    ProgressRecord, ProgressUpdate,
+    ProgressRecord, ProgressUpdate, ReadOrigin,
 };
 use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
+use crate::read_status::Activity;
 use crate::{resolve_canonical_book_uuid, resolve_canonical_book_uuid_exec};
 
 use super::enrich::{enrich_record, PositionDetail};
@@ -33,6 +34,7 @@ pub async fn attach_derived_kobo_location(
     let book_uuid = resolve_canonical_book_uuid(pool, book_uuid)
         .await?
         .ok_or(ProgressError::BookNotFound)?;
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let attached: Option<Option<i64>> = sqlx::query_scalar(
         "UPDATE reading_progress
             SET kobo_location = ?,
@@ -47,7 +49,7 @@ pub async fn attach_derived_kobo_location(
     .bind(user_id)
     .bind(&book_uuid)
     .bind(expected_client_updated_at)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await?;
     // This is the third writer of `progress_percent`, and the ledger has to see
     // all three or it silently under-counts: a CFI-only write ledgers nothing,
@@ -57,16 +59,16 @@ pub async fn attach_derived_kobo_location(
     // existing value re-observes that value — which the mark has already seen,
     // so it accrues nothing — instead of dragging the mark to a lower one.
     if let Some(Some(settled)) = attached {
-        ledger::observe_percent(
-            pool,
+        observe_settled_percent(
+            &mut tx,
             user_id,
             &book_uuid,
-            ProgressFormat::Epub,
             settled,
             expected_client_updated_at,
         )
         .await?;
     }
+    tx.commit().await?;
     Ok(attached.is_some())
 }
 
@@ -85,6 +87,7 @@ pub async fn attach_derived_percent(
     let book_uuid = resolve_canonical_book_uuid(pool, book_uuid)
         .await?
         .ok_or(ProgressError::BookNotFound)?;
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let result = sqlx::query(
         "UPDATE reading_progress
             SET progress_percent = ?
@@ -96,7 +99,7 @@ pub async fn attach_derived_percent(
     .bind(user_id)
     .bind(&book_uuid)
     .bind(expected_client_updated_at)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
     let attached = result.rows_affected() > 0;
     if attached {
@@ -106,17 +109,48 @@ pub async fn attach_derived_percent(
         // position's own event time, since the derivation runs off the request
         // path and its completion moment says nothing about when the reading
         // happened.
-        ledger::observe_percent(
-            pool,
+        observe_settled_percent(
+            &mut tx,
             user_id,
             &book_uuid,
-            ProgressFormat::Epub,
             percent,
             expected_client_updated_at,
         )
         .await?;
     }
+    tx.commit().await?;
     Ok(attached)
+}
+
+/// Ledger a percent an attach settled, and report it to the read-status rules as a
+/// position that didn't move: the position the upsert stored is unchanged, only now
+/// measurable, so it can count as reading forward but never as a new start.
+async fn observe_settled_percent(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    book_uuid: &str,
+    percent: i64,
+    observed_at: i64,
+) -> Result<(), ProgressError> {
+    let forward = ledger::observe_percent_tx(
+        tx,
+        user_id,
+        book_uuid,
+        ProgressFormat::Epub,
+        percent,
+        observed_at,
+    )
+    .await?;
+    let activity = Activity::position(
+        observed_at,
+        false,
+        forward,
+        Some(percent),
+        None,
+        ReadOrigin::Web,
+    );
+    crate::read_status::record_activity_tx(tx, user_id, book_uuid, &activity).await?;
+    Ok(())
 }
 
 /// Derive the whole-book visible-text percent for a stored epub CFI from the

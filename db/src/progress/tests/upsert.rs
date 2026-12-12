@@ -23,6 +23,7 @@ async fn upsert_round_trips_epub_position() {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: None,
+        read_client_id: None,
     };
     let saved = upsert_progress(&pool, user, &upd).await.unwrap();
     assert_eq!(saved.book_uuid, uuid);
@@ -54,6 +55,7 @@ async fn upsert_round_trips_a_percent_only_epub_position() {
         kobo_location: Some(loc.into()),
         client_updated_at: None,
         book_file_id: None,
+        read_client_id: None,
     };
 
     let saved = upsert_progress(&pool, user, &upd).await.unwrap();
@@ -89,6 +91,7 @@ async fn upsert_replaces_a_web_cfi_row_with_a_kobo_position_atomically() {
             kobo_location: None,
             client_updated_at: Some(100),
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -106,6 +109,7 @@ async fn upsert_replaces_a_web_cfi_row_with_a_kobo_position_atomically() {
             kobo_location: Some("{}".into()),
             client_updated_at: Some(200),
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -135,6 +139,7 @@ async fn upsert_replaces_a_kobo_position_row_with_a_web_cfi_atomically() {
             kobo_location: Some("{}".into()),
             client_updated_at: Some(100),
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -152,6 +157,7 @@ async fn upsert_replaces_a_kobo_position_row_with_a_web_cfi_atomically() {
             kobo_location: None,
             client_updated_at: Some(200),
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -184,6 +190,7 @@ async fn upsert_rejects_a_stale_write_wholly_without_field_bleed() {
             kobo_location: None,
             client_updated_at: Some(200),
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -201,6 +208,7 @@ async fn upsert_rejects_a_stale_write_wholly_without_field_bleed() {
             kobo_location: Some("{}".into()),
             client_updated_at: Some(100),
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -225,6 +233,7 @@ async fn upsert_is_last_write_wins() {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: None,
+        read_client_id: None,
     };
     upsert_progress(&pool, user, &first).await.unwrap();
     let second = ProgressUpdate {
@@ -236,6 +245,7 @@ async fn upsert_is_last_write_wins() {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: None,
+        read_client_id: None,
     };
     let saved = upsert_progress(&pool, user, &second).await.unwrap();
     assert_eq!(saved.epub_cfi.as_deref(), Some("epubcfi(/6/12!/4/8/3:7)"));
@@ -258,6 +268,7 @@ async fn upsert_rejects_older_client_write_and_returns_the_stored_newer_record()
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(2000),
+        read_client_id: None,
     };
     upsert_progress(&pool, user, &newer).await.unwrap();
 
@@ -270,6 +281,7 @@ async fn upsert_rejects_older_client_write_and_returns_the_stored_newer_record()
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(1000),
+        read_client_id: None,
     };
     let result = upsert_progress(&pool, user, &stale_replay).await.unwrap();
 
@@ -306,6 +318,7 @@ async fn upsert_accepts_a_write_with_a_strictly_newer_client_timestamp() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(1000),
+            read_client_id: None,
         },
     )
     .await
@@ -323,6 +336,7 @@ async fn upsert_accepts_a_write_with_a_strictly_newer_client_timestamp() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(2000),
+            read_client_id: None,
         },
     )
     .await
@@ -352,6 +366,7 @@ async fn upsert_clamps_a_future_client_timestamp_to_server_now() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(far_future),
+            read_client_id: None,
         },
     )
     .await
@@ -390,6 +405,7 @@ async fn upsert_defaults_missing_client_timestamp_to_server_now() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: None,
+            read_client_id: None,
         },
     )
     .await
@@ -426,6 +442,7 @@ async fn upsert_overwrites_a_row_whose_stored_client_updated_at_is_null() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(200),
+            read_client_id: None,
         },
     )
     .await
@@ -457,6 +474,7 @@ async fn isolates_per_user_book_format() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: None,
+            read_client_id: None,
         },
     )
     .await
@@ -473,6 +491,7 @@ async fn isolates_per_user_book_format() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: None,
+            read_client_id: None,
         },
     )
     .await
@@ -511,6 +530,7 @@ async fn upsert_unknown_book_is_not_found() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: None,
+            read_client_id: None,
         },
     )
     .await;
@@ -539,6 +559,7 @@ async fn upsert_stores_a_blank_cfi_as_null_never_as_an_anchor() {
             kobo_location: None,
             client_updated_at: Some(100),
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -556,6 +577,7 @@ async fn upsert_stores_a_blank_cfi_as_null_never_as_an_anchor() {
             kobo_location: None,
             client_updated_at: Some(200),
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await

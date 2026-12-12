@@ -9,9 +9,10 @@ import Foundation
 import Observation
 
 /// The book attribute a clause matches. Raw values are the shared wire tokens;
-/// declaration order is the facet row's. A `shelf` value is a shelf id.
+/// declaration order is the facet row's. A `shelf` value is a shelf id; a
+/// `status` value a reading-status token, matched against the asking reader.
 enum FilterField: String, CaseIterable, Codable, Hashable, Sendable, Identifiable {
-    case shelf, tag, genre, author, series, format
+    case shelf, tag, genre, author, series, format, status
 
     var id: Self { self }
 
@@ -23,8 +24,13 @@ enum FilterField: String, CaseIterable, Codable, Hashable, Sendable, Identifiabl
         case .author: "Author"
         case .series: "Series"
         case .format: "Format"
+        case .status: "Status"
         }
     }
+
+    /// Whether only the server can answer a clause on this field: who is on
+    /// which shelf, and the reader's own statuses, aren't in the mirror.
+    var isServerOnly: Bool { self == .shelf || self == .status }
 }
 
 /// Whether a clause keeps the books that match it or drops them.
@@ -67,6 +73,7 @@ struct FilterClause: Codable, Hashable, Sendable {
         let name = switch field {
         case .format: first.uppercased()
         case .shelf: shelfName(first, in: shelves, viewerId: viewerId)
+        case .status: ReadingStatus(rawValue: first)?.label ?? first
         default: first
         }
         let exclusion = mode == .exclude ? "not " : ""
@@ -151,6 +158,7 @@ struct LibraryFilterPreference: Equatable, Sendable {
 /// view, which only the mirror answers.
 enum LibraryFilterError: LocalizedError {
     case needsConnection
+    /// A shelf or status clause under the Offline view, which only the mirror answers.
     case shelfOnDevice
 
     static let connectionNotice =
@@ -161,7 +169,7 @@ enum LibraryFilterError: LocalizedError {
         case .needsConnection:
             Self.connectionNotice
         case .shelfOnDevice:
-            "Shelf filters can't be combined with the Offline view: it only knows what's on this device. Clear them to browse your downloads."
+            "Shelf and Status filters can't be combined with the Offline view: it only knows what's on this device. Clear them to browse your downloads."
         }
     }
 

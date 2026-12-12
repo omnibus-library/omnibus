@@ -5,6 +5,7 @@ import {
   useId,
   useRef,
 } from "react";
+import { CheckGlyph } from "../Glyphs/Glyphs";
 import "./MoreMenu.css";
 
 export type MoreMenuItem = {
@@ -21,6 +22,8 @@ export type MoreMenuItem = {
   note?: string;
   /** A second line under the label, read as the item's description rather than its name. */
   description?: string;
+  /** The item's spoken name, when it should say more than the label shows. */
+  ariaLabel?: string;
   /** Leaves the menu open once chosen, for a checkbox among several that can be ticked together. */
   keepOpen?: boolean;
 };
@@ -38,6 +41,7 @@ export function MoreMenu({
   onClose,
   radio = false,
   checkBesideIcon = false,
+  checkAtEnd = false,
 }: {
   label: string;
   items: MoreMenuItem[];
@@ -46,10 +50,13 @@ export function MoreMenu({
   radio?: boolean;
   /** Keep the check in the gutter of an item that also has an icon, instead of the icon replacing it. */
   checkBesideIcon?: boolean;
+  /** Draw the checked item's check after its label, as a list of statuses does, with no gutter in front. */
+  checkAtEnd?: boolean;
 }) {
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
-  const gutter = items.some((item) => item.checked !== undefined);
+  const gutter =
+    !checkAtEnd && items.some((item) => item.checked !== undefined);
   useEffect(() => {
     const opener = document.activeElement;
     const all = [...(menu.current?.querySelectorAll<HTMLElement>(ITEMS) ?? [])];
@@ -110,6 +117,7 @@ export function MoreMenu({
                   "aria-checked": item.checked,
                 })}
             data-testid={item.testId}
+            aria-label={item.ariaLabel}
             aria-describedby={
               item.description ? `${id}-${item.testId}` : undefined
             }
@@ -145,6 +153,11 @@ export function MoreMenu({
               item.label
             )}
             {item.note && <span className="shd-menu-note">{item.note}</span>}
+            {checkAtEnd && item.checked && (
+              <span className="shd-menu-check-end" aria-hidden="true">
+                <CheckGlyph size={14} />
+              </span>
+            )}
           </button>
         ))}
       </div>

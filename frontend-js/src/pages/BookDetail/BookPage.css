@@ -57,9 +57,13 @@
   background: var(--bg-0);
   color: var(--ink-0);
 }
-/* An open menu, or a dialog opened from the stage, sits above the tabs; still under the top bar's 5. */
+/* An open menu, or a dialog opened from the stage, sits above the tabs and the panels; still under the top bar's 5. */
 .bp-stage:has([aria-expanded="true"], .bdmq-overlay) {
   z-index: 4;
+}
+/* A modal dialog's backdrop dims the top bar too and takes its clicks, so the stage rises over its 5. */
+.bp-stage:has([aria-modal="true"]) {
+  z-index: 6;
 }
 .bp-stage-body {
   max-width: var(--bp-page);

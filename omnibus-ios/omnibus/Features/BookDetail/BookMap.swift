@@ -316,6 +316,21 @@ enum BookMapRules {
         listening ? nil : (cfi ?? derived)
     }
 
+    /// A club marker's percent and reading position, both from your furthest record in one progress answer;
+    /// the club's percent, with no position, when that answer has no whole-book percent. No marker while
+    /// the club doesn't track your place, whatever the answer says.
+    static func clubMarkerPosition(
+        clubPercent: Double?, finished: Bool, progress: BookProgress?
+    ) -> (percent: Double?, readingCFI: String?) {
+        if finished { return (100, nil) }
+        guard clubPercent != nil else { return (nil, nil) }
+        guard let furthest = progress?.furthest, let record = progress?.record(for: furthest),
+              let percent = record.progressPercent ?? record.resolved?.percentThroughBook
+        else { return (clubPercent, nil) }
+        let cfi = readingCFI(listening: furthest != .epub, cfi: record.epubCFI, derived: record.derivedEpubCFI)
+        return (Double(percent), cfi)
+    }
+
     /// Where the marker sits. `percent` is the whole-book percent the page shows, and `readingCFI` the
     /// reading position it came from — absent when the percent is a listening one.
     static func readerMark(

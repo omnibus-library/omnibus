@@ -116,7 +116,13 @@ enum SiriLibrary {
         ) {
             try await UserDataService.fetchReadStatus(uuid: uuid)
         }
-        return record?.status == .finished
+        return isFinished(record)
+    }
+
+    /// Whether a status says the book is finished now. A reread isn't: Siri
+    /// answers it with where the reader is, not "You've finished".
+    static func isFinished(_ record: ReadStatusRecord?) -> Bool {
+        record?.effective == .finished
     }
 
     /// Your review of one book; notes alone are no review.

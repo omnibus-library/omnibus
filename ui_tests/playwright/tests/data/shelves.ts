@@ -1,3 +1,4 @@
+import type { ReadStatus } from "./readStatus";
 import { uniqueSuffix } from "./unique";
 
 /** A shelf as `GET /api/shelves` lists it (`ShelfSummary`). */
@@ -20,6 +21,11 @@ export type ShelfRule = { field: string; op: string; value: string };
 /** The smart-shelf rule "author is `author`". */
 export function authorRule(author: string): ShelfRule {
   return { field: "author", op: "is", value: author };
+}
+
+/** The rule a smart shelf keeps for a reading status, `is` or `is_not`. */
+export function statusRule(op: "is" | "is_not", status: ReadStatus): ShelfRule {
+  return { field: "status", op, value: status };
 }
 
 /** The body `POST /api/shelves` takes. */

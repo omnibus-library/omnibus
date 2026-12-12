@@ -133,7 +133,7 @@ function PdfPage({
   );
 
   useReadingSession(uuid);
-  useAutoReadStatus(uuid, count > 0 && page + 1 === count);
+  useAutoReadStatus(uuid, count > 0 ? page + 1 === count : null);
 
   useEffect(() => root.current?.focus(), []);
 

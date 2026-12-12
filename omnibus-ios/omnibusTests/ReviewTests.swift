@@ -225,12 +225,24 @@ struct ReviewOptimisticTests {
 
 @Suite("Reviews tab")
 struct DetailReviewsTests {
-    @Test("a spoiler review stays collapsed until the viewer has finished the book")
+    @Test("a spoiler review stays collapsed until the viewer has finished a read")
     func spoilerCollapsesUntilFinished() {
-        #expect(DetailReviews.hidesText(spoiler: true, viewerStatus: .unread))
-        #expect(DetailReviews.hidesText(spoiler: true, viewerStatus: .reading))
-        #expect(!DetailReviews.hidesText(spoiler: true, viewerStatus: .finished))
-        #expect(!DetailReviews.hidesText(spoiler: false, viewerStatus: .reading))
+        #expect(DetailReviews.hidesText(spoiler: true, hasFinishedRead: false))
+        #expect(!DetailReviews.hidesText(spoiler: true, hasFinishedRead: true))
+        #expect(!DetailReviews.hidesText(spoiler: false, hasFinishedRead: false))
+    }
+
+    @Test("spoilers stay open while rereading, and shut after only a DNF")
+    func spoilersFollowAFinishedReadNotTheStatus() {
+        let rereading = ReadStatusRecord(
+            bookUUID: "b", status: .reading, readingStatus: .rereading, updatedAt: 0,
+            hasFinishedRead: true
+        )
+        let dnf = ReadStatusRecord(
+            bookUUID: "b", status: .reading, readingStatus: .dnf, updatedAt: 0, hasFinishedRead: false
+        )
+        #expect(!DetailReviews.hidesText(spoiler: true, hasFinishedRead: rereading.finishedBefore))
+        #expect(DetailReviews.hidesText(spoiler: true, hasFinishedRead: dnf.finishedBefore))
     }
 
     @Test("an excerpt veils spoilers and resolves Markdown")

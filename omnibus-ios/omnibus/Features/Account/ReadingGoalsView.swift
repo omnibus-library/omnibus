@@ -117,7 +117,7 @@ struct ReadingGoalsView: View {
 
             caption(
                 errors["annual"]
-                    ?? "Counts distinct books finished inside the year. Leave blank for no goal.",
+                    ?? "Rereads count toward it. Leave blank for no goal.",
                 isError: errors["annual"] != nil
             )
         }

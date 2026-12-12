@@ -91,7 +91,7 @@ CREATE TABLE reading_attempt_tombstones (     -- handles of deleted reads, so a 
 - **Times are instants.** Stats keep cutting days on the asking client's calendar, as rule 10 requires and as `finished_at` does today. The follow-up that adds editing decides how a typed date is turned into an instant.
 - **`furthest_percent` is a high-water mark** on the open read. It is raised on every accepted position write that carries a percent, and frozen when the read closes. That is the only way to answer "DNF at N%", because nothing else records past positions.
   *Alternative:* add a percent column to sessions. Rejected: Kobo and KOReader positions don't arrive as sessions, and it would need its own backfill.
-- **`last_activity_at` says whether an open read has reading in it.** `record_activity_tx` sets it on a recorded session or a forward move. A backward move, such as a jump to a highlight or the Reread action's move to the start, leaves it alone.
+- **`last_activity_at` says whether an open read has reading in it.** `record_activity_tx` sets it on a forward move, or on a recorded session whose stitched sitting holds at least 60 s — `stats::sessionize`'s sitting floor, so a read whose reading log would be empty is always the one a switch-away removes. A backward move, such as a jump to a highlight or the Reread action's move to the start, leaves it alone.
 - **The partial unique index enforces one open read.** An insert that would break it is a logic error, not a race, because every writer runs under `BEGIN IMMEDIATE`.
 
 ### `book_read_status` stays, as a cached summary plus the reader's choice
@@ -116,23 +116,24 @@ The module splits into:
 
 All writes go through four entry points, each running in the caller's transaction and ending by rewriting the summary row and calling `stats::invalidate_user`:
 
-- `choose_tx(user, book, ReadingStatus, at)`: the manual rules in `reading-status`. `set_read_status_tx` and `set_read_status_at_tx` become thin wrappers that pass the legacy or full status through. The newest-wins guard stays in the `_at` variant.
+- `choose_tx(user, book, ReadingStatus, at)`: the manual rules in `reading-status`. `set_read_status_tx` and `set_read_status_at_tx` become thin wrappers that pass the legacy or full status through. `at` is the client's `SetReadStatus.at` clamped to now when sent, so a finish made offline keeps its real end, else the receipt time; device writes pass their event time. The newest-wins guard stays in the `_at` variant.
   - Before `finished`, `unread` or `want_to_read`, it deletes an open read whose `last_activity_at` is NULL. The row is deleted outright rather than soft-deleted, because nothing was read in it, and its `client_id`, if any, goes into `reading_attempt_tombstones`.
   - `rereading` on a book with no finished read is handled as `reading`.
+  - A choice whose `at` is earlier than the open read's start (an offline device catching up) neither closes nor removes that read; an Unread or Want to read is still kept as `chosen` when it is the newer choice. A Finished is recorded as a finished read of its own ending at `at`, start unknown, ahead of the open read, unless a finished read already covers `at`: one whose span holds it, or the latest read ending before it, as a re-sent finish is. `updated_at` never moves backwards, so a stale write can't then win the newest-wins guard.
 - `record_activity_tx(user, book, Activity)`: positions and sessions. `Activity` carries:
   - `at`;
-  - `moved` (the accepted write changed the stored position);
+  - `moved` (the accepted write changed the stored anchor it carries: the CFI for a CFI write, the Kobo location for a Kobo write, seconds and file for audio, else the percent; fields the server attaches later, such as a derived Kobo location, are left out, so a re-sent position never moves);
   - `forward` (the accepted write moved the position forward);
-  - `meaningful_session` (at least 300 s, or ending at least 1 point past where the session started, so a jump away and back counts as no move);
+  - `session_recorded` (a session row landed; real reading is judged on its stitched sitting);
   - `device_reread` (Kobo evidence).
 
-  It opens a read under the position rule for `unread` and `want_to_read`, and under the real-reading rule (`meaningful_session` or `device_reread`) for `dnf` and `finished`. It sets `last_activity_at` on a session or a forward move. It files backlog activity that is no later than the latest finish into that read. It raises `furthest_percent`.
+  It opens a read under the position rule for `unread` and `want_to_read`, and under the real-reading rule for `dnf` and `finished`: a sitting of at least 300 s, at least 1 point gained after the latest close (a close re-baselines `sitting_base_percent`, so a jump away and back, or progress made before the finish, gains nothing), or `device_reread`. On a finished book the 300 s count only with a move after the finish within the sitting's idle gap, so a book left open on its last page never reopens; a move that opens nothing is kept as the latest closed read's `last_activity_at`, which a close clamps to its end, so a sitting that lands later still sees it. A DNF book reopens on 300 s alone. It sets `last_activity_at` on a forward move, or on a session whose sitting holds 60 s counting only rows from the open read's start. It files backlog activity that is no later than the latest finish into that read. It raises `furthest_percent`.
 - `finish_tx(user, book, at)`: what a client's `finished`, a Kobo `Finished` and a KOReader `complete` all mean.
 - `delete_read_tx(user, ReadRef)`: soft-deletes one read named by server id or `client_id`, scoped to the user and not to a book, so a merge can't strand a queued delete. A `client_id` delete writes a tombstone even when no read has that handle. It then re-derives the status from the remaining reads and `chosen`, rewrites the summary row, and never touches positions. Deleting an unknown or already-deleted read changes nothing.
 
-Every entry point takes an optional read handle. It is stored only on a read that this write opens or records. It is never attached to a read that already exists, and a tombstoned handle opens no read, though the write's status choice and position still apply. That makes a queued start and a queued delete land the same way in either order.
+Every entry point takes an optional read handle. It is stored only on a read that this write opens or records. It is never attached to a read that already exists, and a tombstoned handle opens no read, though the write's status choice and position still apply. A handle already on a live read (a device that kept it past a finish) opens the new read without it. That makes a queued start and a queued delete land the same way in either order.
 
-`mark_started` in `progress/upsert.rs` is replaced by `record_activity_tx`, called with `moved` set by comparing the stored row before and after the guarded upsert. `record_session_tx` calls it with `meaningful_session`. `start_unread_at_tx` folds into it.
+`mark_started` in `progress/upsert.rs` is replaced by `record_activity_tx`, called with `moved` set by comparing the write's anchor in the stored row before and after the guarded upsert. `record_session_tx` calls it with `session_recorded`. `start_unread_at_tx` folds into it.
 
 ### Finishing stays in the clients
 
@@ -150,6 +151,7 @@ Both apps send `reading_status` along with the legacy `status`.
 - **`SetReadStatus`**:
   - `status` becomes `Option<ReadStatus>` with `#[serde(default)]`, and `reading_status: Option<ReadingStatus>` is added;
   - `validate()` requires at least one of them, and `reading_status` wins when both are sent;
+  - an optional `at` (unix seconds, like `client_updated_at` on positions) carries when the reader chose, clamped to now;
   - new clients send both, so they still work against an older server, which ignores the unknown field.
 - **`BookReading`** gains `reading_status`.
 - **`AuthorReading` and `SeriesReading`** gain `dnf: usize`.
@@ -168,7 +170,7 @@ The issue to retire `status` names every place it is kept only for compatibility
 
 Confirming the Reread prompt makes two writes:
 1. `PUT /api/read-status` with `rereading`, which opens the read.
-2. If the box is ticked, for each format the reader has a position in, an ordinary position write at the start, with `client_updated_at` set to now. A start position is percent 0 at the first spine item for an ebook, 0 s for audio, and the first page for a PDF or comic.
+2. If the box is ticked, for each format the reader has a position in, an ordinary position write at the start, with `client_updated_at` set to now. A start position is percent 0 at the first spine item for an ebook, 1 s into the first file for audio (the server ignores a move under 1 s in a long audiobook), and the first page for a PDF or comic. A player that has the book loaded is stopped before the audio write, so its next save can't undo it.
 
 The status menu's Reading and Rereading on a finished book open the same prompt, so every way into a reread goes through it.
 
@@ -182,12 +184,12 @@ Positions are written, never deleted. A deleted row would let a device's older p
 
 - **Sessions per read:** a sitting from `stats::sessionize::stitched` belongs to the read whose span holds its start. A read with an unknown start begins where the previous read ended. Reads can only overlap after a merge or backfill, and then the later-started read takes the sitting.
 - **Numbering** is computed on read: oldest first by `started_at`, falling back to `ended_at`, then `id`. Deletes close the gaps because nothing stores the number.
-- **Web:** `YourReading.tsx` swaps its status line for the reads line, and its `Sessions` disclosure becomes the reading log, built from `SessionLog`'s rows. The layout comes from the Figma comps.
+- **Web:** `YourReading.tsx` swaps its status line for the reads line. Its `Sessions` disclosure is gone: the reading log shows whenever the book has a read, below the card's 14-day reading chart, and replaces `SessionLog`. The layout comes from the Figma comps: the log from Direction A2, everything else from Direction C.
 - **iOS:** the Your reading card shows the reads line and opens the log in a sheet. iOS gets a session list for the first time.
 
 ### Deleting offline on iOS
 
-- **Read handles.** The app keeps one current handle (a UUID) per book and sends it as `read_client_id` on every status, position and session write for that book, so coalescing a queued write can't drop it. It mints a new handle after a local delete.
+- **Read handles.** The app keeps one current handle (a UUID) per book and sends it as `read_client_id` on every status, position and session write for that book, so coalescing a queued write can't drop it. It mints a new handle after a local delete, and before any write while the current handle sits on a read that has closed or been removed, so every read it opens carries its own handle and an offline delete can always name it.
 - **The delete** is a new non-coalescing `OpKind`, `read:<uuid>`, naming the read by server id or handle. It declares `CacheKey.readStatus(uuid)`, a new reads key, `recentProgress`, `recentAudio` and `stats:` in `OutboxScope`. The `read_status:`, `progress:` and `session` kinds also declare the reads key.
 - **Order doesn't matter.** Cross-kind order isn't guaranteed by `SyncEngine.sweep`, so the server side has to commute: a delete that lands first leaves a tombstone, and the start that lands later opens nothing.
 - **`read_status:` stops coalescing writes that record a closed read** (`finished` or `dnf`). Otherwise an offline Finished then Unread would reach the server as Unread alone, and the finish the replica shows would never be recorded.
@@ -198,10 +200,14 @@ Positions are written, never deleted. A deleted row would let a device's older p
 **Kobo:**
 - **Going out:** `kobo_status` maps the full status as the device-sync spec lays out.
 - **Coming in:** `apply_status_info` calls `finish_tx` only for `Finished`, and otherwise sets no status.
-- **Reread evidence:** `StatusInfo` gains an optional `times_started_reading`, stored as the last count seen beside the Kobo state for that reader and book. Two signals count:
-  - a higher count;
-  - `Reading` with a `LastModified` later than the latest finished read's end. The time check stops a Kobo that hasn't synced yet from turning an Omnibus finish into a reread.
-- `mock-kobo` gains the field so `kobo-validate` can drive it.
+- **Reread evidence:** `StatusInfo` gains optional `times_started_reading` and `last_time_started_reading`. The count is kept per device, as `kobo_books_sync.times_started_reading` (migration `0129`, which drops the cross-device high-water column `0128` added): two Kobos count separately, so a count is compared only with the one the same device sent before, and a first count is never evidence. On a finished book with no open read, the evidence is:
+  - that device's count rising;
+  - `LastTimeStartedReading` later than the latest finished read's end;
+  - only when neither is available, `Reading` with a `LastModified` after the finish, from a device whose `kobo_books_sync.synced_at` is at or after the summary's `updated_at`, so it had been sent the finish. `LastModified` alone is not evidence: a Kobo that hasn't synced dates its own `Reading` after an Omnibus finish.
+- A reread opened on evidence starts at `LastTimeStartedReading` when known and has `last_activity_at` NULL: the device started the book, nothing says it read in it, so a peek switched back to Finished leaves no read. A `Finished` with evidence in the same report is recorded as one finished read (`record_past_finish_tx`, start from `LastTimeStartedReading` or unknown), not opened and closed, since closing an empty read would remove it.
+- A Kobo that just reads on opens nothing by status: its positions and `LeaveContent` sessions go through `record_activity_tx` like any device's.
+- The handler logs the `StatusInfo` keys each device sends, names only, once per device per process, so which evidence a firmware sends can be read off real hardware.
+- `mock-kobo` sends `TimesStartedReading` and `LastTimeStartedReading` so `kobo-validate` can drive them.
 
 **KOReader:**
 - `read_status_for` adds `abandoned` → DNF (through `choose_tx` with DNF), and `StateBody::new` sends `abandoned` for DNF.
@@ -215,7 +221,7 @@ Positions are written, never deleted. A deleted row would let a device's older p
   - `unread` becomes `NOT EXISTS (… rs.status <> 'unread')`, so Want to read and DNF are no longer counted as unread;
   - `RuleField::Status`'s allowed operators become `[Is, IsNot]`;
   - the web `STATUS_VALUES` and the MCP rule text list all six values.
-- **`FilterField::Status`:** compiles to the same status predicate for the asking reader, in `db/src/shelves/filter.rs` and the books-page clause compiler. Include and Exclude work as for the other fields.
+- **`FilterField::Status`:** compiles to the same status predicate for the asking reader, in `db/src/shelves/filter.rs` and the books-page clause compiler. Include and Exclude work as for the other fields. Stats exclusions refuse a Status clause when they are saved (422), since a per-reader status would feed back into the stats. On iOS the clause is answered by the server, like a Shelf clause.
 - **`reading_sql`:**
   - counts `rereading` with `finished` and keeps `dnf` apart;
   - `series_progress::row_if_in_progress` requires a reading, rereading or finished book;
