@@ -17,7 +17,7 @@
 
 - [x] 3.1 Add `deleteAccount` to `frontend-js/src/api/account.ts` and its handler to `frontend-js/src/testing/settingsHandlers.ts` (3.2's story exercises them).
 - [x] 3.2 Add `DeleteAccountCard.tsx` with the profile in Settings, per the signed-off comp, with the Danger style. On `204` it clears the query cache and navigates to sign-in with the deleted-account parameter. Verify with a Settings story whose `play` covers the disabled button, cancel, wrong password, locked (wait from `Retry-After`), last admin and success.
-- [ ] 3.3 Teach `Login.tsx` to show the deleted-account notice from that parameter. Verify with a Login story asserting the notice.
+- [x] 3.3 Teach `Login.tsx` to show the deleted-account notice from that parameter. Verify with a Login story asserting the notice.
 - [ ] 3.4 Add a Playwright flow under `ui_tests/playwright/tests/flows/` that registers a throwaway reader, deletes the account from Settings, sees the notice, and checks that signing in again fails. Verify with `just e2e-ci` on that spec.
 - [ ] 3.5 Add a `Delete your account` section with a stable anchor to `site/src/docs/settings.html`, covering web, iOS and Android, to serve as Play's deletion link. Verify with `just site-docs-check`.
 
