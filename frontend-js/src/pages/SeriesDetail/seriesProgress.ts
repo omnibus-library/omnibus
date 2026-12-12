@@ -2,6 +2,7 @@ import type { AuthorId, Book, BookState, SeriesBook } from "../../api";
 import {
   type BookStates,
   currentBook,
+  notStarted,
   readAgo,
   tally,
 } from "../../components/Browse/bookStates";
@@ -49,22 +50,21 @@ export function inProgress(
   return books.length >= 2 && finished + reading > 0 && finished < books.length;
 }
 
-/** The book in progress, else the first unread in reading order; `null` once every book is finished. */
+/** The book in progress, else the first not started in reading order (a DNF book is passed over); `null` once none is left. */
 export function nextUp(
   books: readonly SeriesBook[],
   states: BookStates,
 ): NextUp | null {
   const current = currentBook(books, states);
   if (current) return { kind: "resume", ...current };
-  const statusOf = (book: SeriesBook) =>
-    states.get(book.uuid)?.status ?? "unread";
-  const book = books.find((b) => statusOf(b) === "unread");
+  const fresh = (book: SeriesBook) => notStarted(states.get(book.uuid));
+  const book = books.find(fresh);
   if (!book) return null;
   return {
     kind: "start",
     book,
     state: states.get(book.uuid) ?? null,
-    fresh: books.every((b) => statusOf(b) === "unread"),
+    fresh: books.every(fresh),
   };
 }
 

@@ -119,7 +119,7 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
   Tests: `autoReadStatus.test.ts` covers each status turning onto the end, opening at the end, and not at the end; `ReadStatus` story `play`s cover Reading on a finished book showing Rereading after the prompt, and the date line.
 - [x] 4.2 Reread action: the prompt from the spec, opened by the Reread button and by Reading or Rereading in the menu on a finished book, the checkbox ticked by default, and the status write followed by start-position writes for each format with a position. The story `play` asserts both requests when ticked and only the status request when unticked.
 - [x] 4.3 FilterBar: add a Status field with the six values, including in "Save as shelf". Update the `ShelfForm` `STATUS_VALUES` and allow "is not". Update `filters.test.ts` and the `FilterBar` and `ShelfForm` stories.
-- [ ] 4.4 Use the derived status in the rest of the app:
+- [x] 4.4 Use the derived status in the rest of the app:
   - `bookStates.ts` and `seriesInProgress.ts` take on the new tallies;
   - `ReviewsTab.tsx` unlocks on `has_finished_read`;
   - the stats goal shows "Rereads count toward it.";
