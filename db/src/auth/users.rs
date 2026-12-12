@@ -1,6 +1,6 @@
 //! User CRUD.
 
-use omnibus_shared::{AdminUserRow, UserPermissions, ViewFilters};
+use omnibus_shared::{AdminUserRow, FilterField, UserPermissions, ViewFilters};
 use sqlx::{Row, SqliteConnection, SqlitePool};
 
 use super::password::{hash_password, validate_password, validate_username, verify_password};
@@ -328,13 +328,24 @@ pub async fn set_stack_series(pool: &SqlitePool, user_id: i64, enabled: bool) ->
 }
 
 /// Set (or clear, when empty) the filter whose matching books are left out of a user's stats.
-/// [`AuthError::Validation`] when [`ViewFilters::validate`] rejects it.
+/// [`AuthError::Validation`] when [`ViewFilters::validate`] rejects it or it has a status
+/// clause.
 pub async fn set_stats_exclusions(
     pool: &SqlitePool,
     user_id: i64,
     filters: &ViewFilters,
 ) -> AuthResult<()> {
     filters.validate().map_err(AuthError::Validation)?;
+    // A status clause would let reading a book move it in or out of the stats it feeds.
+    if filters
+        .clauses
+        .iter()
+        .any(|c| c.field == FilterField::Status)
+    {
+        return Err(AuthError::Validation(
+            "stats exclusions cannot filter by reading status".into(),
+        ));
+    }
     let stored = if filters.is_empty() {
         None
     } else {

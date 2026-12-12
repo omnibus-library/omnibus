@@ -499,7 +499,7 @@
             "description": "The filter is saved."
           },
           "422": {
-            "description": "The filter has more than 16 clauses or a clause no book could match; the body says which."
+            "description": "The filter has more than 16 clauses, a clause no book could match, or a `status` clause; the body says which."
           }
         }
       }
@@ -15785,14 +15785,15 @@
       },
       "FilterField": {
         "type": "string",
-        "description": "The book attribute a `FilterClause` matches. The values of a `shelf` clause are shelf\nids written as decimal strings.",
+        "description": "The book attribute a `FilterClause` matches. The values of a `shelf` clause are shelf\nids written as decimal strings. The values of a `status` clause are reading statuses\n(`unread`, `want_to_read`, `reading`, `rereading`, `finished`, `dnf`), matched against\nthe asking reader's own status; `unread` includes books they never touched. Stats\nexclusions take no `status` clause.",
         "enum": [
           "tag",
           "genre",
           "author",
           "series",
           "format",
-          "shelf"
+          "shelf",
+          "status"
         ]
       },
       "FilterMode": {
@@ -20695,7 +20696,7 @@
       },
       "ShelfRule": {
         "type": "object",
-        "description": "One smart shelf condition. What `value` holds, and which `op` values work, depend on\n`field`:\n\n- `tag`, `genre`, `author`, `series`: a name, matched ignoring case, with `is`,\n  `is_not`, `contains` or `starts_with`.\n- `format`: a format name such as `epub`, with `includes`, `contains` or\n  `starts_with`.\n- `rating`: a star rating from 0.5 to 5, with `is` or `gte`.\n- `year`: a year, with `is` or `gte`.\n- `status`: `unread`, `reading` or `finished`, with `is`.\n- `date_added`, `date_updated`: a window such as `30d`, `2w`, `3m` or `1y` with\n  `in_last`, a `START..END` range of `YYYY-MM-DD` dates with `between`, or one\n  `YYYY-MM-DD` date with `before` or `after`.\n\n`value` may be up to 512 characters.",
+        "description": "One smart shelf condition. What `value` holds, and which `op` values work, depend on\n`field`:\n\n- `tag`, `genre`, `author`, `series`: a name, matched ignoring case, with `is`,\n  `is_not`, `contains` or `starts_with`.\n- `format`: a format name such as `epub`, with `includes`, `contains` or\n  `starts_with`.\n- `rating`: a star rating from 0.5 to 5, with `is` or `gte`.\n- `year`: a year, with `is` or `gte`.\n- `status`: `unread`, `want_to_read`, `reading`, `rereading`, `finished` or `dnf`,\n  with `is` or `is_not`. `unread` matches books the owner never touched, and never\n  Want to read or DNF ones; `is_not finished` keeps Rereading books.\n- `date_added`, `date_updated`: a window such as `30d`, `2w`, `3m` or `1y` with\n  `in_last`, a `START..END` range of `YYYY-MM-DD` dates with `between`, or one\n  `YYYY-MM-DD` date with `before` or `after`.\n\n`value` may be up to 512 characters.",
         "required": [
           "field",
           "op",
