@@ -574,18 +574,36 @@ describe("routes", () => {
   });
 
   describe("signing out from inside the app", () => {
-    it("lands where the sign-out sent the reader, not on a redirect back to the page they left", async () => {
+    // The sign-out runs from a callback outside React, as a mutation's `onSuccess` runs it.
+    // Every search the router sat on is kept, so a redirect that was overridden still shows.
+    async function signOutFromProfile({ editName }: { editName: boolean }) {
       const { router, client } = renderRoute("/settings?section=profile");
-      await screen.findByRole("heading", { level: 1, name: "Settings" });
+      const searches: string[] = [];
+      router.subscribe((state) => searches.push(state.location.search));
+      const name = await screen.findByLabelText("Display name");
+      if (editName) await userEvent.type(name, "!");
 
-      // From a callback outside React, as a mutation's `onSuccess` runs it.
       setTimeout(() => endSession(client, router.navigate, "/login?deleted=1"));
+      await screen.findByRole("heading", { level: 2, name: "Welcome back" });
 
-      await waitFor(() =>
-        expect(router.state.location.pathname).toBe("/login"),
-      );
-      await new Promise((settled) => setTimeout(settled, 50));
+      return { router, searches };
+    }
+
+    it("lands where the sign-out sent the reader, not on a redirect back to the page they left", async () => {
+      const { router, searches } = await signOutFromProfile({
+        editName: false,
+      });
+
       expect(router.state.location.search).toBe("?deleted=1");
+      expect(searches.filter((search) => search.includes("next="))).toEqual([]);
+    });
+
+    it("is not held back by an unsaved edit on the page the reader leaves", async () => {
+      const { router, searches } = await signOutFromProfile({ editName: true });
+
+      expect(router.state.location.search).toBe("?deleted=1");
+      expect(searches.filter((search) => search.includes("next="))).toEqual([]);
+      expect(screen.queryByTestId("unsaved-confirm")).toBeNull();
     });
   });
 
