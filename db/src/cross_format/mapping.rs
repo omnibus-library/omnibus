@@ -13,15 +13,15 @@ use super::{CrossFormatError, CrossFormatLink};
 /// One audio file of the book with its summed part duration, in ordinal
 /// order — the raw material for both the timeline and the snapshot.
 #[derive(Debug, Clone)]
-pub(super) struct AudioFile {
-    pub(super) book_file_id: i64,
-    pub(super) scan_key: String,
-    pub(super) size_bytes: i64,
-    pub(super) mtime_epoch: i64,
-    pub(super) duration_seconds: f64,
+pub(crate) struct AudioFile {
+    pub(crate) book_file_id: i64,
+    pub(crate) scan_key: String,
+    pub(crate) size_bytes: i64,
+    pub(crate) mtime_epoch: i64,
+    pub(crate) duration_seconds: f64,
 }
 
-pub(super) async fn audio_files<'e, E>(exec: E, book_id: i64) -> Result<Vec<AudioFile>, sqlx::Error>
+pub(crate) async fn audio_files<'e, E>(exec: E, book_id: i64) -> Result<Vec<AudioFile>, sqlx::Error>
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
@@ -62,7 +62,7 @@ struct SnapshotEntry {
 /// but deliberately order-dependent: a re-order changes what every stored
 /// global second means and must read as a different set (stale links, cleared
 /// anchors).
-pub(super) fn snapshot_json(files: &[AudioFile]) -> String {
+pub(crate) fn snapshot_json(files: &[AudioFile]) -> String {
     let entries: Vec<SnapshotEntry> = files
         .iter()
         .map(|f| SnapshotEntry {
@@ -163,7 +163,7 @@ pub fn map_percent_to_audio(timeline: &AudioTimeline, percent: i64) -> Option<(i
 
 /// Fraction-level half of [`map_percent_to_audio`], shared with the
 /// anchored tier (which interpolates the fraction first).
-pub(super) fn map_fraction_to_audio(timeline: &AudioTimeline, frac: f64) -> Option<(i64, f64)> {
+pub(crate) fn map_fraction_to_audio(timeline: &AudioTimeline, frac: f64) -> Option<(i64, f64)> {
     if !(0.0..=1.0).contains(&frac) || timeline.total_seconds <= 0.0 {
         return None;
     }

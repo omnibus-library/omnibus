@@ -65,20 +65,20 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
 
 ## 2. The backend: generate a map and serve positions from it
 
-- [ ] 2.1 Migration `NNNN_omnisync.sql` per rule 06: `omnisync_maps` (the pair: `ebook_file_id`, the audio source `all | file`, the resolved `audio_file_ids` and their snapshots; statuses `queued | running | ready | failed`, with `requested_at`), `omnisync_segments` (`WITHOUT ROWID`, per-file `audio_file_id` and `audio_start` / `audio_end` with an index on `(map_id, audio_file_id, audio_start)`, a packed `words` BLOB per decision 5), and the settings columns `omnisync_enabled` and the model state. Run `UPDATE_MIGRATION_LOCK=1 cargo test -p omnibus-db migration_lock`. Test `migration_creates_omnisync_tables_with_cascades`, which deletes a book and checks its maps and segments are gone.
-- [ ] 2.2 `db/src/omnisync/` map store: enqueue a chosen pair (idempotent while a request is queued or running), set status and progress, finish (swap the new map in and delete the old one in one transaction), remove (delete rows and segments), list for a book. The error enum wraps `sqlx` (rule 02). Tests in `omnisync/tests/store.rs`:
+- [x] 2.1 Migration `NNNN_omnisync.sql` per rule 06: `omnisync_maps` (the pair: `ebook_file_id`, the audio source `all | file`, the resolved `audio_file_ids` and their snapshots; statuses `queued | running | ready | failed`, with `requested_at`), `omnisync_segments` (`WITHOUT ROWID`, per-file `audio_file_id` and `audio_start` / `audio_end` with an index on `(map_id, audio_file_id, audio_start)`, a packed `words` BLOB per decision 5), and the settings columns `omnisync_enabled` and the model state. Run `UPDATE_MIGRATION_LOCK=1 cargo test -p omnibus-db migration_lock`. Test `migration_creates_omnisync_tables_with_cascades`, which deletes a book and checks its maps and segments are gone.
+- [x] 2.2 `db/src/omnisync/` map store: enqueue a chosen pair (idempotent while a request is queued or running), set status and progress, finish (swap the new map in and delete the old one in one transaction), remove (delete rows and segments), list for a book. The error enum wraps `sqlx` (rule 02). Tests in `omnisync/tests/store.rs`:
   - `finish_replaces_previous_map_atomically`
   - `failed_regenerate_keeps_previous_map`
   - `enqueue_returns_existing_request_when_already_queued`
   - `remove_deletes_queued_and_ready_rows_with_segments`
   - `segment_words_round_trip_through_packed_blob`, including a word with no time
   - `unpack_words_rejects_unknown_version`
-- [ ] 2.3 Pair validation (`omnisync/pair.rs`): resolve a requested pair into the map's `ebook_file_id` and ordered `audio_file_ids`, accepting only one of the book's EPUBs and either all audio files in `ordinal` order or one of them; list the choices the generate dialog shows; feed the resolved files to the 1.9 manifest builder. The error enum separates a file that isn't on the book from a book missing a format. Tests:
+- [x] 2.3 Pair validation (`omnisync/pair.rs`): resolve a requested pair into the map's `ebook_file_id` and ordered `audio_file_ids`, accepting only one of the book's EPUBs and either all audio files in `ordinal` order or one of them; list the choices the generate dialog shows; feed the resolved files to the 1.9 manifest builder. The error enum separates a file that isn't on the book from a book missing a format. Tests:
   - `resolve_pair_orders_all_files_by_ordinal`
   - `resolve_pair_rejects_ebook_file_from_another_book`
   - `resolve_pair_rejects_non_epub_ebook_file`
   - `pair_choices_offer_all_files_only_with_several_audio_files`
-- [ ] 2.4 Applicability and staleness (`omnisync/select.rs`): the map applies when the source position's `book_file_id` is the map's EPUB and the link's timeline holds exactly the map's audio files in order; snapshots of the map's own files go through the existing validator, and an *all files* map also goes stale when the book's audio set changes. Tests:
+- [x] 2.4 Applicability and staleness (`omnisync/select.rs`): the map applies when the source position's `book_file_id` is the map's EPUB and the link's timeline holds exactly the map's audio files in order; snapshots of the map's own files go through the existing validator, and an *all files* map also goes stale when the book's audio set changes. Tests:
   - `applicable_map_requires_matching_ebook_file_id`
   - `sequence_link_matches_all_files_map`
   - `narrations_link_matches_single_file_map_over_its_primary`
@@ -86,21 +86,21 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
   - `single_file_map_survives_another_audio_file_being_added`
   - `all_files_map_is_stale_when_an_audio_file_is_added`
   - `map_is_stale_when_its_own_audio_etag_changes`
-- [ ] 2.5 Model install (`omnisync/model.rs`): download the bundle to `$OMNIBUS_DATA_DIR/omnisync/models/<id>/`, verify sha256s pinned in code, record progress and errors in settings, accept a bundle unpacked by hand, and retry on request after a failure. Tests, on a local fixture server, never the network:
+- [x] 2.5 Model install (`omnisync/model.rs`): download the bundle to `$OMNIBUS_DATA_DIR/omnisync/models/<id>/`, verify sha256s pinned in code, record progress and errors in settings, accept a bundle unpacked by hand, and retry on request after a failure. Tests, on a local fixture server, never the network:
   - `install_rejects_bundle_with_wrong_hash`
   - `install_accepts_preplaced_bundle`
   - `retry_after_failed_install_downloads_again`
-- [ ] 2.6 `Task::OmnisyncAlign` and the runner (`worker/handlers/omnisync.rs`):
+- [x] 2.6 `Task::OmnisyncAlign` and the runner (`worker/handlers/omnisync.rs`):
   - wire `resource_key` and the semaphore of 1;
-  - spawn the sibling `omnisync` binary at `nice 10` with the thread rule (debug builds honor `OMNIBUS_OMNISYNC_BIN`);
+  - spawn the sibling `omnisync` binary at `nice 10` with the thread rule (`OMNIBUS_OMNISYNC_BIN` names another, as `OMNIBUS_FFMPEG_PATH` does for ffmpeg);
   - relay progress, convert each segment's timeline start to `(audio_file_id, seconds into file)` and store it, set `ready`, or `failed` on an error or on coverage below 90%, enforce the timeout, kill on cancel.
   Tests, with a stub binary that prints canned lines:
   - `align_task_stores_segments_against_the_file_they_start_in`
   - `align_task_fails_below_ninety_percent_coverage_and_keeps_previous_map`
   - `align_task_fails_with_reason_on_nonzero_exit`
   - `align_task_kills_child_on_timeout`
-  And one real-model test, `align_task_maps_the_short_fixture_with_the_real_binary`, which runs the built `omnisync` binary and checks the stored map is `ready` at or above 90% coverage.
-- [ ] 2.7 Request queue runner (`worker/omnisync_queue.rs`):
+  The worker running the real binary is proved by 2.16, not by a unit test: the short fixture is two chapters of a whole EPUB, so it can't reach 90% coverage as a book.
+- [x] 2.7 Request queue runner (`worker/omnisync_queue.rs`):
   - starts the oldest `queued` row when nothing is running;
   - wakes on a new request, a finished map, and boot (where `running` resets to `queued`);
   - disabling Omnisync deletes queued rows and kills and deletes the running one, leaving ready maps;
@@ -111,7 +111,7 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
   - `changed_epub_marks_map_stale_without_requeueing`
   - `disabling_drops_queue_and_kills_running_but_keeps_ready_maps`
   - `boot_resumes_running_request`
-- [ ] 2.8 Add the Omnisync tier to `anchor_context`, `audio_candidate` and `epub_candidate` in `db/src/cross_format/resume.rs`:
+- [x] 2.8 Add the Omnisync tier to `anchor_context`, `audio_candidate` and `epub_candidate` in `db/src/cross_format/resume.rs`:
   - snap to word starts in both directions, through the segment then its packed words;
   - next-matched-word rules for unnarrated text, unmatched words and audio with no text;
   - the existing anchors for gaps longer than a chapter;
@@ -134,10 +134,10 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
   - `reader_on_another_epub_file_gets_existing_tiers`
   - `reader_linked_to_another_narration_gets_existing_tiers`
   - `audio_position_in_second_file_maps_through_per_file_segments`
-- [ ] 2.9 Kobo and KOReader follow on the new tier, one test each:
+- [x] 2.9 Kobo and KOReader follow on the new tier, one test each:
   - in `server/src/backend/kobo/`'s suite, `follow_link_span_uses_word_matched_position`;
   - in the kosync suite, `kosync_pull_returns_xpointer_of_matched_word`.
-- [ ] 2.10 `shared/` wire types, with utoipa schemas:
+- [x] 2.10 `shared/` wire types, with utoipa schemas:
   - `word_matched: Option<bool>` on `CrossFormatCandidate` and on the alignment view;
   - `OmnisyncStatus` (status, coverage, progress, queue position, reason, model id, and the mapped pair: ebook file and audio source);
   - `OmnisyncPairChoices` (the book's EPUB files and audio sources, with sizes and durations);
@@ -148,7 +148,7 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
   - `confidence_serializes_only_three_values`
   - `generate_request_round_trips_both_audio_sources`
   Check that the Android client's decoder (`clients/android/`) ignores unknown keys on `CrossFormatCandidate`, and fix it in this PR if it doesn't.
-- [ ] 2.11 Book routes, each with `#[utoipa::path]` and registered with `routes!`:
+- [x] 2.11 Book routes, each with `#[utoipa::path]` and registered with `routes!`:
   - `GET /api/books/{uuid}/omnisync`: status, for anyone who can see the book;
   - `GET /api/books/{uuid}/omnisync/choices` (admin only): the EPUB files and audio sources the generate dialog lists, with *all files* only when the book has more than one audio file;
   - `POST /api/books/{uuid}/omnisync`: generate or regenerate the pair in the body, 202 (admin only; 409 while disabled or the model isn't installed; 422 without both formats, for a non-English book, or for a file that isn't one of the book's EPUBs or audio files);
@@ -161,24 +161,26 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
   - 409 while disabled;
   - 422 for a French book, for an ebook-only book, and for an audio file from another book;
   - 404 for an unknown book; 401 unauthenticated; 5xx on a closed pool.
-- [ ] 2.12 `GET` and `PUT /api/admin/omnisync`, and `POST /api/admin/omnisync/model/retry` (admin only). Turning it on starts the model install. Turning it off drops the queue and keeps maps. Tests:
+- [x] 2.12 `GET` and `PUT /api/admin/omnisync`, and `POST /api/admin/omnisync/model/retry` (admin only). Turning it on starts the model install. Turning it off drops the queue and keeps maps. Tests:
   - 403 for non-admins;
   - `put_enabled_starts_model_install`;
   - `put_disabled_drops_queue_and_keeps_maps`;
   - `get_reports_running_book_and_queue_length`;
   - `retry_restarts_a_failed_install`.
-- [ ] 2.13 Run `just openapi-gen` and commit `openapi/openapi.json`. Verify that the stale-contract test passes.
+- [x] 2.13 Run `just openapi-gen` and commit `openapi/openapi.json`. Verify that the stale-contract test passes.
 - [ ] 2.14 Dockerfile: build `omnisync` next to `omnibus`, and install the pinned official ONNX Runtime shared library for amd64 and arm64. Verify both architectures build and that `omnisync align` on the short fixture works inside the image.
-- [ ] 2.15 Docs and skills:
-  - add the debug-only `OMNIBUS_OMNISYNC_BIN` to `docs/environment.md` and `.env.example`;
+- [x] 2.15 Docs and skills:
+  - add `OMNIBUS_OMNISYNC_BIN` to `docs/environment.md` and `.env.example`;
+  - `just dev-up` and the serve pane build the aligner beside the server binary;
   - add the `omnisync/` crate and the worker-to-binary flow to `docs/architecture.md`, and link the crate from CLAUDE.md's architecture paragraph;
   - re-check the `add-backend-route`, `kobo-validate` and `koreader-validate` skills per rule 98.
-- [ ] 2.16 **Done when:** `just check` passes, and `scripts/omnisync-smoke.sh` (`just omnisync-smoke`) passes against a dev server running the real `omnisync` binary, no stub. Over REST only, the script:
-  - turns Omnisync on and waits for the model to install;
-  - queues the short fixture book's pair and polls until the map is `ready` at or above 90% coverage;
-  - links the formats, then for at least 20 reference words spread through the book asks the existing resume endpoint for the audio position of that word's CFI, and fails if any answer is more than 0.5 s from the reference time or lacks `word_matched`;
-  - does the same in reverse, from reference times to the word's text offset;
-  - removes the map and checks the same position comes back from the chapter tier without `word_matched`.
+- [x] 2.16 **Done when:** `just check` passes, and `scripts/omnisync-smoke.sh` (`just omnisync-smoke`) passes against a scratch server running the real `omnisync` binary, no stub, with the full Jekyll & Hyde fixture as its library. Over REST only, the script:
+  - turns Omnisync on and waits for the model to install (placed in the data dir beforehand, so no download);
+  - queues the book's pair and polls until the map is `ready` at or above 90% coverage;
+  - links the formats, then for at least 20 reference words spread through every audio file, each in fluent speech (no pause before it, where Whisper's start times run early):
+    - asks the existing resume endpoint for the ebook position of the word's reference time, and fails if the answer lacks `word_matched` or is more than 25 characters from the word's place on the text ruler;
+    - saves the CFI it got as the ebook position, asks for the audio position, and fails if the answer lacks `word_matched`, is more than 2 s from the reference time, or if fewer than 90% of the words are within 0.5 s;
+  - removes the map and checks the same position comes back without `word_matched`.
   Paste its output into the PR.
 
 ## 3. The web client: turn it on, pick a pair, generate

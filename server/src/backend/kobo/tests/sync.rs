@@ -455,7 +455,7 @@ async fn library_sync_stamps_the_reading_state_clocks_on_a_new_entitlement() {
 }
 
 /// Pull the first `ReadingState` object out of a `library/sync` body.
-fn first_reading_state(json: &Value) -> Option<Value> {
+pub(super) fn first_reading_state(json: &Value) -> Option<Value> {
     json.as_array()?.iter().find_map(|item| {
         item.get("NewEntitlement")
             .or_else(|| item.get("ChangedReadingState"))

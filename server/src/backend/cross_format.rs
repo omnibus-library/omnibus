@@ -65,9 +65,13 @@ pub(super) async fn get_cross_format_resume(
                 if let Some(c) = resume.candidate.as_mut() {
                     if c.target == ProgressFormat::Epub && c.epub_cfi.is_none() {
                         if let Some(frac) = c.fraction {
-                            c.epub_cfi =
+                            c.epub_cfi = if c.word_matched == Some(true) {
+                                db::cross_format::derive_word_matched_cfi(&state.pool, &uuid, frac)
+                                    .await
+                            } else {
                                 db::cross_format::derive_candidate_cfi(&state.pool, &uuid, frac)
-                                    .await;
+                                    .await
+                            };
                         }
                     }
                 }

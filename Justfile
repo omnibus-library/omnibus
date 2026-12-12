@@ -118,6 +118,13 @@ omnisync-model *dest:
 omnisync-eval:
     "{{justfile_directory()}}/scripts/with-dev-env.sh" default "{{justfile_directory()}}/scripts/omnisync-eval.sh"
 
+# Prove Omnisync end to end over REST with the real aligner: a scratch server
+# whose library is the full Jekyll & Hyde fixture generates a map, then resumed
+# positions are checked both ways against Whisper's word times, and again
+# after the map is removed. About two minutes once built.
+omnisync-smoke:
+    "{{justfile_directory()}}/scripts/with-dev-env.sh" default "{{justfile_directory()}}/scripts/omnisync-smoke.sh"
+
 # Unit tests for the agentic-exploration tooling (scripts/explore): the audit,
 # the report, the sampler and the journal readers. Stdlib unittest on the
 # system python3 — no nix shell, no pytest, a few seconds — so it hangs off

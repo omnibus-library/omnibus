@@ -132,6 +132,10 @@ pub struct CrossFormatCandidate {
     /// there is no comparable position in `target`. Treat that as ahead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_ahead: Option<bool>,
+    /// True when the position came from the book's word-by-word map, so it lands on the
+    /// start of a matched word. Absent otherwise. `confidence` is then `user_anchored`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub word_matched: Option<bool>,
 }
 
 // Raw data rather than one precomputed map: the client re-runs the linear
@@ -175,6 +179,11 @@ pub struct AlignmentView {
     /// so check that first.
     #[serde(default)]
     pub audio_chapter_marks: i64,
+    /// True when your link plays the audio the book's word-by-word map covers, and the map
+    /// is in use, so positions map by word rather than through `anchor_pairs`. Absent
+    /// otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub word_matched: Option<bool>,
 }
 
 /// How well the ebook's chapters matched the audio's, such as 12 of 14 chapter titles.

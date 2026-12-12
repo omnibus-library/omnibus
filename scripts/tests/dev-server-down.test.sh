@@ -54,8 +54,8 @@ exec "$(command -v ps)" "\$@"
 RACE
 chmod +x "$tmp/raceps/ps"
 
-# dev-up runs `cargo run …`, so its stand-in is a script that records its
-# tree; the React build it runs first is a pnpm that only makes the --outDir it is given.
+# dev-up runs `cargo run …` (after a `cargo build` of the aligner), so its
+# stand-in is a script that records its tree; the React build it runs first is a pnpm that only makes the --outDir it is given.
 cat >"$tmp/upbin/pnpm" <<'PNPM'
 #!/bin/sh
 while [ $# -gt 0 ]; do [ "$1" = --outDir ] && mkdir -p "$2"; shift; done
@@ -63,6 +63,8 @@ PNPM
 chmod +x "$tmp/upbin/pnpm"
 cat >"$tmp/upbin/cargo" <<UP
 #!/usr/bin/env bash
+# dev-up builds the aligner before it starts the server.
+[ "\$1" = build ] && exit 0
 echo \$\$ >>"$tmp/up.pids"
 sleep 300 & echo \$! >>"$tmp/up.pids"
 bash -c 'sleep 300 & echo \$! >>"$tmp/up.pids"; wait' & echo \$! >>"$tmp/up.pids"

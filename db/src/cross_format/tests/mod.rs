@@ -9,6 +9,7 @@ mod anchors;
 mod cfi;
 mod declare;
 mod links;
+mod omnisync;
 mod resume;
 mod timeline;
 

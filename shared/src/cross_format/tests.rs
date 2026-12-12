@@ -161,3 +161,51 @@ fn confirm_cross_format_link_validate_rejects_an_audio_order_repeating_an_id() {
         .expect_err("an order list that repeats a file must be rejected");
     assert!(err.contains("repeat"), "got: {err}");
 }
+
+#[test]
+fn candidate_without_word_matched_decodes() {
+    let json = r#"{"target":"audio","source_format":"epub","source_client_updated_at":5,
+        "confidence":"chapter_anchored","book_file_id":3,"audio_position_seconds":12.5}"#;
+    let candidate: CrossFormatCandidate = serde_json::from_str(json).unwrap();
+    assert_eq!(candidate.word_matched, None);
+    let encoded = serde_json::to_string(&candidate).unwrap();
+    assert!(
+        !encoded.contains("word_matched"),
+        "an absent flag must stay off the wire for older decoders: {encoded}"
+    );
+}
+
+#[test]
+fn confidence_serializes_only_three_values() {
+    let all = [
+        MappingConfidence::Linear,
+        MappingConfidence::ChapterAnchored,
+        MappingConfidence::UserAnchored,
+    ];
+    let names: Vec<String> = all
+        .iter()
+        .map(|c| serde_json::to_string(c).unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        ["\"linear\"", "\"chapter_anchored\"", "\"user_anchored\""]
+    );
+    assert!(serde_json::from_str::<MappingConfidence>("\"word_matched\"").is_err());
+}
+
+#[test]
+fn generate_request_round_trips_both_audio_sources() {
+    use crate::omnisync::{OmnisyncAudioSource, OmnisyncGenerateRequest};
+
+    let all: OmnisyncGenerateRequest =
+        serde_json::from_str(r#"{"ebook_file_id":4,"audio":{"all":true}}"#).unwrap();
+    assert_eq!(all.audio, OmnisyncAudioSource::All(true));
+    let one: OmnisyncGenerateRequest =
+        serde_json::from_str(r#"{"ebook_file_id":4,"audio":{"file":9}}"#).unwrap();
+    assert_eq!(one.audio, OmnisyncAudioSource::File(9));
+    for request in [all, one] {
+        let back: OmnisyncGenerateRequest =
+            serde_json::from_str(&serde_json::to_string(&request).unwrap()).unwrap();
+        assert_eq!(back, request);
+    }
+}

@@ -17,6 +17,7 @@ use super::mapping::{
     audio_fraction, audio_timeline, epub_source_fraction, link_is_stale, map_fraction_to_audio,
     AudioTimeline,
 };
+use super::word_tier::{self, Landing, WordMap};
 use super::{CrossFormatError, CrossFormatLink};
 
 /// Everything both target arms read: the newer source row, the target row
@@ -30,6 +31,8 @@ struct CandidateContext<'a> {
     timeline: &'a AudioTimeline,
     anchor_map: &'a Option<AnchorMap>,
     confidence: MappingConfidence,
+    /// The book's word-level map, when this reader's position may use it.
+    word_map: Option<&'a WordMap>,
     tol_frac: f64,
 }
 
@@ -83,6 +86,15 @@ pub async fn resume_candidate(
     };
 
     let (anchor_map, confidence) = anchor_context(pool, book_id, &link, &timeline).await?;
+    // The EPUB the reading side is in: the row's own file, else the one served.
+    let reading_row = match target {
+        ProgressFormat::Audio => Some(&source),
+        ProgressFormat::Epub => target_row.as_ref(),
+    };
+    let word_map = match reading_ebook_file(pool, book_id, reading_row).await? {
+        Some(ebook_file_id) => word_tier::word_map(pool, book_id, ebook_file_id, &timeline).await,
+        None => None,
+    };
     let follow = link.follow;
     // The gate only engages against an existing target position — skip the
     // stats query entirely on first-open targets.
@@ -98,6 +110,7 @@ pub async fn resume_candidate(
         timeline: &timeline,
         anchor_map: &anchor_map,
         confidence,
+        word_map: word_map.as_ref(),
         tol_frac,
     };
     let (candidate, aligned) = match target {
@@ -182,17 +195,31 @@ async fn audio_candidate(
     book_id: i64,
     ctx: &CandidateContext<'_>,
 ) -> (Option<CrossFormatCandidate>, bool) {
-    let Some(src_frac) = epub_source_fraction(pool, book_id, ctx.source).await else {
-        return (None, false);
-    };
-    let frac = match ctx.anchor_map {
-        Some(map) => anchors::interpolate(&map.anchors, src_frac, true),
-        None => src_frac,
-    };
-    let Some((file_id, seconds)) = map_fraction_to_audio(ctx.timeline, frac) else {
-        return (None, false);
-    };
     let timeline = ctx.timeline;
+    let word = match ctx.word_map {
+        Some(wm) => word_audio_seconds(pool, wm, ctx).await,
+        None => None,
+    };
+    let (frac, confidence, word_matched) = match word {
+        Some(global) => (
+            (global / timeline.total_seconds).clamp(0.0, 1.0),
+            MappingConfidence::UserAnchored,
+            Some(true),
+        ),
+        None => {
+            let Some(src_frac) = epub_source_fraction(pool, book_id, ctx.source).await else {
+                return (None, false);
+            };
+            let frac = match ctx.anchor_map {
+                Some(map) => anchors::interpolate(&map.anchors, src_frac, true),
+                None => src_frac,
+            };
+            (frac, ctx.confidence, None)
+        }
+    };
+    let Some((file_id, seconds)) = map_fraction_to_audio(timeline, frac) else {
+        return (None, false);
+    };
     let mapped_global = timeline
         .files
         .iter()
@@ -215,7 +242,7 @@ async fn audio_candidate(
         target: ctx.target,
         source_format: ctx.source_format,
         source_client_updated_at: ctx.source.client_updated_at,
-        confidence: ctx.confidence,
+        confidence,
         book_file_id: Some(file_id),
         audio_position_seconds: Some(seconds),
         total_duration_seconds: Some(timeline.total_seconds),
@@ -224,8 +251,60 @@ async fn audio_candidate(
         epub_cfi: None,
         source_position_seconds: None,
         source_ahead: current_global.map(|cur| mapped_global > cur),
+        word_matched,
     };
     (Some(candidate), aligned)
+}
+
+/// The word tier's answer for a reading position, as timeline seconds;
+/// `None` sends the position through the existing tiers.
+async fn word_audio_seconds(
+    pool: &SqlitePool,
+    wm: &WordMap,
+    ctx: &CandidateContext<'_>,
+) -> Option<f64> {
+    let (spine_index, offset) = word_tier::source_text_point(wm, ctx.source).await?;
+    match word_tier::text_to_audio(pool, wm, ctx.timeline, spine_index, offset).await {
+        Ok(Landing::Word(seconds)) => Some(seconds),
+        Ok(Landing::Fallback) => None,
+        Err(e) => {
+            tracing::warn!(error = %e, "omnisync text lookup failed");
+            None
+        }
+    }
+}
+
+/// The word tier's answer for a listening position, as a fraction on the
+/// map's EPUB; `None` sends the position through the existing tiers.
+async fn word_text_fraction(
+    pool: &SqlitePool,
+    wm: &WordMap,
+    timeline: &AudioTimeline,
+    global_seconds: f64,
+) -> Option<f64> {
+    match word_tier::audio_to_text(pool, wm, timeline, global_seconds).await {
+        Ok(Landing::Word(point)) => wm.fraction(point),
+        Ok(Landing::Fallback) => None,
+        Err(e) => {
+            tracing::warn!(error = %e, "omnisync audio lookup failed");
+            None
+        }
+    }
+}
+
+/// The EPUB file a reading row is in: its own file, else the one the book
+/// serves (what a file-less write means).
+pub(super) async fn reading_ebook_file(
+    pool: &SqlitePool,
+    book_id: i64,
+    row: Option<&omnibus_shared::ProgressRecord>,
+) -> Result<Option<i64>, CrossFormatError> {
+    if let Some(id) = row.and_then(|r| r.book_file_id) {
+        return Ok(Some(id));
+    }
+    Ok(crate::book_file_with_id(pool, book_id, "EPUB")
+        .await?
+        .map(|(id, _)| id))
 }
 
 /// Map a listening position onto the text. The bool is the alignment gate,
@@ -249,9 +328,19 @@ async fn epub_candidate(
     let Some(raw_frac) = mapped else {
         return (None, false);
     };
-    let frac = match ctx.anchor_map {
-        Some(map) => anchors::interpolate(&map.anchors, raw_frac, false),
-        None => raw_frac,
+    let word = match ctx.word_map {
+        Some(wm) => word_text_fraction(pool, wm, timeline, raw_frac * timeline.total_seconds).await,
+        None => None,
+    };
+    let (frac, confidence, word_matched) = match word {
+        Some(frac) => (frac, MappingConfidence::UserAnchored, Some(true)),
+        None => {
+            let frac = match ctx.anchor_map {
+                Some(map) => anchors::interpolate(&map.anchors, raw_frac, false),
+                None => raw_frac,
+            };
+            (frac, ctx.confidence, None)
+        }
     };
     let pct = ((100.0 * frac).floor() as i64).clamp(0, 100);
     let current = match ctx.target_row {
@@ -263,7 +352,7 @@ async fn epub_candidate(
         target: ctx.target,
         source_format: ctx.source_format,
         source_client_updated_at: ctx.source.client_updated_at,
-        confidence: ctx.confidence,
+        confidence,
         book_file_id: None,
         audio_position_seconds: None,
         total_duration_seconds: None,
@@ -275,6 +364,7 @@ async fn epub_candidate(
         epub_cfi: None,
         source_position_seconds: Some(raw_frac * timeline.total_seconds),
         source_ahead: current.map(|cur| frac > cur),
+        word_matched,
     };
     (Some(candidate), aligned)
 }

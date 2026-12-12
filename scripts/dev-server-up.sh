@@ -91,6 +91,11 @@ EOF
     export OMNIBUS_PUBLIC_ORIGIN="http://localhost:$port,http://127.0.0.1:$port"
     export OMNIBUS_REACT_DIR="$REACT_DIST"
 
+    # The Omnisync aligner sits beside the server binary, where the worker
+    # looks for it when an admin generates a map.
+    echo "dev-up: building the omnisync aligner" >&2
+    cargo build -q -p omnisync
+
     echo "dev-up: starting cargo run -p omnibus on port $port (log: $RUNTIME_DIR/server.log)" >&2
     # Three things together detach the server from this script's lifetime
     # so the server survives the agent / shell that invoked `just dev-up`:
