@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { HttpResponse, http } from "msw";
 import { useState } from "react";
 import { expect, waitFor, within } from "storybook/test";
-import type { FilterClause } from "../../api";
+import type { FilterClause, FilterField } from "../../api";
 import type { CreateShelfRequest } from "../../api/generated/schemas";
 import { storyClient } from "../../testing/AppHarness";
 import {
@@ -15,6 +15,7 @@ import {
 } from "../../testing/handlers";
 import { aWireRulePreview, aWireShelf } from "../../testing/wire";
 import { FilterBar } from "./FilterBar";
+import { FILTER_FIELDS } from "./filters";
 
 const TAGS = [
   { name: "space opera", count: 12 },
@@ -37,9 +38,11 @@ const SHELVES = [
 function Bar({
   initial = [],
   saveAsShelf,
+  fields,
 }: {
   initial?: FilterClause[];
   saveAsShelf?: boolean;
+  fields?: FilterField[];
 }) {
   const [clauses, setClauses] = useState(initial);
   return (
@@ -48,6 +51,7 @@ function Bar({
         clauses={clauses}
         onChange={setClauses}
         saveAsShelf={saveAsShelf}
+        fields={fields}
       />
       <code data-testid="clauses">{JSON.stringify(clauses)}</code>
     </>
@@ -89,6 +93,7 @@ export const Inactive: Story = {
       "Author",
       "Series",
       "Format",
+      "Status",
     ]);
     await expect(
       canvas.queryByRole("button", { name: "Clear all" }),
@@ -609,5 +614,62 @@ export const ShelfFacetFailed: Story = {
     await expect(
       await canvas.findByRole("button", { name: "Try again" }),
     ).toBeInTheDocument();
+  },
+};
+
+export const StatusFilterListsSixStatuses: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Status" }));
+
+    const dialog = await canvas.findByRole("dialog", {
+      name: "Filter by status",
+    });
+    const boxes = within(dialog).getAllByRole("checkbox");
+    await expect(boxes.map((box) => box.getAttribute("aria-label"))).toEqual([
+      "Unread",
+      "Want to read",
+      "Reading",
+      "Rereading",
+      "Finished",
+      "Did not finish",
+    ]);
+    // Six values need no search.
+    await expect(within(dialog).queryByRole("searchbox")).toBeNull();
+
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Reading" }));
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Rereading" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Apply (2)" }));
+
+    await expect(canvas.getByTestId("clauses")).toHaveTextContent(
+      '[{"field":"status","mode":"include","values":["reading","rereading"]}]',
+    );
+    await expect(
+      canvas.getByRole("button", { name: /^Status/ }),
+    ).toHaveTextContent("StatusReading +1");
+  },
+};
+
+export const StatusExcludeReadsAsNot: Story = {
+  args: {
+    initial: [{ field: "status", mode: "exclude", values: ["dnf"] }],
+  },
+  play: async ({ canvas }) => {
+    const facet = canvas.getByRole("button", {
+      name: "Status not Did not finish",
+    });
+
+    await expect(facet).toHaveTextContent("Statusnot DNF");
+  },
+};
+
+export const StatsExclusionsOfferNoStatusField: Story = {
+  args: { fields: FILTER_FIELDS.filter((f) => f !== "status") },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("button", { name: "Format" }),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.queryByRole("button", { name: /^Status/ }),
+    ).not.toBeInTheDocument();
   },
 };

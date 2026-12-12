@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   type BookUuid,
   fetchReadStatus,
@@ -9,12 +9,19 @@ import {
 
 const statusWrites = new Map<string, Promise<void>>();
 
-/** The status to write for a book stored as `current`; `null` for no write, so opening never downgrades `finished`. */
+/**
+ * The status to write for a book stored as `current`; `null` for no write. At the end it is
+ * `finished` only when the reader turned onto the end in this open: a book that opened there
+ * (an unticked Reread, a one-page PDF) records no finish without any reading. Anywhere else,
+ * an open end included, only an `unread` book moves, to `reading`; Want to read and DNF are
+ * left to the server, which opens a read once the position moves.
+ */
 export function autoTransition(
   current: ReadStatusValue,
   atEnd: boolean,
+  openedAtEnd: boolean,
 ): ReadStatusValue | null {
-  if (atEnd) return current === "finished" ? null : "finished";
+  if (atEnd && !openedAtEnd) return current === "finished" ? null : "finished";
   return current === "unread" ? "reading" : null;
 }
 
@@ -30,7 +37,8 @@ export async function applyAutoReadStatus(
       () => null,
     );
     if (stored === null) return;
-    const next = autoTransition(stored, atEnd);
+    // The player reports an end only after playback moved this session, so it was turned onto.
+    const next = autoTransition(stored, atEnd, false);
     if (next === null) return;
     await saveReadStatus(uuid, next).catch(() => {});
   });
@@ -38,14 +46,18 @@ export async function applyAutoReadStatus(
 
 /**
  * Moves the read status as the reader goes: opening an unread book marks it reading, and
- * reaching `atEnd` marks it finished. Writes are best-effort; the next open retries.
+ * turning onto the end marks it finished. `atEnd` is `null` until the reader knows where it
+ * opened. Writes are best-effort; the next open retries.
  */
-export function useAutoReadStatus(uuid: BookUuid, atEnd: boolean): void {
+export function useAutoReadStatus(uuid: BookUuid, atEnd: boolean | null): void {
   // Keyed by the book it describes, so no decision is made against another book's status.
   const [stored, setStored] = useState<{
     uuid: BookUuid;
     status: ReadStatusValue;
   } | null>(null);
+  // The book the reader has been away from the end in during this open; until then, reaching
+  // the end is where the book opened, not a page they turned onto.
+  const awayFromEnd = useRef<BookUuid | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,8 +77,13 @@ export function useAutoReadStatus(uuid: BookUuid, atEnd: boolean): void {
   }, [uuid]);
 
   useEffect(() => {
+    if (atEnd === false) awayFromEnd.current = uuid;
     if (stored?.uuid !== uuid) return;
-    const next = autoTransition(stored.status, atEnd);
+    const next = autoTransition(
+      stored.status,
+      atEnd === true,
+      awayFromEnd.current !== uuid,
+    );
     if (!next) return;
     // Optimistic, so the re-render this causes settles instead of repeating the write.
     setStored({ uuid, status: next });

@@ -112,23 +112,23 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
 
 ## 4. Web client (frontend-js)
 
-- [ ] 4.1 Regenerate the API client. Then:
+- [x] 4.1 Regenerate the API client. Then:
   - `ReadStatus.tsx` lists the six statuses in order, lists Rereading only with a finished read, and shows the derived status after a write; DNF's accessible name is "Did not finish";
   - the book page shows "Finished <month year>" or "Started <month year>" next to the status;
   - `autoReadStatus.ts` sends `reading_status`, finishes when the reader turns onto the end (not when the book opens there), and leaves want_to_read and DNF alone on open.
 
   Tests: `autoReadStatus.test.ts` covers each status turning onto the end, opening at the end, and not at the end; `ReadStatus` story `play`s cover Reading on a finished book showing Rereading after the prompt, and the date line.
-- [ ] 4.2 Reread action: the prompt from the spec, opened by the Reread button and by Reading or Rereading in the menu on a finished book, the checkbox ticked by default, and the status write followed by start-position writes for each format with a position. The story `play` asserts both requests when ticked and only the status request when unticked.
-- [ ] 4.3 FilterBar: add a Status field with the six values, including in "Save as shelf". Update the `ShelfForm` `STATUS_VALUES` and allow "is not". Update `filters.test.ts` and the `FilterBar` and `ShelfForm` stories.
-- [ ] 4.4 Use the derived status in the rest of the app:
+- [x] 4.2 Reread action: the prompt from the spec, opened by the Reread button and by Reading or Rereading in the menu on a finished book, the checkbox ticked by default, and the status write followed by start-position writes for each format with a position. The story `play` asserts both requests when ticked and only the status request when unticked.
+- [x] 4.3 FilterBar: add a Status field with the six values, including in "Save as shelf". Update the `ShelfForm` `STATUS_VALUES` and allow "is not". Update `filters.test.ts` and the `FilterBar` and `ShelfForm` stories.
+- [x] 4.4 Use the derived status in the rest of the app:
   - `bookStates.ts` and `seriesInProgress.ts` take on the new tallies;
   - `ReviewsTab.tsx` unlocks on `has_finished_read`;
   - the stats goal shows "Rereads count toward it.";
   - the drill-in lists DNF reads as "DNF at N%".
 
   Unit tests and stories for each.
-- [ ] 4.5 Reading log: `YourReading.tsx` swaps its status line for the reads line, and its `Sessions` disclosure becomes the reading log per the comps: the reads list apart from the picked read's sessions, the newest read picked, every session of that read in one list, and Delete read behind the confirmation. Stories with `play` for the reads line in each status, picking a read, and deleting (finished and unfinished confirmation text).
-- [ ] 4.6 Playwright: specs for the status menu, the Reread prompt, the Status filter, the smart-shelf "is not" rule, and the reading log (pick a read, delete it, status and reads line update). Run `just e2e-ci` on them. Update the affected flow docs under `docs/qa/agentic_exploration/flows/` and `site/src/docs/`, and re-check `ui-validate` and `add-playwright-flow` per rule 98.
+- [x] 4.5 Reading log: `YourReading.tsx` swaps its status line for the reads line, and its `Sessions` disclosure becomes the reading log per the comps: the reads list apart from the picked read's sessions, the newest read picked, every session of that read in one list, and Delete read behind the confirmation. Stories with `play` for the reads line in each status, picking a read, and deleting (finished and unfinished confirmation text).
+- [x] 4.6 Playwright: specs for the status menu, the Reread prompt, the Status filter, the smart-shelf "is not" rule, and the reading log (pick a read, delete it, status and reads line update). Run `just e2e-ci` on them. Update the affected flow docs under `docs/qa/agentic_exploration/flows/` and `site/src/docs/`, and re-check `ui-validate` and `add-playwright-flow` per rule 98.
 
 ## 5. iOS client (omnibus-ios)
 

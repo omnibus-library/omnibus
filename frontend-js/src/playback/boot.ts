@@ -83,6 +83,26 @@ export function needsReload(
   return fileId !== null && fileId !== loaded.fileId;
 }
 
+/** How far the playhead must move in a boot before the book's end counts as a finish. */
+export const FINISH_AFTER_SECONDS = 2;
+
+/**
+ * Watches the playhead from the first place it is heard: `moved` once it has gone further
+ * than `FINISH_AFTER_SECONDS` from there. A book booted at its end (an unticked reread) fires
+ * `ended` at once, which is no finish. `moved` carries a watch over from the file before.
+ */
+export function createMoveWatch(moved = false) {
+  let from: number | null = null;
+  let gone = moved;
+  return {
+    heard(seconds: number) {
+      if (from === null) from = seconds;
+      else if (Math.abs(seconds - from) > FINISH_AFTER_SECONDS) gone = true;
+    },
+    moved: () => gone,
+  };
+}
+
 /**
  * Decides which positions are saved: a heartbeat at most every 5 s and only once the user
  * acted, every seek at once, a pause only after the user acted. `save` is fire-and-forget.
@@ -116,6 +136,15 @@ export function loadLocalPosition(uuid: string): number | null {
 
 export function saveLocalPosition(uuid: string, seconds: number) {
   write(positionKey(uuid), String(seconds));
+}
+
+/** Drops this device's saved seconds, so a reread that moved the server's row to the start plays from there. */
+export function forgetLocalPosition(uuid: string) {
+  try {
+    localStorage.removeItem(positionKey(uuid));
+  } catch {
+    // Storage blocked: there is nothing saved to drop.
+  }
 }
 
 /** The speed this device last saved for the book, if it is one the server would take. */

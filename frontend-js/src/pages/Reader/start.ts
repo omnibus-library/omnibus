@@ -30,6 +30,15 @@ export function saveLocalPosition(uuid: BookUuid, cfi: string) {
   }
 }
 
+/** Drops this device's saved CFI, so a reread that moved the server's row to the start opens there. */
+export function forgetLocalPosition(uuid: BookUuid) {
+  try {
+    localStorage.removeItem(localKey(uuid));
+  } catch {
+    // Storage blocked: there is nothing saved to drop.
+  }
+}
+
 /** The stored whole-book percent when it places the reader past the cover (1 to 100); a 0 is the start itself. */
 export const furtherInPercent = (record: Position | null) => {
   const percent = record?.percent ?? null;

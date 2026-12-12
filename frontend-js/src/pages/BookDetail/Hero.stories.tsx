@@ -876,9 +876,10 @@ export const ReadStatusFinished: Story = {
       await canvas.findByRole("button", pillName("Finished")),
     );
 
+    // The finish date lives in the reads line, not the menu.
     await expect(
-      await canvas.findByRole("menuitemradio", { name: /Finished/ }),
-    ).toHaveTextContent("3 hours ago");
+      await canvas.findByRole("menuitemradio", { name: "Finished" }),
+    ).toHaveAttribute("aria-checked", "true");
   },
 };
 
@@ -1100,7 +1101,7 @@ export const FinishedBook: Story = {
   },
   play: async ({ canvas, canvasElement }) => {
     await expect(
-      await canvas.findByRole("link", { name: "Read again" }),
+      await canvas.findByRole("button", { name: "Read again" }),
     ).toBeInTheDocument();
     await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
     await expect(continueProgress(canvasElement)).toBe("100%");
