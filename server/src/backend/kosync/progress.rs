@@ -140,6 +140,7 @@ pub(super) async fn put_progress(
         kobo_location: None,
         book_file_id: held,
         client_updated_at: None,
+        read_client_id: None,
     };
     // BEGIN IMMEDIATE avoids a stale-snapshot 517 on concurrent writers (#1862).
     let mut tx = match state.pool().begin_with("BEGIN IMMEDIATE").await {

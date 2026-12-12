@@ -12505,8 +12505,13 @@
             "format": "int64",
             "description": "Your latest position as a whole-book percent, rounded down. Absent without a\nposition."
           },
+          "reading_status": {
+            "$ref": "#/components/schemas/ReadingStatus",
+            "description": "The full status."
+          },
           "status": {
-            "$ref": "#/components/schemas/ReadStatus"
+            "$ref": "#/components/schemas/ReadStatus",
+            "description": "The status in the three values older clients know."
           }
         }
       },
@@ -17908,6 +17913,13 @@
             ],
             "format": "int64",
             "description": "How far through the whole book, from 0 to 100. Unlike a CFI, it means the same thing\non every device. A Kobo sends only this, so for `epub` it can stand in for\n`epub_cfi`. Must be absent for `audio`."
+          },
+          "read_client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The device's handle for the read this position may open, up to 64 characters.\nStored only on a read this write opens; see `read_client_id` on\n`PUT /api/read-status`."
           }
         }
       },
@@ -18350,7 +18362,7 @@
       },
       "ReadStatus": {
         "type": "string",
-        "description": "Where one user is with a book: not started, reading, or finished.",
+        "description": "Where one user is with a book, in the three values older clients know. Newer\nclients read `reading_status` instead.",
         "enum": [
           "unread",
           "reading",
@@ -18369,16 +18381,65 @@
           "book_uuid": {
             "type": "string"
           },
+          "chosen": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReadingStatus",
+                "description": "The `unread` or `want_to_read` you last chose. It is the status once no read is\nopen, unless a read closed after you chose it. Absent when you never chose one."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chosen_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When you chose `chosen`, in Unix seconds."
+          },
           "finished_at": {
             "type": [
               "integer",
               "null"
             ],
             "format": "int64",
-            "description": "When the book became finished, in Unix seconds. Setting `finished` on a book that is\nalready finished keeps the original time. Absent unless `status` is `finished`."
+            "description": "When the latest finished read ended, in Unix seconds. Absent unless the status is\n`finished`, or when that time isn't known."
+          },
+          "has_finished_read": {
+            "type": "boolean",
+            "description": "Whether any of your reads finished, whatever the status is now."
+          },
+          "read_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many reads the book has: open, finished and DNF."
+          },
+          "reading_status": {
+            "$ref": "#/components/schemas/ReadingStatus",
+            "description": "The full status, worked out from your reads."
+          },
+          "started_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the open read started, in Unix seconds. Absent unless the status is\n`reading` or `rereading`, or when that time isn't known."
           },
           "status": {
-            "$ref": "#/components/schemas/ReadStatus"
+            "$ref": "#/components/schemas/ReadStatus",
+            "description": "The status in the three values older clients know: Want to read is `unread`,\nRereading and DNF are `reading`."
+          },
+          "stopped_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the latest DNF read ended, in Unix seconds. Absent unless the status is\n`dnf`, or when that time isn't known."
           },
           "updated_at": {
             "type": "integer",
@@ -18453,6 +18514,18 @@
             "description": "The goal's year, from 1900 to 2999. Defaults to this year."
           }
         }
+      },
+      "ReadingStatus": {
+        "type": "string",
+        "description": "Where one user is with a book.",
+        "enum": [
+          "unread",
+          "want_to_read",
+          "reading",
+          "rereading",
+          "finished",
+          "dnf"
+        ]
       },
       "RegisterRequest": {
         "type": "object",
@@ -19797,6 +19870,13 @@
             "format": "int64",
             "description": "Seconds spent reading or listening in the session. Must not be negative."
           },
+          "read_client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The device's handle for the read this session may open, up to 64 characters.\nStored only on a read this session opens; see `read_client_id` on\n`PUT /api/read-status`."
+          },
           "started_at": {
             "type": "integer",
             "format": "int64",
@@ -20005,17 +20085,50 @@
       },
       "SetReadStatus": {
         "type": "object",
-        "description": "The read status `PUT /api/read-status` sets for you on a book.",
+        "description": "The read status `PUT /api/read-status` sets for you on a book. Send `status`,\n`reading_status` or both; `reading_status` wins.",
         "required": [
-          "book_uuid",
-          "status"
+          "book_uuid"
         ],
         "properties": {
+          "at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the reader made the choice, in Unix seconds; a time in the future counts as\nnow. Left out, the server uses the time the request arrives. A finish made offline\nsends it so the read keeps its real end time."
+          },
           "book_uuid": {
             "type": "string"
           },
+          "read_client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The device's handle for the read this choice opens, up to 64 characters, so a\nlater `DELETE /api/reads/client/{client_id}` can name it before the device knows\nits id. Stored only on a read this write opens. A handle already used, or\ndeleted, opens no read; the rest of the choice still applies."
+          },
+          "reading_status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReadingStatus",
+                "description": "The status to choose. The stored status may differ: choosing `reading` on a\nfinished book gives `rereading`, and `rereading` on a book never finished gives\n`reading`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
-            "$ref": "#/components/schemas/ReadStatus"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReadStatus",
+                "description": "The status in the three values older clients know. Ignored when `reading_status`\nis sent."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

@@ -89,10 +89,7 @@ async fn apply_status_info(
     uuid: &str,
     info: &dto::StatusInfo,
 ) -> Result<(), Response> {
-    let update = SetReadStatus {
-        book_uuid: uuid.to_owned(),
-        status: map_status(&info.status),
-    };
+    let update = SetReadStatus::legacy(uuid.to_owned(), map_status(&info.status));
     match db::read_status::set_read_status_tx(tx, user_id, &update).await {
         Ok(_) => Ok(()),
         // A state push for a book the server never indexed is not fatal
@@ -227,6 +224,7 @@ async fn persist_bookmark(
         client_updated_at: Some(
             event_ts.unwrap_or_else(|| time::OffsetDateTime::now_utc().unix_timestamp()),
         ),
+        read_client_id: None,
     };
     // A location with no percent (and no derived CFI) can't satisfy the epub
     // position rule, and there is nothing to store for any reader either.

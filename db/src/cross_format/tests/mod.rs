@@ -99,6 +99,7 @@ fn epub_percent_update(uuid: &str, percent: i64, clock: i64) -> ProgressUpdate {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(clock),
+        read_client_id: None,
     }
 }
 
@@ -112,6 +113,7 @@ fn audio_update(uuid: &str, seconds: f64, file_id: Option<i64>, clock: i64) -> P
         kobo_location: None,
         book_file_id: file_id,
         client_updated_at: Some(clock),
+        read_client_id: None,
     }
 }
 

@@ -134,6 +134,7 @@ async fn listened_audiobook(pool: &SqlitePool, user: i64) -> String {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(1_000),
+            read_client_id: None,
         },
     )
     .await

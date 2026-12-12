@@ -697,6 +697,7 @@ async fn api_get_recent_progress_returns_resume_points_newest_first() {
                 kobo_location: None,
                 book_file_id: None,
                 client_updated_at: None,
+                read_client_id: None,
             },
         )
         .await
@@ -861,6 +862,7 @@ async fn api_get_recent_progress_with_format_audio_returns_a_books_audio_positio
                 kobo_location: None,
                 book_file_id: None,
                 client_updated_at: Some(client_updated_at),
+                read_client_id: None,
             },
         )
         .await

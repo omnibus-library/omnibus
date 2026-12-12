@@ -70,10 +70,7 @@ async fn position_marks_reading_migration_reannounces_a_backfilled_book_to_a_dev
     forget_read_status(&pool, user, &dune).await;
     forget_read_status(&pool, other, &gatsby).await;
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
-    let reading = SetReadStatus {
-        book_uuid: gatsby.clone(),
-        status: ReadStatus::Reading,
-    };
+    let reading = SetReadStatus::legacy(gatsby.clone(), ReadStatus::Reading);
     crate::read_status::set_read_status_at_tx(&mut tx, user, &reading, 2_000)
         .await
         .unwrap();

@@ -7,7 +7,8 @@
 //! counts as reading, the rule the Continue rail already applies.
 
 use omnibus_shared::{
-    AuthorReading, BookReading, EbookMetadata, ProgressFormat, ReadStatus, SeriesReading,
+    AuthorReading, BookReading, EbookMetadata, ProgressFormat, ReadStatus, ReadingStatus,
+    SeriesReading,
 };
 use sqlx::{Row, SqlitePool};
 
@@ -200,9 +201,10 @@ pub fn book_uuids(books: &[EbookMetadata]) -> Vec<String> {
 
 /// One [`book_reading`] row to the wire type.
 fn map_book_reading(r: &sqlx::sqlite::SqliteRow) -> BookReading {
-    let status = r
+    let reading_status = r
         .get::<Option<String>, _>("status")
-        .map_or(ReadStatus::Reading, |s| ReadStatus::from_db(&s));
+        .map_or(ReadingStatus::Reading, |s| ReadingStatus::from_db(&s));
+    let status = ReadStatus::from(reading_status);
     // The position's client time, as the Continue rail orders by: a status
     // stamps server receipt, so a replayed offline write would read as today.
     // A book marked unread hasn't been read lately, whatever it kept.
@@ -214,6 +216,7 @@ fn map_book_reading(r: &sqlx::sqlite::SqliteRow) -> BookReading {
     BookReading {
         book_uuid: r.get("book_uuid"),
         status,
+        reading_status,
         percent: r.get("percent"),
         format: r
             .get::<Option<String>, _>("format")

@@ -69,10 +69,7 @@ async fn upsert_progress_keeps_a_status_the_reader_set() {
         ("Done", ReadStatus::Finished),
     ] {
         let (_, uuid) = seed(&pool, "/lib", title).await;
-        let set = SetReadStatus {
-            book_uuid: uuid.clone(),
-            status,
-        };
+        let set = SetReadStatus::legacy(uuid.clone(), status);
         let before = set_read_status(&pool, user, &set).await.unwrap();
 
         upsert_progress(&pool, user, &audio_update(&uuid, 58.0, None, 1_000))
@@ -116,10 +113,7 @@ async fn position_marks_reading_migration_backfills_reading_at_the_latest_positi
     upsert_progress(&pool, user, &audio_update(&gone, 58.0, None, 1_000))
         .await
         .unwrap();
-    let set = SetReadStatus {
-        book_uuid: done.clone(),
-        status: ReadStatus::Finished,
-    };
+    let set = SetReadStatus::legacy(done.clone(), ReadStatus::Finished);
     set_read_status(&pool, user, &set).await.unwrap();
     forget_read_status(&pool, user, &heard).await;
     forget_read_status(&pool, user, &gone).await;

@@ -1218,6 +1218,7 @@ pub async fn seed_epub_position(pool: &SqlitePool, user: i64, uuid: &str) {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: None,
+            read_client_id: None,
         },
     )
     .await
@@ -1249,10 +1250,7 @@ pub async fn mark_status(pool: &SqlitePool, user: i64, uuid: &str, status: ReadS
     crate::read_status::set_read_status(
         pool,
         user,
-        &SetReadStatus {
-            book_uuid: uuid.to_string(),
-            status,
-        },
+        &SetReadStatus::legacy(uuid.to_string(), status),
     )
     .await
     .unwrap();
@@ -1272,6 +1270,7 @@ pub async fn place_position(pool: &SqlitePool, user: i64, uuid: &str, percent: i
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(at),
+            read_client_id: None,
         },
     )
     .await

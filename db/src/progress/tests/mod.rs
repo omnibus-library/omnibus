@@ -144,6 +144,7 @@ fn cfi_update(uuid: &str, cfi: &str, client_updated_at: i64) -> ProgressUpdate {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(client_updated_at),
+        read_client_id: None,
     }
 }
 
@@ -163,6 +164,7 @@ fn audio_update(
         kobo_location: None,
         book_file_id,
         client_updated_at: Some(client_updated_at),
+        read_client_id: None,
     }
 }
 

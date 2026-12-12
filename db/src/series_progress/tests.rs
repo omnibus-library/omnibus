@@ -415,10 +415,7 @@ async fn a_newer_device_status_of_reading_brings_the_series_back() {
     let saga = hide_saga_for(&pool, &[reader]).await;
     let mut tx = pool.begin().await.unwrap();
 
-    let reading = SetReadStatus {
-        book_uuid: one,
-        status: ReadStatus::Reading,
-    };
+    let reading = SetReadStatus::legacy(one, ReadStatus::Reading);
     set_read_status_at_tx(&mut tx, reader, &reading, i64::MAX / 2)
         .await
         .unwrap();
@@ -436,10 +433,7 @@ async fn a_stale_device_status_leaves_the_series_hidden() {
     let saga = hide_saga_for(&pool, &[reader]).await;
     let mut tx = pool.begin().await.unwrap();
 
-    let reading = SetReadStatus {
-        book_uuid: one,
-        status: ReadStatus::Reading,
-    };
+    let reading = SetReadStatus::legacy(one, ReadStatus::Reading);
     // Older than the unread mark just written, so the write loses.
     set_read_status_at_tx(&mut tx, reader, &reading, 1_000)
         .await
@@ -493,10 +487,7 @@ async fn a_rolled_back_start_leaves_the_series_hidden() {
     let saga = hide_saga_for(&pool, &[reader]).await;
     let mut tx = pool.begin().await.unwrap();
 
-    let reading = SetReadStatus {
-        book_uuid: saga_book(&pool).await,
-        status: ReadStatus::Reading,
-    };
+    let reading = SetReadStatus::legacy(saga_book(&pool).await, ReadStatus::Reading);
     crate::read_status::set_read_status_tx(&mut tx, reader, &reading)
         .await
         .unwrap();
@@ -516,10 +507,7 @@ async fn a_start_dated_before_the_hide_leaves_the_series_hidden() {
     // An offline device syncing late: both starts happened before the hide.
     place_position(&pool, reader, &one, 10, 1_000).await;
     let mut tx = pool.begin().await.unwrap();
-    let reading = SetReadStatus {
-        book_uuid: two,
-        status: ReadStatus::Reading,
-    };
+    let reading = SetReadStatus::legacy(two, ReadStatus::Reading);
     set_read_status_at_tx(&mut tx, reader, &reading, 1_000)
         .await
         .unwrap();

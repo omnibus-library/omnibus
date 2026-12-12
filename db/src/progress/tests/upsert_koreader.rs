@@ -22,6 +22,7 @@ fn percent_update(uuid: &str, percent: i64, at: i64) -> ProgressUpdate {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(at),
+        read_client_id: None,
     }
 }
 

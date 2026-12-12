@@ -42,12 +42,20 @@ fn record_from_row(
     book_uuid: String,
     row: &sqlx::sqlite::SqliteRow,
 ) -> Result<ReadStatusRecord, sqlx::Error> {
+    let status: String = row.try_get("status")?;
     Ok(ReadStatusRecord {
         book_uuid,
-        status: ReadStatus::from_db(row.try_get::<String, _>("status")?.as_str()),
+        status: ReadStatus::from_db(&status),
+        reading_status: omnibus_shared::ReadingStatus::from_db(&status),
         updated_at: row.try_get::<i64, _>("updated_at")?,
         finished_at: row.try_get::<Option<i64>, _>("finished_at")?,
         updated_at_iso: None,
+        started_at: None,
+        stopped_at: None,
+        read_count: 0,
+        has_finished_read: false,
+        chosen: None,
+        chosen_at: None,
     }
     .with_iso())
 }
@@ -136,7 +144,7 @@ pub async fn set_read_status_tx(
     let book_uuid = resolve_canonical_book_uuid_exec(&mut **tx, &update.book_uuid)
         .await?
         .ok_or(ReadStatusError::BookNotFound)?;
-    let status = update.status.as_str();
+    let status = ReadStatus::from(update.resolved()).as_str();
     let prior = prior_status(tx, user_id, &book_uuid).await?;
     // `finished_at` binds `status` a second time so the CASE picks now-or-null
     // on insert; the ON CONFLICT arm COALESCEs against the existing value so a
@@ -202,7 +210,7 @@ pub async fn set_read_status_at_tx(
     )
     .bind(user_id)
     .bind(&book_uuid)
-    .bind(update.status.as_str())
+    .bind(ReadStatus::from(update.resolved()).as_str())
     .bind(event_at)
     .execute(&mut **tx)
     .await?;
@@ -231,10 +239,7 @@ pub async fn start_unread_at_tx(
     at: i64,
 ) -> Result<(), ReadStatusError> {
     if prior_status(tx, user_id, book_uuid).await? == Some(ReadStatus::Unread) {
-        let update = SetReadStatus {
-            book_uuid: book_uuid.to_owned(),
-            status: ReadStatus::Reading,
-        };
+        let update = SetReadStatus::legacy(book_uuid, ReadStatus::Reading);
         set_read_status_at_tx(tx, user_id, &update, at).await?;
     }
     Ok(())

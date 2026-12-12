@@ -245,6 +245,7 @@ pub async fn put_state(
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(event_at),
+        read_client_id: None,
     });
     let valid = match &position {
         Some(update) => update.validate(),
@@ -261,10 +262,7 @@ pub async fn put_state(
     };
     let status = body.status.as_deref().and_then(read_status_for);
     if let Some(status) = status {
-        let update = SetReadStatus {
-            book_uuid: uuid.clone(),
-            status,
-        };
+        let update = SetReadStatus::legacy(uuid.clone(), status);
         match db::read_status::set_read_status_at_tx(&mut tx, device.user_id, &update, event_at)
             .await
         {

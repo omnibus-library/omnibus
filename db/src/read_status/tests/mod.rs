@@ -60,10 +60,7 @@ async fn seed_merged_uuid(pool: &SqlitePool, uuid: &str, book_id: i64, format: &
 }
 
 fn set(uuid: &str, status: ReadStatus) -> SetReadStatus {
-    SetReadStatus {
-        book_uuid: uuid.to_string(),
-        status,
-    }
+    SetReadStatus::legacy(uuid.to_string(), status)
 }
 
 #[tokio::test]
@@ -389,6 +386,7 @@ async fn set_read_status_at_tx_beats_the_reading_status_a_position_started() {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(2_000),
+        read_client_id: None,
     };
     crate::progress::upsert_progress(&pool, user, &position)
         .await
@@ -429,6 +427,7 @@ async fn set_read_status_tx_makes_an_auto_started_status_explicit() {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(2_000),
+        read_client_id: None,
     };
     crate::progress::upsert_progress(&pool, user, &position)
         .await

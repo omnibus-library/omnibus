@@ -144,9 +144,16 @@ async fn read_status(Path(uuid): Path<String>) -> AxumJson<Option<ReadStatusReco
     AxumJson(Some(ReadStatusRecord {
         book_uuid: BOOK.into(),
         status: ReadStatus::Reading,
+        reading_status: omnibus_shared::ReadingStatus::Reading,
         updated_at: WHEN,
         updated_at_iso: None,
         finished_at: None,
+        started_at: None,
+        stopped_at: None,
+        read_count: 1,
+        has_finished_read: false,
+        chosen: None,
+        chosen_at: None,
     }))
 }
 

@@ -856,6 +856,7 @@ async fn save_reader_percent(pool: &sqlx::SqlitePool, user_id: i64, uuid: &str, 
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(1),
+            read_client_id: None,
         },
     )
     .await

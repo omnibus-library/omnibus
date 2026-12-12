@@ -87,15 +87,13 @@ fn update_at(uuid: &str, percent: i64, at: i64) -> ProgressUpdate {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(at),
+        read_client_id: None,
     }
 }
 
 /// A status the web stored, dated `at`.
 async fn web_status(pool: &SqlitePool, uid: i64, uuid: &str, status: ReadStatus, at: i64) {
-    let update = SetReadStatus {
-        book_uuid: uuid.to_owned(),
-        status,
-    };
+    let update = SetReadStatus::legacy(uuid.to_owned(), status);
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
     db::read_status::set_read_status_at_tx(&mut tx, uid, &update, at)
         .await

@@ -154,6 +154,7 @@ async fn ingest_session(
         // A Kobo reports neither an offset nor a zone with its analytics
         // events, so the reader's own calendar is the only one available.
         time_zone: None,
+        read_client_id: None,
     };
     // Same validator the web/mobile session-report path runs — rejects a
     // pre-epoch device clock (`started_at < 0`) or an oversized `SecondsRead`
