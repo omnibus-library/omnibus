@@ -92,6 +92,15 @@ enum AuthService {
         await OfflineStore.shared.cacheDelete(CacheKey.me)
     }
 
+    /// Delete the caller's account for good, confirmed by their password. A
+    /// command, never queued (rule 08): offline it throws `.offline`.
+    static func deleteAccount(password: String) async throws {
+        struct Body: Encodable { let password: String }
+        _ = try await APIClient.shared.sendReturningData(
+            path: "/api/auth/account", method: "DELETE", body: Body(password: password)
+        )
+    }
+
     /// Probe a server URL before saving it, so the Connect screen can tell
     /// "wrong address" from "wrong password".
     static func probe(serverURL: String) async -> Result<String?, APIError> {

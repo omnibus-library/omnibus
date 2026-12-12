@@ -23,6 +23,8 @@ final class AppState {
         }
     }
     private(set) var user: UserSummary?
+    /// Set once this device deleted its account, so the sign-in screen says why it is there.
+    private(set) var accountDeleted = false
     var serverURL: String?
     var theme: ThemeName {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: Self.themeKey) }
@@ -245,6 +247,7 @@ final class AppState {
     }
 
     func changeServer() async {
+        accountDeleted = false
         await AuthService.logout()
         await wipeLocalData()
         ServerURLStore.clear()
@@ -254,6 +257,22 @@ final class AppState {
         ClubsAvailability.shared.reset()
         await APIClient.shared.configure(baseURL: nil)
         phase = .needsServer
+        await ImageCache.shared.clearDisk()
+    }
+
+    /// Delete the signed-in account, then clear what this device held for it.
+    ///
+    /// The request goes first, so a refusal throws before anything is wiped.
+    /// Neither `signOut` nor a drain: the session died with the account, so the
+    /// logout and every queued write would only get a 401.
+    func deleteAccount(password: String) async throws {
+        try await AuthService.deleteAccount(password: password)
+        await wipeLocalData()
+        accountDeleted = true
+        phase = .needsLogin
+        // After the phase moves: clearing announces to every cover on screen,
+        // and each would re-ask for its art with no session to ask under.
+        await ImageCache.shared.clearDisk()
     }
 
     /// Everything this device holds for the account on the server it points at:
@@ -286,6 +305,7 @@ final class AppState {
 
     func signedIn(_ user: UserSummary) {
         self.user = user
+        accountDeleted = false
         phase = .ready
         Task { await SyncEngine.shared.drain() }
         // A fresh sign-in has no mirror yet, and every offline surface depends
