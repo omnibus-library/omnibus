@@ -363,3 +363,42 @@ async fn confirm_password_propagates_db_error_when_pool_is_closed() {
 
     assert!(matches!(err, AuthError::Internal(_)), "got {err:?}");
 }
+
+#[tokio::test]
+async fn record_failed_attempt_keeps_a_live_lock_where_it_is() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+    let now = now_unix();
+    sqlx::query("UPDATE users SET failed_login_count = ?, locked_until = ? WHERE id = ?")
+        .bind(LOCKOUT_MIN_AFTER)
+        .bind(now + 600)
+        .bind(u.id)
+        .execute(&p)
+        .await
+        .unwrap();
+
+    record_failed_attempt(&p, u.id, now).await.unwrap();
+
+    assert_eq!(
+        lock_state(&p, u.id).await,
+        (LOCKOUT_MIN_AFTER + 1, Some(now + 600))
+    );
+}
+
+#[tokio::test]
+async fn record_failed_attempt_restarts_the_count_when_the_lock_ends_this_second() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+    let now = now_unix();
+    sqlx::query("UPDATE users SET failed_login_count = ?, locked_until = ? WHERE id = ?")
+        .bind(LOCKOUT_MIN_AFTER)
+        .bind(now)
+        .bind(u.id)
+        .execute(&p)
+        .await
+        .unwrap();
+
+    record_failed_attempt(&p, u.id, now).await.unwrap();
+
+    assert_eq!(lock_state(&p, u.id).await, (1, None));
+}

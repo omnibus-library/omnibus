@@ -91,7 +91,11 @@ pub async fn verify_login(pool: &SqlitePool, username: &str, password: &str) -> 
         record_failed_attempt(pool, user_id, now).await?;
         return Err(AuthError::InvalidCredentials);
     }
-    unlock_user(pool, user_id).await?;
+    // A row deleted since the read is a vanished account: the generic answer, never a 404.
+    match unlock_user(pool, user_id).await {
+        Err(AuthError::UserNotFound) => return Err(AuthError::InvalidCredentials),
+        other => other?,
+    }
 
     Ok(row_to_user(&row))
 }
