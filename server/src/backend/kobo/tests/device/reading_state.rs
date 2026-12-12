@@ -242,3 +242,56 @@ async fn attempt_state_marks_the_book_finished_on_the_server() {
         .unwrap();
     assert_eq!(states[uuid].status, omnibus_shared::ReadingStatus::Finished);
 }
+
+#[tokio::test]
+async fn reread_from_the_beginning_reaches_the_kobo() {
+    let omnibus = spawn_omnibus().await;
+    let uuid = "72e1c9f0-0000-4000-8000-000000000104";
+    seed_downloadable_book(&omnibus.pool, uuid, "The Golden Fixture", "Ada Lovelace").await;
+    opt_in(&omnibus.pool, omnibus.user_id, &[uuid.to_owned()]).await;
+    let mut device = Device::new("HW-1");
+    sync_now(&mut device, &omnibus.endpoint, &DownloadPolicy::All)
+        .await
+        .unwrap();
+    device
+        .read(uuid, Percent::new(100).unwrap(), None, 1_700_000_000)
+        .unwrap();
+    device.finish(uuid, 1_700_000_000).unwrap();
+    attempt_state(&mut device, &omnibus.endpoint, uuid, StateSent::Read)
+        .await
+        .outcome
+        .unwrap();
+
+    // The web's Reread from the beginning: choose Reading, then write the start.
+    let reread = omnibus_shared::SetReadStatus::new(uuid, omnibus_shared::ReadingStatus::Reading);
+    db::read_status::set_read_status(&omnibus.pool, omnibus.user_id, &reread)
+        .await
+        .unwrap();
+    let start = ProgressUpdate {
+        book_uuid: uuid.to_owned(),
+        format: ProgressFormat::Epub,
+        epub_cfi: None,
+        audio_position_seconds: None,
+        progress_percent: Some(0),
+        kobo_location: None,
+        book_file_id: None,
+        client_updated_at: None,
+        read_client_id: None,
+    };
+    db::progress::upsert_progress(&omnibus.pool, omnibus.user_id, &start)
+        .await
+        .unwrap();
+    // Second-granular clocks: the next sync must see the web writes as newer.
+    sqlx::query("UPDATE kobo_books_sync SET synced_at = 1")
+        .execute(&omnibus.pool)
+        .await
+        .unwrap();
+
+    sync_now(&mut device, &omnibus.endpoint, &DownloadPolicy::None)
+        .await
+        .unwrap();
+
+    let reading = &device.library[uuid].reading;
+    assert_eq!(reading.status, ReadStatus::Reading);
+    assert_eq!(reading.bookmark.as_ref().unwrap().percent, Percent::new(0));
+}

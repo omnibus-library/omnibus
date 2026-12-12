@@ -202,6 +202,10 @@ pub struct StatusInfo {
     /// arbitrates it against its own status clock.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_modified: Option<String>,
+    /// How many times the device has started the book; inbound only. A rise on a
+    /// finished book is a reread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub times_started_reading: Option<i64>,
 }
 
 /// The device's position in a book: percentages, the `KoboSpan` anchor, and
@@ -276,6 +280,7 @@ pub fn reading_state(uuid: &str, book_ts: &str, state: Option<&KoboBookState>) -
         status_info: StatusInfo {
             status: kobo_status(state).to_owned(),
             last_modified: state.and_then(|s| stamp(s.status_updated_at)),
+            times_started_reading: None,
         },
         current_bookmark: state
             .map(|s| CurrentBookmark {
@@ -395,6 +400,7 @@ fn removed_entitlement(book_uuid: &str) -> SyncItem {
                 // The archive carries no state to arbitrate — `IsRemoved`
                 // is the whole message.
                 last_modified: None,
+                times_started_reading: None,
             },
             current_bookmark: CurrentBookmark::default(),
             statistics: None,

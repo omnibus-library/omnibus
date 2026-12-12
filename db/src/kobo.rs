@@ -1,7 +1,8 @@
 //! Book listing that feeds native Kobo wireless sync
 //! (`/kobo/v1/library/sync`). Scoped to the requesting user's shelves that are
 //! flagged `sync_to_kobo` — never the whole library. [`delta`] turns that set
-//! into the per-device add/change/remove diff the protocol expects.
+//! into the per-device add/change/remove diff the protocol expects; [`status`]
+//! decides what a device's `StatusInfo` may change.
 
 use omnibus_shared::ReadingStatus;
 use serde::Serialize;
@@ -11,6 +12,7 @@ use crate::resolve_canonical_book_uuid;
 
 pub mod annotations;
 pub mod delta;
+pub mod status;
 
 pub use delta::{fresh_sync_delta, record_synced, sync_delta, SyncChange, SyncDelta};
 
