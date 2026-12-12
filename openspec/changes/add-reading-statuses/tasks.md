@@ -93,21 +93,21 @@ The groups map to the PR stack in design.md: group 1 is `-1`, group 2 is `-2`, g
 
 ## 3. Filters, series, Continue and stats (db, shared, server)
 
-- [ ] 3.1 Smart shelves: make `status_condition` take `Is` and `IsNot` over all six statuses with the new meaning of unread, and change `RuleField::Status`'s operators. Update the MCP rule text in `mcp/src/tools/shelves.rs`. Tests in `db/src/shelves/rules.rs`'s tests for every scenario in the `reading-status-filters` smart-shelf requirement.
-- [ ] 3.2 Add `FilterField::Status` to `shared/src/view_filters.rs` and compile it in `db/src/shelves/filter.rs` and the books-page clauses, for the asking reader. Tests in `db/src/books/page/tests/filters.rs`: include, exclude, and per-reader isolation.
-- [ ] 3.3 Series and authors:
+- [x] 3.1 Smart shelves: make `status_condition` take `Is` and `IsNot` over all six statuses with the new meaning of unread, and change `RuleField::Status`'s operators. Update the MCP rule text in `mcp/src/tools/shelves.rs`. Tests in `db/src/shelves/rules.rs`'s tests for every scenario in the `reading-status-filters` smart-shelf requirement.
+- [x] 3.2 Add `FilterField::Status` to `shared/src/view_filters.rs` and compile it in `db/src/shelves/filter.rs` and the books-page clauses, for the asking reader. Tests in `db/src/books/page/tests/filters.rs`: include, exclude, and per-reader isolation.
+- [x] 3.3 Series and authors:
   - `reading_sql` counts rereading as read and DNF apart;
   - `row_if_in_progress` ignores DNF-only series;
   - `next_book` skips DNF, and returns the next book whatever its status when the starting book is Rereading.
 
   Tests in `db/src/browse/` and `db/src/series_progress/` for every scenario in `series-reading-progress`.
-- [ ] 3.4 Continue: the resume query keeps `reading` and `rereading` (and rows with no status). Tests in `db/src/progress/` for a DNF book with a position and a reread.
-- [ ] 3.5 Stats:
+- [x] 3.4 Continue: the resume query keeps `reading` and `rereading` (and rows with no status). Tests in `db/src/progress/` for a DNF book with a position and a reread.
+- [x] 3.5 Stats:
   - `FINISHED_EVENTS` reads finished reads;
   - `StatsSummary.dnf_reads` lists windowed DNF reads.
 
   Tests in `db/src/stats/tests/`: `reread_in_same_year_counts_twice`, `unread_after_finish_still_counts`, `undated_finished_read_not_counted`, `dnf_read_not_counted_but_time_kept`, `dnf_reads_carry_furthest_percent`, and the household-viewer case.
-- [ ] 3.6 Run `just openapi-gen` and `just test`.
+- [x] 3.6 Run `just openapi-gen` and `just test`.
 
 ## 4. Web client (frontend-js)
 
