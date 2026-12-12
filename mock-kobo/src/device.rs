@@ -211,6 +211,7 @@ impl Device {
         }
         if restart || book.reading.status != ReadStatus::Reading {
             book.reading.times_started = book.reading.times_started.saturating_add(1);
+            book.reading.last_started = Some(now);
         }
         book.reading.status = ReadStatus::Reading;
         book.reading.status_modified = Some(now);

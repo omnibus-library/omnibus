@@ -202,10 +202,38 @@ pub struct StatusInfo {
     /// arbitrates it against its own status clock.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_modified: Option<String>,
-    /// How many times the device has started the book; inbound only. A rise on a
-    /// finished book is a reread.
+    /// How many times the device has started the book; inbound only. A rise past the
+    /// count the same device sent before, on a finished book, is a reread.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub times_started_reading: Option<i64>,
+    /// When the device last started the book; inbound only, and not every firmware
+    /// is known to send it. Later than the latest finish, it is a reread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_time_started_reading: Option<String>,
+    /// Every other key the device sent, kept by name only so the received set can
+    /// be logged; never sent back.
+    #[serde(flatten, skip_serializing)]
+    pub other: std::collections::BTreeMap<String, serde::de::IgnoredAny>,
+}
+
+impl StatusInfo {
+    /// The keys this block arrived with, names only.
+    pub fn received_keys(&self) -> Vec<&str> {
+        let known = [
+            ("Status", true),
+            ("LastModified", self.last_modified.is_some()),
+            ("TimesStartedReading", self.times_started_reading.is_some()),
+            (
+                "LastTimeStartedReading",
+                self.last_time_started_reading.is_some(),
+            ),
+        ];
+        known
+            .into_iter()
+            .filter_map(|(key, present)| present.then_some(key))
+            .chain(self.other.keys().map(String::as_str))
+            .collect()
+    }
 }
 
 /// The device's position in a book: percentages, the `KoboSpan` anchor, and
@@ -281,6 +309,8 @@ pub fn reading_state(uuid: &str, book_ts: &str, state: Option<&KoboBookState>) -
             status: kobo_status(state).to_owned(),
             last_modified: state.and_then(|s| stamp(s.status_updated_at)),
             times_started_reading: None,
+            last_time_started_reading: None,
+            other: Default::default(),
         },
         current_bookmark: state
             .map(|s| CurrentBookmark {
@@ -401,6 +431,8 @@ fn removed_entitlement(book_uuid: &str) -> SyncItem {
                 // is the whole message.
                 last_modified: None,
                 times_started_reading: None,
+                last_time_started_reading: None,
+                other: Default::default(),
             },
             current_bookmark: CurrentBookmark::default(),
             statistics: None,

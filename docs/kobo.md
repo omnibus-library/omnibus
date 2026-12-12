@@ -154,12 +154,27 @@ moves the status: a new position opens a read on an Unread or Want to read
 book, and five minutes of reading (the device's `LeaveContent` session) reopens
 a DNF one, or a finished one once its position has also moved since the finish.
 
-A finished book also reopens as a reread when the Kobo starts it again: its
-`TimesStartedReading` rises past the highest count Omnibus has seen from your
-Kobos for that book, or it reports `Reading` with a `LastModified` later than
-the finish. The first count Omnibus sees is only stored, never taken as a
-restart, and a `Reading` dated before the finish — a Kobo that hasn't synced
-since you finished on the web — opens nothing.
+A finished book also reopens as a reread when the Kobo shows it started the
+book again, on its own evidence:
+
+- its `TimesStartedReading` rises past the count **that same Kobo** sent before.
+  Each Kobo counts separately, so two Kobos never compare counts, and the first
+  count Omnibus sees from a Kobo is only stored, never taken as a restart;
+- its `LastTimeStartedReading` is later than the finish, where the firmware
+  sends one;
+- with neither, a `Reading` dated after the finish counts only from a Kobo that
+  had already synced the finish. A Kobo that hasn't synced since you finished on
+  the web dates its own `Reading` after your finish, so that alone opens nothing.
+
+A reread the Kobo starts this way has nothing read in it until you read: open
+the book on the Kobo by mistake and put it back to Finished on the web, and no
+second read is left behind. A Kobo that sends `Finished` together with a risen
+count read the whole book again offline, so Omnibus records that as one finished
+read, starting at `LastTimeStartedReading` when the Kobo sends it.
+
+Which of these keys a firmware sends is only known from hardware: the server
+logs the `StatusInfo` key names each Kobo sends (`kobo StatusInfo keys
+received`, names only), once per Kobo after each restart.
 
 ### Highlights and notes
 
@@ -505,7 +520,7 @@ port is in its header). Every reply is `{status, code, message, details}`:
 | `POST /actions/sync` `{"download": "none" \| "all" \| ["<uuid>", …]}` (body optional, defaults to `none`) | 200 `synced` · 400 `invalid_request` · 502 `sync_failed` · 409 `sync_in_progress` · 500 `state_not_saved` |
 | `POST /actions/download` `{"books": ["<uuid>", …]}` | 200 `downloaded` · 400 `invalid_request` · 404 `unknown_book` · 409 `not_synced` · 409 `sync_in_progress` · 500 `state_not_saved` · 502 `download_failed` |
 | `POST /actions/remove-download` `{"book": "<uuid>"}` | 200 `download_removed` · 400 `invalid_request` · 404 `unknown_book` · 409 `sync_in_progress` · 500 `state_not_saved` |
-| `POST /actions/read` `{"book": "<uuid>", "percent": 0..=100, "location": {"source","value"}?, "restart": bool?}` — `restart` counts a new start (`TimesStartedReading`) even for a book already `Reading`; opening a `ReadyToRead` or `Finished` book always counts one | 200 `state_sent` · 400 `invalid_request` · 404 `unknown_book` · 409 `not_downloaded` · 409 `sync_in_progress` · 500 `state_not_saved` · 502 `state_failed` |
+| `POST /actions/read` `{"book": "<uuid>", "percent": 0..=100, "location": {"source","value"}?, "restart": bool?}` — `restart` counts a new start (`TimesStartedReading`, and `LastTimeStartedReading` set to now) even for a book already `Reading`; opening a `ReadyToRead` or `Finished` book always counts one | 200 `state_sent` · 400 `invalid_request` · 404 `unknown_book` · 409 `not_downloaded` · 409 `sync_in_progress` · 500 `state_not_saved` · 502 `state_failed` |
 | `POST /actions/finish` `{"book": "<uuid>"}` | 200 `state_sent` · 400 `invalid_request` · 404 `unknown_book` · 409 `sync_in_progress` · 500 `state_not_saved` · 502 `state_failed` |
 | `POST /actions/highlight` `{"book": "<uuid>", "text", "color": "yellow"\|"pink"\|"blue"\|"green", "note"?, "location": {"chapter","start_span","start_char","end_span","end_char"}}` | 200 `annotation_sent` · 400 `invalid_request` · 404 `unknown_book` · 409 `not_downloaded` · 409 `not_synced` · 409 `sync_in_progress` · 500 `state_not_saved` · 502 `annotation_failed` |
 | `POST /actions/delete-highlight` `{"book": "<uuid>", "highlight": "<id>"}` | 200 `annotation_sent` · 400 `invalid_request` · 404 `unknown_book` · 404 `unknown_highlight` · 409 `not_synced` · 409 `sync_in_progress` · 500 `state_not_saved` · 502 `annotation_failed` |

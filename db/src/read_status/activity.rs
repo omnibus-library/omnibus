@@ -196,10 +196,12 @@ async fn reopening(
     if activity.at <= last_close {
         return Ok(None);
     }
+    // Evidence the device started the book, not that anything was read in it: a peek
+    // switched back to Finished leaves no read behind.
     if activity.device_reread && status == ReadingStatus::Finished {
         return Ok(Some(Opening {
             started_at: activity.at,
-            last_activity_at: Some(activity.at),
+            last_activity_at: None,
         }));
     }
     if !(activity.session_recorded || activity.forward || activity.moved) {
