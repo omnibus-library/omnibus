@@ -65,7 +65,7 @@ Run these, each with an observable pass condition:
 Then the **cross-client interleavings**, where one client changes one field and the other client then acts on a different one. These catch what one-way flows miss:
 
 - web marks **Unread**, then the device reads → the web shows `reading` again;
-- web marks **Finished** while the device still shows `Reading`, then the device pushes its bookmark before syncing → the web stays `finished` (the device's status is dated before the finish);
+- web marks **Finished** while the device still shows `Reading`, then the device reads on before syncing → a `rereading` read opens, because the mock re-stamps `StatusInfo.LastModified` on every `read`, so its `Reading` is dated after the finish. Only a status dated before the finish leaves it `finished`; the server suite's `kobo_stale_reading_before_finish_opens_nothing` covers that case;
 - web moves the position, then the device changes the status (and the reverse): neither change erases the other;
 - a web change in the **same second** as a sync: the next sync announces it, and a state saved in the sync's own second is announced again on the next request within that second (at most about a second of repeats, also across the pages of one `continue` chain), then settles, so a repeated identical item is expected, not a bug. Report a missed change, and don't sleep it away.
 
