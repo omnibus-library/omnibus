@@ -334,6 +334,49 @@ async fn put_read_status_keeps_the_client_time_of_a_finish() {
 }
 
 #[tokio::test]
+async fn put_read_status_finish_dated_before_a_read_positions_opened_records_it_first() {
+    let (app, pool, user, token, uuid) = reader_with_book().await;
+    for (percent, at) in [(10, T + 500), (20, T + 600)] {
+        let update = omnibus_shared::ProgressUpdate {
+            book_uuid: uuid.clone(),
+            format: omnibus_shared::ProgressFormat::Epub,
+            epub_cfi: None,
+            audio_position_seconds: None,
+            progress_percent: Some(percent),
+            kobo_location: None,
+            book_file_id: None,
+            client_updated_at: Some(at),
+            read_client_id: None,
+        };
+        omnibus_db::progress::upsert_progress(&pool, user, &update)
+            .await
+            .unwrap();
+    }
+
+    let res = put(
+        &app,
+        &token,
+        serde_json::json!({ "book_uuid": uuid, "reading_status": "finished", "at": T + 200 }),
+    )
+    .await;
+
+    let rec: ReadStatusRecord = body_json(res).await;
+    assert_eq!(rec.reading_status, ReadingStatus::Rereading);
+    let shape: Vec<_> = reads_of(&app, &token, &uuid)
+        .await
+        .iter()
+        .map(|r| (r.number, r.outcome, r.ended_at))
+        .collect();
+    assert_eq!(
+        shape,
+        vec![
+            (2, ReadOutcome::Open, None),
+            (1, ReadOutcome::Finished, Some(T + 200)),
+        ]
+    );
+}
+
+#[tokio::test]
 async fn get_reads_lists_newest_first() {
     let (app, _pool, _user, token, uuid) = reader_with_book().await;
     put(

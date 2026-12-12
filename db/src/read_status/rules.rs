@@ -238,6 +238,17 @@ pub async fn choose_tx(
     // not about that read: it neither closes nor removes it.
     let stale = open.is_some_and(|r| r.started_at.is_some_and(|start| at < start));
     let rule = match status {
+        // A device's finish from before the read began is a read of its own, recorded
+        // ahead of the open one, which stays open.
+        ReadingStatus::Finished if stale => {
+            let finish = PastFinish {
+                started_at: None,
+                ended_at: at,
+                new_read: false,
+            };
+            record_past_finish(tx, user_id, book_uuid, &reads, &finish, handle, origin).await?;
+            ChosenRule::Keep(chosen)
+        }
         _ if stale => ChosenRule::Keep(stale_choice(status, chosen, at)),
         ReadingStatus::Reading | ReadingStatus::Rereading => {
             if open.is_none() {
@@ -274,6 +285,66 @@ pub async fn choose_tx(
         }
     };
     rewrite_summary_tx(tx, user_id, book_uuid, prior.as_ref(), rule, at, true).await
+}
+
+/// A finish the open read doesn't account for: a device's finish dated before the
+/// open read began, or one a device's own evidence shows ended a read of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PastFinish {
+    /// When that read began, if the evidence says; unknown otherwise.
+    pub started_at: Option<i64>,
+    pub ended_at: i64,
+    /// The device evidenced a read since the latest finish, so that finish doesn't
+    /// already stand for this one.
+    pub new_read: bool,
+}
+
+/// Record `finish` as a finished read of its own, leaving every other read as it is,
+/// unless a finished read already covers its end. A spent `handle` records nothing.
+pub async fn record_past_finish(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    book_uuid: &str,
+    reads: &[Attempt],
+    finish: &PastFinish,
+    handle: Option<&str>,
+    origin: ReadOrigin,
+) -> Result<(), sqlx::Error> {
+    if finish_covered(reads, finish) {
+        return Ok(());
+    }
+    let finished = NewRead {
+        started_at: finish.started_at.filter(|&s| s <= finish.ended_at),
+        ended_at: Some(finish.ended_at),
+        outcome: ReadOutcome::Finished,
+        furthest_percent: None,
+        last_activity_at: None,
+        client_id: None,
+        origin,
+    };
+    record_with_handle(tx, user_id, book_uuid, finished, handle).await
+}
+
+/// Whether a finished read already stands for `finish`: one whose span holds its end
+/// (an unknown start begins where the read before it ended), or, without evidence
+/// of a new read, the latest read ending at or before it, as a re-sent finish is.
+pub fn finish_covered(reads: &[Attempt], finish: &PastFinish) -> bool {
+    let at = finish.ended_at;
+    let closed = || reads.iter().filter(|r| r.outcome != ReadOutcome::Open);
+    let inside = closed()
+        .filter(|r| r.ended_at.is_some_and(|end| end >= at))
+        .min_by_key(|r| (r.ended_at, r.id))
+        .is_some_and(|r| {
+            r.outcome == ReadOutcome::Finished && r.started_at.is_none_or(|start| start <= at)
+        });
+    if inside || finish.new_read {
+        return inside;
+    }
+    let before: Vec<_> = closed()
+        .filter(|r| r.ended_at.is_none_or(|end| end <= at))
+        .map(Attempt::fact)
+        .collect();
+    latest_closed(&before).is_some_and(|r| r.outcome == ReadOutcome::Finished)
 }
 
 /// The choice a stale `status` leaves stored: an Unread or Want to read is kept when
@@ -340,10 +411,14 @@ async fn apply_finish(
     handle: Option<&str>,
     origin: ReadOrigin,
 ) -> Result<(), sqlx::Error> {
+    let mut handle = handle;
     if let Some(open) = reads.iter().find(|r| r.outcome == ReadOutcome::Open) {
         if switch_away(tx, user_id, open, ReadOutcome::Finished, at).await? {
             return Ok(());
         }
+        // The removed read's handle is tombstoned now; the finish still records, with
+        // none, and the tombstone keeps a late start with it from opening anything.
+        handle = None;
     }
     let closed: Vec<_> = reads
         .iter()

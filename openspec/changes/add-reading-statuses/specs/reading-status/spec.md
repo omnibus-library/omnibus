@@ -228,6 +228,13 @@ Read-status responses SHALL carry `reading_status` with the full status, and SHA
 - **WHEN** a reader marks a book Finished on May 17 while offline, and the app sends it with that time when it reconnects on May 18
 - **THEN** the finished read ends on May 17, and the reads line shows "Finished May 17"
 
+### Requirement: A late finish is never lost
+A finish dated before the open read began SHALL be recorded as a finished read of its own, ending at that time, with no start time unless the device's evidence gives one, placed before the open read. The open read SHALL stay open, and the status follows from the reads. Nothing is added when a finished read already covers that time.
+
+#### Scenario: A Kobo finish arrives after the web started reading
+- **WHEN** a reader finishes a book on an offline Kobo, then turns pages in it on the web, and the Kobo syncs the finish afterwards
+- **THEN** the book has a finished read ending when the Kobo finished, the web's read stays open, and the status is `rereading`
+
 ### Requirement: Web and iOS set the status from the book page
 The status control on the book page SHALL list Unread, Want to read, Reading, Rereading, Finished and DNF, in that order, on web and iOS, and SHALL show the derived status after any change. Rereading SHALL be listed only on a book with a finished read. Choosing a status SHALL follow the rules above, so the shown result MAY differ from the choice.
 
