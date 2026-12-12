@@ -112,13 +112,99 @@ async fn unchanged_position_leaves_dnf() {
 }
 
 #[tokio::test]
-async fn meaningful_session_on_finished_book_opens_reread() {
+async fn moving_back_then_reading_five_minutes_on_finished_book_opens_reread() {
     let (pool, uuid, user) = fixture().await;
-    choose(&pool, user, &uuid, S::Finished, T).await;
+    finished_at_the_end(&pool, user, &uuid).await;
 
+    position(&pool, user, &uuid, 2, T + 1_000).await;
     session(&pool, user, &uuid, T + 1_000, 300).await;
 
     assert_eq!(status_of(&pool, user, &uuid).await, S::Rereading);
+}
+
+#[tokio::test]
+async fn reading_five_minutes_then_moving_on_finished_book_opens_reread() {
+    let (pool, uuid, user) = fixture().await;
+    finished_at_the_end(&pool, user, &uuid).await;
+
+    session(&pool, user, &uuid, T + 1_000, 400).await;
+    assert_eq!(status_of(&pool, user, &uuid).await, S::Finished);
+    position(&pool, user, &uuid, 2, T + 1_200).await;
+
+    assert_eq!(status_of(&pool, user, &uuid).await, S::Rereading);
+    assert_eq!(
+        reads_of(&pool, user, &uuid).await[1],
+        (ReadOutcome::Open, Some(T + 1_000), None)
+    );
+}
+
+#[tokio::test]
+async fn leaving_the_last_page_open_after_finishing_opens_nothing() {
+    let (pool, uuid, user) = fixture().await;
+    finished_at_the_end(&pool, user, &uuid).await;
+
+    for i in 0..10 {
+        position(&pool, user, &uuid, 100, T + 1_000 + i * 60).await;
+        session(&pool, user, &uuid, T + 1_000 + i * 60, 60).await;
+    }
+
+    assert_eq!(status_of(&pool, user, &uuid).await, S::Finished);
+    assert_eq!(reads_of(&pool, user, &uuid).await.len(), 1);
+}
+
+#[tokio::test]
+async fn finishing_then_a_trailing_session_on_the_last_page_opens_nothing() {
+    let (pool, uuid, user) = fixture().await;
+    position(&pool, user, &uuid, 80, T).await;
+    session(&pool, user, &uuid, T, 60).await;
+    position(&pool, user, &uuid, 100, T + 100).await;
+    choose(&pool, user, &uuid, S::Finished, T + 110).await;
+
+    session(&pool, user, &uuid, T + 120, 40).await;
+
+    assert_eq!(status_of(&pool, user, &uuid).await, S::Finished);
+    assert_eq!(reads_of(&pool, user, &uuid).await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_move_a_day_after_a_long_sitting_on_finished_book_opens_nothing() {
+    let (pool, uuid, user) = fixture().await;
+    finished_at_the_end(&pool, user, &uuid).await;
+    session(&pool, user, &uuid, T + 1_000, 400).await;
+
+    position(&pool, user, &uuid, 40, T + 90_000).await;
+
+    assert_eq!(status_of(&pool, user, &uuid).await, S::Finished);
+}
+
+#[tokio::test]
+async fn resent_unchanged_cfi_after_a_derived_kobo_location_opens_nothing() {
+    let (pool, uuid, user) = fixture().await;
+    let cfi_at = |at: i64| ProgressUpdate {
+        book_uuid: uuid.clone(),
+        format: ProgressFormat::Epub,
+        epub_cfi: Some("epubcfi(/6/4!/4/2:0)".into()),
+        audio_position_seconds: None,
+        progress_percent: Some(10),
+        kobo_location: None,
+        book_file_id: None,
+        client_updated_at: Some(at),
+        read_client_id: None,
+    };
+    crate::progress::upsert_progress(&pool, user, &cfi_at(T))
+        .await
+        .unwrap();
+    let location = r#"{"Value":"kobo.1.1","Type":"KoboSpan","Source":"ch1.html"}"#;
+    crate::progress::attach_derived_kobo_location(&pool, user, &uuid, location, Some(10), T)
+        .await
+        .unwrap();
+    choose(&pool, user, &uuid, S::WantToRead, T + 10).await;
+
+    crate::progress::upsert_progress(&pool, user, &cfi_at(T + 20))
+        .await
+        .unwrap();
+
+    assert_eq!(status_of(&pool, user, &uuid).await, S::WantToRead);
 }
 
 #[tokio::test]
@@ -204,7 +290,8 @@ async fn small_forward_move_on_finished_book_opens_nothing() {
 #[tokio::test]
 async fn checkpoint_rows_that_stitch_to_five_minutes_open_a_reread() {
     let (pool, uuid, user) = fixture().await;
-    choose(&pool, user, &uuid, S::Finished, T).await;
+    finished_at_the_end(&pool, user, &uuid).await;
+    position(&pool, user, &uuid, 2, T + 1_000).await;
 
     for i in 0..4 {
         session(&pool, user, &uuid, T + 1_000 + i * 80, 70).await;
@@ -246,7 +333,8 @@ async fn backlog_session_before_finish_opens_nothing() {
 #[tokio::test]
 async fn read_opened_by_real_reading_starts_at_its_sitting() {
     let (pool, uuid, user) = fixture().await;
-    choose(&pool, user, &uuid, S::Finished, T).await;
+    finished_at_the_end(&pool, user, &uuid).await;
+    position(&pool, user, &uuid, 2, T + 1_100).await;
 
     session(&pool, user, &uuid, T + 1_000, 200).await;
     session(&pool, user, &uuid, T + 1_300, 200).await;

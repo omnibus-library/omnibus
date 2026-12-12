@@ -365,6 +365,52 @@ async fn unread_rule_does_not_match_a_rereading_want_to_read_or_dnf_book() {
 }
 
 #[tokio::test]
+async fn reading_and_rereading_rules_each_match_their_own_status() {
+    let (pool, _covers) = seed_discovery_fixture().await;
+    let owner = make_user(&pool, "owner", false).await;
+    let titles = ["Saga: Book One", "Saga: Book Two"];
+    for (title, status) in titles.into_iter().zip(["reading", "rereading"]) {
+        sqlx::query("INSERT INTO book_read_status (user_id, book_uuid, status) VALUES (?, ?, ?)")
+            .bind(owner)
+            .bind(uuid_by_title(&pool, title).await)
+            .bind(status)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let shelf_of = |status: &'static str| {
+        let pool = pool.clone();
+        async move {
+            let rule = ShelfRule {
+                field: RuleField::Status,
+                op: RuleOp::Is,
+                value: status.into(),
+            };
+            let shelf = create_shelf(&pool, owner, &smart_req(status, MatchMode::Any, vec![rule]))
+                .await
+                .unwrap();
+            let page = shelf_page(
+                &pool,
+                &shelf,
+                SortKey::Title,
+                SortDir::Asc,
+                &ViewFilters::default(),
+                Viewer::default(),
+            )
+            .await
+            .unwrap();
+            page.books
+                .into_iter()
+                .filter_map(|b| b.title)
+                .collect::<Vec<_>>()
+        }
+    };
+
+    assert_eq!(shelf_of("reading").await, vec!["Saga: Book One"]);
+    assert_eq!(shelf_of("rereading").await, vec!["Saga: Book Two"]);
+}
+
+#[tokio::test]
 async fn preview_rule_reports_matched_and_total() {
     let (pool, _covers) = seed_discovery_fixture().await;
     let owner = make_user(&pool, "owner", false).await;

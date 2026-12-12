@@ -200,6 +200,62 @@ async fn choose_finished_on_reread_with_no_reading_restores_earlier_finish() {
 }
 
 #[tokio::test]
+async fn choose_finished_right_after_reading_with_a_handle_records_a_finished_read() {
+    let (pool, uuid, user) = fixture().await;
+    choose_with(&pool, user, &uuid, S::Reading, T, Some("h1")).await;
+
+    let record = choose_with(&pool, user, &uuid, S::Finished, T + 30, Some("h1")).await;
+
+    assert_eq!(
+        (record.reading_status, record.finished_at),
+        (S::Finished, Some(T + 30))
+    );
+    assert_eq!(
+        reads_of(&pool, user, &uuid).await,
+        vec![(Finished, None, Some(T + 30))]
+    );
+    // The removed read's handle stays spent: a replayed start with it opens nothing.
+    choose_with(&pool, user, &uuid, S::Reading, T + 60, Some("h1")).await;
+    assert_eq!(reads_of(&pool, user, &uuid).await.len(), 1);
+}
+
+#[tokio::test]
+async fn choose_finished_with_a_fresh_handle_over_an_empty_read_keeps_that_handle() {
+    let (pool, uuid, user) = fixture().await;
+    choose_with(&pool, user, &uuid, S::Reading, T, Some("h1")).await;
+
+    choose_with(&pool, user, &uuid, S::Finished, T + 30, Some("h2")).await;
+
+    let handles: Vec<Option<String>> = sqlx::query_scalar(
+        "SELECT client_id FROM reading_attempts WHERE user_id = ? AND book_uuid = ?",
+    )
+    .bind(user)
+    .bind(&uuid)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(handles, vec![Some("h2".to_owned())]);
+}
+
+#[tokio::test]
+async fn choose_finished_on_a_handled_reread_with_no_reading_restores_earlier_finish() {
+    let (pool, uuid, user) = fixture().await;
+    choose(&pool, user, &uuid, S::Finished, T).await;
+    choose_with(&pool, user, &uuid, S::Reading, T + 60, Some("h2")).await;
+
+    let record = choose_with(&pool, user, &uuid, S::Finished, T + 120, Some("h2")).await;
+
+    assert_eq!(
+        (record.reading_status, record.finished_at),
+        (S::Finished, Some(T))
+    );
+    assert_eq!(
+        reads_of(&pool, user, &uuid).await,
+        vec![(Finished, None, Some(T))]
+    );
+}
+
+#[tokio::test]
 async fn choose_unread_on_read_with_no_reading_leaves_no_read() {
     let (pool, uuid, user) = fixture().await;
     choose(&pool, user, &uuid, S::Reading, T).await;
@@ -284,29 +340,142 @@ async fn choose_finished_over_an_empty_read_after_a_dnf_records_a_finish() {
 }
 
 #[tokio::test]
-async fn choose_reading_replayed_with_a_used_handle_opens_nothing() {
-    let (pool, uuid, user) = fixture().await;
-    choose_with(&pool, user, &uuid, S::Reading, T, Some("h1")).await;
-    session(&pool, user, &uuid, T + 10, 600).await;
-    choose(&pool, user, &uuid, S::Finished, T + 1_000).await;
-
-    let record = choose_with(&pool, user, &uuid, S::Reading, T + 2_000, Some("h1")).await;
-
-    assert_eq!(record.reading_status, S::Finished);
-    assert_eq!(reads_of(&pool, user, &uuid).await.len(), 1);
-}
-
-#[tokio::test]
-async fn choose_closing_before_the_read_began_ends_at_its_start() {
+async fn choose_dnf_dated_before_the_read_began_leaves_it_open() {
     let (pool, uuid, user) = fixture().await;
     choose(&pool, user, &uuid, S::Reading, T).await;
     session(&pool, user, &uuid, T + 10, 600).await;
 
-    choose(&pool, user, &uuid, S::Dnf, T - 500).await;
+    let record = choose(&pool, user, &uuid, S::Dnf, T - 500).await;
 
+    assert_eq!(record.reading_status, S::Reading);
     assert_eq!(
         reads_of(&pool, user, &uuid).await,
-        vec![(Dnf, Some(T), Some(T))]
+        vec![(Open, Some(T), None)]
+    );
+}
+
+/// A book a position opened at `T + 500` and moved on at `T + 600`.
+async fn opened_by_positions(pool: &SqlitePool, user: i64, uuid: &str) {
+    position(pool, user, uuid, 10, T + 500).await;
+    position(pool, user, uuid, 20, T + 600).await;
+}
+
+#[tokio::test]
+async fn set_read_status_dated_before_the_open_read_leaves_it_open() {
+    let (pool, uuid, user) = fixture().await;
+    opened_by_positions(&pool, user, &uuid).await;
+    let mut unread = SetReadStatus::new(uuid.clone(), S::Unread);
+    unread.at = Some(T + 100);
+
+    let record = set_read_status(&pool, user, &unread).await.unwrap();
+
+    assert_eq!(
+        (record.reading_status, record.updated_at),
+        (S::Reading, T + 500)
+    );
+    assert_eq!(
+        reads_of(&pool, user, &uuid).await,
+        vec![(Open, Some(T + 500), None)]
+    );
+}
+
+#[tokio::test]
+async fn stale_koreader_write_loses_after_a_choice_dated_before_the_read() {
+    let (pool, uuid, user) = fixture().await;
+    opened_by_positions(&pool, user, &uuid).await;
+    let mut unread = SetReadStatus::new(uuid.clone(), S::Unread);
+    unread.at = Some(T + 100);
+    set_read_status(&pool, user, &unread).await.unwrap();
+    let before = get_read_status(&pool, user, &uuid).await.unwrap();
+
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let finished = SetReadStatus::new(uuid.clone(), S::Finished);
+    set_read_status_at_from_tx(&mut tx, user, &finished, T + 200, ReadOrigin::Koreader)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+
+    assert_eq!(get_read_status(&pool, user, &uuid).await.unwrap(), before);
+    assert_eq!(reads_of(&pool, user, &uuid).await.len(), 1);
+}
+
+#[tokio::test]
+async fn koreader_finish_dated_before_a_read_positions_opened_records_its_own_read() {
+    let (pool, uuid, user) = fixture().await;
+    opened_by_positions(&pool, user, &uuid).await;
+
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let finished = SetReadStatus::new(uuid.clone(), S::Finished);
+    let record =
+        set_read_status_at_from_tx(&mut tx, user, &finished, T + 200, ReadOrigin::Koreader)
+            .await
+            .unwrap();
+    tx.commit().await.unwrap();
+
+    assert_eq!(record.reading_status, S::Rereading);
+    assert_eq!(
+        reads_of(&pool, user, &uuid).await,
+        vec![(Open, Some(T + 500), None), (Finished, None, Some(T + 200))]
+    );
+    let log = list_reads(&pool, user, &uuid).await.unwrap();
+    assert_eq!(
+        log.iter()
+            .map(|r| (r.number, r.outcome))
+            .collect::<Vec<_>>(),
+        vec![(2, Open), (1, Finished)]
+    );
+}
+
+#[tokio::test]
+async fn set_read_status_finish_dated_before_the_open_read_records_a_read_before_it() {
+    let (pool, uuid, user) = fixture().await;
+    opened_by_positions(&pool, user, &uuid).await;
+    let mut finished = SetReadStatus::new(uuid.clone(), S::Finished);
+    finished.at = Some(T + 200);
+
+    let record = set_read_status(&pool, user, &finished).await.unwrap();
+
+    assert_eq!(
+        (record.reading_status, record.has_finished_read),
+        (S::Rereading, true)
+    );
+    assert_eq!(
+        reads_of(&pool, user, &uuid).await,
+        vec![(Open, Some(T + 500), None), (Finished, None, Some(T + 200))]
+    );
+}
+
+#[tokio::test]
+async fn late_finish_already_covered_by_a_finished_read_adds_nothing() {
+    let (pool, uuid, user) = fixture().await;
+    choose(&pool, user, &uuid, S::Finished, T).await;
+    choose(&pool, user, &uuid, S::Reading, T + 1_000).await;
+    let mut echo = SetReadStatus::new(uuid.clone(), S::Finished);
+    echo.at = Some(T + 500);
+
+    let record = set_read_status(&pool, user, &echo).await.unwrap();
+
+    assert_eq!(record.reading_status, S::Rereading);
+    assert_eq!(
+        reads_of(&pool, user, &uuid).await,
+        vec![(Finished, None, Some(T)), (Open, Some(T + 1_000), None)]
+    );
+}
+
+#[tokio::test]
+async fn choose_finished_on_a_mistaken_reread_ignores_reading_from_before_it() {
+    let (pool, uuid, user) = fixture().await;
+    choose(&pool, user, &uuid, S::Finished, T).await;
+    session(&pool, user, &uuid, T + 1_000, 180).await;
+    choose(&pool, user, &uuid, S::Rereading, T + 1_200).await;
+    session(&pool, user, &uuid, T + 1_300, 20).await;
+
+    let record = choose(&pool, user, &uuid, S::Finished, T + 1_400).await;
+
+    assert_eq!(record.reading_status, S::Finished);
+    assert_eq!(
+        reads_of(&pool, user, &uuid).await,
+        vec![(Finished, None, Some(T))]
     );
 }
 

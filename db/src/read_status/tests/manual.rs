@@ -293,7 +293,7 @@ async fn set_read_status_at_tx_returns_book_not_found_for_unknown_uuid() {
 }
 
 #[tokio::test]
-async fn set_read_status_at_tx_beats_the_reading_status_a_position_started() {
+async fn set_read_status_at_tx_leaves_open_a_read_a_position_started_after_the_event() {
     let pool = init_db("sqlite::memory:").await.unwrap();
     let (_, uuid) = seed(&pool, "/lib", "Dune").await;
     let user = seed_user(&pool, "reader").await;
@@ -315,9 +315,12 @@ async fn set_read_status_at_tx_beats_the_reading_status_a_position_started() {
 
     let survivor = set_at(&pool, user, &uuid, ReadStatus::Finished, 1_000).await;
 
-    // The read the position opened can't end before it began, so it ends at its start.
-    assert_eq!(survivor.status, ReadStatus::Finished);
-    assert_eq!(survivor.finished_at, Some(2_000));
+    // A finish from before the read began is a read of its own; this one stays open.
+    assert_eq!(
+        (survivor.status, survivor.updated_at, survivor.finished_at),
+        (ReadStatus::Reading, 2_000, None)
+    );
+    assert_eq!(survivor.reading_status, ReadingStatus::Rereading);
 }
 
 #[tokio::test]

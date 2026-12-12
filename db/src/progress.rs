@@ -17,7 +17,7 @@ mod upsert;
 mod tests;
 
 pub use enrich::{fill_derived_epub_cfi, resolve_listening, ListeningPoint};
-pub use ledger::{pages_ledger_epoch, SLOT_SECS};
+pub use ledger::{pages_ledger_epoch, rebaseline_sittings_tx, SLOT_SECS};
 pub use resume::{recent_progress, resume_points};
 pub use session::{
     insert_session_tx, record_session, record_session_from, record_session_from_tx,

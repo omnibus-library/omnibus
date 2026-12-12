@@ -140,6 +140,26 @@ pub(super) async fn observe_percent_tx(
     Ok(forward)
 }
 
+/// Start every sitting `user_id` has on canonical `book_uuid` over from where it
+/// stands, for the read-status rules when a read closes: a point gained before the
+/// finish must not reopen the book as real reading after it. Touches only
+/// `sitting_base_percent`, so the pages ledger accrues as before.
+pub async fn rebaseline_sittings_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    book_uuid: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE reading_progress_marks SET sitting_base_percent = sitting_max_percent
+          WHERE user_id = ? AND book_uuid = ?",
+    )
+    .bind(user_id)
+    .bind(book_uuid)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
 /// The `(new sitting high-water, ground gained)` an observation produces
 /// against an existing mark. A NULL `last_at` means the sitting was deliberately
 /// ended without one being started (only `merge::transaction::clear_sitting_clock`
