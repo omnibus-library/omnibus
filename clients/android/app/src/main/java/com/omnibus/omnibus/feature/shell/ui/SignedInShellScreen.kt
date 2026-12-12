@@ -99,6 +99,7 @@ fun SignedInShellScreen(
     onSwitchLibrary: (libraryId: String) -> Unit = {},
     onAddLibrary: () -> Unit = {},
     onRemoveActiveLibrary: (libraryId: String) -> Unit = {}, // #374
+    onDeleteActiveAccount: (libraryId: String) -> Unit = {},
 ) {
     val navigator = rememberShellNavigator()
     val activity = LocalActivity.current
@@ -115,6 +116,7 @@ fun SignedInShellScreen(
         onSwitchLibrary = onSwitchLibrary,
         onAddLibrary = onAddLibrary,
         onRemoveActiveLibrary = onRemoveActiveLibrary, // #374
+        onDeleteActiveAccount = onDeleteActiveAccount,
         modifier = modifier,
     )
 }
@@ -139,6 +141,7 @@ private fun SignedInShellContent(
     onSwitchLibrary: (libraryId: String) -> Unit,
     onAddLibrary: () -> Unit,
     onRemoveActiveLibrary: (libraryId: String) -> Unit, // #374
+    onDeleteActiveAccount: (libraryId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tabBarItems = ShellTab.entries.map {
@@ -361,6 +364,7 @@ private fun SignedInShellContent(
                                     libraryId = key.libraryId,
                                     onBack = { navigator.back(navigator.ownerOf(key)) },
                                     onRemoveActiveLibrary = onRemoveActiveLibrary, // #374
+                                    onDeleteActiveAccount = onDeleteActiveAccount,
                                 )
                             }
                         }

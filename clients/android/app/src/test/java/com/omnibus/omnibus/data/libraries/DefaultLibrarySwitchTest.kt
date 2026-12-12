@@ -5,6 +5,7 @@ import com.omnibus.omnibus.data.audiobook.playback.PlaybackState
 import com.omnibus.omnibus.data.audiobook.playback.TestAudiobookController
 import com.omnibus.omnibus.data.audiobook.playback.playbackState
 import com.omnibus.omnibus.data.audiobook.playback.randomPlayingBook
+import com.omnibus.omnibus.data.libraries.local.LibraryTokenStore
 import com.omnibus.omnibus.data.libraries.local.PendingOpeningStore
 import com.omnibus.omnibus.data.libraries.local.TestPendingOpeningStore
 import com.omnibus.omnibus.data.libraries.local.TestLibraryTokenStore
@@ -35,12 +36,14 @@ class DefaultLibrarySwitchTest : DescribeSpec({
         pendingOpening: PendingOpeningStore = TestPendingOpeningStore(),
         audiobook: AudiobookController = TestAudiobookController(),
         restarter: AppRestarter = TestAppRestarter(),
+        tokens: LibraryTokenStore = TestLibraryTokenStore(),
     ): DefaultLibrarySwitch = DefaultLibrarySwitch(
         libraries = libraries,
         activeLibrary = activeLibrary,
         pendingOpening = pendingOpening,
         audiobook = audiobook,
         restarter = restarter,
+        tokens = tokens,
     )
 
     describe("committing a switch") {

@@ -8,9 +8,12 @@ interface LibrarySwitch {
 
     /**
      * Commits a switch of [kind] to [targetLibraryId]: stops playback and waits for it to save, saves the pending
-     * opening, makes the target active, then restarts the app. Never changes a token or another library's rows.
+     * opening, makes the target active, then restarts the app. Never changes another library's token or rows.
+     *
+     * With [accountDeleted], a [SwitchKind.RemoveActive] also clears the removed library's token, after the pending
+     * opening is saved and before the restart. It is ignored for every other kind.
      */
-    suspend fun commit(targetLibraryId: String, kind: SwitchKind)
+    suspend fun commit(targetLibraryId: String, kind: SwitchKind, accountDeleted: Boolean = false)
 
     /** The pending opening a restart must reopen on, or null when none is waiting. */
     fun getPendingOpeningFlow(): Flow<PendingOpening?>
@@ -21,9 +24,15 @@ interface LibrarySwitch {
 
 /**
  * The library a restarted app reopens on, and the switch that asked for it. [removedLibraryId] is the library a
- * RemoveActive switch removes in the new process (#374).
+ * RemoveActive switch removes in the new process (#374). [accountDeleted] says its account was deleted on its server,
+ * so the new process tells the reader.
  */
-data class PendingOpening(val libraryId: String, val kind: SwitchKind, val removedLibraryId: String? = null)
+data class PendingOpening(
+    val libraryId: String,
+    val kind: SwitchKind,
+    val removedLibraryId: String? = null,
+    val accountDeleted: Boolean = false,
+)
 
 /** The kinds of switch. Each kind has its own branch in [DefaultLibrarySwitch.commit]. */
 @Serializable

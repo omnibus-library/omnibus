@@ -9,7 +9,9 @@ import com.omnibus.omnibus.data.libraries.PendingOpening
 import com.omnibus.omnibus.data.libraries.SwitchKind
 import com.omnibus.omnibus.data.libraries.TestActiveLibrary
 import com.omnibus.omnibus.data.libraries.TestLibrariesRepository
+import com.omnibus.omnibus.data.libraries.local.LibraryTokenStore
 import com.omnibus.omnibus.data.libraries.local.PendingOpeningStore
+import com.omnibus.omnibus.data.libraries.local.TestLibraryTokenStore
 import com.omnibus.omnibus.data.libraries.local.TestPendingOpeningStore
 import com.omnibus.omnibus.data.libraries.randomLibrary
 import com.omnibus.omnibus.di.AppRestarter
@@ -26,12 +28,14 @@ class DefaultLibrarySwitchAddTest : DescribeSpec({
         pendingOpening: PendingOpeningStore = TestPendingOpeningStore(),
         audiobook: AudiobookController = TestAudiobookController(),
         restarter: AppRestarter = TestAppRestarter(),
+        tokens: LibraryTokenStore = TestLibraryTokenStore(),
     ): DefaultLibrarySwitch = DefaultLibrarySwitch(
         libraries = libraries,
         activeLibrary = activeLibrary,
         pendingOpening = pendingOpening,
         audiobook = audiobook,
         restarter = restarter,
+        tokens = tokens,
     )
 
     describe("committing a switch to a library that was just added") {

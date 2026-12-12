@@ -118,6 +118,60 @@ class DefaultPendingOpeningStoreTest : DescribeSpec({
             }
         }
 
+        // #3296
+        it("reads back an opening that was saved for a deleted account after the store is reopened") {
+            withPendingOpeningFile { file ->
+                val opening = PendingOpening(
+                    "library-b",
+                    SwitchKind.RemoveActive,
+                    removedLibraryId = "library-a",
+                    accountDeleted = true,
+                )
+                withStore(file) { it.save(opening) }
+
+                withStore(file) { it.getFlow().first() shouldBe opening }
+            }
+        }
+
+        it("reads the account as not deleted for an opening saved before the flag existed") {
+            withPendingOpeningFile { file ->
+                writePreferences(
+                    file,
+                    mapOf("library_id" to "library-b", "kind" to "RemoveActive", "removed_library_id" to "library-a"),
+                )
+
+                withStore(file) {
+                    it.getFlow().first() shouldBe
+                        PendingOpening("library-b", SwitchKind.RemoveActive, removedLibraryId = "library-a")
+                }
+            }
+        }
+
+        it("reads the account as not deleted once a plain opening replaces one for a deleted account") {
+            withPendingOpeningFile { file ->
+                withStore(file) {
+                    it.save(PendingOpening("library-a", SwitchKind.RemoveActive, "library-c", accountDeleted = true))
+
+                    it.save(PendingOpening("library-b", SwitchKind.Switch))
+
+                    it.getFlow().first() shouldBe PendingOpening("library-b", SwitchKind.Switch)
+                }
+            }
+        }
+
+        it("forgets the flag when the opening is cleared") {
+            withPendingOpeningFile { file ->
+                withStore(file) {
+                    it.save(PendingOpening("library-a", SwitchKind.RemoveActive, "library-c", accountDeleted = true))
+                    it.clear()
+                }
+                // A later opening written without the flag, as an older build would write it.
+                writePreferences(file, mapOf("library_id" to "library-b", "kind" to "Switch"))
+
+                withStore(file) { it.getFlow().first() shouldBe PendingOpening("library-b", SwitchKind.Switch) }
+            }
+        }
+
         it("#374 RA-TC-27: reads a null removed library after a plain opening replaces a removal's") {
             withPendingOpeningFile { file ->
                 withStore(file) {

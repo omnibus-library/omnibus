@@ -141,6 +141,7 @@ private fun OmnibusNavigation(startRoute: NavKey, isSignedIn: Boolean?, reSignIn
                     onSwitchLibrary = { backstack.openSwitching(it) },
                     onAddLibrary = { backstack.openAddLibrary() },
                     onRemoveActiveLibrary = { backstack.openRemoveActive(it) }, // #374
+                    onDeleteActiveAccount = { backstack.openRemoveActive(it, accountDeleted = true) },
                 )
             }
             entry<SwitchingRoute> { key ->

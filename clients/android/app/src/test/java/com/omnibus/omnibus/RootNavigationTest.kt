@@ -8,7 +8,9 @@ import com.omnibus.omnibus.feature.libraries.add.AddLibraryConnectRoute
 import com.omnibus.omnibus.feature.configuration.ui.ServerConfigurationScreenRoute
 import com.omnibus.omnibus.feature.libraries.add.closeAddLibrary
 import com.omnibus.omnibus.feature.libraries.add.openAddLibrary
+import com.omnibus.omnibus.data.libraries.SwitchKind
 import com.omnibus.omnibus.feature.libraries.switching.SwitchingRoute
+import com.omnibus.omnibus.feature.libraries.switching.openRemoveActive
 import com.omnibus.omnibus.feature.reader.ui.ReaderRoute
 import com.omnibus.omnibus.feature.scan.ScanRoute
 import com.omnibus.omnibus.feature.shell.ui.SignedInShellRoute
@@ -259,6 +261,52 @@ class RootNavigationTest : DescribeSpec({
             stack.finishOpening()
 
             stack shouldContainExactly listOf(SignedInShellRoute)
+        }
+    }
+
+    // #3296
+    describe("removing the active library") {
+
+        it("pushes a removal route over the shell, without the account-deleted flag by default") {
+            val stack = mutableListOf<NavKey>(SignedInShellRoute)
+
+            stack.openRemoveActive("a")
+
+            stack shouldContainExactly listOf(SignedInShellRoute, SwitchingRoute("a", SwitchKind.RemoveActive))
+        }
+
+        it("pushes a removal route that carries the account-deleted flag") {
+            val stack = mutableListOf<NavKey>(SignedInShellRoute)
+
+            stack.openRemoveActive("a", accountDeleted = true)
+
+            stack shouldContainExactly listOf(
+                SignedInShellRoute,
+                SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = true),
+            )
+        }
+
+        it("ignores a second open while a switching route is on top") {
+            val stack = mutableListOf<NavKey>(SignedInShellRoute)
+
+            stack.openRemoveActive("a", accountDeleted = true)
+            stack.openRemoveActive("a")
+
+            stack shouldContainExactly listOf(
+                SignedInShellRoute,
+                SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = true),
+            )
+        }
+
+        it("decodes a switching route saved before the flag existed, with the account not deleted") {
+            Json.decodeFromString<SwitchingRoute>("{\"toLibraryId\":\"a\",\"kind\":\"RemoveActive\"}") shouldBe
+                SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = false)
+        }
+
+        it("decodes a switching route that carries the flag") {
+            val route = SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = true)
+
+            Json.decodeFromString<SwitchingRoute>(Json.encodeToString(route)) shouldBe route
         }
     }
 
