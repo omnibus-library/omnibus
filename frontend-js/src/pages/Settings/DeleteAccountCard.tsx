@@ -1,15 +1,20 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { deleteAccount } from "../../api";
+import { ApiError, deleteAccount } from "../../api";
 import { Button } from "../../components/Button/Button";
 import {
   ConfirmBody,
   ConfirmModal,
 } from "../../components/ConfirmModal/ConfirmModal";
 import { Field } from "../../components/Field/Field";
-import { endSession } from "../../session";
-import { type DeleteRefusal, deleteRefusal } from "./deleteAccount";
+import { forgetAccountData } from "../../localData";
+import { endSession, useCurrentUser } from "../../session";
+import {
+  type DeleteRefusal,
+  deleteRefusal,
+  endsSession,
+} from "./deleteAccount";
 
 const TITLE = "Delete your account on this library?";
 
@@ -44,9 +49,11 @@ function Consequences({ label, items }: { label: string; items: string[] }) {
 // A refusal about the account rather than the password sits under the field, not on it.
 function Refusal({ refusal }: { refusal: DeleteRefusal }) {
   return (
-    <div className="delete-account-refusal" role="alert">
-      <p className="delete-account-refusal-message">{refusal.message}</p>
-      {refusal.hint && <p className="delete-account-hint">{refusal.hint}</p>}
+    <div role="alert">
+      <div className="auth-field-msg auth-field-msg-err">{refusal.message}</div>
+      {refusal.hint && (
+        <div className="auth-field-msg delete-account-hint">{refusal.hint}</div>
+      )}
     </div>
   );
 }
@@ -54,13 +61,26 @@ function Refusal({ refusal }: { refusal: DeleteRefusal }) {
 function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { id: userId } = useCurrentUser();
+  const form = useRef<HTMLFormElement>(null);
   const [password, setPassword] = useState("");
   const [refusal, setRefusal] = useState<DeleteRefusal | null>(null);
   const remove = useMutation({
     mutationFn: () => deleteAccount(password),
     onMutate: () => setRefusal(null),
-    onSuccess: () => endSession(queryClient, navigate, "/login?deleted=1"),
-    onError: (error) => setRefusal(deleteRefusal(error)),
+    onSuccess: () => {
+      forgetAccountData(userId);
+      endSession(queryClient, navigate, "/login?deleted=1");
+    },
+    onError: (error) => {
+      // A lost response: the account is already gone, so this is the ordinary sign-out.
+      if (endsSession(error)) return endSession(queryClient, navigate);
+      const next = deleteRefusal(error);
+      setRefusal(next);
+      // A locked account takes no password, so the typed one goes.
+      if (error instanceof ApiError && error.status === 429) setPassword("");
+      if (next.field) form.current?.querySelector("input")?.focus();
+    },
   });
   const canDelete = password !== "" && !remove.isPending;
   const submit = () => {
@@ -86,6 +106,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
               <Consequences label="Stays" items={STAYS} />
             </div>
             <form
+              ref={form}
               onSubmit={(event) => {
                 event.preventDefault();
                 submit();
@@ -100,7 +121,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
                 error={refusal?.field ? refusal.message : undefined}
                 onChange={(value) => {
                   setPassword(value);
-                  setRefusal(null);
+                  if (refusal?.field) setRefusal(null);
                 }}
               />
               {refusal && !refusal.field && <Refusal refusal={refusal} />}

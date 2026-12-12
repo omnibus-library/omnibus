@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api";
-import { deleteRefusal } from "./deleteAccount";
+import { deleteRefusal, endsSession } from "./deleteAccount";
 
 describe("deleteRefusal", () => {
   describe("a locked account", () => {
@@ -58,6 +58,21 @@ describe("deleteRefusal", () => {
     });
   });
 
+  it.each([
+    [
+      "an impersonating admin",
+      "End the impersonation before deleting this account.",
+    ],
+    [
+      "a token or Basic caller",
+      "Sign in with your password to delete your account.",
+    ],
+  ])("leaves the field alone for a 403 to %s", (_caller, text) => {
+    const refusal = deleteRefusal(new ApiError(403, text));
+
+    expect(refusal).toEqual({ message: text, hint: null, field: false });
+  });
+
   it("passes on the message of any other failure", () => {
     const refusal = deleteRefusal(new TypeError("Failed to fetch"));
 
@@ -66,5 +81,18 @@ describe("deleteRefusal", () => {
       hint: null,
       field: false,
     });
+  });
+});
+
+describe("endsSession", () => {
+  it("reads a 401 as the session being gone", () => {
+    expect(endsSession(new ApiError(401, "unauthorized"))).toBe(true);
+  });
+
+  it.each([
+    ["a refusal", new ApiError(403, "Password is incorrect.")],
+    ["a network failure", new TypeError("Failed to fetch")],
+  ])("does not read %s as the session being gone", (_case, error) => {
+    expect(endsSession(error)).toBe(false);
   });
 });

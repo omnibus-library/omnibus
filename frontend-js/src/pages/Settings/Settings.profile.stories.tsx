@@ -365,6 +365,19 @@ export const ClearsTheRefusalWhenTheReaderTypesAgain: Story = {
   },
 };
 
+export const FocusesThePasswordAfterAWrongPassword: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await openDeleteDialog({ canvas, userEvent });
+    await userEvent.type(canvas.getByLabelText("Password"), "not-it");
+    await userEvent.click(canvas.getByTestId("delete-account-confirm"));
+    await canvas.findByRole("alert");
+
+    await waitFor(() =>
+      expect(canvas.getByLabelText("Password")).toHaveFocus(),
+    );
+  },
+};
+
 export const SaysHowLongALockedAccountWaits: Story = {
   beforeEach({ msw }) {
     msw.use(
@@ -382,6 +395,8 @@ export const SaysHowLongALockedAccountWaits: Story = {
       "Your account is locked after too many failed password attempts. Try again in 10 minutes.",
     );
     await expect(canvas.getByLabelText("Password")).not.toBeInvalid();
+    await expect(canvas.getByLabelText("Password")).toHaveValue("");
+    await expect(canvas.getByTestId("delete-account-confirm")).toBeDisabled();
   },
 };
 
@@ -419,6 +434,37 @@ export const SendsTheOnlyAdministratorToAdministration: Story = {
   },
 };
 
+export const KeepsTheLastAdministratorRefusalWhileTheReaderTypes: Story = {
+  beforeEach({ msw }) {
+    msw.use(refusing(409, "Cannot remove the last administrator"));
+  },
+  play: async ({ canvas, userEvent }) => {
+    await openDeleteDialog({ canvas, userEvent });
+    await userEvent.type(canvas.getByLabelText("Password"), PASSWORD);
+    await userEvent.click(canvas.getByTestId("delete-account-confirm"));
+    await canvas.findByRole("alert");
+
+    await userEvent.type(canvas.getByLabelText("Password"), "!");
+
+    await expect(canvas.getByRole("alert")).toHaveTextContent(
+      "Cannot remove the last administrator",
+    );
+  },
+};
+
+export const SignsOutWhenTheSessionIsAlreadyGone: Story = {
+  beforeEach({ msw }) {
+    msw.use(refusing(401, "unauthorized"));
+  },
+  play: async ({ canvas, userEvent }) => {
+    await openDeleteDialog({ canvas, userEvent });
+    await userEvent.type(canvas.getByLabelText("Password"), PASSWORD);
+    await userEvent.click(canvas.getByTestId("delete-account-confirm"));
+
+    await expect(await canvas.findByText("Landed on /login")).toBeVisible();
+  },
+};
+
 export const HoldsTheDialogWhileDeleting: Story = {
   beforeEach({ msw }) {
     msw.use(http.delete("/api/auth/account", () => delay("infinite")));
@@ -437,6 +483,10 @@ export const HoldsTheDialogWhileDeleting: Story = {
 
 export const SignsOutToTheDeletedAccountNotice: Story = {
   play: async ({ canvas, userEvent }) => {
+    // Ada is reader 1: her keys go, the device's view preference stays.
+    localStorage.setItem("omn.listening.rate::1::book-a", "1.5");
+    localStorage.setItem("omn.reading::book-a", "epubcfi(/6/2)");
+    localStorage.setItem("omnibus.view_prefs.last_library", "/library");
     await openDeleteDialog({ canvas, userEvent });
     await userEvent.type(canvas.getByLabelText("Password"), PASSWORD);
     await userEvent.click(canvas.getByTestId("delete-account-confirm"));
@@ -444,5 +494,13 @@ export const SignsOutToTheDeletedAccountNotice: Story = {
     await expect(
       await canvas.findByText("Landed on /login?deleted=1"),
     ).toBeVisible();
+    await expect(
+      localStorage.getItem("omn.listening.rate::1::book-a"),
+    ).toBeNull();
+    await expect(localStorage.getItem("omn.reading::book-a")).toBeNull();
+    await expect(localStorage.getItem("omnibus.view_prefs.last_library")).toBe(
+      "/library",
+    );
+    localStorage.removeItem("omnibus.view_prefs.last_library");
   },
 };

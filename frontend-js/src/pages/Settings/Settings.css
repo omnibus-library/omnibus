@@ -422,19 +422,8 @@
 .delete-account-modal .auth-field-input-wrap {
   max-width: 26rem;
 }
-.delete-account-refusal {
-  margin-top: 0.4rem;
-  font-size: 0.78rem;
-  line-height: 1.4;
-}
-.delete-account-refusal p {
-  margin: 0;
-}
-.delete-account-refusal-message {
-  color: var(--bad);
-}
 .delete-account-hint {
-  margin-top: 0.2rem;
+  margin-top: 0;
   color: var(--ink-2);
 }
 @media (max-width: 720px) {
