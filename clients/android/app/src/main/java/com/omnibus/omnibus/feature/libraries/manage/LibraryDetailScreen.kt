@@ -104,10 +104,7 @@ fun LibraryDetailScreen(
         modifier = modifier,
         actions = {
             if (uiState.canRemove) RemoveLibrarySection(onClick = viewModel::removeClicked)
-            val host = uiState.library?.let { LibraryHost.of(it.address) }
-            if (uiState.canDeleteAccount && host != null) {
-                DeleteAccountSection(host = host, onClick = viewModel::deleteAccountClicked)
-            }
+            if (uiState.canDeleteAccount) DeleteAccountSection(host = uiState.host, onClick = viewModel::deleteAccountClicked)
         },
     )
     val library = uiState.library
@@ -122,7 +119,7 @@ fun LibraryDetailScreen(
         DeleteAccountDialog(
             state = uiState.deleteState,
             name = library.displayName(),
-            host = LibraryHost.of(library.address),
+            host = uiState.host,
             onPasswordChange = viewModel::deletePasswordChanged,
             onCancel = viewModel::cancelDeleteAccount,
             onConfirm = viewModel::confirmDeleteAccount,

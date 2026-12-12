@@ -144,6 +144,20 @@ class RootNavigationTest : DescribeSpec({
             shouldLeaveForLogin(listOf(ServerConfigurationScreenRoute), isSignedIn = false) shouldBe false
         }
 
+        // #3296
+        context("when the sign-out is held back for a deleted account") {
+            it("doesn't leave, though the user is signed out with the shell on the stack") {
+                shouldLeaveForLogin(listOf(SignedInShellRoute), isSignedIn = false, signOutHeld = true) shouldBe false
+            }
+        }
+
+        // #3296
+        context("when the hold is released") {
+            it("leaves for a signed-out user with the shell on the stack") {
+                shouldLeaveForLogin(listOf(SignedInShellRoute), isSignedIn = false, signOutHeld = false) shouldBe true
+            }
+        }
+
         it("TC-83: leaveForLogin replaces a stack with the reader on top with Login") {
             val stack = mutableListOf<NavKey>(SignedInShellRoute, ReaderRoute("a"))
 

@@ -1,6 +1,7 @@
 package com.omnibus.omnibus
 
 import com.omnibus.omnibus.data.auth.AuthSessionResult
+import com.omnibus.omnibus.data.auth.SignOutHold
 import com.omnibus.omnibus.data.auth.TestAuthRepository
 import com.omnibus.omnibus.data.configuration.TestServerConfigurationRepository
 import com.omnibus.omnibus.data.configuration.randomServerAddress
@@ -44,7 +45,8 @@ class MainViewModelTest : DescribeSpec({
         libraries: LibrariesRepository = TestLibrariesRepository(),
         sessions: TestLibrarySessions = TestLibrarySessions(), // #372
         libraryRemoval: LibraryRemoval = TestLibraryRemoval(), // #374
-    ) = MainViewModel(serverRepository, authRepository, librarySwitch, libraries, sessions, libraryRemoval)
+        signOutHold: SignOutHold = SignOutHold(),
+    ) = MainViewModel(serverRepository, authRepository, librarySwitch, libraries, sessions, libraryRemoval, signOutHold)
 
     /** Ways a saved marker can be stale at launch. */
     fun staleMarkerKinds() = Exhaustive.enum<StaleMarker>()

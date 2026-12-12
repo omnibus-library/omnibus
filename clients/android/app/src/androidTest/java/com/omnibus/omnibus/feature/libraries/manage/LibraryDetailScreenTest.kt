@@ -35,11 +35,12 @@ import com.omnibus.omnibus.data.auth.AuthSessionResult
 import com.omnibus.omnibus.data.auth.AuthSignInResult
 import com.omnibus.omnibus.data.auth.AuthSignOutResult
 import com.omnibus.omnibus.data.auth.CurrentUser
+import com.omnibus.omnibus.data.auth.SignOutHold
 import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
 import com.omnibus.omnibus.data.libraries.LibraryRemoval
-import com.omnibus.omnibus.data.libraries.LibrarySessions
 import com.omnibus.omnibus.data.libraries.LibrarySyncResult
+import com.omnibus.omnibus.data.libraries.local.LibraryTokenStore
 import com.omnibus.omnibus.feature.libraries.deleteaccount.DeleteAccountTestTags
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import kotlinx.coroutines.CoroutineScope
@@ -251,7 +252,8 @@ class LibraryDetailScreenTest {
             persistScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
             removal = unusedRemoval(),
             auth = authAnswering(AuthDeleteAccountResult.ServerError),
-            sessions = sessionsWithSignedOut(),
+            tokens = tokenStore(hasToken = true),
+            signOutHold = SignOutHold(),
         )
         rule.setContent {
             OmnibusTheme(darkTheme = true) {
@@ -279,7 +281,7 @@ class LibraryDetailScreenTest {
     private fun showScreen(
         library: Library = home,
         result: AuthDeleteAccountResult = AuthDeleteAccountResult.ServerError,
-        signedOut: Set<String> = emptySet(),
+        hasToken: Boolean = true,
         onDeleteActiveAccount: (String) -> Unit = {},
     ) {
         // Built outside the composition, as the screen's own factory would build it.
@@ -289,7 +291,8 @@ class LibraryDetailScreenTest {
             persistScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
             removal = unusedRemoval(),
             auth = authAnswering(result),
-            sessions = sessionsWithSignedOut(signedOut),
+            tokens = tokenStore(hasToken),
+            signOutHold = SignOutHold(),
         )
         rule.setContent {
             OmnibusTheme(darkTheme = true) {
@@ -338,8 +341,8 @@ class LibraryDetailScreenTest {
     }
 
     @Test
-    fun hidesDeleteAccountWhileTheLibraryIsSignedOut() {
-        showScreen(signedOut = setOf(home.id))
+    fun hidesDeleteAccountWhileTheLibraryHoldsNoToken() {
+        showScreen(hasToken = false)
 
         // The library arrives from the view model's flow, and Remove library is the sign that it has.
         rule.waitUntil(timeoutMillis = 5_000) {
@@ -385,9 +388,11 @@ class LibraryDetailScreenTest {
         override suspend fun remove(libraryId: String) = error("unused")
     }
 
-    /** The signed-out set: the ids in [ids], and no other. */
-    private fun sessionsWithSignedOut(ids: Set<String> = emptySet()): LibrarySessions = object : LibrarySessions {
-        override fun getSignedOutLibraryIdsFlow(): Flow<Set<String>> = flowOf(ids)
+    /** A token store whose every library holds a token, or none does. Writes throw: this screen makes none for these tests. */
+    private fun tokenStore(hasToken: Boolean): LibraryTokenStore = object : LibraryTokenStore {
+        override fun getTokenFlow(libraryId: String): Flow<String?> = flowOf("token".takeIf { hasToken })
+        override suspend fun save(libraryId: String, token: String) = error("unused")
+        override suspend fun clear(libraryId: String) = error("unused")
     }
 
     /** An auth repository that answers [result] to a delete. Every other call throws: this screen makes none. */

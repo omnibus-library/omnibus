@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
             val startDestination by viewModel.startDestination.collectAsState()
             val isSignedIn by viewModel.isSignedIn.collectAsState()
             val reSignInLibraryId by viewModel.reSignInLibraryId.collectAsState() // #372
+            val signOutHeld by viewModel.signOutHeld.collectAsState()
             // The finished sentence for the account a removal deleted, or null. The Library tab and sign-in show it.
             val notice = viewModel.deletedAccountNotice.collectAsState().value
                 ?.let { stringResource(R.string.libraries_delete_account_notice, it) }
@@ -90,6 +91,7 @@ class MainActivity : ComponentActivity() {
                         startRoute = startRoute,
                         isSignedIn = isSignedIn,
                         reSignInLibraryId = reSignInLibraryId,
+                        signOutHeld = signOutHeld,
                         notice = notice,
                         onNoticeShown = viewModel::deletedAccountNoticeShown,
                     )
@@ -104,6 +106,7 @@ private fun OmnibusNavigation(
     startRoute: NavKey,
     isSignedIn: Boolean?,
     reSignInLibraryId: String?,
+    signOutHeld: Boolean,
     notice: String?,
     onNoticeShown: () -> Unit,
 ) {
@@ -116,6 +119,7 @@ private fun OmnibusNavigation(
         backstack = backstack,
         isSignedIn = isSignedIn,
         reSignInLibraryId = reSignInLibraryId,
+        signOutHeld = signOutHeld,
         entryProvider = entryProvider {
             entry<ServerConfigurationScreenRoute> {
                 ServerConfigurationScreen(onAction = { action ->

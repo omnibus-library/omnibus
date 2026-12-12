@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.omnibus.omnibus.data.auth.AuthRepository
+import com.omnibus.omnibus.data.auth.SignOutHold
 import com.omnibus.omnibus.data.configuration.ServerConfigurationRepository
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
 import com.omnibus.omnibus.data.libraries.LibraryRemoval
@@ -49,7 +50,11 @@ class MainViewModel @Inject constructor(
     private val libraries: LibrariesRepository,
     sessions: LibrarySessions, // #372
     private val libraryRemoval: LibraryRemoval, // #374
+    signOutHold: SignOutHold,
 ) : ViewModel() {
+
+    /** Whether a session end is held back from sign-in, while the active library's account is deleted. */
+    val signOutHeld: StateFlow<Boolean> = signOutHold.held
 
     private val _deletedAccountNotice = MutableStateFlow<String?>(null)
 
