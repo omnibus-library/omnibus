@@ -131,11 +131,14 @@ fn status_condition(v: &str, owner_id: i64) -> Result<(String, Vec<Bind>), Shelf
              WHERE rs.book_uuid = b.uuid AND rs.user_id = ? \
                AND rs.status <> 'unread')"
             .to_string(),
-        ReadStatus::Reading | ReadStatus::Finished => format!(
-            "EXISTS (SELECT 1 FROM book_read_status rs \
-             WHERE rs.book_uuid = b.uuid AND rs.user_id = ? AND rs.status = '{}')",
-            status.as_str()
-        ),
+        // A legacy Reading rule keeps the books it matched: Rereading is still reading.
+        ReadStatus::Reading => "EXISTS (SELECT 1 FROM book_read_status rs \
+             WHERE rs.book_uuid = b.uuid AND rs.user_id = ? \
+               AND rs.status IN ('reading', 'rereading'))"
+            .to_string(),
+        ReadStatus::Finished => "EXISTS (SELECT 1 FROM book_read_status rs \
+             WHERE rs.book_uuid = b.uuid AND rs.user_id = ? AND rs.status = 'finished')"
+            .to_string(),
     };
     Ok((sql, vec![Bind::Int(owner_id)]))
 }

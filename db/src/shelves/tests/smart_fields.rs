@@ -365,6 +365,37 @@ async fn unread_rule_does_not_match_a_rereading_want_to_read_or_dnf_book() {
 }
 
 #[tokio::test]
+async fn reading_rule_matches_a_rereading_book() {
+    let (pool, _covers) = seed_discovery_fixture().await;
+    let owner = make_user(&pool, "owner", false).await;
+    let titles = ["Saga: Book One", "Saga: Book Two"];
+    for (title, status) in titles.into_iter().zip(["reading", "rereading"]) {
+        sqlx::query("INSERT INTO book_read_status (user_id, book_uuid, status) VALUES (?, ?, ?)")
+            .bind(owner)
+            .bind(uuid_by_title(&pool, title).await)
+            .bind(status)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let rule = ShelfRule {
+        field: RuleField::Status,
+        op: RuleOp::Is,
+        value: "reading".into(),
+    };
+
+    let shelf = create_shelf(
+        &pool,
+        owner,
+        &smart_req("Reading", MatchMode::Any, vec![rule]),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(shelf.book_count, 2);
+}
+
+#[tokio::test]
 async fn preview_rule_reports_matched_and_total() {
     let (pool, _covers) = seed_discovery_fixture().await;
     let owner = make_user(&pool, "owner", false).await;

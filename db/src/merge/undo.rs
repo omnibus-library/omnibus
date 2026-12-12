@@ -118,13 +118,7 @@ pub async fn undo_merge(pool: &SqlitePool, merge_log_id: i64) -> Result<String, 
         &later.rating_readers,
     )
     .await?;
-    restore_reads(
-        &mut tx,
-        &source_uuid,
-        &target_uuid,
-        &snap.curation.closed_open_reads,
-    )
-    .await?;
+    restore_reads(&mut tx, &source_uuid, &target_uuid, &snap.curation).await?;
 
     // The restored `books` row + links + identifiers are all written by
     // now, so the code reconstructs the FTS row from them directly.

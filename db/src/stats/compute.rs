@@ -699,7 +699,12 @@ pub(super) async fn books_per_month(
          GROUP BY months.month
          ORDER BY months.month",
         calendar::month_spine(offset_minutes),
-        live_completions("1"),
+        // Cut to the spine, as `finished_count` is cut to its window: an old finished
+        // read must not hide a recent journal-only finish of the same book.
+        live_completions(&format!(
+            "{} BETWEEN (SELECT MIN(month) FROM months) AND (SELECT MAX(month) FROM months)",
+            calendar::local_month("f.finished_at", offset_minutes)
+        )),
         calendar::local_month("f.finished_at", offset_minutes)
     );
     let rows = sqlx::query(&sql)
