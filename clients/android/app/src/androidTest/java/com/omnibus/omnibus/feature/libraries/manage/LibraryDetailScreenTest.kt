@@ -345,6 +345,7 @@ class LibraryDetailScreenTest {
         rule.waitUntil(timeoutMillis = 5_000) {
             rule.onAllNodesWithText(rule.activity.getString(R.string.libraries_remove_button)).fetchSemanticsNodes().isNotEmpty()
         }
+        rule.waitForIdle()
         rule.onNodeWithTag(DeleteAccountTestTags.BUTTON).assertDoesNotExist()
     }
 
