@@ -1225,6 +1225,35 @@ pub async fn seed_epub_position(pool: &SqlitePool, user: i64, uuid: &str) {
     .expect("seed position");
 }
 
+/// Record a finished read of `uuid` ending at `finished_at` for `user`, with the
+/// summary row a finish leaves: the two rows every completion is counted from.
+pub async fn seed_finished_read(pool: &SqlitePool, user: i64, uuid: &str, finished_at: i64) {
+    sqlx::query(
+        "INSERT INTO reading_attempts (user_id, book_uuid, ended_at, outcome, origin)
+         VALUES (?, ?, ?, 'finished', 'manual')",
+    )
+    .bind(user)
+    .bind(uuid)
+    .bind(finished_at)
+    .execute(pool)
+    .await
+    .expect("seed finished read");
+    sqlx::query(
+        "INSERT INTO book_read_status
+             (user_id, book_uuid, status, updated_at, finished_at, read_count)
+         VALUES (?1, ?2, 'finished', ?3, ?3, 1)
+         ON CONFLICT(user_id, book_uuid) DO UPDATE SET
+             status = 'finished', updated_at = ?3, finished_at = ?3,
+             read_count = book_read_status.read_count + 1",
+    )
+    .bind(user)
+    .bind(uuid)
+    .bind(finished_at)
+    .execute(pool)
+    .await
+    .expect("seed finished status");
+}
+
 /// Drop `(user, uuid)`'s read status and reads and leave any position without
 /// them: the state a position stored before positions marked their book
 /// `reading` is in.
