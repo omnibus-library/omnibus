@@ -1,9 +1,9 @@
 //! Tests for the per-reader browse overlays: per-author and per-series
-//! finished/reading counts and latest read time, and per-book status,
+//! finished/reading/DNF counts and latest read time, and per-book status,
 //! percent and time.
 
 use omnibus_shared::{
-    EbookMetadata, MetadataOverrides, ProgressFormat, ProgressUpdate, ReadStatus,
+    EbookMetadata, MetadataOverrides, ProgressFormat, ProgressUpdate, ReadStatus, ReadingStatus,
 };
 use sqlx::SqlitePool;
 
@@ -380,4 +380,36 @@ async fn series_reading_counts_rereading_as_finished() {
         omnibus_shared::ReadingStatus::Rereading
     );
     assert_eq!(reading[0].status, ReadStatus::Reading);
+}
+
+#[tokio::test]
+async fn series_reading_counts_dnf_apart() {
+    let (pool, _guard) = seed_discovery_fixture().await;
+    let user = seed_user(&pool, "reader").await;
+    let one = uuid_by_title(&pool, "Saga: Book One").await;
+    let two = uuid_by_title(&pool, "Saga: Book Two").await;
+    choose_status(&pool, user, &one, ReadingStatus::Finished).await;
+    choose_status(&pool, user, &two, ReadingStatus::Dnf).await;
+
+    let rows = series_reading(&pool, user, &["/lib"]).await.unwrap();
+
+    let saga = series_id_by_name(&pool, "Saga").await;
+    let row = rows.iter().find(|r| r.series_id == saga).unwrap();
+    assert_eq!((row.finished, row.reading, row.dnf), (1, 0, 1));
+    assert!(row.last_read_at.is_some());
+}
+
+#[tokio::test]
+async fn author_reading_counts_want_to_read_as_unread() {
+    let (pool, _guard) = seed_discovery_fixture().await;
+    let user = seed_user(&pool, "reader").await;
+    let other = uuid_by_title(&pool, "Other Story").await;
+    choose_status(&pool, user, &other, ReadingStatus::WantToRead).await;
+
+    let rows = author_reading(&pool, user, &["/lib"]).await.unwrap();
+
+    let wirth = author_id_by_name(&pool, "Niklaus Wirth").await;
+    let row = rows.iter().find(|r| r.author_id == wirth).unwrap();
+    assert_eq!((row.finished, row.reading, row.dnf), (0, 0, 0));
+    assert_eq!(row.last_read_at, None);
 }

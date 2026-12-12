@@ -552,3 +552,21 @@ async fn household_viewer_counts_a_members_reread_twice() {
 
     assert_eq!(summary.books_finished, 2);
 }
+
+#[tokio::test]
+async fn household_viewer_sees_a_members_dnf_reads() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let viewer = seed_user_with_id(&pool, 9987, "viewer").await;
+    let target = seed_user_with_id(&pool, 9988, "target").await;
+    crate::test_support::choose_status(&pool, target, "uuid-1", omnibus_shared::ReadingStatus::Dnf)
+        .await;
+
+    let summary = stats_for_viewer(&pool, viewer, Some(target), StatsRange::AllTime, None)
+        .await
+        .unwrap();
+
+    assert_eq!(summary.books_finished, 0);
+    assert_eq!(summary.dnf_reads.len(), 1);
+    assert_eq!(summary.dnf_reads[0].book_uuid, "uuid-1");
+}

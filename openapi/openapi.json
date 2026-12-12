@@ -499,7 +499,7 @@
             "description": "The filter is saved."
           },
           "422": {
-            "description": "The filter has more than 16 clauses or a clause no book could match; the body says which."
+            "description": "The filter has more than 16 clauses, a clause no book could match, or a `status` clause; the body says which."
           }
         }
       }
@@ -2605,7 +2605,7 @@
           "Discovery"
         ],
         "summary": "List your progress through each author",
-        "description": "For each author whose books you have opened or marked: how many you have finished, how\nmany you are reading, and when you last read one. Authors you haven't started are left\nout.",
+        "description": "For each author whose books you have opened or marked: how many you have finished\n(rereads included), how many you are reading, how many you did not finish, and when you\nlast read one. Authors you haven't started are left\nout.",
         "operationId": "get_author_reading",
         "responses": {
           "200": {
@@ -9067,7 +9067,7 @@
           "Discovery"
         ],
         "summary": "List the series you are partway through",
-        "description": "The series you have started and not finished, for a home page: at least two books in the\nlibrary, at least one you are reading or have finished, and at least one not finished.\nSeries you hid are left out; starting a book of one you hadn't started brings it back.\nMost recently read first, then by name. Each carries its books and your state on them as\n`GET /api/series/{id}` does, plus the book to open next.",
+        "description": "The series you have started and not finished, for a home page: at least two books in the\nlibrary, at least one you are reading or have finished, and at least one not finished or\none being reread. A book you did not finish doesn't start a series. Series you hid are\nleft out; starting a book of one you hadn't started brings it back.\nMost recently read first, then by name. Each carries its books and your state on them as\n`GET /api/series/{id}` does, plus the book to open next.",
         "operationId": "get_series_in_progress",
         "responses": {
           "200": {
@@ -9092,7 +9092,7 @@
           "Discovery"
         ],
         "summary": "List your progress through each series",
-        "description": "For each series whose books you have opened or marked: how many you have finished, how\nmany you are reading, and when you last read one. Series you haven't started are left\nout.",
+        "description": "For each series whose books you have opened or marked: how many you have finished\n(rereads included), how many you are reading, how many you did not finish, and when you\nlast read one. Series you haven't started are left\nout.",
         "operationId": "get_series_reading",
         "responses": {
           "200": {
@@ -12106,9 +12106,14 @@
             "type": "integer",
             "format": "int64"
           },
+          "dnf": {
+            "type": "integer",
+            "description": "How many of the author's books you did not finish, counted as neither finished nor\nreading.",
+            "minimum": 0
+          },
           "finished": {
             "type": "integer",
-            "description": "How many of the author's books you have finished.",
+            "description": "How many of the author's books you have finished, the ones you are rereading\nincluded.",
             "minimum": 0
           },
           "last_read_at": {
@@ -12121,7 +12126,7 @@
           },
           "reading": {
             "type": "integer",
-            "description": "How many of the author's books you are reading now.",
+            "description": "How many of the author's books you are reading now. A book you are rereading counts\nas finished, not here.",
             "minimum": 0
           }
         }
@@ -15169,6 +15174,57 @@
           }
         }
       },
+      "DnfRead": {
+        "type": "object",
+        "description": "A read in the period that you did not finish, newest first in `StatsSummary.dnf_reads`.\nShow it as \"DNF at N%\" with `furthest_percent`, or \"DNF\" when that is null.",
+        "required": [
+          "book_uuid",
+          "title",
+          "ended_at"
+        ],
+        "properties": {
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The book's first author. Null when it has none."
+          },
+          "book_uuid": {
+            "type": "string"
+          },
+          "cover_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`/api/covers/{uuid}` when the book has a cover. Null when it has none."
+          },
+          "ended_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the read ended, in Unix seconds."
+          },
+          "ended_at_iso": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The same moment as `ended_at`, as an ISO 8601 string in UTC."
+          },
+          "furthest_percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The furthest whole-book percent reached during the read, rounded down. Null when\nthe read recorded no position."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "DownloadClientKind": {
         "type": "string",
         "description": "Which download client program the server talks to.",
@@ -15785,14 +15841,15 @@
       },
       "FilterField": {
         "type": "string",
-        "description": "The book attribute a `FilterClause` matches. The values of a `shelf` clause are shelf\nids written as decimal strings.",
+        "description": "The book attribute a `FilterClause` matches. The values of a `shelf` clause are shelf\nids written as decimal strings. The values of a `status` clause are reading statuses\n(`unread`, `want_to_read`, `reading`, `rereading`, `finished`, `dnf`), matched against\nthe asking reader's own status; `unread` includes books they never touched. Stats\nexclusions take no `status` clause.",
         "enum": [
           "tag",
           "genre",
           "author",
           "series",
           "format",
-          "shelf"
+          "shelf",
+          "status"
         ]
       },
       "FilterMode": {
@@ -15805,7 +15862,7 @@
       },
       "FinishedBook": {
         "type": "object",
-        "description": "A book finished in the period. A book counts as finished when its read status is set\nto `finished`, or a journal entry on it says 100 percent.",
+        "description": "A book finished in the period: one finished read, or a journal entry on a book that says\n100 percent. A book finished twice is listed twice.",
         "required": [
           "book_uuid",
           "title",
@@ -15832,7 +15889,7 @@
           "finished_at": {
             "type": "integer",
             "format": "int64",
-            "description": "When the book was finished, in Unix seconds. The latest time, if it was finished\nmore than once."
+            "description": "When the book was finished, in Unix seconds: the end of the finished read."
           },
           "finished_at_iso": {
             "type": [
@@ -19860,7 +19917,7 @@
               },
               "next_book_uuid": {
                 "type": "string",
-                "description": "The uuid of the book to open next: the one you are reading that you read last,\nelse the first unread one in reading order."
+                "description": "The uuid of the book to open next: the one you are reading that you read last, or\nwhen that is a reread, the book after it whatever its status; else the first book in\nreading order you haven't started, finished or given up on. Want to read counts as\nnot started."
               }
             }
           }
@@ -19876,9 +19933,14 @@
           "reading"
         ],
         "properties": {
+          "dnf": {
+            "type": "integer",
+            "description": "How many of the series' books you did not finish, counted as neither finished nor\nreading.",
+            "minimum": 0
+          },
           "finished": {
             "type": "integer",
-            "description": "How many of the series' books you have finished.",
+            "description": "How many of the series' books you have finished, the ones you are rereading\nincluded.",
             "minimum": 0
           },
           "last_read_at": {
@@ -19891,7 +19953,7 @@
           },
           "reading": {
             "type": "integer",
-            "description": "How many of the series' books you are reading now.",
+            "description": "How many of the series' books you are reading now. A book you are rereading counts\nas finished, not here.",
             "minimum": 0
           },
           "series_id": {
@@ -20695,7 +20757,7 @@
       },
       "ShelfRule": {
         "type": "object",
-        "description": "One smart shelf condition. What `value` holds, and which `op` values work, depend on\n`field`:\n\n- `tag`, `genre`, `author`, `series`: a name, matched ignoring case, with `is`,\n  `is_not`, `contains` or `starts_with`.\n- `format`: a format name such as `epub`, with `includes`, `contains` or\n  `starts_with`.\n- `rating`: a star rating from 0.5 to 5, with `is` or `gte`.\n- `year`: a year, with `is` or `gte`.\n- `status`: `unread`, `reading` or `finished`, with `is`.\n- `date_added`, `date_updated`: a window such as `30d`, `2w`, `3m` or `1y` with\n  `in_last`, a `START..END` range of `YYYY-MM-DD` dates with `between`, or one\n  `YYYY-MM-DD` date with `before` or `after`.\n\n`value` may be up to 512 characters.",
+        "description": "One smart shelf condition. What `value` holds, and which `op` values work, depend on\n`field`:\n\n- `tag`, `genre`, `author`, `series`: a name, matched ignoring case, with `is`,\n  `is_not`, `contains` or `starts_with`.\n- `format`: a format name such as `epub`, with `includes`, `contains` or\n  `starts_with`.\n- `rating`: a star rating from 0.5 to 5, with `is` or `gte`.\n- `year`: a year, with `is` or `gte`.\n- `status`: `unread`, `want_to_read`, `reading`, `rereading`, `finished` or `dnf`,\n  with `is` or `is_not`. `unread` matches books the owner never touched, and never\n  Want to read or DNF ones; `is_not finished` keeps Rereading books.\n- `date_added`, `date_updated`: a window such as `30d`, `2w`, `3m` or `1y` with\n  `in_last`, a `START..END` range of `YYYY-MM-DD` dates with `between`, or one\n  `YYYY-MM-DD` date with `before` or `after`.\n\n`value` may be up to 512 characters.",
         "required": [
           "field",
           "op",
@@ -20972,7 +21034,7 @@
       },
       "StatsSummary": {
         "type": "object",
-        "description": "One reader's stats for one period, as `GET /api/stats` returns them. Days are cut on\nthe request's `utc_offset_minutes`. A book counts as finished when its read status is\nset to `finished` or a journal entry on it says 100 percent. It counts once if both\nhappen, and only while the book is still in the library. Every finished-book figure\nuses this rule. `pages_read` measures ground covered instead.",
+        "description": "One reader's stats for one period, as `GET /api/stats` returns them. Days are cut on\nthe request's `utc_offset_minutes`. Each finished read counts as a completion at its\nend, so a book reread counts again; a journal entry saying 100 percent counts once for\na book with no finished read in the period. A DNF read is never a completion, though\nits reading time counts. Only books still in the library count. Every finished-book\nfigure uses this rule. `pages_read` measures ground covered instead.",
         "required": [
           "range",
           "reading_seconds",
@@ -21057,6 +21119,13 @@
               "$ref": "#/components/schemas/WeekdayBucket"
             },
             "description": "Seconds read and listened in the period by weekday, for all 7, Monday first, zeros\nincluded. It counts the same sessions as `hour_of_day`, so the two add up to the same\ntotal."
+          },
+          "dnf_reads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DnfRead"
+            },
+            "description": "Reads in the period you did not finish, by when they ended, newest first, up to 100.\nNone of them count in `books_finished`."
           },
           "finished_books": {
             "type": "array",

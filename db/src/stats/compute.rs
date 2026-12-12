@@ -1,6 +1,7 @@
 //! SQL-heavy aggregation body for [`super::user_stats`]: `compute` runs one
 //! query per [`StatsSummary`] field and assembles the result. Sibling modules
-//! hold the rollups that grew their own sub-topic — `genre` for the donut,
+//! hold the rollups that grew their own sub-topic — `dnf` for the reads given
+//! up on, `genre` for the donut,
 //! `pages` for the page estimate, `patterns` for the time-of-day and
 //! day-of-week strips, `ratings` for the star metrics, `superlatives` for
 //! the window's most-X figures — keeping each file under the house
@@ -21,7 +22,8 @@ use crate::metadata_overrides::sql::{
 };
 
 use super::{
-    calendar, genre, goals, pages, patterns, ratings, sessionize, streak, superlatives, StatsError,
+    calendar, dnf, genre, goals, pages, patterns, ratings, sessionize, streak, superlatives,
+    StatsError,
 };
 
 /// How many rows the top-authors / top-tags rollups return.
@@ -160,6 +162,7 @@ pub(super) async fn compute(
     let genre_tagged_books = genre::genre_tagged_books(pool, user_id, start).await?;
     let books_active = books_active(pool, user_id, start).await?;
     let finished_books = finished_books(pool, user_id, start).await?;
+    let dnf_reads = dnf::dnf_reads(pool, user_id, start).await?;
     let books_finished = finished_count(pool, user_id, start).await?;
     let books_per_month = books_per_month(pool, user_id, offset_minutes).await?;
     let previous = previous_period(pool, user_id, range, offset_minutes).await?;
@@ -200,6 +203,7 @@ pub(super) async fn compute(
         genre_share,
         genre_tagged_books,
         finished_books,
+        dnf_reads,
         books_per_month,
         previous,
         listening_daily,

@@ -745,3 +745,20 @@ async fn recent_progress_keeps_a_rereading_book() {
     let rows = recent_progress(&pool, user, 10, None).await.unwrap();
     assert_eq!(rows.len(), 1);
 }
+
+#[tokio::test]
+async fn recent_progress_drops_a_dnf_or_want_to_read_book_with_a_position() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    for (title, status) in [
+        ("Book A", omnibus_shared::ReadingStatus::Dnf),
+        ("Book B", omnibus_shared::ReadingStatus::WantToRead),
+    ] {
+        let (_, uuid) = seed(&pool, "/lib", title).await;
+        seed_epub_position(&pool, user, &uuid).await;
+        crate::test_support::choose_status(&pool, user, &uuid, status).await;
+    }
+
+    let rows = recent_progress(&pool, user, 10, None).await.unwrap();
+    assert!(rows.is_empty(), "{rows:?}");
+}

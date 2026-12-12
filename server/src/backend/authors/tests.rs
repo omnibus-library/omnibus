@@ -130,6 +130,37 @@ async fn api_get_author_reading_returns_the_callers_counts() {
 }
 
 #[tokio::test]
+async fn api_get_authors_reading_counts_a_dnf_book_apart() {
+    let (app, _state, pool) = fixture().await;
+    let user = auth_test_support::create_user(&pool, "alice").await;
+    let token = auth_test_support::bearer_token(&pool, user.id).await;
+    let author_id = seed_finished_austen(&pool, user.id).await;
+    let uuid: String = sqlx::query_scalar("SELECT uuid FROM books")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    db::test_support::choose_status(&pool, user.id, &uuid, omnibus_shared::ReadingStatus::Dnf)
+        .await;
+
+    let response = app
+        .oneshot(get_with_bearer("/api/authors/reading", &token))
+        .await
+        .unwrap();
+
+    let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let rows: Vec<omnibus_shared::AuthorReading> = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        (
+            rows[0].author_id,
+            rows[0].finished,
+            rows[0].reading,
+            rows[0].dnf
+        ),
+        (author_id, 0, 0, 1)
+    );
+}
+
+#[tokio::test]
 async fn api_get_author_reading_returns_401_when_anonymous() {
     let (app, _, _) = fixture().await;
     let res = app.oneshot(get_anon("/api/authors/reading")).await.unwrap();

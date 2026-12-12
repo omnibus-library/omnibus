@@ -11,7 +11,10 @@ use crate::shelves::SHELF_RULE_VALUE_MAX_LEN;
 mod tests;
 
 /// The book attribute a `FilterClause` matches. The values of a `shelf` clause are shelf
-/// ids written as decimal strings.
+/// ids written as decimal strings. The values of a `status` clause are reading statuses
+/// (`unread`, `want_to_read`, `reading`, `rereading`, `finished`, `dnf`), matched against
+/// the asking reader's own status; `unread` includes books they never touched. Stats
+/// exclusions take no `status` clause.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
@@ -22,6 +25,7 @@ pub enum FilterField {
     Series,
     Format,
     Shelf,
+    Status,
 }
 
 /// Most clauses a [`ViewFilters`] may carry.
@@ -154,9 +158,9 @@ impl ViewFilters {
     }
 
     /// Whether `book` passes every clause, over metadata with overrides already
-    /// merged. A clause it can decide rules a book out even when a shelf clause
-    /// is present; `None` when the rest pass and a shelf clause remains, since
-    /// membership is the server's to answer and a guess would read as fact.
+    /// merged. A clause it can decide rules a book out even when a shelf or status
+    /// clause is present; `None` when the rest pass and one remains, since those are
+    /// the server's to answer and a guess would read as fact.
     pub fn matches(&self, book: &EbookMetadata) -> Option<bool> {
         let mut undecided = false;
         for clause in &self.clauses {
@@ -206,7 +210,7 @@ impl ViewFilters {
 /// Mirrors the db engine: values are trimmed, compared ASCII-case-insensitively,
 /// and a clause with no usable value matches every book.
 fn clause_matches(clause: &FilterClause, book: &EbookMetadata) -> Option<bool> {
-    if clause.field == FilterField::Shelf {
+    if matches!(clause.field, FilterField::Shelf | FilterField::Status) {
         return None;
     }
     if clause.usable_values().next().is_none() {
@@ -218,8 +222,8 @@ fn clause_matches(clause: &FilterClause, book: &EbookMetadata) -> Option<bool> {
     Some(carries_one == (clause.mode == FilterMode::Include))
 }
 
-/// Whether `book` carries `wanted` under `field`. Always `false` for a shelf,
-/// which the book alone can't answer; `clause_matches` settles that first.
+/// Whether `book` carries `wanted` under `field`. Always `false` for a shelf or a
+/// status, which the book alone can't answer; `clause_matches` settles those first.
 fn holds(book: &EbookMetadata, field: FilterField, wanted: &str) -> bool {
     let is_wanted = |held: &str| held.eq_ignore_ascii_case(wanted);
     match field {
@@ -228,7 +232,7 @@ fn holds(book: &EbookMetadata, field: FilterField, wanted: &str) -> bool {
         FilterField::Format => book.formats.iter().any(|v| is_wanted(v)),
         FilterField::Author => book.creators.iter().any(|c| is_wanted(&c.name)),
         FilterField::Series => book.series.as_deref().is_some_and(is_wanted),
-        FilterField::Shelf => false,
+        FilterField::Shelf | FilterField::Status => false,
     }
 }
 
@@ -259,5 +263,13 @@ fn validate_value(field: FilterField, value: &str) -> Result<(), String> {
     if field == FilterField::Shelf && value.trim().parse::<i64>().is_err() {
         return Err("a shelf filter value must be a shelf id".into());
     }
+    if field == FilterField::Status && status_token(value).is_none() {
+        return Err(format!("unknown reading status {:?}", value.trim()));
+    }
     Ok(())
+}
+
+/// The reading status a `status` clause value names, trimmed and ignoring ASCII case.
+pub fn status_token(value: &str) -> Option<crate::ReadingStatus> {
+    crate::ReadingStatus::from_str(&value.trim().to_ascii_lowercase())
 }

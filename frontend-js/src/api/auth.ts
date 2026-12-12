@@ -23,6 +23,8 @@ import {
   type UserSummary,
 } from "./generated/schemas";
 
+import type { FilterClause } from "./library";
+
 export type { ApiTokenView, SessionView } from "./generated/schemas";
 
 /** The screen's shape of the user `GET /api/auth/me` and sign-in answer with. */
@@ -47,7 +49,10 @@ export function toUser(user: UserSummary) {
     bookDetailScrollStops: user.book_detail_scroll_stops ?? false,
     // Matches the wire default: stats are shared until a reader opts out.
     shareStats: user.share_stats ?? true,
-    statsExclusions: user.stats_exclusions?.clauses ?? [],
+    // The server refuses a status clause in stats exclusions, so none comes back.
+    statsExclusions: (user.stats_exclusions?.clauses ?? []).filter(
+      (clause): clause is FilterClause => clause.field !== "status",
+    ),
     // Set while an admin is signed in as this user.
     impersonation: user.impersonation
       ? {

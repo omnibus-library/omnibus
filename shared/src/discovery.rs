@@ -136,10 +136,16 @@ pub struct BookReading {
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct AuthorReading {
     pub author_id: i64,
-    /// How many of the author's books you have finished.
+    /// How many of the author's books you have finished, the ones you are rereading
+    /// included.
     pub finished: usize,
-    /// How many of the author's books you are reading now.
+    /// How many of the author's books you are reading now. A book you are rereading counts
+    /// as finished, not here.
     pub reading: usize,
+    /// How many of the author's books you did not finish, counted as neither finished nor
+    /// reading.
+    #[serde(default)]
+    pub dnf: usize,
     /// The latest `last_read_at` of your `BookReading` across the author's books, in
     /// Unix seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -200,10 +206,16 @@ pub struct SeriesDetail {
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SeriesReading {
     pub series_id: i64,
-    /// How many of the series' books you have finished.
+    /// How many of the series' books you have finished, the ones you are rereading
+    /// included.
     pub finished: usize,
-    /// How many of the series' books you are reading now.
+    /// How many of the series' books you are reading now. A book you are rereading counts
+    /// as finished, not here.
     pub reading: usize,
+    /// How many of the series' books you did not finish, counted as neither finished nor
+    /// reading.
+    #[serde(default)]
+    pub dnf: usize,
     /// The latest `last_read_at` of your `BookReading` across the series' books, in
     /// Unix seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -218,8 +230,10 @@ pub struct SeriesReading {
 pub struct SeriesInProgress {
     #[serde(flatten)]
     pub series: SeriesDetail,
-    /// The uuid of the book to open next: the one you are reading that you read last,
-    /// else the first unread one in reading order.
+    /// The uuid of the book to open next: the one you are reading that you read last, or
+    /// when that is a reread, the book after it whatever its status; else the first book in
+    /// reading order you haven't started, finished or given up on. Want to read counts as
+    /// not started.
     pub next_book_uuid: String,
     /// When you last read a book of the series, in Unix seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -5,13 +5,14 @@ use crate::ebook::Contributor;
 
 use super::*;
 
-const ALL_FIELDS: [FilterField; 6] = [
+const ALL_FIELDS: [FilterField; 7] = [
     FilterField::Tag,
     FilterField::Genre,
     FilterField::Author,
     FilterField::Series,
     FilterField::Format,
     FilterField::Shelf,
+    FilterField::Status,
 ];
 
 const ALL_MODES: [FilterMode; 2] = [FilterMode::Include, FilterMode::Exclude];
@@ -317,6 +318,27 @@ fn view_filters_validate_rejects_a_non_numeric_shelf_value() {
     assert_eq!(
         error_of(&filters),
         "a shelf filter value must be a shelf id"
+    );
+}
+
+#[test]
+fn view_filters_validate_takes_every_status_and_rejects_an_unknown_one() {
+    let status = |values: &[&str]| {
+        filters_with(vec![FilterClause::new(
+            FilterField::Status,
+            FilterMode::Include,
+            values,
+        )])
+    };
+    let every: Vec<&str> = crate::ReadingStatus::ALL
+        .iter()
+        .map(|s| s.as_str())
+        .collect();
+    assert_eq!(status(&every).validate(), Ok(()));
+    assert_eq!(status(&[" DNF "]).validate(), Ok(()));
+    assert_eq!(
+        error_of(&status(&["paused"])),
+        "unknown reading status \"paused\""
     );
 }
 
@@ -758,4 +780,15 @@ fn view_filters_matches_is_undecided_when_every_decidable_clause_passes_beside_a
     ]);
 
     assert_eq!(filters.matches(&novel()), None);
+}
+
+#[test]
+fn view_filters_matches_is_undecided_beside_a_status_clause() {
+    let status = FilterClause::new(FilterField::Status, FilterMode::Include, &["dnf"]);
+    let fails = FilterClause::new(FilterField::Tag, FilterMode::Include, &["romance"]);
+    assert_eq!(filters_with(vec![status.clone()]).matches(&novel()), None);
+    assert_eq!(
+        filters_with(vec![status, fails]).matches(&novel()),
+        Some(false)
+    );
 }

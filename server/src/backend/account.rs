@@ -122,7 +122,7 @@ pub(super) async fn post_share_stats(
     request_body = ViewFilters,
     responses(
         (status = 200, description = "The filter is saved."),
-        (status = 422, description = "The filter has more than 16 clauses or a clause no book could match; the body says which."),
+        (status = 422, description = "The filter has more than 16 clauses, a clause no book could match, or a `status` clause; the body says which."),
     ),
 )]
 pub(super) async fn post_stats_exclusions(

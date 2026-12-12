@@ -2,7 +2,7 @@
 //! read and counts once when both exist, every finished read counts (a reread
 //! twice, a deleted or undated one never, a DNF one neither), the twelve-month
 //! `books_per_month` spine, the rail's cover and rating fields and its cap,
-//! and a completion that outlives its book.
+//! a completion that outlives its book, and the windowed list of DNF reads.
 
 use omnibus_shared::StatsRange;
 
@@ -453,4 +453,97 @@ async fn dnf_read_is_not_a_completion_and_its_time_counts() {
 
     let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
     assert_eq!((s.books_finished, s.reading_seconds), (0, 3_600));
+    assert_eq!(s.dnf_reads.len(), 1);
+    assert_eq!(s.dnf_reads[0].ended_at, T0 + 4_000);
+}
+
+#[tokio::test]
+async fn dnf_reads_carry_furthest_percent() {
+    use omnibus_shared::ReadingStatus as S;
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let user = seed_user(&pool, "alice").await;
+    choose_at(&pool, user, "uuid-1", S::Reading, T0).await;
+    crate::test_support::place_position(&pool, user, "uuid-1", 34, T0 + 100).await;
+
+    choose_at(&pool, user, "uuid-1", S::Dnf, T0 + 200).await;
+
+    let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
+    let read = &s.dnf_reads[0];
+    assert_eq!(
+        (read.book_uuid.as_str(), read.furthest_percent),
+        ("uuid-1", Some(34))
+    );
+    assert_eq!(read.ended_at_iso.as_deref(), Some("2023-11-14T22:16:40Z"));
+}
+
+#[tokio::test]
+async fn dnf_read_with_no_position_has_no_percent() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let user = seed_user(&pool, "alice").await;
+
+    choose_at(
+        &pool,
+        user,
+        "uuid-1",
+        omnibus_shared::ReadingStatus::Dnf,
+        T0,
+    )
+    .await;
+
+    let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
+    assert_eq!(s.dnf_reads.len(), 1);
+    assert_eq!(s.dnf_reads[0].furthest_percent, None);
+}
+
+/// A DNF read of `uuid` ending at `ended_at`, deleted when `deleted`.
+async fn seed_dnf_read(
+    pool: &SqlitePool,
+    user: i64,
+    uuid: &str,
+    ended_at: Option<i64>,
+    deleted: bool,
+) {
+    sqlx::query(
+        "INSERT INTO reading_attempts (user_id, book_uuid, ended_at, outcome, origin, deleted_at)
+         VALUES (?, ?, ?, 'dnf', 'manual', CASE WHEN ? THEN ? END)",
+    )
+    .bind(user)
+    .bind(uuid)
+    .bind(ended_at)
+    .bind(deleted)
+    .bind(ended_at)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn dnf_reads_respect_the_window_on_the_readers_calendar() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 2).await;
+    let user = seed_user(&pool, "alice").await;
+    // Ten hours east of UTC: the month opens at the reader's midnight, not UTC's.
+    let start = window_start(&pool, StatsRange::Month, 600).await.unwrap();
+    seed_dnf_read(&pool, user, "uuid-1", Some(start), false).await;
+    seed_dnf_read(&pool, user, "uuid-2", Some(start - 1), false).await;
+
+    let s = compute(&pool, user, StatsRange::Month, 600).await.unwrap();
+    let listed: Vec<&str> = s.dnf_reads.iter().map(|r| r.book_uuid.as_str()).collect();
+    assert_eq!(listed, ["uuid-1"]);
+}
+
+#[tokio::test]
+async fn dnf_reads_leave_out_deleted_and_undated_reads() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 3).await;
+    let user = seed_user(&pool, "alice").await;
+    seed_dnf_read(&pool, user, "uuid-1", Some(T0), true).await;
+    seed_dnf_read(&pool, user, "uuid-2", None, false).await;
+    seed_dnf_read(&pool, user, "uuid-3", Some(T0 + 10), false).await;
+
+    let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
+    let listed: Vec<&str> = s.dnf_reads.iter().map(|r| r.book_uuid.as_str()).collect();
+    assert_eq!(listed, ["uuid-3"]);
 }
