@@ -93,7 +93,7 @@ Queued (iOS `OpKind`):
 | `playback_rate:<uuid>` | audiobook speed | yes |
 | `rating:<uuid>` | set / clear rating — replay only, queued before reviews | yes |
 | `review:<uuid>` | review stars, text, notes, spoiler flag; delete | patches merge per field; a delete replaces them |
-| `read_status:<uuid>` | a status choice (six statuses), its time, the read handle | yes, but a choice that closes a read (finished, DNF) stays queued, in order |
+| `read_status:<uuid>` | a status choice (six statuses), its time, the read handle | yes, but a choice that closes a read (finished, DNF) stays queued, in order, and Reading / Rereading never replaces a queued Unread / Want to read |
 | `read:<uuid>` | delete one read, by server id or read handle | no |
 | `session` | session reports | no |
 | `highlight` | create (with its audience), colour, note, delete | no |
@@ -141,8 +141,10 @@ These writes go directly to the server and surface failures.
 
 The reading-state rows carry a **read handle** (`ReadHandleStore`): one UUID per
 book, sent as `read_client_id` on every status, position and session write and
-replaced whenever the read it named closes or is deleted, so a read opened
-offline has a name before the server gives it an id. That is what lets
+replaced whenever the read it named closes or is deleted — or a listed read
+already carries it before a write that may record one — so a read opened
+offline has a name before the server gives it an id, and the delete button is
+never offered for a read without one. That is what lets
 `read:<uuid>` pass test 3: a delete names its read by id, or by handle when the
 server hasn't seen it. It passes the others as content state (the reader's own
 history), an assertion (deleting a deleted read changes nothing, so a replay

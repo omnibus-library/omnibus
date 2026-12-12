@@ -38,10 +38,12 @@ extension UserDataService {
     }
 
     /// The server's reads, carrying over what this device knows about reads it
-    /// opened itself (`ReadRules.carryingFlags`).
+    /// opened itself (`ReadRules.carryingFlags`). A handle the list shows on a
+    /// closed read — one another device finished — moves on here.
     static func fetchReads(uuid: String) async throws -> [ReadingAttempt] {
         let fresh: [ReadingAttempt] = try await APIClient.shared.get("/api/read-status/\(uuid)/reads")
         let held: [ReadingAttempt]? = await Cache.cachedOnly(CacheKey.reads(uuid))
+        _ = await writeHandle(uuid: uuid, reads: fresh, choosing: nil)
         return ReadRules.carryingFlags(fresh, from: held ?? [])
     }
 
@@ -93,8 +95,8 @@ extension UserDataService {
         uuid: String, status: ReadingStatus, at moment: Date = Date()
     ) async -> (record: ReadStatusRecord, body: SetReadStatus) {
         let now = Int64(moment.timeIntervalSince1970)
-        let handle = await ReadHandleStore.current(uuid)
         let state = await replicaState(uuid)
+        let handle = await writeHandle(uuid: uuid, reads: state.reads, choosing: status)
         let outcome = ReadRules.predictChoose(
             status, reads: state.reads, chosen: state.record.chosenChoice, now: now, handle: handle
         )
@@ -104,26 +106,51 @@ extension UserDataService {
         return (record, body)
     }
 
-    /// The outbox half of a choice; once it lands the server's answer replaces the prediction.
+    /// The outbox half of a choice. Once it lands the sweep puts the server's
+    /// answer in place of the prediction (`SyncEngine.applyResponse`).
     static func sendReadStatus(_ body: SetReadStatus) async {
-        let landed = await SyncEngine.shared.writeReadStatus(
+        await SyncEngine.shared.writeReadStatus(
             kind: OpKind.readStatus(body.bookUUID), path: ReadOutbox.statusPath, body: body
         )
-        if landed { await refreshReadState(body.bookUUID) }
     }
 
-    /// Delete one read: predicted, then queued and pushed.
+    /// The book's handle for a write that may record a read, moved on first
+    /// when one of `reads` already carries it (`ReadRules.needsFreshHandle`).
+    static func writeHandle(
+        uuid: String, reads: [ReadingAttempt]?, choosing status: ReadingStatus?
+    ) async -> String {
+        let handle = await ReadHandleStore.current(uuid)
+        guard let reads, ReadRules.needsFreshHandle(handle, reads: reads, choosing: status) else {
+            return handle
+        }
+        await ReadHandleStore.rotate(uuid)
+        return await ReadHandleStore.current(uuid)
+    }
+
+    /// The handle a position or sitting for the book carries.
+    static func activityHandle(uuid: String) async -> String {
+        let held: [ReadingAttempt]? = await Cache.cachedOnly(CacheKey.reads(uuid))
+        return await writeHandle(uuid: uuid, reads: held, choosing: nil)
+    }
+
+    /// Delete one read: predicted, then queued and pushed. `nil`, and nothing
+    /// changed, for a read neither id nor handle names.
     @discardableResult
-    static func deleteRead(_ read: ReadingAttempt, uuid: String) async -> ReadStatusRecord {
-        let record = await deleteReadLocally(read, uuid: uuid)
-        await sendDelete(read, uuid: uuid)
-        return record
+    static func deleteRead(_ read: ReadingAttempt, uuid: String) async -> ReadStatusRecord? {
+        guard let delete = await deleteReadLocally(read, uuid: uuid) else { return nil }
+        await sendDelete(path: delete.path, uuid: uuid)
+        return delete.record
     }
 
     /// The replica half of a delete: the read leaves at once and the status
     /// re-derives from what is left. A handle the deleted read carried, or one
-    /// waiting for the open read, moves on.
-    static func deleteReadLocally(_ read: ReadingAttempt, uuid: String) async -> ReadStatusRecord {
+    /// waiting for the open read, moves on. Answers the record and the path the
+    /// delete goes to; `nil`, with the read left in place, when nothing names
+    /// it, so a delete is never shown that the server would never hear.
+    static func deleteReadLocally(
+        _ read: ReadingAttempt, uuid: String
+    ) async -> (record: ReadStatusRecord, path: String)? {
+        guard let path = ReadOutbox.deletePath(read) else { return nil }
         let now = Int64(Date().timeIntervalSince1970)
         let state = await replicaState(uuid)
         let outcome = ReadRules.Outcome(
@@ -133,16 +160,15 @@ extension UserDataService {
         let record = await storePrediction(uuid, outcome: outcome, state: state, now: now)
         let handle = await ReadHandleStore.current(uuid)
         if read.isOpen || read.clientID == handle { await ReadHandleStore.rotate(uuid) }
-        return record
+        return (record, path)
     }
 
-    /// The outbox half of a delete, by id or handle, never coalesced.
-    static func sendDelete(_ read: ReadingAttempt, uuid: String) async {
-        guard let path = ReadOutbox.deletePath(read) else { return }
-        let landed = await SyncEngine.shared.write(
+    /// The outbox half of a delete, by id or handle, never coalesced. Once it
+    /// lands the sweep puts the server's answer in place of the prediction.
+    static func sendDelete(path: String, uuid: String) async {
+        await SyncEngine.shared.write(
             kind: OpKind.read(uuid), path: path, method: "DELETE", body: nil, coalesce: false
         )
-        if landed { await refreshReadState(uuid) }
     }
 
     /// Start a reread: the status write, then — from the beginning — one start
@@ -195,7 +221,7 @@ extension UserDataService {
         else { return }
         let held: [ReadingAttempt]? = await Cache.cachedOnly(CacheKey.reads(uuid))
         let base = held ?? ReadRules.synthesized(from: record)
-        let handle = await ReadHandleStore.current(uuid)
+        let handle = await writeHandle(uuid: uuid, reads: held, choosing: nil)
         guard let reads = ReadRules.predictActivity(
             status: record.effective, reads: base, chosen: record.chosenChoice,
             moved: moved, forward: forward, now: now, handle: handle
@@ -270,9 +296,10 @@ extension UserDataService {
         }
         await Cache.write(CacheKey.readStatus(uuid), record)
         for key in [CacheKey.recentProgress, CacheKey.recentAudio] {
-            await Cache.mutate(key) { (points: inout [ResumePoint]) in
-                points = resumePoints(points, marking: uuid, as: record.effective)
-            }
+            // Written only when a card goes, so a choice for a book off the rail leaves the rail be.
+            guard let points: [ResumePoint] = await Cache.cachedOnly(key) else { continue }
+            let kept = resumePoints(points, marking: uuid, as: record.effective)
+            if kept.count != points.count { await Cache.write(key, kept) }
         }
         return record
     }
@@ -287,14 +314,17 @@ extension UserDataService {
     }
 
     /// Replace the prediction with the server's status and reads, each only
-    /// if no write for it is queued before the request or after it.
+    /// if no write for it is queued before the request or after it, and tell
+    /// a book page showing them to re-read the replica.
     static func refreshReadState(_ uuid: String) async {
+        var adopted = false
         let statusKey = CacheKey.readStatus(uuid)
         if await canAdopt(statusKey),
            let fresh = try? await fetchReadStatus(uuid: uuid),
            await canAdopt(statusKey)
         {
             await Cache.write(statusKey, fresh)
+            adopted = true
         }
         let readsKey = CacheKey.reads(uuid)
         if await canAdopt(readsKey),
@@ -302,7 +332,10 @@ extension UserDataService {
            await canAdopt(readsKey)
         {
             await Cache.write(readsKey, fresh)
+            adopted = true
         }
+        guard adopted else { return }
+        await MainActor.run { ReplicaInvalidations.shared.note(keys: [statusKey]) }
     }
 
     private static func canAdopt(_ key: String) async -> Bool {

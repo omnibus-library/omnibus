@@ -160,6 +160,11 @@ struct BookDetailView: View {
         .onChange(of: presentation.progressToken) { _, _ in
             Task { await model.load(uuid: uuid) }
         }
+        // A status choice or a delete that landed in a drain the page didn't
+        // start put the server's answer in the replica; show it.
+        .onChange(of: ReplicaInvalidations.shared.generation(of: CacheKey.readStatus(uuid))) { _, _ in
+            Task { await model.reloadReads(uuid) }
+        }
         // A review read that could not answer offline gets another go the
         // moment the connection is back, rather than waiting for a refresh.
         .onChange(of: connectivity.isOnline) { wasOnline, isOnline in

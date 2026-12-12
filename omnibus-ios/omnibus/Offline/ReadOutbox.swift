@@ -11,22 +11,42 @@ enum ReadStatusQueue {
     /// DNF, by `reading_status`, else the legacy `status` of a body queued
     /// before the upgrade.
     static func closesARead(_ body: Data?) -> Bool {
-        guard let body,
-              let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
-              let token = (object["reading_status"] as? String) ?? (object["status"] as? String)
-        else { return false }
+        guard let token = token(body) else { return false }
         return token == ReadingStatus.finished.rawValue || token == ReadingStatus.dnf.rawValue
+    }
+
+    /// Whether a queued body is an Unread or Want to read choice, which the
+    /// status falls back to once a read opened after it is deleted.
+    static func isAChoice(_ body: Data?) -> Bool {
+        guard let token = token(body) else { return false }
+        return token == ReadingStatus.unread.rawValue || token == ReadingStatus.wantToRead.rawValue
+    }
+
+    /// Whether a queued body is a Reading or Rereading choice.
+    static func opensARead(_ body: Data?) -> Bool {
+        guard let token = token(body) else { return false }
+        return token == ReadingStatus.reading.rawValue || token == ReadingStatus.rereading.rawValue
+    }
+
+    private static func token(_ body: Data?) -> String? {
+        guard let body,
+              let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+        else { return nil }
+        return (object["reading_status"] as? String) ?? (object["status"] as? String)
     }
 
     /// The ids of the pending choices (oldest first) that `body`, a new
     /// choice, replaces. One that closes a read replaces none, so the read it
     /// closes replays whole, opening choice included; any other replaces those
-    /// queued after the last close, which nothing would miss.
+    /// queued after the last close, which nothing would miss — except that
+    /// Reading or Rereading never replaces an Unread or Want to read, which
+    /// the status returns to if the read it opens is deleted.
     static func replaced(by pending: [PendingOp], adding body: Data?) -> [Int64] {
         guard !closesARead(body) else { return [] }
         let lastClose = pending.lastIndex { closesARead($0.body) }
         let after = lastClose.map { pending.index(after: $0) } ?? pending.startIndex
-        return pending[after...].map(\.id)
+        let keepsChoices = opensARead(body)
+        return pending[after...].filter { !(keepsChoices && isAChoice($0.body)) }.map(\.id)
     }
 }
 

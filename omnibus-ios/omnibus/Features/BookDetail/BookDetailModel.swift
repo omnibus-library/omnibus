@@ -514,14 +514,15 @@ final class BookDetailModel {
 
     /// Delete one read; it leaves the list at once.
     func deleteRead(_ read: ReadingAttempt, uuid: String) async {
-        adopt(await UserDataService.deleteReadLocally(read, uuid: uuid))
+        guard let delete = await UserDataService.deleteReadLocally(read, uuid: uuid) else { return }
+        adopt(delete.record)
         await reloadReads(uuid)
-        await UserDataService.sendDelete(read, uuid: uuid)
+        await UserDataService.sendDelete(path: delete.path, uuid: uuid)
         await reloadReads(uuid)
     }
 
     /// The reads the replica holds now, after a write predicted or refreshed them.
-    private func reloadReads(_ uuid: String) async {
+    func reloadReads(_ uuid: String) async {
         if let held: [ReadingAttempt] = await Cache.cachedOnly(CacheKey.reads(uuid)) {
             reads = held
             readsAnswer = .known

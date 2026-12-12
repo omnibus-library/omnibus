@@ -152,6 +152,28 @@ struct ReadRulesChooseTests {
         #expect(result.outcome.reads.count == 2)
         #expect(result.outcome.reads.filter { $0.clientID == "h" }.count == 1)
     }
+
+    @Test func choosingFinishedOverAnEmptyReadWithAFreshHandleNamesTheFinish() {
+        let empty = read(nil, .open, start: 5, client: "h1", hasReading: false)
+        let fresh = ReadRules.predictChoose(.finished, reads: [empty], chosen: nil, now: 20, handle: "h2")
+        #expect(fresh.reads.map(\.outcome) == [.finished])
+        #expect(fresh.reads.first?.clientID == "h2")
+        // The removed read's own handle is spent on the server, so it never names the finish.
+        let spent = ReadRules.predictChoose(.finished, reads: [empty], chosen: nil, now: 20, handle: "h1")
+        #expect(spent.reads.first?.clientID == nil)
+    }
+
+    @Test func aHandleMovesOnBeforeAWriteThatMayRecordAReadWhileAListedReadCarriesIt() {
+        let closed = [read(1, .finished, end: 10, client: "h")]
+        let open = [read(1, .open, start: 10, client: "h")]
+        for status in [nil] + ReadingStatus.allCases.map(Optional.some) {
+            #expect(ReadRules.needsFreshHandle("h", reads: closed, choosing: status), "closed, \(String(describing: status))")
+            #expect(!ReadRules.needsFreshHandle("other", reads: closed, choosing: status))
+            let leavesOpen = status?.isOpen ?? true
+            #expect(ReadRules.needsFreshHandle("h", reads: open, choosing: status) == !leavesOpen, "open, \(String(describing: status))")
+        }
+        #expect(!ReadRules.needsFreshHandle("h", reads: [], choosing: .reading))
+    }
 }
 
 @Suite("Read rules: deletes and activity")

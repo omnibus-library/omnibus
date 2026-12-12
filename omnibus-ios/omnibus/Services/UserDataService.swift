@@ -182,7 +182,7 @@ enum UserDataService {
     static func saveProgress(_ update: ProgressUpdate, push: Bool = true) async {
         var update = update
         // Stamped here, in the body, so coalescing a queued position can't drop it.
-        update.readClientID = await ReadHandleStore.current(update.bookUUID)
+        update.readClientID = await activityHandle(uuid: update.bookUUID)
         let key = CacheKey.progress(update.bookUUID, update.format)
         let held: ProgressRecord? = await Cache.cachedOnly(key)
         let move = positionMove(from: held, to: update)
@@ -309,7 +309,7 @@ enum UserDataService {
         guard !reports.isEmpty else { return }
         var reports = reports
         for index in reports.indices {
-            reports[index].readClientID = await ReadHandleStore.current(reports[index].bookUUID)
+            reports[index].readClientID = await activityHandle(uuid: reports[index].bookUUID)
         }
         await noteSessions(reports)
         await SyncEngine.shared.write(

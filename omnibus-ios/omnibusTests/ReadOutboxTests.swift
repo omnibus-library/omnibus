@@ -59,6 +59,26 @@ struct ReadOutboxTests {
         #expect(await queuedStatuses(store) == ["reading", "finished", "want_to_read"])
     }
 
+    @Test("Reading never replaces a queued Want to read, so deleting the read leaves Want to read")
+    func readingNeverReplacesAQueuedWantToRead() async throws {
+        let (store, file) = await scratchStore(filePrefix: "read-outbox")
+        defer { try? FileManager.default.removeItem(atPath: file) }
+        let kind = OpKind.readStatus(uuid)
+        for (status, at) in [(ReadingStatus.wantToRead, 1), (.reading, 2), (.rereading, 3)] {
+            await store.enqueueReadStatus(
+                kind: kind, path: ReadOutbox.statusPath, body: try body(status, at: Int64(at))
+            )
+        }
+        #expect(await queuedStatuses(store) == ["want_to_read", "rereading"])
+        // The replica agrees: with the read gone the choice shows again.
+        let opened = ReadRules.predictChoose(.reading, reads: [], chosen: (.wantToRead, 1), now: 2, handle: "h")
+        let left = ReadRules.predictDelete(opened.reads[0], reads: opened.reads)
+        #expect(ReadRules.derive(left, chosen: opened.choice) == .wantToRead)
+        // A later Unread or Want to read still replaces every choice before it.
+        await store.enqueueReadStatus(kind: kind, path: ReadOutbox.statusPath, body: try body(.unread, at: 4))
+        #expect(await queuedStatuses(store) == ["unread"])
+    }
+
     @Test("a body queued before the upgrade counts as closing by its legacy status")
     func legacyFinishCountsAsClosing() {
         #expect(ReadStatusQueue.closesARead(Data(#"{"book_uuid":"b","status":"finished"}"#.utf8)))

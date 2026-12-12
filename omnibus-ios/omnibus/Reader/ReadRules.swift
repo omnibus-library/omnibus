@@ -124,11 +124,30 @@ enum ReadRules {
     }
 
     /// The handle a new read may carry. One a listed read already carries is
-    /// never written onto a second: the server records that read without a
-    /// handle. (A deleted read's handle opens nothing there, but the handle
-    /// moves on with every delete, so the replica never sends one.)
+    /// never written onto a second, the read this choice removes included: the
+    /// server spends a removed read's handle, and opens a read without one
+    /// over a closed read's. Callers move to a fresh handle first
+    /// (`needsFreshHandle`), so this drops one only for a direct caller.
     private nonisolated static func usableHandle(_ handle: String?, in reads: [ReadingAttempt]) -> String? {
         handle.flatMap { h in reads.contains { $0.clientID == h } ? nil : h }
+    }
+
+    /// Whether `handle` must move on before a write that may record a read: a
+    /// listed read carries it, so a read the write records would have no name
+    /// for an offline delete. The open read keeps its handle through a write
+    /// that leaves it open (`choosing` Reading or Rereading, or `nil` for a
+    /// position or a sitting), so that read's positions and sittings name it.
+    nonisolated static func needsFreshHandle(
+        _ handle: String, reads: [ReadingAttempt], choosing status: ReadingStatus?
+    ) -> Bool {
+        guard let holder = reads.first(where: { $0.clientID == handle }) else { return false }
+        guard holder.isOpen else { return true }
+        return status.map { !$0.isOpen } ?? false
+    }
+
+    /// Whether an offline delete can name every read in `reads`, by server id or handle.
+    nonisolated static func allNameable(_ reads: [ReadingAttempt]) -> Bool {
+        reads.allSatisfy { ReadOutbox.deletePath($0) != nil }
     }
 
     // MARK: - Activity

@@ -567,8 +567,12 @@ replace the prediction once the write lands. A prediction can be wrong: whether
 switching away from a read removes it or closes it as DNF depends on reading other
 devices may have added. Every status, position and session write carries the book's
 read handle (`ReadHandleStore`), so a read opened offline can be deleted offline by
-handle; a new handle is minted whenever the current read closes or is deleted. A status
-filter, like a shelf filter, needs the server: the mirror holds no statuses.
+handle. A new handle is minted whenever the current read closes or is deleted, and
+before any write that may record a read while a listed read already carries the handle
+(another device finished the read it named), so every read the replica shows can be
+named by id or handle. Once a status or delete lands, the sweep refetches the book's
+status and reads, background drains included, and an open book page re-reads them. A
+status filter, like a shelf filter, needs the server: the mirror holds no statuses.
 
 **Offline writes** follow [rule 08](../.claude/rules/08-offline-writes.md): the
 `OpKind` outbox in `Offline/SyncEngine.swift` carries per-user content state

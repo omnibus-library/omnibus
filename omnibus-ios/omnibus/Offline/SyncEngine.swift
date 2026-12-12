@@ -403,6 +403,13 @@ actor SyncEngine {
     /// this left the replica holding a device-clock timestamp that no server
     /// answer could be judged against.
     private func applyResponse(_ response: Data, for op: PendingOp) async {
+        // A status choice or a delete answers nothing worth keeping, but the
+        // prediction it made stands until the server's state replaces it —
+        // in a background drain too, with a book page open on it.
+        if let uuid = Self.readStateBook(of: op.kind) {
+            await UserDataService.refreshReadState(uuid)
+            return
+        }
         guard op.kind.hasPrefix("progress:"),
               let record = try? JSONDecoder().decode(ProgressRecord.self, from: response)
         else { return }
@@ -418,6 +425,15 @@ actor SyncEngine {
         guard Self.responseSupersedesReplica(record, held: held) else { return }
         await Cache.write(CacheKey.progress(record.bookUUID, record.format), record)
         await UserDataService.noteResumePoint(record)
+    }
+
+    /// The book whose read state a retired op of `kind` changed: a status
+    /// choice's or a read delete's; `nil` for every other kind.
+    static func readStateBook(of kind: String) -> String? {
+        for prefix in ["read_status:", "read:"] where kind.hasPrefix(prefix) {
+            return String(kind.dropFirst(prefix.count)).nilIfBlank
+        }
+        return nil
     }
 
     /// Whether a drained position response may replace the replica's current
