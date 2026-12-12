@@ -7,7 +7,9 @@
   margin-top: 24px;
 }
 /* Nothing on the book page is set under 13px, so the comp's small mono sizes come up to it. */
-.rl-label {
+/* Two classes deep, so the label outranks the app's heading rule on the h3. */
+.rl-log .rl-label {
+  --lh: 1.4;
   margin: 0 0 12px;
   color: var(--ink-2);
   font: 500 13px / 1.4 var(--mono);
@@ -174,6 +176,7 @@
 
 /* The slip: the picked read's sessions, as a ruled table that scrolls with a fade at its foot. */
 .rl-slip {
+  container-type: inline-size;
   margin-top: 8px;
   padding: 12px 14px 14px;
   border-radius: var(--r-md);
@@ -187,7 +190,7 @@
   gap: 12px;
   margin-bottom: 10px;
 }
-.rl-slip-head .rl-label {
+.rl-log .rl-slip-head .rl-label {
   margin: 0;
 }
 .rl-delete {
@@ -326,4 +329,18 @@
 .rl-empty span {
   padding: 8px 10px;
   background: var(--bg-1);
+}
+
+/* A phone-width card: the time folds under the date so the four facts still fit. */
+.rl-clock-under {
+  display: none;
+}
+@container (max-width: 340px) {
+  .rl-table .rl-time-col {
+    display: none;
+  }
+  .rl-clock-under {
+    display: block;
+    margin-top: 4px;
+  }
 }

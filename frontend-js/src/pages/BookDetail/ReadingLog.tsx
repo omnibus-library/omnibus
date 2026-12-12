@@ -39,8 +39,14 @@ function Failed({ what, retry }: { what: string; retry: () => void }) {
 function SessionRow({ sitting }: { sitting: Sitting }) {
   return (
     <tr data-testid="reading-log-session">
-      <td className="rl-day">{formatMediumDate(sitting.startedAt)}</td>
-      <td className="rl-clock">{clockTime(sitting.startedAt)}</td>
+      <td className="rl-day">
+        {formatMediumDate(sitting.startedAt)}
+        {/* On a narrow card the time sits under the date, its own column folded away. */}
+        <span className="rl-clock rl-clock-under">
+          {clockTime(sitting.startedAt)}
+        </span>
+      </td>
+      <td className="rl-clock rl-time-col">{clockTime(sitting.startedAt)}</td>
       <td>
         <span className={`rl-stamp is-${sitting.format}`}>
           {KIND[sitting.format]}
@@ -94,7 +100,9 @@ function ReadSlip({
             <thead>
               <tr>
                 <th scope="col">Date</th>
-                <th scope="col">Time</th>
+                <th scope="col" className="rl-time-col">
+                  Time
+                </th>
                 <th scope="col">Kind</th>
                 <th scope="col">Length</th>
               </tr>
@@ -104,7 +112,7 @@ function ReadSlip({
               {read.outcome === "open" && rows && (
                 <tr className="rl-next">
                   <td />
-                  <td />
+                  <td className="rl-time-col" />
                   <td>
                     <span className="rl-stamp is-next" />
                   </td>

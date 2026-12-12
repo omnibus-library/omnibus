@@ -375,7 +375,9 @@ export const ReadingLogStaysInsideAPhone: Story = {
       window.innerWidth,
     );
     const slip = await canvas.findByTestId("reading-log-slip");
-    await expect(slip.scrollWidth).toBeLessThanOrEqual(slip.clientWidth + 1);
+    const table = slip.querySelector(".rl-table-scroll") as HTMLElement;
+    // Every column fits: the time folds under the date rather than pushing Length out.
+    await expect(table.scrollWidth).toBeLessThanOrEqual(table.clientWidth + 1);
   },
 };
 
