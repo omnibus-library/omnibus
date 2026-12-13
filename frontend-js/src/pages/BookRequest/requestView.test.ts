@@ -702,8 +702,10 @@ describe("historyDay", () => {
 });
 
 describe("stepsFor", () => {
-  const steps = (request: Parameters<typeof aWireRequest>[0]) =>
-    stepsFor(toBookRequest(aWireRequest(request)));
+  const steps = (
+    request: Parameters<typeof aWireRequest>[0],
+    canChoose = true,
+  ) => stepsFor(toBookRequest(aWireRequest(request)), canChoose);
 
   it("makes Looking the current step of a search", () => {
     expect(steps({ state: "looking" })).toEqual([
@@ -718,6 +720,15 @@ describe("stepsFor", () => {
     expect(steps({ state: "choose", versions: [EPUB, PDF] })).toEqual([
       { label: "Looking · 2 found", status: "done", percent: null },
       { label: "Choose a version", status: "current", percent: null },
+      { label: "On its way", status: "todo", percent: null },
+      { label: "Ready", status: "todo", percent: null },
+    ]);
+  });
+
+  it("names the pick an admin's and counts nothing for a reader who can't choose", () => {
+    expect(steps({ state: "choose", versions: [EPUB, PDF] }, false)).toEqual([
+      { label: "Looking", status: "done", percent: null },
+      { label: "Admin review", status: "current", percent: null },
       { label: "On its way", status: "todo", percent: null },
       { label: "Ready", status: "todo", percent: null },
     ]);

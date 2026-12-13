@@ -154,7 +154,7 @@ describe("groupRequests", () => {
 describe("itemLine", () => {
   it.each([
     ["needs_you", { state: "choose" }, "Ebook · choose a version"],
-    ["looking", { state: "choose" }, "Ebook · choosing a version"],
+    ["looking", { state: "choose" }, "Ebook · waiting for an admin"],
     ["looking", { state: "looking" }, "Ebook · looking"],
     ["on_its_way", { state: "chosen" }, "Ebook · on its way"],
     [

@@ -137,8 +137,11 @@ private fun stepIndex(state: RequestState): Int = when (state) {
     RequestState.Ready, RequestState.Stuck, RequestState.Cancelled -> 4
 }
 
-/** A lane's stepper, Looking, Choose a version, On its way, Ready; null for a stuck or cancelled request, which says so in words. */
-internal fun stepsFor(request: BookRequest, wording: RequestWording = RequestWording()): List<RequestStep>? {
+/**
+ * A lane's stepper, Looking, Choose a version, On its way, Ready; null for a stuck or cancelled request, which says so in
+ * words. A reader who can't pick versions sees the pick as an admin's and no count of what the search found.
+ */
+internal fun stepsFor(request: BookRequest, canChoose: Boolean, wording: RequestWording = RequestWording()): List<RequestStep>? {
     if (request.state == RequestState.Stuck || request.state == RequestState.Cancelled) return null
     val at = stepIndex(request.state)
     fun status(step: Int) = when {
@@ -146,10 +149,18 @@ internal fun stepsFor(request: BookRequest, wording: RequestWording = RequestWor
         step == at -> StepStatus.Current
         else -> StepStatus.Todo
     }
-    val found = request.versions.size
+    val found = if (canChoose) request.versions.size else 0
     return listOf(
         RequestStep(if (at > 0 && found > 0) wording.lookingFound(found) else wording.looking, status(0), null),
-        RequestStep(if (at > 1) wording.choseAVersion else wording.choose, status(1), null),
+        RequestStep(
+            when {
+                !canChoose -> wording.adminReview
+                at > 1 -> wording.choseAVersion
+                else -> wording.choose
+            },
+            status(1),
+            null,
+        ),
         RequestStep(wording.onItsWay, status(2), downloadPercent(request)),
         RequestStep(wording.ready, status(3), null),
     )

@@ -46,6 +46,7 @@ struct WishlistsView: View {
                 item: item, scope: model.scope, viewer: app.user?.id,
                 requestItems: WishlistsFlow.requestItems(
                     holdings: item.holdings, canStart: app.user?.canStartRequests == true,
+                    canChoose: app.user?.canChooseRequestVersions == true,
                     live: model.liveRequests[item.id] ?? [:]),
                 onRequest: { kind in
                     Task { if await model.startRequest(uuid: item.id, kind: kind) { openDestination(.bookRequest(uuid: item.id)) } }

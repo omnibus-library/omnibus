@@ -196,7 +196,7 @@ class RequestRulesTest : DescribeSpec({
 
     describe("the stepper") {
         it("makes Looking the current step of a search") {
-            stepsFor(request(RequestState.Looking))!!.map { it.label to it.status } shouldBe listOf(
+            stepsFor(canChoose = true, request = request(RequestState.Looking))!!.map { it.label to it.status } shouldBe listOf(
                 "Looking" to StepStatus.Current,
                 "Choose a version" to StepStatus.Todo,
                 "On its way" to StepStatus.Todo,
@@ -205,14 +205,14 @@ class RequestRulesTest : DescribeSpec({
         }
 
         it("counts what the search found once the reader is choosing") {
-            val steps = stepsFor(request(RequestState.Choose, versions = listOf(version(), version())))!!
+            val steps = stepsFor(canChoose = true, request = request(RequestState.Choose, versions = listOf(version(), version())))!!
 
             steps.map { it.label to it.status }.take(2) shouldBe
                 listOf("Looking · 2 found" to StepStatus.Done, "Choose a version" to StepStatus.Current)
         }
 
         it("names the pick made and carries the download's percent") {
-            val steps = stepsFor(request(RequestState.OnItsWay, 0.62, versions = listOf(version())))!!
+            val steps = stepsFor(canChoose = true, request = request(RequestState.OnItsWay, 0.62, versions = listOf(version())))!!
 
             steps.drop(1).take(2) shouldBe listOf(
                 RequestStep("Chose a version", StepStatus.Done, null),
@@ -221,11 +221,21 @@ class RequestRulesTest : DescribeSpec({
         }
 
         it("marks every step done once the book is ready") {
-            stepsFor(request(RequestState.Ready, 1.0))!!.map { it.status }.toSet() shouldBe setOf(StepStatus.Done)
+            stepsFor(canChoose = true, request = request(RequestState.Ready, 1.0))!!.map { it.status }.toSet() shouldBe setOf(StepStatus.Done)
         }
 
         it("has no steps for a stuck or cancelled request") {
-            listOf(stepsFor(request(RequestState.Stuck)), stepsFor(request(RequestState.Cancelled))) shouldBe listOf(null, null)
+            listOf(stepsFor(canChoose = true, request = request(RequestState.Stuck)), stepsFor(canChoose = true, request = request(RequestState.Cancelled))) shouldBe listOf(null, null)
+        }
+
+        it("names the pick an admin's and counts nothing for a reader who can't choose") {
+            stepsFor(canChoose = false, request = request(RequestState.Choose, versions = listOf(version(), version())))!!.map { it.label to it.status } shouldBe
+                listOf(
+                    "Looking" to StepStatus.Done,
+                    "Admin review" to StepStatus.Current,
+                    "On its way" to StepStatus.Todo,
+                    "Ready" to StepStatus.Todo,
+                )
         }
     }
 

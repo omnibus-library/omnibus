@@ -29,6 +29,7 @@ data class RequestWording(
     // The stepper and the search
     val ready: String = "Ready",
     val choseAVersion: String = "Chose a version",
+    val adminReview: String = "Admin review",
     val lookingFound: (Int) -> String = { "Looking · $it found" },
     val lookingLabel: String = "Looking for versions…",
     val lookingSlowLabel: String = "Still searching for versions…",
@@ -94,7 +95,7 @@ data class RequestWording(
     val groupReady: String = "Ready",
     val groupCancelled: String = "Cancelled",
     val chooseAVersion: String = "choose a version",
-    val choosingAVersion: String = "choosing a version",
+    val waitingForAnAdmin: String = "waiting for an admin",
     val lookingForAVersion: String = "looking for a version",
     val onItsWayLower: String = "on its way",
     val readyToReadLower: String = "ready to read",

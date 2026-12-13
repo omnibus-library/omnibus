@@ -99,7 +99,9 @@ function whereItStands(
 ) {
   switch (request.state) {
     case "choose":
-      return group === "needs_you" ? "choose a version" : "choosing a version";
+      return group === "needs_you"
+        ? "choose a version"
+        : "waiting for an admin";
     case "looking":
       return phone ? "looking for a version" : "looking";
     case "chosen":
