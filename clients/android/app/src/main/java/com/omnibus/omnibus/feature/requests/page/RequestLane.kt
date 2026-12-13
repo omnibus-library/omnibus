@@ -167,7 +167,7 @@ internal fun RequestLane(
                 )
             }
         }
-        val steps = stepsFor(lane, wording)
+        val steps = stepsFor(lane, uiState.viewer.canChoose, wording)
         if (steps != null) Stepper(steps) else StateNote(lane, wording)
         LaneBody(lane, uiState, wording, actions)
         LaneActionRow(lane, uiState, actions)
@@ -241,7 +241,7 @@ private fun LaneBody(lane: BookRequest, uiState: BookRequestUIState, wording: Re
                 TryAgain(lane, uiState, actions)
             }
         }
-        RequestState.Choose -> VersionList(lane, uiState, wording, actions)
+        RequestState.Choose -> if (uiState.viewer.canChoose) VersionList(lane, uiState, wording, actions) else AdminWaitCard()
         RequestState.Chosen -> PickedCard(lane, meta = null)
         RequestState.OnItsWay -> DownloadCard(lane, timeLeft(lane, uiState.nowMillis, wording))
         RequestState.Ready -> {
@@ -292,6 +292,16 @@ private fun LookingCard(label: String) {
 }
 
 private val LOADING_HEIGHT = 64.dp
+
+/** What a reader who can't pick versions sees in place of them: an admin will, and the download shows here after. */
+@Composable
+private fun AdminWaitCard() {
+    val palette = OmnibusTheme.palette
+    LaneCard(radius = Radius.md, fill = palette.bg1, spacing = 4.dp, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+        Text(stringResource(R.string.requests_admin_wait_title), style = uiTextStyle(15, FontWeight.Medium, palette.ink0))
+        Text(stringResource(R.string.requests_admin_wait_note), style = uiTextStyle(12.5.sp, FontWeight.Normal, palette.ink2))
+    }
+}
 
 /** Choose another while a version downloads, and Cancel while the request is still going. */
 @Composable
@@ -363,17 +373,11 @@ private fun VersionList(lane: BookRequest, uiState: BookRequestUIState, wording:
             text = versionsFound(lane.versions, wording).uppercase(),
             style = monoTextStyle(10, palette.ink3).copy(letterSpacing = 1.sp),
         )
-        if (!uiState.viewer.canChoose) {
-            Text(
-                text = stringResource(R.string.requests_waiting_for_chooser),
-                style = uiTextStyle(13, FontWeight.Normal, palette.ink2),
-            )
-        }
         (if (showAll) lane.versions else collapsed).forEach { version ->
             VersionRow(
                 version = version,
                 wording = wording,
-                onChoose = if (uiState.viewer.canChoose) ({ actions.onChoose(lane.id, version.id) }) else null,
+                onChoose = { actions.onChoose(lane.id, version.id) },
                 choosing = uiState.busy == Busy.Choosing(lane.id, version.id),
                 locked = uiState.isLocked,
             )
@@ -395,7 +399,7 @@ private fun VersionList(lane: BookRequest, uiState: BookRequestUIState, wording:
 private fun VersionRow(
     version: RequestVersion,
     wording: RequestWording,
-    onChoose: (() -> Unit)?,
+    onChoose: () -> Unit,
     choosing: Boolean,
     locked: Boolean,
 ) {
@@ -415,7 +419,7 @@ private fun VersionRow(
                     Tag(stringResource(R.string.requests_tag_converts), palette.ink3)
                 }
             }
-            if (onChoose != null && !version.rejected) {
+            if (!version.rejected) {
                 RequestButton(
                     text = stringResource(if (choosing) R.string.requests_choosing else R.string.requests_choose),
                     busy = choosing,
