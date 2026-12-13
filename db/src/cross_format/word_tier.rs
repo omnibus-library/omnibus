@@ -3,9 +3,11 @@
 //! sentence lands on its word; one on an unmatched word, between sentences,
 //! or before the first one takes the next matched word; text after the last
 //! one maps to the end of the audio, and audio after it to the end of the
-//! text. An interior gap holding a whole chapter answers `Fallback`, so that
-//! stretch maps through the existing tiers. Lookups find the sentence by
-//! index and scan at most its 40 packed words.
+//! text. In a complete map, an interior gap holding a whole chapter answers
+//! `Fallback`, so that stretch maps through the existing tiers. In an
+//! abridged map gaps are the recording's cuts, and one of any length takes
+//! the next matched word. Lookups find the sentence by index and scan at
+//! most its 40 packed words.
 
 use std::path::PathBuf;
 
@@ -116,11 +118,14 @@ impl WordMap {
         chars / self.total_chars as f64
     }
 
-    /// Whether the text between two whole-book char positions holds a whole chapter.
+    /// Whether the text between two whole-book char positions holds a whole
+    /// chapter. Never in an abridged map, whose gaps are the recording's cuts.
     fn text_gap_holds_chapter(&self, from: i64, to: i64) -> bool {
-        self.chapter_bounds
-            .windows(2)
-            .any(|w| w[0] >= from && w[1] <= to)
+        !self.map.is_abridged()
+            && self
+                .chapter_bounds
+                .windows(2)
+                .any(|w| w[0] >= from && w[1] <= to)
     }
 }
 
@@ -215,7 +220,7 @@ pub(super) async fn audio_to_text(
     let Some(next) = next else {
         return Ok(Landing::Word(TextPoint::End));
     };
-    if let Some(prev) = &prev {
+    if let Some(prev) = prev.as_ref().filter(|_| !wm.map.is_abridged()) {
         let end = segment_start(timeline, prev).map(|s| s + (prev.audio_end - prev.audio_start));
         let begin = segment_start(timeline, &next);
         let (Some(end), Some(begin)) = (end, begin) else {

@@ -32,7 +32,7 @@ pub(crate) use store::segment_from_row as segment_row;
 pub use store::{
     drop_pending, enqueue, fail, finish, insert_segments, map_by_id, maps_for_book, mark_running,
     next_queued, queue_overview, ready_map, remove_for_book, requeue_running, segment_count,
-    set_progress, AudioChoice, MapRow, MapStatus, QueueOverview, SegmentRow,
+    set_progress, AudioChoice, MapRow, MapStatus, QueueOverview, RunShares, SegmentRow,
 };
 pub use words::{pack_words, unpack_words, WordTiming, WORDS_VERSION};
 

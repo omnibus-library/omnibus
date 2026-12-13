@@ -108,8 +108,11 @@ running, writes a manifest (`db::omnisync::build_manifest`), and runs
 `omnisync align` beside the server binary under `nice -n 10` as one
 `Task::OmnisyncAlign`. The child reads the audio through ffmpeg and prints JSON
 lines (`shared::omnisync::protocol`); the worker stores each segment against
-the audio file it starts in, then swaps the map in, or fails it below 90%
-coverage, on an error or on its time limit. Removing the map or turning
+the audio file it starts in, then judges the run's summary
+(`shared::omnisync::judge_run`) and swaps the map in, or fails it for too
+little text or audio matched, for audio that stops early, on an error or on its
+time limit. A map under 90% of the text is abridged: used at once, its gaps
+map to the next matched word rather than falling back to chapters. Removing the map or turning
 Omnisync off kills the child. Resume reads the map through a top tier in
 `db::cross_format` (`word_tier`), ahead of sync points and chapter anchors,
 only for a reader whose position is in the map's EPUB and whose link plays

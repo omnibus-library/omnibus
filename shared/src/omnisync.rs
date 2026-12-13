@@ -66,7 +66,8 @@ pub enum OmnisyncState {
     Queued,
     /// A generation is running. `request.progress` says how far along it is.
     Running,
-    /// The formats are matched word by word, for the pair in `map`.
+    /// The formats are matched, for the pair in `map`: word by word, or with gaps
+    /// where `map.abridged` says the recording leaves text out.
     Ready,
     /// The map's files changed after it was made, so it is no longer used.
     Stale,
@@ -81,8 +82,16 @@ pub enum OmnisyncState {
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct OmnisyncMapInfo {
     pub pair: OmnisyncPair,
-    /// The share of the ebook's narrated words the map matched, from 0 to 1.
+    /// Text coverage: the share of the ebook's narrated words the map matched, from 0
+    /// to 1.
     pub coverage: f64,
+    /// Audio coverage: the share of the audio, in 30-second stretches, holding a matched
+    /// word, from 0 to 1. Absent for a map made before it was measured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_coverage: Option<f64>,
+    /// Whether the map is abridged: under 90% of the text matched, because the recording
+    /// leaves text out. A position in a gap maps to the next matched word.
+    pub abridged: bool,
     /// The model the map was made with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_id: Option<String>,
@@ -117,10 +126,12 @@ pub struct OmnisyncRequestInfo {
     /// Why a failed generation failed, in plain words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
-    /// The share of narrated words a failed run matched, when it failed for matching too
-    /// few, from 0 to 1.
+    /// Text coverage of a run that failed for falling short of the bars, from 0 to 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coverage: Option<f64>,
+    /// Audio coverage of a run that failed for falling short of the bars, from 0 to 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_coverage: Option<f64>,
     /// When the request was made, in Unix seconds.
     pub requested_at: i64,
 }

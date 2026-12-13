@@ -64,7 +64,16 @@ async fn finish_replaces_previous_map_atomically() {
     // While the regeneration runs, the old map is still the book's ready map.
     assert_eq!(ready_map(&pool, book_id).await.unwrap().unwrap().id, old.id);
 
-    assert!(finish(&pool, new.id, 0.95).await.unwrap());
+    assert!(finish(
+        &pool,
+        new.id,
+        RunShares {
+            text: 0.95,
+            audio: 0.95
+        }
+    )
+    .await
+    .unwrap());
     let ready = ready_map(&pool, book_id).await.unwrap().unwrap();
     assert_eq!(ready.id, new.id);
     assert_eq!(ready.audio, AudioChoice::File(audio[1]));
@@ -86,14 +95,25 @@ async fn failed_regenerate_keeps_previous_map() {
     insert_segments(&pool, new.id, &[segment(0, 0, audio[0], 1.0)])
         .await
         .unwrap();
-    fail(&pool, new.id, "only 80% of the text lined up", Some(0.8))
-        .await
-        .unwrap();
+    fail(
+        &pool,
+        new.id,
+        "only 41% of the text lined up",
+        Some(RunShares {
+            text: 0.41,
+            audio: 0.9,
+        }),
+    )
+    .await
+    .unwrap();
 
     assert_eq!(ready_map(&pool, book_id).await.unwrap().unwrap().id, old.id);
     let failed = map_by_id(&pool, new.id).await.unwrap().unwrap();
     assert_eq!(failed.status, MapStatus::Failed);
-    assert_eq!(failed.coverage, Some(0.8));
+    assert_eq!(
+        (failed.coverage, failed.audio_coverage),
+        (Some(0.41), Some(0.9))
+    );
     assert_eq!(segment_count(&pool, new.id).await.unwrap(), 0);
 }
 

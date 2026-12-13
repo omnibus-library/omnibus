@@ -9,13 +9,19 @@ use omnibus_shared::omnisync::OmnisyncModelStatus;
 use omnibus_shared::worker::{BackgroundTaskRecord, BackgroundTaskStatus};
 use sqlx::SqlitePool;
 
-use crate::omnisync::{self, AudioChoice, MapRow, MapStatus};
+use crate::omnisync::{self, AudioChoice, MapRow, MapStatus, RunShares};
 use crate::worker::{OmnisyncConfig, Task, TaskOutcome, Worker};
 
 use super::{make_worker_default, pool};
 
-const SUMMARY_OK: &str =
-    r#"{"type":"summary","coverage":0.95,"audio_seconds":100.0,"elapsed_seconds":1.0}"#;
+const SUMMARY_OK: &str = r#"{"type":"summary","coverage":0.95,"audio_matched":0.97,"audio_seconds":100.0,"elapsed_seconds":1.0}"#;
+
+/// A summary line with text matched, audio matched and the unnarrated tail.
+fn summary(text: f64, audio: f64, tail: f64) -> String {
+    format!(
+        r#"{{"type":"summary","coverage":{text},"audio_matched":{audio},"unnarrated_tail":{tail},"audio_seconds":100.0,"elapsed_seconds":1.0}}"#
+    )
+}
 
 /// A worker whose aligner is `script`, with Omnisync on and a model installed.
 async fn worker_with(pool: &SqlitePool, dir: &Path, script: &str) -> Arc<Worker> {
@@ -190,39 +196,76 @@ async fn align_task_stores_segments_against_the_file_they_start_in() {
     assert_eq!(words[1].start_steps, Some(40));
 }
 
-#[tokio::test]
-async fn align_task_fails_below_ninety_percent_coverage_and_keeps_previous_map() {
+/// Regenerate a book's ready map with an aligner that prints only `line`.
+/// Returns the settled request and the book's ready map after it.
+async fn regenerate_with(line: &str) -> (MapRow, MapRow) {
     let pool = pool().await;
     let dir = tempfile::tempdir().unwrap();
-    let w = worker_with(
-        &pool,
-        dir.path(),
-        r#"echo '{"type":"summary","coverage":0.724,"audio_seconds":100.0,"elapsed_seconds":1.0}'"#,
-    )
-    .await;
+    let w = worker_with(&pool, dir.path(), &format!("echo '{line}'")).await;
     let (book_id, epub, audio) = seed_book(&pool, dir.path(), 0, &[60.0]).await;
     let old = request(&pool, book_id, epub, AudioChoice::File(audio[0])).await;
     omnisync::mark_running(&pool, old.id, "m0").await.unwrap();
-    omnisync::finish(&pool, old.id, 0.97).await.unwrap();
+    let shares = RunShares {
+        text: 0.97,
+        audio: 0.97,
+    };
+    omnisync::finish(&pool, old.id, shares).await.unwrap();
     let new = request(&pool, book_id, epub, AudioChoice::File(audio[0])).await;
 
     w.omnisync_pump().await.unwrap();
-    let failed = settled(&pool, new.id).await.unwrap();
+    let settled = settled(&pool, new.id).await.unwrap();
+    let ready = omnisync::ready_map(&pool, book_id).await.unwrap().unwrap();
+    (settled, ready)
+}
+
+#[tokio::test]
+async fn align_task_keeps_an_abridged_map_in_use() {
+    let (map, ready) = regenerate_with(&summary(0.64, 0.98, 0.0)).await;
+
+    assert_eq!(map.status, MapStatus::Ready);
+    assert_eq!(ready.id, map.id);
+    assert_eq!((map.coverage, map.audio_coverage), (Some(0.64), Some(0.98)));
+    assert!(map.is_abridged());
+}
+
+#[tokio::test]
+async fn align_task_fails_when_text_matched_is_under_half_and_keeps_previous_map() {
+    let (failed, ready) = regenerate_with(&summary(0.41, 0.9, 0.0)).await;
 
     assert_eq!(failed.status, MapStatus::Failed);
     assert_eq!(
         failed.error.as_deref(),
-        Some("only 72% of the text lined up")
+        Some("only 41% of the text lined up")
     );
-    assert_eq!(failed.coverage, Some(0.724));
     assert_eq!(
-        omnisync::ready_map(&pool, book_id)
-            .await
-            .unwrap()
-            .unwrap()
-            .id,
-        old.id
+        (failed.coverage, failed.audio_coverage),
+        (Some(0.41), Some(0.9))
     );
+    assert_ne!(ready.id, failed.id);
+}
+
+#[tokio::test]
+async fn align_task_fails_when_audio_matched_is_under_eighty_percent() {
+    let (failed, ready) = regenerate_with(&summary(0.7, 0.6, 0.0)).await;
+
+    assert_eq!(failed.status, MapStatus::Failed);
+    assert_eq!(
+        failed.error.as_deref(),
+        Some("only 60% of the audio lined up")
+    );
+    assert_ne!(ready.id, failed.id);
+}
+
+#[tokio::test]
+async fn align_task_fails_when_the_audio_stops_early() {
+    let (failed, ready) = regenerate_with(&summary(0.95, 0.97, 0.2)).await;
+
+    assert_eq!(failed.status, MapStatus::Failed);
+    assert_eq!(
+        failed.error.as_deref(),
+        Some("the audio ends at 80% of the text")
+    );
+    assert_ne!(ready.id, failed.id);
 }
 
 #[tokio::test]
@@ -368,7 +411,11 @@ async fn disabling_drops_queue_and_kills_running_but_keeps_ready_maps() {
     let (a_book, a_epub, a_audio) = seed_book(&pool, dir.path(), 0, &[60.0]).await;
     let ready = request(&pool, a_book, a_epub, AudioChoice::File(a_audio[0])).await;
     omnisync::mark_running(&pool, ready.id, "m1").await.unwrap();
-    omnisync::finish(&pool, ready.id, 0.97).await.unwrap();
+    let shares = RunShares {
+        text: 0.97,
+        audio: 0.97,
+    };
+    omnisync::finish(&pool, ready.id, shares).await.unwrap();
     let (b_book, b_epub, b_audio) = seed_book(&pool, dir.path(), 1, &[60.0]).await;
     let running = request(&pool, b_book, b_epub, AudioChoice::File(b_audio[0])).await;
     let (c_book, c_epub, c_audio) = seed_book(&pool, dir.path(), 2, &[60.0]).await;

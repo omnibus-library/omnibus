@@ -100,7 +100,16 @@ async fn follow_link_span_uses_word_matched_position() {
     )
     .await
     .unwrap();
-    db::omnisync::finish(&pool, map.id, 0.97).await.unwrap();
+    db::omnisync::finish(
+        &pool,
+        map.id,
+        db::omnisync::RunShares {
+            text: 0.97,
+            audio: 0.97,
+        },
+    )
+    .await
+    .unwrap();
     let epub_at = |cfi: &str, clock: i64| omnibus_shared::ProgressUpdate {
         book_uuid: uuid.clone(),
         format: omnibus_shared::ProgressFormat::Epub,

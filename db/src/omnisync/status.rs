@@ -48,6 +48,8 @@ pub async fn book_status(
         map = Some(OmnisyncMapInfo {
             pair: wire_pair(ready, &files),
             coverage: ready.coverage.unwrap_or(0.0),
+            audio_coverage: ready.audio_coverage,
+            abridged: ready.is_abridged(),
             model_id: ready.model_id.clone(),
             stale: map_is_stale(pool, ready).await?,
             finished_at: ready.finished_at.unwrap_or(ready.requested_at),
@@ -118,6 +120,9 @@ async fn request_info(
             .flatten(),
         coverage: (row.status == MapStatus::Failed)
             .then_some(row.coverage)
+            .flatten(),
+        audio_coverage: (row.status == MapStatus::Failed)
+            .then_some(row.audio_coverage)
             .flatten(),
         requested_at: row.requested_at,
     })

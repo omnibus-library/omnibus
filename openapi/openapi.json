@@ -17655,14 +17655,27 @@
         "required": [
           "pair",
           "coverage",
+          "abridged",
           "stale",
           "finished_at"
         ],
         "properties": {
+          "abridged": {
+            "type": "boolean",
+            "description": "Whether the map is abridged: under 90% of the text matched, because the recording\nleaves text out. A position in a gap maps to the next matched word."
+          },
+          "audio_coverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Audio coverage: the share of the audio, in 30-second stretches, holding a matched\nword, from 0 to 1. Absent for a map made before it was measured."
+          },
           "coverage": {
             "type": "number",
             "format": "double",
-            "description": "The share of the ebook's narrated words the map matched, from 0 to 1."
+            "description": "Text coverage: the share of the ebook's narrated words the map matched, from 0\nto 1."
           },
           "finished_at": {
             "type": "integer",
@@ -17810,13 +17823,21 @@
           "requested_at"
         ],
         "properties": {
+          "audio_coverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Audio coverage of a run that failed for falling short of the bars, from 0 to 1."
+          },
           "coverage": {
             "type": [
               "number",
               "null"
             ],
             "format": "double",
-            "description": "The share of narrated words a failed run matched, when it failed for matching too\nfew, from 0 to 1."
+            "description": "Text coverage of a run that failed for falling short of the bars, from 0 to 1."
           },
           "pair": {
             "$ref": "#/components/schemas/OmnisyncPair"

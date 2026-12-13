@@ -87,7 +87,16 @@ async fn kosync_push_then_audio_resume_lands_on_the_matched_word() {
     )
     .await
     .unwrap();
-    db::omnisync::finish(&r.pool, map.id, 0.97).await.unwrap();
+    db::omnisync::finish(
+        &r.pool,
+        map.id,
+        db::omnisync::RunShares {
+            text: 0.97,
+            audio: 0.97,
+        },
+    )
+    .await
+    .unwrap();
 
     // The XPointer sits six characters into "Second paragraph.", on the space;
     // the walk lands a position on the next visible character, so "paragraph".
