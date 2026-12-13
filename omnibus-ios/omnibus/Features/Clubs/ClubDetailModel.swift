@@ -120,6 +120,12 @@ final class ClubDetailModel {
         self.availability = availability ?? .shared
     }
 
+    /// The page runs on its book's tone; between books, on the theme's own.
+    func palette(over base: Palette) -> Palette {
+        guard let book = currentBook?.book ?? club?.upNext.first?.book else { return base }
+        return base.accented(byCoverOf: book)
+    }
+
     // MARK: - Reading
 
     func load() async {

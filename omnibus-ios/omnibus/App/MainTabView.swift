@@ -43,6 +43,8 @@ enum Destination: Hashable {
     /// Your clubs, invitations and open clubs, pushed from You while clubs are in beta.
     case clubs
     case club(id: Int64)
+    /// One of a club's full lists, pushed from its page.
+    case clubList(ClubListRoute)
 
     /// Whether this screen draws its own bottom-edge chrome, so the tab bar
     /// and mini player must step aside for it.
@@ -56,7 +58,7 @@ enum Destination: Hashable {
     /// A clubs screen, which goes away when an admin turns clubs off.
     var isClubScreen: Bool {
         switch self {
-        case .clubs, .club: true
+        case .clubs, .club, .clubList: true
         default: false
         }
     }
@@ -481,6 +483,8 @@ struct DestinationRouter: ViewModifier {
             case let .club(id):
                 ClubDetailView(id: id)
                     .id(id)
+            case let .clubList(route):
+                ClubListScreen(route: route)
             }
         }
     }

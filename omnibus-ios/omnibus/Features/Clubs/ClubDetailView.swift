@@ -70,7 +70,6 @@ struct ClubDetailView: View {
     @State private var showShare = false
     @State private var picker: ClubBookPurpose?
     @State private var confirm: ClubConfirm?
-    @State private var list: ClubList?
     private var connectivity = Connectivity.shared
     private var myClubs = MyClubs.shared
 
@@ -140,17 +139,6 @@ struct ClubDetailView: View {
         }
         .sheet(item: $picker) { purpose in ClubBookPickerSheet(model: model, purpose: purpose) }
         .sheet(isPresented: $showShare) { ShareHighlightsSheet(notes: notes) }
-        .navigationDestination(item: $list) { which in
-            Group {
-                switch which {
-                case .members: ClubMembersList(model: model)
-                case .upNext: ClubUpNextList(model: model, viewerId: viewerId) { picker = .suggest }
-                case .pastBooks: ClubPastBooksList(model: model) { open($0) }
-                }
-            }
-            .environment(\.palette, clubPalette)
-            .tint(clubPalette.accentColor)
-        }
         .alert(confirmTitle, isPresented: confirmShown, presenting: confirm) { step in
             Button(confirmAction(step), role: step.isDestructive ? .destructive : nil) {
                 Task { await run(step) }
@@ -196,11 +184,7 @@ struct ClubDetailView: View {
         .tint(clubPalette.accentColor)
     }
 
-    /// The page runs on its book's tone; between books, on the theme's own.
-    private var clubPalette: Palette {
-        guard let book = model.currentBook?.book ?? model.club?.upNext.first?.book else { return palette }
-        return palette.accented(byCoverOf: book)
-    }
+    private var clubPalette: Palette { model.palette(over: palette) }
 
     private var anySheetUp: Bool {
         showInvite || showEdit || showHandOver || finishing != nil || showShare || picker != nil
@@ -220,7 +204,7 @@ struct ClubDetailView: View {
                 ClubStage(
                     model: model, club: club, viewerId: viewerId,
                     onOpenBook: { open($0) },
-                    onMembers: { list = .members }
+                    onMembers: { openList(.members) }
                 )
                 .padding(.top, 12)
                 .frame(maxWidth: .infinity)
@@ -228,7 +212,7 @@ struct ClubDetailView: View {
                 .padding(.top, -BookDetailView.barRow)
 
                 if model.isPreview {
-                    ClubPreview(club: club) { list = .members }
+                    ClubPreview(club: club) { openList(.members) }
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
                         .padding(.bottom, 32)
@@ -295,8 +279,8 @@ struct ClubDetailView: View {
                     model: model, club: club,
                     onSuggest: { picker = .suggest },
                     onStart: { confirm = .start($0) },
-                    onAllUpNext: { list = .upNext },
-                    onAllPast: { list = .pastBooks },
+                    onAllUpNext: { openList(.upNext) },
+                    onAllPast: { openList(.pastBooks) },
                     onOpenBook: { open($0) }
                 )
             }
@@ -316,6 +300,11 @@ struct ClubDetailView: View {
 
     private func open(_ book: Book) {
         openDestination(.book(uuid: book.uuid))
+    }
+
+    /// Pushed on the tab's own path, so a book opened from the list pops back to it.
+    private func openList(_ list: ClubList) {
+        openDestination(.clubList(ClubListRoute(list: list, model: model)))
     }
 
     /// Open the reader at one of your notes.
