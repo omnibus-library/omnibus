@@ -269,7 +269,6 @@ private fun LaneBody(lane: BookRequest, uiState: BookRequestUIState, wording: Re
                     text = stringResource(R.string.requests_waiting_for_chooser_retry),
                     style = uiTextStyle(13, FontWeight.Normal, palette.ink2),
                 )
-                if (canCancel) Row { CancelButton(lane, uiState, actions) }
             }
         }
         RequestState.Cancelled -> if (uiState.offersRequestAgain(lane)) {
@@ -310,11 +309,11 @@ private fun AdminWaitCard() {
     }
 }
 
-/** Choose another while a version downloads, and Cancel while the request is still going; a stuck lane's Cancel sits beside its Try again. */
+/** Choose another while a version downloads, and Cancel while the request is still going; a stuck lane's Cancel sits beside its Try again when the viewer has one. */
 @Composable
 private fun LaneActionRow(lane: BookRequest, uiState: BookRequestUIState, actions: RequestActions) {
     val canSwap = lane.state == RequestState.OnItsWay && uiState.viewer.canChoose && isDownloading(lane)
-    val canCancel = offersCancel(uiState.viewer, lane) && lane.state != RequestState.Stuck
+    val canCancel = offersCancel(uiState.viewer, lane) && !(lane.state == RequestState.Stuck && uiState.viewer.canChoose)
     if (!canSwap && !canCancel) return
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         if (canSwap) {
