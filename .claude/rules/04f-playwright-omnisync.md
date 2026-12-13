@@ -57,4 +57,9 @@ test asserts each one absent: `omnisync-generate`, `omnisync-regenerate`,
 offers only Cancel, which keeps a finished map; hold the run with the stub to
 reach it. The admin card's switch is named `Omnisync`, with its state
 ("Omnisync is on") in `omnisync-state`; the rows under it
-(`omnisync-details`) exist only while it is on.
+(`omnisync-details`) exist only while it is on. Turning it off while a book
+runs or waits asks first (`omnisync-off-dialog`), so flip, then wrap
+`confirmTurnOff()` in `expectMutation`; with nothing to drop it turns off at
+once. The note under the switch drops its download sentence once the model is
+installed, and the model stays installed when Omnisync is off, so only a test
+that installs it first may assert the whole note.

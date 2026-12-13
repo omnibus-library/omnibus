@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router";
 import {
   type OmnisyncSettings,
@@ -8,6 +9,7 @@ import {
   setOmnisyncEnabled,
 } from "../../api";
 import { Button } from "../../components/Button/Button";
+import { ConfirmDialog } from "../../components/ConfirmModal/ConfirmModal";
 import { BusyLabel, Loading, Ring } from "../../components/Loading/Loading";
 import {
   modelLine,
@@ -15,6 +17,7 @@ import {
   runningProgress,
   switchLabel,
   switchNote,
+  turnOffLoss,
   waitingLine,
 } from "./omnisync";
 import "./Admin.css";
@@ -26,7 +29,7 @@ function useSettings() {
   });
 }
 
-/** The switch: on installs the model, off drops the queue and keeps finished maps. */
+/** The switch: on installs the model, off drops the queue and keeps finished maps, confirmed first if that loses work. */
 function OmnisyncSwitch() {
   const queryClient = useQueryClient();
   const current = useSettings();
@@ -39,6 +42,13 @@ function OmnisyncSwitch() {
   // While a save is out the switch shows what it asked for; the words wait for the server.
   const shown = toggle.isPending ? toggle.variables : confirmed;
   const pending = confirmed === null && !current.isError;
+  // What turning off would drop, as it stood when asked.
+  const [loss, setLoss] = useState<string | null>(null);
+  const flip = (on: boolean) => {
+    const dropping = on ? null : turnOffLoss(current.data);
+    if (dropping) setLoss(dropping);
+    else toggle.mutate(on);
+  };
   return (
     <>
       <div className="setting-row">
@@ -57,7 +67,7 @@ function OmnisyncSwitch() {
             id="omnisync-toggle-desc"
             data-testid="omnisync-note"
           >
-            {switchNote(confirmed)}
+            {switchNote(confirmed, current.data?.model.status)}
           </p>
         </div>
         <div className="setting-row-control">
@@ -74,7 +84,7 @@ function OmnisyncSwitch() {
               data-testid="omnisync-toggle"
               checked={shown === true}
               disabled={confirmed === null || toggle.isPending}
-              onChange={(e) => toggle.mutate(e.target.checked)}
+              onChange={(e) => flip(e.target.checked)}
             />
           </span>
         </div>
@@ -87,6 +97,20 @@ function OmnisyncSwitch() {
         >
           Couldn’t save it: {toggle.error.message}
         </p>
+      )}
+      {loss && (
+        <ConfirmDialog
+          testId="omnisync-off-dialog"
+          title="Turn Omnisync off?"
+          body={loss}
+          action="Turn off"
+          busyLabel="Turning off…"
+          busy={toggle.isPending}
+          onCancel={() => setLoss(null)}
+          onConfirm={() =>
+            toggle.mutate(false, { onSettled: () => setLoss(null) })
+          }
+        />
       )}
     </>
   );
@@ -194,7 +218,14 @@ function Details() {
           <dt>Matching</dt>
           <dd role="status" data-testid="omnisync-running">
             <Link to={`/books/${running.book_uuid}`}>{running.title}</Link>
-            {progress && ` · ${progress}`}
+            {progress && (
+              <p
+                className="omnisync-progress"
+                data-testid="omnisync-running-progress"
+              >
+                {progress}
+              </p>
+            )}
           </dd>
         </div>
       )}

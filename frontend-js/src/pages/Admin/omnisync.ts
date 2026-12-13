@@ -28,11 +28,40 @@ export function switchLabel(enabled: boolean | null): string {
 }
 
 /** The note under the switch: what flipping it will do, or that it hasn't loaded. */
-export function switchNote(enabled: boolean | null): string {
+export function switchNote(
+  enabled: boolean | null,
+  model: OmnisyncSettings["model"]["status"] | undefined,
+): string {
   if (enabled === null) return "Checking whether Omnisync is on…";
-  return enabled
-    ? "Turning it off stops and clears anything waiting. Books already matched stay matched."
-    : "Turning it on downloads an 85 MB speech model. Nothing is matched until you ask for it on a book’s Files tab.";
+  if (enabled) {
+    return "Turning it off stops and clears anything waiting. Books already matched stay matched.";
+  }
+  const asked =
+    "Nothing is matched until you ask for it on a book’s Files tab.";
+  // A model installed before it was last turned off is still on disk: nothing to download.
+  return model === "installed"
+    ? asked
+    : `Turning it on downloads an 85 MB speech model. ${asked}`;
+}
+
+/**
+ * What turning Omnisync off would drop, for the confirmation, or `null` when nothing
+ * runs or waits and the switch may turn off in one click.
+ */
+export function turnOffLoss(
+  settings: Pick<OmnisyncSettings, "running" | "queued"> | undefined,
+): string | null {
+  if (!settings) return null;
+  const { running, queued } = settings;
+  const waiting =
+    queued > 0
+      ? `${count(queued, "waiting book")} ${queued === 1 ? "is" : "are"} dropped`
+      : null;
+  if (!running && !waiting) return null;
+  const lost = running
+    ? `Matching ${running.title} stops${waiting ? `, and ${waiting}` : ""}.`
+    : `${waiting}.`;
+  return `${lost} Books already matched stay matched.`;
 }
 
 const percent = (share: number) => `${Math.floor(share * 100)}%`;

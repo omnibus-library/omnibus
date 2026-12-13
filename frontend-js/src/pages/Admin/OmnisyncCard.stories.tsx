@@ -105,7 +105,18 @@ export const TurningItOnSavesAndShowsTheModelRow: Story = {
   },
 };
 
-export const TurningItOffDropsTheQueue: Story = {
+export const OffWithTheModelInstalledPromisesNoDownload: Story = {
+  beforeEach: withSettings(aWireOmnisyncSettings({ enabled: false })),
+  play: async ({ canvas }) => {
+    const toggle = await canvas.findByRole("switch", { name: SWITCH });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    await expect(canvas.getByTestId("omnisync-note")).toHaveTextContent(
+      /^Nothing is matched until you ask for it on a book’s Files tab\.$/,
+    );
+  },
+};
+
+export const TurningItOffMidMatchConfirmsFirst: Story = {
   beforeEach: withSettings(
     aWireOmnisyncSettings({ running: PIRANESI, queued: 2 }),
   ),
@@ -114,7 +125,10 @@ export const TurningItOffDropsTheQueue: Story = {
     await expect(
       within(running).getByRole("link", { name: "Piranesi" }),
     ).toHaveAttribute("href", `/books/${PIRANESI.book_uuid}`);
-    await expect(running).toHaveTextContent("Piranesi · 38%");
+    // The share sits on its own line, so it never wraps away from a separator.
+    await expect(
+      within(running).getByTestId("omnisync-running-progress"),
+    ).toHaveTextContent(/^38%$/);
     await expect(canvas.getByTestId("omnisync-waiting")).toHaveTextContent(
       "2 books",
     );
@@ -122,11 +136,64 @@ export const TurningItOffDropsTheQueue: Story = {
 
     await userEvent.click(toggle);
 
+    const dialog = await canvas.findByRole("dialog", {
+      name: "Turn Omnisync off?",
+    });
+    await expect(dialog).toHaveTextContent(
+      "Matching Piranesi stops, and 2 waiting books are dropped. Books already matched stay matched.",
+    );
+    await expect(saved).toEqual([]);
+    await expect(toggle).toBeChecked();
+
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Turn off" }),
+    );
+
     await waitFor(() => expect(saved).toEqual([false]));
     await waitFor(() => expect(toggle).not.toBeChecked());
     await waitFor(() =>
       expect(canvas.queryByTestId("omnisync-details")).toBeNull(),
     );
+    await waitFor(() =>
+      expect(canvas.queryByTestId("omnisync-off-dialog")).toBeNull(),
+    );
+  },
+};
+
+export const DismissingTheTurnOffKeepsItOn: Story = {
+  beforeEach: withSettings(aWireOmnisyncSettings({ running: PIRANESI })),
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByTestId("omnisync-running");
+    const toggle = canvas.getByRole("switch", { name: SWITCH });
+
+    await userEvent.click(toggle);
+    const dialog = await canvas.findByRole("dialog", {
+      name: "Turn Omnisync off?",
+    });
+    await expect(dialog).toHaveTextContent(
+      "Matching Piranesi stops. Books already matched stay matched.",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Cancel" }),
+    );
+
+    await expect(canvas.queryByTestId("omnisync-off-dialog")).toBeNull();
+    await expect(saved).toEqual([]);
+    await expect(toggle).toBeChecked();
+    await expect(canvas.getByTestId("omnisync-running")).toBeVisible();
+  },
+};
+
+export const TurningItOffWhenIdleNeedsNoConfirm: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const toggle = await canvas.findByRole("switch", { name: SWITCH });
+    await waitFor(() => expect(toggle).toBeChecked());
+
+    await userEvent.click(toggle);
+
+    await waitFor(() => expect(saved).toEqual([false]));
+    await expect(canvas.queryByTestId("omnisync-off-dialog")).toBeNull();
+    await waitFor(() => expect(toggle).not.toBeChecked());
   },
 };
 

@@ -14,8 +14,13 @@ export class OmnisyncCardComponent extends BaseComponent {
   readonly credit: Locator;
   readonly modelRetryButton: Locator;
   readonly running: Locator;
+  /** The running book's share, "50%", on its own line under its title. */
+  readonly runningProgress: Locator;
   readonly waiting: Locator;
   readonly switchError: Locator;
+  /** The confirmation turning it off asks for while a book is matched or waiting. */
+  readonly turnOffDialog: Locator;
+  readonly confirmTurnOffButton: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -28,8 +33,12 @@ export class OmnisyncCardComponent extends BaseComponent {
     this.details = page.getByTestId("omnisync-details");
     this.modelRetryButton = page.getByTestId("omnisync-model-retry");
     this.running = page.getByTestId("omnisync-running");
+    this.runningProgress = page.getByTestId("omnisync-running-progress");
     this.waiting = page.getByTestId("omnisync-waiting");
     this.switchError = page.getByTestId("omnisync-switch-error");
+    // A test id: a test asserts it absent when turning off has nothing to lose.
+    this.turnOffDialog = page.getByTestId("omnisync-off-dialog");
+    this.confirmTurnOffButton = page.getByTestId("omnisync-off-dialog-confirm");
   }
 
   /** The link to the book being matched, by its title. */
@@ -37,8 +46,13 @@ export class OmnisyncCardComponent extends BaseComponent {
     return this.running.getByRole("link", { name: title });
   }
 
-  /** Flips the switch; a test wraps it in `expectMutation`. */
+  /** Flips the switch; a test wraps it in `expectMutation` unless it opens the confirmation. */
   async flip(): Promise<void> {
     await this.toggle.click();
+  }
+
+  /** Turn off in the confirmation; a test wraps it in `expectMutation`. */
+  async confirmTurnOff(): Promise<void> {
+    await this.confirmTurnOffButton.click();
   }
 }

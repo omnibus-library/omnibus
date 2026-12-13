@@ -7,6 +7,7 @@ import {
   runningProgress,
   switchLabel,
   switchNote,
+  turnOffLoss,
   waitingLine,
 } from "./omnisync";
 
@@ -47,18 +48,44 @@ describe("omnisyncSettingsPollMs", () => {
 
 describe("switchLabel and switchNote", () => {
   it("say the state and what flipping the switch does, and wait while unknown", () => {
-    expect([switchLabel(false), switchNote(false)]).toEqual([
+    expect([switchLabel(false), switchNote(false, "missing")]).toEqual([
       "Omnisync is off",
       "Turning it on downloads an 85 MB speech model. Nothing is matched until you ask for it on a book’s Files tab.",
     ]);
-    expect([switchLabel(true), switchNote(true)]).toEqual([
+    expect([switchLabel(true), switchNote(true, "installed")]).toEqual([
       "Omnisync is on",
       "Turning it off stops and clears anything waiting. Books already matched stay matched.",
     ]);
-    expect([switchLabel(null), switchNote(null)]).toEqual([
+    expect([switchLabel(null), switchNote(null, undefined)]).toEqual([
       "Omnisync",
       "Checking whether Omnisync is on…",
     ]);
+  });
+
+  it("promises no download once the model is installed", () => {
+    expect(switchNote(false, "installed")).toBe(
+      "Nothing is matched until you ask for it on a book’s Files tab.",
+    );
+    expect(switchNote(false, "failed")).toMatch(/^Turning it on downloads/);
+  });
+});
+
+describe("turnOffLoss", () => {
+  it("names the match under way and counts the books waiting", () => {
+    expect(turnOffLoss({ running: RUNNING, queued: 2 })).toBe(
+      "Matching Piranesi stops, and 2 waiting books are dropped. Books already matched stay matched.",
+    );
+    expect(turnOffLoss({ running: RUNNING, queued: 0 })).toBe(
+      "Matching Piranesi stops. Books already matched stay matched.",
+    );
+    expect(turnOffLoss({ running: null, queued: 1 })).toBe(
+      "1 waiting book is dropped. Books already matched stay matched.",
+    );
+  });
+
+  it("has nothing to confirm when nothing runs or waits, or before the first answer", () => {
+    expect(turnOffLoss({ running: null, queued: 0 })).toBeNull();
+    expect(turnOffLoss(undefined)).toBeNull();
   });
 });
 

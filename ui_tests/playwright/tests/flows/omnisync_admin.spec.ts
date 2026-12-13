@@ -46,8 +46,9 @@ test.describe("omnisync admin card", () => {
       await adminPage.topNav.assertDisplayed();
       await expect(card.toggle).not.toBeChecked();
       await expect(card.state).toHaveText("Omnisync is off");
-      await expect(card.note).toHaveText(
-        "Turning it on downloads an 85 MB speech model. Nothing is matched until you ask for it on a book’s Files tab.",
+      // The download sentence leads only until some test installs the model, which stays.
+      await expect(card.note).toContainText(
+        "Nothing is matched until you ask for it on a book’s Files tab.",
       );
       await expect(card.details).toHaveCount(0);
     });
@@ -110,18 +111,54 @@ test.describe("omnisync admin card", () => {
     await test.step("check the card shows the running book and the queue", async () => {
       await adminPage.goto("maintenance");
       await expect(card.runningBook(QUEUE_BOOK.title)).toBeVisible();
-      await expect(card.running).toContainText("50%");
+      await expect(card.runningProgress).toHaveText("50%");
       await expect(card.waiting).toHaveText("1 book");
     });
 
-    await test.step("flip the switch off", async () => {
-      await expectMutation(omnisync.setEnabled(false), () => card.flip());
+    await test.step("flip the switch off and see what it drops", async () => {
+      await card.flip();
+      await expect(card.turnOffDialog).toContainText(
+        `Matching ${QUEUE_BOOK.title} stops, and 1 waiting book is dropped. Books already matched stay matched.`,
+      );
+      await expect(card.toggle).toBeChecked();
+    });
+
+    await test.step("confirm", async () => {
+      await expectMutation(omnisync.setEnabled(false), () =>
+        card.confirmTurnOff(),
+      );
     });
 
     await test.step("check the run stopped and the queue emptied", async () => {
       await expect(card.toggle).not.toBeChecked();
       await expect(card.state).toHaveText("Omnisync is off");
       await expect(card.details).toHaveCount(0);
+    });
+  });
+
+  test("turn omnisync off with nothing waiting", async ({
+    adminPage,
+    expectMutation,
+    omnisyncOn: _,
+  }) => {
+    const card = adminPage.maintenance.omnisync;
+
+    await test.step("open maintenance", async () => {
+      await adminPage.goto("maintenance");
+      await expect(card.toggle).toBeChecked();
+      await expect(card.running).toHaveCount(0);
+    });
+
+    await test.step("flip the switch off, unasked", async () => {
+      await expectMutation(omnisync.setEnabled(false), () => card.flip());
+    });
+
+    await test.step("check it is off and promises no second download", async () => {
+      await expect(card.turnOffDialog).toHaveCount(0);
+      await expect(card.toggle).not.toBeChecked();
+      await expect(card.note).toHaveText(
+        "Nothing is matched until you ask for it on a book’s Files tab.",
+      );
     });
   });
 
