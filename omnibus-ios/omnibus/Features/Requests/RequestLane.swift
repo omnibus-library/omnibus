@@ -175,21 +175,37 @@ struct RequestLane: View {
             }
         case .stuck:
             if model.viewer.canChoose {
-                tryAgain
+                HStack(spacing: Spacing.sm) {
+                    tryAgain
+                    if offersCancel { cancel }
+                    Spacer(minLength: 0)
+                }
             } else {
                 Text("Waiting for someone who can pick versions to try again.")
                     .font(.ui(13)).foregroundStyle(palette.ink2Color)
+                if offersCancel {
+                    HStack(spacing: Spacing.sm) {
+                        cancel
+                        Spacer(minLength: 0)
+                    }
+                }
             }
         case .cancelled:
             if model.offersRequestAgain(lane) { RequestButton(model: model, kind: lane.kind, label: "Request again") }
         }
     }
 
-    /// Choose another while a version downloads, and Cancel while the request is still going.
+    /// Whether the viewer may cancel this request now.
+    private var offersCancel: Bool {
+        BookRequestFlow.canCancel(viewer: model.viewer, request: lane) && BookRequestFlow.isCancellable(lane)
+    }
+
+    /// Choose another while a version downloads, and Cancel while the request is still going; a stuck lane's
+    /// Cancel sits beside its Try again instead.
     @ViewBuilder
     private var actions: some View {
         let canSwap = lane.state == .onItsWay && model.viewer.canChoose && BookRequestFlow.isDownloading(lane)
-        let canCancel = BookRequestFlow.canCancel(viewer: model.viewer, request: lane) && BookRequestFlow.isCancellable(lane)
+        let canCancel = offersCancel && lane.state != .stuck
         if canSwap || canCancel {
             HStack(spacing: Spacing.sm) {
                 if canSwap { chooseAnother }
@@ -200,7 +216,7 @@ struct RequestLane: View {
     }
 
     private var cancel: some View {
-        let early = lane.state == .looking || lane.state == .choose
+        let early = lane.state == .looking || lane.state == .choose || lane.state == .stuck
         let mine = lane.userID == model.viewer.id
         return Button(model.busy == .cancelling(lane.id) ? "Cancelling\u{2026}" : early ? "Cancel request" : "Cancel") {
             Task { await model.cancel(lane) }

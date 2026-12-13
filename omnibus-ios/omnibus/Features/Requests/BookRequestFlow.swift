@@ -277,9 +277,9 @@ enum BookRequestFlow {
         return .seconds(max(0, Double(cancelAt) - now.timeIntervalSince1970 - 1.5))
     }
 
-    /// Whether Cancel is offered: any request still going, until its download is complete.
+    /// Whether Cancel is offered: any request still going or stuck, until its download is complete.
     static func isCancellable(_ request: BookRequest) -> Bool {
-        request.state == .onItsWay ? isDownloading(request) : isLive(request.state)
+        request.state == .onItsWay ? isDownloading(request) : isLive(request.state) || request.state == .stuck
     }
 
     /// Whether the viewer may cancel `request`: anyone who can pick versions, or the reader who made it.
