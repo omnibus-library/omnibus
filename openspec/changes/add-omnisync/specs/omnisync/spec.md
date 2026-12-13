@@ -110,7 +110,7 @@ A book SHALL map positions through the existing tiers, exactly as before this ch
 - **THEN** the position maps by matched chapters or percentage, as it did before this change
 
 ### Requirement: A map below 90% coverage fails
-Coverage SHALL be the share of the ebook's narrated words that the map matched. It SHALL leave out a trailing run of whole documents with almost none of their words matched, when that run holds no more than 15% of the narrated words; a longer run SHALL count. A generation that ends with coverage below 90% SHALL fail with a reason that gives the share matched, and SHALL NOT be used. A map at 90% or above SHALL be used, and positions in an unmatched stretch longer than one chapter SHALL map through the existing tiers for that stretch.
+Coverage SHALL be the share of the ebook's narrated words that the map matched, leaving out a trailing run of whole documents with almost none of their words matched, up to 15% of the narrated words. A generation that ends with coverage below 90% SHALL fail with a reason that gives the share matched, and SHALL NOT be used. A map at 90% or above SHALL be used, and positions in an unmatched stretch longer than one chapter SHALL map through the existing tiers for that stretch.
 
 #### Scenario: Wrong pair picked
 - **WHEN** an admin generates a map for an EPUB and an audiobook of different books, and 4% of the words match
