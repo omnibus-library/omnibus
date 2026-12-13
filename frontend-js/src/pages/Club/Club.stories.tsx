@@ -579,13 +579,13 @@ export const BetweenBooksTheStageFansUpNext: Story = {
     // Each cover fills its slot, not the 56px list thumb: the first in line in front, two behind it.
     await expect(
       covers.map((c) => c.querySelector(".cover-wrap")?.clientWidth),
-    ).toEqual([132, 180, 132]);
-    // Tilted and spread, the two behind still stay inside the hero's cover column.
-    const column = covers[0]?.parentElement?.getBoundingClientRect();
+    ).toEqual([188, 224, 188]);
+    // Tilted and spread, the two behind stay on the page and clear of the title.
+    const title = canvas.getByRole("heading", { level: 1 });
     for (const cover of covers) {
       const box = cover.getBoundingClientRect();
-      await expect(box.left).toBeGreaterThanOrEqual((column?.left ?? 0) - 4);
-      await expect(box.right).toBeLessThanOrEqual((column?.right ?? 0) + 4);
+      await expect(box.left).toBeGreaterThanOrEqual(0);
+      await expect(box.right).toBeLessThan(title.getBoundingClientRect().left);
     }
   },
 };

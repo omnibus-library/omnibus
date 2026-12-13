@@ -100,29 +100,41 @@
   display: grid;
   place-items: center;
   width: 240px;
-  min-height: 300px;
+  min-height: 336px;
 }
 .club-stage-plate .club-thumb {
-  width: 200px;
+  width: 224px;
 }
-/* The two behind are sized and spread to stay inside the 240px column, tilt included. */
+/* The fan takes a wider column than a book, so the covers behind clear the title. */
+.club-stage .bp-hero:has(> .club-fan) {
+  grid-template-columns: 284px minmax(0, 1fr);
+}
+.club-fan {
+  --fan-front: 224px;
+  --fan-back: 188px;
+  /* Spread into the page margin, but pull in where it is too thin to hold the tilted covers. */
+  --fan-room: calc((100vw - var(--bp-page)) / 2 + var(--bp-gutter));
+  --fan-margin: max(var(--bp-gutter), var(--fan-room));
+  --fan-spread: clamp(36px, var(--fan-margin) + 12px, 80px);
+  width: 284px;
+}
 .club-fan-book {
   grid-area: 1 / 1;
-  width: 132px;
-  rotate: -8deg;
-  translate: -44px 10px;
+  width: var(--fan-back);
+  rotate: -7deg;
+  translate: calc(-1 * var(--fan-spread)) 24px;
   filter: brightness(0.82);
 }
 .club-fan-book:last-child {
-  rotate: 8deg;
-  translate: 44px 10px;
+  rotate: 7deg;
+  translate: var(--fan-spread) 24px;
 }
 .club-fan-book .club-thumb {
   width: 100%;
 }
 .club-fan-book.is-front {
   z-index: 1;
-  width: 180px;
+  width: var(--fan-front);
   rotate: 0deg;
   translate: 0 0;
   filter: none;
@@ -430,10 +442,23 @@
   }
 }
 @media (max-width: 720px) {
-  .club-stage .bp-hero {
+  .club-stage .bp-hero,
+  .club-stage .bp-hero:has(> .club-fan) {
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;
     justify-items: center;
+  }
+  .club-fan {
+    --fan-front: 180px;
+    --fan-back: 152px;
+    --fan-spread: 36px;
+    min-height: 270px;
+  }
+  .club-stage-plate {
+    min-height: 270px;
+  }
+  .club-stage-plate .club-thumb {
+    width: 180px;
   }
   .club-stage .bp-info {
     width: 100%;
