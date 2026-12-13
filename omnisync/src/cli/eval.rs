@@ -4,22 +4,22 @@
 //! file with `similar`'s diff; only runs of 3 or more matching words count,
 //! so a coincidental match never contributes an error. Reports median, p90,
 //! the shares within 0.5 s and 1 s and the drift slope, for word starts and
-//! sentence starts, plus coverage (matched narrated words, front and back
-//! matter left out). `--check` fails on
-//! anything past the accuracy floors.
+//! sentence starts, plus coverage by the same rule `align` reports.
+//! `--check` fails on anything past the accuracy floors.
 
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::Path;
 
 use anyhow::Context;
-use omnibus_shared::omnisync::protocol::{AlignEvent, AlignManifest, AlignSegment, DocumentMatter};
+use omnibus_shared::omnisync::protocol::{AlignEvent, AlignManifest, AlignSegment};
 use serde::{Deserialize, Serialize};
 use similar::{capture_diff_slices, Algorithm, DiffOp};
 
 use crate::audio::timeline_parts;
 use crate::pipeline::prepare;
 use crate::text::{sentences, spoken_words, words};
+use crate::window::Coverage;
 
 use super::{read_manifest, Flags};
 
@@ -256,36 +256,23 @@ pub fn our_words(manifest: &AlignManifest, segments: &[AlignSegment]) -> Vec<Vec
     out
 }
 
-/// Matched body words over all body words, by the aligner's own splitting.
+/// Coverage by the aligner's own rule and word splitting.
 pub fn coverage(manifest: &AlignManifest, segments: &[AlignSegment]) -> anyhow::Result<f64> {
     let prepared = prepare(manifest)?;
-    let total: usize = prepared
-        .docs
-        .iter()
-        .filter(|d| d.matter == DocumentMatter::Body)
-        .map(|d| {
-            sentences(&d.text, 0..d.text.len())
-                .iter()
-                .map(|s| s.words.len())
-                .sum::<usize>()
-        })
-        .sum();
-    let body: Vec<i64> = prepared
-        .docs
-        .iter()
-        .filter(|d| d.matter == DocumentMatter::Body)
-        .map(|d| d.spine_index)
-        .collect();
-    let matched: usize = segments
-        .iter()
-        .filter(|s| body.contains(&s.spine_index))
-        .map(|s| s.words.iter().filter(|w| w.start.is_some()).count())
-        .sum();
-    Ok(if total == 0 {
-        1.0
-    } else {
-        matched as f64 / total as f64
-    })
+    let mut cov = Coverage::default();
+    for (n, d) in prepared.docs.iter().enumerate() {
+        let words: usize = sentences(&d.text, 0..d.text.len())
+            .iter()
+            .map(|s| s.words.len())
+            .sum();
+        let matched: usize = segments
+            .iter()
+            .filter(|s| s.spine_index == d.spine_index)
+            .map(|s| s.words.iter().filter(|w| w.start.is_some()).count())
+            .sum();
+        cov.add(n, d.matter, words, matched);
+    }
+    Ok(cov.share())
 }
 
 #[derive(Deserialize)]

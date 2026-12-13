@@ -1,3 +1,7 @@
+use omnibus_shared::omnisync::protocol::{
+    AlignWord, DocumentMatter, ManifestAudio, ManifestAudioPart, ManifestDocument, MANIFEST_VERSION,
+};
+
 use super::*;
 
 fn ours(words: &[(&str, Option<f64>)]) -> Vec<OurWord> {
@@ -108,4 +112,54 @@ fn eval_check_fails_past_the_floors() {
         ..report
     };
     assert_eq!(check(&slow).map_err(|f| f.len()), Err(1));
+}
+
+/// `n` one-word sentences.
+fn text(n: usize) -> String {
+    vec!["Word."; n].join(" ")
+}
+
+/// A segment of `spine_index` with `words` words, `matched` of them timed.
+fn segment(spine_index: i64, words: usize, matched: usize) -> AlignSegment {
+    AlignSegment {
+        spine_index,
+        char_start: 0,
+        char_end: 0,
+        audio_start: 0.0,
+        audio_end: 1.0,
+        confidence: 0.9,
+        words: (0..words)
+            .map(|k| AlignWord {
+                offset: 0,
+                start: (k < matched).then_some(k as f64),
+            })
+            .collect(),
+    }
+}
+
+#[test]
+fn eval_coverage_leaves_out_an_unnarrated_tail_like_align() {
+    let doc = |spine_index, n| ManifestDocument {
+        spine_index,
+        matter: DocumentMatter::Body,
+        text: text(n),
+    };
+    let manifest = AlignManifest {
+        version: MANIFEST_VERSION,
+        documents: vec![doc(1, 90), doc(2, 10)],
+        audio: vec![ManifestAudio {
+            book_file_id: 1,
+            start_seconds: 0.0,
+            duration_seconds: 60.0,
+            parts: vec![ManifestAudioPart {
+                path: "/audio/1.mp3".into(),
+                duration_seconds: 60.0,
+            }],
+        }],
+        chapters: Vec::new(),
+    };
+    // 87 of 100 words; the unnarrated last tenth leaves 87 of 90.
+    let segments = [segment(1, 87, 87), segment(1, 3, 0)];
+    let share = coverage(&manifest, &segments).expect("coverage");
+    assert_eq!(share, 87.0 / 90.0);
 }
