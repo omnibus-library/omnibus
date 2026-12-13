@@ -244,7 +244,16 @@ async fn seed_map(f: &Fixture, audio: AudioChoice, segments: &[SegmentRow]) -> i
     omnisync::insert_segments(&f.pool, row.id, segments)
         .await
         .unwrap();
-    assert!(omnisync::finish(&f.pool, row.id, 0.95).await.unwrap());
+    assert!(omnisync::finish(
+        &f.pool,
+        row.id,
+        omnisync::RunShares {
+            text: 0.95,
+            audio: 0.95
+        }
+    )
+    .await
+    .unwrap());
     row.id
 }
 
@@ -379,7 +388,7 @@ async fn credits_map_to_first_narrated_word() {
 }
 
 #[tokio::test]
-async fn long_unmatched_gap_falls_back_to_chapter_tier() {
+async fn complete_map_still_falls_back_for_a_skipped_chapter() {
     let f = mapped().await;
     // Chapter two lies wholly between two matched sentences.
     read_at(&f, 2, 10, 1_000).await;
@@ -390,6 +399,22 @@ async fn long_unmatched_gap_falls_back_to_chapter_tier() {
     listen_at(&f, f.audio[0], 30.0, 2_000).await;
     let c = to_epub(&f).await.candidate.unwrap();
     assert_eq!(c.word_matched, None);
+}
+
+#[tokio::test]
+async fn abridged_map_maps_a_cut_chapter_to_the_next_matched_word() {
+    let f = mapped().await;
+    // Under 90% of the text matched: the skipped chapter is a cut in the recording.
+    sqlx::query("UPDATE omnisync_maps SET coverage = 0.64")
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    // Chapter two takes "Birds", chapter three's first word, spoken at 40 s…
+    read_at(&f, 2, 10, 1_000).await;
+    assert!(close(word_seconds(&to_audio(&f).await), 40.0));
+    // …and the audio between the two matched sentences takes it too.
+    listen_at(&f, f.audio[0], 30.0, 2_000).await;
+    assert_eq!(word_text(&f, &to_epub(&f).await).await, (3, 0));
 }
 
 #[tokio::test]

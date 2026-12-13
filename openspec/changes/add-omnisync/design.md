@@ -240,7 +240,7 @@ A dev-only `omnibus-db` example builds a manifest from any EPUB and audio files,
 Recipes:
 - `just omnisync-model` fetches the bundle into the dev data dir.
 - `just omnisync-eval` fetches the model and fixtures, aligns the fixture, scores it against the floors, and runs the real-model tests.
-- `just omnisync-smoke` starts a scratch server whose library is the full fixture and drives it over REST: generate a map with the real binary, then check resumed positions both ways against the reference timings.
+- `just omnisync-smoke` starts a scratch server whose library is the full fixture, then one whose library is the abridged fixture, and drives each over REST: generate a map with the real binary, then check resumed positions both ways against the reference timings. For the abridged one, those are words on both sides of each cut, plus a position inside each cut that holds a whole percent of the book.
 
 The fixture's reference timings are static data checked into the fixture asset (Whisper word times, produced once). No Python runs in CI or ships.
 

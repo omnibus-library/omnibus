@@ -1,8 +1,9 @@
 //! Omnisync wire types: a book's word-level map status, the choices and
-//! request an admin generates one with, and the admin switch, plus the
-//! bars a run's shares are judged against. The aligner's own manifest and
-//! output protocol live in `protocol`, shared by the worker that writes it
-//! and the `omnisync` binary that reads it.
+//! request an admin generates one with, and the admin switch, plus the bars
+//! a run's shares are judged against and the judgement itself, so the
+//! aligner's eval and the worker that stores a run give the same verdict and
+//! reason. The aligner's own manifest and output protocol live in `protocol`,
+//! shared by the worker that writes it and the `omnisync` binary that reads it.
 
 use serde::{Deserialize, Serialize};
 
@@ -65,7 +66,8 @@ pub enum OmnisyncState {
     Queued,
     /// A generation is running. `request.progress` says how far along it is.
     Running,
-    /// The formats are matched word by word, for the pair in `map`.
+    /// The formats are matched, for the pair in `map`: word by word, or with gaps
+    /// where `map.abridged` says the recording leaves text out.
     Ready,
     /// The map's files changed after it was made, so it is no longer used.
     Stale,
@@ -80,8 +82,16 @@ pub enum OmnisyncState {
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct OmnisyncMapInfo {
     pub pair: OmnisyncPair,
-    /// The share of the ebook's narrated words the map matched, from 0 to 1.
+    /// Text coverage: the share of the ebook's narrated words the map matched, from 0
+    /// to 1.
     pub coverage: f64,
+    /// Audio coverage: the share of the audio, in 30-second stretches, holding a matched
+    /// word, from 0 to 1. Absent for a map made before it was measured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_coverage: Option<f64>,
+    /// Whether the map is abridged: under 90% of the text matched, because the recording
+    /// leaves text out. A position in a gap maps to the next matched word.
+    pub abridged: bool,
     /// The model the map was made with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_id: Option<String>,
@@ -116,10 +126,12 @@ pub struct OmnisyncRequestInfo {
     /// Why a failed generation failed, in plain words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
-    /// The share of narrated words a failed run matched, when it failed for matching too
-    /// few, from 0 to 1.
+    /// Text coverage of a run that failed for falling short of the bars, from 0 to 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coverage: Option<f64>,
+    /// Audio coverage of a run that failed for falling short of the bars, from 0 to 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_coverage: Option<f64>,
     /// When the request was made, in Unix seconds.
     pub requested_at: i64,
 }
@@ -245,3 +257,43 @@ pub struct OmnisyncSettings {
 pub struct OmnisyncSettingsUpdate {
     pub enabled: bool,
 }
+
+/// How a run that passes may be used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OmnisyncFit {
+    WordByWord,
+    /// Under the coverage floor: used as an abridged map.
+    Abridged,
+}
+
+/// Judge a run by its text matched, audio matched and unnarrated tail, each
+/// from 0 to 1: how its map may be used, or `Err` with the reason a reader
+/// sees. When more than one share falls short, text wins, then audio, then the tail.
+pub fn judge_run(text: f64, audio: f64, tail: f64) -> Result<OmnisyncFit, String> {
+    if text < OMNISYNC_TEXT_MATCHED_MIN {
+        return Err(format!("only {}% of the text lined up", percent(text)));
+    }
+    if audio < OMNISYNC_AUDIO_MATCHED_MIN {
+        return Err(format!("only {}% of the audio lined up", percent(audio)));
+    }
+    if tail > OMNISYNC_UNNARRATED_TAIL_MAX {
+        // Where the audio ends: the share of the body words before the tail.
+        return Err(format!(
+            "the audio ends at {}% of the text",
+            percent(1.0 - tail)
+        ));
+    }
+    Ok(if text >= OMNISYNC_COVERAGE_FLOOR {
+        OmnisyncFit::WordByWord
+    } else {
+        OmnisyncFit::Abridged
+    })
+}
+
+/// Whole percent, rounded down; the nudge keeps 0.29 from reading 28.
+fn percent(share: f64) -> i64 {
+    (share * 100.0 + 1e-9).floor() as i64
+}
+
+#[cfg(test)]
+mod tests;

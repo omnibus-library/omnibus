@@ -209,15 +209,15 @@ Added after the first review, for abridged recordings (design.md decision 3, ste
 
 Added after the first review, for abridged recordings. 2.19 is this milestone's check for them.
 
-- [ ] 2.17 Store and judge both shares: `omnisync_maps` keeps text coverage and audio coverage (a new migration, not an edit to one a server may have applied); the runner fails a run on any of the three reasons and stores it; status reports both shares and whether a ready map is abridged. Wire: `OmnisyncStatus` gains `audio_coverage` and `abridged`. Run `just openapi-gen`. Tests:
+- [x] 2.17 Store and judge both shares: `omnisync_maps` keeps text coverage and audio coverage (a new migration, not an edit to one a server may have applied); the runner fails a run on any of the three reasons and stores it; status reports both shares and whether a ready map is abridged. Wire: `OmnisyncStatus.map` gains `audio_coverage` and `abridged`, and a failed `request` gains `audio_coverage`. Run `just openapi-gen`. Tests:
   - `align_task_keeps_an_abridged_map_in_use`
   - `align_task_fails_when_audio_matched_is_under_eighty_percent`
   - `align_task_fails_when_the_audio_stops_early`
   - a 200 status for an abridged map in `server/src/backend/omnisync/tests.rs`.
-- [ ] 2.18 Gaps in an abridged map (`db/src/cross_format/word_tier.rs`): no chapter fallback; a gap of any length takes the next matched word. Tests in `cross_format/tests/omnisync.rs`:
+- [x] 2.18 Gaps in an abridged map (`db/src/cross_format/word_tier.rs`): no chapter fallback; a gap of any length takes the next matched word. Tests in `cross_format/tests/omnisync.rs`:
   - `abridged_map_maps_a_cut_chapter_to_the_next_matched_word`
   - `complete_map_still_falls_back_for_a_skipped_chapter`
-- [ ] 2.19 **Done when (abridged):** `just omnisync-smoke` also runs the 1.15 abridged fixture against the real binary: the map is `ready` and abridged; resumes for reference words on both sides of each cut land within 0.5 s, both ways; and a position inside a cut maps to the first matched word after it.
+- [x] 2.19 **Done when (abridged):** `just omnisync-smoke` also runs the 1.15 abridged fixture against the real binary: the map is `ready` and abridged; resumes for reference words on both sides of each cut land within 0.5 s, both ways; and a position inside a cut maps to the first matched word after it.
 
 ## 3. The web client: turn it on, pick a pair, generate
 

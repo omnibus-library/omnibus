@@ -11,7 +11,7 @@ mod store;
 
 use sqlx::SqlitePool;
 
-use super::{enqueue, finish, mark_running, resolve_pair, AudioChoice, MapRow};
+use super::{enqueue, finish, mark_running, resolve_pair, AudioChoice, MapRow, RunShares};
 
 /// A dual-format book: EPUB files named by `epubs`, then one M4B per
 /// entry of `durations`, in ordinal order. Returns `(book_id, uuid, epub
@@ -118,6 +118,15 @@ pub(super) async fn ready_map_for(
     let pair = resolve_pair(pool, book_id, epub, audio).await.unwrap();
     let (row, _) = enqueue(pool, book_id, &pair, None).await.unwrap();
     assert!(mark_running(pool, row.id, "model-v1").await.unwrap());
-    assert!(finish(pool, row.id, 0.97).await.unwrap());
+    assert!(finish(
+        pool,
+        row.id,
+        RunShares {
+            text: 0.97,
+            audio: 0.97
+        }
+    )
+    .await
+    .unwrap());
     super::map_by_id(pool, row.id).await.unwrap().unwrap()
 }

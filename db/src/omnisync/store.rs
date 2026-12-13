@@ -4,6 +4,7 @@
 //! transaction that drops the old one. The queue is the `queued` rows in
 //! request order, so it survives restarts with no other state.
 
+use omnibus_shared::omnisync::OMNISYNC_COVERAGE_FLOOR;
 use sqlx::{Row, SqlitePool};
 
 use super::words::{pack_words, unpack_words, WordTiming};
@@ -56,13 +57,30 @@ pub struct MapRow {
     pub audio_seconds: f64,
     pub model_id: Option<String>,
     pub status: MapStatus,
+    /// Text coverage: the share of the ebook's narrated words matched.
     pub coverage: Option<f64>,
+    /// The share of the audio, in 30-second stretches, holding a matched word.
+    pub audio_coverage: Option<f64>,
     pub progress: f64,
     pub error: Option<String>,
     pub requested_by: Option<i64>,
     pub requested_at: i64,
     pub started_at: Option<i64>,
     pub finished_at: Option<i64>,
+}
+
+impl MapRow {
+    /// A ready map under the word-by-word floor: its gaps are cuts in the recording.
+    pub fn is_abridged(&self) -> bool {
+        self.coverage.is_some_and(|c| c < OMNISYNC_COVERAGE_FLOOR)
+    }
+}
+
+/// A finished run's text and audio coverage, each from 0 to 1.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RunShares {
+    pub text: f64,
+    pub audio: f64,
 }
 
 /// One matched sentence, with its audio start in seconds into `audio_file_id`.
@@ -80,7 +98,7 @@ pub struct SegmentRow {
 
 const MAP_COLUMNS: &str =
     "id, book_id, ebook_file_id, ebook_snapshot, audio_source, audio_file_ids,
-     audio_snapshot, audio_seconds, model_id, status, coverage, progress, error, requested_by,
+     audio_snapshot, audio_seconds, model_id, status, coverage, audio_coverage, progress, error, requested_by,
      requested_at, started_at, finished_at";
 
 fn map_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<MapRow, sqlx::Error> {
@@ -103,6 +121,7 @@ fn map_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<MapRow, sqlx::Error> {
         model_id: row.try_get("model_id")?,
         status: MapStatus::parse(&row.try_get::<String, _>("status")?),
         coverage: row.try_get("coverage")?,
+        audio_coverage: row.try_get("audio_coverage")?,
         progress: row.try_get("progress")?,
         error: row.try_get("error")?,
         requested_by: row.try_get("requested_by")?,
@@ -248,7 +267,11 @@ pub async fn insert_segments(
 /// Finish a running map: it becomes the book's ready map, and the previous
 /// ready map and any old failure go in the same transaction. `false` when
 /// the request was removed meanwhile, which leaves everything as it was.
-pub async fn finish(pool: &SqlitePool, map_id: i64, coverage: f64) -> Result<bool, OmnisyncError> {
+pub async fn finish(
+    pool: &SqlitePool,
+    map_id: i64,
+    shares: RunShares,
+) -> Result<bool, OmnisyncError> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let book_id: Option<i64> =
         sqlx::query_scalar("SELECT book_id FROM omnisync_maps WHERE id = ? AND status = 'running'")
@@ -267,11 +290,12 @@ pub async fn finish(pool: &SqlitePool, map_id: i64, coverage: f64) -> Result<boo
     .await?;
     sqlx::query(
         "UPDATE omnisync_maps
-         SET status = 'ready', coverage = ?, progress = 1, error = NULL,
+         SET status = 'ready', coverage = ?, audio_coverage = ?, progress = 1, error = NULL,
              finished_at = CAST(strftime('%s','now') AS INTEGER)
          WHERE id = ?",
     )
-    .bind(coverage)
+    .bind(shares.text)
+    .bind(shares.audio)
     .bind(map_id)
     .execute(&mut *tx)
     .await?;
@@ -279,24 +303,26 @@ pub async fn finish(pool: &SqlitePool, map_id: i64, coverage: f64) -> Result<boo
     Ok(true)
 }
 
-/// Fail a running or queued map with a plain-words `reason`, dropping its
-/// segments. The book's ready map, if any, stays in use.
+/// Fail a running or queued map with a plain-words `reason` and, for a run
+/// that fell short of the bars, its shares, dropping its segments. The
+/// book's ready map, if any, stays in use.
 pub async fn fail(
     pool: &SqlitePool,
     map_id: i64,
     reason: &str,
-    coverage: Option<f64>,
+    shares: Option<RunShares>,
 ) -> Result<(), OmnisyncError> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let updated = sqlx::query(
         "UPDATE omnisync_maps
-         SET status = 'failed', error = ?, coverage = ?,
+         SET status = 'failed', error = ?, coverage = ?, audio_coverage = ?,
              finished_at = CAST(strftime('%s','now') AS INTEGER)
          WHERE id = ? AND status IN ('queued', 'running')
          RETURNING book_id",
     )
     .bind(reason)
-    .bind(coverage)
+    .bind(shares.map(|s| s.text))
+    .bind(shares.map(|s| s.audio))
     .bind(map_id)
     .fetch_optional(&mut *tx)
     .await?;

@@ -33,7 +33,7 @@ pub use store::{
     cancel_for_book, drop_pending, enqueue, fail, finish, insert_segments, map_by_id,
     maps_for_book, mark_running, next_queued, queue_overview, ready_map, remove_for_book,
     requeue_running, segment_count, set_progress, AudioChoice, MapRow, MapStatus, QueueOverview,
-    SegmentRow,
+    RunShares, SegmentRow,
 };
 pub use words::{pack_words, unpack_words, WordTiming, WORDS_VERSION};
 

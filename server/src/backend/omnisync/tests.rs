@@ -111,7 +111,16 @@ async fn ready_map(pool: &sqlx::SqlitePool, book_id: i64, epub: i64, audio: Audi
         .unwrap();
     let (row, _) = store::enqueue(pool, book_id, &pair, None).await.unwrap();
     store::mark_running(pool, row.id, "m1").await.unwrap();
-    store::finish(pool, row.id, 0.96).await.unwrap();
+    store::finish(
+        pool,
+        row.id,
+        store::RunShares {
+            text: 0.96,
+            audio: 0.96,
+        },
+    )
+    .await
+    .unwrap();
     row.id
 }
 
@@ -159,10 +168,21 @@ async fn get_status_reports_each_state_with_the_mapped_pair() {
     assert_eq!(s.state, OmnisyncState::Running);
     assert_eq!(s.request.unwrap().progress, Some(0.38));
 
-    store::finish(&pool, row.id, 0.96).await.unwrap();
+    store::finish(
+        &pool,
+        row.id,
+        store::RunShares {
+            text: 0.96,
+            audio: 0.96,
+        },
+    )
+    .await
+    .unwrap();
     let s = status(app.clone()).await;
     assert_eq!(s.state, OmnisyncState::Ready);
-    let pair = s.map.unwrap().pair;
+    let map = s.map.unwrap();
+    assert!(!map.abridged);
+    let pair = map.pair;
     assert_eq!(pair.audio, OmnisyncAudioSource::All(true));
     assert_eq!(pair.audio_file_count, 2);
     assert!(pair.ebook_label.ends_with(".epub"));
@@ -172,21 +192,62 @@ async fn get_status_reports_each_state_with_the_mapped_pair() {
         .unwrap();
     let (again, _) = store::enqueue(&pool, book_id, &one, None).await.unwrap();
     store::mark_running(&pool, again.id, "m1").await.unwrap();
-    store::fail(&pool, again.id, "only 72% of the text lined up", Some(0.72))
-        .await
-        .unwrap();
+    store::fail(
+        &pool,
+        again.id,
+        "only 41% of the text lined up",
+        Some(store::RunShares {
+            text: 0.41,
+            audio: 0.9,
+        }),
+    )
+    .await
+    .unwrap();
     let s = status(app.clone()).await;
     // The old map stays in use; the failure rides along.
     assert_eq!(s.state, OmnisyncState::Ready);
     let failed = s.request.unwrap();
     assert_eq!(failed.state, OmnisyncRequestState::Failed);
-    assert_eq!(failed.coverage, Some(0.72));
+    assert_eq!(failed.coverage, Some(0.41));
+    assert_eq!(failed.audio_coverage, Some(0.9));
     assert_eq!(failed.pair.audio, OmnisyncAudioSource::File(audio[1]));
 
     add_audio(&pool, book_id, &[5.0, 5.0, 5.0]).await;
     let s = status(app.clone()).await;
     assert!(s.map.unwrap().stale);
     assert_eq!(s.state, OmnisyncState::Failed);
+}
+
+#[tokio::test]
+async fn get_status_reports_an_abridged_map_with_both_shares() {
+    let (app, _state, pool) = fixture().await;
+    let token = reader_token(&pool).await;
+    let (book_id, uuid, epub, _) = dual(&pool, "Abridged", &[60.0, 30.0]).await;
+    let pair = store::resolve_pair(&pool, book_id, epub, AudioChoice::All)
+        .await
+        .unwrap();
+    let (row, _) = store::enqueue(&pool, book_id, &pair, None).await.unwrap();
+    store::mark_running(&pool, row.id, "m1").await.unwrap();
+    let shares = store::RunShares {
+        text: 0.64,
+        audio: 0.98,
+    };
+    store::finish(&pool, row.id, shares).await.unwrap();
+
+    let res = app
+        .oneshot(get_with_bearer(
+            &format!("/api/books/{uuid}/omnisync"),
+            &token,
+        ))
+        .await
+        .unwrap();
+
+    assert_eq!(res.status(), StatusCode::OK);
+    let s = body_json::<OmnisyncStatus>(res).await;
+    assert_eq!(s.state, OmnisyncState::Ready);
+    let map = s.map.unwrap();
+    assert!(map.abridged);
+    assert_eq!((map.coverage, map.audio_coverage), (0.64, Some(0.98)));
 }
 
 #[tokio::test]

@@ -1,7 +1,7 @@
 //! `Task::OmnisyncAlign`: run the `omnisync` binary for one map as a child
 //! process at `nice 10`, relay its progress, store each segment against the
 //! audio file it starts in, and finish the map, or fail it on an error, a
-//! coverage below the floor, or the time limit. A removal or the admin
+//! summary that falls short of the bars (`judge_run`), or the time limit. A removal or the admin
 //! switch kills the child, and the task ends failed with what stopped it.
 //! The queue runs again once the map is done.
 
@@ -10,13 +10,13 @@ use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
+use omnibus_shared::omnisync::judge_run;
 use omnibus_shared::omnisync::protocol::{AlignEvent, AlignSegment, ManifestAudio};
-use omnibus_shared::omnisync::OMNISYNC_COVERAGE_FLOOR;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::watch;
 
-use crate::omnisync::{self, MapRow, MapStatus, SegmentRow, WordTiming};
+use crate::omnisync::{self, MapRow, MapStatus, RunShares, SegmentRow, WordTiming};
 
 use super::super::omnisync_queue::OmnisyncConfig;
 use super::super::types::{lock_unpoison, TaskOutcome, Worker};
@@ -27,11 +27,11 @@ const SEGMENT_FLUSH: usize = 500;
 /// How a run ended.
 enum RunEnd {
     Finished {
-        coverage: f64,
+        shares: RunShares,
     },
     Failed {
         reason: String,
-        coverage: Option<f64>,
+        shares: Option<RunShares>,
     },
     Cancelled,
 }
@@ -64,11 +64,11 @@ impl Worker {
     /// Record how the run ended on the map row.
     async fn settle(&self, map_id: i64, end: RunEnd) -> TaskOutcome {
         let stored = match &end {
-            RunEnd::Finished { coverage } => omnisync::finish(&self.pool, map_id, *coverage)
+            RunEnd::Finished { shares } => omnisync::finish(&self.pool, map_id, *shares)
                 .await
                 .map(|_| ()),
-            RunEnd::Failed { reason, coverage } => {
-                omnisync::fail(&self.pool, map_id, reason, *coverage).await
+            RunEnd::Failed { reason, shares } => {
+                omnisync::fail(&self.pool, map_id, reason, *shares).await
             }
             RunEnd::Cancelled => Ok(()),
         };
@@ -190,17 +190,8 @@ impl Worker {
             tracing::error!(map_id = map.id, error = %e, "omnisync segments not stored");
             return failed("the server couldn't store the result");
         }
-        match (status.map(|s| s.success()), run.error, run.coverage) {
-            (Ok(true), None, Some(coverage)) if coverage >= OMNISYNC_COVERAGE_FLOOR => {
-                RunEnd::Finished { coverage }
-            }
-            (Ok(true), None, Some(coverage)) => RunEnd::Failed {
-                reason: format!(
-                    "only {}% of the text lined up",
-                    (coverage * 100.0).floor() as i64
-                ),
-                coverage: Some(coverage),
-            },
+        match (status.map(|s| s.success()), run.error, run.summary) {
+            (Ok(true), None, Some(summary)) => summary.judge(),
             (_, Some(message), _) => failed(&message),
             _ => failed("the matcher stopped unexpectedly"),
         }
@@ -237,7 +228,20 @@ impl Worker {
                     self.flush(map.id, &mut run.pending).await?;
                 }
             }
-            AlignEvent::Summary { coverage, .. } => run.coverage = Some(coverage),
+            AlignEvent::Summary {
+                coverage,
+                audio_matched,
+                unnarrated_tail,
+                ..
+            } => {
+                run.summary = Some(Summary {
+                    shares: RunShares {
+                        text: coverage,
+                        audio: audio_matched,
+                    },
+                    unnarrated_tail,
+                });
+            }
             AlignEvent::Error { message } => {
                 // The binary words these for readers; cap the length anyway.
                 run.error = Some(message.chars().take(200).collect());
@@ -263,14 +267,36 @@ impl Worker {
 struct RunState {
     progress: f64,
     pending: Vec<SegmentRow>,
-    coverage: Option<f64>,
+    summary: Option<Summary>,
     error: Option<String>,
+}
+
+/// A finished run's shares, as its summary line gives them.
+#[derive(Clone, Copy)]
+struct Summary {
+    shares: RunShares,
+    unnarrated_tail: f64,
+}
+
+impl Summary {
+    /// A pass at any fit is used, abridged included; a shortfall fails with its reason.
+    fn judge(self) -> RunEnd {
+        match judge_run(self.shares.text, self.shares.audio, self.unnarrated_tail) {
+            Ok(_) => RunEnd::Finished {
+                shares: self.shares,
+            },
+            Err(reason) => RunEnd::Failed {
+                reason,
+                shares: Some(self.shares),
+            },
+        }
+    }
 }
 
 fn failed(reason: &str) -> RunEnd {
     RunEnd::Failed {
         reason: reason.to_string(),
-        coverage: None,
+        shares: None,
     }
 }
 
