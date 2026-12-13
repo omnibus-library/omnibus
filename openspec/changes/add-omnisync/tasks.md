@@ -216,7 +216,7 @@ Added after the first review, for abridged recordings. 2.19 is this milestone's 
 - [x] 2.18 Gaps in an abridged map (`db/src/cross_format/word_tier.rs`): no chapter fallback; a gap of any length takes the next matched word. Tests in `cross_format/tests/omnisync.rs`:
   - `abridged_map_maps_a_cut_chapter_to_the_next_matched_word`
   - `complete_map_still_falls_back_for_a_skipped_chapter`
-- [ ] 2.19 **Done when (abridged):** `just omnisync-smoke` also runs the 1.15 abridged fixture against the real binary: the map is `ready` and abridged; resumes for reference words on both sides of each cut land within 0.5 s, both ways; and a position inside a cut maps to the first matched word after it.
+- [x] 2.19 **Done when (abridged):** `just omnisync-smoke` also runs the 1.15 abridged fixture against the real binary: the map is `ready` and abridged; resumes for reference words on both sides of each cut land within 0.5 s, both ways; and a position inside a cut maps to the first matched word after it.
 
 ## 3. The web client: turn it on, pick a pair, generate
 

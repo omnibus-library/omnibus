@@ -22,6 +22,8 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo_root"
+# shellcheck source=scripts/lib/omnisync-abridged.sh
+source scripts/lib/omnisync-abridged.sh
 
 scripts/fetch-fixtures.sh
 model="${OMNISYNC_MODEL_DIR:-$(scripts/fetch-omnisync-model.sh)}"
@@ -75,16 +77,7 @@ jq -e '
 
 echo "== 5. an abridged recording" >&2
 abridged="$out/abridged"
-rm -rf "$abridged" && mkdir -p "$abridged/audio"
-"$bin" abridge --plan test_data/omnisync/abridged_cuts.json --reference "$full/reference.jsonl" \
-  --out-reference "$abridged/reference.jsonl" > "$abridged/abridge.json"
-jq -r '.files[] | [.source, .output, .filter] | @tsv' "$abridged/abridge.json" |
-  while IFS=$'\t' read -r source output filter; do
-    # No tags, so the cut files pair no chapters, as the full fixture's don't.
-    ffmpeg -nostdin -hide_banner -loglevel error -i "$full/audio/$source" \
-      -filter_complex "$filter" -map '[out]' -map_metadata -1 -c:a libmp3lame -b:a 64k \
-      "$abridged/audio/$output"
-  done
+build_abridged "$bin" "$full" "$abridged"
 manifest "$full/jekyll_and_hyde.epub" "$abridged"/audio/*.mp3 > "$out/abridged.manifest.json"
 "$bin" align --manifest "$out/abridged.manifest.json" --model "$model" --threads "$threads" \
   > "$out/abridged.segments.jsonl"
