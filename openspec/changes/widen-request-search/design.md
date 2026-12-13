@@ -49,8 +49,8 @@ Alternative considered: score a release against the better of the two titles. Re
 
 ### Failures partway down
 A query that fails gives one of two outcomes:
-- **A kept result matches the full title:** the loop stops and returns `Found` with the merged ranking. A result kept only by the short title doesn't count, since it may be a sibling book and the full-title query that failed might have found the right one.
-- **Nothing like that is kept yet:** the failure goes through `search_error` as today. A transient one makes `run_search_with` retry the whole ladder from the first query.
+- **Something is already kept:** the loop stops and returns `Found` with the merged ranking, even when all that was kept matched only the short title. A sibling book offered unbadged costs the reader a glance; ending stuck would lose the right book too, and a 429 can keep Prowlarr cooling down for the whole retry window.
+- **Nothing is kept yet:** the failure goes through `search_error` as today. A transient one makes `run_search_with` retry the whole ladder from the first query.
 
 Restarting from the top re-asks the queries that came back empty. A search can take 15 to 40 s when an indexer is slow, so a restart can cost minutes of the ten-minute window; it still avoids carrying ladder state across retries.
 

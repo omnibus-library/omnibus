@@ -16,7 +16,7 @@ use sqlx::SqlitePool;
 use queries::search_queries;
 
 use super::prowlarr::{IndexerStatus, Prowlarr, ProwlarrRelease};
-use super::rank::{matches_title, names_convertible, rank, Ranked, Rejection};
+use super::rank::{names_convertible, rank, Ranked, Rejection};
 use super::store::{self, RequestError, SearchOutcome};
 use super::ConnectionError;
 
@@ -201,8 +201,8 @@ struct Search<'a> {
 impl Search<'_> {
     /// Ask each of `queries` in turn, merging every answer into one set of releases and ranking
     /// it against the full title and author, until the top result is a best match. A failing
-    /// query ends the climb with what was kept only when a kept result matches the full title,
-    /// else it is the error. `None` when the request stopped looking meanwhile.
+    /// query ends the climb with what was kept, or is the error when nothing was. `None` when
+    /// the request stopped looking meanwhile.
     async fn climb(&self, queries: &[String]) -> Result<Option<Vec<Ranked>>, ConnectionError> {
         let mut releases: Vec<ProwlarrRelease> = Vec::new();
         let mut seen = HashSet::new();
@@ -217,7 +217,7 @@ impl Search<'_> {
                 Ok(found) => found,
                 Err(e) => {
                     tracing::info!(request = self.request, query, error = %e, "search failed");
-                    if self.names_the_book(&ranked) {
+                    if ranked.iter().any(|r| !r.rejected) {
                         break;
                     }
                     return Err(e);
@@ -269,14 +269,6 @@ impl Search<'_> {
             // `finish_search` reports a database that stays down; the climb need not.
             Err(_) => false,
         }
-    }
-
-    /// Whether a kept result is named for the full title. One kept only by the short title may
-    /// be a sibling book, which is no reason to stop looking for the right one.
-    fn names_the_book(&self, ranked: &[Ranked]) -> bool {
-        ranked
-            .iter()
-            .any(|r| !r.rejected && matches_title(self.title, &r.release.title))
     }
 }
 

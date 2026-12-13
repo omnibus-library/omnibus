@@ -766,20 +766,3 @@ mod short_title {
         assert_eq!(all[0].cause, Some(Rejection::Book));
     }
 }
-
-mod matches_title {
-    use super::*;
-
-    #[test]
-    fn is_true_for_a_release_named_after_the_title() {
-        assert!(super::matches_title(TITLE, "Dracula - Bram Stoker EPUB"));
-    }
-
-    #[test]
-    fn is_false_for_a_release_named_after_another_book() {
-        assert!(!super::matches_title(
-            TITLE,
-            "Frankenstein - Mary Shelley EPUB"
-        ));
-    }
-}

@@ -8,16 +8,13 @@ use tokio::sync::Notify;
 use super::*;
 
 const TODDLER_BOOK: &str = "Moms on Call: Toddler Book by Jennifer Walker, Laura A Hunter EPUB";
-const BABY_BOOK: &str = "Moms on Call: Baby Book by Jennifer Walker, Laura A Hunter EPUB";
-/// Matches the whole title, and is a weak enough format that nothing is badged the best match.
-const FULL_TITLE_BOOK: &str = "Moms on Call – Toddlers: 15 Months-4 Years by Laura Hunter CBZ";
 
-/// Answer a search for exactly `query` with a server error.
-async fn mount_failing_search_for(server: &MockServer, query: &str) {
+/// Answer a search for exactly `query` with the error `status`.
+async fn mount_failing_search_for(server: &MockServer, query: &str, status: u16) {
     Mock::given(method("GET"))
         .and(path("/api/v1/search"))
         .and(query_param("query", query))
-        .respond_with(ResponseTemplate::new(500))
+        .respond_with(ResponseTemplate::new(status))
         .mount(server)
         .await;
 }
@@ -153,48 +150,28 @@ async fn run_search_searches_the_audiobook_category_with_the_same_queries() {
 }
 
 #[tokio::test]
-async fn run_search_reaches_choose_when_prowlarr_fails_after_a_kept_result_that_matches_the_full_title(
-) {
+async fn run_search_reaches_choose_when_prowlarr_fails_after_a_kept_result() {
     let server = MockServer::start().await;
     mount_search_for(
         &server,
         "Moms on Call",
-        json!([release_named("g1", FULL_TITLE_BOOK)]),
+        json!([release_named("g1", TODDLER_BOOK)]),
     )
     .await;
-    mount_failing_search_for(&server, "Toddlers: 15 Months-4 Years").await;
-    mount_search(&server, json!([])).await;
-    let pool = pool_with_prowlarr(&server.uri()).await;
+    mount_failing_search_for(&server, "Toddlers: 15 Months-4 Years", 429).await;
+    mount_search_for(&server, MOMS_QUERIES[0], json!([])).await;
+    // Its own key: a cooldown is kept per address and key, and a later test can be handed this
+    // server's port.
+    let pool = pool_with_prowlarr_key(&server.uri(), "key-ladder-late-429").await;
     let id = looking_request_for(&pool, RequestKind::Ebook, MOMS_TITLE, MOMS_AUTHOR).await;
 
-    run_search(&pool, id).await.unwrap();
+    run_search_with(&pool, id, patience(0, 0)).await.unwrap();
 
     assert_eq!(row(&pool, id).await.state, RequestState::Choose);
     let shown = store::versions(&pool, id).await.unwrap();
     assert_eq!(shown.len(), 1);
-    assert_eq!(shown[0].title, FULL_TITLE_BOOK);
-    assert_eq!(asked_queries(&server).await, MOMS_QUERIES[..3]);
-}
-
-#[tokio::test]
-async fn run_search_gets_stuck_search_failed_when_prowlarr_fails_after_only_a_short_title_match() {
-    let server = MockServer::start().await;
-    mount_search_for(
-        &server,
-        "Moms on Call",
-        json!([release_named("g1", BABY_BOOK)]),
-    )
-    .await;
-    mount_failing_search_for(&server, "Toddlers: 15 Months-4 Years").await;
-    mount_search(&server, json!([])).await;
-    let pool = pool_with_prowlarr(&server.uri()).await;
-    let id = looking_request_for(&pool, RequestKind::Ebook, MOMS_TITLE, MOMS_AUTHOR).await;
-
-    run_search(&pool, id).await.unwrap();
-
-    let stuck = row(&pool, id).await;
-    assert_eq!(stuck.state, RequestState::Stuck);
-    assert_eq!(stuck.stuck_reason, Some(StuckReason::SearchFailed));
+    assert_eq!(shown[0].title, TODDLER_BOOK);
+    assert!(!shown[0].best_match);
     assert_eq!(asked_queries(&server).await, MOMS_QUERIES[..3]);
 }
 
@@ -203,7 +180,7 @@ async fn run_search_gets_stuck_search_failed_when_prowlarr_fails_after_only_drop
     let server = MockServer::start().await;
     let other_book = release_named("g1", "Frankenstein - Mary Shelley EPUB");
     mount_search_for(&server, "Dracula", json!([other_book])).await;
-    mount_failing_search_for(&server, "Dracula Stoker").await;
+    mount_failing_search_for(&server, "Dracula Stoker", 500).await;
     let pool = pool_with_prowlarr(&server.uri()).await;
     let id = looking_request(&pool).await;
 

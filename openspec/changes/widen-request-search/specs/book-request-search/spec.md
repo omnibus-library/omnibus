@@ -89,15 +89,15 @@ The results of every query asked SHALL be merged, with a release that more than 
 - **THEN** the request offers all three and none of them is badged the best match, since each is scored against the full title
 
 ### Requirement: A late Prowlarr failure keeps what was found
-When Prowlarr fails on one query after earlier queries found a kept result that matches the book's full title, the search SHALL stop and end at choosing with what it found. When it fails before any such result, including when only releases kept by the short title were found, the search SHALL retry and give up as it does today, ending stuck with the search-failed reason.
+When Prowlarr fails on one query after earlier queries found a kept result, the search SHALL stop and end at choosing with what it found. When it fails before any kept result, the search SHALL retry and give up as it does today, ending stuck with the search-failed reason.
 
 #### Scenario: Prowlarr goes away partway down the ladder
-- **WHEN** the second query finds a kept release that matches the full title and Prowlarr is unreachable for the third
+- **WHEN** the second query finds a kept release and Prowlarr is unreachable for the third
 - **THEN** the request reaches choosing with that release
 
-#### Scenario: Only a sibling book was found before the failure
-- **WHEN** the second query finds only a release kept by the short title, such as another book of the same series, and Prowlarr fails on the third
-- **THEN** the search does not end at choosing with it, and goes on as when nothing was found
+#### Scenario: The release found was kept only by the short title
+- **WHEN** the second query finds only a release kept by the short title, which may be another book of the same series, and Prowlarr rate limits the third
+- **THEN** the request reaches choosing with that release, not badged the best match
 
 #### Scenario: Prowlarr is down from the start
 - **WHEN** Prowlarr is unreachable for the first query and stays so for the whole retry window

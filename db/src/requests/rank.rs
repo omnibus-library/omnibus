@@ -196,11 +196,6 @@ pub fn names_convertible(releases: &[ProwlarrRelease]) -> bool {
     })
 }
 
-/// Whether a result named `release_title` is close enough to `title` to be that book.
-pub fn matches_title(title: &str, release_title: &str) -> bool {
-    score_title_match(title, release_title) >= MIN_RELEVANCE_SCORE
-}
-
 /// The category Prowlarr is searched in for `kind`.
 pub fn search_category(kind: RequestKind) -> &'static str {
     profile(kind).search_category
@@ -280,8 +275,10 @@ fn assess(
             .size_bytes
             .is_some_and(|s| !profile.sizes.contains(&s))
         || matches!(format, Format::Unreadable);
-    let matches_short = short.is_some_and(|short| matches_title(short, &release.title));
-    let wrong_book = (title_score < MIN_RELEVANCE_SCORE && !matches_short)
+    let is_match = |score: f64| score >= MIN_RELEVANCE_SCORE;
+    let matches_short =
+        short.is_some_and(|short| is_match(score_title_match(short, &release.title)));
+    let wrong_book = !(is_match(title_score) || matches_short)
         || (!author_tokens.is_empty() && !author_tokens.iter().any(|t| words.contains(t)));
     let cause = if wrong_category {
         Some(Rejection::Category)
