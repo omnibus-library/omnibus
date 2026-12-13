@@ -90,9 +90,13 @@ internal fun isLive(state: RequestState): Boolean = state == RequestState.Choose
 internal fun isDownloading(request: BookRequest): Boolean =
     request.state == RequestState.OnItsWay && (request.progress ?: 0.0) < 1.0
 
-/** Whether Cancel is offered: any request still going, until its download is complete. */
+/** Whether Cancel is offered: any request still going or stuck, until its download is complete. */
 internal fun isCancellable(request: BookRequest): Boolean =
-    if (request.state == RequestState.OnItsWay) isDownloading(request) else isLive(request.state)
+    if (request.state == RequestState.OnItsWay) {
+        isDownloading(request)
+    } else {
+        isLive(request.state) || request.state == RequestState.Stuck
+    }
 
 /** Whether [viewer] may cancel [request]: anyone who can pick versions, or the reader who made it. */
 internal fun canCancel(viewer: RequestViewer, request: BookRequest): Boolean =

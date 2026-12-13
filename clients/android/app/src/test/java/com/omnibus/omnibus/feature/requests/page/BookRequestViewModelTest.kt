@@ -1040,7 +1040,7 @@ class BookRequestViewModelTest : DescribeSpec({
         it("sends nothing for a request that can no longer be cancelled") {
             val uuid = randomString()
             val finished = request(uuid, 5, RequestState.OnItsWay).copy(progress = 1.0)
-            val (vm, requests) = cancellablePage(uuid, finished, request(uuid, 6, RequestState.Stuck))
+            val (vm, requests) = cancellablePage(uuid, finished, request(uuid, 6, RequestState.Cancelled))
 
             vm.cancel(5)
             vm.cancel(6)
