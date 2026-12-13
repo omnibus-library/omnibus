@@ -13,7 +13,9 @@
   - `search_queries_skips_the_author_step_for_a_book_with_no_author`
   - `search_queries_never_repeats_a_query_ignoring_case`
   - `search_queries_leaves_a_numeral_joined_by_a_hyphen_alone` and `search_queries_swaps_a_numeral_beside_a_colon_or_a_bracket`
-  - `search_queries_drops_dotted_and_mixed_case_credentials` and `search_queries_keeps_a_surname_written_in_capitals`
+  - `search_queries_drops_dotted_and_mixed_case_credentials` and `search_queries_drops_stacked_degrees_and_generational_suffixes`
+  - `search_queries_keeps_a_surname_written_in_capitals` and `search_queries_keeps_a_surname_that_spells_a_credential_in_another_case`
+  - `search_queries_leaves_a_numeral_joined_by_a_dot_or_a_slash_alone`
   - `search_queries_keeps_an_unspaced_en_dash_range_whole` and `search_queries_cuts_at_an_unspaced_em_dash`
   - `search_queries_keeps_combining_marks_when_dropping_punctuation`
   - the `short_title` tests

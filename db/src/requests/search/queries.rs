@@ -10,16 +10,17 @@ use regex::Regex;
 /// `I` is left out: it is mostly the pronoun, as in `I Am Legend`.
 const ROMAN_NUMERALS: [&str; 9] = ["II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
-/// Words after an author's name that are not part of it, lower-case and without dots, so
-/// `M.D.`, `Ph.D` and `PhD` are one.
-const CREDENTIALS: [&str; 21] = [
-    "rn", "bsn", "msn", "lpn", "np", "cnm", "ibclc", "md", "do", "phd", "psyd", "edd", "mph", "ms",
-    "ma", "mba", "jd", "dds", "dvm", "jr", "sr",
+/// Words after an author's name that are not part of it, in their usual case and without dots,
+/// so `M.D.` and `Ph.D` count but a surname such as `Do` or `Ma` does not.
+const CREDENTIALS: [&str; 32] = [
+    "RN", "BSN", "MSN", "LPN", "NP", "CNM", "IBCLC", "MD", "DO", "PhD", "PsyD", "EdD", "MPH", "MS",
+    "MA", "MBA", "JD", "DDS", "DVM", "FAAP", "LCSW", "DNP", "RD", "RDN", "CPNP", "MSW", "LMFT",
+    "Jr", "Sr", "II", "III", "IV",
 ];
 
-/// Dashes that join the two sides of a range or compound, so a numeral beside one is no
-/// series number.
-const JOINERS: [char; 3] = ['-', '–', '—'];
+/// What joins the two sides of a range, compound or number, so a numeral beside one is no
+/// series number: `Months-4`, `Ages 3–5`, `4.0`, `24/7`.
+const JOINERS: [char; 5] = ['-', '–', '—', '.', '/'];
 
 /// A short or tail title under this many characters is too common to search for alone.
 const MIN_PART_CHARS: usize = 4;
@@ -115,7 +116,7 @@ fn last_name_of(author: &str) -> Option<&str> {
 }
 
 fn is_credential(word: &str) -> bool {
-    CREDENTIALS.contains(&word.replace('.', "").to_lowercase().as_str())
+    CREDENTIALS.contains(&word.replace('.', "").as_str())
 }
 
 /// The free-text queries a request's search asks Prowlarr, in order, without repeats.

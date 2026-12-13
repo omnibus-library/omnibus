@@ -29,7 +29,7 @@ The search SHALL NOT ask a query that matches an earlier one in the ladder, igno
 - **THEN** the search does not ask `II`
 
 #### Scenario: A numeral joined to a word by a dash
-- **WHEN** a request is made for a book titled `Toddlers: 15 Months-4 Years`
+- **WHEN** a request is made for a book titled `Toddlers: 15 Months-4 Years` or `Industry 4.0`
 - **THEN** no query rewrites the `4` as `IV`
 
 #### Scenario: A range is not a subtitle
@@ -37,7 +37,7 @@ The search SHALL NOT ask a query that matches an earlier one in the ladder, igno
 - **THEN** the search does not ask `Ages 3`
 
 ### Requirement: The author is asked only as a last name
-The author SHALL appear only in the last query, as the last word of the first author's name after dropping trailing credentials, such as `RN`, `BSN`, `PhD` or `MD`, however they are capitalised or dotted. A surname written in capitals is not a credential. A book with no author SHALL skip that query.
+The author SHALL appear only in the last query, as the last word of the first author's name after dropping trailing credentials, such as `RN`, `BSN`, `PhD` or `MD`, with or without dots. A surname that is not a credential, or only spells one in another case, such as `KING` or `Do`, stays. A book with no author SHALL skip that query.
 
 #### Scenario: An author with credentials
 - **WHEN** a request is made for a book whose first author is `Jennifer Walker RN BSN`
@@ -46,6 +46,10 @@ The author SHALL appear only in the last query, as the last word of the first au
 #### Scenario: A surname in capitals
 - **WHEN** a request is made for a book whose first author is `Stephen KING`
 - **THEN** the last query ends in `KING`
+
+#### Scenario: A surname that spells a credential in another case
+- **WHEN** a request is made for a book whose first author is `Anh Do`
+- **THEN** the last query ends in `Do`
 
 ### Requirement: The search stops at a best match
 The search SHALL stop asking queries once the results gathered so far include a best match. Otherwise it SHALL ask every query in the ladder.

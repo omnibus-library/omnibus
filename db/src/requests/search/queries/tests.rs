@@ -105,6 +105,15 @@ fn search_queries_leaves_a_numeral_joined_by_a_hyphen_alone() {
 }
 
 #[test]
+fn search_queries_leaves_a_numeral_joined_by_a_dot_or_a_slash_alone() {
+    let version = search_queries("Industry 4.0", "");
+    let hours = search_queries("Open 24/7", "");
+
+    assert!(!version.iter().any(|q| q.contains("IV")));
+    assert!(!hours.iter().any(|q| q.contains("VII")));
+}
+
+#[test]
 fn search_queries_swaps_a_numeral_beside_a_colon_or_a_bracket() {
     assert!(asks(
         &search_queries("Dune 2: Messiah", ""),
@@ -126,6 +135,24 @@ fn search_queries_drops_dotted_and_mixed_case_credentials() {
     assert_eq!(karp.last().map(String::as_str), Some("Toddler Book Karp"));
     assert_eq!(lee.last().map(String::as_str), Some("Toddler Book Lee"));
     assert_eq!(psy.last().map(String::as_str), Some("Toddler Book Lee"));
+}
+
+#[test]
+fn search_queries_drops_stacked_degrees_and_generational_suffixes() {
+    let karp = search_queries("Toddler Book", "Harvey Karp MD FAAP");
+    let smith = search_queries("Toddler Book", "John Smith III");
+
+    assert_eq!(karp.last().map(String::as_str), Some("Toddler Book Karp"));
+    assert_eq!(smith.last().map(String::as_str), Some("Toddler Book Smith"));
+}
+
+#[test]
+fn search_queries_keeps_a_surname_that_spells_a_credential_in_another_case() {
+    let do_ = search_queries("Toddler Book", "Anh Do");
+    let ma = search_queries("Toddler Book", "Yo-Yo Ma");
+
+    assert_eq!(do_.last().map(String::as_str), Some("Toddler Book Do"));
+    assert_eq!(ma.last().map(String::as_str), Some("Toddler Book Ma"));
 }
 
 #[test]

@@ -14,7 +14,7 @@ A book request asks Prowlarr one free-text query: the book's title followed by i
   5. the title with roman numerals swapped for arabic ones, or the reverse, leaving a numeral joined to a word by a dash alone (`Months-4`);
   6. the short title (or the full title when it has no cut) followed by the author's last name.
 - A short or tail title under four characters is not asked.
-- The author appears only in the last query, as a last name: the last word of the first author, with trailing credentials such as `RN`, `BSN`, `PhD` or `MD` dropped, however they are capitalised or dotted.
+- The author appears only in the last query, as a last name: the last word of the first author, with trailing credentials such as `RN`, `BSN`, `PhD` or `MD` dropped, with or without dots.
 - The ladder stops at the first query that yields a best-match result. Otherwise every query runs, and their results are merged, without duplicates, before ranking.
 - A result is kept when its title matches the full title or the short title. Its score, and so the best-match badge, use the full title alone, whatever query found it, so a short query can't make a sibling book the best match.
 - A version the request already gave up can't end the ladder at a best match. It is still removed from what is offered afterwards.
