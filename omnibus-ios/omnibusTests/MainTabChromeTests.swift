@@ -64,9 +64,10 @@ import Testing
 
 // MARK: - What closes when clubs are turned off
 
-@Test func onlyTheClubsScreensCloseWhenClubsAreTurnedOff() {
+@MainActor @Test func onlyTheClubsScreensCloseWhenClubsAreTurnedOff() {
     #expect(Destination.clubs.isClubScreen)
     #expect(Destination.club(id: 1).isClubScreen)
+    #expect(Destination.clubList(ClubListRoute(list: .upNext, model: ClubDetailModel(id: 1))).isClubScreen)
     #expect(!Destination.book(uuid: "u").isClubScreen)
     #expect(!Destination.wishlists.isClubScreen)
 }
