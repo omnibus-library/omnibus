@@ -553,8 +553,8 @@ pub(super) async fn delete_keep_request_cover(
 /// nothing counted. One stuck because its finished download could not be added to the library
 /// (`couldnt_add`) goes back to `on_its_way` and only the adding is tried again: the download
 /// is kept, nothing is searched or fetched, and nothing is counted. A stuck request is refused
-/// once its reader has asked for the same book again. Only a reader who can pick versions, or
-/// an admin, can do this.
+/// once its reader has asked for the same book again or has too many requests in progress.
+/// Only a reader who can pick versions, or an admin, can do this.
 #[utoipa::path(
     post,
     path = "/api/requests/{id}/retry",
@@ -567,7 +567,7 @@ pub(super) async fn delete_keep_request_cover(
         (status = 403, description = "Your account can't pick versions."),
         (status = 404, description = "Book requests are off on this server, or there is no such request."),
         (status = 409, description = "The request is past searching: it is waiting on a pick or was picked, or it is stuck and its reader asked for the same book since."),
-        (status = 429, description = "You started too many requests lately, or have too many in progress."),
+        (status = 429, description = "You started too many requests lately, or the request's reader has too many in progress."),
     ),
 )]
 pub(super) async fn post_retry_request(
@@ -592,10 +592,14 @@ pub(super) async fn post_retry_request(
         Ok(RequestState::Looking) => search_again(&state, user.id, id),
         Ok(_) => state.request_kick().notify_one(),
         Err(RequestError::WrongState) => {
-            return (StatusCode::CONFLICT, "this request can't be searched again").into_response();
+            return (
+                StatusCode::CONFLICT,
+                "this request can't be searched again: it isn't stuck, or its reader has asked for the book again",
+            )
+                .into_response();
         }
         Err(RequestError::TooManyLive) => {
-            return too_many("you have too many requests in progress");
+            return too_many("its reader has too many requests in progress");
         }
         Err(e) => return internal("restart request", e),
     }

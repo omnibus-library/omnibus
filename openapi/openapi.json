@@ -8302,7 +8302,7 @@
           "Requests"
         ],
         "summary": "Try a request again",
-        "description": "Searches again for a request that is `stuck` or still `looking`, and puts it back to\n`looking`; poll `GET /api/requests/{id}` as after a start. That counts as a start toward\nthe rate limit. A request stuck on a stopped download (`stopped_moving`) instead drops that\ndownload and goes back to `choose` among the other versions, with nothing searched and\nnothing counted. One stuck because its finished download could not be added to the library\n(`couldnt_add`) goes back to `on_its_way` and only the adding is tried again: the download\nis kept, nothing is searched or fetched, and nothing is counted. A stuck request is refused\nonce its reader has asked for the same book again. Only a reader who can pick versions, or\nan admin, can do this.",
+        "description": "Searches again for a request that is `stuck` or still `looking`, and puts it back to\n`looking`; poll `GET /api/requests/{id}` as after a start. That counts as a start toward\nthe rate limit. A request stuck on a stopped download (`stopped_moving`) instead drops that\ndownload and goes back to `choose` among the other versions, with nothing searched and\nnothing counted. One stuck because its finished download could not be added to the library\n(`couldnt_add`) goes back to `on_its_way` and only the adding is tried again: the download\nis kept, nothing is searched or fetched, and nothing is counted. A stuck request is refused\nonce its reader has asked for the same book again or has too many requests in progress.\nOnly a reader who can pick versions, or an admin, can do this.",
         "operationId": "retry_book_request",
         "parameters": [
           {
@@ -8340,7 +8340,7 @@
             "description": "The request is past searching: it is waiting on a pick or was picked, or it is stuck and its reader asked for the same book since."
           },
           "429": {
-            "description": "You started too many requests lately, or have too many in progress."
+            "description": "You started too many requests lately, or the request's reader has too many in progress."
           }
         }
       }
