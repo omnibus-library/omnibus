@@ -703,9 +703,9 @@ pub(super) async fn post_choose_version(
 ///
 /// The request reads `cancelled` at once. The download is told to stop a few seconds later
 /// (see `cancel_at`), so `DELETE /api/requests/{id}/cancel` can take the cancel back until
-/// then. Only a request that is searching, waiting on a pick, picked or still downloading can
-/// be cancelled. Only the reader who made the request, a reader who can pick versions, or an
-/// admin, can do this.
+/// then. Only a request that is searching, waiting on a pick, picked, still downloading or
+/// stuck can be cancelled. Only the reader who made the request, a reader who can pick
+/// versions, or an admin, can do this.
 #[utoipa::path(
     post,
     path = "/api/requests/{id}/cancel",
@@ -717,7 +717,7 @@ pub(super) async fn post_choose_version(
         (status = 401, description = "You aren't signed in."),
         (status = 403, description = "The request is another reader's and your account can't pick versions."),
         (status = 404, description = "Book requests are off on this server, or there is no such request."),
-        (status = 409, description = "The request can't be cancelled now: it is stuck, already cancelled or fully downloaded."),
+        (status = 409, description = "The request is already cancelled or fully downloaded."),
     ),
 )]
 pub(super) async fn post_cancel_request(
@@ -733,9 +733,11 @@ pub(super) async fn post_cancel_request(
             state.request_kick().notify_one();
             answer(&state, id, &user).await
         }
-        Err(RequestError::WrongState) => {
-            (StatusCode::CONFLICT, "this request can't be cancelled").into_response()
-        }
+        Err(RequestError::WrongState) => (
+            StatusCode::CONFLICT,
+            "this request is already cancelled or downloaded",
+        )
+            .into_response(),
         Err(e) => internal("cancel request", e),
     }
 }

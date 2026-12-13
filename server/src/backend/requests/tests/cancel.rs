@@ -40,7 +40,7 @@ mod post_cancel_request {
     }
 
     #[tokio::test]
-    async fn answers_409_for_a_request_that_is_stuck() {
+    async fn cancels_a_stuck_request() {
         let (app, _, pool) = fixture_book_requests(true).await;
         let (ada, token) = requester(&pool, "ada").await;
         let uuid = seed_book(&pool, "Dracula").await;
@@ -49,7 +49,27 @@ mod post_cancel_request {
 
         let res = send(&app, "POST", &cancel_uri(id), Some(&token), None).await;
 
+        assert_eq!(res.status(), StatusCode::OK);
+        let body: BookRequest = body_json(res).await;
+        assert_eq!(body.state, RequestState::Cancelled);
+        assert!(body.cancel_at.is_some());
+    }
+
+    #[tokio::test]
+    async fn says_why_when_already_cancelled() {
+        let (app, _, pool) = fixture_book_requests(true).await;
+        let (ada, token) = requester(&pool, "ada").await;
+        let uuid = seed_book(&pool, "Dracula").await;
+        let id = seed_request(&pool, ada, &uuid).await;
+        send(&app, "POST", &cancel_uri(id), Some(&token), None).await;
+
+        let res = send(&app, "POST", &cancel_uri(id), Some(&token), None).await;
+
         assert_eq!(res.status(), StatusCode::CONFLICT);
+        assert_eq!(
+            body_text(res).await,
+            "this request is already cancelled or downloaded"
+        );
     }
 
     #[tokio::test]

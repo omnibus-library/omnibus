@@ -10,15 +10,15 @@ use super::{row_to_request, RequestError, RequestRow, COLUMNS, DOWNLOADING, LIVE
 pub const CANCEL_GRACE_SECS: i64 = 10;
 
 /// Cancel request `id` for user `by` at `now`: it reads `cancelled` at once, and the
-/// download is removed once [`CANCEL_GRACE_SECS`] pass. [`RequestError::WrongState`] unless the
-/// request is still going: not stuck, cancelled or fully downloaded. One statement, so a
-/// double click cancels once.
+/// download is removed once [`CANCEL_GRACE_SECS`] pass. A stuck request qualifies, whatever its
+/// reason. [`RequestError::WrongState`] unless the request is still open: not cancelled or
+/// fully downloaded. One statement, so a double click cancels once.
 pub async fn cancel(pool: &SqlitePool, id: i64, by: i64, now: i64) -> Result<(), RequestError> {
     let moved = sqlx::query(&format!(
         "UPDATE book_requests
          SET prior_state = state, state = 'cancelled', cancelled_by = ?, cancel_at = ?,
              updated_at = {NOW}
-         WHERE id = ? AND (state IN ('looking', 'choose', 'chosen') OR {DOWNLOADING})"
+         WHERE id = ? AND (state IN ('looking', 'choose', 'chosen', 'stuck') OR {DOWNLOADING})"
     ))
     .bind(by)
     .bind(now + CANCEL_GRACE_SECS)

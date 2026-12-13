@@ -8019,7 +8019,7 @@
           "Requests"
         ],
         "summary": "Cancel a request",
-        "description": "The request reads `cancelled` at once. The download is told to stop a few seconds later\n(see `cancel_at`), so `DELETE /api/requests/{id}/cancel` can take the cancel back until\nthen. Only a request that is searching, waiting on a pick, picked or still downloading can\nbe cancelled. Only the reader who made the request, a reader who can pick versions, or an\nadmin, can do this.",
+        "description": "The request reads `cancelled` at once. The download is told to stop a few seconds later\n(see `cancel_at`), so `DELETE /api/requests/{id}/cancel` can take the cancel back until\nthen. Only a request that is searching, waiting on a pick, picked, still downloading or\nstuck can be cancelled. Only the reader who made the request, a reader who can pick\nversions, or an admin, can do this.",
         "operationId": "cancel_book_request",
         "parameters": [
           {
@@ -8054,7 +8054,7 @@
             "description": "Book requests are off on this server, or there is no such request."
           },
           "409": {
-            "description": "The request can't be cancelled now: it is stuck, already cancelled or fully downloaded."
+            "description": "The request is already cancelled or fully downloaded."
           }
         }
       },

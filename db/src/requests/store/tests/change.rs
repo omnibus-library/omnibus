@@ -28,15 +28,34 @@ mod cancel {
     }
 
     #[tokio::test]
-    async fn refuses_a_request_that_is_stuck_cancelled_fully_downloaded_or_ready() {
+    async fn moves_a_stuck_request_to_cancelled_when_it_found_nothing() {
         let pool = pool().await;
         let id = start_looking(&pool).await;
-        for (state, progress) in [
-            ("stuck", "NULL"),
-            ("cancelled", "NULL"),
-            ("on_its_way", "1"),
-            ("ready", "1"),
-        ] {
+        sqlx::query(
+            "UPDATE book_requests SET state = 'stuck', stuck_reason = 'not_found',
+             stuck_detail = 'No match on any indexer' WHERE id = ?",
+        )
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        cancel(&pool, id, 1, NOW).await.unwrap();
+
+        let row = state_of(&pool, id).await;
+        assert_eq!(row.state, RequestState::Cancelled);
+        assert_eq!(row.prior_state, Some(RequestState::Stuck));
+        assert_eq!(row.cancelled_by, Some(1));
+        assert_eq!(row.cancel_at, Some(NOW + CANCEL_GRACE_SECS));
+        assert_eq!(row.stuck_reason, Some(StuckReason::NotFound));
+        assert_eq!(row.stuck_detail.as_deref(), Some("No match on any indexer"));
+    }
+
+    #[tokio::test]
+    async fn refuses_a_request_already_cancelled_fully_downloaded_or_ready() {
+        let pool = pool().await;
+        let id = start_looking(&pool).await;
+        for (state, progress) in [("cancelled", "NULL"), ("on_its_way", "1"), ("ready", "1")] {
             sqlx::query(&format!(
                 "UPDATE book_requests SET state = '{state}', progress = {progress} WHERE id = ?"
             ))
