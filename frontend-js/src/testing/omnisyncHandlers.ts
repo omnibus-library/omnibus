@@ -50,6 +50,8 @@ export function aWireReadyStatus(
     map: {
       pair,
       coverage: 0.97,
+      audio_coverage: 0.99,
+      abridged: false,
       model_id: "conformer-ctc-small-v1",
       stale: false,
       finished_at: NOW - 3600,
