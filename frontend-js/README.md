@@ -50,8 +50,8 @@ home and `/account` redirects to it.
 Book detail is a hero (the cover on its stage, your stars and the household's,
 Continue or Listen, the status and More menus) over four tabs, Overview, Reviews & Journal,
 Highlights and Files & Details, whose ribbon bookmark slides under the
-open tab and whose panels turn like a page (a View Transition, with a CSS fallback
-and no motion under reduced motion). Overview holds the description, editable
+open tab and whose panels slide in from the side of the tab picked, as on iOS (a
+click mid-slide lands at once; no motion under reduced motion). Overview holds the description, editable
 genre and tag chips, your reading and the household's time in the book (from
 `GET /api/books/{uuid}/household`), and related books. Reviews & Journal has your review
 (one-tap stars, public text and private notes, a spoiler flag, and a Share dialog that
@@ -302,7 +302,7 @@ shell provides it.
   `refusal`, the library's `filters`, `saveAsShelf`, `libraryView`, `seriesStacks`,
   `seriesInProgress`, `shelfLens`, the clubs' `clubsView`, `clubView` and `notesView` (which of your highlights are the club's, the latest note), the highlight audiences' `audience`, `sorting`, `bulkMetadata` and `inlineEdit`, the editor's `metadata` (form
   schema, the rules a field is refused by and the override diff), `dirty`,
-  `editionFields` and `fetch`, the View Transition helper `viewTransition`, `uploads`,
+  `editionFields` and `fetch`, `uploads`,
   check-in's `checkInFlow` and `scan`, `findCopy`, the wishlists' `wishlistView` (scope, headings,
   holdings badges, what each row can request and the add panel's lookup results), the book
   requests' `requestView` and the Requests list's `requestGroups`, the

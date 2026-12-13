@@ -47,6 +47,7 @@ import {
   WIRE_ADA,
 } from "../../testing/wire";
 import { BookDetail } from "./BookDetail";
+import { panelSlidIn } from "./BookTabs";
 
 const EPUB = aWireFile({ id: 11, format: "EPUB" });
 const AUDIO = aWireFile({
@@ -183,6 +184,7 @@ const openTab = async (canvas: Canvas, userEvent: User, name: string) => {
       "true",
     ),
   );
+  await panelSlidIn();
   return within(canvas.getByRole("tabpanel", { name }));
 };
 
