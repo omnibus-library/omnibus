@@ -85,8 +85,10 @@ export function useCancel(id: number, refocus: () => void) {
 export function useRetry(id: number, onTried: () => void) {
   const toast = useToast();
   const answer = useAnswer(id);
+  const hold = useHoldPolls(id);
   return useMutation({
     mutationFn: () => retryBookRequest(id),
+    onMutate: hold,
     onSuccess: (tried) => {
       const refreshed = answer(tried);
       onTried();

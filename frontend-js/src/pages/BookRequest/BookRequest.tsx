@@ -517,9 +517,12 @@ function TryAgain({
     <Button
       variant="primary"
       data-testid="request-try-again"
-      disabled={busy}
+      // aria-disabled, not disabled: a control that disables itself drops the keyboard's focus.
+      aria-disabled={busy}
       aria-busy={retry.isPending}
-      onClick={() => retry.mutate()}
+      onClick={() => {
+        if (!busy) retry.mutate();
+      }}
     >
       <BusyLabel busy={retry.isPending} label="Try again" busyLabel="Trying…" />
     </Button>
@@ -656,7 +659,7 @@ function Lane({
   const [focusVersions, setFocusVersions] = useState(false);
   const swap = useSwap(request.id, () => setFocusVersions(true));
   const retry = useRetry(request.id, focusTitle);
-  // One write at a time on the lane, so a late answer can't overwrite a newer one.
+  // Cancel, swap and retry wait for each other, so a late answer can't overwrite a newer one.
   const busy = cancel.isPending || swap.isPending || retry.isPending;
   const now = useNowPast(request.cancelAt);
   // Anyone may read a request; picking versions is a permission of its own, and its maker may always cancel.

@@ -1545,8 +1545,12 @@ export const CancelWaitsWhileTryAgainIsRunning: Story = {
     const cancel = canvas.getByRole("button", { name: "Cancel request" });
     await expect(cancel).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(cancel);
-    await expect(fake.writes).toEqual([]);
+    // Once the held retry lands, a cancel sent by that click would long since have reached the fake.
     held.release();
+    await waitFor(() =>
+      expect(canvas.getByTestId("request-state")).toHaveTextContent("Looking"),
+    );
+    await expect(fake.writes).toEqual([]);
   },
 };
 
@@ -1569,10 +1573,17 @@ export const TryAgainWaitsWhileCancelIsRunning: Story = {
       await canvas.findByRole("button", { name: "Cancel request" }),
     );
 
-    await expect(
-      canvas.getByRole("button", { name: "Try again" }),
-    ).toBeDisabled();
+    const tryAgain = canvas.getByRole("button", { name: "Try again" });
+    await expect(tryAgain).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(tryAgain);
+    // Once the held cancel lands, a retry sent by that click would long since have reached the fake.
     held.release();
+    await waitFor(() =>
+      expect(canvas.getByTestId("request-state")).toHaveTextContent(
+        "Cancelled",
+      ),
+    );
+    await expect(fake.writes).toEqual([]);
   },
 };
 
