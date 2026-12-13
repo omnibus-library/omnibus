@@ -85,7 +85,7 @@ function Page({ book }: { book: Detail }) {
   const rating = useMyRating(book.uuid);
   const [dialog, setDialog] = useState<BookDialog | null>(null);
   // Takes the reader to "Read your review" where the Reviews tab shows one, else their rating, else its composer when the stars can't take focus.
-  // Each of these waits for the turn to be drawn, and does nothing if the reader has picked another tab meanwhile.
+  // Each of these waits for the panel to slide in and lay out (your review's clamp is measured then), and does nothing if the reader has picked another tab meanwhile.
   const leaveReview = async () => {
     await selectTab("reviews", true);
     if (!stillOn("reviews")) return;
@@ -101,7 +101,6 @@ function Page({ book }: { book: Detail }) {
     });
   };
   // Focus lands on the tab, so the next Tab goes into the reviews rather than back to the hero.
-  // The scroll waits for the turn: one that ran under it would paint the snapshots over the top bar.
   const openReviews = async () => {
     await selectTab("reviews", true);
     if (!stillOn("reviews")) return;

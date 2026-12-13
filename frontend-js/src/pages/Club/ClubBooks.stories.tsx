@@ -7,6 +7,7 @@ import {
   PEOPLE,
   sundayReaders,
 } from "../../testing/clubHandlers";
+import { panelSlidIn } from "../BookDetail/BookTabs";
 import type { Club } from "./Club";
 import { clubMeta, opened, story, writes } from "./clubStoryMeta";
 
@@ -27,6 +28,7 @@ async function openBooks(
 ) {
   await opened(canvas, name);
   await userEvent.click(canvas.getByRole("tab", { name: "Books" }));
+  await panelSlidIn();
   return within(await canvas.findByRole("tabpanel", { name: "Books" }));
 }
 
