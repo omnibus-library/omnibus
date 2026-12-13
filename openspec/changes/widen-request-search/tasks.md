@@ -2,7 +2,7 @@
 
 ## 1. The query ladder
 
-- [ ] 1.1 Add `db/src/requests/search/queries.rs` with `search_queries(title, author)` building the six steps (full, short, tail, no punctuation, numeral swap, short or full title + last name), skipping empty, repeated and under-four-character short/tail queries. Verify with unit tests in `db/src/requests/search/queries/tests.rs`:
+- [x] 1.1 Add `db/src/requests/search/queries.rs` with `search_queries(title, author)` building the six steps (full, short, tail, no punctuation, numeral swap, short or full title + last name), skipping empty, repeated and under-four-character short/tail queries. Verify with unit tests in `db/src/requests/search/queries/tests.rs`:
   - `search_queries_asks_the_full_then_the_short_title_when_the_title_has_a_subtitle`
   - `search_queries_asks_a_plain_title_and_then_the_title_with_the_last_name`
   - `search_queries_skips_a_tail_shorter_than_four_characters`

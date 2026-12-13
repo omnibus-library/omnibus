@@ -4,6 +4,8 @@
 //! reasons, but the reason and the detail, which says what was searched and found, differ. A Prowlarr that is briefly
 //! unreachable or rate limiting is retried for a while before the request gives up.
 
+pub mod queries;
+
 use std::time::{Duration, Instant};
 
 use omnibus_shared::{ReleaseProtocol, RequestKind, RequestState, StuckReason};
