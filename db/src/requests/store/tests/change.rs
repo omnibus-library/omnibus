@@ -31,14 +31,12 @@ mod cancel {
     async fn moves_a_stuck_request_to_cancelled_when_it_found_nothing() {
         let pool = pool().await;
         let id = start_looking(&pool).await;
-        sqlx::query(
-            "UPDATE book_requests SET state = 'stuck', stuck_reason = 'not_found',
-             stuck_detail = 'No match on any indexer' WHERE id = ?",
+        update(
+            &pool,
+            id,
+            "state = 'stuck', stuck_reason = 'not_found', stuck_detail = 'No match on any indexer'",
         )
-        .bind(id)
-        .execute(&pool)
-        .await
-        .unwrap();
+        .await;
 
         cancel(&pool, id, 1, NOW).await.unwrap();
 
@@ -128,14 +126,12 @@ mod undo_cancel {
     async fn restores_a_stuck_request_with_its_reason_and_detail() {
         let pool = pool().await;
         let id = start_looking(&pool).await;
-        sqlx::query(
-            "UPDATE book_requests SET state = 'stuck', stuck_reason = 'not_found',
-             stuck_detail = 'No match on any indexer' WHERE id = ?",
+        update(
+            &pool,
+            id,
+            "state = 'stuck', stuck_reason = 'not_found', stuck_detail = 'No match on any indexer'",
         )
-        .bind(id)
-        .execute(&pool)
-        .await
-        .unwrap();
+        .await;
         cancel(&pool, id, 1, NOW).await.unwrap();
 
         let restored = undo_cancel(&pool, id, NOW + 7, 5).await.unwrap();
@@ -168,6 +164,24 @@ mod undo_cancel {
         assert_eq!(restored.state, RequestState::Stuck);
         let new = state_of(&pool, again.request.id).await;
         assert_eq!(new.state, RequestState::Looking);
+    }
+
+    #[tokio::test]
+    async fn restores_a_stuck_request_when_the_reader_holds_the_live_limit() {
+        let pool = pool().await;
+        let id = start_looking(&pool).await;
+        set_state(&pool, id, "stuck").await;
+        cancel(&pool, id, 1, NOW).await.unwrap();
+        let ada = state_of(&pool, id).await.user_id;
+        for n in 2..4 {
+            start(&pool, ada, &format!("book-{n}"), RequestKind::Ebook, 5)
+                .await
+                .unwrap();
+        }
+
+        let restored = undo_cancel(&pool, id, NOW + 1, 2).await.unwrap();
+
+        assert_eq!(restored.state, RequestState::Stuck);
     }
 
     #[tokio::test]
