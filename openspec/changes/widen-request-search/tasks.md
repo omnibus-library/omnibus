@@ -12,7 +12,7 @@
   - `search_queries_uses_the_last_name_without_credentials`
   - `search_queries_skips_the_author_step_for_a_book_with_no_author`
   - `search_queries_never_repeats_a_query_ignoring_case`
-- [ ] 1.2 Keep a release in `rank.rs` when its title matches the full or the short title (the `short_title` split shared with `search_queries`); its score and the best-match badge stay on the full title. Verify with unit tests in `db/src/requests/rank/tests.rs`:
+- [x] 1.2 Keep a release in `rank.rs` when its title matches the full or the short title (the `short_title` split shared with `search_queries`); its score and the best-match badge stay on the full title. Verify with unit tests in `db/src/requests/rank/tests.rs`:
   - `keeps_a_release_that_matches_only_the_short_title`
   - `keeps_but_never_badges_a_sibling_book_that_shares_the_short_title`
   - `drops_a_release_that_matches_neither_the_full_nor_the_short_title`
