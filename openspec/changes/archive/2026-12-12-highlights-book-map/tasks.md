@@ -40,11 +40,11 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Run the frontend-js checks from `frontend-js/README.md` (biome, tsc, vitest unit and storybook) and `just lint-css`, then `ui-validate` on a 512-highlight book and a 15-highlight book at 1440px and 390px against `browsing_book_details.md`, and `openspec validate highlights-book-map --strict`
+- [x] 7.1 Run the frontend-js checks from `frontend-js/README.md` (biome, tsc, vitest unit and storybook) and `just lint-css`, then `ui-validate` on a 512-highlight book and a 15-highlight book at 1440px and 390px against `browsing_book_details.md`, and `openspec validate highlights-book-map --strict`
 
 ## Workflow follow-up
 
 - iOS ships the map, search and filters on `BookHighlightsTab` in OMNI-3235; bring them to Android `HighlightsSections.kt` in a follow-up change.
 - Consider a within-document position on the highlight wire type, so single-document books can get a map.
-- Once shipped, move the Figma "Proposal 2 · Book Map" section's status to Shipped with the PR and date.
+- Figma: the Book Map comps are folded into Core's `Book Details (Web)` and `(Mobile)` pages, both marked Shipped.
 - Archive the change after review.
