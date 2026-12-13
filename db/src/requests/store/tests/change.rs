@@ -125,6 +125,52 @@ mod undo_cancel {
     }
 
     #[tokio::test]
+    async fn restores_a_stuck_request_with_its_reason_and_detail() {
+        let pool = pool().await;
+        let id = start_looking(&pool).await;
+        sqlx::query(
+            "UPDATE book_requests SET state = 'stuck', stuck_reason = 'not_found',
+             stuck_detail = 'No match on any indexer' WHERE id = ?",
+        )
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        cancel(&pool, id, 1, NOW).await.unwrap();
+
+        let restored = undo_cancel(&pool, id, NOW + 7, 5).await.unwrap();
+
+        assert_eq!(restored.state, RequestState::Stuck);
+        assert_eq!(restored.stuck_reason, Some(StuckReason::NotFound));
+        assert_eq!(
+            restored.stuck_detail.as_deref(),
+            Some("No match on any indexer")
+        );
+        assert_eq!(restored.prior_state, None);
+        assert_eq!(restored.cancelled_by, None);
+        assert_eq!(restored.cancel_at, None);
+    }
+
+    #[tokio::test]
+    async fn restores_a_stuck_request_when_a_new_request_for_the_book_is_live() {
+        let pool = pool().await;
+        let id = start_looking(&pool).await;
+        set_state(&pool, id, "stuck").await;
+        cancel(&pool, id, 1, NOW).await.unwrap();
+        let ada = state_of(&pool, id).await.user_id;
+        let again = start(&pool, ada, "book-1", RequestKind::Ebook, 5)
+            .await
+            .unwrap();
+
+        let restored = undo_cancel(&pool, id, NOW + 1, 5).await.unwrap();
+
+        assert!(again.created);
+        assert_eq!(restored.state, RequestState::Stuck);
+        let new = state_of(&pool, again.request.id).await;
+        assert_eq!(new.state, RequestState::Looking);
+    }
+
+    #[tokio::test]
     async fn refuses_from_the_moment_the_grace_ends() {
         let pool = pool().await;
         let id = start_looking(&pool).await;
