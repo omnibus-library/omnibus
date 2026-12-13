@@ -33,7 +33,6 @@ struct ClubListScreen: View {
     @Environment(\.palette) private var palette
     @Environment(\.openDestination) private var openDestination
     @Environment(AppState.self) private var app
-    @State private var picker: ClubBookPurpose?
 
     var body: some View {
         let tone = route.model.palette(over: palette)
@@ -44,14 +43,16 @@ struct ClubListScreen: View {
             case .upNext:
                 ClubUpNextList(
                     model: route.model, viewerId: app.user?.id,
-                    onSuggest: { picker = .suggest },
+                    onSuggest: { route.model.listPicker = .suggest },
                     onOpenBook: open
                 )
             case .pastBooks:
                 ClubPastBooksList(model: route.model, onOpenBook: open)
             }
         }
-        .sheet(item: $picker) { purpose in ClubBookPickerSheet(model: route.model, purpose: purpose) }
+        .sheet(item: Bindable(route.model).listPicker) { purpose in
+            ClubBookPickerSheet(model: route.model, purpose: purpose)
+        }
         .environment(\.palette, tone)
         .tint(tone.accentColor)
     }

@@ -107,6 +107,8 @@ final class ClubDetailModel {
     var writeError: String?
     /// A short note for the toast, such as "Joined."
     var toast: String?
+    /// The picker a pushed full list has up, so the page's alerts hold off under it.
+    var listPicker: ClubBookPurpose?
 
     private let api: ClubsAPI
     private let availability: ClubsAvailability

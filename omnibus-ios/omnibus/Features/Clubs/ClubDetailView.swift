@@ -188,6 +188,7 @@ struct ClubDetailView: View {
 
     private var anySheetUp: Bool {
         showInvite || showEdit || showHandOver || finishing != nil || showShare || picker != nil
+            || model.listPicker != nil
     }
 
     /// Said once the Finish sheet has gone: the book is finished, but the next didn't start.
