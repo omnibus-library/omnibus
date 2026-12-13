@@ -62,6 +62,10 @@ The search SHALL stop asking queries once the results gathered so far include a 
 - **WHEN** a request is searched again after its best-matching version was given up, and the first query returns that version
 - **THEN** the search ignores it, keeps asking the remaining queries, and the request reaches choosing with the other versions found
 
+#### Scenario: Only a given-up version comes back
+- **WHEN** a request is searched again after its versions were all given up, and every query returns only those versions
+- **THEN** the search asks every query and the request ends stuck as not found, saying every version worth offering had already been tried and given up
+
 ### Requirement: The search stops when the request is no longer looking
 Before asking each query after the first, the search SHALL check that the request is still looking, and SHALL stop asking and record nothing when it is not.
 

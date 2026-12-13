@@ -33,6 +33,7 @@
   - `run_search_never_badges_a_sibling_book_found_by_the_short_title`
   - `run_search_searches_the_audiobook_category_with_the_same_queries`
   - `run_search_keeps_asking_for_other_versions_when_the_best_match_was_given_up`
+  - `run_search_says_every_version_was_given_up_when_only_a_given_up_version_comes_back`
   - `run_search_asks_no_further_query_once_the_request_is_cancelled`
 - [x] 2.2 Keep the ebook conversion check to one probe per attempt, asked only once a result names a convertible format. Verify the existing `offers_an_azw3_version_when_ebook_convert_runs` and `drops_an_azw3_version_when_ebook_convert_does_not_run` still pass, and `run_search_probes_the_converter_once_however_many_queries_name_a_convertible_format` counts the runs of a stub converter.
 - [x] 2.3 Handle a failing query: with a kept result that matches the full title already found, stop and finish at choosing; with none, go through `search_error` as today. Verify with:

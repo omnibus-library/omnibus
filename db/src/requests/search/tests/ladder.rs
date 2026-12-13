@@ -22,6 +22,24 @@ async fn mount_failing_search_for(server: &MockServer, query: &str) {
         .await;
 }
 
+/// Search once with the first book's release on offer, then give every version up and put the
+/// request back to `looking`, as a request is after its picked version failed.
+async fn search_then_give_every_version_up(pool: &SqlitePool) -> i64 {
+    let id = looking_request(pool).await;
+    run_search(pool, id).await.unwrap();
+    sqlx::query("UPDATE book_request_results SET rejected = 1, tried = 1 WHERE request_id = ?")
+        .bind(id)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE book_requests SET state = 'looking' WHERE id = ?")
+        .bind(id)
+        .execute(pool)
+        .await
+        .unwrap();
+    id
+}
+
 /// An `ebook-convert` that exits 0 and adds a line to the returned file each time it runs.
 fn counting_converter(dir: &std::path::Path) -> (String, std::path::PathBuf) {
     let runs = dir.join("runs");
@@ -233,18 +251,7 @@ async fn run_search_keeps_asking_for_other_versions_when_the_best_match_was_give
     let server = MockServer::start().await;
     mount_search_for(&server, "Dracula", json!([good_release()])).await;
     let pool = pool_with_prowlarr(&server.uri()).await;
-    let id = looking_request(&pool).await;
-    run_search(&pool, id).await.unwrap();
-    sqlx::query("UPDATE book_request_results SET rejected = 1, tried = 1 WHERE request_id = ?")
-        .bind(id)
-        .execute(&pool)
-        .await
-        .unwrap();
-    sqlx::query("UPDATE book_requests SET state = 'looking' WHERE id = ?")
-        .bind(id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    let id = search_then_give_every_version_up(&pool).await;
     let pdf = release_named("g2", "Dracula - Bram Stoker PDF");
     mount_search_for(&server, "Dracula Stoker", json!([pdf])).await;
 
@@ -261,6 +268,24 @@ async fn run_search_keeps_asking_for_other_versions_when_the_best_match_was_give
     assert_eq!(
         asked_queries(&server).await,
         ["Dracula", "Dracula", "Dracula Stoker"]
+    );
+}
+
+#[tokio::test]
+async fn run_search_says_every_version_was_given_up_when_only_a_given_up_version_comes_back() {
+    let server = MockServer::start().await;
+    mount_search(&server, json!([good_release()])).await;
+    let pool = pool_with_prowlarr(&server.uri()).await;
+    let id = search_then_give_every_version_up(&pool).await;
+
+    run_search(&pool, id).await.unwrap();
+
+    let stuck = row(&pool, id).await;
+    assert_eq!(stuck.state, RequestState::Stuck);
+    assert_eq!(stuck.stuck_reason, Some(StuckReason::NotFound));
+    assert_eq!(
+        stuck.stuck_detail.as_deref(),
+        Some("every version worth offering had already been tried and given up")
     );
 }
 

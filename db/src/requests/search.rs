@@ -155,7 +155,7 @@ async fn attempt(pool: &SqlitePool, id: i64, book_uuid: &str, kind: RequestKind)
     };
     let wanted = config.download_client_kind.protocol();
     let queries = search_queries(&title, &author);
-    // `finish_search` drops these again; leaving them out here keeps one from ending the climb.
+    // `finish_search` drops these; the climb only must not stop on one.
     let given_up = store::given_up_guids(pool, id).await.unwrap_or_else(|e| {
         tracing::warn!(error = %e, request = id, "read the versions given up");
         Vec::new()
@@ -194,7 +194,7 @@ struct Search<'a> {
     title: &'a str,
     author: &'a str,
     wanted: ReleaseProtocol,
-    /// Versions this request gave up earlier, which are not offered again.
+    /// Versions this request gave up earlier, which `finish_search` never offers again.
     given_up: &'a [String],
 }
 
@@ -225,11 +225,7 @@ impl Search<'_> {
             };
             let results = found.len();
             let guids: HashSet<String> = found.iter().map(|r| r.guid.clone()).collect();
-            releases.extend(
-                found
-                    .into_iter()
-                    .filter(|r| !self.given_up.contains(&r.guid) && seen.insert(r.guid.clone())),
-            );
+            releases.extend(found.into_iter().filter(|r| seen.insert(r.guid.clone())));
             if convertible.is_none()
                 && self.kind == RequestKind::Ebook
                 && names_convertible(&releases)
@@ -255,7 +251,11 @@ impl Search<'_> {
                 kept,
                 "searched Prowlarr"
             );
-            if ranked.first().is_some_and(|r| r.best_match) {
+            // `finish_search` drops a given-up version, so its badge is no reason to stop.
+            let offered = ranked
+                .iter()
+                .find(|r| !self.given_up.contains(&r.release.guid));
+            if offered.is_some_and(|r| r.best_match) {
                 break;
             }
         }
