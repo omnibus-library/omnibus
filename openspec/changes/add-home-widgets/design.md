@@ -89,7 +89,7 @@ Rendering, the tray and the Starting Set all pass through this filter. The store
 - `GET /api/requests/summary?scope=mine|everyone` returns `RequestSummary { looking, choose, chosen, on_its_way, ready, stuck, cancelled }` (all `i64`). `RequestScope` is a serde enum, so a bad value is a 400 from the query extractor.
 - It reuses the `RequestsViewer` extractor, so requests being off answers 404 just as `GET /api/requests` does.
 - The db side is one grouped `COUNT(*) … GROUP BY state` in `db/src/requests/store`, with `cancelled` limited to rows cancelled in the last 30 days. Check whether `updated_at` moves on cancel; if it doesn't, use `cancel_at`.
-- The client folds `chosen` into On its way and leaves `cancelled` out of the total. Folding on the client keeps the API honest about the states it really has.
+- The client folds `chosen` into On its way and leaves `cancelled` out of the pie and the total. The slices use the Requests page's own groups and dot tones (`RequestTone` on iOS and Android: Needs you is the accent, On its way and Looking are ink, Ready is ok, Stuck is bad), so the widget and the page agree in every theme. Folding on the client keeps the API honest about the states it really has.
 
 ### Start on Library
 - One boolean, iOS `UserDefaults` `omnibus.startOnLibrary` and Android DataStore `shell.startOnLibrary`. It's read when the shell builds its tabs: on, the first tab is the old Library tab. Home's code stays in place, just unreachable.

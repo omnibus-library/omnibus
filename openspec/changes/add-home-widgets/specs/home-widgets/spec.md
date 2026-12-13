@@ -66,7 +66,7 @@ Clubs SHALL show one of the reader's clubs at a time, swiping between them in th
 - **THEN** it lists each member with a progress bar in the book's tone, the reader's own brightest
 
 ### Requirement: Requests counts requests by state
-Requests SHALL show a pie of request counts by state, with the total in the middle, from the request summary. Chosen SHALL count with On its way. Cancelled SHALL appear in the pie but not in the total. From 2×2 it SHALL also list the newest requests with their state. A Request a book button SHALL show only to readers who can start requests.
+Requests SHALL show a pie of request counts from the request summary, with the total in the middle, grouped and coloured as the Requests page groups them: Needs you (Choose) in the accent, On its way (with Chosen) and Looking in ink, Ready in ok, Stuck in bad. Cancelled SHALL be in neither the pie nor the total. From 2×2 it SHALL also list the newest requests. A Request a book button SHALL show only to readers who can start requests.
 
 #### Scenario: Reader who can't request
 - **WHEN** a reader without permission to start requests views Requests at 2×2
@@ -75,6 +75,10 @@ Requests SHALL show a pie of request counts by state, with the total in the midd
 #### Scenario: Chosen folds in
 - **WHEN** the reader has one Chosen and one On its way request
 - **THEN** the pie's On its way slice counts 2
+
+#### Scenario: Cancelled stays out
+- **WHEN** the reader has one cancelled request and nothing else
+- **THEN** the widget shows its empty state, not a pie
 
 ### Requirement: Requests offers Mine or Everyone
 Requests SHALL have a scope option, Mine or Everyone, defaulting to Mine, chosen from the Options row of its size picker. From 2×1 the widget SHALL show the current scope at its top right.
