@@ -29,7 +29,7 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - the Starting Set at 6 columns;
   - the Duo split across two screens;
   - a later 1×1 backfilling a gap.
-- [ ] 2.3 `Features/Home/HomeView.swift`: the grid, the page wash (`ContinueHero`'s `washTone` rule), the pencil with its dot, and the reset toast. Then `AppTab.home` in `OmnibusTabBar.swift`, and `MainTabView` starting on Home. A UI test in `omnibusUITests`: a fresh install lands on Home showing the Starting Set.
+- [ ] 2.3 `Features/Home/HomeView.swift`: the grid, the page wash (`ContinueHero`'s `washTone` rule), the pencil with its dot, and the reset toast. Then `AppTab` in `OmnibusTabBar.swift` becomes Home, Library, Search, You (Stats leaves the bar), and `MainTabView` starts on Home. A UI test in `omnibusUITests`: a fresh install lands on Home showing the Starting Set.
 - [ ] 2.4 The widgets, one view per kind under `Features/Home/Widgets/`, each with its own cache-first loader, skeleton, error and empty states. Current Read at 3×2 reuses `ContinueHero`, and swipes with page dots at every size. Unit tests:
   - the Requests fold (Chosen into On its way, Cancelled out of the pie and the total, slices in the Requests page's groups and tones);
   - the Shelves pick (favorites, then recently updated, the count per size);
@@ -41,25 +41,26 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - add Series from +;
   - drag Current Read below Clubs;
   - an offline edit that survives a relaunch.
-- [ ] 2.6 `AccountView` gets the section list (Library, Shelves, Series, Authors, Clubs, Wishlist, Requests, with availability applied), and `SettingsView` gets the "Start on Library" toggle under Testing. A UI test checks that the toggle brings back the Library first tab.
+- [ ] 2.6 `AccountView` becomes the index: the identity card, the section list (Library, Shelves, Series, Authors, Stats, Clubs, Wishlist, Requests, with availability applied) and a Settings row. Its settings groups move unchanged to a new reader Settings screen, which also gets the "Start on Library" toggle under Testing. UI tests: Stats opens from You, Appearance is under Settings, and the toggle brings back Library, Search, Stats, You.
 - [ ] 2.7 Snapshot or screenshot tests of Home's Starting Set in Atrium, Pure Black, Light and Sepia, checked against the A2 Themes row.
 
 ## 3. Android
 
 - [ ] 3.1 `data/home/`: the `HomeLayout` model, kotlinx-serialization JSON, the DataStore, and the three-step decode, with `StartingSet` and `available`. Unit tests in `src/test/.../data/home/HomeLayoutTest.kt`, mirroring 2.1 case for case.
 - [ ] 3.2 `feature/home/HomePacker.kt`. Tests in `src/test/.../feature/home/HomePackerTest.kt`, mirroring 2.2's table.
-- [ ] 3.3 `feature/home/HomeScreen.kt` and `HomeViewModel.kt`: the grid at 3 and 6 columns beside `OmnibusNavigationRail`, the wash through `ui/theme/Oklch.kt`, the pencil dot, and the reset toast as a Snackbar. `ShellTab.Home` becomes `Start`, and the tab bar and rail gain Home in Library's place. Tests:
+- [ ] 3.3 `feature/home/HomeScreen.kt` and `HomeViewModel.kt`: the grid at 3 and 6 columns beside `OmnibusNavigationRail`, the wash through `ui/theme/Oklch.kt`, the pencil dot, and the reset toast as a Snackbar. `ShellTab` becomes Home, Library, Search, You with `Start = Home`, on the tab bar and the rail. Tests:
   - a `ShellTab` test for the order and start tab;
   - screenshot tests in `screenshotTest` for the Starting Set at 412dp and 851dp, in Atrium and Light.
 - [ ] 3.4 The widgets under `feature/home/widgets/`, with the same states as 2.4. Current Read reuses `ContinueCards`' hero. Unit tests mirror 2.4.
 - [ ] 3.5 Edit mode: − badges, outlines, no jiggle, the size bottom sheet with its Options row and no remove button, the tray, the + sheet, and long-press reordering. The layout is saved on Done. Device tests in `androidTest` mirror 2.5's flows.
-- [ ] 3.6 `feature/you/YouScreen.kt` gets the section list, and settings gets the "Start on Library" toggle. Device tests cover the list with clubs and requests off, and the toggle restoring Library as the first tab.
+- [ ] 3.6 `feature/you/YouScreen.kt` becomes the index, as in 2.6, with its settings moved behind a Settings row that also holds the "Start on Library" toggle. Device tests cover the list with clubs and requests off, and the toggle restoring Library, Search, Stats, You.
 
 ## 4. Design system and Figma
 
 - [ ] 4.1 Fold the shipped A2 frames into Core: Home (Mobile) gets its own page pair, with `Home (Web)` holding only its `Header`. Set the Feature Proposals page to `Shipped`, with the Decision naming the PRs (omnibus-figma: Folding shipped work in).
-- [ ] 4.2 Move the new parts into DS · Components: the widget shells at each size, the size picker with its Options row, the Not on Home tray, the − badge, the reset toast, the pencil dot, and the local Book Fan. Then republish and swap instances in Core and Feature Proposals (omnibus-figma: Components on approval).
+- [ ] 4.2 Move the new parts into DS · Components: the widget shells at each size, the size picker with its Options row, the Not on Home tray, the − badge, the reset toast, the pencil dot, the local Book Fan, and `Icon/Home` (into DS · Foundations). Then republish and swap instances in Core and Feature Proposals (omnibus-figma: Components on approval).
 
 ## 5. Follow-up
 
 - [ ] 5.1 File a GitHub issue to remove the "Start on Library" toggle once the test period ends. Link it from this change's PR.
+- [ ] 5.2 File a GitHub issue to redesign the reader Settings screen that 2.6 and 3.6 create. Link it from this change's PR.

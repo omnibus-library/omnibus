@@ -24,7 +24,7 @@ See proposal.md for the motivation and the four specs for the behaviour. The com
 **Constraints:**
 - Rule 08: the offline outbox queues content only. A home layout is configuration, so it never goes near the outbox. That's why the layout is stored on the device and editing works offline.
 - Rule 13: the summary's wire types live in `shared/`, and `just openapi-gen` runs after the route lands.
-- Every comp, the themes included, reuses DS parts: the Continue Hero, the Book Fan (the `ResumeStack` fan, now a local part on the Feature Proposals page), `Icon/Pencil`, the tab bar and the rail.
+- Every comp, the themes included, reuses DS parts: the Continue Hero, the Book Fan (the `ResumeStack` fan, now a local part on the Feature Proposals page), `Icon/Pencil`, the tab bar and the rail. The one new glyph is `Icon/Home`, a local part until the DS gains a house.
 
 ## Goals / Non-Goals
 
@@ -92,8 +92,8 @@ Rendering, the tray and the Starting Set all pass through this filter. The store
 - The client folds `chosen` into On its way and leaves `cancelled` out of the pie and the total. The slices use the Requests page's own groups and dot tones (`RequestTone` on iOS and Android: Needs you is the accent, On its way and Looking are ink, Ready is ok, Stuck is bad), so the widget and the page agree in every theme. Folding on the client keeps the API honest about the states it really has.
 
 ### Start on Library
-- One boolean, iOS `UserDefaults` `omnibus.startOnLibrary` and Android DataStore `shell.startOnLibrary`. It's read when the shell builds its tabs: on, the first tab is the old Library tab. Home's code stays in place, just unreachable.
-- It lives in Settings under a "Testing" heading, so its temporary status is visible.
+- One boolean, iOS `UserDefaults` `omnibus.startOnLibrary` and Android DataStore `shell.startOnLibrary`. It's read when the shell builds its tabs: on, the tabs are the old Library, Search, Stats, You. Home's code stays in place, just unreachable.
+- It lives on the new reader Settings screen under a "Testing" heading, so its temporary status is visible. Not in iOS `SettingsView`, which is admin-only server settings.
 
 ## Risks / Trade-offs
 
@@ -106,7 +106,7 @@ Rendering, the tray and the Starting Set all pass through this filter. The store
 
 - No data migration: Home starts from the Starting Set on each device.
 - Ship order: the server summary first (group 1), then iOS and Android in either order. A client that ships before the server change has no counts and shows Requests' error state.
-- Rollback: the Start on Library toggle restores the old first tab on a device. A bad build is fixed by the next build. Nothing server-side needs undoing.
+- Rollback: the Start on Library toggle restores the old tab bar on a device. A bad build is fixed by the next build. Nothing server-side needs undoing.
 
 ## Assumptions
 
