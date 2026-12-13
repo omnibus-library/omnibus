@@ -1,3 +1,5 @@
+//! What a search that finds nothing says: every query asked, cut short, and the indexers off.
+
 use super::*;
 
 /// Exactly 80 characters, 81 bytes: the accent makes a cut counted in bytes land elsewhere.
@@ -20,12 +22,12 @@ async fn detail_of_empty_search_for(title: &str) -> String {
     row(&pool, id).await.stuck_detail.unwrap()
 }
 
-/// The stuck detail of a Dracula request that finds nothing while Prowlarr reports `status`
-/// for an indexer. `list` is Prowlarr's indexer list, which cannot be read when `None`.
-async fn detail_with_status_for_indexer_3(list: Option<Value>, status: Value) -> String {
+/// The stuck detail of a Dracula request that finds nothing while Prowlarr reports `statuses`
+/// for its indexers. `list` is Prowlarr's indexer list, which cannot be read when `None`.
+async fn detail_with_statuses(list: Option<Value>, statuses: Value) -> String {
     let server = MockServer::start().await;
     mount_search(&server, json!([])).await;
-    mount_indexer_status(&server, json!([status])).await;
+    mount_indexer_status(&server, statuses).await;
     if let Some(list) = list {
         mount_indexers(&server, list).await;
     }
@@ -69,14 +71,20 @@ async fn run_search_cuts_a_long_query_short_in_the_detail() {
     );
 }
 
-#[tokio::test]
-async fn run_search_keeps_a_query_of_exactly_eighty_characters_whole_in_the_detail() {
-    let detail = detail_of_empty_search_for(EIGHTY_CHARS).await;
+mod cut_short {
+    use super::*;
 
-    assert_eq!(
-        detail,
-        format!("searched for “{EIGHTY_CHARS}”: no results came back")
-    );
+    #[test]
+    fn keeps_a_query_of_exactly_eighty_characters_whole() {
+        assert_eq!(cut_short(EIGHTY_CHARS), EIGHTY_CHARS);
+    }
+
+    #[test]
+    fn cuts_a_query_of_eighty_one_characters_after_the_eightieth() {
+        let cut = cut_short(&format!("{EIGHTY_CHARS}x"));
+
+        assert_eq!(cut, format!("{EIGHTY_CHARS}…"));
+    }
 }
 
 #[tokio::test]
@@ -86,9 +94,9 @@ async fn run_search_names_the_indexers_that_are_off_out_of_the_enabled_ones() {
         .collect();
     list[2] = indexer(3, "TorrentDownload", true);
     list.push(indexer(15, "Switched off", false));
-    let status = json!({"id": 1, "indexerId": 3, "disabledTill": DOWN_UNTIL});
+    let status = json!([{"id": 1, "indexerId": 3, "disabledTill": DOWN_UNTIL}]);
 
-    let detail = detail_with_status_for_indexer_3(Some(json!(list)), status).await;
+    let detail = detail_with_statuses(Some(json!(list)), status).await;
 
     assert!(
         detail.ends_with("; 1 of 14 indexers off (TorrentDownload until 2030-01-01T00:00:00Z)"),
@@ -102,9 +110,9 @@ async fn run_search_says_an_indexer_is_failing_when_prowlarr_gives_no_return_tim
         indexer(3, "TorrentDownload", true),
         indexer(4, "Books", true)
     ]);
-    let status = json!({"id": 1, "indexerId": 3});
+    let status = json!([{"id": 1, "indexerId": 3}]);
 
-    let detail = detail_with_status_for_indexer_3(Some(list), status).await;
+    let detail = detail_with_statuses(Some(list), status).await;
 
     assert!(
         detail.ends_with("; 1 of 2 indexers off (TorrentDownload failing)"),
@@ -113,23 +121,39 @@ async fn run_search_says_an_indexer_is_failing_when_prowlarr_gives_no_return_tim
 }
 
 #[tokio::test]
-async fn run_search_names_an_indexer_missing_from_the_list_by_its_id() {
+async fn run_search_leaves_out_an_indexer_missing_from_the_list() {
     let list = json!([indexer(4, "Books", true)]);
-    let status = json!({"id": 1, "indexerId": 3, "disabledTill": DOWN_UNTIL});
+    let status = json!([{"id": 1, "indexerId": 3, "disabledTill": DOWN_UNTIL}]);
 
-    let detail = detail_with_status_for_indexer_3(Some(list), status).await;
+    let detail = detail_with_statuses(Some(list), status).await;
+
+    assert_eq!(
+        detail,
+        "searched for “Dracula”, “Dracula Stoker”: no results came back"
+    );
+}
+
+#[tokio::test]
+async fn run_search_leaves_out_an_indexer_that_is_switched_off_in_prowlarr() {
+    let list = json!([indexer(3, "Retired", false), indexer(4, "Books", true)]);
+    let statuses = json!([
+        {"id": 1, "indexerId": 3, "disabledTill": DOWN_UNTIL},
+        {"id": 2, "indexerId": 4, "disabledTill": DOWN_UNTIL},
+    ]);
+
+    let detail = detail_with_statuses(Some(list), statuses).await;
 
     assert!(
-        detail.ends_with("; 1 of 1 indexers off (indexer 3 disabled until 2030-01-01T00:00:00Z)"),
+        detail.ends_with("; 1 of 1 indexers off (Books until 2030-01-01T00:00:00Z)"),
         "{detail}"
     );
 }
 
 #[tokio::test]
 async fn run_search_names_indexers_by_id_when_the_indexer_list_cannot_be_read() {
-    let status = json!({"id": 1, "indexerId": 3, "disabledTill": DOWN_UNTIL});
+    let status = json!([{"id": 1, "indexerId": 3, "disabledTill": DOWN_UNTIL}]);
 
-    let detail = detail_with_status_for_indexer_3(None, status).await;
+    let detail = detail_with_statuses(None, status).await;
 
     assert!(
         detail.ends_with("; indexer 3 disabled until 2030-01-01T00:00:00Z"),

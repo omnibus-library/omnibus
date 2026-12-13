@@ -50,6 +50,7 @@
   - `run_search_lists_every_query_it_asked_when_nothing_is_found`
   - `run_search_cuts_a_long_query_short_in_the_detail`
   - `run_search_names_indexers_by_id_when_the_indexer_list_cannot_be_read`
+  - `run_search_leaves_out_an_indexer_missing_from_the_list` and `run_search_leaves_out_an_indexer_that_is_switched_off_in_prowlarr`
 
 ## 4. Docs and checks
 

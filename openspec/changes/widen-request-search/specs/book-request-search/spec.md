@@ -106,6 +106,10 @@ A search that ends with no kept result SHALL record a detail that lists every qu
 - **WHEN** every query comes back empty and Prowlarr has switched off one of its 14 indexers, `TorrentDownload`, until a set time
 - **THEN** the request ends stuck as not found, and its detail lists each query asked and says `1 of 14 indexers off (TorrentDownload until …)`
 
+#### Scenario: An indexer that is switched off in Prowlarr
+- **WHEN** every query comes back empty and Prowlarr reports a failure for an indexer that is switched off in its own settings
+- **THEN** the detail does not count or name that indexer
+
 #### Scenario: The indexer list can't be read
 - **WHEN** every query comes back empty and Prowlarr's indexer list can't be read
 - **THEN** the detail lists the queries and names the indexers that are off by their ids

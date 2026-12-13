@@ -55,7 +55,7 @@ A query that fails gives one of two outcomes:
 Restarting from the top re-asks queries that came back empty. That is only a few seconds of Prowlarr time inside a ten-minute window, and it avoids carrying ladder state across retries.
 
 ### Naming the indexers that are off
-`Prowlarr` gains `indexers()` for `GET /api/v1/indexer`, reading `id`, `name` and `enable`. `failing_indexers` joins it with `indexer_status` and says `N of M indexers off (Name until …; Name failing)`, where `M` counts the enabled indexers. It is only read when a search ends not found, as `indexerstatus` is today. If the list can't be read, the detail falls back to ids. If the status can't be read, it says nothing about indexers.
+`Prowlarr` gains `indexers()` for `GET /api/v1/indexer`, reading `id`, `name` and `enable`. `failing_indexers` joins it with `indexer_status` and says `N of M indexers off (Name until …; Name failing)`, where `M` counts the enabled indexers and `N` those of them with a status; a status for an indexer that is switched off or not listed is left out. It is only read when a search ends not found, as `indexerstatus` is today. If the list can't be read, the detail falls back to ids, with no count. If the status can't be read, it says nothing about indexers.
 
 ### The not-found detail
 `not_found_detail` takes the list of queries asked instead of one query: `searched for “A”, “B”, “C”: 7 results came back: 7 didn't match the book's title and author; 1 of 14 indexers off (TorrentDownload until …)`. Each query is cut at 80 characters with `…`. With at most six queries the detail stays bounded, so no further cut is needed.

@@ -365,8 +365,8 @@ fn cut_short(query: &str) -> String {
 }
 
 /// Which indexers Prowlarr has switched off, when it will say; the likeliest reason an
-/// empty search came back empty. Names them out of the enabled ones when the list reads,
-/// else by id.
+/// empty search came back empty. Counts and names the enabled ones with a status when the
+/// list reads, else names every one by id.
 async fn failing_indexers(prowlarr: &Prowlarr) -> Option<String> {
     let statuses = prowlarr.indexer_status().await.ok()?;
     if statuses.is_empty() {
@@ -376,23 +376,25 @@ async fn failing_indexers(prowlarr: &Prowlarr) -> Option<String> {
         let lines: Vec<String> = statuses.iter().map(off_by_id).collect();
         return Some(lines.join("; "));
     };
+    let enabled: Vec<_> = listed.iter().filter(|i| i.enable).collect();
     let lines: Vec<String> = statuses
         .iter()
-        .map(|status| {
-            let named = listed.iter().find(|i| i.id == status.indexer_id);
-            match (named, &status.disabled_till) {
-                (Some(i), Some(till)) => format!("{} until {till}", i.name),
-                (Some(i), None) => format!("{} failing", i.name),
-                (None, _) => off_by_id(status),
-            }
+        .filter_map(|status| {
+            let indexer = enabled.iter().find(|i| i.id == status.indexer_id)?;
+            Some(match &status.disabled_till {
+                Some(till) => format!("{} until {till}", indexer.name),
+                None => format!("{} failing", indexer.name),
+            })
         })
         .collect();
-    let enabled = listed.iter().filter(|i| i.enable).count();
-    Some(format!(
-        "{} of {enabled} indexers off ({})",
-        lines.len(),
-        lines.join("; ")
-    ))
+    (!lines.is_empty()).then(|| {
+        let off = lines.len();
+        format!(
+            "{off} of {} indexers off ({})",
+            enabled.len(),
+            lines.join("; ")
+        )
+    })
 }
 
 fn off_by_id(status: &IndexerStatus) -> String {
