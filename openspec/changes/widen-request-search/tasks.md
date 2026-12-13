@@ -32,11 +32,15 @@
   - `run_search_offers_a_release_two_queries_returned_once`
   - `run_search_never_badges_a_sibling_book_found_by_the_short_title`
   - `run_search_searches_the_audiobook_category_with_the_same_queries`
-- [x] 2.2 Keep the ebook conversion check to one probe per attempt, asked only once a result names a convertible format. Verify the existing `offers_an_azw3_version_when_ebook_convert_runs` and `drops_an_azw3_version_when_ebook_convert_does_not_run` still pass.
-- [x] 2.3 Handle a failing query: with a kept result already found, stop and finish at choosing; with none, go through `search_error` as today. Verify with:
-  - `run_search_reaches_choose_when_prowlarr_fails_after_a_kept_result`
+  - `run_search_keeps_asking_for_other_versions_when_the_best_match_was_given_up`
+  - `run_search_asks_no_further_query_once_the_request_is_cancelled`
+- [x] 2.2 Keep the ebook conversion check to one probe per attempt, asked only once a result names a convertible format. Verify the existing `offers_an_azw3_version_when_ebook_convert_runs` and `drops_an_azw3_version_when_ebook_convert_does_not_run` still pass, and `run_search_probes_the_converter_once_however_many_queries_name_a_convertible_format` counts the runs of a stub converter.
+- [x] 2.3 Handle a failing query: with a kept result that matches the full title already found, stop and finish at choosing; with none, go through `search_error` as today. Verify with:
+  - `run_search_reaches_choose_when_prowlarr_fails_after_a_kept_result_that_matches_the_full_title`
+  - `run_search_gets_stuck_search_failed_when_prowlarr_fails_after_only_a_short_title_match`
+  - `run_search_gets_stuck_search_failed_when_prowlarr_fails_after_only_dropped_results`
   - the existing retry and `search_failed` tests, unchanged and still passing
-- [x] 2.4 Log each query at info with the request id, query, result count and kept count. Verify by reading the lines in `docker logs` / the dev server output during 4.3.
+- [x] 2.4 Log each query at info with the request id, query, result count and kept count. A query that fails is logged with the error. Verify by reading the lines in `docker logs` / the dev server output during 4.3.
 
 ## 3. The not-found detail
 

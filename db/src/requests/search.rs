@@ -16,7 +16,7 @@ use sqlx::SqlitePool;
 use queries::search_queries;
 
 use super::prowlarr::{IndexerStatus, Prowlarr, ProwlarrRelease};
-use super::rank::{names_convertible, rank, Ranked, Rejection};
+use super::rank::{matches_title, names_convertible, rank, Ranked, Rejection};
 use super::store::{self, RequestError, SearchOutcome};
 use super::ConnectionError;
 
@@ -24,7 +24,7 @@ use super::ConnectionError;
 /// it waits after the first failure; each later wait doubles, up to [`MAX_WAIT`].
 #[derive(Debug, Clone, Copy)]
 pub struct Patience {
-    /// Counts only the next wait, so the last attempt can run one search timeout past it.
+    /// Counts only the next wait, so the last attempt, a whole ladder of searches, can run past it.
     pub budget: Duration,
     pub first_wait: Duration,
 }
@@ -47,6 +47,8 @@ enum Attempt {
     Done(SearchOutcome),
     /// Prowlarr could not be asked just now; holds the outcome if no retry is left.
     Transient(SearchOutcome),
+    /// The request is no longer `looking`, so there is nothing to record.
+    Left,
 }
 
 /// Search for request `id` and record the outcome. Nothing happens for a request that is
@@ -70,6 +72,7 @@ pub async fn run_search_with(
     let outcome = loop {
         match attempt(pool, id, &request.book_uuid, request.kind).await {
             Attempt::Done(outcome) => break outcome,
+            Attempt::Left => return Ok(()),
             Attempt::Transient(outcome) if began.elapsed() + wait > patience.budget => {
                 break outcome;
             }
@@ -152,6 +155,11 @@ async fn attempt(pool: &SqlitePool, id: i64, book_uuid: &str, kind: RequestKind)
     };
     let wanted = config.download_client_kind.protocol();
     let queries = search_queries(&title, &author);
+    // `finish_search` drops these again; leaving them out here keeps one from ending the climb.
+    let given_up = store::given_up_guids(pool, id).await.unwrap_or_else(|e| {
+        tracing::warn!(error = %e, request = id, "read the versions given up");
+        Vec::new()
+    });
     let search = Search {
         pool,
         prowlarr: &prowlarr,
@@ -160,9 +168,11 @@ async fn attempt(pool: &SqlitePool, id: i64, book_uuid: &str, kind: RequestKind)
         title: &title,
         author: &author,
         wanted,
+        given_up: &given_up,
     };
     let ranked = match search.climb(&queries).await {
-        Ok(ranked) => ranked,
+        Ok(Some(ranked)) => ranked,
+        Ok(None) => return Attempt::Left,
         Err(e) => return search_error(e),
     };
     if ranked.iter().all(|r| r.rejected) {
@@ -184,31 +194,42 @@ struct Search<'a> {
     title: &'a str,
     author: &'a str,
     wanted: ReleaseProtocol,
+    /// Versions this request gave up earlier, which are not offered again.
+    given_up: &'a [String],
 }
 
 impl Search<'_> {
     /// Ask each of `queries` in turn, merging every answer into one set of releases and ranking
     /// it against the full title and author, until the top result is a best match. A failing
-    /// query ends the climb with what was kept so far, or is the error when nothing was.
-    async fn climb(&self, queries: &[String]) -> Result<Vec<Ranked>, ConnectionError> {
+    /// query ends the climb with what was kept only when a kept result matches the full title,
+    /// else it is the error. `None` when the request stopped looking meanwhile.
+    async fn climb(&self, queries: &[String]) -> Result<Option<Vec<Ranked>>, ConnectionError> {
         let mut releases: Vec<ProwlarrRelease> = Vec::new();
+        let mut seen = HashSet::new();
         // Asked once, as the check spawns the converter, and only when a result could use it.
         let mut convertible: Option<bool> = None;
         let mut ranked: Vec<Ranked> = Vec::new();
-        for query in queries {
+        for (place, query) in queries.iter().enumerate() {
+            if place > 0 && self.left_looking().await {
+                return Ok(None);
+            }
             let found = match self.prowlarr.search(query, self.kind).await {
                 Ok(found) => found,
-                Err(e) if ranked.iter().any(|r| !r.rejected) => {
-                    tracing::warn!(error = %e, query, "Prowlarr failed; offering what was found");
-                    break;
+                Err(e) => {
+                    tracing::info!(request = self.request, query, error = %e, "search failed");
+                    if self.names_the_book(&ranked) {
+                        break;
+                    }
+                    return Err(e);
                 }
-                Err(e) => return Err(e),
             };
             let results = found.len();
             let guids: HashSet<String> = found.iter().map(|r| r.guid.clone()).collect();
-            releases.extend(found);
-            let mut seen = HashSet::new();
-            releases.retain(|r| seen.insert(r.guid.clone()));
+            releases.extend(
+                found
+                    .into_iter()
+                    .filter(|r| !self.given_up.contains(&r.guid) && seen.insert(r.guid.clone())),
+            );
             if convertible.is_none()
                 && self.kind == RequestKind::Ebook
                 && names_convertible(&releases)
@@ -238,7 +259,24 @@ impl Search<'_> {
                 break;
             }
         }
-        Ok(ranked)
+        Ok(Some(ranked))
+    }
+
+    /// Whether the request was cancelled, answered or removed since the search began.
+    async fn left_looking(&self) -> bool {
+        match store::get(self.pool, self.request).await {
+            Ok(row) => !row.as_ref().is_some_and(is_looking),
+            // `finish_search` reports a database that stays down; the climb need not.
+            Err(_) => false,
+        }
+    }
+
+    /// Whether a kept result is named for the full title. One kept only by the short title may
+    /// be a sibling book, which is no reason to stop looking for the right one.
+    fn names_the_book(&self, ranked: &[Ranked]) -> bool {
+        ranked
+            .iter()
+            .any(|r| !r.rejected && matches_title(self.title, &r.release.title))
     }
 }
 

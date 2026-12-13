@@ -34,7 +34,7 @@ A new `db/src/requests/search/queries.rs` exposes `search_queries(title, author)
 - **Last step:** the short title when there is one, else the full title, then the last name.
 
 ### The ladder ranks as it goes
-`attempt` loops over the queries. Each answer is merged into the results so far, keyed on Prowlarr's `guid`, the first copy winning. The merged set is ranked after each query against the full title and author, as today; a result that matches only the short title is kept but scores low and is never badged. The loop stops once the ranking has a best match, and each query is logged with its result and kept counts. Ranking is pure and cheap next to a Prowlarr call, so re-ranking up to six times costs nothing worth measuring.
+`attempt` loops over the queries. Each answer is merged into the results so far, keyed on Prowlarr's `guid`, the first copy winning. The merged set is ranked after each query against the full title and author, as today; a result that matches only the short title is kept but scores low and is never badged. Versions the request gave up earlier (`store::given_up_guids`, the list `finish_search` filters by) are left out as they come in, so one of them can't end the loop at a best match that `finish_search` then removes. Before each query after the first, the loop re-reads the request and stops when it is no longer `looking`, so a cancelled request is not searched further and nothing is written. The loop stops once the ranking has a best match, and each query is logged at info with its result and kept counts, or with the error when it failed. Ranking is pure and cheap next to a Prowlarr call, so re-ranking up to six times costs nothing worth measuring.
 
 The ebook conversion check (`conversion_available`) starts a process, so it runs at most once per attempt. Its answer is kept for the later rankings, and it is only asked once a result names a convertible format, as today.
 
@@ -49,8 +49,8 @@ Alternative considered: score a release against the better of the two titles. Re
 
 ### Failures partway down
 A query that fails gives one of two outcomes:
-- **Something is already kept:** the loop stops and returns `Found` with the merged ranking, and the failure is logged at warn.
-- **Nothing is kept yet:** the failure goes through `search_error` as today. A transient one makes `run_search_with` retry the whole ladder from the first query.
+- **A kept result matches the full title:** the loop stops and returns `Found` with the merged ranking. A result kept only by the short title doesn't count, since it may be a sibling book and the full-title query that failed might have found the right one.
+- **Nothing like that is kept yet:** the failure goes through `search_error` as today. A transient one makes `run_search_with` retry the whole ladder from the first query.
 
 Restarting from the top re-asks queries that came back empty. That is only a few seconds of Prowlarr time inside a ten-minute window, and it avoids carrying ladder state across retries.
 

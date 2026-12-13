@@ -17,9 +17,11 @@ A book request asks Prowlarr one free-text query: the book's title followed by i
 - The author appears only in the last query, as a last name: the last word of the first author, with trailing credentials such as `RN`, `BSN`, `PhD` or `MD` dropped, however they are capitalised or dotted.
 - The ladder stops at the first query that yields a best-match result. Otherwise every query runs, and their results are merged, without duplicates, before ranking.
 - A result is kept when its title matches the full title or the short title. Its score, and so the best-match badge, use the full title alone, whatever query found it, so a short query can't make a sibling book the best match.
-- A Prowlarr failure after usable results were found keeps those results and ends the search at choosing. A failure before anything usable was found keeps today's behaviour: retry for up to ten minutes, then stuck.
+- Versions the request already gave up are left out as results come in, so one of them can't end the ladder at a best match.
+- A request cancelled or answered while the ladder runs is not searched any further.
+- A Prowlarr failure after a result that matches the book's full title was found keeps what was found and ends the search at choosing. A failure before that keeps today's behaviour: retry for up to ten minutes, then stuck.
 - A search that ends not found says every query it tried, in order, and names the indexers Prowlarr has switched off ("1 of 14 indexers off (TorrentDownload until …)"), instead of one query and indexer ids.
-- Each query is logged with how many results came back and how many were kept.
+- Each query is logged with how many results came back and how many were kept, or with the error when it failed.
 - Ebooks and audiobooks use the same ladder; only the category differs, as today.
 - Requests already stuck are not searched again on their own; Try again runs them through the ladder.
 - Out of scope:
