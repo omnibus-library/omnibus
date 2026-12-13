@@ -15,12 +15,12 @@ What was measured against a live Prowlarr with 14 indexers:
 
 **Goals:**
 - Find a release that is on the indexers even when the stored title or author doesn't match its name word for word.
-- Keep precision where it is today: what is kept, and what is badged the best match, stays decided against the full title and author.
+- Keep precision where it is today: the best match stays decided against the full title and author, while a result is also kept when it matches the short title.
 - Make a not-found detail say enough to diagnose it without opening Prowlarr.
 
 **Non-Goals:**
 - Prowlarr's structured book search (see proposal).
-- Changing scores, weights or rejection rules in `rank`.
+- Changing scores or weights in `rank`.
 - Re-running requests that are already stuck.
 
 ## Decisions
@@ -34,11 +34,18 @@ A new `db/src/requests/search/queries.rs` exposes `search_queries(title, author)
 - **Last step:** the short title when there is one, else the full title, then the last name.
 
 ### The ladder ranks as it goes
-`attempt` loops over the queries. Each answer is merged into the results so far, keyed on Prowlarr's `guid`, the first copy winning. The merged set is ranked after each query against the full title and author, as today. The loop stops once the ranking has a best match, and each query is logged with its result and kept counts. Ranking is pure and cheap next to a Prowlarr call, so re-ranking up to six times costs nothing worth measuring.
+`attempt` loops over the queries. Each answer is merged into the results so far, keyed on Prowlarr's `guid`, the first copy winning. The merged set is ranked after each query against the full title and author, as today; a result that matches only the short title is kept but scores low and is never badged. The loop stops once the ranking has a best match, and each query is logged with its result and kept counts. Ranking is pure and cheap next to a Prowlarr call, so re-ranking up to six times costs nothing worth measuring.
 
 The ebook conversion check (`conversion_available`) starts a process, so it runs at most once per attempt. Its answer is kept for the later rankings, and it is only asked once a result names a convertible format, as today.
 
 Alternative considered: rank each query's results on their own and stop on the first query that keeps anything. Rejected, since a weak match from the short title would stop the ladder before a stronger query ran.
+
+### Keeping by short title
+`rank` drops a release as the wrong book only when its title matches neither the full title nor `short_title(title)`, where matching means `score_title_match` reaches `MIN_RELEVANCE_SCORE`. The author rule is unchanged. The score still uses the full title, so a release kept only by the short title is never badged. The cut and the four-character minimum live in `short_title`, shared with `search_queries`, so a short title under four characters keeps nothing extra.
+
+Measured reason: `Moms on Call: Toddler Book by Jennifer Walker, Laura A Hunter EPUB` scores 0 against `Moms on Call – Toddlers: 15 Months-4 Years` and 8 against `Moms on Call`. Ranking against the full title alone would drop the one release the short query exists to find.
+
+Alternative considered: score a release against the better of the two titles. Rejected, since a sibling book such as `Moms on Call: Baby Book` would then score as well as the right one and could be badged.
 
 ### Failures partway down
 A query that fails gives one of two outcomes:
@@ -56,8 +63,8 @@ Restarting from the top re-asks queries that came back empty. That is only a few
 ## Risks / Trade-offs
 
 - [More Prowlarr calls per request: up to six instead of one, so a book that isn't on the indexers costs six searches] → the queries run one at a time, duplicates collapse (a plain title asks two), and the ladder stops at a best match. Prowlarr's 429 cooldown already stops further calls.
-- [A short title can pull in sibling books, such as the other Moms on Call titles] → they are ranked against the full title and author, so they can be kept but are never badged, and the reader picks. That is the intended trade: more chances to find the book, the reader decides between near matches.
-- [The fake Prowlarr in `mock-requests` names its releases after the query, so a title-only query gives releases with no author word, and `rank` drops them] → the last query carries the author's last name, so dev and E2E searches still reach choosing, one or two queries later. No E2E spec asserts how many searches were made.
+- [A short title can pull in sibling books, such as the other Moms on Call titles] → they are now kept when they name the author, but they score against the full title and are never badged, and the reader picks. That is the intended trade: more chances to find the book, the reader decides between near matches.
+- [The fake Prowlarr in `mock-requests` names its releases after the query, so a title-only query gives releases with no author word, and `rank` drops them] → the last query carries the author's last name, so a mock request for a subtitled book reaches choosing through the last query (`<short> <last name> EPUB`), unbadged. One E2E assertion counts the searches made, and is updated.
 - [The numeral swap can rewrite a word that isn't a number, such as `X` in a title] → it is one query among six, ranked against the full title, so a wrong rewrite only costs one search.
 
 ## Migration Plan

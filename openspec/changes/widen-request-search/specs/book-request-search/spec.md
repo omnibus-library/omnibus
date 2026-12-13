@@ -46,16 +46,20 @@ The search SHALL stop asking queries once the results gathered so far include a 
 - **WHEN** the second query returns releases that are kept but none ranks as the best match
 - **THEN** the search keeps asking the remaining queries
 
-### Requirement: Results are merged and ranked against the full title
-The results of every query asked SHALL be merged, with a release that more than one query returned counted once, and ranked together against the book's full title and first author, whatever query found each one.
+### Requirement: Results are merged, kept by full or short title, and ranked against the full title
+The results of every query asked SHALL be merged, with a release that more than one query returned counted once. A release SHALL be kept when its title matches the book's full title or its short title, and SHALL be scored, and badged the best match, against the full title and first author alone, whatever query found it.
 
 #### Scenario: Two queries return the same release
 - **WHEN** the first and second queries both return the same release
 - **THEN** the request offers it once
 
+#### Scenario: A release that matches only the short title
+- **WHEN** a request for `Moms on Call – Toddlers: 15 Months-4 Years` by `Laura Hunter, RN` finds `Moms on Call: Toddler Book by Jennifer Walker, Laura A Hunter`
+- **THEN** the request offers it, not badged the best match
+
 #### Scenario: A short query finds sibling books
-- **WHEN** the short title `Moms on Call` returns releases for three different Moms on Call books
-- **THEN** none of them is badged the best match, since each is ranked against the full title
+- **WHEN** the short title `Moms on Call` returns releases for three different Moms on Call books, each naming the author
+- **THEN** the request offers all three and none of them is badged the best match, since each is scored against the full title
 
 ### Requirement: A late Prowlarr failure keeps what was found
 When Prowlarr fails on one query after earlier queries found a kept result, the search SHALL stop and end at choosing with what it found. When it fails before any kept result, the search SHALL retry and give up as it does today, ending stuck with the search-failed reason.
@@ -77,7 +81,7 @@ A search that ends with no kept result SHALL record a detail that lists every qu
 
 #### Scenario: The indexer list can't be read
 - **WHEN** every query comes back empty and Prowlarr's indexer list can't be read
-- **THEN** the detail lists the queries and says nothing about indexers
+- **THEN** the detail lists the queries and names the indexers that are off by their ids
 
 ### Requirement: Each query is logged
 The server SHALL log each query it asks at info level, with the request, the query, how many results came back and how many of them were kept.

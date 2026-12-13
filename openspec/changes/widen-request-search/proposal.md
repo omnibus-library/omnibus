@@ -16,7 +16,7 @@ A book request asks Prowlarr one free-text query: the book's title followed by i
 - A short or tail title under four characters is not asked.
 - The author appears only in the last query, as a last name: the last word of the first author, with trailing credentials such as `RN`, `BSN`, `PhD` or `MD` dropped.
 - The ladder stops at the first query that yields a best-match result. Otherwise every query runs, and their results are merged, without duplicates, before ranking.
-- Every result is ranked against the book's full title, whatever query found it, so a short query can't make a sibling book the best match.
+- A result is kept when its title matches the full title or the short title. Its score, and so the best-match badge, use the full title alone, whatever query found it, so a short query can't make a sibling book the best match.
 - A Prowlarr failure after usable results were found keeps those results and ends the search at choosing. A failure before anything usable was found keeps today's behaviour: retry for up to ten minutes, then stuck.
 - A search that ends not found says every query it tried, in order, and names the indexers Prowlarr has switched off ("1 of 14 indexers off (TorrentDownload until …)"), instead of one query and indexer ids.
 - Each query is logged with how many results came back and how many were kept.
@@ -24,7 +24,7 @@ A book request asks Prowlarr one free-text query: the book's title followed by i
 - Requests already stuck are not searched again on their own; Try again runs them through the ladder.
 - Out of scope:
   - Prowlarr's structured book search (`type=book` with `{title:}` and `{author:}`), since no indexer in the deployment it was checked against supports those fields;
-  - changing how results are scored or which are dropped;
+  - changing how results are scored;
   - cancelling a stuck request, which is its own change (#3319).
 
 ## Capabilities
@@ -40,7 +40,7 @@ None. No spec covers book requests yet.
 
 - `db/src/requests/search.rs`: builds and runs the ladder, merges results and writes the new not-found detail. Its tests in `db/src/requests/search/tests.rs` drive the ladder against a mock Prowlarr.
 - `db/src/requests/prowlarr.rs`: reads the indexer list (`/api/v1/indexer`) to name the indexers that are off.
-- `db/src/requests/rank.rs`: unchanged. It already ranks against the title it is given, which stays the full title.
+- `db/src/requests/rank.rs`: keeps a release that matches the short title, with scores and the best-match badge unchanged, since both stay on the full title.
 - No REST, wire type, migration or client change: the stuck detail is free text the clients show as-is.
 - The `mock-requests` fake Prowlarr answers from the query, so a dev or E2E search now sends more queries before it finds the releases. Nothing there needs to change.
 - User docs: `site/src/docs/book-requests.html` describes what a search asks for.
