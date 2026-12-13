@@ -187,10 +187,10 @@ fn coverage_counts_words_of_skipped_sentences_as_unmatched() {
     let got = run(&mut whole(&frames), &all);
     assert!(got[1].is_none(), "the sentence with no audio is skipped");
     let mut cov = Coverage::default();
-    cov.tally(DocumentMatter::Body, &all, &got);
+    cov.tally(0, DocumentMatter::Body, &all, &got);
     assert_eq!(
-        cov,
-        Coverage {
+        cov.counted(),
+        Tally {
             matched: 15,
             total: 27
         }
@@ -200,8 +200,8 @@ fn coverage_counts_words_of_skipped_sentences_as_unmatched() {
 #[test]
 fn coverage_leaves_out_documents_marked_as_back_matter() {
     let mut cov = Coverage::default();
-    cov.add(DocumentMatter::Body, 100, 95);
-    cov.add(DocumentMatter::Extra, 400, 0);
+    cov.add(0, DocumentMatter::Body, 100, 95);
+    cov.add(1, DocumentMatter::Extra, 400, 0);
     assert_eq!(cov.share(), 0.95);
     assert_eq!(cov.verdict(), Ok(()));
 }
@@ -209,10 +209,69 @@ fn coverage_leaves_out_documents_marked_as_back_matter() {
 #[test]
 fn run_below_ninety_percent_coverage_reports_failure_with_share() {
     let mut cov = Coverage::default();
-    cov.add(DocumentMatter::Body, 1000, 728);
+    cov.add(0, DocumentMatter::Body, 1000, 728);
     assert_eq!(
         cov.verdict(),
         Err("only 72% of the text lined up".to_string())
+    );
+}
+
+/// Body documents in reading order, each `(words, matched)`.
+fn body(docs: &[(usize, usize)]) -> Coverage {
+    let mut cov = Coverage::default();
+    for (n, &(words, matched)) in docs.iter().enumerate() {
+        cov.add(n, DocumentMatter::Body, words, matched);
+    }
+    cov
+}
+
+#[test]
+fn coverage_leaves_out_an_unnarrated_tail_under_the_cap() {
+    // A bonus chapter, acknowledgments and an empty page: 10% of the words.
+    let cov = body(&[(450, 432), (450, 432), (84, 3), (16, 0), (0, 0)]);
+    assert_eq!(
+        cov.counted(),
+        Tally {
+            matched: 864,
+            total: 900
+        }
+    );
+    assert_eq!(cov.share(), 0.96);
+    assert_eq!(cov.verdict(), Ok(()));
+}
+
+#[test]
+fn coverage_counts_an_unnarrated_tail_over_the_cap() {
+    // A recording that stops 80% of the way in is cut short, not padded.
+    let cov = body(&[(800, 780), (200, 0)]);
+    assert_eq!(cov.share(), 0.78);
+    assert_eq!(
+        cov.verdict(),
+        Err("only 78% of the text lined up".to_string())
+    );
+}
+
+#[test]
+fn coverage_tail_stops_at_a_document_with_a_tenth_of_its_words_matched() {
+    let cov = body(&[(800, 780), (100, 10), (100, 0)]);
+    assert_eq!(
+        cov.counted(),
+        Tally {
+            matched: 790,
+            total: 900
+        }
+    );
+}
+
+#[test]
+fn coverage_counts_unnarrated_documents_before_the_end() {
+    let cov = body(&[(800, 780), (100, 0), (100, 95)]);
+    assert_eq!(
+        cov.counted(),
+        Tally {
+            matched: 875,
+            total: 1000
+        }
     );
 }
 

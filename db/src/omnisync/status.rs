@@ -12,6 +12,8 @@ use omnibus_shared::omnisync::{
 };
 use sqlx::SqlitePool;
 
+use crate::metadata_overrides::sql::{override_join_sql, overrides_win_sql, safe_overrides_sql};
+
 use super::pair::{pair_choices, resolve_pair, FileChoice, PairChoices};
 use super::settings::generation_available;
 use super::{
@@ -274,12 +276,21 @@ pub async fn admin_view(pool: &SqlitePool) -> Result<OmnisyncSettings, OmnisyncE
     })
 }
 
+/// The book a map row is for, titled as its book page shows it. A cleared
+/// title override falls back to the scanned one: the card always names the book.
 async fn book_ref(pool: &SqlitePool, row: &MapRow) -> Result<OmnisyncBookRef, OmnisyncError> {
-    let (book_uuid, title): (String, Option<String>) =
-        sqlx::query_as("SELECT uuid, title FROM books WHERE id = ?")
-            .bind(row.book_id)
-            .fetch_one(pool)
-            .await?;
+    let (book_uuid, title): (String, Option<String>) = sqlx::query_as(concat!(
+        "SELECT b.uuid, COALESCE(NULLIF(CASE WHEN ",
+        overrides_win_sql!(),
+        " THEN json_extract(",
+        safe_overrides_sql!("mo"),
+        ", '$.title') END, ''), b.title) FROM books b",
+        override_join_sql!(),
+        "WHERE b.id = ?"
+    ))
+    .bind(row.book_id)
+    .fetch_one(pool)
+    .await?;
     Ok(OmnisyncBookRef {
         book_uuid,
         title: title.unwrap_or_default(),

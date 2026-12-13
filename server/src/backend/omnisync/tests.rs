@@ -224,6 +224,64 @@ async fn set_language(pool: &sqlx::SqlitePool, book_id: i64, code: &str) {
     .unwrap();
 }
 
+/// Set the language Edit metadata stores for the book.
+async fn override_language(pool: &sqlx::SqlitePool, uuid: &str, value: &str) {
+    sqlx::query(
+        "INSERT INTO metadata_overrides (book_uuid, overrides) VALUES (?, json_object('language', ?))",
+    )
+    .bind(uuid)
+    .bind(value)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn generate_follows_the_language_set_in_edit_metadata() {
+    let (app, state, pool) = fixture().await;
+    let dir = tempfile::tempdir().unwrap();
+    enable(&state, &pool, dir.path()).await;
+    let token = admin_token(&pool).await;
+    let (english, english_uuid, english_epub, english_audio) = dual(&pool, "Book", &[60.0]).await;
+    set_language(&pool, english, "en").await;
+    override_language(&pool, &english_uuid, "fr").await;
+    let (french, french_uuid, french_epub, french_audio) = dual(&pool, "Livre", &[60.0]).await;
+    set_language(&pool, french, "fr").await;
+    override_language(&pool, &french_uuid, "en").await;
+
+    let res = app
+        .clone()
+        .oneshot(get_with_bearer(
+            &format!("/api/books/{english_uuid}/omnisync"),
+            &token,
+        ))
+        .await
+        .unwrap();
+    let s: OmnisyncStatus = body_json(res).await;
+    assert_eq!(s.state, OmnisyncState::UnsupportedLanguage);
+    assert!(!s.can_generate);
+    let res = app
+        .clone()
+        .oneshot(generate(
+            &english_uuid,
+            &token,
+            json!({"ebook_file_id": english_epub, "audio": {"file": english_audio[0]}}),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    let res = app
+        .oneshot(generate(
+            &french_uuid,
+            &token,
+            json!({"ebook_file_id": french_epub, "audio": {"file": french_audio[0]}}),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::ACCEPTED);
+}
+
 #[tokio::test]
 async fn generate_and_remove_are_forbidden_to_a_reader_and_queue_nothing() {
     let (app, state, pool) = fixture().await;
@@ -327,6 +385,11 @@ async fn generate_answers_422_for_pairs_the_book_cannot_have() {
     let (_, uuid, epub, _) = dual(&pool, "Dual", &[60.0]).await;
 
     for (uuid, body) in [
+        // One audio file: *all files* isn't a choice of its own.
+        (
+            &uuid,
+            json!({"ebook_file_id": epub, "audio": {"all": true}}),
+        ),
         (
             &french_uuid,
             json!({"ebook_file_id": french_epub, "audio": {"file": french_audio[0]}}),
@@ -737,12 +800,13 @@ async fn put_disabled_drops_queue_and_keeps_maps() {
         AudioChoice::File(ready_audio[0]),
     )
     .await;
-    let (queued_book, queued_uuid, queued_epub, _) = dual(&pool, "Queued", &[60.0]).await;
+    let (queued_book, queued_uuid, queued_epub, queued_audio) =
+        dual(&pool, "Queued", &[60.0]).await;
     app.clone()
         .oneshot(generate(
             &queued_uuid,
             &token,
-            json!({"ebook_file_id": queued_epub, "audio": {"all": true}}),
+            json!({"ebook_file_id": queued_epub, "audio": {"file": queued_audio[0]}}),
         ))
         .await
         .unwrap();

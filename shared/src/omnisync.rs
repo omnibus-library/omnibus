@@ -17,7 +17,8 @@ pub const OMNISYNC_COVERAGE_FLOOR: f64 = 0.9;
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum OmnisyncAudioSource {
-    /// Every audio file of the book, played in their stored order. Must be `true`.
+    /// Every audio file of the book, played in their stored order. Must be `true`, and
+    /// the book must have more than one audio file.
     All(bool),
     /// One audio file, by the `book_file_id` the book's files list.
     File(i64),

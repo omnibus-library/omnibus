@@ -1,10 +1,12 @@
-//! Tests for the Omnisync map store, pair validation and map selection,
-//! split by topic; the dual-format book fixture they share lives here.
+//! Tests for the Omnisync map store, pair validation, map selection and the
+//! status reads, split by topic; the dual-format book fixture they share
+//! lives here.
 
 mod manifest;
 mod model;
 mod pair;
 mod select;
+mod status;
 mod store;
 
 use sqlx::SqlitePool;

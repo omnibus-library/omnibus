@@ -4,7 +4,10 @@
 //! the first sentence the path didn't reach starts the next window, and a
 //! window that commits nothing slides 75 s. Then per word: its start is the
 //! first frame of its first token, kept only when the mean posterior over
-//! its token frames reaches 0.5. Coverage counts those words.
+//! its token frames reaches 0.5. Coverage counts those words, per body
+//! document, leaving out a short unnarrated tail of whole documents.
+
+use std::collections::BTreeMap;
 
 use omnibus_shared::omnisync::protocol::{AlignSegment, AlignWord, DocumentMatter};
 use omnibus_shared::omnisync::OMNISYNC_COVERAGE_FLOOR;
@@ -269,26 +272,53 @@ pub fn to_segment(
     })
 }
 
-/// Matched words over all words of the documents that count.
+/// A body document with under this share of its words matched was never narrated.
+pub const UNNARRATED_DOC_MAX: f64 = 0.1;
+
+/// The most of a book's body words an unnarrated tail may hold and still be
+/// left out; past it the recording is cut short, not the ebook padded.
+pub const UNNARRATED_TAIL_MAX: f64 = 0.15;
+
+/// Matched words over all words.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Coverage {
+pub struct Tally {
     pub matched: usize,
     pub total: usize,
 }
 
+impl Tally {
+    fn plus(self, other: Tally) -> Tally {
+        Tally {
+            matched: self.matched + other.matched,
+            total: self.total + other.total,
+        }
+    }
+}
+
+/// Matched words per body document, keyed by its place in reading order.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Coverage {
+    docs: BTreeMap<usize, Tally>,
+}
+
 impl Coverage {
-    /// Count a sentence of a `matter` document with `matched` of its `words` matched.
-    pub fn add(&mut self, matter: DocumentMatter, words: usize, matched: usize) {
+    /// Count a sentence of document `doc` (its place in reading order), of
+    /// `matter`, with `matched` of its `words` matched.
+    pub fn add(&mut self, doc: usize, matter: DocumentMatter, words: usize, matched: usize) {
         if matter == DocumentMatter::Body {
-            self.total += words;
-            self.matched += matched;
+            let t = self.docs.entry(doc).or_default();
+            *t = t.plus(Tally {
+                matched,
+                total: words,
+            });
         }
     }
 
-    /// Count every word of `sentences`, from a `matter` document, and the ones
-    /// `results` (per sentence, `None` when never committed) matched.
+    /// Count every word of `sentences`, from document `doc` of `matter`, and
+    /// the ones `results` (per sentence, `None` when never committed) matched.
     pub fn tally(
         &mut self,
+        doc: usize,
         matter: DocumentMatter,
         sentences: &[SentenceTokens],
         results: &[Option<Aligned>],
@@ -297,16 +327,46 @@ impl Coverage {
             let matched = r
                 .as_ref()
                 .map_or(0, |a| a.words.iter().filter(|w| w.is_some()).count());
-            self.add(matter, s.words.len(), matched);
+            self.add(doc, matter, s.words.len(), matched);
         }
+    }
+
+    /// The words that count: every body word but an unnarrated tail.
+    pub fn counted(&self) -> Tally {
+        let all = self.docs.values().fold(Tally::default(), |a, &t| a.plus(t));
+        let tail = self.unnarrated_tail();
+        if tail.total as f64 > UNNARRATED_TAIL_MAX * all.total as f64 {
+            return all;
+        }
+        Tally {
+            matched: all.matched - tail.matched,
+            total: all.total - tail.total,
+        }
+    }
+
+    /// The trailing run of body documents the audio never narrated, such as
+    /// a bonus chapter or acknowledgments an EPUB doesn't mark as back matter.
+    fn unnarrated_tail(&self) -> Tally {
+        let mut tail = Tally::default();
+        for &t in self.docs.values().rev() {
+            if t.total == 0 {
+                continue;
+            }
+            if t.matched as f64 >= UNNARRATED_DOC_MAX * t.total as f64 {
+                break;
+            }
+            tail = tail.plus(t);
+        }
+        tail
     }
 
     /// The share matched, 0 to 1 (1 when nothing counts).
     pub fn share(&self) -> f64 {
-        if self.total == 0 {
+        let c = self.counted();
+        if c.total == 0 {
             return 1.0;
         }
-        self.matched as f64 / self.total as f64
+        c.matched as f64 / c.total as f64
     }
 
     /// `Err` with the reason a reader sees when the share is under the floor.

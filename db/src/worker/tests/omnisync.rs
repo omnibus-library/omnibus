@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use omnibus_shared::omnisync::OmnisyncModelStatus;
+use omnibus_shared::worker::{BackgroundTaskRecord, BackgroundTaskStatus};
 use sqlx::SqlitePool;
 
 use crate::omnisync::{self, AudioChoice, MapRow, MapStatus};
@@ -135,6 +136,23 @@ async fn settled(pool: &SqlitePool, id: i64) -> Option<MapRow> {
             _ => return row,
         }
         assert!(Instant::now() < deadline, "map {id} never settled");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+/// Wait until the newest align task in Recent tasks has finished; returns it.
+async fn last_align_task(pool: &SqlitePool) -> BackgroundTaskRecord {
+    let deadline = Instant::now() + Duration::from_secs(15);
+    loop {
+        let rows = crate::background_tasks::recent_tasks(pool, 20)
+            .await
+            .unwrap();
+        if let Some(task) = rows.into_iter().find(|t| t.task_kind == "omnisync_align") {
+            if task.status != BackgroundTaskStatus::Running {
+                return task;
+            }
+        }
+        assert!(Instant::now() < deadline, "the align task never finished");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
@@ -382,6 +400,32 @@ async fn disabling_drops_queue_and_kills_running_but_keeps_ready_maps() {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     assert!(started.elapsed() < Duration::from_secs(5));
+    let task = last_align_task(&pool).await;
+    assert_eq!(task.status, BackgroundTaskStatus::Failed);
+    assert_eq!(
+        task.error.as_deref(),
+        Some("stopped when Omnisync was turned off")
+    );
+}
+
+#[tokio::test]
+async fn cancelled_align_task_is_logged_failed_and_leaves_the_map_gone() {
+    let pool = pool().await;
+    let dir = tempfile::tempdir().unwrap();
+    let w = worker_with(&pool, dir.path(), "exec sleep 30").await;
+    let (book_id, epub, audio) = seed_book(&pool, dir.path(), 0, &[60.0]).await;
+    let map = request(&pool, book_id, epub, AudioChoice::File(audio[0])).await;
+    assert_eq!(w.omnisync_pump().await.unwrap(), Some(map.id));
+    // Let the child start before cancelling.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+
+    let running = omnisync::remove_for_book(&pool, book_id).await.unwrap();
+    w.omnisync_cancel(&running);
+
+    let task = last_align_task(&pool).await;
+    assert_eq!(task.status, BackgroundTaskStatus::Failed);
+    assert_eq!(task.error.as_deref(), Some("cancelled by an admin"));
+    assert!(omnisync::map_by_id(&pool, map.id).await.unwrap().is_none());
 }
 
 #[tokio::test]

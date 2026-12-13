@@ -3853,7 +3853,7 @@
             "description": "Omnisync is off, or its model isn't installed."
           },
           "422": {
-            "description": "The book lacks an EPUB or audio, isn't in English, or a file named isn't one of its EPUB or audio files."
+            "description": "The book lacks an EPUB or audio, isn't in English, a file named isn't one of its EPUB or audio files, or `all` was asked of a book with one audio file."
           }
         }
       },
@@ -17588,14 +17588,14 @@
         "oneOf": [
           {
             "type": "object",
-            "description": "Every audio file of the book, played in their stored order. Must be `true`.",
+            "description": "Every audio file of the book, played in their stored order. Must be `true`, and\nthe book must have more than one audio file.",
             "required": [
               "all"
             ],
             "properties": {
               "all": {
                 "type": "boolean",
-                "description": "Every audio file of the book, played in their stored order. Must be `true`."
+                "description": "Every audio file of the book, played in their stored order. Must be `true`, and\nthe book must have more than one audio file."
               }
             }
           },

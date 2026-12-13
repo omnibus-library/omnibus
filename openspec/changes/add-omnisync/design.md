@@ -101,6 +101,7 @@ Every parameter below is the one the prototype validated.
 9. **Confidence and coverage, per word.** Sentences stay the unit the search commits and skips, but what counts as matched is the word.
    - **A word's confidence** is the mean posterior over its own token frames. A word the path never reached (a skipped sentence) or that scores below 0.5 is unmatched, never guessed. A single word spans few frames, so its score is noisier than a sentence's; task 4.3 re-checks the 0.5 floor at word level.
    - **Coverage** is matched narrated words over all narrated words. Words in documents the EPUB marks as front or back matter (`epub:type` such as `copyright-page`, `acknowledgments` or `appendix`, or the landmarks nav) are aligned but left out of coverage, so unnarrated extras don't sink a good map.
+   - **An unnarrated tail is left out too.** Many EPUBs mark nothing, so a bonus chapter or acknowledgments after the last narrated chapter count as body. Coverage leaves out the trailing run of body documents that each have under 10% of their words matched, if that run is at most 15% of the body words. A longer run counts in full, so a recording that stops early still fails. Only a trailing run: unnarrated text earlier in the book counts.
    - **Below 90% the run fails** with the share it reached, for example *only 72% of the text lined up*. Nothing from a failed run is stored or used. There is no partial state.
 10. **Output.** Segments of `(spine_index, char_start, char_end, audio_start, audio_end, confidence, words)`. The aligner works on the map's concatenated timeline; the worker converts each `audio_start` to `(audio_file_id, seconds into that file)` before storing it (decision 5).
     - `words` lists each word of the original text in the sentence: its character offset in the sentence, and its start time, or none when the word is unmatched.
@@ -353,21 +354,21 @@ Python numbers include interpreter overhead that the Rust search won't have.
 
 Same pair and reference as above. Ryzen 7 7800X3D, 4 threads, ONNX Runtime 1.22 from nixpkgs, release build. The book aligns as one stream: the fixture's chapters don't pair, because its MP3 files carry no chapter titles the anchors can match.
 
-| | Rust aligner | Prototype (Conformer) |
+| | Rust aligner | Prototype (Conformer), rerun |
 |---|---|---|
-| Realtime factor (whole book, 4 threads) | 141× (72 s for 2.83 h) | 122.6× on chapter 1 |
-| Coverage | 97.7% | 98.2–100% per chapter |
-| Word starts: median / p90 | 0.08 / 0.20 s | 0.10 / 0.24 s |
-| Word starts within 0.5 s / 1 s | 99.0% / 99.86% | 98.9% / 99.9% |
-| Sentence starts: median / p90 | 0.19 / 0.40 s | 0.26 / 0.46 s |
-| Sentence starts within 1 s | 98.35% (1,191 of 1,211) | 99.1% |
+| Realtime factor (whole book, 4 threads) | 141× (72 s for 2.83 h) | 122.6× on chapter 1 (original run) |
+| Coverage | 97.7% | 98.2–100% per chapter (original run) |
+| Word starts: median / p90 | 0.08 / 0.20 s | 0.08 / 0.20 s |
+| Word starts within 0.5 s / 1 s | 99.0% / 99.86% | 99.0% / 99.87% |
+| Sentence starts: median / p90 | 0.19 / 0.40 s | 0.18 / 0.40 s |
+| Sentence starts within 1 s | 98.35% (1,191 of 1,211) | 98.63% (1,223 of 1,240) |
 
-- **Every accuracy floor is met**, on the short fixture and on the whole book.
-- **Sentence starts within 1 s are 0.75 points under the prototype**, outside the 0.5-point parity margin of task 1.12. Of the 20 sentence starts more than 1 s off:
-  - 3 are chapter headings placed 6–9 s early, inside the LibriVox announcement that opens each file, which names the book and its chapter before the reading starts;
-  - 1 is 4 s early mid-chapter;
-  - 16 are 1.0–1.6 s late, each the first words after a long pause, where Whisper's own start time sits early in the silence.
-- **Pairing the chapters by hand** (one per MP3 file) gives 98.59%, so one-stream alignment is not the cause.
+- **The prototype column is a rerun**, not the tables above. `align.py --model conformer` and `compare.py`, on the same model bundle, fixture and `reference.jsonl`, give 98.63% of sentence starts within 1 s, with skip arcs off or at 50. The 0.26 s median and 99.1% above don't reproduce against the committed reference: word medians moved by the same step (0.10 to 0.08 s), so those runs were scored against an earlier Whisper reference. Task 1.12's parity bar is this rerun.
+- **Every accuracy floor is met**, on the short fixture and on the whole book, and parity holds: sentence starts within 1 s are 0.28 points under the rerun.
+- **The misses are almost all shared.** The prototype misses 17 sentence starts by more than 1 s; the Rust aligner misses the same 17 and three more:
+  - shared: 15 are 1.0–1.6 s late, each the first words after a long pause, where Whisper's own start time sits early in the silence; 1 is 4 s early mid-chapter; 1 is the heading of *The Last Night*, 7 s early;
+  - Rust only: the headings of chapters 3 and 9, placed 9.5 s and 6 s early inside the LibriVox announcement that names the chapter before the reading starts. Aligned as one stream, the title's first hearing wins; the prototype pairs each chapter with its file and lands both. And one sentence 1.00 s late.
+- **Pairing the chapters by hand** (one per MP3 file) gives 98.59%.
 - **A wrong pair** (*The Great Gatsby* against the same audio) matched 0% of the text and failed on coverage.
 - **Short fixture** (chapters 3 and 7): word starts 0.08 s median, 98.4% within 0.5 s; sentence starts 0.20 s median, 100% within 1 s; coverage 96.4%.
 
@@ -390,7 +391,7 @@ These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a furthe
 - **[One pair per book]** Readers of another EPUB, or of another narration, get today's sync even though the book has a map. → The sync row names the mapped pair, so the reason is visible. More maps per book are a later change, and per-file audio positions (decision 5) keep it additive.
 - **[A reader's link doesn't match the pair the admin picked]** For example, the admin maps all files but readers linked the book as narrations. → The admin sees the files and picks the pair deliberately; *Regenerate* can change it.
 - **[Android decoding]** If the Android app decodes `CrossFormatCandidate` strictly, the new `word_matched` key breaks its resume call. → Check the Android decoder in `clients/android/` and fix it with the backend change if it is strict (task 2.10).
-- **[The 90% floor fails good maps]** Commercial EPUBs carry text no narrator reads: acknowledgements, an author's note, a sample of the next book, sometimes inside body documents with no `epub:type`. Those count against coverage. → Task 4.2 measures coverage on commercial-style books. If good pairs land under 90%, widen the front- and back-matter exclusion before lowering the floor.
+- **[The 90% floor fails good maps]** Commercial EPUBs carry text no narrator reads: acknowledgements, an author's note, a sample of the next book, sometimes inside body documents with no `epub:type`. Those counted against coverage: *A Court of Frost and Starlight* failed at 86% on a bonus chapter, acknowledgments and praise after the narrated end. → Coverage now leaves out an unnarrated tail of up to 15% (decision 3, step 9). Task 4.2 measures coverage on commercial-style books. If good pairs still land under 90%, widen the exclusion before lowering the floor.
 - **[Mid-sentence resume]** Word-level resume drops a listener into the middle of a sentence (decision 7). → Accepted for precision; a short lead-in can be added later without changing maps.
 - **[Model hosting]** GitHub might be unreachable, or the install air-gapped. → Hash-pinned bundle and a documented manual install. Failure leaves today's sync in place.
 - **[ONNX Runtime fails to load]** → The feature reports itself unavailable on the admin card. Nothing else is affected.
