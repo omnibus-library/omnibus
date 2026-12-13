@@ -469,10 +469,10 @@ async fn insert_result(
 /// Send a `looking` or `stuck` request back to `looking` and forget what it found, and say
 /// what it is now in. A request stuck on a stopped download keeps what was found: it goes
 /// back to choosing, as [`swap`] does. One stuck on `couldnt_add` goes back to the import,
-/// keeping its download and where it was filed, so nothing is fetched or searched again; like
-/// [`undo_cancel`] it is refused when the reader has meanwhile asked for the same book
-/// ([`RequestError::WrongState`]) or holds `max_live` requests ([`RequestError::TooManyLive`]).
-/// [`RequestError::WrongState`] for one already waiting on a pick or picked.
+/// keeping its download and where it was filed, so nothing is fetched or searched again. Any
+/// stuck request, as [`undo_cancel`] does a live one, is refused when the reader has meanwhile
+/// asked for the same book ([`RequestError::WrongState`]) or holds `max_live` requests
+/// ([`RequestError::TooManyLive`]). [`RequestError::WrongState`] for one waiting on a pick or picked.
 pub async fn restart(
     pool: &SqlitePool,
     id: i64,
@@ -490,13 +490,16 @@ pub async fn restart(
             state == "stuck" && stuck.as_deref() == Some(reason.as_str())
         })
     };
+    // A stuck request is not live, so every way out of stuck makes it live and needs room.
+    if current.as_ref().is_some_and(|(state, _)| state == "stuck") {
+        change::ensure_room(&mut tx, id, max_live).await?;
+    }
     if stuck_on(StuckReason::StoppedMoving) {
         let row = change::swap_in(&mut tx, id, now, None).await?;
         tx.commit().await?;
         return Ok(row.state);
     }
     if stuck_on(StuckReason::CouldntAdd) {
-        change::ensure_room(&mut tx, id, max_live).await?;
         sqlx::query(&format!(
             "UPDATE book_requests
              SET state = 'on_its_way', progress = 1, stuck_reason = NULL, stuck_detail = NULL,

@@ -552,8 +552,9 @@ pub(super) async fn delete_keep_request_cover(
 /// download and goes back to `choose` among the other versions, with nothing searched and
 /// nothing counted. One stuck because its finished download could not be added to the library
 /// (`couldnt_add`) goes back to `on_its_way` and only the adding is tried again: the download
-/// is kept, nothing is searched or fetched, and nothing is counted. Only a reader who can pick
-/// versions, or an admin, can do this.
+/// is kept, nothing is searched or fetched, and nothing is counted. A stuck request is refused
+/// once its reader has asked for the same book again. Only a reader who can pick versions, or
+/// an admin, can do this.
 #[utoipa::path(
     post,
     path = "/api/requests/{id}/retry",
@@ -565,7 +566,7 @@ pub(super) async fn delete_keep_request_cover(
         (status = 401, description = "You aren't signed in."),
         (status = 403, description = "Your account can't pick versions."),
         (status = 404, description = "Book requests are off on this server, or there is no such request."),
-        (status = 409, description = "The request is past searching: it is waiting on a pick or was picked, or its download can't be added again because you asked for the same book since."),
+        (status = 409, description = "The request is past searching: it is waiting on a pick or was picked, or it is stuck and its reader asked for the same book since."),
         (status = 429, description = "You started too many requests lately, or have too many in progress."),
     ),
 )]

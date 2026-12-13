@@ -1,5 +1,6 @@
 use sqlx::SqlitePool;
 
+use crate::requests::test_support::update;
 use crate::test_support::seed_user;
 
 use super::super::prowlarr::ProwlarrRelease;
@@ -635,6 +636,49 @@ mod restart {
         let result = restart(&pool, first, NOW, 2).await;
 
         assert!(matches!(result, Err(RequestError::TooManyLive)));
+    }
+
+    #[tokio::test]
+    async fn refuses_a_not_found_request_once_the_reader_asked_for_the_same_book_again() {
+        let pool = pool().await;
+        let ada = seed_user(&pool, "ada").await;
+        let first = start(&pool, ada, "book-1", RequestKind::Ebook, 5)
+            .await
+            .unwrap()
+            .request
+            .id;
+        update(&pool, first, "state = 'stuck', stuck_reason = 'not_found'").await;
+        let second = start(&pool, ada, "book-1", RequestKind::Ebook, 5)
+            .await
+            .unwrap();
+
+        let result = restart(&pool, first, NOW, MAX_LIVE).await;
+
+        assert!(second.created);
+        assert!(matches!(result, Err(RequestError::WrongState)));
+        assert_eq!(state_of(&pool, first).await.state, RequestState::Stuck);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_stopped_download_once_the_reader_asked_for_the_same_book_again() {
+        let pool = pool().await;
+        let (first, _, _) = on_its_way_with_two_versions(&pool).await;
+        update(
+            &pool,
+            first,
+            "state = 'stuck', stuck_reason = 'stopped_moving'",
+        )
+        .await;
+        let ada = state_of(&pool, first).await.user_id;
+        let second = start(&pool, ada, "book-1", RequestKind::Ebook, 5)
+            .await
+            .unwrap();
+
+        let result = restart(&pool, first, NOW, MAX_LIVE).await;
+
+        assert!(second.created);
+        assert!(matches!(result, Err(RequestError::WrongState)));
+        assert_eq!(state_of(&pool, first).await.state, RequestState::Stuck);
     }
 
     #[tokio::test]
