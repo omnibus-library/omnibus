@@ -47,12 +47,7 @@ struct BookOverviewTab: View {
             if book.series?.nilIfBlank != nil, seriesBooks.count > 1 {
                 SeriesFan(book: book, members: seriesBooks)
                     .padding(.top, 40)
-                    .background(alignment: .top) {
-                        Color.clear
-                            .frame(height: jumpClearance)
-                            .alignmentGuide(.top) { $0[.bottom] }
-                            .id(BookDetailView.seriesAnchor)
-                    }
+                    .jumpAnchor(BookDetailView.seriesAnchor, clearance: jumpClearance)
             }
 
             if !model.authorBooks.isEmpty {

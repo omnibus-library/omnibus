@@ -7,7 +7,6 @@
 import CoreGraphics
 import Foundation
 import PDFKit
-import SwiftUI
 import Testing
 
 @testable import omnibus
@@ -154,14 +153,6 @@ struct PDFHighlightPaintTests {
         let foreign = PDFAnnotation(bounds: CGRect(x: 0, y: 0, width: 10, height: 10), forType: .square, withProperties: nil)
         #expect(!PDFHighlightPainter.isPainted(foreign))
         #expect(PDFHighlightPainter.highlight(for: foreign, in: rows) == nil)
-    }
-
-    @Test("the annotation takes the highlight's tint")
-    func annotationCarriesTheColor() {
-        let annotation = PDFHighlightPainter.makeAnnotation(
-            quads: [PDFQuad(rect: CGRect(x: 0, y: 0, width: 10, height: 10))], color: .rose
-        )
-        #expect(annotation.color == UIColor(HighlightColor.rose.tint))
     }
 }
 

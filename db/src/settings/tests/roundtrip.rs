@@ -219,3 +219,35 @@ async fn mcp_enabled_propagates_db_error_when_pool_is_closed() {
     assert!(mcp_enabled(&pool).await.is_err());
     assert!(set_mcp_enabled(&pool, true).await.is_err());
 }
+
+#[tokio::test]
+async fn clubs_enabled_defaults_on_and_round_trips() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    assert!(clubs_enabled(&pool).await.unwrap());
+
+    set_clubs_enabled(&pool, false).await.unwrap();
+    assert!(!clubs_enabled(&pool).await.unwrap());
+
+    set_clubs_enabled(&pool, true).await.unwrap();
+    assert!(clubs_enabled(&pool).await.unwrap());
+}
+
+#[tokio::test]
+async fn clubs_enabled_reads_on_when_the_row_is_missing() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    sqlx::query("DELETE FROM settings WHERE key = 'clubs_enabled'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(clubs_enabled(&pool).await.unwrap());
+}
+
+#[tokio::test]
+async fn clubs_enabled_propagates_a_db_error_when_the_pool_is_closed() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    pool.close().await;
+    assert!(matches!(
+        clubs_enabled(&pool).await.unwrap_err(),
+        SettingsError::Db(_)
+    ));
+}

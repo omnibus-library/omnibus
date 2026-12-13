@@ -36,7 +36,9 @@ pub fn extract_structure(path: &Path) -> anyhow::Result<Option<EpubStructure>> {
             visible_chars,
         });
     }
-    let chapters = outline_chapters(&doc, &cumulative);
+    let mut chapters = outline_chapters(&doc, &cumulative);
+    // An outline may list its entries out of page order.
+    crate::ebook::toc::sort_reading_order(&mut chapters, |c| c.spine_index);
     Ok(Some(EpubStructure { spine, chapters }))
 }
 

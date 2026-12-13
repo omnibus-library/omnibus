@@ -416,6 +416,7 @@ async fn download_records_holding_the_book_and_materializes_a_pending_web_highli
         &pool,
         uid,
         &omnibus_shared::CreateHighlight {
+            audience: None,
             book_uuid: uuid.clone(),
             epub_cfi_range: "epubcfi(/6/2!/4/4,/1:0,/1:29)".into(),
             color: omnibus_shared::HighlightColor::Green,

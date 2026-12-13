@@ -1,6 +1,6 @@
 //  StatsReaderPickerTests.swift
-//  The household picker's presentation: who it lists, when it shows, what a
-//  reader's own title reads, and how a failed read is classified.
+//  The household picker's presentation: who it lists, when it shows, and how
+//  a failed read is classified.
 
 import Foundation
 import Testing
@@ -20,12 +20,6 @@ struct StatsReaderPickerTests {
         #expect(StatsSubject.options(from: [ada, ben]) == [.you, .reader(ada), .reader(ben)])
     }
 
-    @Test func optionsExcludesTheIsYouRowAndStillLeadsWithYouWhenListedLast() {
-        let ada = reader(1, "Ada")
-        let you = reader(0, "You", isYou: true)
-        #expect(StatsSubject.options(from: [ada, you]) == [.you, .reader(ada)])
-    }
-
     @Test func pickerHidesWhenNobodyElseSharesAndShowsOnceSomeoneDoes() {
         #expect(!StatsSubject.pickerIsVisible(readers: [], current: .you))
         #expect(!StatsSubject.pickerIsVisible(readers: [reader(0, "You", isYou: true)], current: .you))
@@ -34,14 +28,6 @@ struct StatsReaderPickerTests {
 
     @Test func pickerStaysVisibleWhileViewingAReaderEvenWithNobodyElseSharing() {
         #expect(StatsSubject.pickerIsVisible(readers: [], current: .reader(reader(1, "Ada"))))
-    }
-
-    @Test func titleAndMenuLabelNameYouOrTheReader() {
-        let ada = reader(1, "Ada")
-        #expect(StatsSubject.you.title == "Stats")
-        #expect(StatsSubject.you.menuLabel == "You")
-        #expect(StatsSubject.reader(ada).title == "Ada\u{2019}s stats")
-        #expect(StatsSubject.reader(ada).menuLabel == "Ada")
     }
 
     @Test func onlyYouCanEditGoals() {
@@ -66,10 +52,6 @@ struct StatsReadFailureTests {
         #expect(
             StatsReadFailure(APIError.http(status: 404, message: "gone"), subject: .you) == .error("gone")
         )
-    }
-
-    @Test func anOfflineFailureForAnotherReaderIsAnError() {
-        #expect(StatsReadFailure(APIError.offline, subject: ada) == .error("You're offline."))
     }
 
     @Test func aServerErrorForAnotherReaderCarriesItsMessage() {

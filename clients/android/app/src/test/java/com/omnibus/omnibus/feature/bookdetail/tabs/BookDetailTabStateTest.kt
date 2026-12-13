@@ -69,6 +69,28 @@ class BookDetailTabStateTest : DescribeSpec({
         }
     }
 
+    describe("the strip's pin offset") {
+
+        it("is how far the scroll is past the pin point") {
+            runTest {
+                val h = sut(backgroundScope)
+
+                h.state.pinOffsetPx(1000) shouldBe 400
+            }
+        }
+
+        context("when the host is unplaced") {
+            it("is zero, however far the page has scrolled") {
+                runTest {
+                    val h = sut(backgroundScope)
+                    h.state.stripTopPx = -1
+
+                    h.state.pinOffsetPx(1000) shouldBe 0
+                }
+            }
+        }
+    }
+
     describe("jumping to a tab") {
 
         it("#94 TC-23: selects the tab with the strip at the pin point") {

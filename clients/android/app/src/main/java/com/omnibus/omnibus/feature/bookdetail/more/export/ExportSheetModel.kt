@@ -58,7 +58,19 @@ data class KindleRow(
     val dimmed: Boolean,
     val sendsEpub: Boolean,
     val failure: KindlePhase.Failed? = null,
-)
+) {
+    /** What a tap on the row does: send or retry, open Settings for an address, or open Amazon's uploader. */
+    val tap: KindleTap
+        get() = when (state) {
+            KindleRowState.Ready, KindleRowState.Failed -> KindleTap.Send
+            KindleRowState.NoAddress -> KindleTap.OpenSettings
+            KindleRowState.Oversize -> KindleTap.OpenUploader
+            KindleRowState.Sending, KindleRowState.Sent, KindleRowState.Offline -> KindleTap.None
+        }
+}
+
+/** What tapping the Kindle row does. */
+enum class KindleTap { Send, OpenSettings, OpenUploader, None }
 
 /**
  * A Kobo, ebook or audiobook save row.

@@ -2,6 +2,7 @@ package com.omnibus.omnibus.feature.bookdetail
 
 import androidx.navigation3.runtime.NavKey
 import com.omnibus.omnibus.data.library.FacetKind
+import com.omnibus.omnibus.feature.bookdetail.reviews.all.HouseholdReviewsRoute
 import com.omnibus.omnibus.feature.bookdetail.stub.BookDetailPlaceholderRoute
 import com.omnibus.omnibus.feature.requests.BookRequestRoute
 import com.omnibus.omnibus.feature.search.facet.FacetBooksRoute
@@ -105,6 +106,15 @@ class BookDetailDestinationTest : DescribeSpec({
             }
         }
 
+        context("when the destination is a book's household reviews") {
+            it("is the household reviews route for that book") {
+                val uuid = randomString()
+
+                BookDetailDestination.HouseholdReviews(uuid).shellRoute(randomPlaceholderTitles()) shouldBe
+                    HouseholdReviewsRoute(uuid)
+            }
+        }
+
         context("when the destination opens outside the shell") {
             it("#93 TC-45 / #165 TC-6 / #165 TC-8: is none, for reader, player or external url") {
                 checkAll(
@@ -171,6 +181,15 @@ class BookDetailDestinationTest : DescribeSpec({
                 val uuid = randomString()
 
                 BookDetailDestination.Request(uuid).dispatched().pushed shouldContainExactly listOf(BookRequestRoute(uuid))
+            }
+        }
+
+        context("when the destination is a book's household reviews") {
+            it("pushes them onto the stack that asked") {
+                val uuid = randomString()
+
+                BookDetailDestination.HouseholdReviews(uuid).dispatched().pushed shouldContainExactly
+                    listOf(HouseholdReviewsRoute(uuid))
             }
         }
 

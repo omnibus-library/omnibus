@@ -79,6 +79,8 @@ enum CacheKey {
     static func suggestions(_ uuid: String) -> String { "suggestions:\(uuid)" }
     static func bookHousehold(_ uuid: String) -> String { "book_household:\(uuid)" }
     static func bookChapters(_ uuid: String) -> String { "book_chapters:\(uuid)" }
+    /// `GET /api/ebooks/{uuid}/chapters`: the table of contents or outline and the spine count.
+    static func chapterList(_ uuid: String) -> String { "chapter_list:\(uuid)" }
     static func shelvesContaining(_ uuid: String) -> String { "shelves_with:\(uuid)" }
     static func smartShelvesContaining(_ uuid: String) -> String { "smart_shelves_with:\(uuid)" }
     static func wishlistEntry(_ uuid: String) -> String { "wishlist:\(uuid)" }

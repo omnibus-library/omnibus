@@ -42,6 +42,20 @@ internal val MyReviewModel.hasWriting: Boolean
 internal val MyReviewModel.showsPrompt: Boolean
     get() = this is MyReviewModel.Known && review?.text == null
 
+/** Which body the Your review card shows before "Read your review" opens it. */
+internal enum class MyReviewCompact { Unwritten, Preview, NotesOnly }
+
+/** Preview with review text, NotesOnly with only private notes, otherwise (unknown included) Unwritten. */
+internal val MyReviewModel.compact: MyReviewCompact
+    get() {
+        val review = (this as? MyReviewModel.Known)?.review
+        return when {
+            review?.text != null -> MyReviewCompact.Preview
+            review?.privateNotes != null -> MyReviewCompact.NotesOnly
+            else -> MyReviewCompact.Unwritten
+        }
+    }
+
 /** The note under the stars. [Rated] carries the rating to show. */
 internal sealed interface MyReviewNote {
     /** The reader has not rated the book. */

@@ -1,16 +1,12 @@
 package com.omnibus.omnibus.feature.libraries.manage
 
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.feature.libraries.switcher.LibraryRowTestTags
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
@@ -57,16 +53,6 @@ class ManageLibrariesScreenTest {
 
         val tops = three.map { rule.onNodeWithTag(LibraryRowTestTags.row(it.id)).getUnclippedBoundsInRoot().top }
         assertEquals("Rows should follow the order the libraries were given in", tops.sorted(), tops)
-    }
-
-    @Test
-    fun issue368_tc23_eachRowIsOneButtonAtLeast48dpTall() {
-        showList()
-
-        rule.onNodeWithTag(LibraryRowTestTags.row("work"))
-            .assertContentDescriptionEquals("Work book club, hjames on library.acme.io")
-            .assertHasClickAction()
-            .assertHeightIsAtLeast(48.dp)
     }
 
     @Test

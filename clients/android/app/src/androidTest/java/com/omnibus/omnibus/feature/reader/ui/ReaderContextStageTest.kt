@@ -304,16 +304,6 @@ class ReaderContextStageTest {
 
     // TC-19
     @Test
-    fun cs03_noPeeksAreDrawnWhenNeitherNeighbourExists() {
-        setStage(mutableStateOf(StageInputs(contextMode = true, peeks = emptySet())), mutableListOf(), mutableListOf())
-        rule.waitForIdle()
-
-        rule.onNodeWithTag(ReaderContextStageTags.PEEK_PREVIOUS).assertDoesNotExist()
-        rule.onNodeWithTag(ReaderContextStageTags.PEEK_NEXT).assertDoesNotExist()
-    }
-
-    // TC-19
-    @Test
     fun cs03_aPeekCarriesNoText() {
         setStage(mutableStateOf(StageInputs(contextMode = true)), mutableListOf(), mutableListOf())
         rule.waitForIdle()

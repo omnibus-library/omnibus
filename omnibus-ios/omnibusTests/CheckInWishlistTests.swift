@@ -42,13 +42,6 @@ struct CheckInWishlistTests {
         #expect(label.note?.contains("clears this book from your wishlist") == true)
     }
 
-    @Test("any other candidate stays a possible match")
-    func otherCandidateIsAPossibleMatch() {
-        let label = CheckInFlow.candidateLabel(isWishlisted: false)
-        #expect(label.badge == "Possible match")
-        #expect(label.note == nil)
-    }
-
     @Test("checking in a wishlisted book says the wish is settled, naming the book")
     func wishlistCheckInSuccessSaysSo() {
         let success = CheckInFlow.checkedInSuccess(

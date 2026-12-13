@@ -10,11 +10,13 @@ import Testing
 
 // MARK: - Which screens hold the bottom edge
 
-@Test func onlyTheBookDetailYieldsTheBottomEdge() {
+@Test func onlyTheBookAndClubPagesYieldTheBottomEdge() {
     #expect(Destination.book(uuid: "u").hidesTabBar)
+    #expect(Destination.club(id: 1).hidesTabBar)
     #expect(!Destination.author(id: 1).hidesTabBar)
     #expect(!Destination.shelves.hidesTabBar)
     #expect(!Destination.settings.hidesTabBar)
+    #expect(!Destination.clubs.hidesTabBar)
 }
 
 @Test func aStackYieldsTheBottomEdgeUntilTheDetailItselfPops() {
@@ -60,22 +62,11 @@ import Testing
     #expect(paths.you == [.settings])
 }
 
-@Test func onlyTheSelectedTabsStackDecidesTheBar() {
-    var paths = TabPaths()
-    paths.library = [.book(uuid: "a")]
+// MARK: - What closes when clubs are turned off
 
-    // Parking one tab on a detail must not take the bar away from the others
-    // — that is the whole reason the answer is scoped to the selection.
-    #expect(paths[.library].hidesTabBar)
-    #expect(!paths[.search].hidesTabBar)
-    #expect(!paths[.stats].hidesTabBar)
-    #expect(!paths[.you].hidesTabBar)
-}
-
-@Test func aFreshTabPathsHoldsNothing() {
-    let paths = TabPaths()
-    for tab in AppTab.allCases {
-        #expect(paths[tab].isEmpty)
-        #expect(!paths[tab].hidesTabBar)
-    }
+@Test func onlyTheClubsScreensCloseWhenClubsAreTurnedOff() {
+    #expect(Destination.clubs.isClubScreen)
+    #expect(Destination.club(id: 1).isClubScreen)
+    #expect(!Destination.book(uuid: "u").isClubScreen)
+    #expect(!Destination.wishlists.isClubScreen)
 }

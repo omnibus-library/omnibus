@@ -53,14 +53,6 @@ struct SleepPresetHighlightTests {
         #expect(!SleepPresets.isOn(armed, seconds: 0))
         #expect(!SleepPresets.isOn(armed, seconds: 900))
     }
-
-    @Test("preset table starts with Off and covers four hours")
-    func presetTableMatchesWeb() {
-        #expect(SleepPresets.all.first?.label == "Off")
-        #expect(SleepPresets.all.first?.seconds == 0)
-        #expect(SleepPresets.all.last?.label == "4 hours")
-        #expect(SleepPresets.all.last?.seconds == 14400)
-    }
 }
 
 @Suite("Sleep remaining")

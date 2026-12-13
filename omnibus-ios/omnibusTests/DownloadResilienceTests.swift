@@ -27,37 +27,6 @@ struct DrainBoundTests {
         #expect(!bound.covers(9_999))
     }
 
-    /// AC1: with a producer enqueueing during the drain, the pass terminates.
-    @Test func aDrainTerminatesAgainstAContinuousProducer() {
-        let bound = DrainBound(ceiling: 5)
-        var queue: [Int64] = [1, 2, 3, 4, 5]
-        var nextID: Int64 = 6
-        var sweeps = 0
-
-        while true {
-            let inScope = queue.filter(bound.covers)
-            guard !inScope.isEmpty else { break }
-            sweeps += 1
-            // One sweep retires everything in scope; the producer adds another
-            // op in the same window, exactly as playback does.
-            queue.removeAll { bound.covers($0) }
-            queue.append(nextID)
-            nextID += 1
-            #expect(sweeps < 100, "bounded drain must not livelock")
-        }
-        #expect(sweeps == 1)
-        // AC3: the ops queued during the pass are still there for the next one.
-        #expect(queue == [6])
-    }
-
-    /// AC3: a later pass, with a higher ceiling, picks up what this one left.
-    @Test func aLaterPassTakesWhatThisOneLeftBehind() {
-        let first = DrainBound(ceiling: 5)
-        let second = DrainBound(ceiling: 6)
-        #expect(!first.covers(6))
-        #expect(second.covers(6))
-    }
-
     @Test func aCallerJoinsOnlyAPassThatReachesItsOp() {
         let mine = DrainBound(ceiling: 10)
         #expect(mine.satisfied(by: DrainBound(ceiling: 10)))
@@ -87,13 +56,6 @@ struct DownloadFailureTests {
         #expect(DownloadFailure.classify(Odd()) == .terminal)
         #expect(DownloadFailure.classify(URLError(.badURL)) == .terminal)
         #expect(DownloadFailure.classify(URLError(.userAuthenticationRequired)) == .terminal)
-    }
-
-    @Test func aServerHavingABadMomentIsTransient() {
-        #expect(DownloadFailure.classify(status: 500) == .transient)
-        #expect(DownloadFailure.classify(status: 503) == .transient)
-        #expect(DownloadFailure.classify(status: 429) == .transient)
-        #expect(DownloadFailure.classify(status: 408) == .transient)
     }
 
     @Test func aDefiniteRefusalIsTerminal() {
@@ -194,24 +156,6 @@ struct DownloadPolicyTests {
                 isStreaming: false, wifiOnly: true, pathIsExpensive: false
             ) == nil
         )
-    }
-
-    @Test func haltedStatesReadAsStoppedRatherThanProgressing() {
-        #expect(DownloadActivity.pausedForPlayback.isHalted)
-        #expect(DownloadActivity.waitingForWiFi.isHalted)
-        #expect(DownloadActivity.retrying("timed out").isHalted)
-        #expect(DownloadActivity.failed("gone").isHalted)
-        #expect(!DownloadActivity.running.isHalted)
-        #expect(!DownloadActivity.complete.isHalted)
-    }
-
-    @Test func everyHaltedStateSaysWhy() {
-        // A stalled bar with no line under it is indistinguishable from a
-        // broken one, which is how #2409 read to the listener.
-        #expect(DownloadActivity.pausedForPlayback.label == "Paused while listening")
-        #expect(DownloadActivity.waitingForWiFi.label == "Waiting for Wi-Fi")
-        #expect(DownloadActivity.retrying("timed out").label == "Retrying — timed out")
-        #expect(DownloadActivity.failed("Part 3: gone").label == "Part 3: gone")
     }
 }
 

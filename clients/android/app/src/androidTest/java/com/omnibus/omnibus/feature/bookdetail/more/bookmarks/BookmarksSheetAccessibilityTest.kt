@@ -9,6 +9,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isFocusable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.test.platform.app.InstrumentationRegistry
+import com.omnibus.omnibus.feature.bookdetail.format.BookDetailFormat
+import java.util.TimeZone
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -23,6 +26,14 @@ class BookmarksSheetAccessibilityTest {
         rowModel(bookmark(2, title = "Second", createdAtSeconds = null), BookmarkPlacement(null, null)),
     )
 
+    /** The first row's date as the sheet writes it on this device: the day it falls on depends on the zone. */
+    private fun firstRowDate(): String = BookDetailFormat.longDate(
+        rows.first().createdAtMillis!!,
+        SHEET_NOW,
+        InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.locales[0],
+        TimeZone.getDefault(),
+    )
+
     // TC-61
     @Test
     fun issue117_tc61_rowIsOneButtonWithACombinedDescription() {
@@ -31,7 +42,7 @@ class BookmarksSheetAccessibilityTest {
         val row = rule.onNodeWithTag(BookmarksTestTags.row("id:1"))
         row.assertIsDisplayed()
         row.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-        row.assertContentDescriptionEquals("The Episode of the Barrel, Chapter 7, 47%, October 28")
+        row.assertContentDescriptionEquals("The Episode of the Barrel, Chapter 7, 47%, ${firstRowDate()}")
         row.assert(isFocusable())
 
         rule.onNodeWithTag(BookmarksTestTags.ribbon("id:1"), useUnmergedTree = true)

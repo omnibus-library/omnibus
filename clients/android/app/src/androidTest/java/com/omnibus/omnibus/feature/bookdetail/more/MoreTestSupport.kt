@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.feature.bookdetail.BookDetailSectionContext
@@ -82,12 +81,6 @@ fun ComposeContentTestRule.setMoreButton(
 /** The window root that holds the page, not a menu's popup window. */
 fun ComposeContentTestRule.pageRoot(): SemanticsNodeInteraction =
     onAllNodes(isRoot()).filterToOne(hasAnyDescendant(hasTestTag(MORE_HOST)))
-
-/** Closes the topmost popup with the Back key, the way a user does. */
-fun ComposeContentTestRule.pressBackKey() {
-    Espresso.pressBack()
-    waitForIdle()
-}
 
 /** A hand-picked shelf row for sheet tests. */
 fun manualShelfRow(

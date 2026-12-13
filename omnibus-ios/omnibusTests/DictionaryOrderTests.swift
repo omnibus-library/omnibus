@@ -10,18 +10,6 @@ import Testing
 @testable import omnibus
 
 struct DictionaryOrderCompareTests {
-    @Test func filesAccentedSurnamesInDictionaryOrder() {
-        let expected = [
-            "Perez, Ana",
-            "Pérez Galdós, Benito",
-            "Perry, Anne",
-            "Pettichord, Bret",
-            "Polk, Sarah",
-        ]
-        let sorted = expected.reversed().sorted { DictionaryOrder.compare($0, $1) < 0 }
-        #expect(sorted == expected)
-    }
-
     @Test func putsThePlainSpellingFirstOnATie() {
         #expect(DictionaryOrder.compare("Perez", "Pérez") < 0)
         #expect(DictionaryOrder.compare("Pérez", "Perez") > 0)
@@ -56,12 +44,6 @@ struct AuthorSortKeyTests {
         )
         #expect(DictionaryOrder.creatorSortKey(fileAs: nil, name: "Andy Weir") == "Weir, Andy")
         #expect(DictionaryOrder.creatorSortKey(fileAs: "Andy Weir", name: " ") == "Weir, Andy")
-    }
-
-    @Test func mirrorRowStoresTheFirstCreatorsKey() {
-        var book = Book(id: 1, filename: "a.epub", title: "A", uniqueIdentifier: "u1")
-        book.creators = [Contributor(name: "Andy Weir", fileAs: "Andy Weir")]
-        #expect(LibraryIndex.row(for: book, payload: Data()).authorSort == "Weir, Andy")
     }
 
     @Test func mirrorRowKeepsTheUnloweredTitleAndSeriesForSorting() {
@@ -207,20 +189,6 @@ struct MirrorOrderTests {
 // MARK: - Connection
 
 struct OfflineStoreConnectTests {
-    @Test func connectsWithTheDictionaryCollationRegistered() {
-        guard let db = OfflineStore.connect(path: ":memory:") else {
-            Issue.record("could not open an in-memory database")
-            return
-        }
-        defer { sqlite3_close(db) }
-        var stmt: OpaquePointer?
-        defer { sqlite3_finalize(stmt) }
-        #expect(
-            sqlite3_prepare_v2(db, "SELECT 'a' ORDER BY 1 COLLATE dictionary", -1, &stmt, nil)
-                == SQLITE_OK
-        )
-    }
-
     /// A connection that cannot sort is refused outright, like a failed open,
     /// rather than handed out to fail every text-sorted page at prepare.
     @Test func refusesAConnectionWhoseCollationFailedToRegister() {

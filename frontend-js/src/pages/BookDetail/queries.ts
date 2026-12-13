@@ -11,6 +11,7 @@ import {
   fetchAlignment,
   fetchBook,
   fetchBookHousehold,
+  fetchChapterList,
   fetchCopies,
   fetchHighlights,
   fetchInsights,
@@ -60,6 +61,13 @@ export const alignmentQuery = (uuid: BookUuid) =>
   queryOptions({
     queryKey: ["book", uuid, "alignment"],
     queryFn: () => fetchAlignment(uuid),
+  });
+
+/** The book's table of contents or PDF outline, and how many spine documents or pages it has. */
+export const chaptersQuery = (uuid: BookUuid) =>
+  queryOptions({
+    queryKey: ["book", uuid, "chapters"],
+    queryFn: () => fetchChapterList(uuid),
   });
 
 export const readStatusQuery = (uuid: BookUuid) =>

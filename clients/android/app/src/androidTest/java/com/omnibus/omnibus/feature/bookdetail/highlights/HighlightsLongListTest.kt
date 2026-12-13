@@ -29,7 +29,7 @@ class HighlightsLongListTest {
         setContent {
             OmnibusTheme(darkTheme = true) {
                 Column(Modifier.verticalScroll(scroll)) {
-                    HighlightsContent(state, onRetry = {})
+                    HighlightsContent(state, HighlightsHandlers())
                 }
             }
         }
@@ -76,7 +76,7 @@ class HighlightsLongListTest {
         tester.setContent {
             OmnibusTheme(darkTheme = true) {
                 Column(Modifier.verticalScroll(scroll)) {
-                    HighlightsContent(state, onRetry = {})
+                    HighlightsContent(state, HighlightsHandlers())
                 }
             }
         }

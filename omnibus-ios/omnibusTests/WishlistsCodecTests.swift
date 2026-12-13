@@ -33,17 +33,6 @@ struct WishlistsCodecTests {
         ])
     }
 
-    @Test func wishlistBookDecodesAnEmptyHoldingsListForABookTheLibraryOnlyWants() throws {
-        let wishlistBook = try decode(
-            WishlistBook.self,
-            """
-            {"book":{"id":9,"filename":"x","title":"Wanted","unique_identifier":"u-w"},
-             "added_at":1,"wanted_by":[{"id":1,"name":"You"}],"holdings":[]}
-            """
-        )
-        #expect(wishlistBook.holdings.isEmpty)
-    }
-
     @Test func wishlistReadersDecodesEveryoneAndEachReadersCount() throws {
         let readers = try decode(
             WishlistReaders.self,

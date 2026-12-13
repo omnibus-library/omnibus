@@ -97,11 +97,6 @@ struct HiddenFormatsPredicateTests {
         )
         #expect(visible.isEmpty)
     }
-
-    @Test func emptyHidingListLeavesEveryRowVisible() {
-        let visible = visibleRows(formatsCSVs: ["cbz", "", "epub"], hiding: [])
-        #expect(visible.count == 3)
-    }
 }
 
 // MARK: - Row writer

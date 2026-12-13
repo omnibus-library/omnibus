@@ -3,6 +3,7 @@ package com.omnibus.omnibus.feature.series
 import com.omnibus.omnibus.feature.series.ui.SeriesContentMaxWidth
 import com.omnibus.omnibus.feature.series.ui.seriesContentMaxWidth
 import com.omnibus.omnibus.feature.shell.RailBreakpoint
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
@@ -15,13 +16,13 @@ class SeriesContentWidthTest : DescribeSpec({
     describe("the width of the Series Details column") {
 
         it("#349 TC-19: has no cap for any window narrower than the rail's breakpoint") {
-            checkAll(Arb.int(0..599)) { width ->
+            checkAll(seeded(), Arb.int(0..599)) { width ->
                 seriesContentMaxWidth(width.dp) shouldBe null
             }
         }
 
         it("#349 TC-19: caps the column at 560dp for any window at or wider than the rail's breakpoint") {
-            checkAll(Arb.int(600..5000)) { width ->
+            checkAll(seeded(), Arb.int(600..5000)) { width ->
                 seriesContentMaxWidth(width.dp) shouldBe SeriesContentMaxWidth
             }
         }

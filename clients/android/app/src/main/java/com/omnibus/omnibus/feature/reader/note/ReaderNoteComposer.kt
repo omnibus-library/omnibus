@@ -1,5 +1,7 @@
 package com.omnibus.omnibus.feature.reader.note
 
+import androidx.annotation.StringRes
+import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.highlights.HIGHLIGHT_NOTE_MAX_LENGTH
 
 /**
@@ -42,6 +44,19 @@ data class NoteComposerState(
 
     /** Whether the trash button is on: an existing note, and no write in flight. */
     val canDelete: Boolean get() = isEditing && !busy
+
+    /** The screen's title: Edit note for an existing note, New note otherwise. */
+    @get:StringRes
+    val title: Int get() = if (isEditing) R.string.reader_note_title_edit else R.string.reader_note_title_new
+
+    /** The error under the field, or null. A failed delete outranks a failed save, so only one shows. */
+    @get:StringRes
+    val error: Int?
+        get() = when {
+            deleteFailed -> R.string.reader_note_delete_failed
+            failed -> R.string.reader_note_save_failed
+            else -> null
+        }
 }
 
 /** The length at which the counter appears, in code points. */

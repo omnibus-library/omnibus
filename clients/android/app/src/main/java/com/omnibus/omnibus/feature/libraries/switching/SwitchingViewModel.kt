@@ -1,7 +1,9 @@
 package com.omnibus.omnibus.feature.libraries.switching
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.auth.AuthRepository
 import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
@@ -65,6 +67,58 @@ data class SwitchingUIState(
     val opened: Boolean = false,
     val bookcase: BookcaseState = BookcaseState(emptyList(), null, BookcaseTransition.Still),
     val kind: SwitchKind = SwitchKind.Switch, // #374
+) {
+    private val currentName: String get() = current?.displayName().orEmpty()
+    private val targetName: String get() = target?.displayName().orEmpty()
+
+    /** The library the title names: the current one while the switch syncs or fails, the target once it lifts. */
+    val shownLibrary: Library?
+        get() = if (stage == SwitchingStage.Lifting || stage == SwitchingStage.Opening) target else current
+
+    /** The pane title TalkBack announces: the library being opened, or the removal when no library remains (#374). */
+    val announcement: SwitchingText
+        get() = if (kind == SwitchKind.RemoveActive && target == null) {
+            SwitchingText(R.string.libraries_remove_active_announce, currentName)
+        } else {
+            SwitchingText(R.string.libraries_switching_announce, targetName)
+        }
+
+    /** The status line while the switch syncs or opens, with a progress bar. Null otherwise, when the line is empty. */
+    val status: SwitchingText?
+        get() = when (stage) {
+            SwitchingStage.Syncing -> SwitchingText(R.string.libraries_switching_syncing, currentName)
+            SwitchingStage.Opening -> SwitchingText(R.string.libraries_switching_opening, targetName)
+            else -> null
+        }
+
+    /** The sync-failed stage's copy: the switch's, or the removal's when the active library is being removed (#374). */
+    val syncFailed: SyncFailedCopy
+        get() = if (kind == SwitchKind.RemoveActive) {
+            SyncFailedCopy(
+                title = SwitchingText(R.string.libraries_remove_failed_title, currentName),
+                body = SwitchingText(R.string.libraries_remove_failed_body, currentName),
+                stay = SwitchingText(R.string.libraries_remove_cancel),
+                proceed = SwitchingText(R.string.libraries_remove_anyway),
+            )
+        } else {
+            SyncFailedCopy(
+                title = SwitchingText(R.string.libraries_switching_failed_title, currentName),
+                body = SwitchingText(R.string.libraries_switching_failed_body, currentName),
+                stay = SwitchingText(R.string.libraries_switching_stay, currentName),
+                proceed = SwitchingText(R.string.libraries_switching_switch_anyway),
+            )
+        }
+}
+
+/** A line of the switching screen's copy: [res], formatted with the library [name] when it takes one. */
+data class SwitchingText(@StringRes val res: Int, val name: String? = null)
+
+/** The sync-failed stage's title, body, and labels for its stay and proceed buttons. */
+data class SyncFailedCopy(
+    val title: SwitchingText,
+    val body: SwitchingText,
+    val stay: SwitchingText,
+    val proceed: SwitchingText,
 )
 
 /**

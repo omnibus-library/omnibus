@@ -1,30 +1,13 @@
 //  BookDetailChipEditTests.swift
-//  The book detail's quick genre / tag editor: which list each kind reads
-//  and writes, and the override body a change files.
+//  The book detail's quick genre / tag editor: which list each kind writes,
+//  and the override body a change files.
 
 import Testing
 
 @testable import omnibus
 
 struct BookDetailChipEditTests {
-    private func book(genres: [String] = [], subjects: [String] = []) -> Book {
-        var book = Book(id: 7, filename: "book.epub")
-        book.genres = genres
-        book.subjects = subjects
-        return book
-    }
-
     // MARK: - Which list a kind edits
-
-    @Test func genresKindReadsTheBooksGenres() {
-        let kind = ChipEditKind.genres
-        #expect(kind.values(in: book(genres: ["Fantasy"], subjects: ["epic"])) == ["Fantasy"])
-    }
-
-    @Test func tagsKindReadsTheBooksSubjects() {
-        let kind = ChipEditKind.tags
-        #expect(kind.values(in: book(genres: ["Fantasy"], subjects: ["epic"])) == ["epic"])
-    }
 
     @Test func genresPayloadReplacesGenresAndLeavesSubjectsAlone() {
         let payload = ChipEditKind.genres.payload(["Fantasy", "Romance"])

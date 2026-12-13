@@ -38,7 +38,7 @@ pages (`/authors/:id`, `/series/:id`, `/shelves/:id`), the three readers
 (`/read`, `/comic`, `/pdf`), the audiobook player (`/listen/:uuid`, `?file_id`
 picks one of a book's files), personal settings (`/settings`), Administration
 (`/admin`, `/admin/cleanup/:kind`), stats (`/stats`), the chart builder
-(`/stats/chart`), the household's wishlists (`/wishlists`), every reader's book
+(`/stats/chart`), book clubs (`/clubs`, `/clubs/:id`), the household's wishlists (`/wishlists`), every reader's book
 requests (`/requests`) and Not Found are the screens, and the top bar carries
 the user menu, the ⌘K search palette and the Add menu: Upload book files (the
 Add books sheet, not a route), Add a copy you own (`/check-in`) and Add to your
@@ -48,17 +48,26 @@ wishlist (`/wishlists` with its search open). There is no phone tab bar. A bare
 Sign-in & security) picked by `?section=`; an old slug redirects to its new
 home and `/account` redirects to it.
 Book detail is a hero (the cover on its stage, your stars and the household's,
-Continue or Listen, the status and More menus) over four tabs, Overview, Reviews,
-Highlights & Journal and Files & Details, whose ribbon bookmark slides under the
+Continue or Listen, the status and More menus) over four tabs, Overview, Reviews & Journal,
+Highlights and Files & Details, whose ribbon bookmark slides under the
 open tab and whose panels turn like a page (a View Transition, with a CSS fallback
 and no motion under reduced motion). Overview holds the description, editable
 genre and tag chips, your reading and the household's time in the book (from
-`GET /api/books/{uuid}/household`), and related books. Reviews has your review
+`GET /api/books/{uuid}/household`), and related books. Reviews & Journal has your review
 (one-tap stars, public text and private notes, a spoiler flag, and a Share dialog that
-makes, copies and stops a public link to it; a reader sees its link tool only while an
-admin has review links on and a public URL set, and an admin's dialog names whichever
-is missing) and a card for each household reader. Highlights & Journal has quote cards that flip to a shareable
-face beside the journal's entries, and Files & Details has each file's name,
+makes, copies and stops a public link to it, its tools on the "Your review" heading; a reader
+sees its link tool only while an admin has review links on and a public URL set, and an
+admin's dialog names whichever is missing), a card for each household reader, and the
+journal's entries beside them (after them at 720px and under); the tab keeps the journal's
+composer, so the reviews loading can't close it. At 720px and under your review is one compact
+card (a five-line preview behind "Read your review") and the household sits in one sideways
+row whose heading gives the count and average, with "See all" opening every review stacked;
+the clamps are CSS and `useClampOverflow` decides which cards offer "Read more". Highlights has the Book Map over chapter
+rows (or one sorted list), with search and colour filters and quote cards that flip to a shareable face; in a club it adds
+clubmates' unlocked notes in their chapters, who can see each of yours, the count still ahead, and select mode to share,
+recolour or delete many at once. Its body is `HighlightsBrowse.tsx`, its card `HighlightCard.tsx`, the writes and dialogs
+behind the card `useHighlightActions.tsx` and the wait on the book's structure `useBookStructure.ts`, which a club's Notes
+tab renders through too. Files & Details has each file's name,
 size and length with Send to Kindle and Kobo, Export, the sync line, physical
 copies and the wishlist, the details with an Add link on each one that is unset,
 and the curator's edit, merge and delete. Finishing a book plays a ribbon burst
@@ -90,6 +99,9 @@ React effect; each saves its position as pages turn and records reading
 sessions and read status. The EPUB and PDF readers carry highlights, notes,
 quotes and bookmarks, and the EPUB reader adds contents, search, the Aa panel and
 cross-format follow; with follow off, it and the player offer the jump instead.
+Only the EPUB reader shares: its selection popover asks Who can see it (Only me, any of the clubs
+reading the book together, or Everyone; the one such club by default), and its highlights list shows who
+sees each passage and shares several picked at once.
 The audiobook mini dock on `/read` waits for the player.
 Administration shares `/settings`' frame, `SettingsShell`, which takes its
 navigation as data. Its eleven sections are Sources, Maintenance, Metadata and
@@ -97,7 +109,7 @@ Cleanup under Library; General, People, Sharing, Integrations, Notifications,
 Health and Logs under Server. General holds the public server URL, the address
 every link that leaves the app is built on; a section that depends on it shows
 the address in use or a warning that none is set, with the way back to General
-(`PublicUrlNote`). Sharing holds public reviews: the switch that lets readers
+(`PublicUrlNote`). Sharing holds the book clubs switch (on by default; off hides clubs everywhere and deletes nothing) and public reviews: the switch that lets readers
 share a review by link, off by default, and every shared review with a Stop
 sharing on its row. Notifications holds the ntfy connections: each row has its switch (which sends only on or
 off, and shows the connection as the server answers it), its last delivery with
@@ -131,6 +143,23 @@ connected. Add to wishlist searches the library and the providers by title, auth
 ISBN and always adds to your own list; a provider's record that matches a library book is
 added to that book rather than minted as a second one. The page's stories run against the
 stateful fake in `src/testing/wishlistHandlers.ts`.
+Clubs (`/clubs`) lists your invitations (Accept or Decline, with the line saying joining
+shares your progress on the club's book), your clubs (a card tinted by the current book, a
+strip with a dot per reader with a known place, and where you stand) and the open clubs you
+could join in one click, with New club. The top bar's Clubs link follows Stats and is drawn
+until the server answers `403 clubs_disabled`; with clubs off both pages are Not Found, and
+a failed connection shows the offline state, since clubs are never cached. A club
+(`/clubs/:id`) reuses the book page's stage and tabs (`PageTabs` in `BookTabs.tsx`), tinted
+by the current book's accent: Overview (About, Up next, members as lanes cut by the book's
+chapters, pending invitations with Cancel, Invite a reader, and the latest note), Notes (the
+club's notes on its book through the book page's Highlights modules, with every note counted
+and no select mode or audience tag: other members' notes once you've read past them, your own
+with Open in book, recolour, delete and Who can see it, the count still ahead at the foot, and
+Share highlights to the book page's Highlights tab in select mode) and Books (up next, which the owner orders by drag or the arrow keys,
+and past books by year with All). The ⋯ menu holds the owner's powers (Finish, Edit, Hand
+over, Delete) or a member's Leave; an invitee or a passer-by at an open club sees a preview
+with Accept and Decline or Join. The stories run against the stateful fake in
+`src/testing/clubHandlers.ts`.
 Requests (`/requests`) lists every reader's requests one item per book, grouped by where the
 book stands (Needs you, On its way, Looking, Stuck, Ready, Cancelled), beside a pane with the
 selected book's request. Each group header folds, and the fold is remembered on the device;
@@ -162,7 +191,7 @@ The tokens and the four themes are in `src/styles/` (`tokens.css`, `theme.css`,
 Atrium's class names (see [DESIGN.md](../DESIGN.md)). The book page and the
 metadata editor sheet use prefixes of their own: `bp-` for the page
 (`BookPage.css` for the stage, hero, tabs and finished card, and one file per tab:
-`Overview.css`, `ReviewsTab.css`, `HighlightsJournal.css`, `FilesDetails.css`),
+`Overview.css`, `ReviewsTab.css`, `Highlights.css`, `Journal.css`, `FilesDetails.css`),
 `es-` for the sheet (`EditSheet.css`), and `Toast.css` and `Sheet.css` for the two
 shared components. `BookDetail.css` and `BookEdit.css` hold only the rules of the
 components both screens kept (the review and journal composers, the export menu,
@@ -266,10 +295,12 @@ shell provides it.
   the pure helpers behind the screens (`resume`, `syncOffer`, `password`, `settingsIndex`,
   `hiddenFormats`, `goals`, `apiTokens`, `impersonation`, `viewPrefs`, `focusTrap`, book
   detail's `readout`, `stats`, `lean`, `identifiers` (the details list included),
-  `shelves`, `highlightAnchors`, `quietReaders`, `journalMarkdown`, `rating`,
-  `reviews` (a patch applied to your review and the household's list, what a save sends, the composer's seed, spoiler veiling and Read more) and delete copy, the palette's `selection`, the results page's `results`, Register's
+  `shelves`, `highlightAnchors`, `highlightList` (colour, scope, search, the select filters and the five sorts),
+  `bookMap` (columns, placement, other readers' notes beside the counted ones, dots or bars, the open-chapter rule),
+  `searchMarks`, `journalMarkdown`, `rating`,
+  `reviews` (a patch applied to your review and the household's list, what a save sends, the composer's seed, spoiler veiling and the household average) and delete copy, the palette's `selection`, the results page's `results`, Register's
   `refusal`, the library's `filters`, `saveAsShelf`, `libraryView`, `seriesStacks`,
-  `seriesInProgress`, `shelfLens`, `sorting`, `bulkMetadata` and `inlineEdit`, the editor's `metadata` (form
+  `seriesInProgress`, `shelfLens`, the clubs' `clubsView`, `clubView` and `notesView` (which of your highlights are the club's, the latest note), the highlight audiences' `audience`, `sorting`, `bulkMetadata` and `inlineEdit`, the editor's `metadata` (form
   schema, the rules a field is refused by and the override diff), `dirty`,
   `editionFields` and `fetch`, the View Transition helper `viewTransition`, `uploads`,
   check-in's `checkInFlow` and `scan`, `findCopy`, the wishlists' `wishlistView` (scope, headings,

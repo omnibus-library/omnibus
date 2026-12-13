@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.stats.ui
 
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
@@ -68,7 +69,7 @@ class StatsGridRowsTest : DescribeSpec({
         }
 
         it("places every item once, in the fewest rows, with each shared row fitting") {
-            checkAll(Arb.list(Arb.element(TILE, CARD), 0..14), Arb.int(100..1600)) { minWidths, width ->
+            checkAll(seeded(), Arb.list(Arb.element(TILE, CARD), 0..14), Arb.int(100..1600)) { minWidths, width ->
                 val rows = statsGridRows(minWidths, width, GAP)
 
                 rows.sum() shouldBe minWidths.size
@@ -83,7 +84,7 @@ class StatsGridRowsTest : DescribeSpec({
         }
 
         it("puts the fuller row first when two splits are as even") {
-            checkAll(Arb.int(2..14), Arb.int(100..1600)) { count, width ->
+            checkAll(seeded(), Arb.int(2..14), Arb.int(100..1600)) { count, width ->
                 val rows = statsGridRows(List(count) { TILE }, width, GAP)
 
                 rows.zipWithNext().forEach { (a, b) -> b shouldBeLessThanOrEqual a }

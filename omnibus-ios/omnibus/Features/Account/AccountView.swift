@@ -19,6 +19,7 @@ struct AccountView: View {
 
     @Environment(AppState.self) private var app
     @Environment(\.palette) private var palette
+    private var clubs = ClubsAvailability.shared
 
     @State private var showSignOutConfirm = false
     @State private var showAddBooks = false
@@ -222,6 +223,10 @@ struct AccountView: View {
                 }
                 linkRow("Shelves", icon: "square.stack", to: .shelves)
                 linkRow("Wishlists", icon: "heart", to: .wishlists)
+                // In You rather than on the tab bar while clubs are in beta; gone while an admin has them off.
+                if clubs.isAvailable {
+                    linkRow("Clubs", icon: "quote.bubble", to: .clubs).accessibilityIdentifier("you-clubs")
+                }
                 if app.user?.bookRequests == true { requestsRow }
                 linkRow("Authors", icon: "person.2", to: .authorsIndex)
                 linkRow("Series", icon: "square.grid.2x2", to: .seriesIndex)

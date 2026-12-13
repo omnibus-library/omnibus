@@ -1,5 +1,11 @@
 package com.omnibus.omnibus.feature.libraries.switcher
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -16,12 +22,11 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.width
 import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -105,14 +110,34 @@ class LibrarySwitcherSheetTest {
         rule.waitUntil(timeoutMillis = 5_000) { dismissals == 1 }
     }
 
+    // TC-7 (AC4): at a density that makes any window 800dp wide, so the cap applies on a narrow device too
+    @Test
+    fun issue367_tc7_theDialogCardIsCappedAt560dp() {
+        rule.setContent {
+            BoxWithConstraints(Modifier.fillMaxWidth().testTag(HOST)) {
+                val wide = Density(constraints.maxWidth / WIDE_WINDOW_DP, LocalDensity.current.fontScale)
+                CompositionLocalProvider(LocalDensity provides wide) {
+                    OmnibusTheme(darkTheme = true) {
+                        LibrarySwitcherDialogCard(
+                            libraries = three,
+                            onLibraryClick = {},
+                            modifier = Modifier.testTag(LibrarySwitcherTestTags.SHEET),
+                        )
+                    }
+                }
+            }
+        }
+
+        val window = rule.onNodeWithTag(HOST).fetchSemanticsNode().size.width.toFloat()
+        val card = rule.onNodeWithTag(LibrarySwitcherTestTags.SHEET).fetchSemanticsNode().size.width.toFloat()
+        assertEquals("The card should be 560 of the window's 800dp", window * 560f / WIDE_WINDOW_DP, card, 1f)
+    }
+
     // TC-7 (AC4)
     @Test
-    fun issue367_tc7_wideWindowsGetACappedDialogThatClosesTheSameWay() {
+    fun issue367_tc7_tappingTheOpenLibraryClosesTheDialog() {
         var dismissals = 0
         showSheet(three, centered = true, onDismiss = { dismissals++ })
-
-        val width = rule.onNodeWithTag(LibrarySwitcherTestTags.SHEET).getUnclippedBoundsInRoot().width
-        assertTrue("The dialog should be at most 560dp wide, was $width", width <= 560.dp)
 
         rule.onNodeWithTag(LibraryRowTestTags.row("home")).performClick()
         rule.waitUntil(timeoutMillis = 5_000) { dismissals == 1 }
@@ -126,5 +151,12 @@ class LibrarySwitcherSheetTest {
         three.forEach {
             rule.onNodeWithTag(LibraryRowTestTags.row(it.id)).assertHasClickAction().assertHeightIsAtLeast(48.dp)
         }
+    }
+
+    private companion object {
+        const val HOST = "switcher_test_window"
+
+        /** Wider than the card's 560dp cap, so the cap is what limits it. */
+        const val WIDE_WINDOW_DP = 800f
     }
 }

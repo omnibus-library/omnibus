@@ -1,8 +1,10 @@
 package com.omnibus.omnibus.feature.stats
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.library.LibraryRepository
 import com.omnibus.omnibus.data.library.RecentProgressResult
 import com.omnibus.omnibus.data.library.ResumePoint
@@ -184,11 +186,26 @@ class StatsViewModel @Inject constructor(
     }
 }
 
-/** What fills the page under the title. */
-enum class StatsScreenState { Loading, Loaded, NewReader, Unreachable, WentWrong, SessionExpired }
+/** What fills the page under the title. [failure] is the cause of the page error, in the error states. */
+enum class StatsScreenState(val failure: StatsLoadFailure? = null) {
+    Loading,
+    Loaded,
+    NewReader,
+    Unreachable(StatsLoadFailure.Unreachable),
+    WentWrong(StatsLoadFailure.WentWrong),
+    SessionExpired(StatsLoadFailure.SessionExpired),
+    ;
 
-/** Why a load with nothing on screen failed. */
-enum class StatsLoadFailure { Unreachable, WentWrong, SessionExpired }
+    /** Whether the page shows its sections and the footer. Otherwise one message fills the page in their place. */
+    val showsSections: Boolean get() = this == Loading || this == Loaded
+}
+
+/** Why a load with nothing on screen failed, with the heading and message its error shows. */
+enum class StatsLoadFailure(@StringRes val title: Int, @StringRes val message: Int) {
+    Unreachable(R.string.stats_unreachable_title, R.string.stats_unreachable_body),
+    WentWrong(R.string.stats_went_wrong_title, R.string.stats_went_wrong_body),
+    SessionExpired(R.string.stats_went_wrong_title, R.string.library_error_session_expired),
+}
 
 /** What the In progress card shows. */
 sealed interface InProgressState {

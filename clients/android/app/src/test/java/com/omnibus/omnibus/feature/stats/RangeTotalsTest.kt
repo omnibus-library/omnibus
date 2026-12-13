@@ -255,6 +255,40 @@ class RangeTotalsTest : DescribeSpec({
         }
     }
 
+    describe("what a screen reader says for a tile") {
+
+        it("reads the label, the value with its unit, and the badge") {
+            val summary = compared(randomPeriodTotals().copy(booksFinished = 4)).copy(booksFinished = 4)
+
+            summary.tile(RangeTotal.Finished).spoken("Finished") shouldBe "Finished, 4 books, flat"
+        }
+
+        // Scenario: stats-range-totals › TalkBack
+        it("reads Listening, 10 hours, new for ten hours from nothing") {
+            val summary = compared(randomPeriodTotals().copy(listeningSeconds = 0L)).copy(listeningSeconds = 36_000L)
+
+            summary.tile(RangeTotal.Listening).spoken("Listening") shouldBe "Listening, 10 hours, new"
+        }
+
+        context("when the tile has no unit and no badge") {
+
+            it("reads the label and the value alone") {
+                val summary = compared().copy(averageStars = null)
+
+                summary.tile(RangeTotal.HowYouRated).spoken("How you rated") shouldBe "How you rated, —"
+            }
+        }
+
+        context("when the range is Lifetime") {
+
+            it("reads no badge") {
+                val summary = compared().copy(booksFinished = 4)
+
+                summary.tile(RangeTotal.Finished, StatsRange.Lifetime).spoken("Finished") shouldBe "Finished, 4 books"
+            }
+        }
+    }
+
     describe("Lifetime") {
 
         it("has no badges or bars on any tile") {

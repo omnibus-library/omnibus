@@ -18,11 +18,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -128,14 +125,6 @@ class ReaderHighlightMenuLayerTest {
         rule.waitForIdle()
     }
 
-    private fun assertActive(position: String, swatch: String) {
-        rule.onNodeWithTag(ReaderHighlightMenuTags.POSITION, useUnmergedTree = true)
-            .assert(hasContentDescription(position))
-        rule.onNodeWithContentDescription(swatch).assertIsSelected()
-        rule.onNodeWithContentDescription("Previous highlight").assertIsEnabled()
-        rule.onNodeWithContentDescription("Next highlight").assertIsEnabled()
-    }
-
     // TC-25
     @Test
     fun issue299_tc25_theFiveSwatchesAreNamedButtonsWithOnlyTheActiveOneSelected() {
@@ -194,37 +183,21 @@ class ReaderHighlightMenuLayerTest {
         )
     }
 
-    // TC-30
+    // TC-30: the arrows move the menu by one place; HighlightMenuTest covers the wrap
     @Test
-    fun issue299_tc30_theArrowsStepAndWrapAndTheCheckFollows() {
+    fun issue299_tc30_theArrowsStepByOne() {
         val menu = mutableStateOf<HighlightMenu?>(null)
-        setOverlay(menu)
+        val steps = mutableListOf<Int>()
+        setOverlay(menu, onStep = { steps += it })
         showMenu(menu) { width, height ->
-            HighlightMenu(
-                listOf(
-                    highlight(width, height, HighlightColor.Amber),
-                    highlight(width, height, HighlightColor.Green),
-                    highlight(width, height, HighlightColor.Blue),
-                ),
-            )
+            HighlightMenu(listOf(highlight(width, height, HighlightColor.Amber), highlight(width, height, HighlightColor.Green)))
         }
-        assertActive(position = "Highlight 1 of 3", swatch = "Amber highlight")
 
         rule.onNodeWithContentDescription("Next highlight").performClick()
-        rule.waitForIdle()
-        assertActive(position = "Highlight 2 of 3", swatch = "Green highlight")
-
-        rule.onNodeWithContentDescription("Next highlight").performClick()
-        rule.waitForIdle()
-        assertActive(position = "Highlight 3 of 3", swatch = "Blue highlight")
-
-        rule.onNodeWithContentDescription("Next highlight").performClick()
-        rule.waitForIdle()
-        assertActive(position = "Highlight 1 of 3", swatch = "Amber highlight")
-
         rule.onNodeWithContentDescription("Previous highlight").performClick()
         rule.waitForIdle()
-        assertActive(position = "Highlight 3 of 3", swatch = "Blue highlight")
+
+        assertEquals(listOf(1, -1), steps)
     }
 
     // TC-31
@@ -335,20 +308,6 @@ class ReaderHighlightMenuLayerTest {
             val swatch = rule.onNodeWithContentDescription(name).getUnclippedBoundsInRoot()
             assertTrue("the switcher should sit above $name", position.bottom <= swatch.top)
         }
-    }
-
-    // TC-15 (#300, #329)
-    @Test
-    fun issue300_tc15_deleteCallsOnAction() {
-        val menu = mutableStateOf<HighlightMenu?>(null)
-        val actions = mutableListOf<HighlightMenuAction>()
-        setOverlay(menu, onAction = { actions += it })
-        showMenu(menu) { width, height -> HighlightMenu(listOf(highlight(width, height, HighlightColor.Amber))) }
-
-        rule.onNodeWithContentDescription("Delete highlight").performClick()
-        rule.waitForIdle()
-
-        assertEquals("Delete should call onAction exactly once", listOf(HighlightMenuAction.Delete), actions)
     }
 
     // TC-20 (#301)

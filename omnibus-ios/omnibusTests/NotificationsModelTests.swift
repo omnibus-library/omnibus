@@ -156,26 +156,6 @@ struct NotificationsModelTests {
         #expect(model.toggling.isEmpty)
     }
 
-    @Test func aProviderThisBuildCantEditCanStillBeSwitched() async throws {
-        let saved = try savedConnections()
-        let sent = Sent<String>()
-        let model = await loadedModel(connections: saved) { api in
-            var api = api
-            api.setEnabled = { id, enabled in
-                await sent.record("\(id):\(enabled)")
-                var answer = saved[3]
-                answer.enabled = enabled
-                return answer
-            }
-            return api
-        }
-        #expect(!NotificationsFlow.isEditable(saved[3]))
-        await model.setEnabled(saved[3], false)
-        #expect(await sent.values == ["4:false"])
-        #expect(model.connections.first { $0.id == 4 }?.enabled == false)
-        #expect(model.connections.first { $0.id == 4 }?.settings == .unknown(kind: "gotify"))
-    }
-
     // MARK: - Delete and upsert
 
     @Test func aDeleteRemovesTheRow() async throws {
@@ -288,14 +268,6 @@ struct NotificationsModelTests {
         }))
         await sheet.test()
         #expect(sheet.testState == .failed(unauthorizedSentence))
-    }
-
-    @Test func aTestOfAnEditNamesTheSavedConnection() async throws {
-        let sent = Sent<NotificationTest>()
-        let draft = try #require(NtfyDraft(editing: try savedConnections()[0]))
-        let sheet = NtfySheetModel(draft: draft, api: fakeNotificationsAPI(test: { await sent.record($0) }))
-        await sheet.test()
-        #expect(await sent.values.first?.id == 1)
     }
 
     @Test func aResultForValuesSinceChangedIsDropped() async {

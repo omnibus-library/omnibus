@@ -12,6 +12,7 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Exhaustive
 import io.kotest.property.checkAll
+import io.kotest.property.exhaustive.boolean
 import io.kotest.property.exhaustive.enum
 import io.kotest.property.exhaustive.of
 
@@ -152,6 +153,44 @@ class ExportSheetModelTest : DescribeSpec({
                         KindleRow(KindleRowState.NoAddress, enabled = true, dimmed = false, sendsEpub = true)
                     exportSheet(epubBook(), user(canDownload = false), false, phase, null).kindle shouldBe
                         KindleRow(KindleRowState.Offline, enabled = false, dimmed = true, sendsEpub = true)
+                }
+            }
+        }
+    }
+
+    describe("tapping the Kindle row") {
+        context("when the row is ready or failed") {
+            it("#118 TC-6: sends the book") {
+                checkAll(Exhaustive.of(KindleRowState.Ready, KindleRowState.Failed)) { state ->
+                    KindleRow(state, enabled = true, dimmed = false, sendsEpub = true).tap shouldBe KindleTap.Send
+                }
+            }
+        }
+
+        context("when the user has no Kindle address") {
+            it("#118 TC-62: opens Settings, even offline") {
+                val noAddress = user(canDownload = false).copy(kindleEmail = null)
+
+                checkAll(Exhaustive.boolean()) { online ->
+                    exportSheet(epubBook(), noAddress, online, KindlePhase.Idle, null).kindle?.tap shouldBe
+                        KindleTap.OpenSettings
+                }
+            }
+        }
+
+        context("when the file is too large to mail") {
+            it("#118 TC-62: opens Amazon's uploader, even offline") {
+                checkAll(Exhaustive.boolean()) { online ->
+                    exportSheet(epubBook(size = 60 * MB), user(canDownload = false), online, KindlePhase.Idle, null)
+                        .kindle?.tap shouldBe KindleTap.OpenUploader
+                }
+            }
+        }
+
+        context("when the row is sending, sent or offline") {
+            it("#118 TC-6: does nothing") {
+                checkAll(Exhaustive.of(KindleRowState.Sending, KindleRowState.Sent, KindleRowState.Offline)) { state ->
+                    KindleRow(state, enabled = false, dimmed = false, sendsEpub = true).tap shouldBe KindleTap.None
                 }
             }
         }
