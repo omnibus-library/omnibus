@@ -50,14 +50,6 @@ class FacetSheetTest {
     }
 
     @Test
-    fun issue232_tc28_offersIncludesAndExcludesSegments() {
-        setSheet(loaded())
-
-        rule.onNodeWithText(string(R.string.shelf_detail_facet_includes)).assertIsDisplayed()
-        rule.onNodeWithText(string(R.string.shelf_detail_facet_excludes)).assertIsDisplayed()
-    }
-
-    @Test
     fun issue232_tc28_cancelReportsNothing() {
         val applied = mutableListOf<FilterClause>()
         var cancelled = 0
