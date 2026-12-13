@@ -44,5 +44,5 @@ None. No spec covers book requests yet.
 - `db/src/requests/prowlarr.rs`: reads the indexer list (`/api/v1/indexer`) to name the indexers that are off.
 - `db/src/requests/rank.rs`: keeps a release that matches the short title, with scores and the best-match badge unchanged, since both stay on the full title.
 - No REST, wire type, migration or client change: the stuck detail is free text the clients show as-is.
-- The `mock-requests` fake Prowlarr answers from the query, so a dev or E2E search now sends more queries before it finds the releases. Nothing there needs to change.
+- The `mock-requests` fake Prowlarr answers from the query, so a dev search for a subtitled book reaches choosing through the last query, unbadged. The Playwright mock answers every query, so the E2E search stops after the title query, and `book_request.spec.ts` now expects that one search. Neither mock changes.
 - User docs: `site/src/docs/book-requests.html` describes what a search asks for.

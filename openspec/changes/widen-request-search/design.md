@@ -52,7 +52,7 @@ A query that fails gives one of two outcomes:
 - **A kept result matches the full title:** the loop stops and returns `Found` with the merged ranking. A result kept only by the short title doesn't count, since it may be a sibling book and the full-title query that failed might have found the right one.
 - **Nothing like that is kept yet:** the failure goes through `search_error` as today. A transient one makes `run_search_with` retry the whole ladder from the first query.
 
-Restarting from the top re-asks queries that came back empty. That is only a few seconds of Prowlarr time inside a ten-minute window, and it avoids carrying ladder state across retries.
+Restarting from the top re-asks the queries that came back empty. A search can take 15 to 40 s when an indexer is slow, so a restart can cost minutes of the ten-minute window; it still avoids carrying ladder state across retries.
 
 ### Naming the indexers that are off
 `Prowlarr` gains `indexers()` for `GET /api/v1/indexer`, reading `id`, `name` and `enable`. `failing_indexers` joins it with `indexer_status` and says `N of M indexers off (Name until …; Name failing)`, where `M` counts the enabled indexers and `N` those of them with a status; a status for an indexer that is switched off or not listed is left out. The cooldown after a 429 is checked in the one `GET` every endpoint goes through, so `indexerstatus` and `indexer` make no call during it either. It is only read when a search ends not found, as `indexerstatus` is today. If the list can't be read, the detail falls back to ids, with no count. If the status can't be read, it says nothing about indexers.
