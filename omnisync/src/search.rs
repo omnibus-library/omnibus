@@ -4,8 +4,11 @@
 //! constant score, sit between sentences so audio with no text parks there,
 //! and skip arcs jump from one star to a later one at a cost per skipped
 //! sentence, so text with no audio is passed over rather than smeared
-//! across real speech. Backpointers are `i16` state offsets: ~9 MB for a
-//! 90 s window, where a whole chapter at once would need gigabytes.
+//! across real speech. The blank between two pieces of one word holds at
+//! most `MID_WORD_BLANK_MAX` frames, so a word can't wait there across other
+//! speech for a better frame for its last piece. Backpointers are `i16`
+//! state offsets: ~9 MB for a 90 s window, where a whole chapter at once
+//! would need gigabytes.
 
 /// Log-probability rows, one per frame, with blank in column 0.
 pub trait Emissions {
@@ -34,6 +37,11 @@ impl Emissions for Matrix {
 
 /// The CTC blank's column.
 pub const BLANK: usize = 0;
+
+/// The most frames the path may wait in blank between two pieces of one word:
+/// 0.8 s at 25 fps. On the full fixture 99.9% of these gaps are 13 frames or
+/// fewer and none falls between 17 and 31; the longer ones were parked paths.
+pub const MID_WORD_BLANK_MAX: u16 = 20;
 
 /// Skip-arc settings.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -69,13 +77,14 @@ const NEG: f32 = -1.0e30;
 
 /// Align `targets` (emission columns) to frames `f0..f1` of `em`.
 /// `stars` are the target indices of star tokens, ascending; skip arcs
-/// run between them.
+/// run between them. `mid_word` are the target indices, ascending, that
+/// continue the previous target's word.
 pub fn viterbi_free_end(
     em: &impl Emissions,
     f0: usize,
     f1: usize,
     targets: &[usize],
-    stars: &[usize],
+    (stars, mid_word): (&[usize], &[usize]),
     skips: Option<Skips>,
 ) -> Path {
     let frames = f1.saturating_sub(f0);
@@ -88,7 +97,7 @@ pub fn viterbi_free_end(
     let ext: Vec<usize> = (0..2 * targets.len() + 1)
         .map(|s| if s % 2 == 1 { targets[s / 2] } else { BLANK })
         .collect();
-    let bp = forward(em, f0, frames, &ext, stars, skips);
+    let bp = forward(em, f0, frames, &ext, (stars, mid_word), skips);
     let path = traceback(&bp.0, bp.1, ext.len(), frames);
     Path {
         spans: spans(em, f0, &path, &ext, targets.len()),
@@ -102,7 +111,7 @@ fn forward(
     f0: usize,
     frames: usize,
     ext: &[usize],
-    stars: &[usize],
+    (stars, mid_word): (&[usize], &[usize]),
     skips: Option<Skips>,
 ) -> (Vec<i16>, usize) {
     let s_len = ext.len();
@@ -110,6 +119,13 @@ fn forward(
         .map(|s| s >= 3 && s % 2 == 1 && ext[s] != ext[s - 2])
         .collect();
     let star_states: Vec<usize> = stars.iter().map(|&k| 2 * k + 1).collect();
+    let mut capped = vec![false; s_len];
+    for &k in mid_word {
+        capped[2 * k] = true;
+    }
+    // Frames the best path into each state has held it; the path traced
+    // back is the one counted, so the cap holds on it.
+    let mut held = vec![1u16; s_len];
     let skips = skips.filter(|_| star_states.len() > 1);
     let mut dp = vec![NEG; s_len];
     let first = em.row(f0);
@@ -120,7 +136,8 @@ fn forward(
     for t in 1..frames {
         let b = &mut bp[t * s_len..(t + 1) * s_len];
         for s in 0..s_len {
-            let mut v = dp[s];
+            let stay = !capped[s] || held[s] < MID_WORD_BLANK_MAX;
+            let mut v = if stay { dp[s] } else { NEG };
             let mut back = 0i16;
             if s >= 1 && dp[s - 1] > v {
                 v = dp[s - 1];
@@ -135,6 +152,9 @@ fn forward(
         }
         if let Some(sk) = skips {
             skip_arcs(&dp, &star_states, sk, &mut best, b);
+        }
+        for (h, &back) in held.iter_mut().zip(b.iter()) {
+            *h = if back == 0 { h.saturating_add(1) } else { 1 };
         }
         let row = em.row(f0 + t);
         for s in 0..s_len {

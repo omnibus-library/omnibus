@@ -1,8 +1,10 @@
-//! The `omnisync` subcommands: `align` (the worker protocol) and `eval`
-//! (scoring a run against reference word timings). Flags are parsed by hand, like the other
+//! The `omnisync` subcommands: `align` (the worker protocol), `eval`
+//! (scoring a run against reference word timings) and `abridge` (cutting
+//! the full fixture's reference for the abridged check). Flags are parsed by hand, like the other
 //! dev binaries in the workspace; each subcommand writes to the `out` it is
 //! given so tests can read what it printed.
 
+pub mod abridge;
 pub mod align;
 pub mod eval;
 
@@ -23,7 +25,10 @@ usage: omnisync <command> [flags]
   align   --manifest <json> --model <dir> [--threads <n>]
           align a map; prints progress, segment and summary JSON lines
   eval    --segments <jsonl> --reference <jsonl> --manifest <json> [--check]
+          [--after-cuts <json>]
           score segments against reference word timings
+  abridge --plan <json> --reference <jsonl> --out-reference <jsonl>
+          cut a reference by a plan; prints what to keep of each file
 ";
 
 /// Run `args` (without the program name); returns the exit code.
@@ -42,6 +47,7 @@ pub fn main_with(args: &[String], out: &mut dyn Write) -> i32 {
     let result = match command.as_str() {
         "align" => return align::main(&flags, out),
         "eval" => eval::main(&flags, out),
+        "abridge" => abridge::main(&flags, out),
         "-h" | "--help" | "help" => {
             print!("{USAGE}");
             return 0;

@@ -1,9 +1,10 @@
 //! One alignment run over a manifest: the text cut at the chapter pairs
 //! (each pair aligned on its own, so one bad chapter can't spill into the
 //! next; no pairs means one stream), each stretch of audio streamed through
-//! the model and the windowed search, and every committed sentence handed
-//! on as a protocol segment on the map's timeline. Coverage is tallied as
-//! it goes.
+//! the model and the windowed search (which may pick up past a cut, looking
+//! only inside the region), and every committed sentence handed on as a
+//! protocol segment on the map's timeline. Coverage of the text and of the
+//! audio is tallied as it goes.
 
 use std::cell::RefCell;
 use std::ops::Range;
@@ -14,6 +15,7 @@ use omnibus_shared::omnisync::protocol::{
 };
 
 use crate::emissions::{SampleSource, Scorer, Stream, Timings};
+use crate::pickup::PickUp;
 use crate::text::{sentences, Sentence};
 use crate::tokenizer::Tokenizer;
 use crate::window::{align_stream, to_segment, Aligned, Coverage, SentenceTokens, WindowParams};
@@ -145,6 +147,7 @@ pub fn run<M: Scorer, A: SampleSource>(
     let emit = RefCell::new(emit);
     let mut model = Some(model);
     let mut report = Report {
+        coverage: Coverage::over_audio(prepared.total_seconds),
         audio_seconds: prepared.total_seconds,
         ..Report::default()
     };
@@ -173,9 +176,11 @@ pub fn run<M: Scorer, A: SampleSource>(
                 region,
                 text: &text,
                 tokens: &tokens,
+                tokenizer,
                 emit: &emit,
             };
-            let (m, timings) = job.align(m, open(region.from, region.to), &mut results)?;
+            let audio = open(region.from, region.to);
+            let (m, timings) = job.align(m, audio, &mut results, &mut report.coverage)?;
             model = Some(m);
             report.timings = add(report.timings, timings);
         }
@@ -211,16 +216,19 @@ struct Job<'a, E> {
     region: &'a Region,
     text: &'a [(usize, Sentence)],
     tokens: &'a [SentenceTokens],
+    tokenizer: &'a Tokenizer,
     emit: Emit<'a, E>,
 }
 
 impl<E: FnMut(&AlignEvent) -> anyhow::Result<()>> Job<'_, E> {
-    /// Stream `audio` through `model` and the search; hands the model back.
+    /// Stream `audio` through `model` and the search, noting each matched
+    /// word in `coverage`'s audio; hands the model back.
     fn align<M: Scorer, A: SampleSource>(
         &self,
         model: M,
         audio: A,
         results: &mut [Option<Aligned>],
+        coverage: &mut Coverage,
     ) -> anyhow::Result<(M, Timings)> {
         let fps = model.fps();
         let params = WindowParams::validated(fps, model.vocab());
@@ -228,15 +236,26 @@ impl<E: FnMut(&AlignEvent) -> anyhow::Result<()>> Job<'_, E> {
         let expected = ((self.region.to - from) * fps).round() as usize;
         let mut stream = Stream::new(audio, model);
         let started = Instant::now();
+        let spoken: Vec<Vec<String>> = self
+            .text
+            .iter()
+            .map(|(_, s)| s.words.iter().flat_map(|w| w.spoken.clone()).collect())
+            .collect();
+        let pick_up = PickUp::new(self.tokenizer, &spoken);
         align_stream(
             &mut stream,
             self.tokens,
             expected,
             &params,
+            Some(&pick_up),
             |a| {
                 let (d, sentence) = &self.text[a.sentence];
                 let spine = self.prepared.docs[*d].spine_index;
-                if let Some(seg) = to_segment(spine, sentence, &a, |f| from + f as f64 / fps) {
+                let seconds = |f: usize| from + f as f64 / fps;
+                for &f in a.words.iter().flatten() {
+                    coverage.hear(seconds(f));
+                }
+                if let Some(seg) = to_segment(spine, sentence, &a, seconds) {
                     (self.emit.borrow_mut())(&AlignEvent::Segment(seg))?;
                 }
                 let k = a.sentence;

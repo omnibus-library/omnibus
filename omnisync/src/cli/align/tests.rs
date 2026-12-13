@@ -1,9 +1,7 @@
 use std::path::Path;
 
 use crate::bundle::{BundleManifest, FeatureSettings};
-use crate::cli::eval::{
-    check, coverage, match_files, our_words, read_reference, stats, EvalReport,
-};
+use crate::cli::eval::{check, coverage, match_files, our_words, read_reference, EvalReport};
 use crate::cli::main_with;
 use crate::test_support::{data, model_dir, short_fixture};
 
@@ -128,11 +126,7 @@ fn align_fixture_meets_accuracy_floor() {
     );
     let reference = read_reference(&fixture.join("reference.jsonl"), 2).expect("reference");
     let matched = match_files(&our_words(&manifest, &segments), &reference);
-    let report = EvalReport {
-        words: stats(&matched.words),
-        sentence_starts: stats(&matched.sentence_starts),
-        coverage: coverage(&manifest, &segments).expect("coverage"),
-    };
+    let report = EvalReport::new(&matched, &coverage(&manifest, &segments).expect("coverage"));
     eprintln!("{}", serde_json::to_string_pretty(&report).expect("json"));
     assert_eq!(check(&report), Ok(()));
 }
