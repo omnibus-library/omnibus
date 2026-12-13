@@ -52,7 +52,7 @@
 
 ## 4. Spec check
 
-- [ ] 4.1 Verify that `openspec validate list-every-file-in-details --strict` passes, and that each scenario in `specs/book-files-tab/spec.md` maps to a test from groups 1–3.
+- [x] 4.1 Verify that `openspec validate list-every-file-in-details --strict` passes, and that each scenario in `specs/book-files-tab/spec.md` maps to a test from groups 1–3.
 
 ## Workflow follow-up
 
