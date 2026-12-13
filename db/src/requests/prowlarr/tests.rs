@@ -147,6 +147,41 @@ mod prowlarr_indexer_status {
     }
 }
 
+mod prowlarr_indexers {
+    use super::*;
+
+    #[tokio::test]
+    async fn indexers_reads_each_indexers_id_name_and_whether_it_is_enabled() {
+        let server = MockServer::start().await;
+        let body = json!([
+            {"id": 3, "name": "TorrentDownload", "enable": true, "protocol": "torrent", "priority": 25},
+            {"id": 7, "name": "MyAnonamouse", "enable": false, "protocol": "torrent"},
+        ]);
+        mount_get(
+            &server,
+            "/api/v1/indexer",
+            ResponseTemplate::new(200).set_body_json(body),
+        )
+        .await;
+
+        let indexers = client_for(&server).indexers().await.unwrap();
+
+        let expected = vec![
+            Indexer {
+                id: 3,
+                name: "TorrentDownload".into(),
+                enable: true,
+            },
+            Indexer {
+                id: 7,
+                name: "MyAnonamouse".into(),
+                enable: false,
+            },
+        ];
+        assert_eq!(indexers, expected);
+    }
+}
+
 mod prowlarr_search {
     use super::*;
 

@@ -1,6 +1,6 @@
-//! Prowlarr, the indexer manager, through its v1 API: checking the connection, reading
-//! which indexers are failing, and searching for a book. The API key travels in the
-//! `X-Api-Key` header, never the URL, so no error or log line can carry it. A 429 from
+//! Prowlarr, the indexer manager, through its v1 API: checking the connection, reading its
+//! indexers and which of them are failing, and searching for a book. The API key travels in
+//! the `X-Api-Key` header, never the URL, so no error or log line can carry it. A 429 from
 //! Prowlarr starts a cooldown in which no call is made.
 
 use std::collections::HashMap;
@@ -53,6 +53,14 @@ pub struct IndexerStatus {
     /// When Prowlarr will try the indexer again, as the ISO 8601 text it sent.
     #[serde(rename = "disabledTill", default)]
     pub disabled_till: Option<String>,
+}
+
+/// One indexer Prowlarr knows, and whether it is switched on.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Indexer {
+    pub id: i64,
+    pub name: String,
+    pub enable: bool,
 }
 
 /// One search result as Prowlarr reported it. Its `Debug` hides `link`, which can carry
@@ -211,7 +219,12 @@ impl Prowlarr {
         self.get("indexerstatus").await
     }
 
-    /// Search the ebook or audiobook category for `query`, such as `Dracula Bram Stoker`.
+    /// Every indexer Prowlarr knows.
+    pub async fn indexers(&self) -> Result<Vec<Indexer>, ConnectionError> {
+        self.get("indexer").await
+    }
+
+    /// Search the ebook or audiobook category for `query`, such as `Dracula Stoker`.
     /// Results with no title or no link to fetch them by are left out.
     pub async fn search(
         &self,
