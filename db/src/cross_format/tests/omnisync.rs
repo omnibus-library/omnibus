@@ -1,7 +1,9 @@
 //! The Omnisync tier: word snapping in both directions, the next-matched-word
 //! rules for text and audio with no counterpart, the fallback for a long
-//! unmatched stretch, and which readers a map serves. The fixture is a real
-//! EPUB on disk, so reading positions are CFIs resolved through the walk.
+//! unmatched stretch, which readers a map serves, and the word-sized gate
+//! that tells a word-matched move from the reader's own spot. The fixture is
+//! a real EPUB on disk, so reading positions are CFIs resolved through the
+//! walk.
 //!
 //! Spine: 0 copyright (unnarrated), 1 chapter one (two matched sentences),
 //! 2 chapter two (skipped by the audio), 3 chapter three (two sentences),
@@ -63,6 +65,16 @@ struct Fixture {
 /// The book on disk, its structure extracted, `durations` audio files and a
 /// confirmed `mode` link (narrations take the first file as primary).
 async fn fixture(tag: &str, durations: &[f64], mode: CrossFormatLinkMode) -> Fixture {
+    fixture_with(tag, durations, mode, CH3).await
+}
+
+/// [`fixture`] with chapter three's text given.
+async fn fixture_with(
+    tag: &str,
+    durations: &[f64],
+    mode: CrossFormatLinkMode,
+    ch3_text: &str,
+) -> Fixture {
     let pool = init_db("sqlite::memory:").await.unwrap();
     let user = seed_user(&pool, "reader").await;
     let dir = crate::test_support::make_test_dir(tag);
@@ -72,7 +84,7 @@ async fn fixture(tag: &str, durations: &[f64], mode: CrossFormatLinkMode) -> Fix
         doc("Copyright 1886 by nobody."),
         doc(CH1),
         doc("A whole chapter the narrator never reads aloud."),
-        doc(CH3),
+        doc(ch3_text),
         doc("Appendix notes."),
     );
     std::fs::write(
@@ -531,4 +543,78 @@ async fn derived_cfi_of_word_matched_candidate_lands_on_the_word() {
         .unwrap()
         .unwrap();
     assert_eq!(back, (1, 32));
+}
+
+/// A 16-hour narration of a book whose chapter three runs on for 20,000
+/// chars, with two sentences there 600 chars and 200 s apart: a real move,
+/// yet inside the tolerance a move off the word tier gets on either side.
+async fn long_book() -> Fixture {
+    let ch3 = format!("{CH3} {}", "word ".repeat(4_000));
+    let f = fixture_with(
+        "omnisync_long",
+        &[57_600.0],
+        CrossFormatLinkMode::Sequence,
+        &ch3,
+    )
+    .await;
+    let a = f.audio[0];
+    let words = [(0, Some(0.0)), (5, Some(0.3)), (10, Some(0.6))];
+    seed_map(
+        &f,
+        AudioChoice::File(a),
+        &[
+            sentence(3, 0, 19, a, 10_000.0, &words),
+            sentence(3, 600, 15, a, 10_200.0, &words),
+        ],
+    )
+    .await;
+    f
+}
+
+#[tokio::test]
+async fn word_matched_reading_move_inside_equivalence_tolerance_is_a_candidate() {
+    let f = long_book().await;
+    listen_at(&f, f.audio[0], 10_000.0, 1_000).await;
+    read_at(&f, 3, 601, 2_000).await;
+
+    let r = to_audio(&f).await;
+
+    assert!(close(word_seconds(&r), 10_200.0));
+    assert_eq!(r.state, CrossFormatResumeState::Candidate);
+}
+
+#[tokio::test]
+async fn word_matched_reading_position_within_a_second_of_the_player_is_aligned() {
+    let f = long_book().await;
+    listen_at(&f, f.audio[0], 10_200.5, 1_000).await;
+    read_at(&f, 3, 601, 2_000).await;
+
+    let r = to_audio(&f).await;
+
+    assert!(close(word_seconds(&r), 10_200.0));
+    assert_eq!(r.state, CrossFormatResumeState::Aligned);
+}
+
+#[tokio::test]
+async fn word_matched_listening_move_inside_equivalence_tolerance_is_a_candidate() {
+    let f = long_book().await;
+    read_at(&f, 3, 0, 1_000).await;
+    listen_at(&f, f.audio[0], 10_200.1, 2_000).await;
+
+    let r = to_epub(&f).await;
+
+    assert_eq!(word_text(&f, &r).await, (3, 600));
+    assert_eq!(r.state, CrossFormatResumeState::Candidate);
+}
+
+#[tokio::test]
+async fn word_matched_listening_position_inside_the_readers_word_is_aligned() {
+    let f = long_book().await;
+    read_at(&f, 3, 603, 1_000).await;
+    listen_at(&f, f.audio[0], 10_200.1, 2_000).await;
+
+    let r = to_epub(&f).await;
+
+    assert_eq!(word_text(&f, &r).await, (3, 600));
+    assert_eq!(r.state, CrossFormatResumeState::Aligned);
 }

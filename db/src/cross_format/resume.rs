@@ -235,8 +235,11 @@ async fn audio_candidate(
             .or_else(|| (timeline.files.len() == 1).then(|| timeline.files[0].book_file_id))?;
         audio_fraction(timeline, file, secs).map(|f| f * timeline.total_seconds)
     });
-    let tol = (ctx.tol_frac * timeline.total_seconds)
-        .max(audio_equivalence_floor(timeline.total_seconds));
+    let tol = match word_matched {
+        Some(true) => WORD_AUDIO_GATE_SECONDS,
+        _ => (ctx.tol_frac * timeline.total_seconds)
+            .max(audio_equivalence_floor(timeline.total_seconds)),
+    };
     let aligned = current_global.is_some_and(|cur| (mapped_global - cur).abs() <= tol);
     let candidate = CrossFormatCandidate {
         target: ctx.target,
@@ -347,7 +350,11 @@ async fn epub_candidate(
         Some(t) => epub_source_fraction(pool, book_id, t).await,
         None => None,
     };
-    let aligned = current.is_some_and(|cur| (frac - cur).abs() <= ctx.tol_frac);
+    let tol = match (word_matched, ctx.word_map) {
+        (Some(true), Some(wm)) => wm.chars_fraction(WORD_TEXT_GATE_CHARS),
+        _ => ctx.tol_frac,
+    };
+    let aligned = current.is_some_and(|cur| (frac - cur).abs() <= tol);
     let candidate = CrossFormatCandidate {
         target: ctx.target,
         source_format: ctx.source_format,
@@ -368,6 +375,14 @@ async fn epub_candidate(
     };
     (Some(candidate), aligned)
 }
+
+/// Audio-side gate for a word-matched landing: the spec lets playback start
+/// at most 1 s before the word, so a player further off than that must move.
+const WORD_AUDIO_GATE_SECONDS: f64 = 1.0;
+
+/// Text-side gate for a word-matched landing, in the map's own chars: one
+/// long word and its space, so a reader already inside the word stays put.
+const WORD_TEXT_GATE_CHARS: f64 = 16.0;
 
 /// Positions closer than this fraction of the whole book count as "the same
 /// spot". Base 0.5%, widened to two reader locations on short books and capped

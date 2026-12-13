@@ -111,6 +111,11 @@ impl WordMap {
         }
     }
 
+    /// `chars` as a fraction of the map's EPUB, the ruler [`Self::fraction`] uses.
+    pub(super) fn chars_fraction(&self, chars: f64) -> f64 {
+        chars / self.total_chars as f64
+    }
+
     /// Whether the text between two whole-book char positions holds a whole chapter.
     fn text_gap_holds_chapter(&self, from: i64, to: i64) -> bool {
         self.chapter_bounds
