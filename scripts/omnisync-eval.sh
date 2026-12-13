@@ -9,8 +9,13 @@
 #   2. The whole book: a manifest from the real text walk, aligned by the
 #      release binary and scored against Whisper's word times. Held to the
 #      accuracy floors.
-#   3. A deliberately wrong pair, which must fail on coverage.
+#   3. A deliberately wrong pair, which must fail.
 #   4. The whole book's numbers against the Python prototype's.
+#   5. An abridged recording: the whole book with about 30% of its audio
+#      cut out by `test_data/omnisync/abridged_cuts.json` (`omnisync
+#      abridge` plans it, ffmpeg cuts it), which must pass as abridged with
+#      text matched near the share kept, and meet the floors on the kept
+#      text and on the first sentence after each cut.
 #
 # Prints each report. Exits non-zero on the first thing that falls short.
 set -euo pipefail
@@ -42,15 +47,17 @@ tail -n 1 "$out/full.segments.jsonl" | jq -c \
   --segments "$out/full.segments.jsonl" --reference "$full/reference.jsonl" \
   | tee "$out/full.report.json"
 
-echo "== 3. a wrong pair must fail on coverage" >&2
+echo "== 3. a wrong pair must fail" >&2
 # A book of similar length, so falling short can't be put down to length alone.
 wrong="$repo_root/test_data/epubs/public_domain/great_gatsby.epub"
 manifest "$wrong" "$full"/audio/*.mp3 > "$out/wrong.manifest.json"
 "$bin" align --manifest "$out/wrong.manifest.json" --model "$model" --threads "$threads" \
   > "$out/wrong.segments.jsonl"
-tail -n 1 "$out/wrong.segments.jsonl" | jq -c '{coverage}'
-tail -n 1 "$out/wrong.segments.jsonl" | jq -e '.type == "summary" and .coverage < 0.9' > /dev/null || {
-  echo "omnisync-eval: a wrong pair reached the coverage floor" >&2
+tail -n 1 "$out/wrong.segments.jsonl" | jq -c '{coverage, audio_matched, unnarrated_tail}'
+# The verdict's bars (shared/src/omnisync.rs): text 50%, audio 80%, tail 15%.
+tail -n 1 "$out/wrong.segments.jsonl" | jq -e '.type == "summary"
+  and (.coverage < 0.5 or .audio_matched < 0.8 or .unnarrated_tail > 0.15)' > /dev/null || {
+  echo "omnisync-eval: a wrong pair passed" >&2
   exit 1
 }
 
@@ -61,9 +68,40 @@ echo "== 4. parity with the prototype on the full book" >&2
 jq -e '
   .sentence_starts.median <= 0.18 + 0.05 and .sentence_starts.within_1s >= 0.9863 - 0.005
   and .words.median <= 0.08 + 0.05 and .words.within_1s >= 0.9987 - 0.005
-  and .coverage >= 0.9' "$out/full.report.json" > /dev/null || {
+  and .verdict == "matched"' "$out/full.report.json" > /dev/null || {
   echo "omnisync-eval: the full book falls short of the prototype's numbers" >&2
   exit 1
 }
+
+echo "== 5. an abridged recording" >&2
+abridged="$out/abridged"
+rm -rf "$abridged" && mkdir -p "$abridged/audio"
+"$bin" abridge --plan test_data/omnisync/abridged_cuts.json --reference "$full/reference.jsonl" \
+  --out-reference "$abridged/reference.jsonl" > "$abridged/abridge.json"
+jq -r '.files[] | [.source, .output, .filter] | @tsv' "$abridged/abridge.json" |
+  while IFS=$'\t' read -r source output filter; do
+    # No tags, so the cut files pair no chapters, as the full fixture's don't.
+    ffmpeg -nostdin -hide_banner -loglevel error -i "$full/audio/$source" \
+      -filter_complex "$filter" -map '[out]' -map_metadata -1 -c:a libmp3lame -b:a 64k \
+      "$abridged/audio/$output"
+  done
+manifest "$full/jekyll_and_hyde.epub" "$abridged"/audio/*.mp3 > "$out/abridged.manifest.json"
+"$bin" align --manifest "$out/abridged.manifest.json" --model "$model" --threads "$threads" \
+  > "$out/abridged.segments.jsonl"
+tail -n 1 "$out/abridged.segments.jsonl" | jq -c '{coverage, audio_matched, unnarrated_tail,
+  audio_seconds, elapsed_seconds, realtime_factor: (.audio_seconds / .elapsed_seconds)}'
+jq -c '{kept_share}' "$abridged/abridge.json"
+# Every number is printed before any bar fails the run.
+abridged_ok=1
+"$bin" eval --check --manifest "$out/abridged.manifest.json" \
+  --segments "$out/abridged.segments.jsonl" --reference "$abridged/reference.jsonl" \
+  --after-cuts "$abridged/abridge.json" | tee "$out/abridged.report.json" || abridged_ok=0
+jq -e --slurpfile plan "$abridged/abridge.json" '
+  .verdict == "abridged" and (.coverage - $plan[0].kept_share | fabs) <= 0.03
+  and .audio_matched >= 0.9' "$out/abridged.report.json" > /dev/null || {
+  echo "omnisync-eval: the abridged recording didn't pass as abridged near the share kept" >&2
+  abridged_ok=0
+}
+[ "$abridged_ok" = 1 ] || exit 1
 
 echo "omnisync-eval: all checks passed (reports in $out)" >&2

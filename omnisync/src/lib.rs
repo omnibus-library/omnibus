@@ -6,8 +6,9 @@
 //! The pipeline runs text → sentences and spoken words (`text`) → model
 //! pieces (`tokenizer`); audio → ffmpeg samples (`audio`) → Kaldi fbank
 //! (`features`) → CTC log-probabilities (`model`, `emissions`); then a
-//! free-end CTC Viterbi (`search`) inside sliding windows (`window`), driven
-//! per chapter pair by `pipeline`. Every parameter is one the Python
+//! free-end CTC Viterbi (`search`) inside sliding windows (`window`), which
+//! pick up past cuts in the audio (`pickup`), driven per chapter pair by
+//! `pipeline`. Every parameter is one the Python
 //! prototype validated on a real narration.
 
 pub mod audio;
@@ -16,6 +17,7 @@ pub mod cli;
 pub mod emissions;
 pub mod features;
 pub mod model;
+pub mod pickup;
 pub mod pipeline;
 pub mod search;
 pub mod text;

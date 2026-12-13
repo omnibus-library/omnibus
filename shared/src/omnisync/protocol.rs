@@ -80,10 +80,19 @@ pub enum AlignEvent {
     Segment(AlignSegment),
     /// The last line of a finished run.
     Summary {
-        /// Matched narrated words over all narrated words, from 0 to 1.
+        /// Text matched: matched narrated words over all narrated words, leaving out a
+        /// short unnarrated tail, from 0 to 1.
         coverage: f64,
         audio_seconds: f64,
         elapsed_seconds: f64,
+        /// Audio matched: the share of the timeline, in 30-second stretches, holding a
+        /// matched word's start, from 0 to 1.
+        #[serde(default)]
+        audio_matched: f64,
+        /// The share of the narrated words in the trailing run of documents with almost
+        /// none of their words matched, from 0 to 1. Over 15%, the recording stops early.
+        #[serde(default)]
+        unnarrated_tail: f64,
     },
     /// A failure. The process then exits non-zero. `message` is shown to readers as the
     /// reason, so it is plain words and never names a path.
@@ -113,4 +122,26 @@ pub struct AlignWord {
     /// Seconds on the map's timeline, or absent when the word wasn't matched.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start: Option<f64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn summary_without_the_shares_decodes_with_zeros() {
+        let line =
+            r#"{"type":"summary","coverage":0.95,"audio_seconds":100.0,"elapsed_seconds":1.0}"#;
+        let event: AlignEvent = serde_json::from_str(line).expect("decodes");
+        assert_eq!(
+            event,
+            AlignEvent::Summary {
+                coverage: 0.95,
+                audio_seconds: 100.0,
+                elapsed_seconds: 1.0,
+                audio_matched: 0.0,
+                unnarrated_tail: 0.0,
+            }
+        );
+    }
 }

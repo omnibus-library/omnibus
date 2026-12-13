@@ -3,7 +3,8 @@
 //! search, and prints JSON lines: `progress`, `segment`s, then a `summary`.
 //! On failure it prints one `error` line in plain words (the reason readers
 //! see, never a path; the detail goes to stderr) and exits non-zero.
-//! Coverage below the floor is still a summary: the worker judges it.
+//! A run that falls short of the bars is still a summary, with its text and
+//! audio shares and its unnarrated tail: the worker judges it.
 
 use std::io::Write;
 use std::time::Instant;
@@ -31,6 +32,8 @@ pub fn main(flags: &Flags, out: &mut dyn Write) -> i32 {
                 coverage: report.coverage.share(),
                 audio_seconds: report.audio_seconds,
                 elapsed_seconds: started.elapsed().as_secs_f64(),
+                audio_matched: report.coverage.audio_matched(),
+                unnarrated_tail: report.coverage.unnarrated_tail_share(),
             };
             if write_event(out, &summary).is_err() {
                 return 1;

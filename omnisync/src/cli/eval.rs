@@ -4,7 +4,9 @@
 //! file with `similar`'s diff; only runs of 3 or more matching words count,
 //! so a coincidental match never contributes an error. Reports median, p90,
 //! the shares within 0.5 s and 1 s and the drift slope, for word starts and
-//! sentence starts, plus coverage by the same rule `align` reports.
+//! sentence starts, plus text and audio matched and the verdict by the same
+//! rules `align` reports. `--after-cuts` also scores the word starts of the
+//! first sentence after each cut of an abridged fixture (`abridge`).
 //! `--check` fails on anything past the accuracy floors.
 
 use std::collections::HashMap;
@@ -19,8 +21,9 @@ use similar::{capture_diff_slices, Algorithm, DiffOp};
 use crate::audio::timeline_parts;
 use crate::pipeline::prepare;
 use crate::text::{sentences, spoken_words, words};
-use crate::window::Coverage;
+use crate::window::{Coverage, Fit};
 
+use super::abridge::{Abridged, Mark};
 use super::{read_manifest, Flags};
 
 /// The accuracy floors `--check` holds a run to.
@@ -63,11 +66,69 @@ pub struct Stats {
 }
 
 /// What `eval` prints.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct EvalReport {
     pub words: Stats,
     pub sentence_starts: Stats,
+    /// Text matched.
     pub coverage: f64,
+    pub audio_matched: f64,
+    pub unnarrated_tail: f64,
+    /// `matched`, `abridged`, or the reason the run fails.
+    pub verdict: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub after_cuts: Option<AfterCuts>,
+}
+
+/// Starts in the first sentence after each cut.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+pub struct AfterCuts {
+    pub words: Stats,
+    pub sentence_starts: Stats,
+    pub cuts: usize,
+    /// Cuts whose first sentence has a scored word.
+    pub scored: usize,
+}
+
+/// Score the starts in `matched` whose reference time lies in a mark.
+pub fn after_cuts(matched: &Matched, marks: &[Mark]) -> AfterCuts {
+    let inside = |m: &Mark, &(f, _, t): &(usize, f64, f64)| {
+        f == m.audio_idx && (m.start..=m.end).contains(&t)
+    };
+    let pick = |all: &[(usize, f64, f64)]| -> Vec<(usize, f64, f64)> {
+        all.iter()
+            .filter(|w| marks.iter().any(|m| inside(m, w)))
+            .copied()
+            .collect()
+    };
+    AfterCuts {
+        words: stats(&pick(&matched.words)),
+        sentence_starts: stats(&pick(&matched.sentence_starts)),
+        cuts: marks.len(),
+        scored: marks
+            .iter()
+            .filter(|m| matched.words.iter().any(|w| inside(m, w)))
+            .count(),
+    }
+}
+
+impl EvalReport {
+    /// A report of `matched`, with the shares and verdict of `coverage`.
+    pub fn new(matched: &Matched, coverage: &Coverage) -> Self {
+        EvalReport {
+            words: stats(&matched.words),
+            sentence_starts: stats(&matched.sentence_starts),
+            coverage: coverage.share(),
+            audio_matched: coverage.audio_matched(),
+            unnarrated_tail: coverage.unnarrated_tail_share(),
+            verdict: match coverage.verdict() {
+                Ok(Fit::WordByWord) => "matched".into(),
+                Ok(Fit::Abridged) => "abridged".into(),
+                Err(reason) => reason,
+            },
+            after_cuts: None,
+        }
+    }
 }
 
 /// `(audio file, signed error, reference time)` per matched start.
@@ -177,36 +238,48 @@ fn drift(errors: &[(usize, f64, f64)]) -> f64 {
 /// Whether `report` meets every floor; the failures otherwise.
 pub fn check(report: &EvalReport) -> Result<(), Vec<String>> {
     let mut fails = Vec::new();
-    let s = &report.sentence_starts;
-    let w = &report.words;
-    if s.n == 0 || s.median > SENTENCE_MEDIAN_MAX {
-        fails.push(format!(
-            "sentence-start median {:.3} s > {SENTENCE_MEDIAN_MAX}",
-            s.median
-        ));
-    }
-    if s.within_1s < SENTENCE_WITHIN_1S_MIN {
-        fails.push(format!(
-            "sentence starts within 1 s {:.4} < {SENTENCE_WITHIN_1S_MIN}",
-            s.within_1s
-        ));
-    }
-    if w.n == 0 || w.median > WORD_MEDIAN_MAX {
-        fails.push(format!(
-            "word-start median {:.3} s > {WORD_MEDIAN_MAX}",
-            w.median
-        ));
-    }
-    if w.within_half_s < WORD_WITHIN_HALF_S_MIN {
-        fails.push(format!(
-            "word starts within 0.5 s {:.4} < {WORD_WITHIN_HALF_S_MIN}",
-            w.within_half_s
-        ));
+    floors("", &report.words, &report.sentence_starts, &mut fails);
+    if let Some(a) = &report.after_cuts {
+        if a.scored < a.cuts {
+            fails.push(format!(
+                "{} of {} cuts' first sentences scored",
+                a.scored, a.cuts
+            ));
+        }
+        floors("after cuts: ", &a.words, &a.sentence_starts, &mut fails);
     }
     if fails.is_empty() {
         Ok(())
     } else {
         Err(fails)
+    }
+}
+
+/// Hold word starts `w` and sentence starts `s` to the floors, naming each miss after `what`.
+fn floors(what: &str, w: &Stats, s: &Stats, fails: &mut Vec<String>) {
+    if s.n == 0 || s.median > SENTENCE_MEDIAN_MAX {
+        fails.push(format!(
+            "{what}sentence-start median {:.3} s > {SENTENCE_MEDIAN_MAX}",
+            s.median
+        ));
+    }
+    if s.within_1s < SENTENCE_WITHIN_1S_MIN {
+        fails.push(format!(
+            "{what}sentence starts within 1 s {:.4} < {SENTENCE_WITHIN_1S_MIN}",
+            s.within_1s
+        ));
+    }
+    if w.n == 0 || w.median > WORD_MEDIAN_MAX {
+        fails.push(format!(
+            "{what}word-start median {:.3} s > {WORD_MEDIAN_MAX}",
+            w.median
+        ));
+    }
+    if w.within_half_s < WORD_WITHIN_HALF_S_MIN {
+        fails.push(format!(
+            "{what}word starts within 0.5 s {:.4} < {WORD_WITHIN_HALF_S_MIN}",
+            w.within_half_s
+        ));
     }
 }
 
@@ -256,10 +329,16 @@ pub fn our_words(manifest: &AlignManifest, segments: &[AlignSegment]) -> Vec<Vec
     out
 }
 
-/// Coverage by the aligner's own rule and word splitting.
-pub fn coverage(manifest: &AlignManifest, segments: &[AlignSegment]) -> anyhow::Result<f64> {
+/// Coverage by the aligner's own rules and word splitting.
+pub fn coverage(manifest: &AlignManifest, segments: &[AlignSegment]) -> anyhow::Result<Coverage> {
     let prepared = prepare(manifest)?;
-    let mut cov = Coverage::default();
+    let mut cov = Coverage::over_audio(prepared.total_seconds);
+    for t in segments
+        .iter()
+        .flat_map(|s| s.words.iter().filter_map(|w| w.start))
+    {
+        cov.hear(t);
+    }
     for (n, d) in prepared.docs.iter().enumerate() {
         let words: usize = sentences(&d.text, 0..d.text.len())
             .iter()
@@ -272,7 +351,7 @@ pub fn coverage(manifest: &AlignManifest, segments: &[AlignSegment]) -> anyhow::
             .sum();
         cov.add(n, d.matter, words, matched);
     }
-    Ok(cov.share())
+    Ok(cov)
 }
 
 #[derive(Deserialize)]
@@ -325,11 +404,12 @@ pub fn main(flags: &Flags, out: &mut dyn Write) -> anyhow::Result<i32> {
     let segments = read_segments(&flags.path("segments")?)?;
     let reference = read_reference(&flags.path("reference")?, timeline_parts(&manifest).len())?;
     let matched = match_files(&our_words(&manifest, &segments), &reference);
-    let report = EvalReport {
-        words: stats(&matched.words),
-        sentence_starts: stats(&matched.sentence_starts),
-        coverage: coverage(&manifest, &segments)?,
-    };
+    let mut report = EvalReport::new(&matched, &coverage(&manifest, &segments)?);
+    if let Some(path) = flags.get("after-cuts") {
+        let text = std::fs::read_to_string(path).with_context(|| format!("read {path}"))?;
+        let plan: Abridged = serde_json::from_str(&text).context("`abridge`'s output")?;
+        report.after_cuts = Some(after_cuts(&matched, &plan.after_cuts));
+    }
     writeln!(out, "{}", serde_json::to_string_pretty(&report)?)?;
     if flags.on("check") {
         if let Err(fails) = check(&report) {

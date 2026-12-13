@@ -45,7 +45,7 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
   - `word_below_confidence_floor_is_unmatched_with_no_time`
   - `coverage_counts_words_of_skipped_sentences_as_unmatched`
   - `coverage_leaves_out_documents_marked_as_back_matter`
-  - `run_below_ninety_percent_coverage_reports_failure_with_share`
+  - `run_below_ninety_percent_coverage_reports_failure_with_share` (1.14 replaced the failure below 90% with the abridged verdict; the test went with it, covered now by `verdict_passes_an_abridged_run_at_sixty_percent`)
   - `coverage_leaves_out_an_unnarrated_tail_under_the_cap`
   - `coverage_counts_an_unnarrated_tail_over_the_cap`
   - `coverage_tail_stops_at_a_document_with_a_tenth_of_its_words_matched`
@@ -70,17 +70,17 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
 
 Added after the first review, for abridged recordings (design.md decision 3, steps 8 and 9). 1.15 is this milestone's check for them; the milestone isn't finished until it passes too.
 
-- [ ] 1.13 Picking up after a cut (`window.rs`, `pipeline.rs`): after two windows in a row commit nothing, greedy-decode the next 30 s, score the region's text ahead of the stuck sentence on shared word n-grams, and restart at the best stretch when it clears a score floor; the text skipped over stays unmatched. Tests:
+- [x] 1.13 Picking up after a cut (`window.rs`, `pipeline.rs`): after two windows in a row commit nothing, greedy-decode the next 30 s, score the region's text ahead of the stuck sentence on shared word n-grams, and restart at the best stretch when it clears a score floor; the text skipped over stays unmatched. Tests:
   - `window_picks_up_after_text_the_audio_left_out`
   - `window_slides_on_when_no_stretch_ahead_clears_the_floor`
   - `pick_up_searches_only_ahead_within_the_region`
-- [ ] 1.14 The two shares and the early-stop check (`window.rs`, `cli/align.rs`, `cli/eval.rs`, `shared/src/omnisync/protocol.rs`): audio matched over 30-second stretches; the `summary` event carries text matched, audio matched and the unnarrated tail's share; the verdict fails below 80% audio matched, below 50% text matched, or on a tail over 15%, each with its own reason; `eval` reports both shares through the same code. Tests:
+- [x] 1.14 The two shares and the early-stop check (`window.rs`, `cli/align.rs`, `cli/eval.rs`, `shared/src/omnisync/protocol.rs`): audio matched over 30-second stretches; the `summary` event carries text matched, audio matched and the unnarrated tail's share; the verdict fails below 80% audio matched, below 50% text matched, or on a tail over 15%, each with its own reason; `eval` reports both shares through the same code. Tests:
   - `audio_matched_counts_stretches_holding_a_matched_word`
   - `verdict_fails_when_audio_matched_is_under_eighty_percent`
   - `verdict_fails_when_text_matched_is_under_half`
   - `verdict_fails_when_the_audio_stops_early`
   - `verdict_passes_an_abridged_run_at_sixty_percent`
-- [ ] 1.15 **Done when (abridged):** `just omnisync-eval` also builds an abridged fixture at eval time: ffmpeg cuts about 30% of the text's audio out of the full Jekyll & Hyde recording, in cuts from one paragraph to a whole chapter, and the reference times are shifted across each cut. With the real model:
+- [x] 1.15 **Done when (abridged):** `just omnisync-eval` also builds an abridged fixture at eval time: ffmpeg cuts about 30% of the text's audio out of the full Jekyll & Hyde recording, in cuts from one paragraph to a whole chapter, and the reference times are shifted across each cut. With the real model:
   - the abridged fixture passes as abridged, with text matched within 3 points of the share of the text kept and audio matched at or above 90%;
   - word starts on the kept text meet 1.12's short-fixture floors, including the first sentence after each cut;
   - the full and short fixtures still pass 1.12 unchanged, and the mismatched pair still fails.
