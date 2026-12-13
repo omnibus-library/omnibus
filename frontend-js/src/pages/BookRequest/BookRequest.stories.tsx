@@ -1665,6 +1665,33 @@ export const AReaderWhoCanPickCancelsAndChoosesAnotherOnAnotherReadersDownload: 
     },
   };
 
+export const AChooserSeesTryAgainThenCancelNamingTheRequesterOnAnotherReadersStuckRequest: Story =
+  {
+    parameters: { user: CHOOSER },
+    beforeEach({ msw }) {
+      fake = requestFake([aWireRequest({ ...STUCK, user_id: 1 })], {
+        names: GRACE,
+      });
+      msw.use(bookHandler(HYPERION), ...fake.handlers);
+    },
+    play: async ({ canvas }) => {
+      const tryAgain = await canvas.findByRole("button", { name: "Try again" });
+      await canvas.findByRole("button", {
+        name: "Cancel Ada Lovelace’s request for Hyperion",
+      });
+      const row = tryAgain.closest<HTMLElement>(".rq-actions");
+      if (!row) throw new Error("Try again sits in no actions row");
+
+      await expect(
+        within(row)
+          .getAllByRole("button")
+          .map(
+            (button) => button.getAttribute("aria-label") ?? button.textContent,
+          ),
+      ).toEqual(["Try again", "Cancel Ada Lovelace’s request for Hyperion"]);
+    },
+  };
+
 // ---- the stepper, the download card, the byline ----
 
 export const TheStepperMarksWhereTheRequestStands: Story = {
