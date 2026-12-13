@@ -23,6 +23,32 @@ mod prowlarr_test {
     use super::*;
 
     #[tokio::test]
+    async fn still_calls_prowlarr_while_cooling_down_after_a_429() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/indexerstatus"))
+            .respond_with(ResponseTemplate::new(429))
+            .mount(&server)
+            .await;
+        let status = json!({"appName": "Prowlarr", "version": "1.30.2"});
+        Mock::given(method("GET"))
+            .and(path("/api/v1/system/status"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(status))
+            .mount(&server)
+            .await;
+        // Its own key: a cooldown is kept per address and key, and a later test can be
+        // handed this server's port.
+        let client = Prowlarr::new(&server.uri(), "key-test-while-cooling-down").unwrap();
+        let limited = client.indexer_status().await;
+
+        let result = client.test().await;
+
+        assert!(matches!(limited, Err(ConnectionError::RateLimited)));
+        assert!(result.is_ok(), "{result:?}");
+        assert_eq!(server.received_requests().await.unwrap().len(), 2);
+    }
+
+    #[tokio::test]
     async fn succeeds_when_status_answers_json_for_the_api_key() {
         let server = MockServer::start().await;
         let status = json!({"appName": "Prowlarr", "version": "1.30.2"});

@@ -1,7 +1,7 @@
 //! Prowlarr, the indexer manager, through its v1 API: checking the connection, reading its
 //! indexers and which of them are failing, and searching for a book. The API key travels in
 //! the `X-Api-Key` header, never the URL, so no error or log line can carry it. A 429 from
-//! Prowlarr starts a cooldown in which no call is made.
+//! Prowlarr starts a cooldown in which no call is made, bar the connection test.
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
@@ -207,7 +207,7 @@ impl Prowlarr {
     /// Check the address and API key work, changing nothing.
     pub async fn test(&self) -> Result<(), ConnectionError> {
         // Readarr and Lidarr answer the same path with the same header, so name the app.
-        let status: SystemStatus = self.get("system/status").await?;
+        let status: SystemStatus = self.fetch("system/status", &[], REQUEST_TIMEOUT).await?;
         if status.app_name != SERVICE {
             return Err(ConnectionError::BadUrl(SERVICE.to_string()));
         }
@@ -292,6 +292,17 @@ impl Prowlarr {
         if self.cooling_down() {
             return Err(ConnectionError::RateLimited);
         }
+        self.fetch(endpoint, query, timeout).await
+    }
+
+    /// One GET with no cooldown check, for the connection test, which asks whether Prowlarr
+    /// answers now.
+    async fn fetch<T: serde::de::DeserializeOwned>(
+        &self,
+        endpoint: &str,
+        query: &[(&str, &str)],
+        timeout: Duration,
+    ) -> Result<T, ConnectionError> {
         let response = self
             .http
             .get(format!("{}/api/v1/{endpoint}", self.base))
