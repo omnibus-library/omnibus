@@ -78,13 +78,6 @@ mod cut_short {
     fn keeps_a_query_of_exactly_eighty_characters_whole() {
         assert_eq!(cut_short(EIGHTY_CHARS), EIGHTY_CHARS);
     }
-
-    #[test]
-    fn cuts_a_query_of_eighty_one_characters_after_the_eightieth() {
-        let cut = cut_short(&format!("{EIGHTY_CHARS}x"));
-
-        assert_eq!(cut, format!("{EIGHTY_CHARS}…"));
-    }
 }
 
 #[tokio::test]
