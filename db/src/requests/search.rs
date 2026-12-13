@@ -15,7 +15,7 @@ use sqlx::SqlitePool;
 
 use queries::search_queries;
 
-use super::prowlarr::{Prowlarr, ProwlarrRelease};
+use super::prowlarr::{IndexerStatus, Prowlarr, ProwlarrRelease};
 use super::rank::{names_convertible, rank, Ranked, Rejection};
 use super::store::{self, RequestError, SearchOutcome};
 use super::ConnectionError;
@@ -38,6 +38,9 @@ impl Patience {
 }
 
 const MAX_WAIT: Duration = Duration::from_secs(60);
+
+/// A query longer than this is cut short in a stuck request's detail.
+const MAX_DETAIL_QUERY_CHARS: usize = 80;
 
 /// What one try at the search came to.
 enum Attempt {
@@ -299,7 +302,10 @@ fn not_found_detail(
             n => Some(format!("{n} {many}")),
         })
         .collect();
-    let searched: Vec<String> = queries.iter().map(|q| format!("“{q}”")).collect();
+    let searched: Vec<String> = queries
+        .iter()
+        .map(|q| format!("“{}”", cut_short(q)))
+        .collect();
     let mut detail = format!("searched for {}: {came_back}", searched.join(", "));
     if !why.is_empty() {
         detail.push_str(": ");
@@ -312,18 +318,50 @@ fn not_found_detail(
     detail
 }
 
+/// `query` as it is written in a detail: cut after [`MAX_DETAIL_QUERY_CHARS`] characters.
+fn cut_short(query: &str) -> String {
+    match query.char_indices().nth(MAX_DETAIL_QUERY_CHARS) {
+        Some((at, _)) => format!("{}…", &query[..at]),
+        None => query.to_string(),
+    }
+}
+
 /// Which indexers Prowlarr has switched off, when it will say; the likeliest reason an
-/// empty search came back empty.
+/// empty search came back empty. Names them out of the enabled ones when the list reads,
+/// else by id.
 async fn failing_indexers(prowlarr: &Prowlarr) -> Option<String> {
     let statuses = prowlarr.indexer_status().await.ok()?;
+    if statuses.is_empty() {
+        return None;
+    }
+    let Ok(listed) = prowlarr.indexers().await else {
+        let lines: Vec<String> = statuses.iter().map(off_by_id).collect();
+        return Some(lines.join("; "));
+    };
     let lines: Vec<String> = statuses
         .iter()
-        .map(|s| match &s.disabled_till {
-            Some(till) => format!("indexer {} disabled until {till}", s.indexer_id),
-            None => format!("indexer {} failing", s.indexer_id),
+        .map(|status| {
+            let named = listed.iter().find(|i| i.id == status.indexer_id);
+            match (named, &status.disabled_till) {
+                (Some(i), Some(till)) => format!("{} until {till}", i.name),
+                (Some(i), None) => format!("{} failing", i.name),
+                (None, _) => off_by_id(status),
+            }
         })
         .collect();
-    (!lines.is_empty()).then(|| lines.join("; "))
+    let enabled = listed.iter().filter(|i| i.enable).count();
+    Some(format!(
+        "{} of {enabled} indexers off ({})",
+        lines.len(),
+        lines.join("; ")
+    ))
+}
+
+fn off_by_id(status: &IndexerStatus) -> String {
+    match &status.disabled_till {
+        Some(till) => format!("indexer {} disabled until {till}", status.indexer_id),
+        None => format!("indexer {} failing", status.indexer_id),
+    }
 }
 
 #[cfg(test)]

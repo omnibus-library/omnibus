@@ -15,6 +15,7 @@ use crate::test_support::{closed_port_url, EnvVarGuard};
 use super::*;
 
 mod ladder;
+mod not_found;
 
 const MOMS_TITLE: &str = "Moms on Call – Toddlers: 15 Months-4 Years";
 const MOMS_AUTHOR: &str = "Laura Hunter, RN";
@@ -89,7 +90,10 @@ async fn looking_request_for(
         pool,
         FilelessBook {
             title: title.to_string(),
-            authors: vec![author.to_string()],
+            authors: (!author.is_empty())
+                .then(|| author.to_string())
+                .into_iter()
+                .collect(),
             isbn: None,
             pubdate: None,
             description: None,
@@ -165,6 +169,18 @@ async fn mount_indexer_status(server: &MockServer, body: Value) {
         .respond_with(ResponseTemplate::new(200).set_body_json(body))
         .mount(server)
         .await;
+}
+
+async fn mount_indexers(server: &MockServer, body: Value) {
+    Mock::given(method("GET"))
+        .and(path("/api/v1/indexer"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .mount(server)
+        .await;
+}
+
+fn indexer(id: i64, name: &str, enable: bool) -> Value {
+    json!({"id": id, "name": name, "enable": enable, "protocol": "torrent"})
 }
 
 fn good_release() -> Value {
@@ -315,6 +331,14 @@ mod run_search {
         mount_search(&server, json!([])).await;
         let down = json!([{"id": 1, "indexerId": 3, "disabledTill": "2030-01-01T00:00:00Z"}]);
         mount_indexer_status(&server, down).await;
+        mount_indexers(
+            &server,
+            json!([
+                indexer(3, "TorrentDownload", true),
+                indexer(4, "Books", true)
+            ]),
+        )
+        .await;
         let pool = pool_with_prowlarr(&server.uri()).await;
         let id = looking_request(&pool).await;
 
@@ -327,7 +351,7 @@ mod run_search {
             stuck.stuck_detail.as_deref(),
             Some(
                 "searched for “Dracula”, “Dracula Stoker”: no results came back; \
-                 indexer 3 disabled until 2030-01-01T00:00:00Z"
+                 1 of 2 indexers off (TorrentDownload until 2030-01-01T00:00:00Z)"
             )
         );
     }
@@ -346,6 +370,10 @@ mod run_search {
             row(&pool, id).await.stuck_detail.as_deref(),
             Some("searched for “Dracula”, “Dracula Stoker”: no results came back")
         );
+        let calls = server.received_requests().await.unwrap();
+        assert!(calls
+            .iter()
+            .all(|call| call.url.path() != "/api/v1/indexer"));
     }
 
     #[tokio::test]

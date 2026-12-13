@@ -36,7 +36,7 @@
 ## 3. The not-found detail
 
 - [x] 3.1 Add `Prowlarr::indexers()` for `GET /api/v1/indexer` (`id`, `name`, `enable`). Verify with a wiremock test in the Prowlarr client's tests: `indexers_reads_each_indexers_id_name_and_whether_it_is_enabled`.
-- [ ] 3.2 Make `not_found_detail` list every query asked (each cut at 80 characters), and make `failing_indexers` say `N of M indexers off (Name until …)`. It falls back to ids when the list can't be read, and to nothing when the status can't. Update `gets_stuck_not_found_with_the_failing_indexers_when_no_result_survives` and `says_nothing_came_back_when_no_indexer_is_failing` to the new wording. Verify with new tests:
+- [x] 3.2 Make `not_found_detail` list every query asked (each cut at 80 characters), and make `failing_indexers` say `N of M indexers off (Name until …)`. It falls back to ids when the list can't be read, and to nothing when the status can't. Update `gets_stuck_not_found_with_the_failing_indexers_when_no_result_survives` and `says_nothing_came_back_when_no_indexer_is_failing` to the new wording. Verify with new tests:
   - `run_search_names_the_indexers_that_are_off_out_of_the_enabled_ones`
   - `run_search_lists_every_query_it_asked_when_nothing_is_found`
   - `run_search_cuts_a_long_query_short_in_the_detail`
