@@ -44,7 +44,7 @@
 
 ## 4. Docs and checks
 
-- [ ] 4.1 In `site/src/docs/book-requests.html`, say that Looking tries the title a few ways (short title, last name) and that Couldn't find it lists what was searched. Verify `just site-docs-check` passes.
+- [x] 4.1 In `site/src/docs/book-requests.html`, say that Looking tries the title a few ways (short title, last name) and that Couldn't find it lists what was searched. Verify `just site-docs-check` passes.
 - [ ] 4.2 Run `just lint` and `cargo nextest run -p omnibus-db requests::` and verify both pass.
 - [ ] 4.3 Bring up `just dev-up` with `OMNIBUS_BOOK_REQUESTS=1` and `just mock-requests --local`. Request a book with a subtitle and verify that it reaches Choose a version and that the server log shows one line per query. Then put the mock in `empty` mode, request again, and verify the stuck detail lists each query.
 
