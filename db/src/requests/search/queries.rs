@@ -10,13 +10,16 @@ use regex::Regex;
 /// `I` is left out: it is mostly the pronoun, as in `I Am Legend`.
 const ROMAN_NUMERALS: [&str; 9] = ["II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
-/// Words after an author's name that are not part of it, besides any all-capital 2 to 5
-/// letter ones such as `RN`, `BSN` or `MD`.
-const CREDENTIALS: [&str; 6] = ["PhD", "Ph.D.", "Jr", "Jr.", "Sr", "Sr."];
+/// Words after an author's name that are not part of it, lower-case and without dots, so
+/// `M.D.`, `Ph.D` and `PhD` are one.
+const CREDENTIALS: [&str; 21] = [
+    "rn", "bsn", "msn", "lpn", "np", "cnm", "ibclc", "md", "do", "phd", "psyd", "edd", "mph", "ms",
+    "ma", "mba", "jd", "dds", "dvm", "jr", "sr",
+];
 
-/// What starts a subtitle. A hyphen counts only with a space either side, so `Spider-Man`
-/// stays whole.
-const SUBTITLE_MARKS: [&str; 5] = [":", ";", "–", "—", " - "];
+/// Dashes that join the two sides of a range or compound, so a numeral beside one is no
+/// series number.
+const JOINERS: [char; 3] = ['-', '–', '—'];
 
 /// A short or tail title under this many characters is too common to search for alone.
 const MIN_PART_CHARS: usize = 4;
@@ -27,13 +30,14 @@ pub fn short_title(title: &str) -> Option<&str> {
     long_enough(short).then_some(short)
 }
 
-/// The parts either side of the earliest subtitle mark, each trimmed.
+/// The parts either side of the earliest subtitle mark, each trimmed. A mark is `:`, `;`, `—`,
+/// an en dash with a space beside it, or a hyphen with a space either side, so `Spider-Man`
+/// and `Ages 3–5` stay whole.
 fn split_subtitle(title: &str) -> Option<(&str, &str)> {
-    let (at, mark) = SUBTITLE_MARKS
-        .iter()
-        .filter_map(|mark| title.find(mark).map(|at| (at, mark)))
-        .min_by_key(|(at, _)| *at)?;
-    Some((title[..at].trim(), title[at + mark.len()..].trim()))
+    static MARK: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"[:;—]|\s–|–\s| - ").expect("compile-time literal"));
+    let mark = MARK.find(title)?;
+    Some((title[..mark.start()].trim(), title[mark.end()..].trim()))
 }
 
 fn long_enough(part: &str) -> bool {
@@ -45,7 +49,7 @@ fn without_punctuation(title: &str) -> String {
     static BRACKETED: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"\([^)]*\)|\[[^\]]*\]").expect("compile-time literal"));
     static PUNCTUATION: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"[^\p{L}\p{N}]+").expect("compile-time literal"));
+        LazyLock::new(|| Regex::new(r"[^\p{L}\p{M}\p{N}]+").expect("compile-time literal"));
     let unbracketed = BRACKETED.replace_all(title, " ");
     PUNCTUATION
         .replace_all(&unbracketed, " ")
@@ -54,28 +58,52 @@ fn without_punctuation(title: &str) -> String {
 }
 
 /// The title with its numerals written the other way: roman to arabic when it has a roman
-/// numeral from II to X, else arabic 2 to 10 to roman. Whole words only.
+/// numeral from II to X, else arabic 2 to 10 to roman. Whole words only, and never one
+/// joined to its neighbour by a dash, as in `Months-4`.
 fn swap_numerals(title: &str) -> String {
     static ROMAN: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(&format!(r"\b(?:{})\b", ROMAN_NUMERALS.join("|"))).expect("built from literals")
     });
     static ARABIC: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"\b(?:10|[2-9])\b").expect("compile-time literal"));
-    let swapped = if ROMAN.is_match(title) {
-        ROMAN.replace_all(title, |word: &regex::Captures| {
-            let place = ROMAN_NUMERALS.iter().position(|roman| *roman == &word[0]);
-            place.map_or_else(|| word[0].to_string(), |place| (place + 2).to_string())
-        })
+    let romans = standalone(&ROMAN, title);
+    let to_arabic = !romans.is_empty();
+    let numerals = if to_arabic {
+        romans
     } else {
-        ARABIC.replace_all(title, |word: &regex::Captures| {
-            let roman = word[0]
-                .parse::<usize>()
-                .ok()
-                .and_then(|value| ROMAN_NUMERALS.get(value.checked_sub(2)?));
-            roman.map_or_else(|| word[0].to_string(), |roman| roman.to_string())
-        })
+        standalone(&ARABIC, title)
     };
-    swapped.into_owned()
+    let mut swapped = String::with_capacity(title.len());
+    let mut from = 0;
+    for numeral in numerals {
+        swapped.push_str(&title[from..numeral.start()]);
+        let other = other_numeral(numeral.as_str(), to_arabic);
+        swapped.push_str(other.as_deref().unwrap_or(numeral.as_str()));
+        from = numeral.end();
+    }
+    swapped.push_str(&title[from..]);
+    swapped
+}
+
+/// What `pattern` finds in `title`, less any match with a dash against it.
+fn standalone<'t>(pattern: &Regex, title: &'t str) -> Vec<regex::Match<'t>> {
+    pattern
+        .find_iter(title)
+        .filter(|m| {
+            !title[..m.start()].ends_with(JOINERS) && !title[m.end()..].starts_with(JOINERS)
+        })
+        .collect()
+}
+
+/// `numeral` in the other system: `II` to `2` when `to_arabic`, else `2` to `II`.
+fn other_numeral(numeral: &str, to_arabic: bool) -> Option<String> {
+    if to_arabic {
+        let place = ROMAN_NUMERALS.iter().position(|roman| *roman == numeral)?;
+        return Some((place + 2).to_string());
+    }
+    let value: usize = numeral.parse().ok()?;
+    let roman = ROMAN_NUMERALS.get(value.checked_sub(2)?)?;
+    Some(roman.to_string())
 }
 
 /// The last word of the author's name once a trailing `, …` and any credentials are dropped.
@@ -87,8 +115,7 @@ fn last_name_of(author: &str) -> Option<&str> {
 }
 
 fn is_credential(word: &str) -> bool {
-    let initials = (2..=5).contains(&word.chars().count()) && word.chars().all(char::is_uppercase);
-    initials || CREDENTIALS.contains(&word)
+    CREDENTIALS.contains(&word.replace('.', "").to_lowercase().as_str())
 }
 
 /// The free-text queries a request's search asks Prowlarr, in order, without repeats.

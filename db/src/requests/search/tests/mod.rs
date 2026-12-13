@@ -20,12 +20,11 @@ mod not_found;
 const MOMS_TITLE: &str = "Moms on Call – Toddlers: 15 Months-4 Years";
 const MOMS_AUTHOR: &str = "Laura Hunter, RN";
 /// What the ladder asks for the Moms on Call book, in order.
-const MOMS_QUERIES: [&str; 6] = [
+const MOMS_QUERIES: [&str; 5] = [
     "Moms on Call – Toddlers: 15 Months-4 Years",
     "Moms on Call",
     "Toddlers: 15 Months-4 Years",
     "Moms on Call Toddlers 15 Months 4 Years",
-    "Moms on Call – Toddlers: 15 Months-IV Years",
     "Moms on Call Hunter",
 ];
 

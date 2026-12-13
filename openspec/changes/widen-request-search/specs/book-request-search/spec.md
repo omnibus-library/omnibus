@@ -7,7 +7,7 @@ How a book request looks for versions of a book through the admin's Prowlarr: th
 ## ADDED Requirements
 
 ### Requirement: Search asks a ladder of queries
-A request's search SHALL ask Prowlarr up to six free-text queries, one at a time, in this order: the full title; the short title (before the first `:`, `;`, `–`, `—` or ` - `); the tail title (after that cut); the title without punctuation or bracketed parts; the title with roman and arabic numerals swapped; the short title, or the full title when it has no cut, with the author's last name. Ebook and audiobook requests SHALL use the same ladder.
+A request's search SHALL ask Prowlarr up to six free-text queries, one at a time, in this order: the full title; the short title (before the first `:`, `;`, `—`, ` - ` or `–` with a space beside it); the tail title (after that cut); the title without punctuation or bracketed parts; the title with roman and arabic numerals swapped; the short title, or the full title when it has no cut, with the author's last name. Ebook and audiobook requests SHALL use the same ladder.
 
 #### Scenario: A subtitle the releases leave out
 - **WHEN** a request is made for a book titled `Moms on Call – Toddlers: 15 Months-4 Years` and the indexers hold a release named `Moms on Call: Toddler Book by Jennifer Walker, Laura A Hunter`
@@ -28,12 +28,24 @@ The search SHALL NOT ask a query that matches an earlier one in the ladder, igno
 - **WHEN** a request is made for a book titled `Dune: II`
 - **THEN** the search does not ask `II`
 
+#### Scenario: A numeral joined to a word by a dash
+- **WHEN** a request is made for a book titled `Toddlers: 15 Months-4 Years`
+- **THEN** no query rewrites the `4` as `IV`
+
+#### Scenario: A range is not a subtitle
+- **WHEN** a request is made for a book titled `Ages 3–5 Activity Book`
+- **THEN** the search does not ask `Ages 3`
+
 ### Requirement: The author is asked only as a last name
-The author SHALL appear only in the last query, as the last word of the first author's name after dropping trailing credentials written in capitals, such as `RN`, `BSN`, `PhD` or `MD`. A book with no author SHALL skip that query.
+The author SHALL appear only in the last query, as the last word of the first author's name after dropping trailing credentials, such as `RN`, `BSN`, `PhD` or `MD`, however they are capitalised or dotted. A surname written in capitals is not a credential. A book with no author SHALL skip that query.
 
 #### Scenario: An author with credentials
 - **WHEN** a request is made for a book whose first author is `Jennifer Walker RN BSN`
 - **THEN** the last query ends in `Walker`, and no query contains `RN`, `BSN` or `Jennifer`
+
+#### Scenario: A surname in capitals
+- **WHEN** a request is made for a book whose first author is `Stephen KING`
+- **THEN** the last query ends in `KING`
 
 ### Requirement: The search stops at a best match
 The search SHALL stop asking queries once the results gathered so far include a best match. Otherwise it SHALL ask every query in the ladder.

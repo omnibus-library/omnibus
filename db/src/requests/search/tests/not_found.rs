@@ -52,8 +52,7 @@ async fn run_search_lists_every_query_it_asked_when_nothing_is_found() {
         Some(
             "searched for “Moms on Call – Toddlers: 15 Months-4 Years”, “Moms on Call”, \
              “Toddlers: 15 Months-4 Years”, “Moms on Call Toddlers 15 Months 4 Years”, \
-             “Moms on Call – Toddlers: 15 Months-IV Years”, “Moms on Call Hunter”: \
-             no results came back"
+             “Moms on Call Hunter”: no results came back"
         )
     );
 }

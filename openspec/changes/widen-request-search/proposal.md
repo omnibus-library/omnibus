@@ -8,13 +8,13 @@ A book request asks Prowlarr one free-text query: the book's title followed by i
 
 - The search asks Prowlarr a ladder of up to six free-text queries, one at a time and in order. A query that repeats an earlier one, ignoring case, is skipped:
   1. the full title;
-  2. the short title, cut at the first `:`, `;`, `–`, `—` or ` - `;
+  2. the short title, cut at the first `:`, `;`, `—`, ` - ` or `–` with a space beside it;
   3. the tail title, the part after that cut;
   4. the title with punctuation and bracketed parts removed;
-  5. the title with roman numerals swapped for arabic ones, or the reverse;
+  5. the title with roman numerals swapped for arabic ones, or the reverse, leaving a numeral joined to a word by a dash alone (`Months-4`);
   6. the short title (or the full title when it has no cut) followed by the author's last name.
 - A short or tail title under four characters is not asked.
-- The author appears only in the last query, as a last name: the last word of the first author, with trailing credentials such as `RN`, `BSN`, `PhD` or `MD` dropped.
+- The author appears only in the last query, as a last name: the last word of the first author, with trailing credentials such as `RN`, `BSN`, `PhD` or `MD` dropped, however they are capitalised or dotted.
 - The ladder stops at the first query that yields a best-match result. Otherwise every query runs, and their results are merged, without duplicates, before ranking.
 - A result is kept when its title matches the full title or the short title. Its score, and so the best-match badge, use the full title alone, whatever query found it, so a short query can't make a sibling book the best match.
 - A Prowlarr failure after usable results were found keeps those results and ends the search at choosing. A failure before anything usable was found keeps today's behaviour: retry for up to ten minutes, then stuck.

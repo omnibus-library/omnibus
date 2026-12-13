@@ -16,7 +16,6 @@ fn search_queries_asks_the_full_then_the_short_title_when_the_title_has_a_subtit
             "Moms on Call",
             "Toddlers: 15 Months-4 Years",
             "Moms on Call Toddlers 15 Months 4 Years",
-            "Moms on Call – Toddlers: 15 Months-IV Years",
             "Moms on Call Hunter",
         ]
     );
@@ -96,4 +95,93 @@ fn search_queries_never_repeats_a_query_ignoring_case() {
 
     let asked_dune = queries.iter().filter(|q| q.eq_ignore_ascii_case("dune"));
     assert_eq!(asked_dune.collect::<Vec<_>>(), ["Dune"]);
+}
+
+#[test]
+fn search_queries_leaves_a_numeral_joined_by_a_hyphen_alone() {
+    let queries = search_queries("Toddlers: 15 Months-4 Years", "");
+
+    assert!(!queries.iter().any(|q| q.contains("IV")));
+}
+
+#[test]
+fn search_queries_swaps_a_numeral_beside_a_colon_or_a_bracket() {
+    assert!(asks(
+        &search_queries("Dune 2: Messiah", ""),
+        "Dune II: Messiah"
+    ));
+    assert!(asks(
+        &search_queries("Mystery (Book 2)", ""),
+        "Mystery (Book II)"
+    ));
+    assert!(asks(&search_queries("Part III", ""), "Part 3"));
+}
+
+#[test]
+fn search_queries_drops_dotted_and_mixed_case_credentials() {
+    let karp = search_queries("Toddler Book", "Harvey Karp M.D.");
+    let lee = search_queries("Toddler Book", "Pat Lee Ph.D");
+    let psy = search_queries("Toddler Book", "Pat Lee PsyD");
+
+    assert_eq!(karp.last().map(String::as_str), Some("Toddler Book Karp"));
+    assert_eq!(lee.last().map(String::as_str), Some("Toddler Book Lee"));
+    assert_eq!(psy.last().map(String::as_str), Some("Toddler Book Lee"));
+}
+
+#[test]
+fn search_queries_keeps_a_surname_written_in_capitals() {
+    let king = search_queries("Toddler Book", "STEPHEN KING");
+    let liu = search_queries("Toddler Book", "Ken LIU");
+    let surname_first = search_queries("Toddler Book", "KING, Stephen");
+
+    assert_eq!(king.last().map(String::as_str), Some("Toddler Book KING"));
+    assert_eq!(liu.last().map(String::as_str), Some("Toddler Book LIU"));
+    assert_eq!(
+        surname_first.last().map(String::as_str),
+        Some("Toddler Book KING")
+    );
+}
+
+#[test]
+fn search_queries_keeps_an_unspaced_en_dash_range_whole() {
+    let queries = search_queries("Ages 3–5 Activity Book", "");
+
+    assert!(!asks(&queries, "Ages 3"));
+    assert!(asks(&queries, "Ages 3–5 Activity Book"));
+}
+
+#[test]
+fn search_queries_cuts_at_an_unspaced_em_dash() {
+    assert!(asks(&search_queries("Title—Subtitle", ""), "Title"));
+}
+
+#[test]
+fn search_queries_keeps_combining_marks_when_dropping_punctuation() {
+    let accented = search_queries("Les Mise\u{301}rables: Volume One", "");
+    let devanagari = search_queries("निर्मला (Hindi)", "");
+
+    assert!(asks(&accented, "Les Mise\u{301}rables Volume One"));
+    assert!(asks(&devanagari, "निर्मला"));
+}
+
+mod short_title {
+    use super::*;
+
+    #[test]
+    fn returns_the_part_before_the_earliest_subtitle_mark() {
+        assert_eq!(
+            short_title("Moms on Call – Toddlers: 15 Months-4 Years"),
+            Some("Moms on Call")
+        );
+    }
+
+    #[test]
+    fn returns_none_when_the_title_has_no_subtitle_mark() {
+        assert_eq!(short_title("Spider-Man"), None);
+    }
+
+    #[test]
+    fn returns_none_when_the_part_before_the_mark_is_under_four_characters() {
+        assert_eq!(short_title("Odd: Thomas"), None);
+    }
 }
