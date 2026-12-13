@@ -1,8 +1,9 @@
 //! Omnisync wire types: a book's word-level map status, the choices and
-//! request an admin generates one with, and the admin switch, plus the
-//! bars a run's shares are judged against. The aligner's own manifest and
-//! output protocol live in `protocol`, shared by the worker that writes it
-//! and the `omnisync` binary that reads it.
+//! request an admin generates one with, and the admin switch, plus the bars
+//! a run's shares are judged against and the judgement itself, so the
+//! aligner's eval and the worker that stores a run give the same verdict and
+//! reason. The aligner's own manifest and output protocol live in `protocol`,
+//! shared by the worker that writes it and the `omnisync` binary that reads it.
 
 use serde::{Deserialize, Serialize};
 
@@ -245,3 +246,43 @@ pub struct OmnisyncSettings {
 pub struct OmnisyncSettingsUpdate {
     pub enabled: bool,
 }
+
+/// How a run that passes may be used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OmnisyncFit {
+    WordByWord,
+    /// Under the coverage floor: used as an abridged map.
+    Abridged,
+}
+
+/// Judge a run by its text matched, audio matched and unnarrated tail, each
+/// from 0 to 1: how its map may be used, or `Err` with the reason a reader
+/// sees. When more than one share falls short, text wins, then audio, then the tail.
+pub fn judge_run(text: f64, audio: f64, tail: f64) -> Result<OmnisyncFit, String> {
+    if text < OMNISYNC_TEXT_MATCHED_MIN {
+        return Err(format!("only {}% of the text lined up", percent(text)));
+    }
+    if audio < OMNISYNC_AUDIO_MATCHED_MIN {
+        return Err(format!("only {}% of the audio lined up", percent(audio)));
+    }
+    if tail > OMNISYNC_UNNARRATED_TAIL_MAX {
+        // Where the audio ends: the share of the body words before the tail.
+        return Err(format!(
+            "the audio ends at {}% of the text",
+            percent(1.0 - tail)
+        ));
+    }
+    Ok(if text >= OMNISYNC_COVERAGE_FLOOR {
+        OmnisyncFit::WordByWord
+    } else {
+        OmnisyncFit::Abridged
+    })
+}
+
+/// Whole percent, rounded down; the nudge keeps 0.29 from reading 28.
+fn percent(share: f64) -> i64 {
+    (share * 100.0 + 1e-9).floor() as i64
+}
+
+#[cfg(test)]
+mod tests;

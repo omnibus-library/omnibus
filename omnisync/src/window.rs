@@ -14,9 +14,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use omnibus_shared::omnisync::protocol::{AlignSegment, AlignWord, DocumentMatter};
+pub use omnibus_shared::omnisync::OmnisyncFit as Fit;
 use omnibus_shared::omnisync::{
-    OMNISYNC_AUDIO_MATCHED_MIN, OMNISYNC_AUDIO_STRETCH_SECONDS, OMNISYNC_COVERAGE_FLOOR,
-    OMNISYNC_TEXT_MATCHED_MIN, OMNISYNC_UNNARRATED_TAIL_MAX,
+    judge_run, OMNISYNC_AUDIO_STRETCH_SECONDS, OMNISYNC_UNNARRATED_TAIL_MAX,
 };
 
 use crate::pickup::{PickUp, PICK_UP_AFTER, PICK_UP_SECONDS};
@@ -391,14 +391,6 @@ impl Tally {
     }
 }
 
-/// How a run that passes may be used.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Fit {
-    WordByWord,
-    /// Under the coverage floor: used as an abridged map.
-    Abridged,
-}
-
 /// Matched words per body document, keyed by its place in reading order,
 /// and the stretches of the audio holding a matched word's start.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -525,30 +517,12 @@ impl Coverage {
 
     /// How a run may be used, or `Err` with the reason a reader sees.
     pub fn verdict(&self) -> Result<Fit, String> {
-        let text = self.share();
-        if text < OMNISYNC_TEXT_MATCHED_MIN {
-            return Err(format!("only {}% of the text lined up", percent(text)));
-        }
-        let audio = self.audio_matched();
-        if audio < OMNISYNC_AUDIO_MATCHED_MIN {
-            return Err(format!("only {}% of the audio lined up", percent(audio)));
-        }
-        if self.stops_early() {
-            // Where the audio ends: the share of the body words before the tail.
-            let ends = 1.0 - self.unnarrated_tail_share();
-            return Err(format!("the audio ends at {}% of the text", percent(ends)));
-        }
-        Ok(if text >= OMNISYNC_COVERAGE_FLOOR {
-            Fit::WordByWord
-        } else {
-            Fit::Abridged
-        })
+        judge_run(
+            self.share(),
+            self.audio_matched(),
+            self.unnarrated_tail_share(),
+        )
     }
-}
-
-/// Whole percent, rounded down; the nudge keeps 0.29 from reading 28.
-fn percent(share: f64) -> i64 {
-    (share * 100.0 + 1e-9).floor() as i64
 }
 
 #[cfg(test)]
