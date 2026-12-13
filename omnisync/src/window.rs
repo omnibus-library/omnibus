@@ -143,7 +143,14 @@ pub fn align_stream<S: FrameSource>(
             j += 1;
         }
         let w = Window::build(sentences, i, j, params.star);
-        let path = viterbi_free_end(src, f0, f1, &w.targets, &w.stars, params.skips);
+        let path = viterbi_free_end(
+            src,
+            f0,
+            f1,
+            &w.targets,
+            (&w.stars, &w.mid_word),
+            params.skips,
+        );
         let mut got = Vec::new();
         let committed = w.commit(&path, sentences, (f0, f1, last), params, &mut got);
         // A pick-up rereads held audio; progress never runs backwards.
@@ -228,6 +235,8 @@ impl Stuck {
 struct Window {
     targets: Vec<usize>,
     stars: Vec<usize>,
+    /// Targets that continue the previous target's word.
+    mid_word: Vec<usize>,
     /// Per sentence of the window: the target index of its first token.
     first: Vec<usize>,
     from: usize,
@@ -237,16 +246,21 @@ impl Window {
     fn build(sentences: &[SentenceTokens], from: usize, to: usize, star: usize) -> Self {
         let mut targets = vec![star];
         let mut stars = vec![0];
+        let mut mid_word = Vec::new();
         let mut first = Vec::new();
         for s in &sentences[from..to] {
             first.push(targets.len());
-            targets.extend(s.words.iter().flatten());
+            for word in &s.words {
+                mid_word.extend(targets.len() + 1..targets.len() + word.len());
+                targets.extend(word);
+            }
             stars.push(targets.len());
             targets.push(star);
         }
         Window {
             targets,
             stars,
+            mid_word,
             first,
             from,
         }

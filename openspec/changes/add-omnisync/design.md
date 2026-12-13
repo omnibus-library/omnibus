@@ -93,6 +93,7 @@ Every parameter below is the one the prototype validated.
    - A star token sits at the window start and between sentences, so audio with no text (credits, music) parks there.
    - **Free end:** the path may stop in any state on the last frame. Without this, the 36 s LibriVox preamble plus overflowing text dragged chapter 1 about 330 s out of place.
    - **Skip arcs** jump from one star to a later star at a cost of 50 per skipped sentence, up to 6 sentences, so text with no audio is skipped rather than smeared across real speech. In the prototype's perturbation probe this took injected text from 69.7% to 99.4% of sentences within 1 s, with the clean book unchanged (1,297 of 1,299 sentences aligned).
+   - **The blank between two pieces of one word** holds at most 20 frames (0.8 s). Without the cap a word ending in a faint piece (*question* + *s*) waited there across the next sentence for a clearer *s*, ending its sentence 23 s late, so the next window started past the first sentence after a cut. On the full fixture 99.9% of these gaps are 13 frames or fewer. The count is kept along each state's best path, so it costs one `u16` per state and the backpointers stay `i16`.
    - **Windows** are 90 s long with a 15 s margin and 1.5× slack on the text budget.
      - A sentence is committed once it ends before the margin.
      - A sentence the path didn't reach starts the next window.
@@ -376,16 +377,16 @@ Same pair and reference as above. Ryzen 7 7800X3D, 4 threads, ONNX Runtime 1.22 
 
 | | Rust aligner | Prototype (Conformer), rerun |
 |---|---|---|
-| Realtime factor (whole book, 4 threads) | 141× (72 s for 2.83 h) | 122.6× on chapter 1 (original run) |
+| Realtime factor (whole book, 4 threads) | 138× (74 s for 2.83 h) | 122.6× on chapter 1 (original run) |
 | Coverage | 97.7% | 98.2–100% per chapter (original run) |
 | Word starts: median / p90 | 0.08 / 0.20 s | 0.08 / 0.20 s |
-| Word starts within 0.5 s / 1 s | 99.0% / 99.86% | 99.0% / 99.87% |
+| Word starts within 0.5 s / 1 s | 99.0% / 99.87% | 99.0% / 99.87% |
 | Sentence starts: median / p90 | 0.19 / 0.40 s | 0.18 / 0.40 s |
-| Sentence starts within 1 s | 98.35% (1,191 of 1,211) | 98.63% (1,223 of 1,240) |
+| Sentence starts within 1 s | 98.43% (1,191 of 1,210) | 98.63% (1,223 of 1,240) |
 
 - **The prototype column is a rerun**, not the tables above. `align.py --model conformer` and `compare.py`, on the same model bundle, fixture and `reference.jsonl`, give 98.63% of sentence starts within 1 s, with skip arcs off or at 50. The 0.26 s median and 99.1% above don't reproduce against the committed reference: word medians moved by the same step (0.10 to 0.08 s), so those runs were scored against an earlier Whisper reference. Task 1.12's parity bar is this rerun.
-- **Every accuracy floor is met**, on the short fixture and on the whole book, and parity holds: sentence starts within 1 s are 0.28 points under the rerun.
-- **The misses are almost all shared.** The prototype misses 17 sentence starts by more than 1 s; the Rust aligner misses the same 17 and three more:
+- **Every accuracy floor is met**, on the short fixture and on the whole book, and parity holds: sentence starts within 1 s are 0.20 points under the rerun. Before the cap on the blank inside a word (step 8) they were 98.35% (1,191 of 1,211), 0.28 points under, and word starts 99.86% within 1 s; the cap moved no median.
+- **The misses are almost all shared.** The prototype misses 17 sentence starts by more than 1 s; the Rust aligner misses the same 17 and three more (counted before the cap; after it, one sentence start fewer is scored and one fewer missed):
   - shared: 15 are 1.0–1.6 s late, each the first words after a long pause, where Whisper's own start time sits early in the silence; 1 is 4 s early mid-chapter; 1 is the heading of *The Last Night*, 7 s early;
   - Rust only: the headings of chapters 3 and 9, placed 9.5 s and 6 s early inside the LibriVox announcement that names the chapter before the reading starts. Aligned as one stream, the title's first hearing wins; the prototype pairs each chapter with its file and lands both. And one sentence 1.00 s late.
 - **Pairing the chapters by hand** (one per MP3 file) gives 98.59%.
@@ -394,23 +395,23 @@ Same pair and reference as above. Ryzen 7 7800X3D, 4 threads, ONNX Runtime 1.22 
 
 **The Rust aligner, abridged** (`just omnisync-eval`, step 5)
 
-The full book with nine cuts from `test_data/omnisync/abridged_cuts.json`: a paragraph to a whole chapter, 29.8% of the narrated words (by the Whisper reference) and 2.83 h down to 2.00 h of audio. Same machine, measured while it carried a load average near 10, so the times are for comparison only: the version before the pick-up aligned the full book in 92 s (111×) under the same load. The full book's other figures are unchanged from the table above, and no pick-up fires in it.
+The full book with nine cuts from `test_data/omnisync/abridged_cuts.json`: a paragraph to a whole chapter, 29.8% of the narrated words (by the Whisper reference) and 2.83 h down to 2.00 h of audio. Same machine, run with nothing else heavy on it (load average 3–4, the aligner's own 4 threads included).
 
 | | Abridged | Bar |
 |---|---|---|
 | Verdict | abridged | abridged |
-| Text matched / share kept | 67.8% / 70.2% (2.3 points under) | within 3 points |
+| Text matched / share kept | 68.4% / 70.2% (1.7 points under) | within 3 points |
 | Audio matched | 99.8% | at least 90% |
-| Word starts on the kept text: median / within 0.5 s | 0.07 s / 98.9% (17,207 words) | 0.2 s / 97% |
-| Sentence starts on the kept text: median / within 1 s | 0.19 s / 98.7% (826) | 0.5 s / 97% |
-| First sentence after each cut: words, median / within 0.5 s | 0.08 s / 97.6% (82 words) | 0.2 s / 97% |
-| First sentence after each cut: sentence starts, median / within 1 s | 0.12 s / 100% (7) | 0.5 s / 97% |
-| Cuts whose first sentence is scored | 8 of 9 | all |
-| Time (2.00 h of audio) | 63–69 s (104–114×) | — |
+| Word starts on the kept text: median / within 0.5 s | 0.07 s / 98.9% (17,361 words) | 0.2 s / 97% |
+| Sentence starts on the kept text: median / within 1 s | 0.19 s / 98.7% (834) | 0.5 s / 97% |
+| First sentence after each cut: words, median / within 0.5 s | 0.09 s / 98.2% (112 words) | 0.2 s / 97% |
+| First sentence after each cut: sentence starts, median / within 1 s | 0.13 s / 100% (9) | 0.5 s / 97% |
+| Cuts whose first sentence is scored | 9 of 9 | all |
+| Realtime factor (2.00 h of audio) | 136× (53 s) | — |
 
-- **Before the pick-up**, the same fixture matched 25.5% of the text and failed, in 63–67 s. The pick-up costs no time that shows under this load: the full book took 91–98 s against 92 s.
+- **Before the pick-up**, the same fixture matched 25.5% of the text and failed. Under a load average near 10 it took 63–67 s against 63–69 s with the pick-up, and the full book 92 s against 91–98 s, so the pick-up costs no time that shows.
 - **Five cuts are picked up** by the greedy decode; skip arcs carry the other four.
-- **Cut 2's first sentence is missed.** The sentence before the cut ends on *questions*, tokenized `question` + `s`, and the path waits in a blank state between the two across the next sentence's audio. That sentence ends 23 s late and the next window starts past the sentence after the cut. The search does the same without a cut; task 1.15 stays open on it.
+- **Cut 2's first sentence needed the cap on the blank inside a word** (step 8). Without it the sentence before the cut, ending on *questions* (`question` + `s`), waited between the two pieces across the next sentence's audio and ended 23 s late, so the next window started past the first sentence after the cut: 8 of 9 cuts scored, and 67.8% of the text matched.
 
 **Raspberry Pi projection** (to be replaced by measurement, task 4.1)
 

@@ -42,7 +42,10 @@ fn targets(sentences: &[&[usize]]) -> (Vec<usize>, Vec<usize>) {
 fn run(frames: &[usize], sentences: &[&[usize]], skips: Option<Skips>) -> (Path, Vec<usize>) {
     let em = emissions(frames);
     let (t, stars) = targets(sentences);
-    (viterbi_free_end(&em, 0, em.frames(), &t, &stars, skips), t)
+    (
+        viterbi_free_end(&em, 0, em.frames(), &t, (&stars, &[]), skips),
+        t,
+    )
 }
 
 #[test]
@@ -124,4 +127,76 @@ fn search_reports_first_frame_of_each_words_first_token() {
     let first = path.spans[1].expect("first token held");
     assert_eq!(first.end, 8);
     assert!((first.score - 0.95).abs() < 1e-4);
+}
+
+/// One frame per entry: the given `(column, probability)` cells, every other
+/// column at the floor and the star at a flat -3.
+fn cells(rows: &[Vec<(usize, f32)>]) -> Matrix {
+    let floor = (1e-6f32).ln();
+    let mut data = Vec::with_capacity(rows.len() * COLS);
+    for cells in rows {
+        let mut row = vec![floor; COLS];
+        row[STAR] = -3.0;
+        for &(col, p) in cells {
+            row[col] = p.ln();
+        }
+        data.extend(row);
+    }
+    Matrix { data, cols: COLS }
+}
+
+/// A word of two pieces, 1 then 2 (*question* + *s*): 2 is said faintly
+/// right after 1, then other speech, where blank outscores the star, runs
+/// `chatter` frames before a clear 2. Returns the emissions and the clear
+/// 2's frame.
+fn faint_last_piece(chatter: usize) -> (Matrix, usize) {
+    let mut rows = vec![vec![(BLANK, 0.95)]];
+    rows.extend([vec![(1, 0.95)], vec![(1, 0.95)], vec![(1, 0.95)]]);
+    rows.push(vec![(2, 0.4), (BLANK, 0.5)]);
+    rows.push(vec![(BLANK, 0.95)]);
+    for k in 0..chatter {
+        rows.push(if k % 4 == 0 {
+            vec![(50, 0.9), (BLANK, 0.1)]
+        } else {
+            vec![(BLANK, 0.95)]
+        });
+    }
+    let clear = rows.len();
+    rows.push(vec![(2, 0.95), (BLANK, 0.05)]);
+    rows.extend([vec![(BLANK, 0.95)], vec![(BLANK, 0.95)]]);
+    (cells(&rows), clear)
+}
+
+/// `[star, 1, 2, star]`, with 2 in 1's word or a word of its own.
+fn two_pieces(em: &Matrix, one_word: bool) -> Path {
+    let mid_word: &[usize] = if one_word { &[2] } else { &[] };
+    viterbi_free_end(
+        em,
+        0,
+        em.frames(),
+        &[STAR, 1, 2, STAR],
+        (&[0, 3], mid_word),
+        SKIPS,
+    )
+}
+
+#[test]
+fn search_cannot_wait_in_blank_between_pieces_of_a_word_across_speech() {
+    let (em, clear) = faint_last_piece(100);
+    let start = |path: Path| path.spans[2].map(|s| s.start);
+    assert_eq!(start(two_pieces(&em, true)), Some(4));
+    // Between two words the wait is free, so the clear 2 wins.
+    assert_eq!(start(two_pieces(&em, false)), Some(clear));
+}
+
+#[test]
+fn search_aligns_a_short_blank_between_pieces_of_a_word() {
+    let gap = MID_WORD_BLANK_MAX as usize;
+    let mut frames = vec![BLANK, 1, 1, 1];
+    frames.extend(vec![BLANK; gap]);
+    frames.extend([2, 2, BLANK]);
+    let path = two_pieces(&emissions(&frames), true);
+    let at = |k: usize| path.spans[k].map(|s| (s.start, s.end));
+    assert_eq!(at(1), Some((1, 4)));
+    assert_eq!(at(2), Some((4 + gap, 6 + gap)));
 }
