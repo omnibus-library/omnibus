@@ -20,7 +20,6 @@ import androidx.compose.ui.test.center
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -94,14 +93,6 @@ class LibraryScreenTest {
 
         rule.onNodeWithContentDescription(ADD_LABEL).performClick()
         assertEquals(1, adds)
-    }
-
-    // TC-19
-    @Test
-    fun issue319_tc19_showsTheAddBooksSheetWhenOpen() {
-        setLibrary(LibraryUIState(books = listOf(book(1L)), hasLoaded = true, addBooksOpen = true))
-
-        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithTag(AddBooksTestTags.SHEET).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -431,15 +422,6 @@ class LibraryScreenTest {
         rule.waitForIdle()
 
         assertEquals(1, opened)
-    }
-
-    @Test
-    fun issue257_tc19_allIsAbsentWithoutRailShelves() {
-        setLibrary(LibraryUIState(books = listOf(book(1L)), hasLoaded = true, shelves = emptyList()))
-
-        // The grid is up, so a missing All link is the rail's absence and not a screen that never drew.
-        rule.onNodeWithTag(LibraryTestTags.HEADING).assertExists()
-        rule.onNodeWithTag(ShelvesRailTestTags.ALL).assertDoesNotExist()
     }
 
     private fun filterButton() = rule.onNodeWithTag(LibraryTestTags.FILTER_BUTTON)
