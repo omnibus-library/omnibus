@@ -18,7 +18,6 @@ import {
   type RequestKind,
   type RequestListing,
   type RequestVersion,
-  retryBookRequest,
   thumbUrl,
   wishlistBooksQuery,
 } from "../../api";
@@ -73,7 +72,13 @@ import {
   wishersLine,
 } from "./requestView";
 import { useNowPast } from "./useNowPast";
-import { messageOf, useAnswer, useCancel, useSwap } from "./useRequestActions";
+import {
+  messageOf,
+  useAnswer,
+  useCancel,
+  useRetry,
+  useSwap,
+} from "./useRequestActions";
 import { useStartRequest } from "./useStartRequest";
 import { useTimeLeft } from "./useTimeLeft";
 import "./BookRequest.css";
@@ -419,7 +424,7 @@ function CancelButton({
 }: {
   request: Request;
   cancel: ReturnType<typeof useCancel>;
-  /** Whether another action of the lane is running, so a second click does nothing. */
+  /** Whether a write on the lane is running, so a second click does nothing. */
   busy: boolean;
   /** Whether it starts the row, so its label lines up with the text links above. */
   flush: boolean;
@@ -456,16 +461,18 @@ function Actions({
   cancel,
   swap,
   canSwap,
+  busy,
   cancelLabel,
 }: {
   request: Request;
   cancel: ReturnType<typeof useCancel>;
   swap: ReturnType<typeof useSwap>;
   canSwap: boolean;
+  /** Whether a write on the lane is running, so a second click does nothing. */
+  busy: boolean;
   /** Names whose request it is when the viewer is cancelling another reader's. */
   cancelLabel: string | undefined;
 }) {
-  const busy = cancel.isPending || swap.isPending;
   return (
     <div className="rq-actions">
       {canSwap && isDownloading(request) && (
@@ -498,31 +505,19 @@ function Actions({
   );
 }
 
-/** Tries the request again: a new search, or only the add to the library after a download that could not be added. */
+/** Tries the request again; it waits while any write on the lane runs, so two answers never race for the cached request. */
 function TryAgain({
-  request,
-  onTried,
+  retry,
+  busy,
 }: {
-  request: Request;
-  /** Runs once the new state is in, when this button is gone. */
-  onTried: () => void;
+  retry: ReturnType<typeof useRetry>;
+  busy: boolean;
 }) {
-  const toast = useToast();
-  const answer = useAnswer(request.id);
-  const retry = useMutation({
-    mutationFn: () => retryBookRequest(request.id),
-    onSuccess: (tried) => {
-      const refreshed = answer(tried);
-      onTried();
-      return refreshed;
-    },
-    onError: (error) => toast(`Couldn’t try again: ${messageOf(error)}`),
-  });
   return (
     <Button
       variant="primary"
       data-testid="request-try-again"
-      disabled={retry.isPending}
+      disabled={busy}
       aria-busy={retry.isPending}
       onClick={() => retry.mutate()}
     >
@@ -532,14 +527,14 @@ function TryAgain({
 }
 
 function Stuck({
-  request,
   canChoose,
-  onTried,
+  retry,
+  busy,
   cancelButton,
 }: {
-  request: Request;
   canChoose: boolean;
-  onTried: () => void;
+  retry: ReturnType<typeof useRetry>;
+  busy: boolean;
   /** The viewer's Cancel, after Try again in one row; absent when they may not cancel. */
   cancelButton: ReactNode;
 }) {
@@ -547,7 +542,7 @@ function Stuck({
     <div className="rq-stuck">
       {canChoose ? (
         <div className="rq-actions">
-          <TryAgain request={request} onTried={onTried} />
+          <TryAgain retry={retry} busy={busy} />
           {cancelButton}
         </div>
       ) : (
@@ -574,11 +569,13 @@ const useSearchSlow = (updatedAt: number) =>
 function Looking({
   request,
   canChoose,
-  onTried,
+  retry,
+  busy,
 }: {
   request: Request;
   canChoose: boolean;
-  onTried: () => void;
+  retry: ReturnType<typeof useRetry>;
+  busy: boolean;
 }) {
   const slow = useSearchSlow(request.updatedAt);
   const stale = useSearchStale(request.updatedAt);
@@ -594,7 +591,7 @@ function Looking({
           <p className="rq-note" data-testid="request-still-looking">
             Still looking…
           </p>
-          <TryAgain request={request} onTried={onTried} />
+          <TryAgain retry={retry} busy={busy} />
         </div>
       )}
     </>
@@ -658,6 +655,9 @@ function Lane({
   const cancel = useCancel(request.id, focusTitle);
   const [focusVersions, setFocusVersions] = useState(false);
   const swap = useSwap(request.id, () => setFocusVersions(true));
+  const retry = useRetry(request.id, focusTitle);
+  // One write at a time on the lane, so a late answer can't overwrite a newer one.
+  const busy = cancel.isPending || swap.isPending || retry.isPending;
   const now = useNowPast(request.cancelAt);
   // Anyone may read a request; picking versions is a permission of its own, and its maker may always cancel.
   const canChoose = viewer.canChooseRequestVersions;
@@ -679,6 +679,7 @@ function Lane({
       cancel={cancel}
       swap={swap}
       canSwap={canChoose}
+      busy={busy}
       cancelLabel={cancelLabel}
     />
   );
@@ -734,7 +735,12 @@ function Lane({
       </div>
       {steps && <Steps steps={steps} />}
       {request.state === "looking" && (
-        <Looking request={request} canChoose={canChoose} onTried={focusTitle} />
+        <Looking
+          request={request}
+          canChoose={canChoose}
+          retry={retry}
+          busy={busy}
+        />
       )}
       {request.state === "choose" &&
         (canChoose ? (
@@ -764,15 +770,15 @@ function Lane({
       )}
       {request.state === "stuck" && (
         <Stuck
-          request={request}
           canChoose={canChoose}
-          onTried={focusTitle}
+          retry={retry}
+          busy={busy}
           cancelButton={
             mayCancel && (
               <CancelButton
                 request={request}
                 cancel={cancel}
-                busy={cancel.isPending}
+                busy={busy}
                 flush={!canChoose}
                 cancelLabel={cancelLabel}
               />

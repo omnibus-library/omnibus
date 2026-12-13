@@ -6,6 +6,7 @@ import {
   keepRequestCover,
   REQUEST_LISTS_KEY,
   type BookRequest as Request,
+  retryBookRequest,
   swapRequestVersion,
   takeRequestCover,
   undoCancelBookRequest,
@@ -77,6 +78,21 @@ export function useCancel(id: number, refocus: () => void) {
       toast(`Couldn’t cancel: ${messageOf(error)}`);
       return reread();
     },
+  });
+}
+
+/** Tries the request again: a new search, or only the add to the library after a download that could not be added; `onTried` runs once the new state is in, when the button pressed is gone. */
+export function useRetry(id: number, onTried: () => void) {
+  const toast = useToast();
+  const answer = useAnswer(id);
+  return useMutation({
+    mutationFn: () => retryBookRequest(id),
+    onSuccess: (tried) => {
+      const refreshed = answer(tried);
+      onTried();
+      return refreshed;
+    },
+    onError: (error) => toast(`Couldn’t try again: ${messageOf(error)}`),
   });
 }
 

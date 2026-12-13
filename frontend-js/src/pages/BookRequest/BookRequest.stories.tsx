@@ -1525,6 +1525,57 @@ export const AChooserSeesTryAgainThenCancelOnAStuckRequest: Story = {
   },
 };
 
+export const CancelWaitsWhileTryAgainIsRunning: Story = {
+  parameters: { user: READER },
+  beforeEach({ msw }) {
+    held = deferred();
+    msw.use(
+      http.post("/api/requests/:id/retry", async () => {
+        await held.promise;
+        return HttpResponse.json(aWireRequest({ state: "looking" }));
+      }),
+      ...seed(STUCK),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Try again" }),
+    );
+
+    const cancel = canvas.getByRole("button", { name: "Cancel request" });
+    await expect(cancel).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(cancel);
+    await expect(fake.writes).toEqual([]);
+    held.release();
+  },
+};
+
+export const TryAgainWaitsWhileCancelIsRunning: Story = {
+  parameters: { user: READER },
+  beforeEach({ msw }) {
+    held = deferred();
+    msw.use(
+      http.post("/api/requests/:id/cancel", async () => {
+        await held.promise;
+        return HttpResponse.json(
+          aWireRequest({ ...STUCK, state: "cancelled", cancelled_by: 1 }),
+        );
+      }),
+      ...seed(STUCK),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Cancel request" }),
+    );
+
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
+    ).toBeDisabled();
+    held.release();
+  },
+};
+
 export const AnotherReadersStuckRequestOffersNoCancel: Story = {
   parameters: { user: NOT_THE_MAKER },
   beforeEach({ msw }) {
