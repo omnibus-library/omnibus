@@ -22,7 +22,7 @@ On iOS and Android, the signed-in shell SHALL open on Home. The tabs SHALL read 
 - **THEN** it lands on Library as it does today
 
 ### Requirement: Start on Library puts the old first tab back
-iOS and Android Settings SHALL have a "Start on Library" toggle, stored only on the device and off by default. It SHALL live on the reader Settings screen. While it is on, the tabs SHALL be exactly as they were before this change (Library, Search, Stats, You), and Home SHALL not be shown. This toggle is temporary and is removed by a later change.
+iOS and Android Settings SHALL have a "Start on Library" toggle, stored only on the device and off by default. It SHALL sit among the settings on You. While it is on, the tabs SHALL be exactly as they were before this change (Library, Search, Stats, You), and Home SHALL not be shown. This toggle is temporary and is removed by a later change.
 
 #### Scenario: Toggle on
 - **WHEN** a reader turns on Start on Library and returns to the tabs
@@ -96,7 +96,7 @@ Each widget SHALL load its own data. While a widget loads it SHALL show a skelet
 - **THEN** the Clubs widget shows a nudge to join or start a club, and tapping it opens clubs
 
 ### Requirement: You lists every section
-On iOS and Android, You SHALL be the way to everything in the app, and SHALL overlap Home on purpose. It SHALL show the reader's identity card, which opens their profile, then a "Browse the entire library" list of Library, Shelves, Series, Authors, Stats, Clubs, Wishlist and Requests, in that order, each opening its screen, then a Settings row. Clubs SHALL be left out when an admin has turned clubs off, and Requests when the server has book requests off.
+On iOS and Android, You SHALL be the way to everything in the app, and SHALL overlap Home on purpose. It SHALL have a "Browse the entire library" list of Library, Shelves, Series, Authors, Stats, Clubs, Wishlist and Requests, in that order, each opening its screen. Clubs SHALL be left out when an admin has turned clubs off, and Requests when the server has book requests off. Everything else on You, its settings included, SHALL stay as it was before this change.
 
 #### Scenario: Library removed from Home
 - **WHEN** a reader removes the Library widget from Home
@@ -105,10 +105,3 @@ On iOS and Android, You SHALL be the way to everything in the app, and SHALL ove
 #### Scenario: Requests off
 - **WHEN** the server has book requests off
 - **THEN** You has no Requests row
-
-### Requirement: Reader settings sit behind You's Settings row
-Every setting You showed before this change (appearance, reading, offline and downloads, Send to Kindle, hidden formats, sign out and delete account) SHALL move, unchanged, to a Settings screen opened from You's Settings row. An admin's server settings SHALL stay where they are. The Settings screen's own redesign is a later change.
-
-#### Scenario: Changing the theme
-- **WHEN** a reader wants to change their theme on iOS
-- **THEN** they open You, then Settings, and find Appearance there

@@ -93,7 +93,7 @@ Rendering, the tray and the Starting Set all pass through this filter. The store
 
 ### Start on Library
 - One boolean, iOS `UserDefaults` `omnibus.startOnLibrary` and Android DataStore `shell.startOnLibrary`. It's read when the shell builds its tabs: on, the tabs are the old Library, Search, Stats, You. Home's code stays in place, just unreachable.
-- It lives on the new reader Settings screen under a "Testing" heading, so its temporary status is visible. Not in iOS `SettingsView`, which is admin-only server settings.
+- It lives among You's settings under a "Testing" heading, so its temporary status is visible. Not in iOS `SettingsView`, which is admin-only server settings.
 
 ## Risks / Trade-offs
 
