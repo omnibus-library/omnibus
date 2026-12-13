@@ -6,6 +6,7 @@
 use sqlx::SqlitePool;
 
 use crate::cross_format::{audio_files, snapshot_json, AudioFile};
+use crate::metadata_overrides::sql::{override_join_sql, override_present_sql, overrides_win_sql};
 
 use super::{AudioChoice, OmnisyncError};
 
@@ -158,20 +159,52 @@ pub(super) async fn ebook_snapshot(
     }))
 }
 
-/// Whether the book may be matched: it declares English, or no language at
-/// all (an undetermined code counts as none).
+/// Whether the book may be matched: its displayed language is English, or
+/// it declares none (an undetermined code counts as none). A winning
+/// language override replaces the scanned codes, as the book page shows it.
 pub async fn is_english(pool: &SqlitePool, book_id: i64) -> Result<bool, OmnisyncError> {
-    let codes: Vec<String> = sqlx::query_scalar(
-        "SELECT l.code FROM books_languages_link bll
-         JOIN languages l ON l.id = bll.language WHERE bll.book = ?",
-    )
-    .bind(book_id)
-    .fetch_all(pool)
-    .await?;
+    let codes = match language_override(pool, book_id).await? {
+        Some(value) => vec![value],
+        None => {
+            sqlx::query_scalar(
+                "SELECT l.code FROM books_languages_link bll
+                 JOIN languages l ON l.id = bll.language WHERE bll.book = ?",
+            )
+            .bind(book_id)
+            .fetch_all(pool)
+            .await?
+        }
+    };
     let labels: Vec<String> = codes
         .iter()
-        .map(|c| crate::stats::language_label(c))
+        .map(|c| {
+            // Edit metadata takes free text, so a typed name counts as its label.
+            if c.trim().eq_ignore_ascii_case("English") {
+                "English".to_string()
+            } else {
+                crate::stats::language_label(c)
+            }
+        })
         .filter(|l| l != crate::stats::UNKNOWN_LABEL)
         .collect();
     Ok(labels.is_empty() || labels.iter().any(|l| l == "English"))
+}
+
+/// The book's language override, when one is set and its scan root ranks
+/// overrides above the scan.
+async fn language_override(
+    pool: &SqlitePool,
+    book_id: i64,
+) -> Result<Option<String>, OmnisyncError> {
+    let value: Option<Option<String>> = sqlx::query_scalar(concat!(
+        "SELECT CASE WHEN ",
+        override_present_sql!("$.language"),
+        " THEN json_extract(mo.overrides, '$.language') END FROM books b",
+        override_join_sql!(),
+        "WHERE b.id = ?"
+    ))
+    .bind(book_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(value.flatten())
 }

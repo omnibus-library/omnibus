@@ -224,6 +224,64 @@ async fn set_language(pool: &sqlx::SqlitePool, book_id: i64, code: &str) {
     .unwrap();
 }
 
+/// Set the language Edit metadata stores for the book.
+async fn override_language(pool: &sqlx::SqlitePool, uuid: &str, value: &str) {
+    sqlx::query(
+        "INSERT INTO metadata_overrides (book_uuid, overrides) VALUES (?, json_object('language', ?))",
+    )
+    .bind(uuid)
+    .bind(value)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn generate_follows_the_language_set_in_edit_metadata() {
+    let (app, state, pool) = fixture().await;
+    let dir = tempfile::tempdir().unwrap();
+    enable(&state, &pool, dir.path()).await;
+    let token = admin_token(&pool).await;
+    let (english, english_uuid, english_epub, english_audio) = dual(&pool, "Book", &[60.0]).await;
+    set_language(&pool, english, "en").await;
+    override_language(&pool, &english_uuid, "fr").await;
+    let (french, french_uuid, french_epub, french_audio) = dual(&pool, "Livre", &[60.0]).await;
+    set_language(&pool, french, "fr").await;
+    override_language(&pool, &french_uuid, "en").await;
+
+    let res = app
+        .clone()
+        .oneshot(get_with_bearer(
+            &format!("/api/books/{english_uuid}/omnisync"),
+            &token,
+        ))
+        .await
+        .unwrap();
+    let s: OmnisyncStatus = body_json(res).await;
+    assert_eq!(s.state, OmnisyncState::UnsupportedLanguage);
+    assert!(!s.can_generate);
+    let res = app
+        .clone()
+        .oneshot(generate(
+            &english_uuid,
+            &token,
+            json!({"ebook_file_id": english_epub, "audio": {"file": english_audio[0]}}),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    let res = app
+        .oneshot(generate(
+            &french_uuid,
+            &token,
+            json!({"ebook_file_id": french_epub, "audio": {"file": french_audio[0]}}),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::ACCEPTED);
+}
+
 #[tokio::test]
 async fn generate_and_remove_are_forbidden_to_a_reader_and_queue_nothing() {
     let (app, state, pool) = fixture().await;
