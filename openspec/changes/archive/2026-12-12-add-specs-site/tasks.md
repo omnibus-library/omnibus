@@ -77,8 +77,8 @@ Prerequisite: the Proposal 1 comps are signed off on #3172 (with the differences
 
 ## 6. End-to-end check
 
-- [ ] 6.1 On the implementation PR, open each link in the sticky comment, then open a `/specs/pr-<n>/` link for a PR that has merged and one that closed unmerged. Verify the preview renders this change's files, and check the scenarios under "A PR's spec changes can be previewed" and "Preview links follow the PR after it closes" against the live site.
-- [ ] 6.2 After merging, verify that `pages.yml` published, `/specs/` lists `add-specs-site`, `/specs/changes/add-specs-site/` renders, and the implementation PR's preview links now redirect to `main`.
+- [x] 6.1 On the implementation PR, open each link in the sticky comment, then open a `/specs/pr-<n>/` link for a PR that has merged and one that closed unmerged. Verify the preview renders this change's files, and check the scenarios under "A PR's spec changes can be previewed" and "Preview links follow the PR after it closes" against the live site.
+- [x] 6.2 After merging, verify that `pages.yml` published, `/specs/` lists `add-specs-site`, `/specs/changes/add-specs-site/` renders, and the implementation PR's preview links now redirect to `main`.
 
 ## Workflow follow-up
 
