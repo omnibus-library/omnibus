@@ -164,3 +164,39 @@ fn eval_coverage_leaves_out_an_unnarrated_tail_like_align() {
     let cov = coverage(&manifest, &segments).expect("coverage");
     assert_eq!(cov.share(), 87.0 / 90.0);
 }
+
+#[test]
+fn eval_scores_the_first_sentence_after_each_cut() {
+    let matched = Matched {
+        words: vec![
+            (0, 0.1, 10.0),
+            (0, 0.9, 11.0),
+            (0, 2.0, 40.0),
+            (1, 0.1, 5.0),
+        ],
+        sentence_starts: vec![(0, 0.1, 10.0)],
+    };
+    let marks = [
+        Mark {
+            audio_idx: 0,
+            start: 10.0,
+            end: 12.0,
+        },
+        Mark {
+            audio_idx: 1,
+            start: 30.0,
+            end: 35.0,
+        },
+    ];
+    let a = after_cuts(&matched, &marks);
+    assert_eq!((a.cuts, a.scored, a.words.n), (2, 1, 2));
+    assert_eq!(a.sentence_starts.n, 1);
+    assert_eq!(a.words.within_half_s, 0.5);
+    let report = EvalReport {
+        words: a.words,
+        sentence_starts: a.sentence_starts,
+        after_cuts: Some(a),
+        ..EvalReport::default()
+    };
+    assert!(check(&report).is_err_and(|f| f.iter().any(|f| f.contains("1 of 2 cuts"))));
+}

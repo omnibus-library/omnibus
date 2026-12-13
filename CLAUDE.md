@@ -162,7 +162,7 @@ just ios-pose open                                          # fold/rotate a sim 
 # Omnisync forced aligner (omnisync/ crate — out of default-members; needs
 # ffmpeg, and ONNX Runtime via ORT_DYLIB_PATH, both in the default shell)
 just omnisync-model                                         # fetch the model bundle into .omnisync-model/omnisync-model-v1/
-just omnisync-eval                                          # prove the aligner on the real model: short-fixture tests, the full book against Whisper's word times, and a wrong pair that must fail
+just omnisync-eval                                          # prove the aligner on the real model: short-fixture tests, the full book against Whisper's word times, a wrong pair that must fail, and the book cut by a third that must pass as abridged
 cargo run -q -p omnibus-db --example omnisync_manifest -- book.epub 01.mp3 02.mp3 > m.json   # the aligner's manifest for any book
 cargo run -q --release -p omnisync -- align --manifest m.json --model .omnisync-model/omnisync-model-v1 > s.jsonl
 cargo run -q --release -p omnisync -- eval --manifest m.json --segments s.jsonl --reference ref.jsonl   # score a run against reference word times

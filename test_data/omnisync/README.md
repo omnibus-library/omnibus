@@ -7,7 +7,7 @@ eval job and the benchmark/parity runs read it.
 
 ## Layout
 
-None of the binaries are in git; only this README is.
+None of the binaries are in git; only this README and `abridged_cuts.json` are.
 
 ```
 public_domain/   — the short set: in the default fixtures-vN asset (`just fixtures`)
@@ -53,6 +53,21 @@ which is the audio-with-no-text case the aligner's star token exists for.
 
 `prototypes/omnisync/compare.py` reads this format (it uses `audio_idx` and
 `words`; the other keys are ignored).
+
+## The abridged fixture
+
+`abridged_cuts.json`, the one file here in git, is the cut plan for an
+abridged recording `just omnisync-eval` builds from `full/` each run: about
+3,000 s of the 10,194 s cut out, in nine cuts from one paragraph to a whole
+chapter file. Each cut names a file by `audio_idx` and a range of its
+reference words (`words`, end exclusive), or drops the whole file.
+`omnisync abridge` cuts at the middle of the silence either side (at least
+0.3 s, so no word is split), shifts the later reference times, and prints
+the ffmpeg filters that keep the rest; the script re-encodes the kept audio
+as 64 kbps MP3 with its tags stripped, so, like the full set, the files pair
+no chapters and the book aligns as one stream. The plan keeps 70.2% of the
+reference's words. Nothing derived is kept: it all lands under
+`$CARGO_TARGET_DIR/omnisync-eval/abridged/`.
 
 ## How the references were made
 

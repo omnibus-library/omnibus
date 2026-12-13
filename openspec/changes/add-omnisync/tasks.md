@@ -85,6 +85,7 @@ Added after the first review, for abridged recordings (design.md decision 3, ste
   - word starts on the kept text meet 1.12's short-fixture floors, including the first sentence after each cut;
   - the full and short fixtures still pass 1.12 unchanged, and the mismatched pair still fails.
   Record the numbers in design.md's Benchmarks.
+  - **Not yet met:** every bar holds but one. The first sentence after cut 2 (`abridged_cuts.json`) is unmatched, so `eval` scores 8 of 9 cuts' first sentences and step 5 fails. Skip arcs, not the pick-up, carry that cut; the sentence before it ends on a two-piece word (`question` + `s`), and the path parks in a blank state between the pieces across the next sentence's audio. The search does this without any cut (steps 1–7), and the score floor, n-gram size and window count don't touch it. Benchmarks has the numbers.
 
 ## 2. The backend: generate a map and serve positions from it
 

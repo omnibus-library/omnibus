@@ -32,7 +32,8 @@ Cargo workspace with seven crates:
   documented in `mcp/src/lib.rs`.
 - **`omnisync/`** (`omnisync`) — the **Omnisync aligner**: forced alignment of a
   book's text to its audio with a speech model run through ONNX Runtime, as a
-  library and the `omnisync` binary (`align`, `eval`). It reads a manifest
+  library and the `omnisync` binary (`align`, plus the dev tools `eval` and
+  `abridge`). It reads a manifest
   (`db::omnisync::build_manifest`: the EPUB's text on the spine-stats ruler,
   the audio files, the matched chapters), decodes audio through ffmpeg, and
   prints JSON lines (`shared::omnisync::protocol`), one segment per matched

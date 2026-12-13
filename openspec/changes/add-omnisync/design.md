@@ -228,9 +228,10 @@ Turning Omnisync on downloads it to `$OMNIBUS_DATA_DIR/omnisync/models/<id>/` an
 
 ### 12. Tooling, all Rust
 
-The `omnisync` binary has two subcommands:
+The `omnisync` binary has three subcommands:
 - `align`: the worker protocol.
-- `eval --segments --reference`: scores segments against reference word timings. It matches words with the `similar` crate's diff and counts only runs of 3 or more matching words, as the prototype's `compare.py` did. It prints sentence-start and word-start medians, p90s, the shares within 0.5 s and 1 s, the drift slope, and coverage by the decision 3 rule.
+- `eval --segments --reference`: scores segments against reference word timings. It matches words with the `similar` crate's diff and counts only runs of 3 or more matching words, as the prototype's `compare.py` did. It prints sentence-start and word-start medians, p90s, the shares within 0.5 s and 1 s, the drift slope, and text matched, audio matched and the verdict by the decision 3 rules. `--after-cuts` also scores the first sentence after each cut of the abridged fixture.
+- `abridge --plan --reference`: plans the abridged fixture (task 1.15) from the full one and the checked-in cut plan, `test_data/omnisync/abridged_cuts.json`. It cuts at the silence between two reference words, shifts the later reference times, and prints the stretches of each file to keep as ffmpeg filters, the share of the narrated words kept, and where each cut's first sentence lies.
 
 A dev-only `omnibus-db` example builds a manifest from any EPUB and audio files, through the same manifest builder the worker uses, so the aligner can be run and scored on any book before the server has a table for it.
 
@@ -390,6 +391,26 @@ Same pair and reference as above. Ryzen 7 7800X3D, 4 threads, ONNX Runtime 1.22 
 - **Pairing the chapters by hand** (one per MP3 file) gives 98.59%.
 - **A wrong pair** (*The Great Gatsby* against the same audio) matched 0% of the text and failed on coverage.
 - **Short fixture** (chapters 3 and 7): word starts 0.08 s median, 98.4% within 0.5 s; sentence starts 0.20 s median, 100% within 1 s; coverage 96.4%.
+
+**The Rust aligner, abridged** (`just omnisync-eval`, step 5)
+
+The full book with nine cuts from `test_data/omnisync/abridged_cuts.json`: a paragraph to a whole chapter, 29.8% of the narrated words (by the Whisper reference) and 2.83 h down to 2.00 h of audio. Same machine, measured while it carried a load average near 10, so the times are for comparison only: the version before the pick-up aligned the full book in 92 s (111×) under the same load. The full book's other figures are unchanged from the table above, and no pick-up fires in it.
+
+| | Abridged | Bar |
+|---|---|---|
+| Verdict | abridged | abridged |
+| Text matched / share kept | 67.8% / 70.2% (2.3 points under) | within 3 points |
+| Audio matched | 99.8% | at least 90% |
+| Word starts on the kept text: median / within 0.5 s | 0.07 s / 98.9% (17,207 words) | 0.2 s / 97% |
+| Sentence starts on the kept text: median / within 1 s | 0.19 s / 98.7% (826) | 0.5 s / 97% |
+| First sentence after each cut: words, median / within 0.5 s | 0.08 s / 97.6% (82 words) | 0.2 s / 97% |
+| First sentence after each cut: sentence starts, median / within 1 s | 0.12 s / 100% (7) | 0.5 s / 97% |
+| Cuts whose first sentence is scored | 8 of 9 | all |
+| Time (2.00 h of audio) | 63–69 s (104–114×) | — |
+
+- **Before the pick-up**, the same fixture matched 25.5% of the text and failed, in 63–67 s. The pick-up costs no time that shows under this load: the full book took 91–98 s against 92 s.
+- **Five cuts are picked up** by the greedy decode; skip arcs carry the other four.
+- **Cut 2's first sentence is missed.** The sentence before the cut ends on *questions*, tokenized `question` + `s`, and the path waits in a blank state between the two across the next sentence's audio. That sentence ends 23 s late and the next window starts past the sentence after the cut. The search does the same without a cut; task 1.15 stays open on it.
 
 **Raspberry Pi projection** (to be replaced by measurement, task 4.1)
 
