@@ -105,16 +105,20 @@
 .club-stage-plate .club-thumb {
   width: 200px;
 }
+/* The two behind are sized and spread to stay inside the 240px column, tilt included. */
 .club-fan-book {
   grid-area: 1 / 1;
-  width: 150px;
-  rotate: -9deg;
-  translate: -56px 10px;
+  width: 132px;
+  rotate: -8deg;
+  translate: -44px 10px;
   filter: brightness(0.82);
 }
 .club-fan-book:last-child {
-  rotate: 9deg;
-  translate: 56px 10px;
+  rotate: 8deg;
+  translate: 44px 10px;
+}
+.club-fan-book .club-thumb {
+  width: 100%;
 }
 .club-fan-book.is-front {
   z-index: 1;

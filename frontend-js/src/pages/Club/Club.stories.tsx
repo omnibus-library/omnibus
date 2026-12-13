@@ -568,6 +568,28 @@ export const BetweenBooksAMemberSuggests: Story = {
   },
 };
 
+export const BetweenBooksTheStageFansUpNext: Story = {
+  beforeEach() {
+    story.world.clubs = [sundayReaders({ current: null, progress: {} })];
+  },
+  play: async ({ canvas }) => {
+    await opened(canvas);
+    const fan = canvas.getByText("Between books").closest(".bp-hero");
+    const covers = [...(fan?.querySelectorAll(".club-fan-book") ?? [])];
+    // Each cover fills its slot, not the 56px list thumb: the first in line in front, two behind it.
+    await expect(
+      covers.map((c) => c.querySelector(".cover-wrap")?.clientWidth),
+    ).toEqual([132, 180, 132]);
+    // Tilted and spread, the two behind still stay inside the hero's cover column.
+    const column = covers[0]?.parentElement?.getBoundingClientRect();
+    for (const cover of covers) {
+      const box = cover.getBoundingClientRect();
+      await expect(box.left).toBeGreaterThanOrEqual((column?.left ?? 0) - 4);
+      await expect(box.right).toBeLessThanOrEqual((column?.right ?? 0) + 4);
+    }
+  },
+};
+
 export const ANewClubPicksItsFirstBookFromTheLibrary: Story = {
   beforeEach() {
     story.world.clubs = [
