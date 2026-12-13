@@ -2,7 +2,7 @@
 
 ## 1. Android: build the Files value
 
-- [ ] 1.1 In `feature/bookdetail/files/details/DetailRows.kt`:
+- [x] 1.1 In `feature/bookdetail/files/details/DetailRows.kt`:
   - Change the item's value to a list of lines.
   - Rename `DetailRow.File` to `DetailRow.Files`.
   - Build its lines from `book.bookFiles`: `<filename>.<format lowercased>`, sorted by format (case-insensitive) then ordinal. Leave the row out when there are no files.
@@ -31,8 +31,8 @@
     - 4 files show no button;
     - a collapsed row's Copy and TalkBack description carry all 13 filenames;
     - recreating the page's composition starts collapsed.
-- [ ] 2.3 Add a two-file, a long-filename and a 13-file book (collapsed and expanded) to `BookDetailsScreenshotTest`, then re-record with `./gradlew updateDebugScreenshotTestDefaultTestSuite`. Verify that `./gradlew testDebugScreenshotTestDefaultTestSuite` passes and that the reviewed references show each file on its own line, with the long name wrapped to two lines and the 13-file row showing four lines and the button.
-- [ ] 2.4 Verify that `./gradlew lint` passes.
+- [x] 2.3 Add a two-file, a long-filename and a 13-file book (collapsed and expanded) to `BookDetailsScreenshotTest`, then re-record with `./gradlew updateDebugScreenshotTestDefaultTestSuite`. Verify that `./gradlew testDebugScreenshotTestDefaultTestSuite` passes and that the reviewed references show each file on its own line, with the long name wrapped to two lines and the 13-file row showing four lines and the button.
+- [x] 2.4 Verify that `./gradlew lint` passes.
 
 ## 3. iOS: build and draw the Files value
 
