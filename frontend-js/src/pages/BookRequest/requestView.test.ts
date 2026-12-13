@@ -353,7 +353,7 @@ describe("isCancellable", () => {
     ["on_its_way", 0.4, true],
     ["on_its_way", 1, false],
     ["ready", 1, false],
-    ["stuck", null, false],
+    ["stuck", null, true],
     ["cancelled", null, false],
   ] as const)("reads a %s request at %s as %s", (state, progress, expected) => {
     expect(isCancellable({ state, progress })).toBe(expected);

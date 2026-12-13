@@ -423,6 +423,10 @@
   gap: 12px;
   justify-items: start;
 }
+/* Try again is full size and Cancel small; centre them on one line. */
+.rq-stuck .rq-actions {
+  align-items: center;
+}
 
 .rq-page .btn:focus-visible,
 .rq-link:focus-visible,
