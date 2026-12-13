@@ -185,14 +185,22 @@ struct Search<'a> {
 
 impl Search<'_> {
     /// Ask each of `queries` in turn, merging every answer into one set of releases and ranking
-    /// it against the full title and author, until the top result is a best match.
+    /// it against the full title and author, until the top result is a best match. A failing
+    /// query ends the climb with what was kept so far, or is the error when nothing was.
     async fn climb(&self, queries: &[String]) -> Result<Vec<Ranked>, ConnectionError> {
         let mut releases: Vec<ProwlarrRelease> = Vec::new();
         // Asked once, as the check spawns the converter, and only when a result could use it.
         let mut convertible: Option<bool> = None;
-        let mut ranked = Vec::new();
+        let mut ranked: Vec<Ranked> = Vec::new();
         for query in queries {
-            let found = self.prowlarr.search(query, self.kind).await?;
+            let found = match self.prowlarr.search(query, self.kind).await {
+                Ok(found) => found,
+                Err(e) if ranked.iter().any(|r| !r.rejected) => {
+                    tracing::warn!(error = %e, query, "Prowlarr failed; offering what was found");
+                    break;
+                }
+                Err(e) => return Err(e),
+            };
             let results = found.len();
             let guids: HashSet<String> = found.iter().map(|r| r.guid.clone()).collect();
             releases.extend(found);
