@@ -102,6 +102,7 @@ fn eval_check_fails_past_the_floors() {
         words: good,
         sentence_starts: good,
         coverage: 1.0,
+        ..EvalReport::default()
     };
     assert_eq!(check(&report), Ok(()));
     let slow = EvalReport {
@@ -109,7 +110,7 @@ fn eval_check_fails_past_the_floors() {
             median: 0.3,
             ..good
         },
-        ..report
+        ..report.clone()
     };
     assert_eq!(check(&slow).map_err(|f| f.len()), Err(1));
 }
@@ -160,6 +161,6 @@ fn eval_coverage_leaves_out_an_unnarrated_tail_like_align() {
     };
     // 87 of 100 words; the unnarrated last tenth leaves 87 of 90.
     let segments = [segment(1, 87, 87), segment(1, 3, 0)];
-    let share = coverage(&manifest, &segments).expect("coverage");
-    assert_eq!(share, 87.0 / 90.0);
+    let cov = coverage(&manifest, &segments).expect("coverage");
+    assert_eq!(cov.share(), 87.0 / 90.0);
 }

@@ -105,16 +105,21 @@ Every parameter below is the one the prototype validated.
 
      It searches only ahead and only within the region, so a repeated phrase elsewhere in the book can't pull it backwards or across a chapter pair.
 
+     As built (`pickup.rs`, `window.rs`):
+     - **"Commits nothing"** means commits no sentence with at least half its words matched. At a cut the search often forces one short sentence of the cut text onto the audio after it, with almost no words matched, and counting that as progress delayed every pick-up by a window or more. Such weak sentences, and weak ones trailing a window's last strong one, are held back while the aligner is stuck, and dropped when it picks up past them, so their text stays unmatched.
+     - **The transcript** is the greedy decode of the emissions the ring still holds, so there is no second model pass. Each attempt tries, 30 s at a time, all the audio since the last strong sentence or the last failed attempt, and restarts at the start of the first 30 s that clears the floor; the window's star parks whatever comes before the sentence. Trying only the latest 30 s passed over the place a whole-chapter cut resumes, behind the next file's LibriVox announcement. While stuck the ring holds up to about 200 s, 25 MB, instead of 120 s.
+     - **The score** is the number of the transcript's word trigrams (normalized words on both sides) that the stretch shares, counting hits within 12 words of one diagonal as one stretch; the floor is 5. The region's trigrams are indexed once, so each 30 s tried costs an argmax over 750 frames and one lookup per transcript word.
+
      *Alternatives:* wider skip arcs or a bigger text budget. Both stay capped, and their cost grows with the size of the jump, so a cut of several pages still loses the place. Transcribing everything (Whisper) was rejected in decision 1.
 9. **Confidence and the two shares, per word.** Sentences stay the unit the search commits and skips, but what counts as matched is the word.
    - **A word's confidence** is the mean posterior over its own token frames. A word the path never reached (a skipped sentence) or that scores below 0.5 is unmatched, never guessed. A single word spans few frames, so its score is noisier than a sentence's; task 4.3 re-checks the 0.5 floor at word level.
    - **Text matched** is matched narrated words over all narrated words. Words in documents the EPUB marks as front or back matter (`epub:type` such as `copyright-page`, `acknowledgments` or `appendix`, or the landmarks nav) are aligned but left out, so unnarrated extras don't sink a good map.
    - **An unnarrated tail is left out too.** Many EPUBs mark nothing, so a bonus chapter or acknowledgments after the last narrated chapter count as body. Text matched leaves out the trailing run of body documents that each have under 10% of their words matched, as long as that run holds at most 15% of the body words. Only a trailing run is left out.
    - **Audio matched** is the share of the audio, cut into 30-second stretches, whose stretch holds at least one matched word. It tells a recording that follows the text, with cuts, from one that doesn't follow it at all, which text matched alone can't: an abridged recording and a truncated one both leave text unmatched.
-   - **A run fails** with the share that sank it, and nothing from it is stored or used:
-     - audio matched below 80%: *only 60% of the audio lined up*;
+   - **A run fails** with the share that sank it, and nothing from it is stored or used. When more than one falls short, the reason is the first of:
      - text matched below 50%: *only 41% of the text lined up*;
-     - an unnarrated tail over 15% of the body words, which means the recording stops early: *the audio ends at 80% of the text*.
+     - audio matched below 80%: *only 60% of the audio lined up*;
+     - an unnarrated tail over 15% of the body words, which means the recording stops early: *the audio ends at 80% of the text*, where 80% is the share of the body words before the tail.
    - **A run that passes below 90% text matched is abridged.** Its map is used at once, with no admin approval, and the sync row says so with its share. At 90% or above it is matched word by word. The bars are constants, tuned by task 4.7.
 10. **Output.** Segments of `(spine_index, char_start, char_end, audio_start, audio_end, confidence, words)`. The aligner works on the map's concatenated timeline; the worker converts each `audio_start` to `(audio_file_id, seconds into that file)` before storing it (decision 5).
     - `words` lists each word of the original text in the sentence: its character offset in the sentence, and its start time, or none when the word is unmatched.

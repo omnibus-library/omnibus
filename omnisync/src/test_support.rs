@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 
 use crate::audio::{Decoder, Part};
 use crate::emissions::{Scorer, Stream};
-use crate::search::{Emissions, BLANK};
-use crate::tokenizer::{Tokenizer, WORD_BOUNDARY};
+use crate::pickup::{detokenize, greedy};
+use crate::tokenizer::Tokenizer;
 use crate::window::FrameSource;
 
 /// The model bundle named by `OMNISYNC_MODEL_DIR`.
@@ -46,7 +46,8 @@ pub fn data(name: &str) -> PathBuf {
         .join(name)
 }
 
-/// Transcribe seconds `from..to` (to the end when `None`) of `audio`.
+/// Transcribe seconds `from..to` (to the end when `None`) of `audio` with
+/// the greedy decode a pick-up uses.
 pub fn transcribe<M: Scorer>(
     audio: &Path,
     from: f64,
@@ -61,26 +62,9 @@ pub fn transcribe<M: Scorer>(
         duration: 1e12,
     };
     let mut stream = Stream::new(Decoder::range(&[part], from, end), model);
-    let star = stream.star();
-    let mut text = String::new();
-    let (mut t, mut prev) = (0usize, BLANK);
-    loop {
-        let available = stream.fill(t + 1)?;
-        if t >= available {
-            break;
-        }
-        stream.release_before(t);
-        let row = stream.row(t);
-        let best = (0..star)
-            .max_by(|&a, &b| row[a].total_cmp(&row[b]))
-            .unwrap_or(BLANK);
-        if best != BLANK && best != prev {
-            text.push_str(tokenizer.piece(best as u32 - 1));
-        }
-        prev = best;
-        t += 1;
-    }
-    Ok(text.replace(WORD_BOUNDARY, " ").trim().to_string())
+    let frames = stream.fill(usize::MAX)?;
+    let columns = greedy(&stream, 0, frames, stream.star());
+    Ok(detokenize(tokenizer, &columns).join(" "))
 }
 
 /// Word error rate of `hyp` against `reference`: edit distance over reference length.

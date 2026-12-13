@@ -4,7 +4,8 @@
 //! file with `similar`'s diff; only runs of 3 or more matching words count,
 //! so a coincidental match never contributes an error. Reports median, p90,
 //! the shares within 0.5 s and 1 s and the drift slope, for word starts and
-//! sentence starts, plus coverage by the same rule `align` reports.
+//! sentence starts, plus text and audio matched and the verdict by the same
+//! rules `align` reports.
 //! `--check` fails on anything past the accuracy floors.
 
 use std::collections::HashMap;
@@ -19,7 +20,7 @@ use similar::{capture_diff_slices, Algorithm, DiffOp};
 use crate::audio::timeline_parts;
 use crate::pipeline::prepare;
 use crate::text::{sentences, spoken_words, words};
-use crate::window::Coverage;
+use crate::window::{Coverage, Fit};
 
 use super::{read_manifest, Flags};
 
@@ -63,11 +64,34 @@ pub struct Stats {
 }
 
 /// What `eval` prints.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct EvalReport {
     pub words: Stats,
     pub sentence_starts: Stats,
+    /// Text matched.
     pub coverage: f64,
+    pub audio_matched: f64,
+    pub unnarrated_tail: f64,
+    /// `matched`, `abridged`, or the reason the run fails.
+    pub verdict: String,
+}
+
+impl EvalReport {
+    /// A report of `matched`, with the shares and verdict of `coverage`.
+    pub fn new(matched: &Matched, coverage: &Coverage) -> Self {
+        EvalReport {
+            words: stats(&matched.words),
+            sentence_starts: stats(&matched.sentence_starts),
+            coverage: coverage.share(),
+            audio_matched: coverage.audio_matched(),
+            unnarrated_tail: coverage.unnarrated_tail_share(),
+            verdict: match coverage.verdict() {
+                Ok(Fit::WordByWord) => "matched".into(),
+                Ok(Fit::Abridged) => "abridged".into(),
+                Err(reason) => reason,
+            },
+        }
+    }
 }
 
 /// `(audio file, signed error, reference time)` per matched start.
@@ -256,10 +280,16 @@ pub fn our_words(manifest: &AlignManifest, segments: &[AlignSegment]) -> Vec<Vec
     out
 }
 
-/// Coverage by the aligner's own rule and word splitting.
-pub fn coverage(manifest: &AlignManifest, segments: &[AlignSegment]) -> anyhow::Result<f64> {
+/// Coverage by the aligner's own rules and word splitting.
+pub fn coverage(manifest: &AlignManifest, segments: &[AlignSegment]) -> anyhow::Result<Coverage> {
     let prepared = prepare(manifest)?;
-    let mut cov = Coverage::default();
+    let mut cov = Coverage::over_audio(prepared.total_seconds);
+    for t in segments
+        .iter()
+        .flat_map(|s| s.words.iter().filter_map(|w| w.start))
+    {
+        cov.hear(t);
+    }
     for (n, d) in prepared.docs.iter().enumerate() {
         let words: usize = sentences(&d.text, 0..d.text.len())
             .iter()
@@ -272,7 +302,7 @@ pub fn coverage(manifest: &AlignManifest, segments: &[AlignSegment]) -> anyhow::
             .sum();
         cov.add(n, d.matter, words, matched);
     }
-    Ok(cov.share())
+    Ok(cov)
 }
 
 #[derive(Deserialize)]
@@ -325,11 +355,7 @@ pub fn main(flags: &Flags, out: &mut dyn Write) -> anyhow::Result<i32> {
     let segments = read_segments(&flags.path("segments")?)?;
     let reference = read_reference(&flags.path("reference")?, timeline_parts(&manifest).len())?;
     let matched = match_files(&our_words(&manifest, &segments), &reference);
-    let report = EvalReport {
-        words: stats(&matched.words),
-        sentence_starts: stats(&matched.sentence_starts),
-        coverage: coverage(&manifest, &segments)?,
-    };
+    let report = EvalReport::new(&matched, &coverage(&manifest, &segments)?);
     writeln!(out, "{}", serde_json::to_string_pretty(&report)?)?;
     if flags.on("check") {
         if let Err(fails) = check(&report) {
