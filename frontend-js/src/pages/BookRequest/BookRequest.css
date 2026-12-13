@@ -333,6 +333,7 @@
 .rq-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
 }
 /* A download: the pick and its bar, with Choose another and Cancel beside them. */
@@ -422,10 +423,6 @@
   display: grid;
   gap: 12px;
   justify-items: start;
-}
-/* Try again is full size and Cancel small; centre them on one line. */
-.rq-stuck .rq-actions {
-  align-items: center;
 }
 
 .rq-page .btn:focus-visible,
