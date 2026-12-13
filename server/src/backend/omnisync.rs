@@ -80,7 +80,7 @@ pub(super) async fn get_omnisync(
         (status = 403, description = "You aren't an admin."),
         (status = 404, description = "No book has that uuid."),
         (status = 409, description = "Omnisync is off, or its model isn't installed."),
-        (status = 422, description = "The book lacks an EPUB or audio, isn't in English, or a file named isn't one of its EPUB or audio files."),
+        (status = 422, description = "The book lacks an EPUB or audio, isn't in English, a file named isn't one of its EPUB or audio files, or `all` was asked of a book with one audio file."),
     ),
 )]
 pub(super) async fn post_omnisync(

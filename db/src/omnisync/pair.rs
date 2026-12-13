@@ -48,7 +48,8 @@ impl PairChoices {
 }
 
 /// Resolve `(ebook_file_id, audio)` on `book_id`, refusing a file that
-/// isn't one of the book's EPUBs or audio files, or a book missing a format.
+/// isn't one of the book's EPUBs or audio files, *all files* on a book with
+/// only one, or a book missing a format.
 pub async fn resolve_pair(
     pool: &SqlitePool,
     book_id: i64,
@@ -67,6 +68,11 @@ pub async fn resolve_pair(
         return Err(OmnisyncError::NotOnBook(format!(
             "file {ebook_file_id} isn't one of this book's EPUB files"
         )));
+    }
+    if audio == AudioChoice::All && !choices.offers_all_files() {
+        return Err(OmnisyncError::NotOnBook(
+            "this book has one audio file; choose that file".into(),
+        ));
     }
     let all = audio_files(pool, book_id).await?;
     let covered: Vec<AudioFile> = match audio {

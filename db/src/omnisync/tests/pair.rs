@@ -74,6 +74,17 @@ async fn resolve_pair_rejects_book_missing_a_format() {
 }
 
 #[tokio::test]
+async fn resolve_pair_rejects_all_files_on_a_single_file_book() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let (book_id, _, epubs, _) = seed_book(&pool, "b1", &["Book"], &[10.0]).await;
+
+    let err = resolve_pair(&pool, book_id, epubs[0], AudioChoice::All)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, OmnisyncError::NotOnBook(_)), "{err:?}");
+}
+
+#[tokio::test]
 async fn pair_choices_offer_all_files_only_with_several_audio_files() {
     let pool = init_db("sqlite::memory:").await.unwrap();
     let (one, _, _, _) = seed_book(&pool, "b1", &["Book"], &[10.0]).await;

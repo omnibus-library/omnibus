@@ -385,6 +385,11 @@ async fn generate_answers_422_for_pairs_the_book_cannot_have() {
     let (_, uuid, epub, _) = dual(&pool, "Dual", &[60.0]).await;
 
     for (uuid, body) in [
+        // One audio file: *all files* isn't a choice of its own.
+        (
+            &uuid,
+            json!({"ebook_file_id": epub, "audio": {"all": true}}),
+        ),
         (
             &french_uuid,
             json!({"ebook_file_id": french_epub, "audio": {"file": french_audio[0]}}),
@@ -749,12 +754,13 @@ async fn put_disabled_drops_queue_and_keeps_maps() {
         AudioChoice::File(ready_audio[0]),
     )
     .await;
-    let (queued_book, queued_uuid, queued_epub, _) = dual(&pool, "Queued", &[60.0]).await;
+    let (queued_book, queued_uuid, queued_epub, queued_audio) =
+        dual(&pool, "Queued", &[60.0]).await;
     app.clone()
         .oneshot(generate(
             &queued_uuid,
             &token,
-            json!({"ebook_file_id": queued_epub, "audio": {"all": true}}),
+            json!({"ebook_file_id": queued_epub, "audio": {"file": queued_audio[0]}}),
         ))
         .await
         .unwrap();
