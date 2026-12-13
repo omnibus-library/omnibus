@@ -68,6 +68,24 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
   Record the Rust numbers and the machine in design.md's Benchmarks, and paste the `eval` output into the PR.
   - **Parity is against the prototype rerun** on the committed reference (98.63% of sentence starts within 1 s), not the 99.1% from the original benchmark, which doesn't reproduce against it. Benchmarks has both and the per-miss breakdown.
 
+Added after the first review, for abridged recordings (design.md decision 3, steps 8 and 9). 1.15 is this milestone's check for them; the milestone isn't finished until it passes too.
+
+- [ ] 1.13 Picking up after a cut (`window.rs`, `pipeline.rs`): after two windows in a row commit nothing, greedy-decode the next 30 s, score the region's text ahead of the stuck sentence on shared word n-grams, and restart at the best stretch when it clears a score floor; the text skipped over stays unmatched. Tests:
+  - `window_picks_up_after_text_the_audio_left_out`
+  - `window_slides_on_when_no_stretch_ahead_clears_the_floor`
+  - `pick_up_searches_only_ahead_within_the_region`
+- [ ] 1.14 The two shares and the early-stop check (`window.rs`, `cli/align.rs`, `cli/eval.rs`, `shared/src/omnisync/protocol.rs`): audio matched over 30-second stretches; the `summary` event carries text matched, audio matched and the unnarrated tail's share; the verdict fails below 80% audio matched, below 50% text matched, or on a tail over 15%, each with its own reason; `eval` reports both shares through the same code. Tests:
+  - `audio_matched_counts_stretches_holding_a_matched_word`
+  - `verdict_fails_when_audio_matched_is_under_eighty_percent`
+  - `verdict_fails_when_text_matched_is_under_half`
+  - `verdict_fails_when_the_audio_stops_early`
+  - `verdict_passes_an_abridged_run_at_sixty_percent`
+- [ ] 1.15 **Done when (abridged):** `just omnisync-eval` also builds an abridged fixture at eval time: ffmpeg cuts about 30% of the text's audio out of the full Jekyll & Hyde recording, in cuts from one paragraph to a whole chapter, and the reference times are shifted across each cut. With the real model:
+  - the abridged fixture passes as abridged, with text matched within 3 points of the share of the text kept and audio matched at or above 90%;
+  - word starts on the kept text meet 1.12's short-fixture floors, including the first sentence after each cut;
+  - the full and short fixtures still pass 1.12 unchanged, and the mismatched pair still fails.
+  Record the numbers in design.md's Benchmarks.
+
 ## 2. The backend: generate a map and serve positions from it
 
 - [ ] 2.1 Migration `NNNN_omnisync.sql` per rule 06: `omnisync_maps` (the pair: `ebook_file_id`, the audio source `all | file`, the resolved `audio_file_ids` and their snapshots; statuses `queued | running | ready | failed`, with `requested_at`), `omnisync_segments` (`WITHOUT ROWID`, per-file `audio_file_id` and `audio_start` / `audio_end` with an index on `(map_id, audio_file_id, audio_start)`, a packed `words` BLOB per decision 5), and the settings columns `omnisync_enabled` and the model state. Run `UPDATE_MIGRATION_LOCK=1 cargo test -p omnibus-db migration_lock`. Test `migration_creates_omnisync_tables_with_cascades`, which deletes a book and checks its maps and segments are gone.
@@ -186,6 +204,18 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
   - removes the map and checks the same position comes back from the chapter tier without `word_matched`.
   Paste its output into the PR.
 
+Added after the first review, for abridged recordings. 2.19 is this milestone's check for them.
+
+- [ ] 2.17 Store and judge both shares: `omnisync_maps` keeps text coverage and audio coverage (a new migration, not an edit to one a server may have applied); the runner fails a run on any of the three reasons and stores it; status reports both shares and whether a ready map is abridged. Wire: `OmnisyncStatus` gains `audio_coverage` and `abridged`. Run `just openapi-gen`. Tests:
+  - `align_task_keeps_an_abridged_map_in_use`
+  - `align_task_fails_when_audio_matched_is_under_eighty_percent`
+  - `align_task_fails_when_the_audio_stops_early`
+  - a 200 status for an abridged map in `server/src/backend/omnisync/tests.rs`.
+- [ ] 2.18 Gaps in an abridged map (`db/src/cross_format/word_tier.rs`): no chapter fallback; a gap of any length takes the next matched word. Tests in `cross_format/tests/omnisync.rs`:
+  - `abridged_map_maps_a_cut_chapter_to_the_next_matched_word`
+  - `complete_map_still_falls_back_for_a_skipped_chapter`
+- [ ] 2.19 **Done when (abridged):** `just omnisync-smoke` also runs the 1.15 abridged fixture against the real binary: the map is `ready` and abridged; resumes for reference words on both sides of each cut land within 0.5 s, both ways; and a position inside a cut maps to the first matched word after it.
+
 ## 3. The web client: turn it on, pick a pair, generate
 
 The layout, states and copy are in design.md decision 14, which stands in for Figma comps.
@@ -217,6 +247,11 @@ The layout, states and copy are in design.md decision 14, which stands in for Fi
   - removes the map and sees the line return to *Not matched word by word yet*.
   Put the screenshots in the PR.
 
+Added after the first review, for abridged recordings. 3.10 is this milestone's check for them.
+
+- [ ] 3.9 Abridged and failure copy (decision 14): `omnisyncLine` gives *Matched, abridged · 64% of the text* with the pair, and the three failure lines (text, audio, audio ends early), with vitest cases for each; `FilesDetails.stories.tsx` covers the abridged state; the stub aligner can report an audio share, and the Files & Details Playwright spec covers an abridged map and an audio-share failure.
+- [ ] 3.10 **Done when (abridged):** a `ui-validate` run with the real binary on the 1.15 abridged fixture: the line reads *Matched, abridged* with its share and pair, and reading inside a cut, then opening the player, starts at the first matched word after the cut. Put the screenshots in the PR.
+
 ## 4. Release gates
 
 Run by a maintainer on hardware and accounts an implementing session may not have. They don't block milestones 1–3, and they do block announcing the feature and archiving this change.
@@ -227,6 +262,7 @@ Run by a maintainer on hardware and accounts an implementing session may not hav
 - [ ] 4.4 On a Mac, confirm that the current iOS build, unchanged, resumes a linked, mapped book online at the matched word (an `ios-validate` tour).
 - [ ] 4.5 Sync a mock Kobo (`kobo-validate`) and a KOReader (`koreader-validate`) against a mapped book, both ways.
 - [ ] 4.6 Remove `prototypes/omnisync/` once 4.3 no longer needs it.
+- [ ] 4.7 Generate maps for at least one full-cast dramatization (a Graphic Audio title) and one commercially abridged recording against their EPUBs. Record text matched, audio matched and run time. Pass: both are used as abridged maps, and spot checks on both sides of several cuts land on the right word. Tune the 80% and 50% bars and the 30-second stretch from these runs and the abridged fixture, and check that a wrong pair still fails.
 
 ## Deferred to later changes
 
@@ -238,4 +274,4 @@ Not built here, and not to be added while implementing:
 
 ## Workflow follow-up
 
-- Archive the change once the three PRs have landed and group 4 has passed.
+- Archive the change in a fourth PR, stacked on the web client's, once group 4 has passed.
