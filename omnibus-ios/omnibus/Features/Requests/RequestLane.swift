@@ -183,12 +183,6 @@ struct RequestLane: View {
             } else {
                 Text("Waiting for someone who can pick versions to try again.")
                     .font(.ui(13)).foregroundStyle(palette.ink2Color)
-                if offersCancel {
-                    HStack(spacing: Spacing.sm) {
-                        cancel
-                        Spacer(minLength: 0)
-                    }
-                }
             }
         case .cancelled:
             if model.offersRequestAgain(lane) { RequestButton(model: model, kind: lane.kind, label: "Request again") }
@@ -201,11 +195,11 @@ struct RequestLane: View {
     }
 
     /// Choose another while a version downloads, and Cancel while the request is still going; a stuck lane's
-    /// Cancel sits beside its Try again instead.
+    /// Cancel sits beside its Try again when the viewer has one.
     @ViewBuilder
     private var actions: some View {
         let canSwap = lane.state == .onItsWay && model.viewer.canChoose && BookRequestFlow.isDownloading(lane)
-        let canCancel = offersCancel && lane.state != .stuck
+        let canCancel = offersCancel && !(lane.state == .stuck && model.viewer.canChoose)
         if canSwap || canCancel {
             HStack(spacing: Spacing.sm) {
                 if canSwap { chooseAnother }
