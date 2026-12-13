@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router";
 import {
   answerInvitation,
   type Club as ClubData,
@@ -22,6 +28,7 @@ import { PageNotFound } from "../../components/PageState/PageState";
 import { PageTitle } from "../../components/PageTitle/PageTitle";
 import { ToastProvider } from "../../components/Toast/Toast";
 import { UserAvatar } from "../../components/UserAvatar/UserAvatar";
+import { useScrollKeepOnChange, useScrollRestore } from "../../scrollRestore";
 import { useCurrentUser } from "../../session";
 import { Backdrop } from "../BookDetail/BookDetail";
 import { type PageTab, PageTabs, usePageTabs } from "../BookDetail/BookTabs";
@@ -32,7 +39,7 @@ import { Books } from "./ClubBooks";
 import { type ClubDialogKind, ClubDialogs } from "./ClubDialogs";
 import { ClubNotes } from "./ClubNotes";
 import { Overview, Preview } from "./ClubOverview";
-import { chapterAt, lanes } from "./clubView";
+import { type ClubTab, chapterAt, clubTabOf, lanes } from "./clubView";
 import { useChapters } from "./useChapters";
 import "../BookDetail/BookDetail.css";
 import "../BookDetail/BookPage.css";
@@ -44,7 +51,6 @@ const TABS: readonly PageTab<ClubTab>[] = [
   { id: "notes", label: "Notes" },
   { id: "books", label: "Books" },
 ];
-type ClubTab = "overview" | "notes" | "books";
 
 /** The stage's backdrop between books: the lamp's glow with no cover behind it. */
 function PlainBackdrop() {
@@ -442,7 +448,28 @@ function ClubPage({ club }: { club: ClubData }) {
   const me = useCurrentUser().id;
   const navigate = useNavigate();
   const client = useQueryClient();
-  const { tab, entering, selectTab } = usePageTabs(TABS, "overview");
+  const [search, setSearch] = useSearchParams();
+  const { tab, entering, selectTab } = usePageTabs(
+    TABS,
+    clubTabOf(search.get("tab")),
+  );
+  // Each tab keeps its own offset, so Back from a book returns to where the reader left that tab.
+  const scrollKey = `${useLocation().pathname}?tab=${tab}`;
+  useScrollRestore(true, scrollKey);
+  useScrollKeepOnChange(scrollKey);
+  const openTab = (next: ClubTab) => {
+    void selectTab(next);
+    // Replaced, not pushed: Back leaves the club rather than stepping through its tabs.
+    setSearch(
+      (current) => {
+        const params = new URLSearchParams(current);
+        if (next === "overview") params.delete("tab");
+        else params.set("tab", next);
+        return params;
+      },
+      { replace: true },
+    );
+  };
   const [dialog, setDialog] = useState<ClubDialogKind | null>(null);
   const preview = club.role === "invitee" || club.role === "none";
   const accent = club.current?.book.accent;
@@ -466,15 +493,15 @@ function ClubPage({ club }: { club: ClubData }) {
             prefix="club"
             tab={tab}
             entering={entering}
-            onSelect={selectTab}
+            onSelect={openTab}
             panels={{
               overview: (
                 <Overview
                   club={club}
                   me={me}
                   onDialog={setDialog}
-                  onShowBooks={() => void selectTab("books")}
-                  onShowNotes={() => void selectTab("notes")}
+                  onShowBooks={() => openTab("books")}
+                  onShowNotes={() => openTab("notes")}
                 />
               ),
               notes: <ClubNotes club={club} me={me} />,
