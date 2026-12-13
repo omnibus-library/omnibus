@@ -81,7 +81,11 @@ function CoverFan({ club }: { club: ClubData }) {
             book === fan[0] ? "club-fan-book is-front" : "club-fan-book"
           }
         >
-          <ClubThumb book={book} size="md" />
+          <ClubThumb
+            book={book}
+            size="md"
+            sizes="(max-width: 720px) 180px, 224px"
+          />
         </div>
       ))}
     </div>
