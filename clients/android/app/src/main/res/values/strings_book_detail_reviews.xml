@@ -19,6 +19,8 @@
     <string name="book_detail_reviews_name_date">%1$s · %2$s</string>
     <string name="book_detail_reviews_rated_only">Rated only</string>
     <string name="book_detail_reviews_read_more">Read more</string>
+    <string name="book_detail_reviews_see_all">See all</string>
+    <string name="book_detail_reviews_loading">Loading reviews…</string>
     <string name="book_detail_reviews_spoiler_warning">This review gives away the story.</string>
     <string name="book_detail_reviews_show_review">Show review</string>
     <string name="book_detail_reviews_tab_offline">Reviews need a connection. They load when you\'re back online.</string>

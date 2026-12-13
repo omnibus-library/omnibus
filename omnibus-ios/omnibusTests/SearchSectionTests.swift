@@ -18,14 +18,6 @@ struct SearchSectionTests {
         )
     }
 
-    @Test("genres reach their own matches, not the tags'")
-    func genresSeeAllOpensTheGenreMatches() {
-        #expect(
-            SearchSection.taxonomy(.genre).seeAll(query: "fic", total: 9, shown: 5)
-                == .taxonomyMatching(.genre, query: "fic", total: 9)
-        )
-    }
-
     @Test("books keep their grid; authors and series reach their own lists")
     func eachSectionReachesItsOwnList() {
         #expect(

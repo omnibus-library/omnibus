@@ -3,38 +3,21 @@ package com.omnibus.omnibus.feature.reader.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
-import com.omnibus.omnibus.data.reader.BookFileResult
-import com.omnibus.omnibus.data.reader.ReaderAssetLoaderFactory
 import com.omnibus.omnibus.data.reader.ReaderTheme
-import com.omnibus.omnibus.data.reader.remote.BookFileSource
-import com.omnibus.omnibus.feature.reader.ReaderBookState
-import com.omnibus.omnibus.feature.reader.ReaderMenuRow
-import com.omnibus.omnibus.feature.reader.ReaderStart
-import com.omnibus.omnibus.feature.reader.SyncOffer
-import com.omnibus.omnibus.feature.reader.ReaderUIState
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -45,27 +28,16 @@ private const val UNDERLAY_TAG = "reader_sync_offer_test_underlay"
 private const val TITLE = "Continue from another device?"
 private const val DETAIL = "Another device left off further along."
 
-/** A mid-book location, so the bottom label shows. */
-private val BANNER_LOCATION = RelocateData(page = 361, totalPages = 661, pct = 54, chapter = 3, totalChapters = 12, chapterPagesLeft = 7)
-
 // TC-108 to TC-113. Tests use tags, text and relative bounds only, and never pin a window size, so they
 // hold on the 320dp CI AVD and on a phone-sized one.
-/** Callbacks, when the banner shows, and touch handling. ReaderSyncOfferBannerScreenshotTest covers how it looks. */
+/**
+ * Callbacks and touch handling. ReaderUIStatePageTest covers when the banner shows, and
+ * ReaderSyncOfferBannerScreenshotTest how it looks.
+ */
 class ReaderSyncOfferBannerTest {
 
     @get:Rule
     val rule = createComposeRule()
-
-    private val context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    /** A page loader that never opens a book: the reader's page is a plain ground under inspection. */
-    private val loader = ReaderAssetLoaderFactory(
-        context,
-        Dispatchers.Unconfined,
-        BookFileSource { BookFileResult.NotFound },
-    )
-
-    private val controller = ReaderController()
 
     /** The banner with the reader's real copy and colours for [theme]. */
     @Composable
@@ -88,49 +60,6 @@ class ReaderSyncOfferBannerTest {
             modifier = modifier,
         )
     }
-
-    /** The reader screen in inspection mode (no WebView), reading [uiState] on every composition. */
-    private fun showScreen(uiState: () -> ReaderUIState) {
-        rule.setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true) {
-                OmnibusTheme {
-                    ReaderScreenContent(
-                        uiState = uiState(),
-                        bookUuid = "book-1",
-                        controller = controller,
-                        assetLoaderFactory = loader,
-                        commands = emptyFlow(),
-                        onPageEvent = {},
-                        onSheetDismissed = {},
-                        onTocEntryChosen = {},
-                        onMenuOpened = {},
-                        onMenuDismissed = {},
-                        onMenuRowChosen = {},
-                        onRetryBookRequested = {},
-                        onReaderClosed = {},
-                        onReaderStopped = {},
-                        onSyncOfferAccepted = {},
-                        onSyncOfferDismissed = {},
-                        onClose = {},
-                    )
-                }
-            }
-        }
-    }
-
-    private val offer = SyncOffer(ReaderStart.AtCfi("epubcfi(/6/10)"))
-
-    private fun readyState(
-        syncOffer: SyncOffer? = offer,
-        chromeVisible: Boolean = false,
-    ) = ReaderUIState(
-        book = ReaderBookState.Ready(title = "Nineteen Eighty-Four"),
-        loadStatus = ReaderLoadStatus.Ready,
-        location = BANNER_LOCATION,
-        menuRows = listOf(ReaderMenuRow.Contents),
-        chromeVisible = chromeVisible,
-        syncOffer = syncOffer,
-    )
 
     // TC-108
     @Test
@@ -156,23 +85,6 @@ class ReaderSyncOfferBannerTest {
             assertEquals(1, accepted)
             assertEquals(1, dismissed)
         }
-    }
-
-    // TC-109
-    @Test
-    fun tc109_bannerNeedsReadyAndAnOffer() {
-        val state = mutableStateOf(readyState().copy(loadStatus = ReaderLoadStatus.Loading))
-        showScreen { state.value }
-        rule.waitForIdle()
-        rule.onAllNodesWithTag(ReaderSyncOfferTags.BANNER).assertCountEquals(0)
-
-        state.value = state.value.copy(loadStatus = ReaderLoadStatus.Ready)
-        rule.waitForIdle()
-        rule.onNodeWithTag(ReaderSyncOfferTags.BANNER).assertIsDisplayed()
-
-        state.value = state.value.copy(syncOffer = null)
-        rule.waitForIdle()
-        rule.onAllNodesWithTag(ReaderSyncOfferTags.BANNER).assertCountEquals(0)
     }
 
     // TC-112

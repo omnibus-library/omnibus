@@ -1,6 +1,7 @@
 package com.omnibus.omnibus.feature.bookdetail
 
 import androidx.compose.runtime.Stable
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.Modifier
 import com.omnibus.omnibus.feature.bookdetail.tabs.BookDetailAnchorElement
 
@@ -21,6 +22,12 @@ interface BookDetailTabController {
     fun select(tab: BookDetailTab)
     fun jumpTo(tab: BookDetailTab)
     fun scrollTo(anchor: BookDetailAnchor)
+
+    /**
+     * Scrolls the page so the element at [element] lands just under the pinned strip, as [scrollTo] does for an anchor.
+     * It does nothing without a page behind it.
+     */
+    fun scrollToElement(element: LayoutCoordinates) = Unit
 }
 
 /**

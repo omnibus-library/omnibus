@@ -47,19 +47,13 @@ internal fun RemoveLibraryDialog(
     modifier: Modifier = Modifier,
 ) {
     if (state == RemoveLibraryState.Hidden) return
-    val failed = state == RemoveLibraryState.SyncFailed || state == RemoveLibraryState.RemovingAnyway
-    val removing = state == RemoveLibraryState.Syncing || state == RemoveLibraryState.RemovingAnyway
-    val confirmTitle = stringResource(R.string.libraries_remove_confirm_title, name)
-    val confirmBody = stringResource(R.string.libraries_remove_confirm_body, name)
-    val failedTitle = stringResource(R.string.libraries_remove_failed_title, name)
-    val failedBody = stringResource(R.string.libraries_remove_failed_body, name)
     RemoveLibraryAlert(
-        title = if (failed) failedTitle else confirmTitle,
-        body = if (failed) failedBody else confirmBody,
-        confirmLabel = stringResource(if (failed) R.string.libraries_remove_anyway else R.string.libraries_remove_confirm),
-        onConfirm = if (failed) onRemoveAnyway else onRemove,
+        title = stringResource(state.title, name),
+        body = stringResource(state.body, name),
+        confirmLabel = stringResource(state.confirmLabel),
+        onConfirm = if (state.offersRemoveAnyway) onRemoveAnyway else onRemove,
         onCancel = onCancel,
-        isRemoving = removing,
+        isRemoving = state.isRemoving,
         modifier = modifier,
     )
 }
@@ -73,13 +67,12 @@ internal fun RemoveLibraryConfirmDialog(
     modifier: Modifier = Modifier,
     isRemoving: Boolean = false,
 ) {
-    RemoveLibraryAlert(
-        title = stringResource(R.string.libraries_remove_confirm_title, name),
-        body = stringResource(R.string.libraries_remove_confirm_body, name),
-        confirmLabel = stringResource(R.string.libraries_remove_confirm),
-        onConfirm = onRemove,
+    RemoveLibraryDialog(
+        state = if (isRemoving) RemoveLibraryState.Syncing else RemoveLibraryState.Confirming,
+        name = name,
         onCancel = onCancel,
-        isRemoving = isRemoving,
+        onRemove = onRemove,
+        onRemoveAnyway = {},
         modifier = modifier,
     )
 }
@@ -93,13 +86,12 @@ internal fun RemoveLibrarySyncFailedDialog(
     modifier: Modifier = Modifier,
     isRemoving: Boolean = false,
 ) {
-    RemoveLibraryAlert(
-        title = stringResource(R.string.libraries_remove_failed_title, name),
-        body = stringResource(R.string.libraries_remove_failed_body, name),
-        confirmLabel = stringResource(R.string.libraries_remove_anyway),
-        onConfirm = onRemoveAnyway,
+    RemoveLibraryDialog(
+        state = if (isRemoving) RemoveLibraryState.RemovingAnyway else RemoveLibraryState.SyncFailed,
+        name = name,
         onCancel = onCancel,
-        isRemoving = isRemoving,
+        onRemove = {},
+        onRemoveAnyway = onRemoveAnyway,
         modifier = modifier,
     )
 }

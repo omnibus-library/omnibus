@@ -139,10 +139,8 @@ fun ReaderNoteScreen(
 
     val savingLabel = stringResource(R.string.reader_note_saving)
     val fieldLabel = stringResource(R.string.reader_note_field_label)
-    val errorText = stringResource(R.string.reader_note_save_failed)
     val deleteLabel = stringResource(R.string.reader_note_delete)
     val deletingLabel = stringResource(R.string.reader_note_deleting)
-    val deleteErrorText = stringResource(R.string.reader_note_delete_failed)
 
     Box(
         modifier
@@ -175,9 +173,7 @@ fun ReaderNoteScreen(
                     )
                 }
                 Text(
-                    text = stringResource(
-                        if (state.isEditing) R.string.reader_note_title_edit else R.string.reader_note_title_new,
-                    ),
+                    text = stringResource(state.title),
                     style = uiTextStyle(17.sp, FontWeight.SemiBold, palette.ink0),
                     modifier = Modifier
                         .weight(1f)
@@ -332,7 +328,7 @@ fun ReaderNoteScreen(
                         .padding(
                             start = Spacing.lg,
                             end = Spacing.lg,
-                            bottom = if (state.showsCounter || state.failed || state.deleteFailed) Spacing.lg else 0.dp,
+                            bottom = if (state.showsCounter || state.error != null) Spacing.lg else 0.dp,
                         ),
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
@@ -358,11 +354,7 @@ fun ReaderNoteScreen(
                     }
 
                     InlineError(
-                        message = when {
-                            state.deleteFailed -> deleteErrorText
-                            state.failed -> errorText
-                            else -> null
-                        },
+                        message = state.error?.let { stringResource(it) },
                         modifier = Modifier
                             .semantics { liveRegion = LiveRegionMode.Polite }
                             .testTag(ReaderNoteScreenTags.ERROR),

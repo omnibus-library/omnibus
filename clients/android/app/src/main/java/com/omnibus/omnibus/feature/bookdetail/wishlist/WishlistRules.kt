@@ -1,5 +1,7 @@
 package com.omnibus.omnibus.feature.bookdetail.wishlist
 
+import androidx.annotation.StringRes
+import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.data.wishlist.WishlistState
 import com.omnibus.omnibus.feature.bookdetail.BookDetailDestination
@@ -68,3 +70,26 @@ internal fun removalWarning(hasFile: Boolean): RemovalWarning =
  */
 internal fun leavesAfterRemoval(bookDeleted: Boolean, hasFile: Boolean, hasPhysical: Boolean): Boolean =
     bookDeleted || (!hasFile && !hasPhysical)
+
+/** What the page does about a finished removal, with the text it shows. */
+internal enum class RemovalReaction(@StringRes val message: Int) {
+    /** Toasts the removal and closes the page, whose snackbar host goes with it. */
+    LeavePage(R.string.book_detail_wishlist_removed),
+
+    /** Shows the removal in the page's snackbar and reloads the book. */
+    StayAndReload(R.string.book_detail_wishlist_removed),
+
+    /** Shows the failure in the page's snackbar. */
+    ReportFailure(R.string.book_detail_wishlist_remove_failed),
+}
+
+/** The page's reaction to [outcome] for [book]: it leaves when [leavesAfterRemoval] says so. */
+internal fun removalReaction(outcome: RemovalOutcome, book: Book): RemovalReaction = when (outcome) {
+    is RemovalOutcome.Removed ->
+        if (leavesAfterRemoval(outcome.bookDeleted, hasReadableCopy(book), book.hasPhysical)) {
+            RemovalReaction.LeavePage
+        } else {
+            RemovalReaction.StayAndReload
+        }
+    is RemovalOutcome.Failed -> RemovalReaction.ReportFailure
+}

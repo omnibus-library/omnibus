@@ -197,6 +197,13 @@ class InProgressTest : DescribeSpec({
             inProgress(points).books.map { it.book } shouldContainExactly points.map { it.book }
         }
 
+        context("when the reader has no open books") {
+
+            it("lists none, which the card says") {
+                inProgress(emptyList()).books shouldBe emptyList()
+            }
+        }
+
         context("when the reader has more than three open books") {
 
             it("lists the three most recently opened") {

@@ -95,7 +95,7 @@ Queued (iOS `OpKind`):
 | `review:<uuid>` | review stars, text, notes, spoiler flag; delete | patches merge per field; a delete replaces them |
 | `read_status:<uuid>` | unread / reading / finished | yes |
 | `session` | session reports | no |
-| `highlight` | create, colour, note, delete | no |
+| `highlight` | create (with its audience), colour, note, delete | no |
 | `bookmark` | create, delete | no |
 | `journal` | create, update, delete | no |
 | `shelf_membership` | shelf delete, add books, remove book | no |
@@ -128,6 +128,8 @@ Not queued, by test:
 | Wishlist **remove** | none, on its own — held back to match its add (below) |
 | `POST /api/physical/{uuid}/wishlist` (Undo of a Wishlists-screen remove) | none, on its own — the other half of the remove pair (below) |
 | `POST /api/scan/wishlist` (Wishlists-screen Add sheet) | 3 — payload comes from the server's lookup |
+| `PUT /api/highlights/{id}/audience`, `PUT /api/highlights/audience` (share or unshare after the fact) | 4 — the server may refuse the club (not reading the book, you've left), so a queued "shared" would be a promise; the reader needs the answer now |
+| `POST /api/books/{uuid}/notes/quoted` (assistant-written note) | MCP only; no client queues it |
 | `POST /api/shelves/preview` | not a mutation; a read wearing POST |
 | `POST /api/books/{uuid}/requests`, `POST /api/requests` (start a book request, both routes) | 2 — commands |
 | `POST /api/requests/{id}/choose`, `/swap`, `/retry` (choose, choose another, try again) | 2 — commands |

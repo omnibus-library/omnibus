@@ -538,7 +538,7 @@ test.describe("pdf reader", () => {
         const card = bookDetailPage.savedPassageCard(highlight.text);
         await test.step("check the book detail page lists it", async () => {
           await bookDetailPage.goto(uuid);
-          await bookDetailPage.openTab("Highlights & Journal");
+          await bookDetailPage.openTab("Highlights");
           await expect(card.root).toHaveCount(1);
           await expect(card.metaText).toContainText(/^.+ · /);
           await expect(card.openLink).toHaveAttribute(

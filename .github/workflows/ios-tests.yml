@@ -1,4 +1,6 @@
-# omnibus-ios native SwiftUI app — unit tests on a simulator, with coverage.
+# omnibus-ios native SwiftUI app — unit and UI tests on a simulator, with
+# coverage. One job builds both test targets once and runs each suite against
+# that build: building is most of the run, so two jobs meant building twice.
 #
 # The Xcode project isn't a Cargo crate, so rust.yml never touches it; this
 # workflow is its test gate. Coverage converts the .xcresult archive to lcov
@@ -49,8 +51,8 @@ jobs:
               - "scripts/xccov-to-lcov.sh"
               - ".github/workflows/ios-tests.yml"
 
-  unit:
-    name: unit tests (omnibusTests)
+  tests:
+    name: unit + UI tests
     needs: changes
     if: ${{ needs.changes.outputs.ios == 'true' || github.event_name != 'pull_request' }}
     # The same Xcode as testflight.yml's ios job, so CI compiles the iPhone
@@ -58,6 +60,9 @@ jobs:
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      # Inside the workspace because the upload conditions below use
+      # hashFiles(), which only sees workspace-relative paths.
+      OMNIBUS_IOS_RESULTS_DIR: ${{ github.workspace }}/ios-test-results
     steps:
       - uses: actions/checkout@v7
 
@@ -70,31 +75,87 @@ jobs:
           command -v jq >/dev/null 2>&1 || brew install jq
           command -v xcbeautify >/dev/null 2>&1 || brew install xcbeautify
 
+      # Xcode's compilation cache is content-addressed, so unlike DerivedData it
+      # survives checkout resetting every mtime; any older cache still helps.
+      # Only main saves one, so PR pushes don't crowd the repo's 10GB of caches.
+      - name: Restore compilation cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/DerivedData/CompilationCache.noindex
+          key: ios-compilation-cache-xcode-27.2-${{ github.sha }}
+          restore-keys: ios-compilation-cache-xcode-27.2-
+
       # ios-test.sh picks the newest installed iPhone simulator runtime, so
       # the workflow never hardcodes a device name the image may not ship.
-      # Results land inside the workspace because the upload conditions below
-      # use hashFiles(), which only sees workspace-relative paths.
+      - name: Build for testing
+        id: build
+        run: |
+          set -euo pipefail
+          scripts/ios-test.sh build -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            COMPILATION_CACHE_ENABLE_CACHING=YES 2>&1 | xcbeautify
+
+      # shortcut: each save keeps every older entry, so the cache only grows;
+      # bump the key's prefix to start fresh if it nears a few GB.
+      - name: Save compilation cache
+        if: ${{ github.event_name == 'push' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/DerivedData/CompilationCache.noindex
+          key: ios-compilation-cache-xcode-27.2-${{ github.sha }}
+
       - name: Run unit tests
+        id: unit
         env:
-          OMNIBUS_IOS_RESULTS_DIR: ${{ github.workspace }}/ios-test-results
+          OMNIBUS_IOS_WITHOUT_BUILDING: "1"
         run: |
           set -euo pipefail
           scripts/ios-test.sh unit -derivedDataPath "$RUNNER_TEMP/DerivedData" 2>&1 \
-            | xcbeautify --report junit --report-path ios-test-results
+            | xcbeautify --report junit --report-path ios-test-results/unit
 
-      # Same reasoning as the ui job's upload below: a Swift Testing issue's
-      # message reaches neither stdout nor JUnit under simulator clones, and
-      # the test host's own stdout is only in the bundle's action log (`xcrun
-      # xcresulttool get log --type action`). Three runs of the reader font
-      # suite timing out were undiagnosable without it.
-      - name: Upload xcresult on failure
-        if: ${{ failure() && hashFiles('ios-test-results/unit.xcresult/**') != '' }}
+      # XCUITest drives a real simulator, so it wears flakiness the unit suite
+      # doesn't; -retry-tests-on-failure gives each failed test one retry
+      # before the run counts as red. The retry does not cover a cold
+      # simulator: ios-test.sh pre-boots the device and the scheme keeps the
+      # UI testable off simulator clones, because the first app launch on a
+      # freshly booted clone overran XCUITest's fixed 60s launch timeout here.
+      # Runs even when the unit suite failed, so one push reports both.
+      - name: Run UI tests
+        id: ui
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          OMNIBUS_IOS_WITHOUT_BUILDING: "1"
+        run: |
+          set -euo pipefail
+          scripts/ios-test.sh ui -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -retry-tests-on-failure -test-iterations 2 2>&1 \
+            | xcbeautify --report junit --report-path ios-test-results/ui
+
+      # An assertion message — XCUITest's or a Swift Testing issue's — reaches
+      # neither xcodebuild's stdout nor the JUnit report (JUnit records a bare
+      # "Parallel test failed"); it exists only inside the .xcresult, with the
+      # test host's own stdout (`xcrun xcresulttool get log --type action`).
+      # Without these, a failure that doesn't reproduce locally can't be
+      # diagnosed. Read one back with
+      # `xcrun xcresulttool get test-results tests --path <suite>.xcresult`.
+      - name: Upload unit xcresult on failure
+        if: ${{ failure() && steps.unit.outcome == 'failure' && hashFiles('ios-test-results/unit.xcresult/**') != '' }}
         uses: actions/upload-artifact@v7
         with:
           name: unit-xcresult
           path: ios-test-results/unit.xcresult
           retention-days: 7
 
+      - name: Upload UI xcresult on failure
+        if: ${{ failure() && steps.ui.outcome == 'failure' && hashFiles('ios-test-results/ui.xcresult/**') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-xcresult
+          path: ios-test-results/ui.xcresult
+          retention-days: 7
+
+      # Unit coverage only — UI-test line coverage isn't meaningful, matching
+      # the Playwright suite.
       - name: Convert coverage to lcov
         if: ${{ !cancelled() }}
         run: |
@@ -118,67 +179,10 @@ jobs:
       # Test results → Codecov Test Analytics. `!cancelled()` so failures
       # still upload (that's the point of the analytics); never gates the job.
       - name: Upload test results to Codecov
-        if: ${{ !cancelled() && hashFiles('ios-test-results/junit.xml') != '' }}
+        if: ${{ !cancelled() && hashFiles('ios-test-results/*/junit.xml') != '' }}
         uses: codecov/codecov-action@v7
         with:
-          files: ios-test-results/junit.xml
-          report_type: test_results
-          flags: ios
-          fail_ci_if_error: false
-          token: ${{ secrets.CODECOV_TOKEN }}
-
-  ui:
-    name: UI tests (omnibusUITests)
-    needs: changes
-    if: ${{ needs.changes.outputs.ios == 'true' || github.event_name != 'pull_request' }}
-    runs-on: xcode-27
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    steps:
-      - uses: actions/checkout@v7
-
-      # Same determinism guard as the unit job.
-      - name: Ensure jq + xcbeautify
-        run: |
-          set -euo pipefail
-          command -v jq >/dev/null 2>&1 || brew install jq
-          command -v xcbeautify >/dev/null 2>&1 || brew install xcbeautify
-
-      # XCUITest drives a real simulator, so it wears flakiness the unit suite
-      # doesn't; -retry-tests-on-failure gives each failed test one retry
-      # before the run counts as red. The retry does not cover a cold
-      # simulator: ios-test.sh pre-boots the device and the scheme keeps the
-      # UI testable off simulator clones, because the first app launch on a
-      # freshly booted clone overran XCUITest's fixed 60s launch timeout here.
-      # Test Analytics only — UI-test line coverage isn't meaningful, matching
-      # the Playwright suite.
-      - name: Run UI tests
-        env:
-          OMNIBUS_IOS_RESULTS_DIR: ${{ github.workspace }}/ios-test-results
-        run: |
-          set -euo pipefail
-          scripts/ios-test.sh ui -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            -retry-tests-on-failure -test-iterations 2 2>&1 \
-            | xcbeautify --report junit --report-path ios-test-results
-
-      # An XCUITest assertion message reaches neither xcodebuild's stdout nor
-      # the JUnit report — JUnit records a bare "Parallel test failed", and the
-      # message exists only inside the .xcresult. Without this, a UI failure
-      # that doesn't reproduce locally can't be diagnosed at all. Read it back
-      # with `xcrun xcresulttool get test-results tests --path ui.xcresult`.
-      - name: Upload xcresult on failure
-        if: ${{ failure() && hashFiles('ios-test-results/ui.xcresult/**') != '' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ui-xcresult
-          path: ios-test-results/ui.xcresult
-          retention-days: 7
-
-      - name: Upload test results to Codecov
-        if: ${{ !cancelled() && hashFiles('ios-test-results/junit.xml') != '' }}
-        uses: codecov/codecov-action@v7
-        with:
-          files: ios-test-results/junit.xml
+          files: ios-test-results/unit/junit.xml,ios-test-results/ui/junit.xml
           report_type: test_results
           flags: ios
           fail_ci_if_error: false
@@ -186,7 +190,7 @@ jobs:
 
   ios-tests-required:
     name: 🔒 iOS Tests Required
-    needs: [changes, unit, ui]
+    needs: [changes, tests]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:

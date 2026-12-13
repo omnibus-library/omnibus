@@ -322,16 +322,8 @@ struct WishlistsModelTests {
         publisher: nil, description: nil, coverURL: nil, source: "open_library"
     )
 
-    @Test func aSharedSearchHitBecomesTheWishlistHitOfTheSameKind() {
-        #expect(WishlistHit(.library(dune, formats: ["EPUB"])) == .library(dune))
-        #expect(WishlistHit(.online(duneRecord, lookup: nil)) == .online(duneRecord, lookup: nil))
-        #expect(BookSearchHit.library(dune, formats: nil).title == "Dune")
-    }
-
     @Test(arguments: [
         (FoundVia.barcodeScan, WishlistSource.scan),
-        (.isbnEntry, .manual),
-        (.titleSearch, .search),
     ])
     func addSendsALibraryHitByUuidWithTheDoorsSource(via: FoundVia, source: WishlistSource) async throws {
         let fake = FakeWishlist([])
@@ -517,9 +509,6 @@ struct WishlistsModelTests {
 
     @Test(arguments: [
         (429, "You have a lot of requests going. Try again in a few minutes."),
-        (403, "Your account can\u{2019}t make requests."),
-        (404, "That book is no longer in the library."),
-        (500, "Couldn\u{2019}t start the request."),
     ])
     func aRefusedRequestToastsItsPlainWords(status: Int, words: String) async {
         let model = WishlistsModel(

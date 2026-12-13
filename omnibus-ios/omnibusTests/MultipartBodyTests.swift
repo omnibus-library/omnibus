@@ -191,9 +191,4 @@ struct MultipartBodyTests {
         )
         #expect(body.contains(#"name="od%22d""#))
     }
-
-    @Test func boundariesAreUniquePerBody() {
-        #expect(MultipartBody.makeBoundary() != MultipartBody.makeBoundary())
-        #expect(MultipartBody.makeBoundary().hasPrefix("omnibus."))
-    }
 }

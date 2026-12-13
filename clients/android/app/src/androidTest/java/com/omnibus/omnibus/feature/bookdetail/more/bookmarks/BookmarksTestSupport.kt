@@ -12,13 +12,13 @@ import com.omnibus.omnibus.feature.bookdetail.BookDetailSectionContext
 import com.omnibus.omnibus.feature.bookdetail.more.BookMoreMenuEntry
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 
-/** The sheet tests' "now": 2025-11-02 12:00 UTC, so a 2025 date reads as "October 28" with no year. */
+/** The sheet tests' "now": 2025-11-02 12:00 UTC, so a 2025 date reads with no year. */
 const val SHEET_NOW = 1_762_084_800_000L
 
 /** The ribbon colour the sheet tests pass in. */
 val TestRibbon = Color(0xFFB8864A)
 
-/** A bookmark for sheet tests. The default is a text CFI, dated 2025-10-28. */
+/** A bookmark for sheet tests. The default is a text CFI, dated 2025-10-28 00:00 UTC (October 27 west of UTC). */
 fun bookmark(
     id: Long,
     position: String = "epubcfi(/6/14!/4/2)",

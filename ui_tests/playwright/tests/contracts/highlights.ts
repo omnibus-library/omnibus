@@ -6,6 +6,7 @@ export const highlightsUrls = {
   delete: /\/api\/highlights\/\d+(?:\?|$)/,
   updateNote: /\/api\/highlights\/\d+\/note(?:\?|$)/,
   updateColor: /\/api\/highlights\/\d+\/color(?:\?|$)/,
+  shareMany: /\/api\/highlights\/audience(?:\?|$)/,
 };
 
 const write = (
@@ -26,4 +27,8 @@ export const highlights = {
 
   updateColor: (): ExpectMutationOptions =>
     write("PATCH", highlightsUrls.updateColor, 204),
+
+  /** One audience for several highlights at once, as the book page's select mode shares them. */
+  shareMany: (): ExpectMutationOptions =>
+    write("PUT", highlightsUrls.shareMany, 204),
 };

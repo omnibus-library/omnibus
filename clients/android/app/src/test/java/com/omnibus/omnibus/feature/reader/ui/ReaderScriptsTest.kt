@@ -11,6 +11,7 @@ import com.omnibus.omnibus.feature.reader.PageHighlight
 import com.omnibus.omnibus.feature.reader.randomPageHighlight
 import com.omnibus.omnibus.testing.randomInt
 import com.omnibus.omnibus.testing.randomString
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -249,7 +250,7 @@ class ReaderScriptsTest : DescribeSpec({
 
         context("when the drawn and wanted rows are equal") {
             it("#54 TC-4: sends nothing, for any number of rows") {
-                checkAll(Arb.int(0..6)) { size ->
+                checkAll(seeded(), Arb.int(0..6)) { size ->
                     val rows = List(size) { randomPageHighlight() }
 
                     ReaderScripts.highlightsChange(rows, rows).shouldBeEmpty()

@@ -12,7 +12,7 @@ import com.omnibus.omnibus.R
 import com.omnibus.omnibus.feature.bookdetail.BookDetailDestination
 import com.omnibus.omnibus.feature.bookdetail.detailText
 import com.omnibus.omnibus.feature.bookdetail.more.BookMoreTestTags
-import com.omnibus.omnibus.feature.bookdetail.more.pressBackKey
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.feature.bookdetail.more.setMoreButton
 import com.omnibus.omnibus.feature.bookdetail.testSectionContext
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
@@ -61,7 +61,7 @@ class BookmarksOverlayTest {
         setSheetWindow(events)
         rule.onNodeWithTag(BookmarksTestTags.SHEET).assertIsDisplayed()
 
-        rule.pressBackKey()
+        rule.pressBack()
         rule.waitUntil(timeoutMillis = 5_000) { events.size == 1 }
         rule.waitForIdle()
 

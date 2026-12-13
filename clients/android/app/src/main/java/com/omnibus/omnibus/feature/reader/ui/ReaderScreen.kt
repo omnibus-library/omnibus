@@ -297,16 +297,9 @@ internal fun ReaderScreenContent(
     val menuActionEffects = rememberMenuActionEffects()
     val snackbarHostState = remember { SnackbarHostState() }
     val noticeScope = rememberCoroutineScope()
-    val saveFailedText = stringResource(R.string.reader_highlight_save_failed)
-    val deleteFailedText = stringResource(R.string.reader_highlight_delete_failed)
-    val recolorFailedText = stringResource(R.string.reader_highlight_recolor_failed)
+    val noticeText = uiState.notice?.let { stringResource(it.message) }
     LaunchedEffect(uiState.notice) {
-        val text = when (uiState.notice) {
-            ReaderNotice.HighlightSaveFailed -> saveFailedText
-            ReaderNotice.HighlightDeleteFailed -> deleteFailedText
-            ReaderNotice.HighlightRecolorFailed -> recolorFailedText
-            null -> return@LaunchedEffect
-        }
+        val text = noticeText ?: return@LaunchedEffect
         onNoticeShown() // clears the notice, which cancels this effect, so the snackbar runs in noticeScope
         noticeScope.launch { snackbarHostState.showSnackbar(text) }
     }
@@ -390,7 +383,7 @@ internal fun ReaderScreenContent(
                             val opening = uiState.opening
                             // The page and its labels zoom out into a card in context mode, and nothing else here does.
                             ReaderContextStage(
-                                contextMode = uiState.chromeVisible && uiState.loadStatus == ReaderLoadStatus.Ready,
+                                contextMode = uiState.contextMode,
                                 peeks = contextPeeks(uiState.location),
                                 colors = readerChromeColors(theme),
                                 ground = ground,
@@ -414,17 +407,17 @@ internal fun ReaderScreenContent(
                                         insets = pageInsets,
                                     )
                                 }
-                                if (uiState.loadStatus == ReaderLoadStatus.Ready) {
-                                    // The labels show the focused content in both modes, so they never switch inside the card.
+                                val pageLabels = uiState.pageLabels
+                                if (pageLabels != null) {
                                     ReaderPageLabels(
-                                        indicators = ReaderIndicators(uiState.location, book.title, chromeVisible = false),
+                                        indicators = pageLabels,
                                         colors = readerChromeColors(theme),
                                         reduceMotion = reduceMotion,
                                         insets = pageInsets,
                                     )
                                 }
                                 val selection = uiState.selection
-                                if (uiState.loadStatus == ReaderLoadStatus.Ready && !uiState.chromeVisible && selection != null) {
+                                if (uiState.pageReady && !uiState.chromeVisible && selection != null) {
                                     // Over the WebView's box, so the glue's CSS px are this layer's dp.
                                     ReaderSelectionOverlay(
                                         selection = selection,
@@ -449,7 +442,7 @@ internal fun ReaderScreenContent(
                                     )
                                 }
                                 val highlightMenu = uiState.highlightMenu
-                                if (uiState.loadStatus == ReaderLoadStatus.Ready && !uiState.chromeVisible && highlightMenu != null) {
+                                if (uiState.pageReady && !uiState.chromeVisible && highlightMenu != null) {
                                     // Over the WebView's box too, so its CSS px are this layer's dp, as for the selection.
                                     ReaderHighlightMenuOverlay(
                                         menu = highlightMenu,
@@ -473,7 +466,7 @@ internal fun ReaderScreenContent(
                                     background = ground,
                                 )
                             }
-                            if (uiState.loadStatus == ReaderLoadStatus.Ready) {
+                            if (uiState.pageReady) {
                                 // Above the page and its labels, below the banner, the top bar and the sheets, which are drawn after it.
                                 BoxWithConstraints(Modifier.fillMaxSize()) {
                                     val density = LocalDensity.current
@@ -493,7 +486,7 @@ internal fun ReaderScreenContent(
                                 }
                                 // Anchored above the bottom band whatever the chrome does, so it never moves when the chrome toggles.
                                 ChromeVisibility(
-                                    visible = uiState.syncOffer != null,
+                                    visible = uiState.syncOfferShown,
                                     reduceMotion = reduceMotion,
                                     enter = fadeIn(Motion.settle()) + slideInVertically { it / 2 },
                                     exit = fadeOut(Motion.settle()),

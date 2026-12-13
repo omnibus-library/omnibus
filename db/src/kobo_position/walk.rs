@@ -360,6 +360,19 @@ impl FileIndex {
         self.norm.chars().count() as u64
     }
 
+    /// Every normalized-char offset where `needle` starts, overlaps included.
+    pub(super) fn find_all(&self, needle: &str) -> Vec<u64> {
+        let mut out = Vec::new();
+        let mut from = 0;
+        while let Some(found) = self.norm[from..].find(needle) {
+            let byte = from + found;
+            out.push(self.norm[..byte].chars().count() as u64);
+            // Step one char, not the whole match, so overlaps are counted.
+            from = byte + self.norm[byte..].chars().next().map_or(1, char::len_utf8);
+        }
+        out
+    }
+
     /// Snippet of up to [`SNIPPET_CHARS`] normalized chars from `offset`.
     pub(super) fn snippet_at(&self, offset: u64) -> String {
         self.norm

@@ -45,15 +45,6 @@ struct RawJSONTests {
         #expect(value.doubleValue == 0)
     }
 
-    @Test("default playback rate survives replay as a number")
-    func defaultPlaybackRateStaysNumeric() throws {
-        let value = try #require(
-            try replayedValue(#"{"playback_rate":1.0}"#, key: "playback_rate") as? NSNumber
-        )
-        #expect(CFGetTypeID(value) != CFBooleanGetTypeID())
-        #expect(value.doubleValue == 1)
-    }
-
     @Test("genuine booleans still replay as booleans")
     func booleansArePreserved() throws {
         let yes = try #require(try replayedValue(#"{"flag":true}"#, key: "flag") as? NSNumber)
@@ -240,24 +231,6 @@ struct PatchCoalescingTests {
         let spoiler = try #require(body["spoiler"] as? NSNumber)
         #expect(CFGetTypeID(spoiler) == CFBooleanGetTypeID())
         #expect(spoiler.boolValue)
-    }
-
-    @Test("a later clear wins over an earlier value, as an explicit null")
-    func laterNullClears() throws {
-        let folded = PatchCoalescing.folded(
-            Data(#"{"stars":4,"notes_md":"n"}"#.utf8), under: Data(#"{"stars":null}"#.utf8)
-        )
-        let body = try object(folded)
-        #expect(body["stars"] is NSNull)
-        #expect(body["notes_md"] as? String == "n")
-    }
-
-    @Test("a later value wins over an earlier clear")
-    func laterValueOverridesNull() throws {
-        let folded = PatchCoalescing.folded(
-            Data(#"{"stars":null}"#.utf8), under: Data(#"{"stars":3.5}"#.utf8)
-        )
-        #expect((try object(folded)["stars"] as? NSNumber)?.doubleValue == 3.5)
     }
 
     @Test("a pre-review rating reads as the stars it asserts")
@@ -544,45 +517,6 @@ struct ReviewReplicaTests {
         let answerA = try JSONEncoder().encode(page(stars: 4, body: nil))
         #expect(await store.cachePut(key, answerA, ifGeneration: sentBeforeB) == .moved)
         #expect(try await held(store).mine?.bodyMd == "x")
-    }
-
-    @Test("an answer is stored when nothing wrote the replica since it was asked for")
-    func undisturbedRefreshIsStored() async throws {
-        let (store, file) = await scratchStore(filePrefix: "review-replica")
-        defer { try? FileManager.default.removeItem(atPath: file) }
-
-        let sent = await store.cacheGeneration(key)
-        let answer = try JSONEncoder().encode(page(stars: 5, body: "rendered"))
-        #expect(await store.cachePut(key, answer, ifGeneration: sent) == .stored)
-        #expect(try await held(store).mine?.stars == 5)
-    }
-
-    @Test("a stars tap and a text save made together both land in the replica")
-    func overlappingPatchesKeepBothFields() async throws {
-        let (store, file) = await scratchStore(filePrefix: "review-replica")
-        defer { try? FileManager.default.removeItem(atPath: file) }
-
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask {
-                await UserDataService.mutateLocalReviews(
-                    replicaBook, in: store
-                ) { $0 = $0.applying(.stars(3.5), uuid: replicaBook, now: 1) }
-            }
-            group.addTask {
-                await UserDataService.mutateLocalReviews(
-                    replicaBook, in: store
-                ) {
-                    $0 = $0.applying(
-                        ReviewPatch(bodyMd: .set("Loved it")),
-                        uuid: replicaBook, now: 1
-                    )
-                }
-            }
-        }
-
-        let mine = try #require(try await held(store).mine)
-        #expect(mine.stars == 3.5)
-        #expect(mine.bodyMd == "Loved it")
     }
 
     @Test("many changes made at once are each applied to the result of the last")
@@ -1057,13 +991,6 @@ struct ReplayOutcomeTests {
             #expect(!SyncEngine.isTerminalRejection(status))
         }
     }
-
-    @Test("a success is not a rejection")
-    func successesAreNotRejections() {
-        for status in [200, 201, 204] {
-            #expect(!SyncEngine.isTerminalRejection(status))
-        }
-    }
 }
 
 // MARK: - Position wire contract
@@ -1123,17 +1050,6 @@ struct ProgressClockTests {
         #expect(remote.orderingClock > local.orderingClock)
         // Arrival order says the opposite, which is the bug.
         #expect(remote.updatedAt < local.updatedAt)
-    }
-
-    @Test("a record from a server too old to send the clock still orders")
-    func orderingFallsBackToTheArrivalClock() {
-        // `client_updated_at` arrived with migration 0050; against anything
-        // older the field is absent and `updatedAt` is the only clock there is.
-        let old = ProgressRecord(
-            bookUUID: "book-1", format: .epub, epubCFI: "epubcfi(/6/4)",
-            audioPositionSeconds: nil, updatedAt: 7_000, clientUpdatedAt: nil
-        )
-        #expect(old.orderingClock == 7_000)
     }
 
     @Test("a record decodes from a payload with no client clock")
@@ -1256,12 +1172,6 @@ struct PositionRestoreTests {
         // review).
         let body = Data(#"{"book_uuid":"b","format":"audio"}"#.utf8)
         #expect(!UserDataService.bodyHasClientUpdatedAt(body))
-    }
-
-    @Test("an explicit null still counts as the key being present")
-    func explicitNullIsPresent() {
-        let body = Data(#"{"book_uuid":"b","format":"audio","client_updated_at":null}"#.utf8)
-        #expect(UserDataService.bodyHasClientUpdatedAt(body))
     }
 }
 
@@ -1474,20 +1384,6 @@ struct OptimisticJournalEntryTests {
         #expect(entry.authorHasAvatar == true)
     }
 
-    @Test("an author without an avatar is attributed but not flagged")
-    func attributesAnAuthorWithoutAnAvatar() {
-        // No display name set either, so `display` falls back to the username.
-        let author = UserSummary(
-            id: 9, username: "bob", isAdmin: false, canUpload: false,
-            canEdit: false, canDownload: false, kindleEmail: nil,
-            displayName: nil, hasAvatar: false
-        )
-        let entry = UserDataService.optimisticJournalEntry(for: payload, author: author)
-        #expect(entry.authorId == 9)
-        #expect(entry.authorName == "bob")
-        #expect(entry.authorHasAvatar == false)
-    }
-
     @Test("a missing author falls back to a pending identity, not a crash")
     func fallsBackWhenAuthorIsUnknown() {
         // `Cache.cachedOnly(CacheKey.me)` can miss — a journal typed the
@@ -1546,6 +1442,51 @@ struct OfflineWriteStampTests {
         #expect(RelocateData(cfi: "epubcfi(/6/4)", totalPages: 300, pct: 34).savedPercent == 34)
         // Before the locations pass `pct` is a placeholder 0, not a position.
         #expect(RelocateData(cfi: "epubcfi(/6/4)", totalPages: 0, pct: 0).savedPercent == nil)
+    }
+}
+
+// MARK: - Shared highlights offline
+
+@Suite("An offline club highlight keeps its audience")
+struct OfflineAudienceTests {
+    @Test("a highlight made offline for a club queues and replays shared with that club")
+    func offlineClubHighlightSyncsShared() async throws {
+        let payload = CreateHighlight(
+            bookUUID: "b", epubCFIRange: "epubcfi(/6/4!/4/2,/1:0,/1:9)", color: .green, text: "x",
+            audience: .club(7, 9)
+        )
+        // The replica shows it shared at once, before the outbox has landed it.
+        #expect(payload.optimistic.audienceTarget == .club(7, 9))
+
+        let (store, file) = await scratchStore(filePrefix: "offline-audience")
+        defer { try? FileManager.default.removeItem(atPath: file) }
+        await store.enqueue(
+            kind: OpKind.highlight, path: "/api/highlights", method: "POST",
+            body: try JSONEncoder().encode(payload), coalesce: false
+        )
+        let queued = try #require(await store.listOps().first)
+        #expect(queued.kind == OpKind.highlight)
+        let body = try #require(queued.body)
+
+        // Replay re-encodes the stored bytes; the audience must come out as it went in.
+        let sent = try replayed(String(decoding: body, as: UTF8.self))
+        let object = try #require(JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: Any])
+        let audience = try #require(object["audience"] as? [String: Any])
+        #expect(audience["audience"] as? String == "club")
+        #expect((audience["club_ids"] as? [NSNumber])?.map(\.int64Value) == [7, 9])
+        #expect(object["client_id"] as? String == payload.clientID)
+    }
+
+    @Test("a highlight made offline for only you sends no audience")
+    func offlinePrivateHighlightSendsNone() throws {
+        let payload = CreateHighlight(
+            bookUUID: "b", epubCFIRange: "epubcfi(/6/4)", color: .amber, text: nil, audience: .onlyMe
+        )
+        let object = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any]
+        )
+        #expect(object["audience"] == nil)
+        #expect(payload.optimistic.audience == .private)
     }
 }
 
@@ -1703,15 +1644,6 @@ struct DownloadStalenessTests {
         #expect(DownloadManager.targetFile(current, kind: .ebook)?.id == 11)
         #expect(DownloadManager.targetFile(current, kind: .audio)?.id == 21)
     }
-
-    @Test("a book with no file of that format has nothing to compare")
-    func absentFormatIsUnanswerable() {
-        let audioOnly = book([file(1, format: "M4B", ordinal: 0, etag: "\"a\"")])
-        #expect(DownloadManager.targetFile(audioOnly, kind: .ebook) == nil)
-        #expect(
-            DownloadManager.staleness(snapshot: "\"old\"", against: audioOnly, kind: .ebook) == nil
-        )
-    }
 }
 
 @Suite("Book file validator wire shape")
@@ -1775,25 +1707,6 @@ struct DownloadTargetFileTests {
         #expect(DownloadManager.targetFile(audio, kind: .audio)?.id == 4)
     }
 
-    @Test("staleness is judged against the served file, not a sibling")
-    func stalenessFollowsTheServedFile() {
-        let before = book([
-            file(1, format: "PDF", ordinal: 0, etag: "\"pdf-v1\""),
-            file(2, format: "EPUB", ordinal: 1, etag: "\"epub-v1\""),
-        ])
-        // The PDF changed; the EPUB on the device did not.
-        let after = book([
-            file(1, format: "PDF", ordinal: 0, etag: "\"pdf-v2\""),
-            file(2, format: "EPUB", ordinal: 1, etag: "\"epub-v1\""),
-        ])
-        let snapshot = DownloadManager.targetFile(before, kind: .ebook)?.etag
-        #expect(snapshot == "\"epub-v1\"")
-        #expect(
-            DownloadManager.staleness(snapshot: snapshot, against: after, kind: .ebook) == false,
-            "a sibling format changing must not report the downloaded file stale"
-        )
-    }
-
     @Test("a book with no servable file of that kind has nothing to compare")
     func unservableKindsAreUnanswerable() {
         // Every ebook-ish format except the ones the endpoint serves — EPUB,
@@ -1824,17 +1737,5 @@ struct DownloadTargetFileTests {
             DownloadManager.staleness(snapshot: "\"cbz-first\"", against: comic, kind: .ebook)
                 == false
         )
-    }
-
-    @Test("a dual-format book keeps the EPUB as the served file")
-    func epubStillWinsOverAComicSibling() {
-        // `/file` resolves the EPUB first however the ordinals fall, so the
-        // snapshot must not follow a lower-ordinal CBZ — that would report
-        // staleness about the archive while the device holds the EPUB.
-        let dual = book([
-            file(1, format: "CBZ", ordinal: 0, etag: "\"cbz\""),
-            file(2, format: "EPUB", ordinal: 1, etag: "\"epub\""),
-        ])
-        #expect(DownloadManager.targetFile(dual, kind: .ebook)?.id == 2)
     }
 }

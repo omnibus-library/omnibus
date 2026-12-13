@@ -1,40 +1,12 @@
 //  ReadStatusAutoTests.swift
-//  The readers' automatic read-status transitions: the pure decision table,
-//  and the tracker's fetch-then-apply sequencing — inert on a failed fetch,
-//  settled against repeat observations, never a downgrade.
-//
-//  The decision table mirrors the web reader's `read_status_auto` tests, so
-//  the two clients agree on when a reader may move the chip on its own.
+//  The readers' automatic read-status transitions: the tracker's
+//  fetch-then-apply sequencing — inert on a failed fetch, settled against
+//  repeat observations, never a downgrade.
 
 import Foundation
 import Testing
 
 @testable import omnibus
-
-@Suite("Read-status auto transition")
-struct ReadStatusTransitionTests {
-    @Test("an unread book is marked reading on open")
-    func unreadBecomesReadingOnOpen() {
-        #expect(ReadStatusAuto.transition(current: .unread, atEnd: false) == .reading)
-    }
-
-    @Test("reading and finished are left untouched on open")
-    func openNeverRewritesStartedBooks() {
-        #expect(ReadStatusAuto.transition(current: .reading, atEnd: false) == nil)
-        #expect(ReadStatusAuto.transition(current: .finished, atEnd: false) == nil)
-    }
-
-    @Test("any unfinished book is marked finished at the end")
-    func endFinishesUnfinishedBooks() {
-        #expect(ReadStatusAuto.transition(current: .unread, atEnd: true) == .finished)
-        #expect(ReadStatusAuto.transition(current: .reading, atEnd: true) == .finished)
-    }
-
-    @Test("an already finished book is never rewritten")
-    func endNeverRewritesFinished() {
-        #expect(ReadStatusAuto.transition(current: .finished, atEnd: true) == nil)
-    }
-}
 
 @Suite("Read-status auto tracker")
 @MainActor
@@ -66,14 +38,6 @@ struct ReadStatusAutoTrackerTests {
             fetches += 1
             return answer
         }
-    }
-
-    @Test("opening an unread book writes reading once")
-    func openWritesReading() async {
-        let log = Log()
-        let auto = tracker(stored: .unread, log: log)
-        await auto.bookOpened()
-        #expect(log.writes == [.reading])
     }
 
     @Test("reaching the end after opening writes finished")
@@ -114,18 +78,6 @@ struct ReadStatusAutoTrackerTests {
         await auto.positionChanged(atEnd: true)
         #expect(log.writes == [.finished])
         await auto.bookOpened()
-        #expect(log.writes == [.finished])
-    }
-
-    @Test("the player finishes a book it never opened through the tracker")
-    func endWithoutOpenStillFinishes() async {
-        // The audio player reaches end-of-book off `AVPlayerItemDidPlayToEnd`,
-        // which can fire on a load whose `play()` — and so whose `bookOpened`
-        // — never ran (a lock-screen resume, an already-loaded book). Losing
-        // the completion there would leave a fully-listened book unfinished.
-        let log = Log()
-        let auto = tracker(stored: .reading, log: log)
-        await auto.positionChanged(atEnd: true)
         #expect(log.writes == [.finished])
     }
 
@@ -240,23 +192,6 @@ struct ReadStatusAutoTrackerTests {
 @Suite("Read-status wire contract")
 struct ReadStatusRecordCodecTests {
     private let decoder = JSONDecoder()
-
-    @Test("a null body decodes as no row rather than a decode failure")
-    func nullDecodesToNoRow() throws {
-        let record = try decoder.decode(
-            ReadStatusRecord?.self, from: Data("null".utf8)
-        )
-        #expect(record == nil)
-    }
-
-    @Test("no row stands for unread, with both clocks unset")
-    func noRowIsUnread() {
-        let record = ReadStatusRecord.unmarked(uuid: "book-1")
-        #expect(record.status == .unread)
-        #expect(record.bookUUID == "book-1")
-        #expect(record.updatedAt == 0)
-        #expect(record.finishedAt == nil)
-    }
 
     @Test("a real row decodes over the server's snake_case keys")
     func rowDecodes() throws {

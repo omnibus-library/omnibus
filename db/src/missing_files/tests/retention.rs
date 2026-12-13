@@ -1,17 +1,20 @@
 //! The purge predicate's retention window and its user-data guards: a
 //! ghosted book past retention is purged unless it carries progress, a
 //! physical copy, a wishlist or manual-shelf membership, a playback
-//! preference, a rating, ledger rows or a journal entry.
+//! preference, a rating, ledger rows, a journal entry or a club's use of it.
 
 use omnibus_shared::metadata_lookup::{ExternalBookMeta, MetadataProvider};
 use omnibus_shared::physical::WishlistSource;
 use omnibus_shared::shelves::{CreateShelfRequest, ShelfKind};
+use omnibus_shared::{ClubVisibility, CreateClubRequest};
+use sqlx::SqlitePool;
 
 use super::super::*;
 use super::{backdate_missing_since, book_exists, seed_and_make_missing};
 use crate::auth::create_user;
 use crate::pool::init_db;
 use crate::test_support::CoversTempDir;
+use crate::Viewer;
 
 #[tokio::test]
 async fn gc_purges_book_missing_files_past_retention_with_no_user_data() {
@@ -327,5 +330,80 @@ async fn gc_keeps_book_with_journal_entry() {
     assert!(
         book_exists(&pool, &uuid).await,
         "a book with a journal entry is never purged"
+    );
+}
+
+/// A ghosted book past retention whose only user data is the club row `sql`
+/// inserts, bound to a fresh club's id and the book's uuid. Returns its uuid.
+async fn missing_book_held_by_a_club(pool: &SqlitePool, sql: &str) -> String {
+    let owner = Viewer {
+        user_id: create_user(pool, "admin", "securepassword1")
+            .await
+            .unwrap()
+            .id,
+        is_admin: false,
+    };
+    let club_id = crate::clubs::create_club(
+        pool,
+        owner,
+        &CreateClubRequest {
+            name: "Sunday Readers".into(),
+            description: None,
+            visibility: ClubVisibility::Private,
+        },
+    )
+    .await
+    .unwrap()
+    .summary
+    .id;
+    let uuid = seed_and_make_missing(pool, "clubbed.epub").await;
+    backdate_missing_since(pool, &uuid, 40).await;
+    // Written directly: the club took the book while it still had a file.
+    sqlx::query(sql)
+        .bind(club_id)
+        .bind(&uuid)
+        .execute(pool)
+        .await
+        .unwrap();
+    uuid
+}
+
+#[tokio::test]
+async fn gc_keeps_book_a_club_is_reading() {
+    let _covers = CoversTempDir::new("gc_club_book");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let uuid = missing_book_held_by_a_club(
+        &pool,
+        "INSERT INTO club_books (club_id, book_uuid) VALUES (?, ?)",
+    )
+    .await;
+
+    let purged = gc_books_missing_files(&pool, MISSING_FILES_RETENTION_DAYS)
+        .await
+        .unwrap();
+    assert_eq!(purged, 0);
+    assert!(
+        book_exists(&pool, &uuid).await,
+        "a club's book is never purged"
+    );
+}
+
+#[tokio::test]
+async fn gc_keeps_book_on_a_clubs_up_next() {
+    let _covers = CoversTempDir::new("gc_club_suggestion");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let uuid = missing_book_held_by_a_club(
+        &pool,
+        "INSERT INTO club_suggestions (club_id, book_uuid, position) VALUES (?, ?, 0)",
+    )
+    .await;
+
+    let purged = gc_books_missing_files(&pool, MISSING_FILES_RETENTION_DAYS)
+        .await
+        .unwrap();
+    assert_eq!(purged, 0);
+    assert!(
+        book_exists(&pool, &uuid).await,
+        "a book on a club's up next is never purged"
     );
 }

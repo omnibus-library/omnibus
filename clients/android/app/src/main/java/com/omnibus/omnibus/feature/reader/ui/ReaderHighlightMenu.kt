@@ -234,10 +234,14 @@ internal fun HighlightMenuSurface(
 
 /**
  * The colour row: the five colours in [HighlightColor] order, with a check on [selected] (none when it is null).
- * Choosing a colour calls [onColor], the checked one too.
+ * Choosing a colour calls [onColor], the checked one too. [swatchTag] names each swatch's slot for tests.
  */
 @Composable
-internal fun HighlightMenuColorRow(selected: HighlightColor?, onColor: (HighlightColor) -> Unit) {
+internal fun HighlightMenuColorRow(
+    selected: HighlightColor?,
+    onColor: (HighlightColor) -> Unit,
+    swatchTag: ((HighlightColor) -> String)? = null,
+) {
     val m = HighlightMenuMetrics
     Row(
         Modifier
@@ -254,7 +258,8 @@ internal fun HighlightMenuColorRow(selected: HighlightColor?, onColor: (Highligh
                     .weight(1f)
                     .fillMaxHeight()
                     .selectable(selected = isSelected, role = Role.Button, onClick = { onColor(color) })
-                    .semantics { contentDescription = label },
+                    .semantics { contentDescription = label }
+                    .then(if (swatchTag != null) Modifier.testTag(swatchTag(color)) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(

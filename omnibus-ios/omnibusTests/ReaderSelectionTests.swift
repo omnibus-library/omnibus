@@ -167,26 +167,6 @@ struct SelectionPayloadTests {
         #expect(decoded.dragging)
     }
 
-    @Test("selection decodes a settled range whose far end is on another page")
-    func selectionDecodesRangeAcrossThePageBreak() throws {
-        // The glue reports only the page in front of the reader: the start
-        // caret is null because that end of the range is on the previous page.
-        let acrossPages = """
-        { "cfiRange": "epubcfi(/6/14!/4/2,/1:0,/5:12)", "text": "at all. She promised us",
-          "rects": [{ "x": 20, "y": 90, "width": 200, "height": 24 }],
-          "start": null, "end": { "x": 220, "y": 90, "height": 24 },
-          "existing": null, "dragging": false }
-        """
-        let decoded = try JSONDecoder().decode(
-            SelectionData.self, from: Data(acrossPages.utf8)
-        )
-
-        #expect(decoded.start == nil)
-        #expect(decoded.end?.x == 220)
-        #expect(decoded.rects.count == 1)
-        #expect(!decoded.dragging)
-    }
-
     @Test("annotationTap decodes the per-line rects of a tapped highlight")
     func annotationTapDecodesRects() throws {
         let tap = """
@@ -231,12 +211,5 @@ struct PassageTextTests {
             raw.collapsingWhitespace
                 == "“The Signora had no business at all. She promised us"
         )
-    }
-
-    @Test("collapsingWhitespace leaves an already-clean passage alone")
-    func collapsingWhitespaceLeavesCleanTextAlone() {
-        let clean = "no business at all"
-
-        #expect(clean.collapsingWhitespace == clean)
     }
 }

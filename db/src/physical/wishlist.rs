@@ -91,7 +91,7 @@ pub(crate) async fn add_wishlist_entry_in_tx(
 /// when the uuid is unresolvable. The uuid is folded to canonical first, so a
 /// `merged_uuids` key still deletes the surviving book's row. The last entry
 /// also purges a book that existed only to be wanted (fileless, no copy, no
-/// other reader's entry), via [`super::delete_fileless_book`]'s sweep.
+/// other reader's entry, no club holding it), via [`super::delete_fileless_book`]'s sweep.
 pub async fn remove_wishlist_entry(
     pool: &SqlitePool,
     user_id: i64,
@@ -117,7 +117,9 @@ pub async fn remove_wishlist_entry(
             AND NOT EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id)
             AND NOT EXISTS (SELECT 1 FROM physical_copies pc WHERE pc.book_uuid = b.uuid)
             AND NOT EXISTS (SELECT 1 FROM wishlist_entries we WHERE we.book_uuid = b.uuid)
-            AND NOT EXISTS (SELECT 1 FROM book_requests br WHERE br.book_uuid = b.uuid)",
+            AND NOT EXISTS (SELECT 1 FROM book_requests br WHERE br.book_uuid = b.uuid)
+            AND NOT EXISTS (SELECT 1 FROM club_books cb WHERE cb.book_uuid = b.uuid)
+            AND NOT EXISTS (SELECT 1 FROM club_suggestions cs WHERE cs.book_uuid = b.uuid)",
     )
     .bind(&canonical)
     .bind(PHYSICAL_LIBRARY_PATH)

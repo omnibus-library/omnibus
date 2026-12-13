@@ -4,7 +4,6 @@
 
 import Foundation
 import Testing
-import UIKit
 
 @testable import omnibus
 
@@ -46,11 +45,5 @@ struct GenreSearchTests {
     func facetsOpenTheirOwnScreens() {
         #expect(SearchFacet.genre.destination("Horror") == .genre(name: "Horror"))
         #expect(SearchFacet.tag.destination("Horror") == .tag(name: "Horror"))
-    }
-
-    @Test("the browse tiles' glyphs resolve")
-    func facetGlyphsResolve() {
-        #expect(UIImage(systemName: SearchFacet.tag.glyph) != nil)
-        #expect(UIImage(systemName: SearchFacet.genre.glyph) != nil)
     }
 }

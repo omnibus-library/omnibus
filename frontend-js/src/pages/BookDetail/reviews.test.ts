@@ -9,9 +9,9 @@ import {
 import {
   applyLocally,
   composerSeed,
+  householdAverage,
   isNoChange,
   movesStars,
-  needsReadMore,
   optimisticReviews,
   saveChange,
   spoilerVeiled,
@@ -178,16 +178,27 @@ describe("spoilerVeiled", () => {
   });
 });
 
-describe("needsReadMore", () => {
-  it("clips long or many-lined text", () => {
-    expect(needsReadMore("short")).toBe(false);
-    expect(needsReadMore("x".repeat(421))).toBe(true);
-    expect(needsReadMore("x".repeat(420))).toBe(false);
-    expect(needsReadMore("1\n2\n3\n4\n5\n6\n7")).toBe(true);
-    expect(needsReadMore("1\n2\n3\n4\n5\n6")).toBe(false);
+describe("householdAverage", () => {
+  const othersWhoGave = (...stars: (number | null)[]) =>
+    reviewsOf({
+      others: stars.map((given, i) =>
+        aWireOtherReview({ user_id: 7 + i, stars: given }),
+      ),
+    }).others;
+
+  it("returns the mean of the stars the readers gave", () => {
+    expect(householdAverage(othersWhoGave(5, 4.5, 2.5))).toBe(4);
   });
 
-  it("ignores surrounding whitespace", () => {
-    expect(needsReadMore(`\n\n${"x".repeat(420)}\n\n\n\n\n\n`)).toBe(false);
+  it("leaves out readers who wrote without rating", () => {
+    expect(householdAverage(othersWhoGave(4, null, 3))).toBe(3.5);
+  });
+
+  it("returns null when nobody rated", () => {
+    expect(householdAverage(othersWhoGave(null, null))).toBeNull();
+  });
+
+  it("returns null for an empty household", () => {
+    expect(householdAverage([])).toBeNull();
   });
 });

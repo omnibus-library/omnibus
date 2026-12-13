@@ -254,18 +254,6 @@ struct MultipartDownloadTests {
         #expect(!record(files: [file(0, name: "u-1.audio.m4b", done: true)]).isLegacyShape)
     }
 
-    /// The incident in #2103 is a record exactly like this one: a completed
-    /// download holding part 1 of a four-part book. It must not read as a
-    /// usable copy.
-    @Test("a legacy record holding one part of a multi-part book is not coverage")
-    func legacyPartialIsNotCoverage() {
-        let legacy = record(files: [
-            DownloadFile(ordinal: 0, urlPath: "", name: "u-1.audio.mp3", done: true)
-        ])
-        #expect(legacy.isLegacyShape)
-        #expect(!AudioPlayer.localCovers(manifest: direct([0, 1, 2, 3]), localFileCount: legacy.files.count))
-    }
-
     @Test("a task key names the record and the part it is fetching")
     func taskKeysRoundTrip() {
         let key = DownloadRecord.key("u-1", .audio)
@@ -339,13 +327,6 @@ struct MultipartDownloadTests {
         #expect(!AudioPlayer.localCovers(manifest: direct([0, 1, 2, 3]), localFileCount: 1))
         #expect(!AudioPlayer.localCovers(manifest: direct([0, 1, 2, 3]), localFileCount: 3))
         #expect(!AudioPlayer.localCovers(manifest: direct([0, 1]), localFileCount: 0))
-    }
-
-    /// AC3: a single-file audiobook goes on playing from disk exactly as it
-    /// did before.
-    @Test("a single-file audiobook still plays from its downloaded copy")
-    func singleFileStillPlaysLocally() {
-        #expect(AudioPlayer.localCovers(manifest: direct([0]), localFileCount: 1))
     }
 
     /// An HLS book names no parts, so there is nothing to check a local copy

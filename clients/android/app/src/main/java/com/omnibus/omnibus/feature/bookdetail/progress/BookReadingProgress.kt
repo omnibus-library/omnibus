@@ -30,8 +30,17 @@ data class BookReadingProgress(
  * @property index The chapter's 0-based position in the server's list. The number shown is `index + 1`.
  * @property title The chapter's title, or null when it has none.
  * @property startFraction Where the chapter starts, 0 to 1.
+ * @property spineIndex The spine document the chapter starts in, or null when the server didn't say.
+ * @property anchorPath The CFI step path of the chapter's start inside that document, set only when another chapter
+ *   shares the document.
  */
-data class BookChapter(val index: Int, val title: String?, val startFraction: Float)
+data class BookChapter(
+    val index: Int,
+    val title: String?,
+    val startFraction: Float,
+    val spineIndex: Int? = null,
+    val anchorPath: String? = null,
+)
 
 /**
  * The chapter that contains [fraction]: the last chapter, in start order, that starts at or before it. Equal starts keep
@@ -43,6 +52,15 @@ fun List<BookChapter>.chapterAt(fraction: Float): BookChapter? {
 }
 
 /**
+ * The newest of [records], by its ordering clock (`clientUpdatedAt`, else `updatedAt`); a tie goes to Reading. Null when
+ * there are none.
+ */
+internal fun newestRecord(records: List<ProgressRecord>): ProgressRecord? = records.maxWithOrNull(
+    compareBy<ProgressRecord> { it.clientUpdatedAt ?: it.updatedAt }
+        .thenBy { if (it.format == ProgressFormat.Reading) 1 else 0 },
+)
+
+/**
  * The reading progress for a book from its [records], or null when there are none. The newest record speaks for the
  * book, by its ordering clock (`clientUpdatedAt`, else `updatedAt`); a tie goes to Reading. Audio fields come from the
  * Listening record whenever there is one, even when Reading is newer.
@@ -51,10 +69,7 @@ fun List<BookChapter>.chapterAt(fraction: Float): BookChapter? {
  *   total when the record has none.
  */
 fun bookReadingProgress(records: List<ProgressRecord>, chapters: BookChaptersResult.Success?): BookReadingProgress? {
-    val winner = records.maxWithOrNull(
-        compareBy<ProgressRecord> { it.clientUpdatedAt ?: it.updatedAt }
-            .thenBy { if (it.format == ProgressFormat.Reading) 1 else 0 },
-    ) ?: return null
+    val winner = newestRecord(records) ?: return null
     val listening = records.firstOrNull { it.format == ProgressFormat.Listening }
     val audioTotal = listening?.totalDurationSeconds?.takeIf { it > 0 }
         ?: chapters?.audioTotalSeconds?.takeIf { it > 0 }?.toDouble()

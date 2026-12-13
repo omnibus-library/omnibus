@@ -6,6 +6,7 @@ import com.omnibus.omnibus.data.stats.randomGenreShare
 import com.omnibus.omnibus.data.stats.randomStatsSummary
 import com.omnibus.omnibus.testing.randomInt
 import com.omnibus.omnibus.testing.randomLong
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotContain
@@ -117,7 +118,7 @@ class TimeSplitTest : DescribeSpec({
     describe("whole percents") {
 
         it("add up to exactly 100, whatever the counts") {
-            checkAll(Arb.list(Arb.long(0L..1_000_000L), 1..8)) { counts ->
+            checkAll(seeded(), Arb.list(Arb.long(0L..1_000_000L), 1..8)) { counts ->
                 val percents = wholePercents(counts + randomLong(1L..1_000L))
 
                 percents.sum() shouldBe 100
@@ -169,7 +170,7 @@ class TimeSplitTest : DescribeSpec({
         context("when every active book has a genre") {
 
             it("is not shown, however many more tagged books than active ones there are") {
-                checkAll(10, Arb.int(0..50)) { extra ->
+                checkAll(seeded(iterations = 10), Arb.int(0..50)) { extra ->
                     val active = randomInt(0..50)
 
                     timeSplit(randomStatsSummary().copy(booksActive = active, genreTaggedBooks = active + extra))

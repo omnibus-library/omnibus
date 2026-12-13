@@ -1,5 +1,5 @@
 import type { HouseholdActivity, Insights, ReadStatusValue } from "../../api";
-import { formatLongDate, plural, spacedDuration } from "../../format";
+import { count, formatLongDate, plural, spacedDuration } from "../../format";
 
 /** How many days the spark covers, ending today. */
 export const SPARK_DAYS = 14;
@@ -8,8 +8,6 @@ const DAY_MS = DAY_SECS * 1000;
 
 // Below this a pace estimate multiplies elapsed time by more than nineteen: a guess dressed as a measurement.
 const MIN_PACE_PERCENT = 5;
-
-const count = (n: number, word: string) => `${n} ${word}${plural(n)}`;
 
 export const sessionsLabel = (sessions: number) => count(sessions, "session");
 

@@ -5,15 +5,14 @@ import { Loading } from "../../components/Loading/Loading";
 import { useCurrentUser } from "../../session";
 import { EmptyNote } from "./EmptyNote";
 import { JournalEntryCard } from "./JournalEntryCard";
-import { journalQuery, reviewsQuery, useWish } from "./queries";
-import { quietReadersNote } from "./quietReaders";
-import "./HighlightsJournal.css";
+import { journalQuery, useWish } from "./queries";
+import "./Journal.css";
 
 const TITLE_ID = "bp-journal-title";
 
 type JournalProps = {
   book: BookDetail;
-  /** Opens the composer, which the tab keeps so a change of layout can't close it. */
+  /** Opens the composer, which the Reviews tab keeps so the reviews loading can't close it. */
   onCompose: () => void;
 };
 
@@ -41,15 +40,7 @@ export function Journal({ book, onCompose }: JournalProps) {
 function JournalFeed({ book, onCompose }: JournalProps) {
   const viewer = useCurrentUser();
   const feed = useQuery(journalQuery(book.uuid));
-  // Who else rated, to say so when they have written nothing.
-  const reviews = useQuery(reviewsQuery(book.uuid));
   const entries = feed.data;
-  const writers = new Set(entries?.map((e) => e.author.id));
-  const quiet = quietReadersNote(
-    (reviews.data?.others ?? [])
-      .filter((other) => !writers.has(other.reader.id))
-      .map((other) => other.reader.name),
-  );
   return (
     <section
       className="bp-journal"
@@ -95,24 +86,17 @@ function JournalFeed({ book, onCompose }: JournalProps) {
           journal.
         </EmptyNote>
       ) : (
-        <>
-          <ul className="bp-journal-list" data-testid="journal-list">
-            {entries.map((entry) => (
-              <li key={entry.id}>
-                <JournalEntryCard
-                  uuid={book.uuid}
-                  entry={entry}
-                  viewer={viewer}
-                />
-              </li>
-            ))}
-          </ul>
-          {quiet && (
-            <EmptyNote heading="h3" title="Household" testId="journal-quiet">
-              {quiet}
-            </EmptyNote>
-          )}
-        </>
+        <ul className="bp-journal-list" data-testid="journal-list">
+          {entries.map((entry) => (
+            <li key={entry.id}>
+              <JournalEntryCard
+                uuid={book.uuid}
+                entry={entry}
+                viewer={viewer}
+              />
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

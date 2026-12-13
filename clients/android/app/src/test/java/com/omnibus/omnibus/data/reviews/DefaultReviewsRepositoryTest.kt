@@ -14,6 +14,7 @@ import com.omnibus.omnibus.testing.ScriptedServer
 import com.omnibus.omnibus.testing.dropped
 import com.omnibus.omnibus.testing.mockAndroidLog
 import com.omnibus.omnibus.testing.nextRequest
+import com.omnibus.omnibus.testing.pausedDispatcher
 import com.omnibus.omnibus.testing.randomLong
 import com.omnibus.omnibus.testing.randomOf
 import com.omnibus.omnibus.testing.randomString
@@ -29,7 +30,6 @@ import io.kotest.property.Exhaustive
 import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.of
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -37,9 +37,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -101,11 +101,6 @@ private fun reviewsOf(state: ReviewsState): BookReviews = (state as ReviewsState
 
 private fun ratingPatch(rating: Float?): ReviewPatch = ReviewPatch(rating = Patch.Set(rating))
 
-/** Waits until the shared state for [uuid] is [expected]. */
-private suspend fun ReviewsRepository.awaitState(uuid: String, expected: ReviewsState) {
-    withTimeout(5_000) { getReviewsFlow(uuid).first { it == expected } }
-}
-
 class DefaultReviewsRepositoryTest : DescribeSpec({
 
     // By default everything runs unconfined on the calling thread, so the state has settled when a call returns.
@@ -127,6 +122,9 @@ class DefaultReviewsRepositoryTest : DescribeSpec({
         applicationScope = applicationScope,
     )
 
+    /** A [sut] whose requests wait on [io] until the test runs them, so one can be left in flight on one thread. */
+    fun ScriptedServer.pausedSut(io: TestDispatcher): DefaultReviewsRepository = sut(url, ioDispatcher = io)
+
     /** A [sut] that runs HTTP on real threads, which lets a test hold a request open. */
     fun ScriptedServer.threadedSut(monitor: ConnectivityMonitor = TestConnectivityMonitor()): DefaultReviewsRepository =
         sut(url, monitor, scope, Dispatchers.IO)
@@ -136,6 +134,13 @@ class DefaultReviewsRepositoryTest : DescribeSpec({
         script.answer("GET", reply(200, body))
         repository.refresh(uuid)
         nextRequest()
+    }
+
+    /** [load] for a repository whose IO runs on [io]. */
+    fun ScriptedServer.load(repository: ReviewsRepository, io: TestDispatcher, uuid: String, body: String) {
+        script.answer("GET", reply(200, body))
+        scope.launch(Dispatchers.Unconfined) { repository.refresh(uuid) }
+        io.scheduler.runCurrent()
     }
 
     beforeSpec { mockAndroidLog() }
@@ -504,18 +509,20 @@ class DefaultReviewsRepositoryTest : DescribeSpec({
                     val mine = randomMine()
                     val rating = otherRating(mine.rating)
                     val saved = randomMine()
-                    val gate = CountDownLatch(1)
-                    val repository = threadedSut()
-                    load(repository, uuid, reviewsBody(mine))
-                    script.answer("PATCH", reply(200, saved.toJson().toString()), gate)
+                    val io = pausedDispatcher()
+                    val repository = pausedSut(io)
+                    load(repository, io, uuid, reviewsBody(mine))
+                    script.answer("PATCH", reply(200, saved.toJson().toString()))
                     script.answer("GET", reply(200, reviewsBody(saved)))
 
-                    val write = scope.async { repository.updateMyReview(uuid, ratingPatch(rating)) }
+                    val write = scope.async(Dispatchers.Unconfined) {
+                        repository.updateMyReview(uuid, ratingPatch(rating))
+                    }
 
-                    repository.awaitState(uuid, loaded(mine.copy(rating = rating)))
-                    gate.countDown()
+                    repository.getReviewsFlow(uuid).first() shouldBe loaded(mine.copy(rating = rating))
+                    io.scheduler.runCurrent()
                     write.await() shouldBe ReviewWriteResult.Saved(saved)
-                    repository.awaitState(uuid, loaded(saved))
+                    repository.getReviewsFlow(uuid).first() shouldBe loaded(saved)
                 }
             }
         }
@@ -741,8 +748,10 @@ class DefaultReviewsRepositoryTest : DescribeSpec({
 
                         val a = scope.async { repository.updateMyReview(uuid, ratingPatch(older)) }
                         nextRequest()
-                        val b = scope.async { repository.updateMyReview(uuid, ratingPatch(newer)) }
-                        repository.awaitState(uuid, optimistic)
+                        // UNDISPATCHED: the newer write is pending before the older one is answered.
+                        val b = scope.async(start = CoroutineStart.UNDISPATCHED) {
+                            repository.updateMyReview(uuid, ratingPatch(newer))
+                        }
                         gateA.countDown()
                         a.await()
 
@@ -771,8 +780,10 @@ class DefaultReviewsRepositoryTest : DescribeSpec({
 
                         val a = scope.async { repository.updateMyReview(uuid, ratingPatch(older)) }
                         nextRequest()
-                        val b = scope.async { repository.updateMyReview(uuid, ratingPatch(newer)) }
-                        repository.awaitState(uuid, optimistic)
+                        // UNDISPATCHED: the newer write is pending before the older one is answered.
+                        val b = scope.async(start = CoroutineStart.UNDISPATCHED) {
+                            repository.updateMyReview(uuid, ratingPatch(newer))
+                        }
                         gateA.countDown()
                         a.await()
 
@@ -790,7 +801,8 @@ class DefaultReviewsRepositoryTest : DescribeSpec({
                     val (older, newer) = twoOtherRatings(mine.rating)
                     val gate = CountDownLatch(1)
                     val getGate = CountDownLatch(1)
-                    val repository = threadedSut()
+                    // Unconfined IO: a write that isn't held back sends its PATCH before the call that made it returns.
+                    val repository = sut(url, applicationScope = scope)
                     load(repository, uuid, reviewsBody(mine))
                     script.answer("PATCH", reply(200, randomMine().toJson().toString()), gate)
                     script.answer("PATCH", reply(200, randomMine().toJson().toString()))
@@ -800,10 +812,9 @@ class DefaultReviewsRepositoryTest : DescribeSpec({
 
                     val a = scope.async { repository.updateMyReview(uuid, ratingPatch(older)) }
                     nextRequest()
-                    val b = scope.async { repository.updateMyReview(uuid, ratingPatch(newer)) }
+                    val b = scope.async(Dispatchers.Unconfined) { repository.updateMyReview(uuid, ratingPatch(newer)) }
 
-                    // There is no event for "a request was not sent", so this waits a bounded time for one to arrive.
-                    server.takeRequest(300, TimeUnit.MILLISECONDS).shouldBeNull()
+                    server.requestCount shouldBe 2
                     gate.countDown()
                     listOf(a, b).awaitAll()
                     getGate.countDown()
@@ -817,18 +828,19 @@ class DefaultReviewsRepositoryTest : DescribeSpec({
                 withScriptedServer {
                     val uuid = randomString()
                     val saved = randomMine()
-                    val gate = CountDownLatch(1)
-                    val repository = threadedSut()
-                    load(repository, uuid, reviewsBody())
-                    script.answer("PATCH", reply(200, saved.toJson().toString()), gate)
+                    val io = pausedDispatcher()
+                    val repository = pausedSut(io)
+                    load(repository, io, uuid, reviewsBody())
+                    script.answer("PATCH", reply(200, saved.toJson().toString()))
                     script.answer("GET", reply(200, reviewsBody(saved)))
 
-                    val caller = scope.launch { repository.updateMyReview(uuid, ratingPatch(randomRating())) }
-                    nextRequest()
-                    caller.cancelAndJoin()
-                    gate.countDown()
+                    val caller = scope.launch(Dispatchers.Unconfined) {
+                        repository.updateMyReview(uuid, ratingPatch(randomRating()))
+                    }
+                    caller.cancel()
+                    io.scheduler.runCurrent()
 
-                    repository.awaitState(uuid, loaded(saved))
+                    repository.getReviewsFlow(uuid).first() shouldBe loaded(saved)
                 }
             }
         }
@@ -980,17 +992,16 @@ class DefaultReviewsRepositoryTest : DescribeSpec({
             it("TC-20: shows no review") {
                 withScriptedServer {
                     val uuid = randomString()
-                    val gate = CountDownLatch(1)
-                    val repository = threadedSut()
-                    load(repository, uuid, reviewsBody(randomMine()))
-                    script.answer("DELETE", reply(204), gate)
+                    val io = pausedDispatcher()
+                    val repository = pausedSut(io)
+                    load(repository, io, uuid, reviewsBody(randomMine()))
+                    script.answer("DELETE", reply(204))
                     script.answer("GET", reply(200, reviewsBody()))
 
-                    val write = scope.async { repository.deleteMyReview(uuid) }
+                    scope.launch(Dispatchers.Unconfined) { repository.deleteMyReview(uuid) }
 
-                    repository.awaitState(uuid, loaded())
-                    gate.countDown()
-                    write.await()
+                    repository.getReviewsFlow(uuid).first() shouldBe loaded()
+                    io.scheduler.runCurrent()
                 }
             }
         }

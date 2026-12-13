@@ -8,6 +8,7 @@ import com.omnibus.omnibus.data.network.TestAuthTokenProvider
 import com.omnibus.omnibus.data.network.TestServerBaseUrlProvider
 import com.omnibus.omnibus.testing.dropped
 import com.omnibus.omnibus.testing.mockAndroidLog
+import com.omnibus.omnibus.testing.pausedDispatcher
 import com.omnibus.omnibus.testing.randomLong
 import com.omnibus.omnibus.testing.randomString
 import com.omnibus.omnibus.testing.reply
@@ -22,19 +23,13 @@ import io.kotest.property.Exhaustive
 import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.collection
 import io.kotest.property.exhaustive.of
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.HttpUrl
@@ -330,33 +325,21 @@ class DefaultDeletionRepositoryTest : DescribeSpec({
 
         context("when the caller is cancelled mid-request") {
             it("#121 TC-26: lets the POST finish in the application scope") {
-                withMockServer { server ->
-                    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-                    val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-                    try {
-                        val gate = CountDownLatch(1)
-                        server.dispatcher = object : Dispatcher() {
-                            override fun dispatch(request: RecordedRequest): MockResponse {
-                                gate.await(5, TimeUnit.SECONDS)
-                                return reply(200, "{}")
-                            }
-                        }
-                        val repository = sut(server.url("/"), applicationScope, Dispatchers.IO)
+                withMockServer(reply(200, "{}")) { server ->
+                    val io = pausedDispatcher()
+                    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+                    val repository = sut(server.url("/"), applicationScope, io)
 
-                        val caller = callerScope.launch {
-                            repository.deleteItems(randomString(), setOf(randomLong()), emptySet())
-                        }
-                        server.nextRequest()
-                        val post = applicationScope.coroutineContext.job.children.single()
-                        caller.cancelAndJoin()
-                        gate.countDown()
-
-                        withTimeout(5_000) { post.join() }
-                        post.isCancelled shouldBe false
-                    } finally {
-                        applicationScope.cancel()
-                        callerScope.cancel()
+                    val caller = CoroutineScope(Dispatchers.Unconfined).launch {
+                        repository.deleteItems(randomString(), setOf(randomLong()), emptySet())
                     }
+                    val post = applicationScope.coroutineContext.job.children.single()
+                    caller.cancel()
+                    io.scheduler.runCurrent()
+
+                    post.isCompleted shouldBe true
+                    post.isCancelled shouldBe false
+                    server.requestCount shouldBe 1
                 }
             }
         }

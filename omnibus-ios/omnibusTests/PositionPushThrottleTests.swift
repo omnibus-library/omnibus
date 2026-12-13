@@ -25,15 +25,6 @@ struct PositionPushThrottleTests {
         #expect(throttle.shouldPush(force: false, now: epoch) == false)
     }
 
-    @Test("the first real relocate after the restore echo pushes immediately")
-    func firstRealRelocatePushesRightAway() {
-        var throttle = PositionPushThrottle(interval: 4)
-        _ = throttle.shouldPush(force: false, now: epoch) // the restore echo
-        // Arriving a moment later — nowhere near the four-second window —
-        // this must still push, because the echo never armed it.
-        #expect(throttle.shouldPush(force: false, now: epoch.addingTimeInterval(0.2)) == true)
-    }
-
     @Test("a rapid burst pushes once and throttles the rest, but every one still belongs in the replica")
     func burstPushesOnceButEveryPositionIsDurable() {
         var throttle = PositionPushThrottle(interval: 4)

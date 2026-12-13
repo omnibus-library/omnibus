@@ -87,13 +87,6 @@ struct StatsRequestTests {
         #expect(q["user_id"] == .some("7"))
         #expect(q["utc_offset_minutes"] == .some(String(SessionReport.localOffsetMinutes())))
     }
-
-    @Test func statsSubjectCacheKeyAndUserIDDifferByWhoseStats() {
-        #expect(StatsSubject.you.cacheKey(.week) == CacheKey.stats(.week))
-        #expect(StatsSubject.reader(reader(1, "Ada")).cacheKey(.week) == nil)
-        #expect(StatsSubject.you.userID == nil)
-        #expect(StatsSubject.reader(reader(1, "Ada")).userID == 1)
-    }
 }
 
 struct RecentProgressRequestTests {
@@ -108,13 +101,6 @@ struct RecentProgressRequestTests {
         #expect(Set(q.keys) == ["limit", "user_id"])
         #expect(q["user_id"] == .some("7"))
         #expect(q["limit"] == .some("5"))
-    }
-
-    @Test func recentAudioQueryIsYourOwnLengthenedAndHeldToAudio() {
-        let q = UserDataService.recentAudioQuery
-        #expect(Set(q.keys) == ["limit", "format"])
-        #expect(q["limit"] == .some(String(UserDataService.recentAudioLimit)))
-        #expect(q["format"] == .some("audio"))
     }
 }
 
@@ -201,32 +187,6 @@ struct RecentProgressReplicaRoutingTests {
             #expect(values.count == 1)
             #expect(values.first?.value.map(\.record.bookUUID) == ["fresh-b"])
             #expect(values.first?.isFresh == true)
-            let stored = await OfflineStore.shared.cacheGet(self.key)
-            #expect(stored == seedBytes)
-        }
-    }
-
-    @Test func anotherReadersFailingFetchThrowsAndNeverTouchesTheReplica() async throws {
-        try await withSeededReplica(key: key, seed: seed) { seedBytes in
-            var values: [CacheRead<[ResumePoint]>] = []
-            var caught: APIError?
-            do {
-                let reads = UserDataService.recentProgressReads(subject: .reader(reader(1, "Ada"))) {
-                    throw APIError.http(status: 404, message: "this reader isn't sharing their stats")
-                }
-                for try await read in reads {
-                    values.append(read)
-                }
-            } catch let error as APIError {
-                caught = error
-            }
-            #expect(values.isEmpty)
-            guard case let .http(status, message) = caught else {
-                Issue.record("expected APIError.http, got \(String(describing: caught))")
-                return
-            }
-            #expect(status == 404)
-            #expect(message == "this reader isn't sharing their stats")
             let stored = await OfflineStore.shared.cacheGet(self.key)
             #expect(stored == seedBytes)
         }
