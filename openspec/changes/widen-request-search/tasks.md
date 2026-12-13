@@ -21,17 +21,17 @@
 
 ## 2. Running the ladder
 
-- [ ] 2.1 Rework `attempt` in `db/src/requests/search.rs`: ask each query in turn, merge by `guid`, re-rank the merged set against the full title and author after each query, and stop at the first best match. Verify with wiremock tests in `db/src/requests/search/tests.rs` that match on the `query` parameter:
+- [x] 2.1 Rework `attempt` in `db/src/requests/search.rs`: ask each query in turn, merge by `guid`, re-rank the merged set against the full title and author after each query, and stop at the first best match. Verify with wiremock tests in `db/src/requests/search/tests/ladder.rs` that match on the `query` parameter:
   - `run_search_reaches_choose_when_only_the_short_title_finds_the_release`
   - `run_search_asks_one_query_when_the_full_title_finds_the_best_match`, with the mock's `expect(1)`
   - `run_search_offers_a_release_two_queries_returned_once`
   - `run_search_never_badges_a_sibling_book_found_by_the_short_title`
   - `run_search_searches_the_audiobook_category_with_the_same_queries`
-- [ ] 2.2 Keep the ebook conversion check to one probe per attempt, asked only once a result names a convertible format. Verify the existing `offers_an_azw3_version_when_ebook_convert_runs` and `drops_an_azw3_version_when_ebook_convert_does_not_run` still pass.
+- [x] 2.2 Keep the ebook conversion check to one probe per attempt, asked only once a result names a convertible format. Verify the existing `offers_an_azw3_version_when_ebook_convert_runs` and `drops_an_azw3_version_when_ebook_convert_does_not_run` still pass.
 - [ ] 2.3 Handle a failing query: with a kept result already found, stop and finish at choosing; with none, go through `search_error` as today. Verify with:
   - `run_search_reaches_choose_when_prowlarr_fails_after_a_kept_result`
   - the existing retry and `search_failed` tests, unchanged and still passing
-- [ ] 2.4 Log each query at info with the request id, query, result count and kept count. Verify by reading the lines in `docker logs` / the dev server output during 4.3.
+- [x] 2.4 Log each query at info with the request id, query, result count and kept count. Verify by reading the lines in `docker logs` / the dev server output during 4.3.
 
 ## 3. The not-found detail
 

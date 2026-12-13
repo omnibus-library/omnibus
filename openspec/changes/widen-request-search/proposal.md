@@ -38,7 +38,7 @@ None. No spec covers book requests yet.
 
 ## Impact
 
-- `db/src/requests/search.rs`: builds and runs the ladder, merges results and writes the new not-found detail. Its tests in `db/src/requests/search/tests.rs` drive the ladder against a mock Prowlarr.
+- `db/src/requests/search.rs`: builds and runs the ladder, merges results and writes the new not-found detail. Its tests in `db/src/requests/search/tests/` drive the ladder against a mock Prowlarr.
 - `db/src/requests/prowlarr.rs`: reads the indexer list (`/api/v1/indexer`) to name the indexers that are off.
 - `db/src/requests/rank.rs`: keeps a release that matches the short title, with scores and the best-match badge unchanged, since both stay on the full title.
 - No REST, wire type, migration or client change: the stuck detail is free text the clients show as-is.

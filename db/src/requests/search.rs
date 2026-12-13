@@ -1,17 +1,21 @@
-//! Runs the search behind a `looking` request: asks Prowlarr for the book's title and first
-//! author, ranks what comes back and records the outcome. A request ends `choose` when
-//! some version survived, else `stuck`; the word the reader sees is the same for both
-//! reasons, but the reason and the detail, which says what was searched and found, differ. A Prowlarr that is briefly
-//! unreachable or rate limiting is retried for a while before the request gives up.
+//! Runs the search behind a `looking` request: asks Prowlarr a ladder of queries for the book,
+//! one at a time, merges and ranks what comes back and records the outcome. The ladder stops
+//! at the first best match; see [`queries`]. A request ends `choose` when some version
+//! survived, else `stuck`; the word the reader sees is the same for both reasons, but the
+//! reason and the detail, which says what was searched and found, differ. A Prowlarr that is
+//! briefly unreachable or rate limiting is retried for a while before the request gives up.
 
 pub mod queries;
 
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use omnibus_shared::{ReleaseProtocol, RequestKind, RequestState, StuckReason};
 use sqlx::SqlitePool;
 
-use super::prowlarr::Prowlarr;
+use queries::search_queries;
+
+use super::prowlarr::{Prowlarr, ProwlarrRelease};
 use super::rank::{names_convertible, rank, Ranked, Rejection};
 use super::store::{self, RequestError, SearchOutcome};
 use super::ConnectionError;
@@ -61,7 +65,7 @@ pub async fn run_search_with(
     let began = Instant::now();
     let mut wait = patience.first_wait;
     let outcome = loop {
-        match attempt(pool, &request.book_uuid, request.kind).await {
+        match attempt(pool, id, &request.book_uuid, request.kind).await {
             Attempt::Done(outcome) => break outcome,
             Attempt::Transient(outcome) if began.elapsed() + wait > patience.budget => {
                 break outcome;
@@ -114,7 +118,7 @@ fn search_error(e: ConnectionError) -> Attempt {
     }
 }
 
-async fn attempt(pool: &SqlitePool, book_uuid: &str, kind: RequestKind) -> Attempt {
+async fn attempt(pool: &SqlitePool, id: i64, book_uuid: &str, kind: RequestKind) -> Attempt {
     let book = match crate::get_book_by_uuid(pool, book_uuid).await {
         Ok(Some(book)) => book,
         Ok(None) => return failed("the book no longer exists"),
@@ -143,37 +147,88 @@ async fn attempt(pool: &SqlitePool, book_uuid: &str, kind: RequestKind) -> Attem
         Ok(p) => p,
         Err(e) => return failed(prowlarr_says(&e)),
     };
-    let query = format!("{title} {author}");
-    let releases = match prowlarr.search(query.trim(), kind).await {
-        Ok(releases) => releases,
+    let wanted = config.download_client_kind.protocol();
+    let queries = search_queries(&title, &author);
+    let search = Search {
+        pool,
+        prowlarr: &prowlarr,
+        request: id,
+        kind,
+        title: &title,
+        author: &author,
+        wanted,
+    };
+    let ranked = match search.climb(&queries).await {
+        Ok(ranked) => ranked,
         Err(e) => return search_error(e),
     };
-    // Probed only when a result could use it: the check spawns the converter. Audiobooks are
-    // never converted.
-    let convertible = kind == RequestKind::Ebook
-        && names_convertible(&releases)
-        && conversion_available(pool).await;
-    let ranked = rank(
-        releases,
-        &title,
-        &author,
-        kind,
-        config.download_client_kind.protocol(),
-        convertible,
-    );
     if ranked.iter().all(|r| r.rejected) {
-        let detail = not_found_detail(
-            query.trim(),
-            &ranked,
-            config.download_client_kind.protocol(),
-            failing_indexers(&prowlarr).await,
-        );
+        let detail = not_found_detail(&queries, &ranked, wanted, failing_indexers(&prowlarr).await);
         return Attempt::Done(SearchOutcome::Stuck {
             reason: StuckReason::NotFound,
             detail: Some(detail),
         });
     }
     Attempt::Done(SearchOutcome::Found(ranked))
+}
+
+/// One request's search: who asks Prowlarr for which book, and how it can be fetched.
+struct Search<'a> {
+    pool: &'a SqlitePool,
+    prowlarr: &'a Prowlarr,
+    request: i64,
+    kind: RequestKind,
+    title: &'a str,
+    author: &'a str,
+    wanted: ReleaseProtocol,
+}
+
+impl Search<'_> {
+    /// Ask each of `queries` in turn, merging every answer into one set of releases and ranking
+    /// it against the full title and author, until the top result is a best match.
+    async fn climb(&self, queries: &[String]) -> Result<Vec<Ranked>, ConnectionError> {
+        let mut releases: Vec<ProwlarrRelease> = Vec::new();
+        // Asked once, as the check spawns the converter, and only when a result could use it.
+        let mut convertible: Option<bool> = None;
+        let mut ranked = Vec::new();
+        for query in queries {
+            let found = self.prowlarr.search(query, self.kind).await?;
+            let results = found.len();
+            let guids: HashSet<String> = found.iter().map(|r| r.guid.clone()).collect();
+            releases.extend(found);
+            let mut seen = HashSet::new();
+            releases.retain(|r| seen.insert(r.guid.clone()));
+            if convertible.is_none()
+                && self.kind == RequestKind::Ebook
+                && names_convertible(&releases)
+            {
+                convertible = Some(conversion_available(self.pool).await);
+            }
+            ranked = rank(
+                releases.clone(),
+                self.title,
+                self.author,
+                self.kind,
+                self.wanted,
+                convertible.unwrap_or(false),
+            );
+            let kept = ranked
+                .iter()
+                .filter(|r| !r.rejected && guids.contains(&r.release.guid))
+                .count();
+            tracing::info!(
+                request = self.request,
+                query,
+                results,
+                kept,
+                "searched Prowlarr"
+            );
+            if ranked.first().is_some_and(|r| r.best_match) {
+                break;
+            }
+        }
+        Ok(ranked)
+    }
 }
 
 /// Whether `ebook-convert` runs, so AZW3 and MOBI versions can be added. An unreadable
@@ -191,7 +246,7 @@ async fn conversion_available(pool: &SqlitePool) -> bool {
 /// What a search that ended `not_found` says for itself: what was asked, how many results
 /// came back, why each was dropped, and which indexers were down.
 fn not_found_detail(
-    query: &str,
+    queries: &[String],
     ranked: &[Ranked],
     wanted: ReleaseProtocol,
     indexers: Option<String>,
@@ -236,7 +291,8 @@ fn not_found_detail(
             n => Some(format!("{n} {many}")),
         })
         .collect();
-    let mut detail = format!("searched for “{query}”: {came_back}");
+    let searched: Vec<String> = queries.iter().map(|q| format!("“{q}”")).collect();
+    let mut detail = format!("searched for {}: {came_back}", searched.join(", "));
     if !why.is_empty() {
         detail.push_str(": ");
         detail.push_str(&why.join(", "));

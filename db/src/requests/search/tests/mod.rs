@@ -6,13 +6,27 @@ use omnibus_shared::{
 use serde_json::{json, Value};
 use sqlx::SqlitePool;
 use wiremock::matchers::{header, method, path, query_param};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
 use crate::physical::FilelessBook;
 use crate::requests::store::{self, RequestRow};
 use crate::test_support::{closed_port_url, EnvVarGuard};
 
 use super::*;
+
+mod ladder;
+
+const MOMS_TITLE: &str = "Moms on Call – Toddlers: 15 Months-4 Years";
+const MOMS_AUTHOR: &str = "Laura Hunter, RN";
+/// What the ladder asks for the Moms on Call book, in order.
+const MOMS_QUERIES: [&str; 6] = [
+    "Moms on Call – Toddlers: 15 Months-4 Years",
+    "Moms on Call",
+    "Toddlers: 15 Months-4 Years",
+    "Moms on Call Toddlers 15 Months 4 Years",
+    "Moms on Call – Toddlers: 15 Months-IV Years",
+    "Moms on Call Hunter",
+];
 
 fn patience(budget_ms: u64, first_wait_ms: u64) -> Patience {
     Patience {
@@ -62,11 +76,20 @@ async fn looking_request(pool: &SqlitePool) -> i64 {
 }
 
 async fn looking_request_of(pool: &SqlitePool, kind: RequestKind) -> i64 {
+    looking_request_for(pool, kind, "Dracula", "Bram Stoker").await
+}
+
+async fn looking_request_for(
+    pool: &SqlitePool,
+    kind: RequestKind,
+    title: &str,
+    author: &str,
+) -> i64 {
     let uuid = crate::physical::create_fileless_book(
         pool,
         FilelessBook {
-            title: "Dracula".to_string(),
-            authors: vec!["Bram Stoker".to_string()],
+            title: title.to_string(),
+            authors: vec![author.to_string()],
             isbn: None,
             pubdate: None,
             description: None,
@@ -83,14 +106,57 @@ async fn looking_request_of(pool: &SqlitePool, kind: RequestKind) -> i64 {
         .id
 }
 
+/// Answer every search with `body`, whatever it asks for.
 async fn mount_search(server: &MockServer, body: Value) {
     Mock::given(method("GET"))
         .and(path("/api/v1/search"))
         .and(header("x-api-key", "indexer-key"))
-        .and(query_param("query", "Dracula Bram Stoker"))
         .respond_with(ResponseTemplate::new(200).set_body_json(body))
         .mount(server)
         .await;
+}
+
+/// Answer a search for exactly `query` with `body`. Mount it before [`mount_search`]: the
+/// first mock that matches answers.
+async fn mount_search_for(server: &MockServer, query: &str, body: Value) {
+    Mock::given(method("GET"))
+        .and(path("/api/v1/search"))
+        .and(query_param("query", query))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .mount(server)
+        .await;
+}
+
+/// Every search Prowlarr was asked, in order.
+async fn search_calls(server: &MockServer) -> Vec<Request> {
+    let calls = server.received_requests().await.unwrap();
+    calls
+        .into_iter()
+        .filter(|call| call.url.path() == "/api/v1/search")
+        .collect()
+}
+
+fn param(call: &Request, name: &str) -> Option<String> {
+    let mut pairs = call.url.query_pairs();
+    pairs
+        .find(|(key, _)| key == name)
+        .map(|(_, v)| v.into_owned())
+}
+
+/// The `query` of every search Prowlarr was asked, in order.
+async fn asked_queries(server: &MockServer) -> Vec<String> {
+    let calls = search_calls(server).await;
+    calls
+        .iter()
+        .filter_map(|call| param(call, "query"))
+        .collect()
+}
+
+fn release_named(guid: &str, title: &str) -> Value {
+    json!({
+        "guid": guid, "title": title, "size": 900000, "seeders": 12, "indexer": "Books",
+        "downloadUrl": format!("http://prowlarr/{guid}/download"), "categories": [{"id": 7020}],
+    })
 }
 
 async fn mount_indexer_status(server: &MockServer, body: Value) {
@@ -260,7 +326,7 @@ mod run_search {
         assert_eq!(
             stuck.stuck_detail.as_deref(),
             Some(
-                "searched for “Dracula Bram Stoker”: no results came back; \
+                "searched for “Dracula”, “Dracula Stoker”: no results came back; \
                  indexer 3 disabled until 2030-01-01T00:00:00Z"
             )
         );
@@ -278,7 +344,7 @@ mod run_search {
 
         assert_eq!(
             row(&pool, id).await.stuck_detail.as_deref(),
-            Some("searched for “Dracula Bram Stoker”: no results came back")
+            Some("searched for “Dracula”, “Dracula Stoker”: no results came back")
         );
     }
 
@@ -302,7 +368,7 @@ mod run_search {
         assert_eq!(
             row(&pool, id).await.stuck_detail.as_deref(),
             Some(
-                "searched for “Dracula Bram Stoker”: 2 results came back: \
+                "searched for “Dracula”, “Dracula Stoker”: 2 results came back: \
                  2 were usenet releases the download client can't fetch"
             )
         );
@@ -327,7 +393,7 @@ mod run_search {
         assert_eq!(
             row(&pool, id).await.stuck_detail.as_deref(),
             Some(
-                "searched for “Dracula Bram Stoker”: 1 result came back: \
+                "searched for “Dracula”, “Dracula Stoker”: 1 result came back: \
                  1 was a torrent release the download client can't fetch"
             )
         );
@@ -359,7 +425,7 @@ mod run_search {
         assert_eq!(
             row(&pool, id).await.stuck_detail.as_deref(),
             Some(
-                "searched for “Dracula Bram Stoker”: 3 results came back: \
+                "searched for “Dracula”, “Dracula Stoker”: 3 results came back: \
                  1 didn't match the book's title and author, \
                  1 was a usenet release the download client can't fetch, \
                  1 had a format, size or seeder count that can't be used"
