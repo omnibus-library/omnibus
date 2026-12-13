@@ -8063,7 +8063,7 @@
           "Requests"
         ],
         "summary": "Undo a cancel",
-        "description": "Takes a cancel back while its grace lasts (until `cancel_at`), putting the request in the\nstate it was cancelled from; a request cancelled while looking searches again, which counts\nas a start. After the grace the download is stopped and cannot be undone, nor can a cancel\nonce you started another request for the same book. Only a reader who can pick versions, an\nadmin, or the reader who made the request while they can ask for books, can do this.",
+        "description": "Takes a cancel back while its grace lasts (until `cancel_at`), putting the request in the\nstate it was cancelled from; a request cancelled while looking searches again, which counts\nas a start. After the grace the download is stopped and cannot be undone, nor can a cancel\nonce you started another request for the same book. A request cancelled while stuck goes\nback to stuck whatever you have started since, and counts as no start. Only a reader who can\npick versions, an admin, or the reader who made the request while they can ask for books,\ncan do this.",
         "operationId": "undo_cancel_book_request",
         "parameters": [
           {
@@ -8098,10 +8098,10 @@
             "description": "Book requests are off on this server, or there is no such request."
           },
           "409": {
-            "description": "The request isn't cancelled, the undo grace has ended, or you have started another request for this book."
+            "description": "The request isn't cancelled, the undo grace has ended, or you have started another request for this book (a request cancelled while stuck is restored regardless)."
           },
           "429": {
-            "description": "You started too many requests lately, or have too many in progress to restore this one."
+            "description": "You started too many requests lately, or have too many in progress to restore this one (a request cancelled while stuck is restored regardless)."
           }
         }
       }
