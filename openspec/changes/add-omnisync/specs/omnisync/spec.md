@@ -109,24 +109,64 @@ A book SHALL map positions through the existing tiers, exactly as before this ch
 - **WHEN** a linked reader switches formats while the book's map is being generated
 - **THEN** the position maps by matched chapters or percentage, as it did before this change
 
-### Requirement: A map below 90% coverage fails
-Coverage SHALL be the share of the ebook's narrated words that the map matched. A generation that ends with coverage below 90% SHALL fail with a reason that gives the share matched, and SHALL NOT be used. A map at 90% or above SHALL be used, and positions in an unmatched stretch longer than one chapter SHALL map through the existing tiers for that stretch.
+### Requirement: Matching picks up again after a cut
+When the audio leaves out a stretch of the ebook's text, matching SHALL find where the audio picks up and continue from there, so the words after the cut can still match. The text the audio left out SHALL count as unmatched.
+
+#### Scenario: Pages cut from a chapter
+- **WHEN** a recording leaves out three pages from the middle of chapter 9
+- **THEN** the words after the cut match, and the three pages are unmatched
+
+#### Scenario: A whole chapter cut
+- **WHEN** a recording leaves out chapter 14 entirely, and the ebook's chapters don't pair with the audio's chapter marks
+- **THEN** matching picks up again at chapter 15
+
+### Requirement: A map is judged on its text and its audio
+Text matched SHALL be the share of the ebook's narrated words the map matched, leaving out a trailing run of whole documents with almost none of their words matched, up to 15% of the narrated words. Audio matched SHALL be the share of the audio, in 30-second stretches, holding a matched word. A generation SHALL fail, with a reason giving the share, when audio matched is below 80% or text matched is below 50%, and SHALL NOT be used.
 
 #### Scenario: Wrong pair picked
 - **WHEN** an admin generates a map for an EPUB and an audiobook of different books, and 4% of the words match
 - **THEN** the map fails, the sync row says it couldn't match and that only 4% of the text lined up, and readers keep today's sync
 
-#### Scenario: Abridged recording
-- **WHEN** a map's audio skips sections of the ebook and 84% of the words match
-- **THEN** the map fails, and readers keep today's sync
+#### Scenario: Audio that doesn't follow the text
+- **WHEN** 70% of the text matches but only 60% of the audio holds a matched word
+- **THEN** the map fails, and the sync row says only 60% of the audio lined up
 
-#### Scenario: Short gap in a usable map
-- **WHEN** a map reaches 96% coverage and its audio skips one long chapter the ebook contains
-- **THEN** the map is used, positions in matched chapters map by word, and positions in the skipped chapter map through the existing tiers
+#### Scenario: Ebook-only text at the end
+- **WHEN** the ebook ends with a bonus chapter and acknowledgments the audiobook doesn't narrate, 10% of its words, and the rest matches 96%
+- **THEN** text matched leaves that text out, and the map is used as matched word by word
 
 #### Scenario: Regenerating below the floor
-- **WHEN** an admin regenerates a book whose map is ready, and the new run reaches only 80% coverage
+- **WHEN** an admin regenerates a book whose map is ready, and the new run matches only 40% of the text
 - **THEN** the new run fails and the previous map stays in use
+
+### Requirement: A recording that stops early fails
+When the trailing run of documents with almost none of their words matched holds more than 15% of the narrated words, the generation SHALL fail with a reason that says where the audio ends, and SHALL NOT be used.
+
+#### Scenario: Recording that stops early
+- **WHEN** a map's audio ends 80% of the way through the ebook and the text it covers matches 97%
+- **THEN** the map fails, the sync row says the audio ends at 80% of the text, and readers keep today's sync
+
+### Requirement: An abridged recording gives a partial map
+A map that passes with text matched below 90% SHALL be used as an abridged map, at once and without an admin's approval. The sync row SHALL say it is abridged and give the share of the text matched. A map at 90% or above SHALL be called matched word by word.
+
+#### Scenario: Dramatized recording
+- **WHEN** a full-cast dramatization leaves out a third of the ebook's narration, and 64% of the text and 91% of the audio match
+- **THEN** the map is used, and the sync row says the formats are matched, abridged, with 64% of the text
+
+#### Scenario: Abridged recording
+- **WHEN** a map's audio skips sections of the ebook and 84% of the words match
+- **THEN** the map is used as an abridged map
+
+### Requirement: Gaps in a map
+In a map with 90% or more of its text matched, a position in an unmatched stretch that holds a whole chapter SHALL map through the existing tiers for that stretch. In an abridged map, a position in an unmatched stretch of any length SHALL map to the next matched word, as any unmatched word does.
+
+#### Scenario: Short gap in a usable map
+- **WHEN** a map reaches 96% of the text and its audio skips one long chapter the ebook contains
+- **THEN** the map is used, positions in matched chapters map by word, and positions in the skipped chapter map through the existing tiers
+
+#### Scenario: Chapter cut from an abridged map
+- **WHEN** an abridged map's audio leaves out chapter 14, and a reader reading chapter 14 opens the audiobook
+- **THEN** playback starts at the first matched word of chapter 15
 
 ### Requirement: Maps are generated only when an admin asks
 A map SHALL be generated only when an admin completes the *Generate* (or *Regenerate*) flow for that book in the **Files & Details** tab of the web book page. Nothing else SHALL start generation: not a scan, a new or changed file, a link being confirmed, a server restart, a model change, or the admin turning Omnisync on.
@@ -267,7 +307,7 @@ Books whose language is not English SHALL not offer *Generate*, and their sync r
 - **THEN** *Generate* isn't offered, and the sync row says the language isn't supported yet
 
 ### Requirement: Readers can see how a book is matched on the web
-For a book with both formats, the web Files & Details tab SHALL say whether its formats are matched word by word, waiting to be matched, being matched (with progress), out of date, or failed and why, including when too little of the text matched. The REST API's resume and alignment responses SHALL say when a position came from a map. The UI SHALL describe this in plain words, without terms such as "alignment", "CTC" or "media overlay".
+For a book with both formats, the web Files & Details tab SHALL say whether its formats are matched word by word, matched but abridged (with the share of the text), waiting to be matched, being matched (with progress), out of date, or failed and why. The REST API's resume and alignment responses SHALL say when a position came from a map. The UI SHALL describe this in plain words, without terms such as "alignment", "CTC" or "media overlay".
 
 #### Scenario: Map ready
 - **WHEN** a reader opens the Files & Details tab of a book with a usable map
@@ -277,9 +317,13 @@ For a book with both formats, the web Files & Details tab SHALL say whether its 
 - **WHEN** the book's map is being generated
 - **THEN** the sync row says the book is being matched and shows how far along it is
 
+#### Scenario: Abridged map
+- **WHEN** a reader opens the Files & Details tab of a book whose map matched 64% of the text
+- **THEN** the sync row says the formats are matched, abridged, with 64% of the text
+
 #### Scenario: Too little matched
-- **WHEN** a book's map failed because 72% of its words matched
-- **THEN** the sync row says the formats couldn't be matched and that 72% of the text lined up
+- **WHEN** a book's map failed because 41% of its words matched
+- **THEN** the sync row says the formats couldn't be matched and that 41% of the text lined up
 
 ### Requirement: The sync row names the mapped pair
 When a book has a map, the web Files & Details sync row SHALL name the ebook file and the audio the map covers, so a reader on another pair can see why their book isn't matched word by word.

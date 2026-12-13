@@ -98,10 +98,24 @@ Every parameter below is the one the prototype validated.
      - A sentence the path didn't reach starts the next window.
      - A window that commits nothing slides forward by 75 s.
      - Backpointers are `i16`, about 9 MB per window. Aligning a whole chapter at once would need about 10 GB.
-9. **Confidence and coverage, per word.** Sentences stay the unit the search commits and skips, but what counts as matched is the word.
+   - **Picking up after a cut.** Skip arcs jump at most 6 sentences, and the text position only moves when a window commits. When the audio leaves out more than that, every later window commits nothing: the audio slides on while the text stays at the cut until the next chapter pair, or for good when the book aligns as one stream. That is how a Graphic Audio dramatization matched 0% in review. So after two windows in a row commit nothing:
+     - the aligner greedy-decodes the next 30 s of audio with the same model into a rough transcript;
+     - it searches the region's text ahead of the stuck sentence for the stretch that best matches the transcript, scored on shared word n-grams;
+     - if the best stretch clears a score floor, the next window starts at that sentence, and the text skipped over stays unmatched; otherwise the window slides on as before.
+
+     It searches only ahead and only within the region, so a repeated phrase elsewhere in the book can't pull it backwards or across a chapter pair.
+
+     *Alternatives:* wider skip arcs or a bigger text budget. Both stay capped, and their cost grows with the size of the jump, so a cut of several pages still loses the place. Transcribing everything (Whisper) was rejected in decision 1.
+9. **Confidence and the two shares, per word.** Sentences stay the unit the search commits and skips, but what counts as matched is the word.
    - **A word's confidence** is the mean posterior over its own token frames. A word the path never reached (a skipped sentence) or that scores below 0.5 is unmatched, never guessed. A single word spans few frames, so its score is noisier than a sentence's; task 4.3 re-checks the 0.5 floor at word level.
-   - **Coverage** is matched narrated words over all narrated words. Words in documents the EPUB marks as front or back matter (`epub:type` such as `copyright-page`, `acknowledgments` or `appendix`, or the landmarks nav) are aligned but left out of coverage, so unnarrated extras don't sink a good map.
-   - **Below 90% the run fails** with the share it reached, for example *only 72% of the text lined up*. Nothing from a failed run is stored or used. There is no partial state.
+   - **Text matched** is matched narrated words over all narrated words. Words in documents the EPUB marks as front or back matter (`epub:type` such as `copyright-page`, `acknowledgments` or `appendix`, or the landmarks nav) are aligned but left out, so unnarrated extras don't sink a good map.
+   - **An unnarrated tail is left out too.** Many EPUBs mark nothing, so a bonus chapter or acknowledgments after the last narrated chapter count as body. Text matched leaves out the trailing run of body documents that each have under 10% of their words matched, as long as that run holds at most 15% of the body words. Only a trailing run is left out.
+   - **Audio matched** is the share of the audio, cut into 30-second stretches, whose stretch holds at least one matched word. It tells a recording that follows the text, with cuts, from one that doesn't follow it at all, which text matched alone can't: an abridged recording and a truncated one both leave text unmatched.
+   - **A run fails** with the share that sank it, and nothing from it is stored or used:
+     - audio matched below 80%: *only 60% of the audio lined up*;
+     - text matched below 50%: *only 41% of the text lined up*;
+     - an unnarrated tail over 15% of the body words, which means the recording stops early: *the audio ends at 80% of the text*.
+   - **A run that passes below 90% text matched is abridged.** Its map is used at once, with no admin approval, and the sync row says so with its share. At 90% or above it is matched word by word. The bars are constants, tuned by task 4.7.
 10. **Output.** Segments of `(spine_index, char_start, char_end, audio_start, audio_end, confidence, words)`. The aligner works on the map's concatenated timeline; the worker converts each `audio_start` to `(audio_file_id, seconds into that file)` before storing it (decision 5).
     - `words` lists each word of the original text in the sentence: its character offset in the sentence, and its start time, or none when the word is unmatched.
     - A sentence with no matched word produces no segment. A segment's `audio_start` is its first matched word's start.
@@ -123,7 +137,7 @@ The new workspace crate `omnisync/` builds a library and an `omnisync` binary.
 ### 5. Storage
 
 A migration adds two tables:
-- `omnisync_maps`: book, `ebook_file_id` and ebook snapshot, the audio source (`all` or `file`), the ordered `audio_file_ids` it resolved to and their snapshot, `model_id`, status, coverage, progress, error, `requested_by`, `requested_at` and timestamps. Statuses are `queued | running | ready | failed`; coverage below 90% ends a run as `failed` (decision 3, step 9).
+- `omnisync_maps`: book, `ebook_file_id` and ebook snapshot, the audio source (`all` or `file`), the ordered `audio_file_ids` it resolved to and their snapshot, `model_id`, status, text coverage, audio coverage, progress, error, `requested_by`, `requested_at` and timestamps. Statuses are `queued | running | ready | failed`; a run below the bars ends as `failed` (decision 3, step 9). An abridged map is a `ready` map under 90% text coverage, worked out from the stored share, so it needs no status of its own.
 - `omnisync_segments`: `WITHOUT ROWID`, keyed on `(map_id, spine_index, char_start)`, with an index on `(map_id, audio_file_id, audio_start)`.
   - **Audio positions are per file.** `audio_file_id` names the file the sentence starts in, and `audio_start` / `audio_end` are seconds from that file's start. `audio_end` can run past the file's end when a sentence crosses into the next file; the read path adds the file's timeline offset either way. Storing timeline seconds instead would tie every row to one file set, so a later change holding several recordings per EPUB would need a data migration.
   - A `words` BLOB column holds the sentence's word timings, packed:
@@ -159,7 +173,9 @@ A 300k-word book is about 15–25k segment rows and about 1.2 MB of packed word 
 - **Ebook → audio.** Find the segment whose character range holds the source offset, then the last matched word starting at or before it. A position before the segment's first matched word, between segments, or on an unmatched word takes the next matched word's start. The result is `(audio_file_id, seconds into the file)`, the shape `reading_progress` stores for audio.
 - **Audio → ebook.** The source position is `(book_file_id, seconds)`. Find the segment whose span, from its start to the next segment's start in timeline order, holds that point, then the last matched word whose start is at or before it; a point in the pause before a sentence takes that sentence's first matched word. `char_start` plus the word's offset becomes the fraction and, through `cfi_at_spine_offset` (with `derive=cfi`), the CFI.
 
-Both directions snap to a word start instead of interpolating inside a word. A gap longer than one chapter falls through to the existing anchors for that stretch.
+Both directions snap to a word start instead of interpolating inside a word. How a gap maps depends on the map:
+- **Matched word by word** (90% or more of the text): a gap holding a whole chapter falls through to the existing anchors for that stretch. In a good map such a gap is a chapter the narrator skipped, and the chapter tier places it better than a jump to the next one.
+- **Abridged:** a gap of any length takes the next matched word, as an unmatched word does. Gaps are the point of an abridged map, and the chapter tier would interpolate across text the recording doesn't have.
 
 Candidates report `confidence: user_anchored` and `word_matched: true` (decision 8). Kobo's span derivation and kosync's xpointer path follow unchanged; each lands as precisely as its position format allows (a kepub span holds several words).
 
@@ -186,7 +202,7 @@ The queue is the `queued` rows of `omnisync_maps`, ordered by `requested_at`. It
 - **What wakes the runner:** a new request, a map finishing, and boot. At boot a map left `running` returns to `queued` and runs again. That only finishes work someone asked for.
 - **Running it:** each book is one `Task::OmnisyncAlign` behind its own semaphore of 1, so at most one map is generated at a time. It does not use the scan semaphore.
 - **Turning Omnisync off** deletes the queued rows, kills the running child and deletes its row. Ready maps stay in the tier.
-- **Failures** are not retried, including a run that ends below 90% coverage. A failed map shows its reason, and *Regenerate* is the only way to try again.
+- **Failures** are not retried, including a run that ends below the bars. A failed map shows its reason, and *Regenerate* is the only way to try again.
 
 ### 10. Admins only
 
@@ -240,8 +256,9 @@ There are no Figma comps. This section records the mock-up agreed for version 1,
   | Queued | *Waiting to match · 2 ahead* | *Cancel* |
   | Running | *Matching · 38%*, over a 3px accent progress bar the width of the row | *Cancel* |
   | Ready | *Matched word by word · Book.epub with all files* | *Regenerate*, *Remove* |
+  | Ready, abridged | *Matched, abridged · 64% of the text · Book.epub with all files* | *Regenerate*, *Remove* |
   | Out of date | *Out of date · Book.epub has changed since it was matched*, in `bad` | *Regenerate*, *Remove* |
-  | Failed | *Couldn't match · only 72% of the text lined up*, in `bad` | *Generate Omnisync Map* |
+  | Failed | *Couldn't match · only 41% of the text lined up*, *· only 60% of the audio lined up*, or *· the audio ends at 80% of the text*, in `bad` | *Generate Omnisync Map* |
   | Not English | *Language not supported yet · English only for now* | none |
 
   - **Who sees what.** A reader who isn't an admin sees the label and status with no controls, and no line at all on a book that was never matched. Admins see the controls only while Omnisync is on and its model installed (decision 10).
@@ -286,7 +303,7 @@ There are no Figma comps. This section records the mock-up agreed for version 1,
 
 ### 15. Delivery and proof
 
-The work lands as three pull requests, in order: the aligner, the backend, the web client. Each is finished only when a named check has run the real model on real files (tasks 1.12, 2.16 and 3.8).
+The work lands as three pull requests, in order: the aligner, the backend, the web client. Each is finished only when a named check has run the real model on real files (tasks 1.12, 2.16 and 3.8, and for abridged recordings 1.15, 2.19 and 3.10). A fourth pull request, stacked on the web client, archives this change once group 4 has passed.
 
 - **Why slices.** Built layer by layer, nothing runs end to end until the last task, and a stubbed aligner lets every earlier task pass without the model ever running.
 - **Where a stub is allowed.** The canned-output binary behind `OMNIBUS_OMNISYNC_BIN` covers the worker's failure paths (non-zero exit, timeout, low coverage) and the Playwright states that a real run reaches too quickly or too slowly to assert on. It never stands in for a milestone's check.
@@ -359,14 +376,17 @@ These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a furthe
 
 ## Risks / Trade-offs
 
-- **[One clean, single-narrator book]** Music, accents, several narrators and abridgement are untested. → Before release, measure a commercial-style recording and a multi-narrator recording (task 4.2). The 90% floor fails a map that doesn't line up, and readers keep today's sync.
+- **[One clean, single-narrator book]** Music, accents, several narrators and abridgement are untested. → Before release, measure a commercial-style recording and a multi-narrator recording (task 4.2), and a full-cast dramatization (task 4.7). The two bars fail a map that doesn't line up, and readers keep today's sync.
+- **[Abridged maps reach readers unchecked]** A partial map is used without an admin's approval, and in a heavily cut book a gap can send a reader pages ahead. → The sync row says the map is abridged and how much of the text matched, and *Remove* takes it out of use at once.
+- **[Picking up after a cut lands on the wrong passage]** A repeated phrase can look like the place the audio resumed. → The search looks only ahead and only within the region, the best stretch must clear a score floor, and a map that lands wrong often loses audio matched and fails the 80% bar. The abridged fixture (task 1.15) checks word accuracy on both sides of each cut.
+- **[A hopeless pair costs more time]** Picking up after a cut retries the search through a recording that never lines up. → Each attempt costs one greedy decode of 30 s, and the run's time limit still applies. Stopping a hopeless run early is tracked in #3343.
 - **[Pi numbers are projections]** Conformer attention may scale differently on ARM. → Benchmark on a real Pi 5 and Pi 4 (task 4.1). The release gate is at least 10× realtime on a Pi 5. Citrinet and the int8 export are the fallbacks.
 - **[Search parameters were tuned at 50 fps]** The star penalty and skip-arc cost were tuned for wav2vec2, and the Conformer run didn't use skip arcs. → Re-run the perturbation probe with the Conformer and re-tune (task 4.3).
 - **[Host load from requests]** An admin could queue dozens of books, and each takes an hour or more on a Pi. → One book at a time, under `nice`; the generate dialog says a map can take an hour or more; the admin switch drops the queue.
 - **[One pair per book]** Readers of another EPUB, or of another narration, get today's sync even though the book has a map. → The sync row names the mapped pair, so the reason is visible. More maps per book are a later change, and per-file audio positions (decision 5) keep it additive.
 - **[A reader's link doesn't match the pair the admin picked]** For example, the admin maps all files but readers linked the book as narrations. → The admin sees the files and picks the pair deliberately; *Regenerate* can change it.
 - **[Android decoding]** If the Android app decodes `CrossFormatCandidate` strictly, the new `word_matched` key breaks its resume call. → Check the Android decoder in `clients/android/` and fix it with the backend change if it is strict (task 2.10).
-- **[The 90% floor fails good maps]** Commercial EPUBs carry text no narrator reads: acknowledgements, an author's note, a sample of the next book, sometimes inside body documents with no `epub:type`. Those count against coverage. → Task 4.2 measures coverage on commercial-style books. If good pairs land under 90%, widen the front- and back-matter exclusion before lowering the floor.
+- **[Good maps labelled abridged]** Commercial EPUBs carry text no narrator reads: acknowledgements, an author's note, a sample of the next book, sometimes inside body documents with no `epub:type`. Those count against text matched, and could push a complete recording under 90% and into the abridged label. → The unnarrated tail is left out (decision 3, step 9). Task 4.2 measures text matched on commercial-style books; if complete pairs land under 90%, widen the front- and back-matter exclusion.
 - **[Mid-sentence resume]** Word-level resume drops a listener into the middle of a sentence (decision 7). → Accepted for precision; a short lead-in can be added later without changing maps.
 - **[Model hosting]** GitHub might be unreachable, or the install air-gapped. → Hash-pinned bundle and a documented manual install. Failure leaves today's sync in place.
 - **[ONNX Runtime fails to load]** → The feature reports itself unavailable on the admin card. Nothing else is affected.
