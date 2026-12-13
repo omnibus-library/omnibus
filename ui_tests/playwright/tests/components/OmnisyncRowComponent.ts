@@ -27,6 +27,8 @@ export class OmnisyncRowComponent extends BaseComponent {
   readonly generateError: Locator;
 
   readonly cancelDialog: Locator;
+  /** The cancel confirmation's dismiss button, "Keep matching". */
+  readonly keepMatchingButton: Locator;
   readonly confirmCancelButton: Locator;
   readonly removeDialog: Locator;
   readonly confirmRemoveButton: Locator;
@@ -53,6 +55,7 @@ export class OmnisyncRowComponent extends BaseComponent {
     this.confirmGenerateButton = page.getByTestId("omnisync-generate-confirm");
     this.generateError = page.getByTestId("omnisync-error");
     this.cancelDialog = page.getByTestId("omnisync-cancel-dialog");
+    this.keepMatchingButton = page.getByTestId("omnisync-cancel-dialog-cancel");
     this.confirmCancelButton = page.getByTestId(
       "omnisync-cancel-dialog-confirm",
     );

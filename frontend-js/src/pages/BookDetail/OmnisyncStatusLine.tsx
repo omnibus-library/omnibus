@@ -23,6 +23,7 @@ const CONFIRM = {
     body: "Matching that is waiting or under way stops. A map already made stays in use.",
     action: "Stop matching",
     busyLabel: "Stopping…",
+    dismiss: "Keep matching",
     failed: "Couldn’t stop it",
   },
   remove: {
@@ -31,6 +32,7 @@ const CONFIRM = {
     body: "Linked readers go back to syncing this book by chapter until a new map is made.",
     action: "Remove",
     busyLabel: "Removing…",
+    dismiss: undefined,
     failed: "Couldn’t remove it",
   },
 } as const;
@@ -65,6 +67,7 @@ function StopDialog({
       body={copy.body}
       action={copy.action}
       busyLabel={copy.busyLabel}
+      dismissLabel={copy.dismiss}
       busy={stop.isPending}
       note={
         stop.isError && (

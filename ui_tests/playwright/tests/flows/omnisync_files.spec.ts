@@ -189,6 +189,7 @@ test.describe("omnisync in files and details", () => {
       await expect(row.removeButton).toHaveCount(0);
       await row.cancel();
       await expect(row.cancelDialog).toContainText("Stop matching this book?");
+      await expect(row.keepMatchingButton).toHaveText("Keep matching");
     });
 
     await test.step("confirm", async () => {

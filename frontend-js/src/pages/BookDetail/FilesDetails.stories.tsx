@@ -911,6 +911,10 @@ export const OmnisyncCancelStopsTheMatchAndKeepsTheMap: Story = {
     await userEvent.click(await canvas.findByTestId("omnisync-cancel"));
     const dialog = await canvas.findByTestId("omnisync-cancel-dialog");
     await expect(dialog).toHaveTextContent("Stop matching this book?");
+    // Not "Cancel" beside "Stop matching", which would read as the same thing.
+    await expect(
+      within(dialog).getByTestId("omnisync-cancel-dialog-cancel"),
+    ).toHaveTextContent(/^Keep matching$/);
     await expect(omnisyncWrites).toEqual([]);
 
     await userEvent.click(
@@ -934,6 +938,9 @@ export const OmnisyncRemoveConfirmsThenSends: Story = {
     await userEvent.click(await canvas.findByTestId("omnisync-remove"));
     const dialog = await canvas.findByTestId("omnisync-remove-dialog");
     await expect(dialog).toHaveTextContent("Remove the Omnisync map?");
+    await expect(
+      within(dialog).getByTestId("omnisync-remove-dialog-cancel"),
+    ).toHaveTextContent(/^Cancel$/);
     await expect(omnisyncWrites).toEqual([]);
 
     await userEvent.click(
@@ -944,7 +951,10 @@ export const OmnisyncRemoveConfirmsThenSends: Story = {
     await expect(
       await canvas.findByText("Not matched word by word yet."),
     ).toBeVisible();
-    await expect(canvas.queryByTestId("omnisync-remove-dialog")).toBeNull();
+    // It closes once both reads are back, which under load can trail the line.
+    await waitFor(() =>
+      expect(canvas.queryByTestId("omnisync-remove-dialog")).toBeNull(),
+    );
   },
 };
 
