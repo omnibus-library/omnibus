@@ -240,9 +240,6 @@ impl Prowlarr {
         kind: RequestKind,
         timeout: Duration,
     ) -> Result<Vec<ProwlarrRelease>, ConnectionError> {
-        if self.cooling_down() {
-            return Err(ConnectionError::RateLimited);
-        }
         let category = super::rank::search_category(kind);
         let params = [
             ("query", query),
@@ -292,6 +289,9 @@ impl Prowlarr {
         query: &[(&str, &str)],
         timeout: Duration,
     ) -> Result<T, ConnectionError> {
+        if self.cooling_down() {
+            return Err(ConnectionError::RateLimited);
+        }
         let response = self
             .http
             .get(format!("{}/api/v1/{endpoint}", self.base))

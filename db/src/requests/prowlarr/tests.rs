@@ -180,6 +180,42 @@ mod prowlarr_indexers {
         ];
         assert_eq!(indexers, expected);
     }
+
+    #[tokio::test]
+    async fn indexers_fails_with_a_bad_api_key_when_prowlarr_answers_401() {
+        let server = MockServer::start().await;
+        mount_get(&server, "/api/v1/indexer", ResponseTemplate::new(401)).await;
+
+        let result = client_for(&server).indexers().await;
+
+        assert!(
+            matches!(result, Err(ConnectionError::BadApiKey)),
+            "{result:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn indexers_answers_rate_limited_and_makes_no_call_while_cooling_down() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/indexerstatus"))
+            .respond_with(ResponseTemplate::new(429))
+            .mount(&server)
+            .await;
+        // Its own key: a cooldown is kept per address and key, and a later test can be
+        // handed this server's port.
+        let client = Prowlarr::new(&server.uri(), "key-indexers-429-cooldown").unwrap();
+        let started = client.indexer_status().await;
+
+        let result = client.indexers().await;
+
+        assert!(matches!(started, Err(ConnectionError::RateLimited)));
+        assert!(
+            matches!(result, Err(ConnectionError::RateLimited)),
+            "{result:?}"
+        );
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
+    }
 }
 
 mod prowlarr_search {
