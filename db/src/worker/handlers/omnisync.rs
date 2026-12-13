@@ -2,7 +2,8 @@
 //! process at `nice 10`, relay its progress, store each segment against the
 //! audio file it starts in, and finish the map, or fail it on an error, a
 //! coverage below the floor, or the time limit. A removal or the admin
-//! switch kills the child. The queue runs again once the map is done.
+//! switch kills the child, and the task ends failed with what stopped it.
+//! The queue runs again once the map is done.
 
 use std::path::Path;
 use std::process::Stdio;
@@ -77,7 +78,19 @@ impl Worker {
         }
         match end {
             RunEnd::Failed { reason, .. } => TaskOutcome::Err(reason),
-            _ => TaskOutcome::Ok(None),
+            // A stopped match didn't succeed; Recent tasks should say so.
+            RunEnd::Cancelled => TaskOutcome::Err(self.stop_reason().await.into()),
+            RunEnd::Finished { .. } => TaskOutcome::Ok(None),
+        }
+    }
+
+    /// Why a run was stopped. Turning Omnisync off writes the switch before
+    /// it stops the run, so a switch still on means an admin cancelled it.
+    async fn stop_reason(&self) -> &'static str {
+        match omnisync::omnisync_enabled(&self.pool).await {
+            Ok(true) => "cancelled by an admin",
+            Ok(false) => "stopped when Omnisync was turned off",
+            Err(_) => "stopped before it finished",
         }
     }
 
