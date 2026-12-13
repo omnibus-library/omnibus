@@ -1407,20 +1407,22 @@ export const AnotherReadersDownloadOffersNoCancelOrChooseAnother: Story = {
   },
 };
 
-export const AReaderWhoCannotPickSeesTheVersionsAndWaits: Story = {
+export const AReaderWhoCannotPickIsToldAnAdminWill: Story = {
   parameters: { user: ASKER },
   beforeEach({ msw }) {
     msw.use(...seed({ state: "choose", versions: [EPUB, PDF] }));
   },
   play: async ({ canvas }) => {
-    await expect(await canvas.findAllByTestId("request-version")).toHaveLength(
-      2,
-    );
-
-    await expect(canvas.queryByTestId("request-choose")).toBeNull();
     await expect(
-      canvas.getByTestId("request-waiting-for-chooser"),
-    ).toHaveTextContent("Waiting for someone who can pick versions.");
+      await canvas.findByTestId("request-waiting-for-admin"),
+    ).toHaveTextContent("An admin will pick a version");
+
+    await expect(canvas.queryByTestId("request-version")).toBeNull();
+    await expect(canvas.queryByTestId("request-versions-found")).toBeNull();
+    await expect(canvas.getByTestId("request-state")).toHaveTextContent(
+      "Waiting for an admin",
+    );
+    await expect(canvas.getByText("Admin review")).toBeVisible();
     await expect(
       canvas.getByRole("button", { name: "Cancel request" }),
     ).toBeVisible();
@@ -1438,9 +1440,7 @@ export const AReaderWhoCanPickDoesNotWait: Story = {
   play: async ({ canvas }) => {
     await canvas.findByTestId("request-choose");
 
-    await expect(
-      canvas.queryByTestId("request-waiting-for-chooser"),
-    ).toBeNull();
+    await expect(canvas.queryByTestId("request-waiting-for-admin")).toBeNull();
   },
 };
 
@@ -1705,7 +1705,7 @@ export const AnotherReadersLiveRequestGetsALaneOfItsOwn: Story = {
 
     await expect(mine).toHaveTextContent("Looking");
     await expect(theirs).toHaveTextContent("Grace Hopper");
-    await expect(theirs).toHaveTextContent("Choose a version");
+    await expect(theirs).toHaveTextContent("Waiting for an admin");
   },
 };
 

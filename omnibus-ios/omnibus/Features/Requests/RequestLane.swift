@@ -74,7 +74,7 @@ struct RequestLane: View {
         let _ = model.clock
         VStack(alignment: .leading, spacing: Spacing.md) {
             head
-            if let steps = BookRequestFlow.steps(lane) {
+            if let steps = BookRequestFlow.steps(lane, canChoose: model.viewer.canChoose) {
                 stepper(steps)
             } else {
                 stateNote
@@ -154,7 +154,11 @@ struct RequestLane: View {
                 tryAgain
             }
         case .choose:
-            VersionList(model: model, lane: lane)
+            if model.viewer.canChoose {
+                VersionList(model: model, lane: lane)
+            } else {
+                AdminWaitCard()
+            }
         case .chosen:
             PickedCard(lane: lane, meta: nil)
         case .onItsWay:
@@ -246,13 +250,10 @@ private struct VersionList: View {
                 .font(.monoUI(10))
                 .tracking(1)
                 .foregroundStyle(palette.ink3Color)
-            if !model.viewer.canChoose {
-                Text("Waiting for someone who can pick versions.").font(.ui(13)).foregroundStyle(palette.ink2Color)
-            }
             ForEach(showAll ? lane.versions : collapsed, id: \.id) { version in
                 VersionRow(
                     version: version,
-                    onChoose: model.viewer.canChoose ? { Task { await model.choose(lane, version: version.id) } } : nil,
+                    onChoose: { Task { await model.choose(lane, version: version.id) } },
                     choosing: model.busy == .choosing(request: lane.id, version: version.id),
                     locked: model.busy != nil || !Connectivity.shared.isOnline)
             }
@@ -269,8 +270,7 @@ private struct VersionList: View {
 /// One version found: its name (a link to the source's page when it gave one), its source line and its tags.
 private struct VersionRow: View {
     let version: RequestVersion
-    /// Nil when the viewer may not pick versions.
-    let onChoose: (() -> Void)?
+    let onChoose: () -> Void
     /// This is the version being chosen.
     let choosing: Bool
     /// Some write is running or the server is out of reach, so none can start.
@@ -297,7 +297,7 @@ private struct VersionRow: View {
                 }
             }
             Spacer(minLength: 0)
-            if let onChoose, !version.rejected {
+            if !version.rejected {
                 Button(choosing ? "Choosing\u{2026}" : "Choose", action: onChoose)
                     .buttonStyle(RequestButtonStyle(emphasis: best ? .primary : .secondary))
                     .disabled(locked)
@@ -361,6 +361,26 @@ private struct PickedCard: View {
         }
         .laneCard(palette, radius: Radius.md, fill: palette.bg1Color)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// What a reader who can't pick versions sees in place of the versions found: who picks one, and that
+/// nothing is theirs to do.
+private struct AdminWaitCard: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("An admin will pick a version")
+                .font(.ui(15, weight: .medium))
+                .foregroundStyle(palette.ink0Color)
+            Text("You\u{2019}ll see it download here once they do.")
+                .font(.ui(12.5))
+                .foregroundStyle(palette.ink2Color)
+        }
+        .laneCard(palette, radius: Radius.md, fill: palette.bg1Color)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("request-waiting-for-admin")
     }
 }
 

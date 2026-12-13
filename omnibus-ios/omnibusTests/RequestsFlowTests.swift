@@ -96,7 +96,7 @@ struct RequestsFlowTests {
     struct ItemLine {
         @Test(arguments: [
             (RequestGroupKey.needsYou, RequestState.choose, nil, nil, "Ebook · choose a version"),
-            (.looking, .choose, nil, nil, "Ebook · choosing a version"),
+            (.looking, .choose, nil, nil, "Ebook · waiting for an admin"),
             (.looking, .looking, nil, nil, "Ebook · looking for a version"),
             (.onItsWay, .chosen, nil, nil, "Ebook · on its way"),
             (.onItsWay, .onItsWay, nil, nil, "Ebook · on its way"),

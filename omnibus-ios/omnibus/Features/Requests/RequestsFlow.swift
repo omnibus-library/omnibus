@@ -107,7 +107,7 @@ enum RequestsFlow {
 
     private static func whereItStands(_ request: BookRequest, group: RequestGroupKey) -> String {
         switch request.state {
-        case .choose: group == .needsYou ? "choose a version" : "choosing a version"
+        case .choose: group == .needsYou ? "choose a version" : "waiting for an admin"
         case .looking: "looking for a version"
         case .chosen: "on its way"
         case .onItsWay: BookRequestFlow.downloadPercent(request).map { "\($0)%" } ?? "on its way"
