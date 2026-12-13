@@ -110,7 +110,7 @@ A book SHALL map positions through the existing tiers, exactly as before this ch
 - **THEN** the position maps by matched chapters or percentage, as it did before this change
 
 ### Requirement: A map below 90% coverage fails
-Coverage SHALL be the share of the ebook's narrated words that the map matched. A generation that ends with coverage below 90% SHALL fail with a reason that gives the share matched, and SHALL NOT be used. A map at 90% or above SHALL be used, and positions in an unmatched stretch longer than one chapter SHALL map through the existing tiers for that stretch.
+Coverage SHALL be the share of the ebook's narrated words that the map matched, leaving out a trailing run of whole documents with almost none of their words matched, up to 15% of the narrated words. A generation that ends with coverage below 90% SHALL fail with a reason that gives the share matched, and SHALL NOT be used. A map at 90% or above SHALL be used, and positions in an unmatched stretch longer than one chapter SHALL map through the existing tiers for that stretch.
 
 #### Scenario: Wrong pair picked
 - **WHEN** an admin generates a map for an EPUB and an audiobook of different books, and 4% of the words match
@@ -119,6 +119,14 @@ Coverage SHALL be the share of the ebook's narrated words that the map matched. 
 #### Scenario: Abridged recording
 - **WHEN** a map's audio skips sections of the ebook and 84% of the words match
 - **THEN** the map fails, and readers keep today's sync
+
+#### Scenario: Ebook-only text at the end
+- **WHEN** the ebook ends with a bonus chapter and acknowledgments the audiobook doesn't narrate, 10% of its words, and the rest matches 96%
+- **THEN** coverage leaves that text out and the map is used
+
+#### Scenario: Recording that stops early
+- **WHEN** a map's audio ends 80% of the way through the ebook and the text it covers matches 97%
+- **THEN** the unmatched last 20% counts, the map fails, and readers keep today's sync
 
 #### Scenario: Short gap in a usable map
 - **WHEN** a map reaches 96% coverage and its audio skips one long chapter the ebook contains

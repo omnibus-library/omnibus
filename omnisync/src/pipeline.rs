@@ -46,7 +46,7 @@ pub struct Region {
 }
 
 /// What a run measured.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Report {
     pub coverage: Coverage,
     pub audio_seconds: f64,
@@ -183,7 +183,7 @@ pub fn run<M: Scorer, A: SampleSource>(
             let matter = prepared.docs[*d].matter;
             report
                 .coverage
-                .tally(matter, std::slice::from_ref(t), std::slice::from_ref(r));
+                .tally(*d, matter, std::slice::from_ref(t), std::slice::from_ref(r));
         }
         report.sentences += text.len();
         report.aligned += results.iter().filter(|r| r.is_some()).count();

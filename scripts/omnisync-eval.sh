@@ -55,12 +55,12 @@ tail -n 1 "$out/wrong.segments.jsonl" | jq -e '.type == "summary" and .coverage 
 }
 
 echo "== 4. parity with the prototype on the full book" >&2
-# The prototype's full-book numbers for this model (design.md, Benchmarks):
-# sentence starts 0.26 s median and 99.1% within 1 s; word starts 0.10 s
-# median and 99.9% within 1 s. Parity is within 0.05 s and 0.5 points.
+# The prototype's numbers on this fixture's reference (design.md, Benchmarks,
+# "rerun"): sentence starts 0.18 s median and 98.63% within 1 s; word starts
+# 0.08 s median and 99.87% within 1 s. Parity is within 0.05 s and 0.5 points.
 jq -e '
-  .sentence_starts.median <= 0.26 + 0.05 and .sentence_starts.within_1s >= 0.991 - 0.005
-  and .words.median <= 0.10 + 0.05 and .words.within_1s >= 0.999 - 0.005
+  .sentence_starts.median <= 0.18 + 0.05 and .sentence_starts.within_1s >= 0.9863 - 0.005
+  and .words.median <= 0.08 + 0.05 and .words.within_1s >= 0.9987 - 0.005
   and .coverage >= 0.9' "$out/full.report.json" > /dev/null || {
   echo "omnisync-eval: the full book falls short of the prototype's numbers" >&2
   exit 1
