@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.shell.ui
 
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.floats.shouldBeBetween
 import io.kotest.matchers.shouldBe
@@ -19,7 +20,7 @@ class LibrarianMotionTest : DescribeSpec({
         }
 
         it("stays between in hand and in place at every phase") {
-            checkAll(Arb.numericFloat(0f, 1f)) { phase ->
+            checkAll(seeded(), Arb.numericFloat(0f, 1f)) { phase ->
                 shelvedAmount(phase).shouldBeBetween(0f, 1f, 0.0001f)
             }
         }

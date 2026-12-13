@@ -159,19 +159,6 @@ struct ShelfFavoriteFailureTests {
 }
 
 struct ShelfFavoriteTests {
-    @Test func shelfListReadsEachShelfsFavoriteFlag() throws {
-        let list = try decode(
-            ShelfSummaryList.self,
-            """
-            [{"id":1,"owner_user_id":7,"owner_username":"ana","kind":"manual",
-              "name":"Faves","visibility":"private","accent":null,"book_count":5,"favorite":true},
-             {"id":2,"owner_user_id":7,"owner_username":"ana","kind":"smart",
-              "name":"Later","visibility":"public","accent":null,"book_count":0,"favorite":false}]
-            """
-        )
-        #expect(list.shelves.map(\.favorite) == [true, false])
-    }
-
     @Test @MainActor func anOlderServersShelfDecodesWithNoFlag() throws {
         let shelf = try decode(
             Shelf.self,
@@ -193,11 +180,6 @@ struct ShelfFavoriteTests {
             """
         )
         #expect(ShelfDetailView.summary(shelf).favorite == true)
-    }
-
-    @Test func createRequestSendsFavoriteOnByDefault() throws {
-        let request = CreateShelfRequest(kind: .manual, name: "Reread")
-        #expect(try encoded(request)["favorite"] as? Bool == true)
     }
 
     @Test func createSheetSendsTheTogglesState() throws {

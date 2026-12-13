@@ -19,6 +19,9 @@ val HighlightColor.token: String get() = name.lowercase()
  * @property fraction How far through the book the highlight's spine document starts, 0..1; null when the server can't
  *   place it. The server measures this to the start of the document, so a chapter that starts mid-document resolves to
  *   the first chapter in that document.
+ * @property spineIndex The 0-based spine document the highlight is in, as `GET api/ebooks/{uuid}/chapters` numbers them;
+ *   null when the server can't read the [location].
+ * @property chapterTitle The server's name for the chapter the highlight is in, or null when it has none.
  */
 data class Highlight(
     val id: Long,
@@ -29,6 +32,8 @@ data class Highlight(
     val format: String?,
     val createdAtMillis: Long?,
     val fraction: Float? = null,
+    val spineIndex: Int? = null,
+    val chapterTitle: String? = null,
 )
 
 /** One book's highlights, as the repository knows them. Every failure is a state, so nothing is thrown. */

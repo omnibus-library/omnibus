@@ -10,7 +10,7 @@ import com.omnibus.omnibus.feature.bookdetail.BookDetailSection
 import com.omnibus.omnibus.feature.bookdetail.BookDetailSectionContext
 
 /**
- * The Journal list under the Highlights. It is keyed by the book's uniqueIdentifier, which the server uses for the journal.
+ * The Journal list at the end of the Reviews tab. It is keyed by the book's uniqueIdentifier, which the server uses for the journal.
  * It renders nothing for a book without one, before it creates its ViewModel, so such a book needs no Hilt.
  */
 internal object JournalSection : BookDetailSection {

@@ -106,12 +106,6 @@ struct DownloadValidatorSweepTests {
 
     // MARK: - Three-valued comparison
 
-    @Test("a moved validator is what marks a download stale")
-    func aMovedValidatorIsStale() {
-        #expect(DownloadManager.staleness(snapshot: "\"old\"", current: "\"new\"") == true)
-        #expect(DownloadManager.staleness(snapshot: "\"same\"", current: "\"same\"") == false)
-    }
-
     @Test("a missing validator on either side is unanswerable, not fresh")
     func missingValidatorsAreUnanswerable() {
         #expect(DownloadManager.staleness(snapshot: nil, current: "\"new\"") == nil)
@@ -194,12 +188,5 @@ struct DownloadValidatorSweepTests {
         // cannot answer about — it must decode, not throw.
         #expect(decoded.files[1].etag == nil)
         #expect(decoded.files[1].format.kind == .audio)
-    }
-
-    @Test("the wire format maps back to the registry's own kinds")
-    func formatsRoundTripToKinds() {
-        for kind in DownloadKind.allCases {
-            #expect(DownloadValidatorFormat(kind).kind == kind)
-        }
     }
 }

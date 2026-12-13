@@ -18,6 +18,7 @@ async fn now(pool: &SqlitePool) -> i64 {
 
 fn web_highlight(book_uuid: &str, client_id: Option<&str>) -> CreateHighlight {
     CreateHighlight {
+        audience: None,
         client_id: client_id.map(Into::into),
         book_uuid: book_uuid.into(),
         epub_cfi_range: CFI.into(),

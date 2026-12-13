@@ -182,6 +182,7 @@ const SETTINGS_INDEX: readonly SettingsEntry[] = [
     ["public url", "address", "domain", "links"],
     GENERAL,
   ),
+  entry("Book clubs", ["clubs", "reading group", "club"], SHARING),
   entry(
     "Public reviews",
     ["share", "sharing", "review links", "public link"],

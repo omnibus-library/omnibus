@@ -76,6 +76,31 @@ class BookTest : DescribeSpec({
         }
     }
 
+    describe("whether the book has a PDF") {
+
+        context("when the formats list pdf") {
+            it("is true, whatever the case") {
+                checkAll(Exhaustive.of("pdf", "PDF")) { format ->
+                    randomBook().copy(formats = listOf(format), bookFiles = emptyList()).hasPdf shouldBe true
+                }
+            }
+        }
+
+        context("when only a file is a pdf") {
+            it("is true") {
+                val file = randomBookFile().copy(format = "Pdf")
+
+                randomBook().copy(formats = emptyList(), bookFiles = listOf(file)).hasPdf shouldBe true
+            }
+        }
+
+        context("when the formats are an epub and an audiobook") {
+            it("is false") {
+                randomBook().copy(formats = listOf("epub", "m4b"), bookFiles = emptyList()).hasPdf shouldBe false
+            }
+        }
+    }
+
     describe("whether the book opens in the EPUB reader") {
 
         context("when the formats list epub") {

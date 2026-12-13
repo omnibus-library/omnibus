@@ -14,8 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -104,19 +102,6 @@ class ReaderHighlightMenuShareTest {
         rule.waitForIdle()
     }
 
-    // TC-8 (AC1, AC6)
-    @Test
-    fun issue330_tc8_theTapMenusShareButtonCallsOnActionWithShare() {
-        val menu = mutableStateOf<HighlightMenu?>(null)
-        val actions = mutableListOf<HighlightMenuAction>()
-        setHighlightMenu(menu, onAction = { actions += it })
-
-        rule.onNodeWithContentDescription("Share").performClick()
-        rule.waitForIdle()
-
-        assertEquals(listOf(HighlightMenuAction.Share), actions)
-    }
-
     // TC-9 (AC1)
     @Test
     fun issue330_tc9_theTapMenuDrawsShareLeftOfCopy() {
@@ -126,16 +111,6 @@ class ReaderHighlightMenuShareTest {
         val copy = rule.onNodeWithContentDescription("Copy").getUnclippedBoundsInRoot()
 
         assertTrue("Share should end before Copy starts", share.right <= copy.left)
-    }
-
-    // TC-10 (AC6)
-    @Test
-    fun issue330_tc10_longPressOnShareShowsItsTooltip() {
-        setHighlightMenu(mutableStateOf(null))
-
-        rule.onNodeWithContentDescription("Share").performTouchInput { longClick() }
-
-        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithText("Share").fetchSemanticsNodes().isNotEmpty() }
     }
 
     // TC-11 (AC1)

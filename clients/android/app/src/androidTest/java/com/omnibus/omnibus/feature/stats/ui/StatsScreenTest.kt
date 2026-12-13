@@ -1,15 +1,13 @@
 package com.omnibus.omnibus.feature.stats.ui
 
-import androidx.compose.foundation.layout.width
-import com.omnibus.omnibus.feature.stats.Standout
-import com.omnibus.omnibus.feature.stats.RecapState
-import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -24,21 +22,19 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -63,13 +59,14 @@ import com.omnibus.omnibus.data.stats.PagesDetail
 import com.omnibus.omnibus.data.stats.PeriodTotals
 import com.omnibus.omnibus.data.stats.RankedTime
 import com.omnibus.omnibus.data.stats.ReadingActivity
-import com.omnibus.omnibus.data.stats.StatsError
 import com.omnibus.omnibus.data.stats.StatsRange
 import com.omnibus.omnibus.data.stats.StatsRecords
 import com.omnibus.omnibus.data.stats.StatsRepository
 import com.omnibus.omnibus.data.stats.StatsResult
 import com.omnibus.omnibus.data.stats.StatsSummary
 import com.omnibus.omnibus.feature.stats.RangeTotal
+import com.omnibus.omnibus.feature.stats.RecapState
+import com.omnibus.omnibus.feature.stats.Standout
 import com.omnibus.omnibus.feature.stats.StatsLoadFailure
 import com.omnibus.omnibus.feature.stats.StatsUIState
 import com.omnibus.omnibus.feature.stats.StatsViewModel
@@ -78,15 +75,12 @@ import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-private const val EMPTY_LINE = "No reading or listening in the last 26 weeks."
-private const val FOOTER = "Stats are accurate to the last ~60 seconds."
 private const val LAST_DAY = 20_527L // 15 March 2026
 
 private fun summary(
@@ -94,19 +88,11 @@ private fun summary(
     readingSeconds: Long = 600L,
     listeningSeconds: Long = 0L,
     currentRunDays: Int = 1,
-    longestRunDays: Int = 4,
-    booksThisYear: Int? = 18,
     secondsByHour: List<Long> = List(24) { if (it == 7) 600L else 0L },
-    secondsByWeekday: List<Long> = listOf(600L, 0L, 0L, 0L, 0L, 0L, 0L),
-    unzonedSeconds: Long = 0L,
     genreShares: List<GenreShare> = listOf(GenreShare("Fantasy", 1)),
     genreTaggedBooks: Int = 1,
     booksActive: Int = 1,
-    records: StatsRecords = StatsRecords(null, null, null, null, null),
-    busiestWeekStartDay: Long? = null,
-    busiestWeekSeconds: Long = 0L,
     topAuthors: List<RankedTime> = emptyList(),
-    topSubjects: List<RankedTime> = emptyList(),
     booksPerMonth: List<MonthBooks> = emptyList(),
     finishedBooks: List<FinishedBook> = emptyList(),
 ) = StatsSummary(
@@ -120,19 +106,19 @@ private fun summary(
     averageStars = null,
     previous = PeriodTotals(booksFinished = 4, averageStars = null, listeningSeconds = 0L, pagesRead = 1_000L),
     currentRunDays = currentRunDays,
-    longestRunDays = longestRunDays,
-    booksThisYear = booksThisYear,
+    longestRunDays = 4,
+    booksThisYear = 18,
     secondsByHour = secondsByHour,
-    secondsByWeekday = secondsByWeekday,
-    unzonedSeconds = unzonedSeconds,
+    secondsByWeekday = listOf(600L, 0L, 0L, 0L, 0L, 0L, 0L),
+    unzonedSeconds = 0L,
     genreShares = genreShares,
     genreTaggedBooks = genreTaggedBooks,
     booksActive = booksActive,
-    records = records,
-    busiestWeekStartDay = busiestWeekStartDay,
-    busiestWeekSeconds = busiestWeekSeconds,
+    records = StatsRecords(null, null, null, null, null),
+    busiestWeekStartDay = null,
+    busiestWeekSeconds = 0L,
     topAuthors = topAuthors,
-    topSubjects = topSubjects,
+    topSubjects = emptyList(),
     booksPerMonth = booksPerMonth,
     finishedBooks = finishedBooks,
 )
@@ -146,15 +132,15 @@ private fun loaded(overall: StatsSummary = summary(), month: StatsSummary = summ
     rangeSummaries = mapOf(StatsRange.Month to month),
 )
 
-/** A book [title] by [author], whose uuid is its title. */
-private fun openBook(title: String, author: String = "Suzanne Collins", percent: Double? = 31.0) = ResumePoint(
-    record = ProgressRecord(title, ProgressFormat.Reading, null, null, percent, 0L, null, null, null, null),
+/** A book [title] by Suzanne Collins, 31% read, whose uuid is its title. */
+private fun openBook(title: String) = ResumePoint(
+    record = ProgressRecord(title, ProgressFormat.Reading, null, null, 31.0, 0L, null, null, null, null),
     book = Book(
         id = 1L,
         uniqueIdentifier = title,
         filename = "$title.epub",
         title = title,
-        creators = listOf(Creator(author, "aut", null, null)),
+        creators = listOf(Creator("Suzanne Collins", "aut", null, null)),
         coverUrl = null,
         accent = null,
         formats = listOf("epub"),
@@ -173,17 +159,9 @@ private fun openBook(title: String, author: String = "Suzanne Collins", percent:
 /** [count] open books, the first of them Catching Fire. */
 private fun openBooks(count: Int) = List(count) { if (it == 0) openBook("Catching Fire") else openBook("Book $it") }
 
-/** 10 January 2026, under 15% of the year in. */
-private const val EARLY_JANUARY = LAST_DAY - 64
-
-/** Three books in 2026 by 15 March, 74 days in: a pace of 15. */
-private val THREE_THIS_YEAR = listOf(MonthBooks(2025, 12, 4), MonthBooks(2026, 1, 2), MonthBooks(2026, 2, 1))
-
-private const val PACE_LABEL = "At this pace you finish the year on"
-
-/** A finished book [title] by [author], whose uuid is its title. */
-private fun finishedBook(title: String, author: String? = "Suzanne Collins", rating: Double? = 4.0) =
-    FinishedBook(bookUuid = title, title = title, author = author, hasCover = false, rating = rating)
+/** A finished book [title] by Suzanne Collins, rated 4, whose uuid is its title. */
+private fun finishedBook(title: String) =
+    FinishedBook(bookUuid = title, title = title, author = "Suzanne Collins", hasCover = false, rating = 4.0)
 
 /** [count] finished books, most recently finished first, the first of them The Hunger Games. */
 private fun finishedBooks(count: Int) =
@@ -191,20 +169,16 @@ private fun finishedBooks(count: Int) =
 
 private const val HUNGER_GAMES_ROW = "The Hunger Games, Suzanne Collins, rated 4 out of 5"
 
-private const val BOOKS_BY_MONTH_LABEL = "BOOKS FINISHED · TRAILING 12 MONTHS"
-
 /** [books] finished in November 2025, inside the 12 months to [LAST_DAY], and none in any other month. */
 private fun novemberOnly(books: Int) = listOf(MonthBooks(2025, 11, books))
 
-private val newReader = summary(secondsByDay = emptyMap(), readingSeconds = 0L).copy(booksFinished = 0)
-
-/** Answers every call for a range with its result at once, and counts the calls. */
-private class AnsweringStatsRepository(private val result: (StatsRange) -> StatsResult) : StatsRepository {
+/** Answers every load with [summary] at once, and counts the calls. */
+private class AnsweringStatsRepository(private val summary: StatsSummary = summary()) : StatsRepository {
     val calls = AtomicInteger()
 
     override suspend fun load(range: StatsRange): StatsResult {
         calls.incrementAndGet()
-        return result(range)
+        return StatsResult.Success(summary)
     }
 
     override fun today(): Long = LAST_DAY
@@ -213,16 +187,10 @@ private class AnsweringStatsRepository(private val result: (StatsRange) -> Stats
 /** Every node under this one, at any depth. */
 private fun SemanticsNode.descendants(): List<SemanticsNode> = children.flatMap { listOf(it) + it.descendants() }
 
-/** A library whose only live read is the recent progress, which answers [result] at once and counts the calls. */
-private class AnsweringLibraryRepository(
-    private val result: RecentProgressResult = RecentProgressResult.Success(emptyList()),
-) : LibraryRepository {
-    val recentCalls = AtomicInteger()
-
-    override fun getRecentProgressFlow(limit: Int): Flow<RecentProgressResult> = flow {
-        recentCalls.incrementAndGet()
-        emit(result)
-    }
+/** A library whose only live read is the recent progress, which answers with no open books at once. */
+private class AnsweringLibraryRepository : LibraryRepository {
+    override fun getRecentProgressFlow(limit: Int): Flow<RecentProgressResult> =
+        flowOf(RecentProgressResult.Success(emptyList()))
 
     override fun getBooksPageFlow(query: BooksPageQuery, cursor: String?): Flow<LibraryPageResult> =
         flowOf(LibraryPageResult.NoServer)
@@ -238,7 +206,10 @@ private class TestLifecycleOwner : LifecycleOwner {
     override val lifecycle = LifecycleRegistry.createUnsafe(this)
 }
 
-/** The copy, callbacks and loading of the Stats page. How it looks is covered by StatsScreenshotTest. */
+/**
+ * The callbacks, semantics, loading and layout of the Stats page. Its copy and the rules behind it are unit tested
+ * against the presentation models, and how it looks is covered by StatsScreenshotTest.
+ */
 class StatsScreenTest {
 
     @get:Rule
@@ -279,62 +250,6 @@ class StatsScreenTest {
     private fun tab(label: String) = rule.onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
 
     @Test
-    fun drawsTheRecapsTabsAndLabelsWhileLoading() {
-        setContent(StatsUIState(deviceToday = LAST_DAY))
-
-        assertTitled()
-        tab("MONTH").assertIsDisplayed()
-        rule.onNodeWithTag(RangeTotalsTestTags.TILE + "Finished").performScrollTo().assertIsDisplayed()
-        rule.onNode(isHeading() and hasText("READING ACTIVITY")).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun showsNoSpinnerWhileLoading() {
-        setContent(StatsUIState(deviceToday = LAST_DAY))
-
-        rule.onAllNodesWithText("Loading").assertCountEquals(0)
-    }
-
-    @Test
-    fun showsNothingUnderConstruction() {
-        val repository = AnsweringStatsRepository { StatsResult.Success(summary()) }
-        val viewModel = StatsViewModel(repository, AnsweringLibraryRepository(), SavedStateHandle())
-        rule.setContent { OmnibusTheme { StatsScreen(onOpenBook = {}, viewModel = viewModel) } }
-        rule.waitUntil { repository.calls.get() == 2 }
-        rule.onNodeWithTag(StatsScreenTestTags.GENERAL_STATS).assertExists()
-
-        rule.onAllNodesWithText("UNDER CONSTRUCTION", substring = true, ignoreCase = true).assertCountEquals(0)
-    }
-
-    @Test
-    fun saysTheServerCannotBeReached() {
-        setContent(StatsUIState(overallFailure = StatsLoadFailure.Unreachable))
-
-        assertError("Can't reach your server", "Check your connection, then try again.")
-    }
-
-    @Test
-    fun saysTheStatsAreNotLoading() {
-        setContent(StatsUIState(overallFailure = StatsLoadFailure.WentWrong))
-
-        assertError("Stats aren't loading", "Your server couldn't load your stats. Try again in a moment.")
-    }
-
-    @Test
-    fun saysTheSessionExpired() {
-        setContent(StatsUIState(overallFailure = StatsLoadFailure.SessionExpired))
-
-        assertError("Stats aren't loading", "Your session expired. Sign in again.")
-    }
-
-    @Test
-    fun showsNoRecapWithThePageError() {
-        setContent(StatsUIState(overallFailure = StatsLoadFailure.Unreachable))
-
-        rule.onAllNodesWithText("MONTH").assertCountEquals(0)
-    }
-
-    @Test
     fun tryAgainRetries() {
         var retries = 0
         setContent(StatsUIState(overallFailure = StatsLoadFailure.Unreachable), onRetry = { retries++ })
@@ -344,30 +259,7 @@ class StatsScreenTest {
         rule.runOnIdle { assertEquals(1, retries) }
     }
 
-    @Test
-    fun welcomesANewReader() {
-        setContent(loaded(overall = newReader))
-
-        rule.onNodeWithText("No reading activity yet").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Open a book or start an audiobook and your stats will begin to fill in.").performScrollTo()
-            .assertIsDisplayed()
-    }
-
-    @Test
-    fun showsNoSectionsToANewReader() {
-        setContent(loaded(overall = newReader))
-
-        rule.onAllNodesWithText("MONTH").assertCountEquals(0)
-        rule.onAllNodesWithText("READING ACTIVITY").assertCountEquals(0)
-    }
-
-    @Test
-    fun endsWithTheFooter() {
-        setContent(loaded())
-
-        rule.onNodeWithText(FOOTER).performScrollTo().assertIsDisplayed()
-    }
-
+    // Scenario: stats-page › Section order
     @Test
     fun putsTheSectionsInOrder() {
         setContent(loaded())
@@ -379,6 +271,7 @@ class StatsScreenTest {
         assertTrue("the footer should start below general stats", general.bottom <= footer.top)
     }
 
+    // Scenario: stats-page › Phone
     @Test
     fun spansTheRecapAcrossTheWindowWithItsCardsOnTheGutter() {
         setContent(loaded())
@@ -396,13 +289,18 @@ class StatsScreenTest {
         assertEquals("the recap's tiles should end in line with general stats", general.right.value, tiles.maxOf { it.right.value }, 1f)
     }
 
+    // Scenario: stats-page › Recap at 600dp
     @Test
     fun packsTheRecapsTilesAndCardsIntoBalancedRowsAt600dp() {
         rule.setContent {
-            OmnibusTheme {
-                // As wide as a small tablet, whatever the device; the recap's gutters leave a 560dp grid.
-                Box(Modifier.requiredWidth(600.dp)) {
-                    RangeRecap(StatsRange.Month, "Label", RecapState.Loading, onSelectRange = {}, onRetryRange = {})
+            // The window at whatever density makes it 600dp wide, so the recap's gutters leave a 560dp grid on any
+            // device without overflowing a narrow one.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val tabletWidth = Density(constraints.maxWidth / 600f, LocalDensity.current.fontScale)
+                CompositionLocalProvider(LocalDensity provides tabletWidth) {
+                    OmnibusTheme {
+                        RangeRecap(StatsRange.Month, "Label", RecapState.Loading, onSelectRange = {}, onRetryRange = {})
+                    }
                 }
             }
         }
@@ -421,6 +319,7 @@ class StatsScreenTest {
         rows.zipWithNext().forEach { (a, b) -> assertTrue("$rows: each row should be below the last", b[0] > a[0]) }
     }
 
+    // Scenario: stats-page › Bottom of the page
     @Test
     fun showsNothingBelowTheFooter() {
         setContent(loaded())
@@ -431,99 +330,9 @@ class StatsScreenTest {
         assertEquals("nothing on the page should end below the footer", footer.bottom.value, lowest.value, 1f)
     }
 
-    @Test
-    fun showsNoFooterWithThePageError() {
-        setContent(StatsUIState(overallFailure = StatsLoadFailure.Unreachable))
-
-        rule.onAllNodesWithText(FOOTER).assertCountEquals(0)
-    }
-
-    @Test
-    fun showsNoFooterToANewReader() {
-        setContent(loaded(overall = newReader))
-
-        rule.onAllNodesWithText(FOOTER).assertCountEquals(0)
-    }
-
     private fun spark() = rule.onNodeWithTag(StatsHeaderTestTags.SPARK, useUnmergedTree = true)
 
-    @Test
-    fun saysTheReaderIsOnARun() {
-        setContent(loaded(overall = summary(currentRunDays = 3)))
-
-        rule.onNodeWithText("YOU ARE ON A RUN").assertIsDisplayed()
-    }
-
-    @Test
-    fun showsTheRunInDays() {
-        setContent(loaded(overall = summary(currentRunDays = 3)))
-
-        rule.onNodeWithText("3 days.").assertIsDisplayed()
-    }
-
-    @Test
-    fun showsARunOfOneDay() {
-        setContent(loaded(overall = summary(currentRunDays = 1)))
-
-        rule.onNodeWithText("1 day.").assertIsDisplayed()
-    }
-
-    @Test
-    fun saysThereIsNoRun() {
-        setContent(loaded(overall = summary(currentRunDays = 0)))
-
-        rule.onNodeWithText("NO RUN RIGHT NOW").assertIsDisplayed()
-    }
-
-    @Test
-    fun showsNoRunAsZeroDays() {
-        setContent(loaded(overall = summary(currentRunDays = 0)))
-
-        rule.onNodeWithText("0 days.").assertIsDisplayed()
-    }
-
-    @Test
-    fun namesALongerRunOnRecord() {
-        setContent(loaded(overall = summary(currentRunDays = 1, longestRunDays = 5)))
-
-        rule.onNodeWithText("Your longest ever is 5 days.").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun saysTheCurrentRunIsTheLongest() {
-        setContent(loaded(overall = summary(currentRunDays = 6, longestRunDays = 6)))
-
-        rule.onNodeWithText("That is the longest run you have recorded.").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun showsNoLongestRunLineWithNoRunOnRecord() {
-        setContent(loaded(overall = summary(currentRunDays = 0, longestRunDays = 0)))
-
-        rule.onAllNodesWithText("longest", substring = true).assertCountEquals(0)
-    }
-
-    @Test
-    fun namesTheYearOfTheYearCount() {
-        setContent(loaded(overall = summary(booksThisYear = 18)))
-
-        rule.onNodeWithText("2026 SO FAR").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun countsTheBooksFinishedThisYear() {
-        setContent(loaded(overall = summary(booksThisYear = 18)))
-
-        rule.onNodeWithText("18 books").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun hidesTheYearCountWhenTheServerDoesNotSendIt() {
-        setContent(loaded(overall = summary(booksThisYear = null)))
-
-        rule.onAllNodesWithTag(StatsHeaderTestTags.YEAR_COUNT).assertCountEquals(0)
-    }
-
+    // Scenario: stats-streak › TalkBack
     @Test
     fun readsTheSparkOfSeveralWeeksAsOneItem() {
         setContent(loaded(overall = summary(secondsByDay = everyOtherDay(12))))
@@ -534,23 +343,7 @@ class StatsScreenTest {
         assertTrue(description, Regex("""Daily reading, last \d+ weeks\. 12 active days\.""").matches(description))
     }
 
-    @Test
-    fun readsASparkOfOneWeekAndOneActiveDay() {
-        // 100dp has room for one week of bars and no more, and is narrower than any window.
-        rule.setContent {
-            OmnibusTheme {
-                StatsHeader(summary(secondsByDay = mapOf(LAST_DAY to 600L)), LAST_DAY, Modifier.width(100.dp))
-            }
-        }
-
-        spark().assert(
-            SemanticsMatcher.expectValue(
-                SemanticsProperties.ContentDescription,
-                listOf("Daily reading, last 1 week. 1 active day."),
-            ),
-        )
-    }
-
+    // Scenario: stats-streak › Changing the recap's range
     @Test
     fun keepsTheHeaderWhenTheRangeChanges() {
         var uiState by mutableStateOf(
@@ -589,13 +382,6 @@ class StatsScreenTest {
     }
 
     @Test
-    fun namesTheRangeInItsLabel() {
-        setContent(loaded())
-
-        rule.onNodeWithText("March 2026 · month to date").assertIsDisplayed()
-    }
-
-    @Test
     fun tappingATabPicksItsRange() {
         val picked = mutableListOf<StatsRange>()
         setContent(loaded(), onSelectRange = { picked += it })
@@ -605,6 +391,7 @@ class StatsScreenTest {
         rule.runOnIdle { assertEquals(listOf(StatsRange.Year), picked) }
     }
 
+    // Scenario: stats-page › Swiping the recap
     @Test
     fun swipingTheRecapPicksNoRange() {
         val picked = mutableListOf<StatsRange>()
@@ -616,6 +403,7 @@ class StatsScreenTest {
         rule.runOnIdle { assertEquals(emptyList<StatsRange>(), picked) }
     }
 
+    // Scenario: stats-page › A range fails
     @Test
     fun showsAFailedRangesErrorInTheRecap() {
         setContent(loaded().copy(range = StatsRange.Year, rangeFailures = mapOf(StatsRange.Year to StatsLoadFailure.Unreachable)))
@@ -640,6 +428,7 @@ class StatsScreenTest {
         rule.runOnIdle { assertEquals(1 to 0, retries to pageRetries) }
     }
 
+    // Scenario: stats-page › A range fails
     @Test
     fun keepsTheTabsUsableWithARangeError() {
         val picked = mutableListOf<StatsRange>()
@@ -653,16 +442,7 @@ class StatsScreenTest {
         rule.runOnIdle { assertEquals(listOf(StatsRange.Month), picked) }
     }
 
-    @Test
-    fun readsEachTotalsTileAsOneItem() {
-        setContent(loaded())
-
-        rule.onNodeWithTag(RangeTotalsTestTags.TILE + "Finished").performScrollTo()
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Finished, 4 books, flat")))
-        rule.onNodeWithTag(RangeTotalsTestTags.TILE + "PagesRead").performScrollTo()
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Pages read, 880 pages, −12%")))
-    }
-
+    // Scenario: stats-range-totals › Month
     @Test
     fun putsTheTotalsTilesInOrder() {
         setContent(loaded())
@@ -673,6 +453,7 @@ class StatsScreenTest {
         assertEquals(tops.sorted(), tops)
     }
 
+    // Scenario: stats-range-totals › TalkBack
     @Test
     fun hasNoTileLabelAsAnItemOfItsOwn() {
         setContent(loaded())
@@ -681,6 +462,7 @@ class StatsScreenTest {
         rule.onAllNodesWithText("LISTENING").assertCountEquals(0)
     }
 
+    // Scenario: stats-range-totals › TalkBack
     @Test
     fun readsTheListeningTileWithItsBadge() {
         val month = summary().let { it.copy(listeningSeconds = 36_000L, previous = it.previous?.copy(listeningSeconds = 0L)) }
@@ -690,6 +472,7 @@ class StatsScreenTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Listening, 10 hours, new")))
     }
 
+    // Scenario: stats-range-totals › Switching to Lifetime
     @Test
     fun keepsTheTotalsTilesHeightWhenSwitchingToLifetime() {
         val compared = summary().copy(averageStars = 4.0)
@@ -718,27 +501,6 @@ class StatsScreenTest {
     }
 
     @Test
-    fun labelsTheActivityCardInCapitals() {
-        setContent(loaded())
-
-        rule.onNode(isHeading() and hasText("READING ACTIVITY")).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun saysNothingAboutAnEmptyChartWhenADayIsActive() {
-        setContent(loaded())
-
-        rule.onAllNodesWithText(EMPTY_LINE).assertCountEquals(0)
-    }
-
-    @Test
-    fun saysSoWhenNoDayIsActive() {
-        setContent(loaded(overall = summary(secondsByDay = emptyMap())))
-
-        rule.onNodeWithText(EMPTY_LINE).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
     fun pullingTheStatsDownRefreshes() {
         var refreshes = 0
         setContent(loaded(), onRefresh = { refreshes++ })
@@ -760,7 +522,7 @@ class StatsScreenTest {
 
     @Test
     fun loadsEachTimeItResumes() {
-        val repository = AnsweringStatsRepository { StatsResult.Success(summary()) }
+        val repository = AnsweringStatsRepository()
         val viewModel = StatsViewModel(repository, AnsweringLibraryRepository(), SavedStateHandle())
         val owner = TestLifecycleOwner()
         fun moveTo(state: Lifecycle.State) {
@@ -784,47 +546,9 @@ class StatsScreenTest {
     }
 
     @Test
-    fun theScreensTryAgainLoadsAgain() {
-        val repository = AnsweringStatsRepository { StatsResult.Failure(StatsError.Unreachable) }
-        val viewModel = StatsViewModel(repository, AnsweringLibraryRepository(), SavedStateHandle())
-        rule.setContent { OmnibusTheme { StatsScreen(onOpenBook = {}, viewModel = viewModel) } }
-        rule.waitUntil { repository.calls.get() == 2 }
-
-        rule.onNodeWithText("Try again").performScrollTo().performClick()
-
-        rule.waitUntil { repository.calls.get() == 4 }
-    }
-
-    @Test
-    fun theRecapsTryAgainLoadsTheRangeAgain() {
-        val repository = AnsweringStatsRepository { range ->
-            if (range == StatsRange.Lifetime) StatsResult.Success(summary()) else StatsResult.Failure(StatsError.Unreachable)
-        }
-        val viewModel = StatsViewModel(repository, AnsweringLibraryRepository(), SavedStateHandle())
-        rule.setContent { OmnibusTheme { StatsScreen(onOpenBook = {}, viewModel = viewModel) } }
-        rule.waitUntil { repository.calls.get() == 2 }
-
-        rule.onNodeWithText("Try again").performScrollTo().performClick()
-
-        rule.waitUntil { repository.calls.get() == 3 }
-    }
-
-    @Test
-    fun pullingTheScreenDownLoadsAgain() {
-        val repository = AnsweringStatsRepository { StatsResult.Success(summary()) }
-        val viewModel = StatsViewModel(repository, AnsweringLibraryRepository(), SavedStateHandle())
-        rule.setContent { OmnibusTheme { StatsScreen(onOpenBook = {}, viewModel = viewModel) } }
-        rule.waitUntil { repository.calls.get() == 2 }
-
-        rule.onNodeWithTag(StatsScreenTestTags.PAGE_SCROLLER).performTouchInput { swipeDown() }
-
-        rule.waitUntil { repository.calls.get() == 4 }
-    }
-
-    @Test
     fun keepsTheChosenRangeWhenThePageIsRecreated() {
         val handle = SavedStateHandle()
-        val repository = AnsweringStatsRepository { StatsResult.Success(summary()) }
+        val repository = AnsweringStatsRepository()
         var viewModel by mutableStateOf(StatsViewModel(repository, AnsweringLibraryRepository(), handle))
         rule.setContent { OmnibusTheme { StatsScreen(onOpenBook = {}, viewModel = viewModel) } }
         tab("YEAR").performClick()
@@ -836,6 +560,7 @@ class StatsScreenTest {
 
     private fun clockNode(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true)
 
+    // Scenario: stats-page › Recap order
     @Test
     fun putsTheReadingClockAfterTheTotalsTiles() {
         setContent(loaded())
@@ -845,51 +570,7 @@ class StatsScreenTest {
         assertTrue("The clock starts at ${clock.top}, above the tiles' end at ${tiles.bottom}", clock.top >= tiles.bottom)
     }
 
-    @Test
-    fun labelsTheReadingClock() {
-        setContent(loaded())
-
-        rule.onNode(isHeading() and hasText("YOUR READING CLOCK")).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun labelsTheReadingClockWhileLoading() {
-        setContent(StatsUIState(deviceToday = LAST_DAY))
-
-        rule.onNode(isHeading() and hasText("YOUR READING CLOCK")).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun saysWhenTheRangeHasNoLocalTime() {
-        setContent(loaded(month = summary(secondsByHour = List(24) { 0L }, secondsByWeekday = List(7) { 0L })))
-
-        rule.onNodeWithText("No activity with a recorded local time in this period yet.").performScrollTo()
-            .assertIsDisplayed()
-    }
-
-    @Test
-    fun showsNoDialWithoutLocalTime() {
-        setContent(loaded(month = summary(secondsByHour = List(24) { 0L }, secondsByWeekday = List(7) { 0L })))
-
-        rule.onAllNodesWithTag(ReadingClockTestTags.DIAL, useUnmergedTree = true).assertCountEquals(0)
-    }
-
-    @Test
-    fun notesTimeRecordedWithoutATimeZone() {
-        setContent(loaded(month = summary(unzonedSeconds = 3_900L)))
-
-        rule.onNodeWithText("1 h 5 m of activity was recorded without a timezone and isn't shown here.")
-            .performScrollTo()
-            .assertIsDisplayed()
-    }
-
-    @Test
-    fun leavesOutTheNoteForLessThanAMinute() {
-        setContent(loaded(month = summary(unzonedSeconds = 40L)))
-
-        rule.onAllNodesWithText("recorded without a timezone", substring = true).assertCountEquals(0)
-    }
-
+    // Scenario: stats-reading-clock › TalkBack
     @Test
     fun readsTheDialAsOneItem() {
         setContent(loaded(month = summary(secondsByHour = List(24) { if (it == 7) 3_600L else 60L })))
@@ -898,6 +579,7 @@ class StatsScreenTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Reading clock. Peak hour 7am.")))
     }
 
+    // Scenario: stats-reading-clock › TalkBack
     @Test
     fun readsNoPartOfTheDialOnItsOwn() {
         setContent(loaded())
@@ -905,25 +587,7 @@ class StatsScreenTest {
         rule.onAllNodesWithText("PEAK HOUR").assertCountEquals(0)
     }
 
-    @Test
-    fun readsTheSentenceAsText() {
-        setContent(loaded(month = summary(secondsByHour = List(24) { if (it == 7) 600L else 0L })))
-
-        rule.onNodeWithText("You read early — 100% of your recorded time lands before noon.").performScrollTo()
-            .assertIsDisplayed()
-    }
-
-    @Test
-    fun readsEachWeekdayRowAsItsDayAndTime() {
-        setContent(loaded(month = summary(secondsByWeekday = listOf(600L, 13_680L, 0L, 0L, 0L, 0L, 0L))))
-
-        val rows = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").map { day ->
-            clockNode(ReadingClockTestTags.WEEKDAY + day).performScrollTo().fetchSemanticsNode()
-                .config[SemanticsProperties.ContentDescription].single()
-        }
-        assertEquals(listOf("Mon, 10 m", "Tue, 3 h 48 m", "Wed, —", "Thu, —", "Fri, —", "Sat, —", "Sun, —"), rows)
-    }
-
+    // Scenario: stats-page › Recap order
     @Test
     fun putsTheTimeSplitAfterTheReadingClock() {
         setContent(loaded())
@@ -937,6 +601,7 @@ class StatsScreenTest {
         )
     }
 
+    // Scenario: stats-page › Recap order
     @Test
     fun putsTheStandoutsAfterTheTimeSplit() {
         setContent(loaded(month = summary(topAuthors = listOf(RankedTime("Le Guin", 7_200L)))))
@@ -946,45 +611,7 @@ class StatsScreenTest {
         assertTrue("The standout at $standout is not below the time split at $split", standout.top >= split.bottom)
     }
 
-    @Test
-    fun showsNoStandoutsForARangeWithoutAny() {
-        setContent(loaded(month = summary()))
-
-        rule.onAllNodes(
-            SemanticsMatcher("is a standout tile") {
-                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(StandoutsTestTags.TILE) == true
-            },
-        ).assertCountEquals(0)
-    }
-
-    @Test
-    fun labelsTheTimeSplit() {
-        setContent(loaded())
-
-        rule.onNode(isHeading() and hasText("WHERE THE TIME WENT")).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun labelsTheTimeSplitWhileLoading() {
-        setContent(StatsUIState(deviceToday = LAST_DAY))
-
-        rule.onNode(isHeading() and hasText("WHERE THE TIME WENT")).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun saysWhenNoBookHasAGenre() {
-        setContent(loaded(month = summary(genreShares = emptyList(), genreTaggedBooks = 0, booksActive = 3)))
-
-        rule.onNodeWithText("No tagged reading in this period yet.").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun showsNoDonutWhenNoBookHasAGenre() {
-        setContent(loaded(month = summary(genreShares = emptyList(), genreTaggedBooks = 0, booksActive = 3)))
-
-        rule.onAllNodesWithTag(TimeSplitTestTags.DONUT, useUnmergedTree = true).assertCountEquals(0)
-    }
-
+    // Scenario: stats-time-split › Nothing tagged
     @Test
     fun showsTheSplitWhenNoBookHasAGenre() {
         setContent(
@@ -1002,27 +629,7 @@ class StatsScreenTest {
         rule.onNodeWithTag(TimeSplitTestTags.READ).performScrollTo().assertIsDisplayed()
     }
 
-    @Test
-    fun countsTheBooksWithoutAGenre() {
-        setContent(loaded(month = summary(genreTaggedBooks = 6, booksActive = 8)))
-
-        rule.onNodeWithText("+2 books without a genre").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun countsOneBookWithoutAGenre() {
-        setContent(loaded(month = summary(genreTaggedBooks = 6, booksActive = 7)))
-
-        rule.onNodeWithText("+1 book without a genre").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun saysNothingAboutUntaggedBooksWhenEveryBookHasAGenre() {
-        setContent(loaded(month = summary(genreTaggedBooks = 6, booksActive = 6)))
-
-        rule.onAllNodesWithText("without a genre", substring = true).assertCountEquals(0)
-    }
-
+    // Scenario: stats-time-split › Mostly listening
     @Test
     fun readsTheShareOfReadingAndListening() {
         setContent(loaded(month = summary(readingSeconds = 2_160L, listeningSeconds = 33_840L)))
@@ -1033,14 +640,7 @@ class StatsScreenTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Text, listOf(AnnotatedString("Listened"), AnnotatedString("94%"))))
     }
 
-    @Test
-    fun hidesTheSplitWithNoTime() {
-        setContent(loaded(month = summary(readingSeconds = 0L, listeningSeconds = 0L)))
-
-        rule.onAllNodesWithTag(TimeSplitTestTags.READ).assertCountEquals(0)
-        rule.onAllNodesWithTag(TimeSplitTestTags.LISTENED).assertCountEquals(0)
-    }
-
+    // Scenario: stats-time-split › TalkBack
     @Test
     fun readsTheDonutAndLegendAsOneItem() {
         setContent(
@@ -1062,6 +662,7 @@ class StatsScreenTest {
             )
     }
 
+    // Scenario: stats-time-split › TalkBack
     @Test
     fun readsNoPartOfTheDonutOnItsOwn() {
         setContent(loaded(month = summary(genreShares = listOf(GenreShare("Horror", 3)), genreTaggedBooks = 3)))
@@ -1071,20 +672,6 @@ class StatsScreenTest {
     }
 
     private fun row(description: String) = rule.onNode(hasContentDescription(description))
-
-    @Test
-    fun labelsTheInProgressCard() {
-        setContent(loaded().copy(openBooks = openBooks(1)))
-
-        rule.onNode(isHeading() and hasText("IN PROGRESS")).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun labelsTheInProgressCardWhileLoading() {
-        setContent(StatsUIState(deviceToday = LAST_DAY))
-
-        rule.onNode(isHeading() and hasText("IN PROGRESS")).performScrollTo().assertIsDisplayed()
-    }
 
     @Test
     fun putsInProgressAfterReadingActivity() {
@@ -1099,6 +686,7 @@ class StatsScreenTest {
         )
     }
 
+    // Scenario: stats-in-progress › Two open books
     @Test
     fun listsTheMostRecentlyOpenedFirst() {
         setContent(loaded().copy(openBooks = openBooks(3)))
@@ -1145,61 +733,7 @@ class StatsScreenTest {
         .sortedBy { it.positionInRoot.y }
         .map { it.config[SemanticsProperties.ContentDescription].joinToString() }
 
-    @Test
-    fun saysWhenNothingIsOpen() {
-        setContent(loaded().copy(openBooks = emptyList()))
-
-        rule.onNodeWithText("Nothing open right now.").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun saysItShowsThreeOfMoreOpenBooks() {
-        setContent(loaded().copy(openBooks = openBooks(4)))
-
-        rule.onNodeWithText("Showing the 3 most recently opened.").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun listsThreeOfMoreOpenBooks() {
-        setContent(loaded().copy(openBooks = openBooks(4)))
-
-        rule.onAllNodes(
-            SemanticsMatcher("is an open book row") {
-                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(InProgressTestTags.ROW) == true
-            },
-        ).assertCountEquals(3)
-    }
-
-    @Test
-    fun saysNothingMoreWithThreeOpenBooks() {
-        setContent(loaded().copy(openBooks = openBooks(3)))
-
-        rule.onAllNodesWithText("most recently opened", substring = true).assertCountEquals(0)
-    }
-
-    @Test
-    fun showsThePace() {
-        setContent(loaded(overall = summary(booksPerMonth = THREE_THIS_YEAR)).copy(openBooks = openBooks(1)))
-
-        rule.onNodeWithText(PACE_LABEL).performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("15 books").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun showsNoPaceEarlyInTheYear() {
-        val overall = summary(booksPerMonth = THREE_THIS_YEAR).copy(asOfDay = EARLY_JANUARY)
-        setContent(loaded(overall = overall).copy(openBooks = openBooks(1)))
-
-        rule.onAllNodesWithText(PACE_LABEL).assertCountEquals(0)
-    }
-
-    @Test
-    fun showsNoPaceWithNoBooksThisYear() {
-        setContent(loaded(overall = summary(booksPerMonth = emptyList())).copy(openBooks = openBooks(1)))
-
-        rule.onAllNodesWithText(PACE_LABEL).assertCountEquals(0)
-    }
-
+    // Scenario: stats-in-progress › TalkBack
     @Test
     fun readsEachOpenBookAsOneItem() {
         setContent(loaded().copy(openBooks = openBooks(1)))
@@ -1208,6 +742,7 @@ class StatsScreenTest {
         rule.onAllNodesWithText("Catching Fire").assertCountEquals(0)
     }
 
+    // Scenario: stats-in-progress › TalkBack
     @Test
     fun anOpenBookHasAnActionToOpenIt() {
         setContent(loaded().copy(openBooks = openBooks(1)))
@@ -1217,6 +752,7 @@ class StatsScreenTest {
         )
     }
 
+    // Scenario: stats-in-progress › Tap a row
     @Test
     fun tappingAnOpenBookOpensIt() {
         val opened = mutableListOf<String>()
@@ -1225,73 +761,6 @@ class StatsScreenTest {
         row("Catching Fire, Suzanne Collins, 31%").performScrollTo().performClick()
 
         rule.runOnIdle { assertEquals(listOf("Catching Fire"), opened) }
-    }
-
-    @Test
-    fun theOpenActionOpensTheBook() {
-        val opened = mutableListOf<String>()
-        setContent(loaded().copy(openBooks = openBooks(2)), onOpenBook = { opened += it })
-
-        row("Catching Fire, Suzanne Collins, 31%").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-
-        rule.runOnIdle { assertEquals(listOf("Catching Fire"), opened) }
-    }
-
-    @Test
-    fun hidesInProgressWhenTheOpenBooksFail() {
-        setContent(loaded().copy(openBooksFailed = true))
-
-        rule.onAllNodesWithTag(InProgressTestTags.CARD).assertCountEquals(0)
-    }
-
-    @Test
-    fun keepsTheOtherCardsWhenTheOpenBooksFail() {
-        setContent(loaded().copy(openBooksFailed = true))
-
-        rule.onNode(isHeading() and hasText("READING ACTIVITY")).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun theScreenLoadsTheOpenBooksAgainWhenPulledDown() {
-        val library = AnsweringLibraryRepository(RecentProgressResult.Success(openBooks(1)))
-        val viewModel = StatsViewModel(
-            AnsweringStatsRepository { StatsResult.Success(summary()) },
-            library,
-            SavedStateHandle(),
-        )
-        rule.setContent { OmnibusTheme { StatsScreen(onOpenBook = {}, viewModel = viewModel) } }
-        rule.waitUntil { library.recentCalls.get() == 1 }
-
-        rule.onNodeWithTag(StatsScreenTestTags.PAGE_SCROLLER).performTouchInput { swipeDown() }
-
-        rule.waitUntil { library.recentCalls.get() == 2 }
-    }
-
-    private fun finishedRows() = rule.onAllNodes(
-        SemanticsMatcher("is a finished book row") {
-            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(RecentlyFinishedTestTags.ROW) == true
-        },
-    )
-
-    @Test
-    fun labelsTheRecentlyFinishedCard() {
-        setContent(loaded(overall = summary(finishedBooks = finishedBooks(1))))
-
-        rule.onNode(isHeading() and hasText("RECENTLY FINISHED")).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun labelsTheRecentlyFinishedCardWhileLoading() {
-        setContent(StatsUIState(deviceToday = LAST_DAY))
-
-        rule.onNode(isHeading() and hasText("RECENTLY FINISHED")).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun drawsFourPlaceholderRowsWhileLoading() {
-        setContent(StatsUIState(deviceToday = LAST_DAY))
-
-        rule.onAllNodesWithTag(RecentlyFinishedTestTags.PLACEHOLDER_ROW).assertCountEquals(4)
     }
 
     @Test
@@ -1307,6 +776,8 @@ class StatsScreenTest {
         )
     }
 
+    // Scenario: stats-page › A card is hidden
+    // Scenario: stats-in-progress › Open books fail
     @Test
     fun movesRecentlyFinishedUpWhenInProgressIsHidden() {
         setContent(loaded(overall = summary(finishedBooks = finishedBooks(1))).copy(openBooksFailed = true))
@@ -1325,13 +796,7 @@ class StatsScreenTest {
         assertTrue("Recently finished at $finished is not in the slot after reading activity at $activity", inNextSlot)
     }
 
-    @Test
-    fun listsFourOfALongerList() {
-        setContent(loaded(overall = summary(finishedBooks = finishedBooks(10))))
-
-        finishedRows().assertCountEquals(4)
-    }
-
+    // Scenario: stats-recently-finished › Last four books
     @Test
     fun listsTheMostRecentlyFinishedFirst() {
         setContent(loaded(overall = summary(finishedBooks = finishedBooks(10))))
@@ -1341,13 +806,7 @@ class StatsScreenTest {
         assertEquals(tops.sorted(), tops)
     }
 
-    @Test
-    fun saysWhenNothingIsFinished() {
-        setContent(loaded(overall = summary(finishedBooks = emptyList())))
-
-        rule.onNodeWithText("Nothing finished yet.").performScrollTo().assertIsDisplayed()
-    }
-
+    // Scenario: stats-recently-finished › Changing the recap's range
     @Test
     fun keepsTheLatestBooksWhenTheRangeHasNoneFinished() {
         val week = summary(finishedBooks = emptyList())
@@ -1359,6 +818,7 @@ class StatsScreenTest {
         row(HUNGER_GAMES_ROW).performScrollTo().assertIsDisplayed()
     }
 
+    // Scenario: stats-recently-finished › TalkBack
     @Test
     fun readsEachFinishedBookAsOneItem() {
         setContent(loaded(overall = summary(finishedBooks = finishedBooks(1))))
@@ -1367,20 +827,7 @@ class StatsScreenTest {
         rule.onAllNodesWithText("The Hunger Games").assertCountEquals(0)
     }
 
-    @Test
-    fun readsAHalfStarRating() {
-        setContent(loaded(overall = summary(finishedBooks = listOf(finishedBook("Morning Star", "Pierce Brown", 4.5)))))
-
-        row("Morning Star, Pierce Brown, rated 4.5 out of 5").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun readsABookNotRatedAsNotRated() {
-        setContent(loaded(overall = summary(finishedBooks = listOf(finishedBook("Reaper", "Leigh Bardugo", null)))))
-
-        row("Reaper, Leigh Bardugo, not rated").performScrollTo().assertIsDisplayed()
-    }
-
+    // Scenario: stats-recently-finished › TalkBack
     @Test
     fun readsNoStarOnItsOwn() {
         setContent(loaded(overall = summary(finishedBooks = finishedBooks(1))))
@@ -1397,16 +844,7 @@ class StatsScreenTest {
         )
     }
 
-    @Test
-    fun theOpenActionOpensTheFinishedBook() {
-        val opened = mutableListOf<String>()
-        setContent(loaded(overall = summary(finishedBooks = finishedBooks(2))), onOpenBook = { opened += it })
-
-        row(HUNGER_GAMES_ROW).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-
-        rule.runOnIdle { assertEquals(listOf("The Hunger Games"), opened) }
-    }
-
+    // Scenario: stats-recently-finished › Tap a row
     @Test
     fun tappingAFinishedBookOpensIt() {
         val opened = mutableListOf<String>()
@@ -1418,27 +856,6 @@ class StatsScreenTest {
     }
 
     private fun booksByMonthChart() = rule.onNodeWithTag(BooksByMonthTestTags.CHART, useUnmergedTree = true)
-
-    @Test
-    fun labelsTheBooksByMonthCard() {
-        setContent(loaded())
-
-        rule.onNode(isHeading() and hasText(BOOKS_BY_MONTH_LABEL)).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun labelsTheBooksByMonthCardWhileLoading() {
-        setContent(StatsUIState(deviceToday = LAST_DAY))
-
-        rule.onNode(isHeading() and hasText(BOOKS_BY_MONTH_LABEL)).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun drawsAPlaceholderForTheAverageWhileLoading() {
-        setContent(StatsUIState(deviceToday = LAST_DAY))
-
-        rule.onAllNodesWithTag(BooksByMonthTestTags.AVERAGE_PLACEHOLDER).assertCountEquals(1)
-    }
 
     @Test
     fun putsBooksByMonthAfterRecentlyFinished() {
@@ -1454,13 +871,6 @@ class StatsScreenTest {
     }
 
     @Test
-    fun showsTheMonthlyAverage() {
-        setContent(loaded(overall = summary(booksPerMonth = novemberOnly(18))))
-
-        rule.onNodeWithText("avg 1.5 / month").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
     fun keepsTheMonthlyAverageWhenTheRangeChanges() {
         val week = summary(booksPerMonth = novemberOnly(6))
         setContent(
@@ -1471,6 +881,7 @@ class StatsScreenTest {
         rule.onNodeWithText("avg 1.5 / month").performScrollTo().assertIsDisplayed()
     }
 
+    // Scenario: stats-books-by-month › TalkBack
     @Test
     fun readsTheBooksByMonthChartAsOneItem() {
         setContent(loaded(overall = summary(booksPerMonth = novemberOnly(18))))
@@ -1483,18 +894,7 @@ class StatsScreenTest {
         )
     }
 
-    @Test
-    fun saysNoBooksWereFinishedInAnEmptyChart() {
-        setContent(loaded(overall = summary(booksPerMonth = emptyList())))
-
-        booksByMonthChart().performScrollTo().assert(
-            SemanticsMatcher.expectValue(
-                SemanticsProperties.ContentDescription,
-                listOf("Books finished, last 12 months. None finished."),
-            ),
-        )
-    }
-
+    // Scenario: stats-books-by-month › TalkBack
     @Test
     fun readsNoMonthOnItsOwn() {
         setContent(loaded(overall = summary(booksPerMonth = novemberOnly(37))))

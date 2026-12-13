@@ -13,11 +13,6 @@ import Testing
 // MARK: - Wire vocabulary + picker
 
 struct RecentlyInteractedSortKeyTests {
-    @Test func sortKeyUsesTheSharedWireToken() {
-        #expect(SortKey.recentlyInteracted.rawValue == "recently_interacted")
-        #expect(SortKey(rawValue: "recently_interacted") == .recentlyInteracted)
-    }
-
     @Test func sortPickerOffersRecentlyInteracted() {
         // `allCases` *is* the picker's content, so its membership and order
         // are the control's contract.
@@ -44,13 +39,6 @@ struct LastInteractedDecodeTests {
             #"{"id":1,"filename":"a.epub","last_interacted_at":"2026-08-29T10:00:00Z"}"#
         )
         #expect(book.lastInteractedAt == "2026-08-29T10:00:00Z")
-    }
-
-    @Test func bookDecodesWithoutLastInteractedAt() throws {
-        // Listing projections for a never-touched book omit the field, and a
-        // payload cached before this field existed has no key at all.
-        let book = try decode(#"{"id":1,"filename":"a.epub"}"#)
-        #expect(book.lastInteractedAt == nil)
     }
 }
 

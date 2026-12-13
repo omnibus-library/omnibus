@@ -23,4 +23,102 @@
     <string name="book_detail_highlights_quote_card">Make a quote card</string>
     <!-- Menu item that shares a highlight's passage as text. -->
     <string name="book_detail_highlights_share">Share</string>
+    <!-- Shown above the highlights when the book's chapters could not be read, so there is no map. -->
+    <string name="book_detail_highlights_structure_failed">The chapters couldn\'t load.</string>
+    <!-- Spoken description of the map of the book's chapters. -->
+    <string name="book_detail_highlights_map">Highlights by chapter</string>
+    <!-- Spoken description of the map when the reader's place is known. %1$d is the percent through the book. -->
+    <string name="book_detail_highlights_map_you">Highlights by chapter. You are %1$d%% through the book.</string>
+    <!-- Label on the map's marker for the reader's place. %1$d is the percent through the book. -->
+    <string name="book_detail_highlights_map_marker">You · %1$d%%</string>
+    <!-- Control that lists the chapters with highlights and scrolls to the one chosen. -->
+    <string name="book_detail_highlights_jump">Jump to chapter</string>
+    <!-- Kicker above the chapter the reader is in. -->
+    <string name="book_detail_highlights_reading_now">Reading now</string>
+    <!-- Titles of the groups listed after the chapters. -->
+    <string name="book_detail_highlights_pdf_pages">PDF pages</string>
+    <string name="book_detail_highlights_unplaced">Unplaced</string>
+    <!-- Spoken state of a row that is open or closed. -->
+    <string name="book_detail_highlights_expanded">Expanded</string>
+    <string name="book_detail_highlights_collapsed">Collapsed</string>
+    <!-- Actions of the row that holds the folded chapters. -->
+    <string name="book_detail_highlights_show">Show</string>
+    <string name="book_detail_highlights_hide">Hide</string>
+    <!-- What a chapter's row is called to a screen reader. %1$s is its title, %2$d how many highlights it holds. -->
+    <plurals name="book_detail_highlights_chapter_label">
+        <item quantity="one">%1$s, %2$d highlight</item>
+        <item quantity="other">%1$s, %2$d highlights</item>
+    </plurals>
+    <!-- First part of the row that holds the folded chapters. -->
+    <plurals name="book_detail_highlights_other_chapters">
+        <item quantity="one">%d other chapter</item>
+        <item quantity="other">%d other chapters</item>
+    </plurals>
+    <!-- A number of highlights. -->
+    <plurals name="book_detail_highlights_count">
+        <item quantity="one">%d highlight</item>
+        <item quantity="other">%d highlights</item>
+    </plurals>
+    <!-- Closes the list: the chapters that have no highlights. -->
+    <plurals name="book_detail_highlights_no_highlights_yet">
+        <item quantity="one">%d more chapter, no highlights yet</item>
+        <item quantity="other">%d more chapters, no highlights yet</item>
+    </plurals>
+    <!-- Colour filter that shows highlights of every colour. -->
+    <string name="book_detail_highlights_filter_all">All</string>
+    <!-- The two ways to list highlights: grouped by chapter, or all together. -->
+    <string name="book_detail_highlights_view_chapters">By chapter</string>
+    <string name="book_detail_highlights_view_all">All</string>
+    <!-- The orders of the All list. -->
+    <string name="book_detail_highlights_sort_book">Book order</string>
+    <string name="book_detail_highlights_sort_newest">Newest first</string>
+    <string name="book_detail_highlights_sort_oldest">Oldest first</string>
+    <string name="book_detail_highlights_sort_color">Colour</string>
+    <string name="book_detail_highlights_sort_notes">With notes first</string>
+    <!-- Opens the search field of the Highlights tab. -->
+    <string name="book_detail_highlights_search_open">Search highlights</string>
+    <!-- Hint in the empty search field. -->
+    <string name="book_detail_highlights_search_hint">Search highlights</string>
+    <!-- Closes the search field. -->
+    <string name="book_detail_highlights_search_back">Close search</string>
+    <!-- Empties the search field. -->
+    <string name="book_detail_highlights_search_clear">Clear search</string>
+    <!-- What a search looks in: passages and notes, passages only, notes only. -->
+    <string name="book_detail_highlights_scope_both">Passages &amp; notes</string>
+    <string name="book_detail_highlights_scope_passages">Passages</string>
+    <string name="book_detail_highlights_scope_notes">Notes</string>
+    <!-- Shown when a search matches nothing. %1$s is what was searched for. -->
+    <string name="book_detail_highlights_no_matches">No highlights match \"%1$s\".</string>
+    <!-- One line about a search, such as "14 matches in 7 chapters". %1$s is the matches, %2$s the chapters. -->
+    <string name="book_detail_highlights_summary">%1$s in %2$s</string>
+    <plurals name="book_detail_highlights_matches">
+        <item quantity="one">%d match</item>
+        <item quantity="other">%d matches</item>
+    </plurals>
+    <plurals name="book_detail_highlights_chapters">
+        <item quantity="one">%d chapter</item>
+        <item quantity="other">%d chapters</item>
+    </plurals>
+    <!-- Menu item that opens the book in the reader at a highlight. -->
+    <string name="book_detail_highlights_open_in_book">Open in book</string>
+    <!-- Menu item that copies a highlight's passage. -->
+    <string name="book_detail_highlights_copy">Copy</string>
+    <!-- Label of the clipboard entry a copied passage makes. -->
+    <string name="book_detail_highlights_copy_label">Highlight</string>
+    <!-- Snackbar after a passage is copied, on versions of Android that don't confirm it themselves. -->
+    <string name="book_detail_highlights_copied">Copied</string>
+    <!-- Menu item that deletes a highlight. -->
+    <string name="book_detail_highlights_delete">Delete</string>
+    <!-- The question before a highlight is deleted, with its message and buttons. -->
+    <string name="book_detail_highlights_delete_title">Delete this passage?</string>
+    <string name="book_detail_highlights_delete_message">It is removed from this book for good.</string>
+    <string name="book_detail_highlights_delete_cancel">Cancel</string>
+    <string name="book_detail_highlights_delete_confirm">Delete</string>
+    <!-- Snackbars when a change to a highlight did not take. -->
+    <string name="book_detail_highlights_recolor_failed">Couldn\'t change the colour.</string>
+    <string name="book_detail_highlights_delete_failed">Couldn\'t delete the passage.</string>
+    <!-- What the sort control is called to a screen reader. %1$s is the current order, such as "Book order". -->
+    <string name="book_detail_highlights_sort_description">Sort, %1$s</string>
+    <!-- What a chapter's row is called when the reader is in it. %1$s is the row's name and count. -->
+    <string name="book_detail_highlights_reading_label">Reading now, %1$s</string>
 </resources>

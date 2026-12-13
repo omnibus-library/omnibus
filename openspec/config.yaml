@@ -6,6 +6,7 @@ context: |
   Omnibus is a self-hosted ebook/audiobook library: a Rust server (axum + SQLite), the React web client (frontend-js/), a native iOS app (omnibus-ios/), a native Android app (clients/android/) and Kobo/KOReader device sync, all over one /api/* REST contract (described by openapi/openapi.json, not by specs).
   Designs and tasks follow CLAUDE.md and its numbered rules in .claude/rules/.
   A requirement binds every client the capability covers unless its title carries a platform tag (see the specs rules).
+  The Android app lives in clients/android/, which keeps its own openspec/ for Android-only changes.
 
 rules:
   specs:

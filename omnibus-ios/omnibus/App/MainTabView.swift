@@ -38,12 +38,27 @@ enum Destination: Hashable {
     /// The palette's own `total` matches for `query`, fetched whole.
     case taxonomyMatching(SearchFacet, query: String, total: UInt32)
     case searchResults(query: String)
+    /// Every household review of one book, full width: the row's "See all".
+    case householdReviews(uuid: String)
+    /// Your clubs, invitations and open clubs, pushed from You while clubs are in beta.
+    case clubs
+    case club(id: Int64)
 
     /// Whether this screen draws its own bottom-edge chrome, so the tab bar
     /// and mini player must step aside for it.
     var hidesTabBar: Bool {
-        if case .book = self { return true }
-        return false
+        switch self {
+        case .book, .club: true
+        default: false
+        }
+    }
+
+    /// A clubs screen, which goes away when an admin turns clubs off.
+    var isClubScreen: Bool {
+        switch self {
+        case .clubs, .club: true
+        default: false
+        }
     }
 }
 
@@ -102,6 +117,8 @@ struct MainTabView: View {
     @Environment(\.palette) private var palette
 
     @State private var selection: AppTab = .library
+    private var clubs = ClubsAvailability.shared
+    private var connectivity = Connectivity.shared
     @State private var addSheetPresented = false
     @State private var reselect = TabReselect()
     // One navigation path per tab, owned here rather than by each tab root:
@@ -233,6 +250,18 @@ struct MainTabView: View {
                 message: Text(unavailable.message),
                 dismissButton: .default(Text("OK"))
             )
+        }
+        // Whether clubs are on is the server's to say; asked on launch and whenever it comes back.
+        // You's Clubs row follows the answer, and a club screen left open is closed.
+        .task { await clubs.probe() }
+        .onChange(of: connectivity.isOnline) { _, online in
+            if online { Task { await clubs.probe() } }
+        }
+        .onChange(of: clubs.isAvailable) { _, available in
+            guard !available else { return }
+            for tab in AppTab.allCases {
+                if let first = paths[tab].firstIndex(where: \.isClubScreen) { paths[tab].removeSubrange(first...) }
+            }
         }
         .onChange(of: Presentation.shared.requestedTab) { _, tab in
             guard let tab else { return }
@@ -445,6 +474,13 @@ struct DestinationRouter: ViewModifier {
                 TaxonomyMatchesView(facet: facet, query: query, total: total)
             case let .searchResults(query):
                 SearchResultsView(query: query, title: "“\(query)”")
+            case let .householdReviews(uuid):
+                HouseholdReviewsView(uuid: uuid)
+            case .clubs:
+                ClubsView()
+            case let .club(id):
+                ClubDetailView(id: id)
+                    .id(id)
             }
         }
     }

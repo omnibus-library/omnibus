@@ -28,6 +28,9 @@ export function initialOf(name: string): string {
 /** The plural suffix for `n` of something: "1 book", "2 books". */
 export const plural = (n: number) => (n === 1 ? "" : "s");
 
+/** A count with its noun: "1 highlight", "2 highlights". */
+export const count = (n: number, noun: string) => `${n} ${noun}${plural(n)}`;
+
 /** A count of books in words: "1 book", "2 books". */
 export const bookCount = (n: number) => `${n} book${plural(n)}`;
 
@@ -258,6 +261,23 @@ export function formatLongDate(unixSecs: number, timeZone?: string): string {
     year: "numeric",
     month: "long",
     day: "numeric",
+  });
+}
+
+/** A unix-seconds time as a short day, "Oct 19", with the year ("Oct 19, 2025") only when it isn't `now`'s. */
+export function formatShortDate(
+  unixSecs: number,
+  timeZone?: string,
+  now: Date = new Date(),
+): string {
+  const at = new Date(unixSecs * 1000);
+  const year = (d: Date) =>
+    d.toLocaleDateString("en-US", { timeZone, year: "numeric" });
+  return at.toLocaleDateString("en-US", {
+    timeZone,
+    month: "short",
+    day: "numeric",
+    ...(year(at) === year(now) ? {} : { year: "numeric" }),
   });
 }
 

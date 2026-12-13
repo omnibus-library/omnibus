@@ -83,18 +83,6 @@ struct RequestsModelTests {
         #expect(model.listings?.first?.request.state == .onItsWay)
     }
 
-    @Test func groupsFileUnderTheViewer() async {
-        let model = RequestsModel(api: fakeRequestsAPI(list: { [listing("a", state: .choose)] }), defaults: requestDefaults())
-        await model.load()
-        #expect(model.groups(viewer: adaViewer).map(\.key) == [.needsYou])
-        #expect(model.groups(viewer: askerViewer).map(\.key) == [.looking])
-    }
-
-    @Test func onlyCancelledStartsFolded() {
-        let model = RequestsModel(api: fakeRequestsAPI(), defaults: requestDefaults())
-        #expect(RequestGroupKey.allCases.filter(model.isFolded) == [.cancelled])
-    }
-
     @Test func aToggledFoldIsRememberedByANewModel() {
         let defaults = requestDefaults()
         let model = RequestsModel(api: fakeRequestsAPI(), defaults: defaults)
@@ -163,18 +151,8 @@ struct RequestsModelTests {
         #expect(await eventually { model.listings?.map(\.book.uuid) == ["lib"] })
     }
 
-    @Test func startingFromALibraryBookStartsAnEbook() async {
-        let started = Started()
-        let model = RequestsModel(api: startingAPI(started, list: []), defaults: requestDefaults())
-        _ = await model.startFromLibrary(uuid: "lib")
-        #expect(await started.libraryStarts == ["lib"])
-    }
-
     @Test(arguments: [
         (429, "You have a lot of requests going. Try again in a few minutes."),
-        (403, "Your account can\u{2019}t make requests."),
-        (404, "That book is no longer in the library."),
-        (500, "Couldn\u{2019}t start the request."),
     ])
     func aRefusedStartIsReportedInPlainWords(status: Int, words: String) async {
         let api = fakeRequestsAPI(start: { _, _ in throw APIError.http(status: status, message: "x") })

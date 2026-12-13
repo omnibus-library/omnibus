@@ -5,13 +5,12 @@ import androidx.navigation3.runtime.NavKey
 import com.omnibus.omnibus.feature.bookdetail.stub.BookDetailPlaceholderRoute
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailRoute
 import com.omnibus.omnibus.feature.shell.ShellTab
-import com.omnibus.omnibus.testing.TEST_SEED
 import com.omnibus.omnibus.testing.randomString
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.Exhaustive
-import io.kotest.property.PropTestConfig
 import io.kotest.property.arbitrary.float
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
@@ -41,7 +40,7 @@ class MiniPlayerPlacementTest : DescribeSpec({
         context("when the strip is expanded") {
             // #286 TC-1 (R4)
             it("#286 TC-1: collapses only once the downward scroll reaches the threshold") {
-                checkAll(PropTestConfig(seed = TEST_SEED), Arb.float(1f, 200f, includeNaNs = false)) { threshold ->
+                checkAll(seeded(), Arb.float(1f, 200f, includeNaNs = false)) { threshold ->
                     val underThreshold = MiniPlayerCollapse()
                         .afterScroll(-threshold / 2, threshold)
                         .afterScroll(-(threshold / 2 - 0.5f), threshold)
@@ -54,7 +53,7 @@ class MiniPlayerPlacementTest : DescribeSpec({
             // #286 TC-2 (R4)
             it("#286 TC-2: never collapses on alternating scroll deltas that each stay under the threshold") {
                 checkAll(
-                    PropTestConfig(seed = TEST_SEED),
+                    seeded(),
                     Arb.float(1f, 200f, includeNaNs = false),
                     Arb.list(Arb.float(0.5f, 0.99f, includeNaNs = false), 3..40),
                 ) { threshold, magnitudes ->
@@ -73,7 +72,7 @@ class MiniPlayerPlacementTest : DescribeSpec({
         context("when the strip is collapsed") {
             // #286 TC-1 (R4)
             it("#286 TC-1: expands only once the upward scroll reaches the threshold") {
-                checkAll(PropTestConfig(seed = TEST_SEED), Arb.float(1f, 200f, includeNaNs = false)) { threshold ->
+                checkAll(seeded(), Arb.float(1f, 200f, includeNaNs = false)) { threshold ->
                     val underThreshold = MiniPlayerCollapse(collapsed = true)
                         .afterScroll(threshold / 2, threshold)
                         .afterScroll(threshold / 2 - 0.5f, threshold)
@@ -86,7 +85,7 @@ class MiniPlayerPlacementTest : DescribeSpec({
             // #286 TC-2 (R4)
             it("#286 TC-2: never expands on alternating scroll deltas that each stay under the threshold") {
                 checkAll(
-                    PropTestConfig(seed = TEST_SEED),
+                    seeded(),
                     Arb.float(1f, 200f, includeNaNs = false),
                     Arb.list(Arb.float(0.5f, 0.99f, includeNaNs = false), 3..40),
                 ) { threshold, magnitudes ->
@@ -107,7 +106,7 @@ class MiniPlayerPlacementTest : DescribeSpec({
                 // #286 TC-3 (R4)
                 it("#286 TC-3: ignores zero consumed scroll, whatever the count") {
                     checkAll(
-                        PropTestConfig(seed = TEST_SEED),
+                        seeded(),
                         Arb.float(1f, 200f, includeNaNs = false),
                         Arb.int(1..50),
                     ) { threshold, count ->
@@ -122,7 +121,7 @@ class MiniPlayerPlacementTest : DescribeSpec({
                 // #286 TC-3 (R4)
                 it("#286 TC-3: ignores zero consumed scroll, whatever the count") {
                     checkAll(
-                        PropTestConfig(seed = TEST_SEED),
+                        seeded(),
                         Arb.float(1f, 200f, includeNaNs = false),
                         Arb.int(1..50),
                     ) { threshold, count ->
@@ -138,21 +137,21 @@ class MiniPlayerPlacementTest : DescribeSpec({
     describe("choosing the rail block's variant") {
         // #286 TC-4 (R11)
         it("#286 TC-4: is full when the full block exactly fills the space") {
-            checkAll(PropTestConfig(seed = TEST_SEED), Arb.float(0f, 2000f, includeNaNs = false)) { height ->
+            checkAll(seeded(), Arb.float(0f, 2000f, includeNaNs = false)) { height ->
                 railMiniPlayerVariant(height.dp, height.dp) shouldBe RailMiniPlayerVariant.Full
             }
         }
 
         // #286 TC-4 (R11)
         it("#286 TC-4: is full when the full block is 1px (0.01dp) under the space") {
-            checkAll(PropTestConfig(seed = TEST_SEED), Arb.float(0.01f, 2000f, includeNaNs = false)) { height ->
+            checkAll(seeded(), Arb.float(0.01f, 2000f, includeNaNs = false)) { height ->
                 railMiniPlayerVariant(height.dp, height.dp - 0.01.dp) shouldBe RailMiniPlayerVariant.Full
             }
         }
 
         // #286 TC-4 (R11)
         it("#286 TC-4: is compact when the full block is 1px (0.01dp) over the space") {
-            checkAll(PropTestConfig(seed = TEST_SEED), Arb.float(0f, 2000f, includeNaNs = false)) { height ->
+            checkAll(seeded(), Arb.float(0f, 2000f, includeNaNs = false)) { height ->
                 railMiniPlayerVariant(height.dp, height.dp + 0.01.dp) shouldBe RailMiniPlayerVariant.Compact
             }
         }
@@ -160,7 +159,7 @@ class MiniPlayerPlacementTest : DescribeSpec({
         // #286 TC-4 (R11)
         it("#286 TC-4: is full exactly when the full block fits the space, for any pair of heights") {
             checkAll(
-                PropTestConfig(seed = TEST_SEED),
+                seeded(),
                 // `+ 0f` turns a generated -0.0f into 0.0f. A height is never negative zero, and Dp orders -0.0 below 0.0.
                 Arb.float(0f, 2000f, includeNaNs = false).map { it + 0f },
                 Arb.float(0f, 2000f, includeNaNs = false).map { it + 0f },

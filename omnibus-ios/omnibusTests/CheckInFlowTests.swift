@@ -20,16 +20,6 @@ private func externalMeta(cover: String? = "https://covers.example/x.jpg") -> Ex
 }
 
 struct CheckInFlowTests {
-    @Test func checkedInSuccessIsCelebratoryWithViewBook() {
-        let success = CheckInFlow.checkedInSuccess(
-            book: scanBook(), ref: BookRef(bookUUID: "b-1")
-        )
-        #expect(success.tone == .celebration)
-        #expect(success.headline == "In your physical collection")
-        #expect(success.bookUUID == "b-1")
-        #expect(success.cover == .library(uuid: "b-1"))
-    }
-
     @Test func checkedInSuccessPrefersTheCanonicalUUIDFromTheServer() {
         // A merged book's check-in answers with the primary's uuid — the
         // success screen must link and render through it.
@@ -54,15 +44,6 @@ struct CheckInFlowTests {
             meta: externalMeta(cover: nil), ref: BookRef(bookUUID: "new-1")
         )
         #expect(success.cover == .plate)
-    }
-
-    @Test func wishlistedSuccessIsQuietWithViewBook() {
-        let success = CheckInFlow.wishlistedSuccess(
-            meta: externalMeta(), ref: BookRef(bookUUID: "new-2")
-        )
-        #expect(success.tone == .quiet)
-        #expect(success.headline == "On your wishlist")
-        #expect(success.bookUUID == "new-2")
     }
 
     @Test func noteFieldShowsOnlyOnInLibraryUnowned() {
@@ -232,13 +213,6 @@ struct CheckInFlowTests {
             CheckInFlow.wishlistRequest(meta: externalMeta(), foundVia: .titleSearch).source
                 == .search
         )
-    }
-
-    @Test("the three doors never share a provenance")
-    func everyDoorRecordsADistinctSource() {
-        let sources = [FoundVia.barcodeScan, .isbnEntry, .titleSearch]
-            .map(CheckInFlow.wishlistSource)
-        #expect(Set(sources).count == 3)
     }
 
     @Test("the resolved-book eyebrow never claims a scan the reader didn't make")

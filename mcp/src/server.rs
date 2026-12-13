@@ -55,7 +55,8 @@ impl OmnibusMcp {
                 + Self::shelf_tools()
                 + Self::metadata_tools()
                 + Self::merge_tools()
-                + Self::content_tools(),
+                + Self::content_tools()
+                + Self::club_tools(),
         }
     }
 }
@@ -119,8 +120,21 @@ impl ServerHandler for OmnibusMcp {
                  merge_books deletes the source book's row and retargets every reader's \
                  state onto the target, undo_merge reverses a merge via its returned \
                  merge_log_id, and both refuse to run without confirm: true — fetch both \
-                 books with get_book and present them to the user first. Settings and \
-                 reading state are never modified."
+                 books with get_book and present them to the user first. The club \
+                 tools read the user's book clubs (list_clubs, get_club) and the shared \
+                 notes they have unlocked (book_shared_notes, club_shared_notes; a \
+                 locked note is only counted, never described), and act as a member: \
+                 join_club, leave_club, answer_club_invitation, suggest_club_book and \
+                 remove_club_suggestion (the user's own suggestions only). \
+                 Joining or accepting shares the user's progress on the club's book, so \
+                 say so first. share_highlights and write_shared_note make the user's \
+                 words visible to others: private, one or more clubs at once (club_ids), \
+                 or everyone, which never combines with clubs. Any audience but private \
+                 needs confirm: true \
+                 after the user approved exactly what is shared and with whom; a note \
+                 write_shared_note makes is labelled as written by the assistant. Running \
+                 a club (creating, inviting, removing members, starting books) is the \
+                 owner's, in the app. Settings and reading positions are never modified."
                     .to_string(),
             )
     }

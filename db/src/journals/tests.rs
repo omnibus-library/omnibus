@@ -585,6 +585,7 @@ async fn delete_keeps_an_image_a_highlight_note_still_embeds() {
         &pool,
         user,
         &CreateHighlight {
+            audience: None,
             client_id: None,
             book_uuid: uuid.clone(),
             epub_cfi_range: "epubcfi(/6/4)".into(),

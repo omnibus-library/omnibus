@@ -12,7 +12,6 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -31,7 +30,6 @@ import com.omnibus.omnibus.feature.reader.ReaderMenuRow
 import com.omnibus.omnibus.feature.reader.ReaderUIState
 import com.omnibus.omnibus.feature.reader.withMenuRowChosen
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
@@ -97,43 +95,16 @@ class ReaderSettingsSheetTest {
         assertEquals(listOf(settings.copy(typeface = ReaderTypeface.Classic)), changes)
     }
 
+    // One stepper's callback; ReaderSettingsTest covers the steps themselves.
     @Test
-    fun sizeStepperStepsByOne() {
+    fun lineHeightIncreaseStepsTheSettingUp() {
         val changes = mutableListOf<ReaderSettings>()
-        host(ReaderSettings(fontSize = 19), changes)
+        val settings = ReaderSettings(lineHeight = 1.6)
+        host(settings, changes)
 
-        node(ReaderSettingsSheetTags.SIZE_VALUE).assertTextEquals("19")
-        node(ReaderSettingsSheetTags.SIZE_INCREASE).performClick()
-        node(ReaderSettingsSheetTags.SIZE_VALUE).assertTextEquals("20")
-        node(ReaderSettingsSheetTags.SIZE_DECREASE).performClick()
-        node(ReaderSettingsSheetTags.SIZE_DECREASE).performClick()
-        node(ReaderSettingsSheetTags.SIZE_VALUE).assertTextEquals("18")
-        assertEquals(listOf(20, 19, 18), changes.map { it.fontSize })
-    }
-
-    @Test
-    fun lineHeightStepperStepsByOneTenth() {
-        val changes = mutableListOf<ReaderSettings>()
-        host(ReaderSettings(lineHeight = 1.6), changes)
-
-        node(ReaderSettingsSheetTags.LINE_HEIGHT_VALUE).assertTextEquals("1.6")
         node(ReaderSettingsSheetTags.LINE_HEIGHT_INCREASE).performClick()
 
-        assertEquals(1.7, changes.single().lineHeight, 0.0)
-        node(ReaderSettingsSheetTags.LINE_HEIGHT_VALUE).assertTextEquals("1.7")
-    }
-
-    @Test
-    fun lineHeightIsShownWithADotUnderACommaDecimalLocale() {
-        val previous = Locale.getDefault()
-        try {
-            Locale.setDefault(Locale.GERMANY)
-            host(ReaderSettings(lineHeight = 1.6))
-
-            node(ReaderSettingsSheetTags.LINE_HEIGHT_VALUE).assertTextEquals("1.6")
-        } finally {
-            Locale.setDefault(previous)
-        }
+        assertEquals(listOf(settings.withLineHeightStep(+1)), changes)
     }
 
     @Test

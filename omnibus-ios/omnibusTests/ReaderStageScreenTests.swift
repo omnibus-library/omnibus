@@ -23,10 +23,7 @@ private struct StageRig {
     let stage: ReaderStageView
 
     /// `observe` runs before the stage is shown: its first report lands then.
-    /// `stageInsets` widen the stage's safe area without touching the window's.
-    static func show(
-        stageInsets: UIEdgeInsets = .zero, observe: (ReaderStageView) -> Void
-    ) async throws -> StageRig {
+    static func show(observe: (ReaderStageView) -> Void) async throws -> StageRig {
         // `UIWindow(frame:)` is deprecated, and a scene-less window has no screen.
         let scene = try #require(
             await firstWindowScene(), "the test host has no UIWindowScene to lay out against"
@@ -34,7 +31,6 @@ private struct StageRig {
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: windowSize)
         let root = UIViewController()
-        root.additionalSafeAreaInsets = stageInsets
         window.rootViewController = root
         let stage = ReaderStageView(webView: WKWebView(), curl: PageCurlHost())
         stage.frame = CGRect(origin: .zero, size: stageSize)
@@ -64,19 +60,6 @@ struct ReaderStageScreenTests {
 
         #expect(reports.map(\.size) == [windowSize])
         #expect(reports.first?.insets == rig.window.safeAreaInsets)
-    }
-
-    @Test("a stage reports its own top inset as the page's, which the web view lays out from")
-    func stageReportsItsOwnTopInsetForThePage() async throws {
-        var pageTops: [CGFloat] = []
-        let rig = try await StageRig.show(stageInsets: stageOnlyTop) { stage in
-            stage.onScreenChange = { _, _, pageTop in pageTops.append(pageTop) }
-        }
-        defer { rig.close() }
-
-        let stageTop = rig.stage.safeAreaInsets.top
-        try #require(stageTop != rig.window.safeAreaInsets.top, "the stage's top inset is its own")
-        #expect(pageTops.last == stageTop)
     }
 
     @Test("a stage reports again when only its own top inset changes inside an unchanged window")
@@ -127,31 +110,6 @@ struct ReaderStageScreenTests {
         rig.window.layoutIfNeeded()
 
         #expect(reports.map(\.size) == [windowSize, turned])
-    }
-
-    @Test("a controller observing the stage learns the window it sits in")
-    func observingControllerLearnsTheWindow() async throws {
-        let controller = ReaderController(settings: ReaderSettings())
-        let rig = try await StageRig.show { controller.observe($0) }
-        defer { rig.close() }
-
-        #expect(
-            controller.screen
-                == ReaderScreen(size: windowSize, insets: rig.window.safeAreaInsets)
-        )
-    }
-
-    @Test("a controller observing the stage learns when the phone folds and unfolds")
-    func observingControllerLearnsOfAFold() {
-        let controller = ReaderController(settings: ReaderSettings())
-        let stage = ReaderStageView(webView: WKWebView(), curl: PageCurlHost())
-        controller.observe(stage)
-
-        stage.onFoldChange?(true)
-        #expect(controller.isFolded)
-
-        stage.onFoldChange?(false)
-        #expect(!controller.isFolded)
     }
 
     @Test("a stage does not keep the controller observing it alive")

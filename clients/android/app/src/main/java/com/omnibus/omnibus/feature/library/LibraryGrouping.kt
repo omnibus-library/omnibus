@@ -17,6 +17,12 @@ data class SeriesGroup(val seriesId: Long, val name: String, val books: List<Boo
     val author: String get() = top.authorDisplay
 }
 
+/**
+ * The volume an unfolded series member shows under its title: its trimmed series index, or null when it has none, and
+ * the member shows its author instead.
+ */
+fun memberVolume(book: Book): String? = book.seriesIndex?.trim()?.takeIf { it.isNotEmpty() }
+
 /** One slot of the grouped Library: a book on its own, or a series. */
 sealed interface LibraryEntry {
 

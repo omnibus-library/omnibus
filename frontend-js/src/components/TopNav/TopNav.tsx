@@ -1,5 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { type RefObject, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router";
+import { isClubsDisabled, myClubsQuery } from "../../api";
 import brandMark from "../../assets/omnibus-stoat.png";
 import { AddBookSheet } from "../../pages/AddBooks/AddBookSheet";
 import { useCurrentUser } from "../../session";
@@ -16,6 +18,7 @@ const SECTIONS = [
   { to: "/authors", label: "Authors", end: false },
   { to: "/series", label: "Series", end: false },
   { to: "/stats", label: "Stats", end: false },
+  { to: "/clubs", label: "Clubs", end: false },
 ];
 
 const onWhenActive = ({ isActive }: { isActive: boolean }) =>
@@ -24,6 +27,11 @@ const onWhenActive = ({ isActive }: { isActive: boolean }) =>
 /** The desktop top bar: brand, the primary sections, and the account actions. */
 export function TopNav() {
   const user = useCurrentUser();
+  // Clubs show until the server says an admin turned them off; unknown is not off.
+  const clubs = useQuery(myClubsQuery);
+  const sections = isClubsDisabled(clubs.error)
+    ? SECTIONS.filter((s) => s.to !== "/clubs")
+    : SECTIONS;
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
   return (
@@ -34,7 +42,7 @@ export function TopNav() {
           <div className="atrium-brand-word">Omnibus</div>
         </Link>
         <div className="atrium-nav">
-          {SECTIONS.map((section) => (
+          {sections.map((section) => (
             <NavLink
               key={section.to}
               to={section.to}

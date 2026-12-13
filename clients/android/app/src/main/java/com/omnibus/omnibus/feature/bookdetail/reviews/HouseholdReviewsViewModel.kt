@@ -28,9 +28,10 @@ internal data class HouseholdReviewsUIState(
 )
 
 /**
- * Owns the household reviews for one book, shared by the stage rating and the Reviews tab. Both sections get this
- * same instance from `householdReviewsViewModel`, so there is one reload counter and one set of revealed spoilers.
- * The repository holds the shared state. This ViewModel maps it, with the reader's status, to what the two show.
+ * Owns the household reviews for one book. The stage rating and the Reviews tab get the same instance from
+ * `householdReviewsViewModel`, so they share one reload counter and one set of revealed spoilers. The See all screen is
+ * its own nav entry and gets its own instance, so it starts with every spoiler veiled and a reveal there stays there.
+ * The repository holds the shared state. This ViewModel maps it, with the reader's status, to what the screens show.
  *
  * @property bookUuid The book the reviews are for.
  */
@@ -74,7 +75,7 @@ internal class HouseholdReviewsViewModel @AssistedInject constructor(
         viewModelScope.launch { reviewsRepository.refresh(bookUuid) }
     }
 
-    /** Opens the spoiler of the review by [userId] for the rest of this page's life. */
+    /** Opens the spoiler of the review by [userId] for the rest of this instance's life. */
     fun reveal(userId: Long) {
         revealed.update { it + userId }
     }

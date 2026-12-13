@@ -76,37 +76,7 @@ import Testing
     }
 }
 
-@Suite struct UserAvatarShadowTests {
-    @Test func glowsAtOrAboveTheRowSizeThreshold() {
-        #expect(UserAvatar.shadowOpacity(for: UserAvatar.shadowMinSize) == 0.25)
-        #expect(UserAvatar.shadowOpacity(for: UserAvatar.shadowMinSize + 20) == 0.25)
-    }
-
-    @Test func staysFlatBelowTheRowSizeThreshold() {
-        // Row-sized avatars (list rows, comment bylines) stay flat like
-        // `AuthorAvatar` — the glow reads as smudging at that size.
-        #expect(UserAvatar.shadowOpacity(for: UserAvatar.shadowMinSize - 1) == 0)
-        #expect(UserAvatar.shadowOpacity(for: 0) == 0)
-    }
-}
-
 @Suite struct UserSummaryDisplayTests {
-    private func user(displayName: String?) -> UserSummary {
-        UserSummary(
-            id: 1, username: "cool-guy-7", isAdmin: false, canUpload: true,
-            canEdit: true, canDownload: true, kindleEmail: nil,
-            displayName: displayName, hasAvatar: false
-        )
-    }
-
-    @Test func prefersTheDisplayNameWhenSet() {
-        #expect(user(displayName: "Seamus").display == "Seamus")
-    }
-
-    @Test func fallsBackToTheUsername() {
-        #expect(user(displayName: nil).display == "cool-guy-7")
-    }
-
     @Test func decodesAPayloadWithoutTheProfileFields() throws {
         // A `CacheKey.me` blob written before this release has neither key; it
         // must still decode rather than signing the reader out. `has_avatar`

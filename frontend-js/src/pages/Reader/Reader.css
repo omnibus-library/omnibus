@@ -605,26 +605,6 @@
   padding: 12px 20px;
   border-bottom: 1px solid var(--line-2);
 }
-.rd-chip-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-.rd-chip-dot[data-color="amber"] {
-  background: var(--hl-amber);
-}
-.rd-chip-dot[data-color="green"] {
-  background: var(--hl-green);
-}
-.rd-chip-dot[data-color="blue"] {
-  background: var(--hl-blue);
-}
-.rd-chip-dot[data-color="rose"] {
-  background: var(--hl-rose);
-}
-.rd-chip-dot[data-color="violet"] {
-  background: var(--hl-violet);
-}
 .rd-hl-row {
   display: flex;
   flex-direction: column;
@@ -704,6 +684,74 @@
 .rd-hl-actions {
   display: flex;
   gap: 2px;
+}
+/* Who sees a passage, and select mode's rows and Share with bar. */
+.rd-hl-pick {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+.rd-hl-pick input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+.rd-hl-pick-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.rd-hl-pick-text {
+  color: var(--ink-0);
+  font-size: 14px;
+  line-height: 1.42;
+}
+.rd-share-bar {
+  flex: none;
+  padding: 14px 18px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--bg-2);
+}
+.rd-share-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+.rd-drawer-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rd-share-go {
+  flex: none;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.rd-share-go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.rd-share-hint,
+.rd-share-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.rd-share-error {
+  margin-top: 10px;
+  color: var(--bad);
 }
 .rd-note-composer {
   position: absolute;
@@ -989,6 +1037,11 @@
   }
   .rd-scrim-clear {
     display: none;
+  }
+  /* The popover sits at the screen's foot here, so Seen by's choices open upward. */
+  .rd-selection-popover .aud-seen-more .shd-menu {
+    top: auto;
+    bottom: calc(100% + 6px);
   }
   .rd-selection-popover {
     top: auto !important;

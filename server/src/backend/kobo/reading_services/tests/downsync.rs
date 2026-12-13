@@ -90,6 +90,7 @@ async fn create_web_highlight(pool: &SqlitePool, user: i64, uuid: &str, cfi: &st
         pool,
         user,
         &omnibus_shared::CreateHighlight {
+            audience: None,
             book_uuid: uuid.to_string(),
             epub_cfi_range: cfi.to_string(),
             color: omnibus_shared::HighlightColor::Green,

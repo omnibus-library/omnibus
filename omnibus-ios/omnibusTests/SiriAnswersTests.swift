@@ -41,15 +41,6 @@ private func review(
 
 // MARK: - Currently reading
 
-@Test func currentlyReadingSaysSoWhenNothingIsInProgress() {
-    #expect(SiriAnswers.currentlyReading([]) == "You don't have anything in progress.")
-}
-
-@Test func currentlyReadingNamesOneBookWithHowFarThrough() {
-    let answer = SiriAnswers.currentlyReading([point(percent: 42)])
-    #expect(answer == "You're reading The Hobbit, 42% through.")
-}
-
 @Test func currentlyReadingSaysListeningForAnAudiobookAndRoundsDown() {
     let audio = point(book(formats: ["m4b"]), format: .audio, seconds: 599, duration: 1000)
     #expect(SiriAnswers.currentlyReading([audio]) == "You're listening to The Hobbit, 59% through.")

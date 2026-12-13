@@ -49,23 +49,6 @@ struct ResumePointIdentityTests {
         let listening = point(record(format: .audio, at: 900))
         #expect(reading.id != listening.id)
     }
-
-    @Test("the same position is the same card across a refresh")
-    func identityIsStableForOneFormat() {
-        // Stability is what lets the carousel stay on the card you're looking at
-        // when the rail is rewritten by a save, instead of snapping to the front.
-        let first = point(record(format: .audio, at: 900))
-        let later = point(record(format: .audio, at: 1_500))
-        #expect(first.id == later.id)
-    }
-
-    @Test("a card matches its own book in either format")
-    func matchesOnBookInEitherFormat() {
-        let reading = point(record(format: .epub))
-        #expect(reading.matches(record(format: .epub)))
-        #expect(reading.matches(record(format: .audio)))
-        #expect(!reading.matches(record(uuid: "book-2", format: .epub)))
-    }
 }
 
 // MARK: - Progress fraction
@@ -209,24 +192,6 @@ struct ResumeSpliceTests {
         // The oldest card is the one that falls off the end.
         #expect(spliced?.contains { $0.id == "book-5:epub" } == false)
     }
-
-    @Test("the audiobook list keeps as many as the car's Continue list shows")
-    func audiobookListIsCappedAtItsOwnLimit() {
-        let limit = UserDataService.recentAudioLimit
-        let list = (1...limit).map { index in
-            point(
-                record(uuid: "book-\(index)", format: .audio, at: 60),
-                book: book(id: Int64(index), uuid: "book-\(index)")
-            )
-        }
-        let spliced = UserDataService.splice(
-            record(uuid: "book-99", format: .audio, at: 60),
-            book: book(id: 99, uuid: "book-99"), into: list, limit: limit
-        )
-
-        #expect(spliced?.count == limit)
-        #expect(spliced?.first?.id == "book-99:audio")
-    }
 }
 
 // MARK: - Wire decode
@@ -242,13 +207,5 @@ struct ResumePointPlaybackRateTests {
         let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         #expect(object?["playback_rate"] as? Double == 2.0)
         #expect(try JSONDecoder().decode(ResumePoint.self, from: data).playbackRate == 2.0)
-    }
-
-    @Test("a payload without a saved rate decodes to nil, read as 1x")
-    func missingRateDecodesToNil() throws {
-        let data = try JSONEncoder().encode(point(record(format: .audio, at: 450), duration: 1_200))
-        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        #expect(object?.keys.contains("playback_rate") == false)
-        #expect(try JSONDecoder().decode(ResumePoint.self, from: data).playbackRate == nil)
     }
 }

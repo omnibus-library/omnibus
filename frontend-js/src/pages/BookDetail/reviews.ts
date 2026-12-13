@@ -1,6 +1,11 @@
-import type { BookReviews, MyReview, ReviewChange } from "../../api";
+import type {
+  BookReviews,
+  MyReview,
+  OtherReview,
+  ReviewChange,
+} from "../../api";
 
-// The reviews section's counting, clipping and wording.
+// The reviews section's counting and wording.
 
 /** A write to your review: a change to some of its fields, or deleting all of it. */
 export type ReviewWrite = ReviewChange | "delete";
@@ -106,13 +111,11 @@ export const spoilerVeiled = (
   revealed: boolean,
 ) => spoiler && !viewerFinished && !revealed;
 
-const CLAMP_CHARS = 420;
-const CLAMP_LINES = 6;
-
-/** Whether a review's text is long enough, in characters or lines, to open clipped behind Read more. */
-export function needsReadMore(md: string): boolean {
-  const text = md.trim();
-  return (
-    [...text].length > CLAMP_CHARS || text.split(/\r?\n/).length > CLAMP_LINES
+/** The household's mean rating over the readers who rated; `null` when none did. */
+export function householdAverage(others: OtherReview[]): number | null {
+  const given = others.flatMap((other) =>
+    other.stars === null ? [] : [other.stars],
   );
+  if (given.length === 0) return null;
+  return given.reduce((sum, stars) => sum + stars, 0) / given.length;
 }

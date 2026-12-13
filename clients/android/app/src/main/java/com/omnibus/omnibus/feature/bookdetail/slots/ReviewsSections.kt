@@ -8,4 +8,6 @@ internal val reviewsSections: List<BookDetailSection> = listOfNotNull(
     com.omnibus.omnibus.feature.bookdetail.reviews.mine.MyReviewSection,
     // #107 Household Ratings and Reviews
     com.omnibus.omnibus.feature.bookdetail.reviews.HouseholdReviewsSection,
+    // #112 Journal List
+    com.omnibus.omnibus.feature.bookdetail.journal.JournalSection,
 )

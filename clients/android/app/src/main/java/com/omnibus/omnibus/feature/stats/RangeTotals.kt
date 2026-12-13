@@ -43,7 +43,14 @@ data class RangeTotalTile(
     val value: String,
     val unit: String,
     val comparison: TileComparison?,
-)
+) {
+
+    /** What a screen reader says for the tile, as "Finished, 4 books, flat", after its [label]. */
+    fun spoken(label: String): String {
+        val figure = if (unit.isEmpty()) value else "$value $unit"
+        return listOfNotNull(label, figure, comparison?.badge).joinToString(", ")
+    }
+}
 
 /** The four range totals tiles for [summary], the summary of [range], in their order. */
 fun rangeTotals(summary: StatsSummary, range: StatsRange): List<RangeTotalTile> {

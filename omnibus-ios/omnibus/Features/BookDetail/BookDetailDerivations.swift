@@ -194,6 +194,19 @@ enum DetailRead {
         return min(1, max(0, audioSeconds / audioDuration))
     }
 
+    /// Whether the reader's place in the book can be read yet: both formats' saved positions have been
+    /// read, and a listening position that is all there is has the audio length it is measured against —
+    /// or the read for it has run its course.
+    static func positionAnswer(
+        epubSettled: Bool, audioSettled: Bool, epubStarted: Bool, audioSeconds: Double?,
+        lengthKnown: Bool, lengthSettled: Bool
+    ) -> ReadAnswer {
+        guard epubSettled, audioSettled else { return .waiting }
+        // Only a listening position with nothing read stands in for the percent, and needs a length.
+        let measuring = !epubStarted && audioSeconds != nil && !lengthKnown
+        return measuring && !lengthSettled ? .waiting : .known
+    }
+
     /// A row shows for its chips, or for the "+" that would add the first.
     static func showsChipRow(values: [String], canEdit: Bool) -> Bool {
         !values.isEmpty || canEdit
@@ -482,9 +495,9 @@ enum ChapterLocator {
         return raw / 2 - 1
     }
 
-    /// Index of the chapter a CFI sits in; `chapters` are in TOC order. By
-    /// spine document first, then by place inside it when several chapters
-    /// share one. `nil` when the CFI has no readable step or falls before the
+    /// Index of the chapter a CFI sits in; `chapters` are in reading order (by
+    /// spine document, TOC order inside one). By spine document first, then by
+    /// place inside it when several chapters share one. `nil` when the CFI has no readable step or falls before the
     /// first chapter.
     static func chapterIndex(chapters: [AlignmentEbookChapter], cfi: String) -> Int? {
         guard let spine = spineIndex(cfi: cfi) else { return nil }
@@ -510,6 +523,13 @@ enum ChapterLocator {
         return "Chapter \(index + 1)"
     }
 
+    /// The title of the chapter a place sits in, which a card names rather than counting from the table
+    /// of contents (front matter makes that count wrong). `nil` when the place or the title is unknown.
+    static func title(chapters: [AlignmentEbookChapter], cfi: String?) -> String? {
+        guard let cfi, let index = chapterIndex(chapters: chapters, cfi: cfi) else { return nil }
+        return chapters[index].title.nilIfBlank
+    }
+
     private static func inner(_ cfi: String) -> String? {
         let trimmed = cfi.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.hasPrefix("epubcfi("), trimmed.hasSuffix(")") else { return nil }
@@ -517,7 +537,7 @@ enum ChapterLocator {
     }
 
     /// A CFI's in-document steps, after the `!`, to the start of a range.
-    private static func documentSteps(cfi: String) -> [Int]? {
+    static func documentSteps(cfi: String) -> [Int]? {
         guard let inner = inner(cfi) else { return nil }
         let bare = strippingAssertions(inner)
         guard let bang = bare.firstIndex(of: "!") else { return nil }

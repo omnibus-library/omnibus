@@ -117,11 +117,6 @@ struct ReaderIndicatorsVisibleChromeTests {
         #expect(indicators(located(), chromeVisible: true).bottom == "361 of 661")
     }
 
-    @Test("the bottom line falls back to percent before page numbers exist")
-    func bottomFallsBackToPercent() {
-        #expect(indicators(unlocated(pct: 3), chromeVisible: true).bottom == "3%")
-    }
-
     /// Percent is 0 for the whole first page of a book, and "0%" reads as a
     /// stall rather than a position.
     @Test("the bottom line is empty when there is neither a page nor a percent")

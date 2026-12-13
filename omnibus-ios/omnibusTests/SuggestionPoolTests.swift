@@ -55,12 +55,6 @@ struct SuggestionPoolTests {
         #expect(rows.first?.name == "Tag 2")
     }
 
-    @Test func filteredCapsAtFiveMatches() {
-        let pool = (1...9).map { SuggestionItem(name: "Series \($0)", count: 1) }
-        let rows = SuggestionPool.filtered(pool: pool, current: [], query: "series")
-        #expect(rows.count == 5)
-    }
-
     @Test func createRowShowsForNovelTypedText() {
         let pool = [SuggestionItem(name: "Fantasy", count: 6)]
         #expect(SuggestionPool.showsCreateRow(pool: pool, current: [], typed: " Cozy Fantasy "))

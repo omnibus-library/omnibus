@@ -227,7 +227,7 @@ pub async fn annotate_spoilers(
 /// `None` when they have no position there, or no position they do have can be
 /// placed (a reading row with no stored percent yields `None`, not a guess).
 /// Reads the stored figures, not `progress::book_progress` (rule 11).
-async fn reader_position_percent(
+pub async fn reader_position_percent(
     pool: &SqlitePool,
     user_id: i64,
     book_uuid: &str,

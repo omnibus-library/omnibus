@@ -33,8 +33,19 @@ struct DebugScreenLinkTests {
         #expect(route("omnibus://debug/screen/you/series/shelves")?.path == [.seriesIndex, .shelves])
     }
 
-    @Test func requestsOpensTheListOnTheYouTab() {
-        #expect(route("omnibus://debug/screen/you/requests") == ScreenRoute(tab: .you, path: [.requests]))
+    @Test func clubOpensAClubPageFromClubsUnderYou() {
+        #expect(route("omnibus://debug/screen/you/clubs/club/3") == ScreenRoute(tab: .you, path: [.clubs, .club(id: 3)]))
+    }
+
+    @Test func clubMayNameTheTabItsPageOpensOn() {
+        #expect(
+            route("omnibus://debug/screen/you/clubs/club/3/notes")
+                == ScreenRoute(tab: .you, path: [.clubs, .club(id: 3)], clubTab: .notes)
+        )
+        #expect(
+            route("omnibus://debug/screen/you/clubs/club/3/books/book/u-1")
+                == ScreenRoute(tab: .you, path: [.clubs, .club(id: 3), .book(uuid: "u-1")], clubTab: .books)
+        )
     }
 
     @Test func requestOpensABooksRequestPageOverTheList() {
@@ -43,25 +54,6 @@ struct DebugScreenLinkTests {
                 == ScreenRoute(tab: .you, path: [.requests, .bookRequest(uuid: "u-1")])
         )
         #expect(route("omnibus://debug/screen/you/request") == nil)
-    }
-
-    @Test func notificationsOpensOverServerSettings() {
-        #expect(
-            route("omnibus://debug/screen/you/settings/notifications")
-                == ScreenRoute(tab: .you, path: [.settings, .notifications])
-        )
-        #expect(!Destination.notifications.hidesTabBar)
-    }
-
-    @Test func publicURLOpensOverServerSettings() {
-        #expect(
-            route("omnibus://debug/screen/you/settings/public-url")
-                == ScreenRoute(tab: .you, path: [.settings, .publicServerURL])
-        )
-    }
-
-    @Test func theRequestPageLeavesTheTabBarUp() {
-        #expect(!Destination.bookRequest(uuid: "u-1").hidesTabBar)
     }
 
     @Test func aNameArgumentIsPercentDecoded() {

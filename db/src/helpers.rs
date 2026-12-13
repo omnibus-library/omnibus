@@ -492,5 +492,18 @@ pub(crate) const CLIENT_CREATED_AT_SQL: &str =
     "MIN(COALESCE(?, CAST(strftime('%s','now') AS INTEGER)), \
      CAST(strftime('%s','now') AS INTEGER))";
 
+/// Escape `LIKE` metacharacters (`\`, `%`, `_`) so user text matches literally.
+/// Pairs with an `ESCAPE '\'` clause.
+pub fn like_escape(v: &str) -> String {
+    let mut out = String::with_capacity(v.len());
+    for c in v.chars() {
+        if matches!(c, '\\' | '%' | '_') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests;

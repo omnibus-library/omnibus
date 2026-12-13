@@ -21,6 +21,7 @@ async fn highlight_at(pool: &SqlitePool, user: i64, uuid: &str, spine_index: i64
         pool,
         user,
         &CreateHighlight {
+            audience: None,
             book_uuid: uuid.to_string(),
             epub_cfi_range: cfi_in_spine(spine_index),
             color: HighlightColor::Amber,
@@ -112,6 +113,7 @@ async fn list_highlights_sorts_an_unplaceable_anchor_last_rather_than_dropping_i
         &pool,
         user,
         &CreateHighlight {
+            audience: None,
             book_uuid: uuid.clone(),
             epub_cfi_range: "kobo-span-nonsense".into(),
             color: HighlightColor::Amber,

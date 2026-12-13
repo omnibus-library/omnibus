@@ -27,7 +27,7 @@ pub struct SpineStatRow {
     pub chars_before: i64,
 }
 
-/// One stored chapter row, in TOC order.
+/// One stored chapter row. `ordinal` is its place in the TOC, which may differ from reading order.
 #[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
 pub struct EbookChapterRow {
     pub ordinal: i64,
@@ -125,20 +125,23 @@ pub async fn get_spine_stats(
     .await?)
 }
 
-/// Stored chapters for one file, TOC order. Empty when never extracted —
+/// Stored chapters for one file, in reading order. Empty when never extracted —
 /// or extracted from a book that honestly has no TOC; `get_spine_stats`
 /// being non-empty is what distinguishes the two.
 pub async fn get_chapters(
     pool: &SqlitePool,
     book_file_id: i64,
 ) -> Result<Vec<EbookChapterRow>, EpubStructureError> {
-    Ok(sqlx::query_as(
+    let mut rows: Vec<EbookChapterRow> = sqlx::query_as(
         "SELECT ordinal, title, href, spine_index, start_chars, anchor_path
          FROM ebook_chapters WHERE book_file_id = ? ORDER BY ordinal",
     )
     .bind(book_file_id)
     .fetch_all(pool)
-    .await?)
+    .await?;
+    // Rows stored before extraction sorted are still in TOC order.
+    crate::ebook::toc::sort_reading_order(&mut rows, |c| c.spine_index);
+    Ok(rows)
 }
 
 /// Whole-book visible-text fraction (`0.0..=1.0`) for a position, from

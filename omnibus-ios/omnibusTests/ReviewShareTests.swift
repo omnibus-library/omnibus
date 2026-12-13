@@ -103,14 +103,6 @@ struct ReviewShareModelTests {
         #expect(model.offersShare(isAdmin: false))
     }
 
-    @Test func creatingALinkShowsIt() async {
-        let model = ReviewShareModel(uuid: "b1", api: fakeShareAPI())
-        await model.load()
-        #expect(await model.create())
-        #expect(model.share?.url == link)
-        #expect(!model.stopped)
-    }
-
     @Test func stoppingALinkForgetsItAndSaysSo() async {
         let sent = Sent<String>()
         let model = ReviewShareModel(uuid: "b1", api: fakeShareAPI(

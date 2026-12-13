@@ -37,6 +37,11 @@ export class ReaderSectionComponent extends BaseComponent {
     return this.content.getByText(content);
   }
 
+  /** Selects the text of the element showing `content`, as a reader's drag would; the glue reports it once the selection settles. */
+  async selectText(content: string): Promise<void> {
+    await this.text(content).selectText();
+  }
+
   /**
    * The worst px drift between the painted highlight marks and the first
    * paragraph's chars 10 to 24 (`MID_PARAGRAPH_RANGE`), or Infinity while
