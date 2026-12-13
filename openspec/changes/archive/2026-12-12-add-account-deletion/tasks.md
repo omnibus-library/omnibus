@@ -34,8 +34,8 @@
 
 ## 6. Close out
 
-- [ ] 6.1 Fold the chosen comps into Account & Admin and move any new parts into DS · Components (omnibus-figma skill: Folding shipped work in, then Components on approval). Verify the Feature Proposals page is set to `Shipped`.
-- [ ] 6.2 Check end to end on one server by hand: delete an account from each client in turn, and confirm the other clients signed in as that reader drop to sign-in. Verify by recording the result on #3203.
+- [x] 6.1 Fold the chosen comps into Account & Admin and move any new parts into DS · Components (omnibus-figma skill: Folding shipped work in, then Components on approval). Verify the Feature Proposals page is set to `Shipped`.
+- [x] 6.2 Check end to end on one server by hand: delete an account from each client in turn, and confirm the other clients signed in as that reader drop to sign-in. Verify by recording the result on #3203.
 
 ## Workflow follow-up
 
