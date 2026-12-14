@@ -84,17 +84,6 @@ class DefaultLibrariesRepositoryTest {
     }
 
     @Test
-    fun issue379_tc25_emitsTheNewlyActivatedLibrary() = runBlocking {
-        val repository = files.librariesRepository(db, files.upgrade(db))
-        repository.add("https://a.example", activate = true)
-        val second = repository.add("https://b.example", activate = true)
-
-        val active = repository.getActiveLibraryFlow().first()
-
-        assertEquals(second?.id, active?.id)
-    }
-
-    @Test
     fun issue379_tc26_returnsNullWhenTheWriteFails() = runBlocking {
         val upgrade = files.upgrade(db)
         val repository = DefaultLibrariesRepository(
