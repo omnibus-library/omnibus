@@ -191,6 +191,7 @@ Both directions snap to a word start instead of interpolating inside a word. How
 Candidates report `confidence: user_anchored` and `word_matched: true` (decision 8). Devices follow through one rule, `follow_position` in `db/src/cross_format/follow.rs`: a follow-linked book whose ebook resume is a `Candidate` (the listening position is newer) with a fraction. It never writes the candidate back to the ebook row.
 - **Kobo:** a newer listening position on a follow-linked book counts toward the book's state clock, so a device already holding the book gets it on its next incremental sync, not only on a full resync. The bookmark carries the listening time.
 - **KOReader:** kosync's `get_progress` and the plugin's `get_state` answer with the candidate's XPointer and the listening time. Before this change neither followed a listening position at all.
+- **A known echo:** KOReader records the top of the page after any page turn. A reader who follows into mid-page, turns forward and back, then closes, pushes the page top, a few hundred characters before the word, and a following player then resumes up to about 20 s early. Kobo's sentence spans and an untouched KOReader push stay within a second.
 
 Each lands as precisely as its position format allows (a kepub span holds several words).
 
