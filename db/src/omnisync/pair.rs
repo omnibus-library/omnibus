@@ -66,7 +66,7 @@ pub async fn resolve_pair(
         .any(|f| f.book_file_id == ebook_file_id)
     {
         return Err(OmnisyncError::NotOnBook(format!(
-            "file {ebook_file_id} isn't one of this book's EPUB files"
+            "file {ebook_file_id} isn’t one of this book’s EPUB files"
         )));
     }
     if audio == AudioChoice::All && !choices.offers_all_files() {
@@ -85,7 +85,7 @@ pub async fn resolve_pair(
                 .collect();
             if one.is_empty() {
                 return Err(OmnisyncError::NotOnBook(format!(
-                    "file {id} isn't one of this book's audio files"
+                    "file {id} isn’t one of this book’s audio files"
                 )));
             }
             one

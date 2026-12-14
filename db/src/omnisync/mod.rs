@@ -49,7 +49,7 @@ pub enum OmnisyncError {
     MissingFormat,
     #[error("only English books can be matched for now")]
     UnsupportedLanguage,
-    #[error("Omnisync is off or its model isn't installed")]
+    #[error("Omnisync is off or its model isn’t installed")]
     Unavailable,
     #[error("{0}")]
     Words(String),

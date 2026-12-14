@@ -135,6 +135,7 @@ async fn record_install_failure_marks_the_model_failed_without_the_cause() {
     assert_eq!(state.status, OmnisyncModelStatus::Failed);
     assert_eq!(state.progress, None);
     let error = state.error.unwrap();
+    assert!(error.contains("couldn’t be downloaded"), "{error}");
     assert!(error.contains("reach GitHub"), "{error}");
     assert!(!error.contains("127.0.0.1"), "{error}");
 }

@@ -125,9 +125,9 @@ pub async fn record_install_failure(
 /// a path or a URL.
 fn plain_error(e: &anyhow::Error) -> String {
     if e.chain().any(|c| c.to_string().contains("checksum")) {
-        "The model download didn't match its checksum.".into()
+        "The model download didn’t match its checksum.".into()
     } else {
-        "The model couldn't be downloaded. Check the server can reach GitHub, or install it by hand."
+        "The model couldn’t be downloaded. Check the server can reach GitHub, or install it by hand."
             .into()
     }
 }
