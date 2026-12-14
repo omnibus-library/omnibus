@@ -39,6 +39,10 @@ For a book whose formats are linked with follow mode on, a Kobo or KOReader devi
 - **WHEN** a reader listens to chapter 5 on the web player, stops mid-chapter, and syncs their Kobo
 - **THEN** the Kobo opens the book at the position holding the word where listening stopped
 
+#### Scenario: Listening then picking up KOReader
+- **WHEN** a reader listens on the web player, stops mid-chapter, and opens the book on a KOReader that syncs progress with the server
+- **THEN** KOReader's next pull returns the position holding the word where listening stopped
+
 #### Scenario: Reading on KOReader then listening
 - **WHEN** a reader's KOReader pushes a position through progress sync and the reader then opens the audiobook on the web
 - **THEN** playback resumes at the word KOReader reported
