@@ -254,7 +254,7 @@ The layout, states and copy are in design.md decision 14, which stands in for Fi
 Added after the first review, for abridged recordings. 3.10 is this milestone's check for them.
 
 - [x] 3.9 Abridged and failure copy (decision 14): `omnisyncLine` gives *Matched, abridged · 64% of the text* with the pair, and the three failure lines (text, audio, audio ends early), with vitest cases for each; `FilesDetails.stories.tsx` covers the abridged state; the stub aligner can report an audio share, and the Files & Details Playwright spec covers an abridged map and an audio-share failure.
-- [ ] 3.10 **Done when (abridged):** a `ui-validate` run with the real binary on the 1.15 abridged fixture: the line reads *Matched, abridged* with its share and pair, and reading inside a cut, then opening the player, starts at the first matched word after the cut. Put the screenshots in the PR.
+- [x] 3.10 **Done when (abridged):** a `ui-validate` run with the real binary on the 1.15 abridged fixture: the line reads *Matched, abridged* with its share and pair, and reading inside a cut, then opening the player, starts at the first matched word after the cut. Put the screenshots in the PR.
 
 ## 4. Release gates
 
