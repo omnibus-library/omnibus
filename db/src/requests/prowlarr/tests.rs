@@ -23,6 +23,32 @@ mod prowlarr_test {
     use super::*;
 
     #[tokio::test]
+    async fn still_calls_prowlarr_while_cooling_down_after_a_429() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/indexerstatus"))
+            .respond_with(ResponseTemplate::new(429))
+            .mount(&server)
+            .await;
+        let status = json!({"appName": "Prowlarr", "version": "1.30.2"});
+        Mock::given(method("GET"))
+            .and(path("/api/v1/system/status"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(status))
+            .mount(&server)
+            .await;
+        // Its own key: a cooldown is kept per address and key, and a later test can be
+        // handed this server's port.
+        let client = Prowlarr::new(&server.uri(), "key-test-while-cooling-down").unwrap();
+        let limited = client.indexer_status().await;
+
+        let result = client.test().await;
+
+        assert!(matches!(limited, Err(ConnectionError::RateLimited)));
+        assert!(result.is_ok(), "{result:?}");
+        assert_eq!(server.received_requests().await.unwrap().len(), 2);
+    }
+
+    #[tokio::test]
     async fn succeeds_when_status_answers_json_for_the_api_key() {
         let server = MockServer::start().await;
         let status = json!({"appName": "Prowlarr", "version": "1.30.2"});
@@ -144,6 +170,77 @@ mod prowlarr_indexer_status {
             },
         ];
         assert_eq!(statuses, expected);
+    }
+}
+
+mod prowlarr_indexers {
+    use super::*;
+
+    #[tokio::test]
+    async fn indexers_reads_each_indexers_id_name_and_whether_it_is_enabled() {
+        let server = MockServer::start().await;
+        let body = json!([
+            {"id": 3, "name": "TorrentDownload", "enable": true, "protocol": "torrent", "priority": 25},
+            {"id": 7, "name": "MyAnonamouse", "enable": false, "protocol": "torrent"},
+        ]);
+        mount_get(
+            &server,
+            "/api/v1/indexer",
+            ResponseTemplate::new(200).set_body_json(body),
+        )
+        .await;
+
+        let indexers = client_for(&server).indexers().await.unwrap();
+
+        let expected = vec![
+            Indexer {
+                id: 3,
+                name: "TorrentDownload".into(),
+                enable: true,
+            },
+            Indexer {
+                id: 7,
+                name: "MyAnonamouse".into(),
+                enable: false,
+            },
+        ];
+        assert_eq!(indexers, expected);
+    }
+
+    #[tokio::test]
+    async fn indexers_fails_with_a_bad_api_key_when_prowlarr_answers_401() {
+        let server = MockServer::start().await;
+        mount_get(&server, "/api/v1/indexer", ResponseTemplate::new(401)).await;
+
+        let result = client_for(&server).indexers().await;
+
+        assert!(
+            matches!(result, Err(ConnectionError::BadApiKey)),
+            "{result:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn indexers_answers_rate_limited_and_makes_no_call_while_cooling_down() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/indexerstatus"))
+            .respond_with(ResponseTemplate::new(429))
+            .mount(&server)
+            .await;
+        // Its own key: a cooldown is kept per address and key, and a later test can be
+        // handed this server's port.
+        let client = Prowlarr::new(&server.uri(), "key-indexers-429-cooldown").unwrap();
+        let started = client.indexer_status().await;
+
+        let result = client.indexers().await;
+
+        assert!(matches!(started, Err(ConnectionError::RateLimited)));
+        assert!(
+            matches!(result, Err(ConnectionError::RateLimited)),
+            "{result:?}"
+        );
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
     }
 }
 

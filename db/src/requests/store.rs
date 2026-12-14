@@ -414,6 +414,22 @@ async fn requested_book(pool: &SqlitePool, id: i64) -> Option<EbookMetadata> {
     })
 }
 
+/// The guids of the versions request `id` tried and gave up, which are never offered again.
+pub async fn given_up_guids(pool: &SqlitePool, id: i64) -> Result<Vec<String>, RequestError> {
+    let mut conn = pool.acquire().await?;
+    Ok(read_given_up(&mut conn, id).await?)
+}
+
+async fn read_given_up(
+    conn: &mut sqlx::SqliteConnection,
+    id: i64,
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT guid FROM book_request_results WHERE request_id = ? AND tried = 1")
+        .bind(id)
+        .fetch_all(conn)
+        .await
+}
+
 /// `ranked` without the releases this request already tried and gave up; `not_found` when none that
 /// was worth showing is left.
 async fn without_given_up(
@@ -421,12 +437,7 @@ async fn without_given_up(
     id: i64,
     mut ranked: Vec<Ranked>,
 ) -> Result<SearchOutcome, sqlx::Error> {
-    let given_up: Vec<String> = sqlx::query_scalar(
-        "SELECT guid FROM book_request_results WHERE request_id = ? AND tried = 1",
-    )
-    .bind(id)
-    .fetch_all(tx)
-    .await?;
+    let given_up = read_given_up(tx, id).await?;
     ranked.retain(|r| !given_up.contains(&r.release.guid));
     if ranked.iter().all(|r| r.rejected) {
         return Ok(SearchOutcome::Stuck {
