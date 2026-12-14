@@ -66,6 +66,8 @@ pub(super) struct OmnisyncControl {
     pub(super) cancels: StdMutex<HashMap<i64, watch::Sender<bool>>>,
     /// The model bundle turning Omnisync on installs.
     bundle: StdMutex<Option<omnisync::ModelBundle>>,
+    /// Serializes install starts, so two retries can't start two downloads.
+    install: Mutex<()>,
 }
 
 impl Default for OmnisyncControl {
@@ -75,6 +77,7 @@ impl Default for OmnisyncControl {
             pump: Mutex::new(()),
             cancels: StdMutex::new(HashMap::new()),
             bundle: StdMutex::new(omnisync::pinned_bundle()),
+            install: Mutex::new(()),
         }
     }
 }
@@ -179,6 +182,7 @@ impl Worker {
 
     /// Start the model install unless the model is installed or downloading.
     async fn omnisync_start_install(self: &Arc<Self>) -> Result<(), OmnisyncError> {
+        let _guard = self.omnisync.install.lock().await;
         let state = omnisync::model_state(&self.pool).await?;
         if matches!(
             state.status,
@@ -200,6 +204,15 @@ impl Worker {
             .await?;
             return Ok(());
         };
+        // Recorded before the install starts, so the caller's next read
+        // already shows the download rather than the last failure.
+        let starting = omnisync::ModelState {
+            id: Some(bundle.id.clone()),
+            status: OmnisyncModelStatus::Downloading,
+            progress: Some(0.0),
+            error: None,
+        };
+        omnisync::set_model_state(&self.pool, &starting).await?;
         self.omnisync_install(bundle);
         Ok(())
     }
@@ -213,7 +226,13 @@ impl Worker {
                 match crate::http_client::build_client(&crate::http_client::default_user_agent()) {
                     Ok(c) => c,
                     Err(e) => {
-                        tracing::warn!(error = %e, "omnisync model client failed");
+                        // Never leave the card on a download that isn't running.
+                        let e = anyhow::Error::from(e).context("build the model client");
+                        if let Err(e) =
+                            omnisync::record_install_failure(&worker.pool, &bundle, &e).await
+                        {
+                            tracing::warn!(error = %e, "omnisync model failure not recorded");
+                        }
                         return;
                     }
                 };

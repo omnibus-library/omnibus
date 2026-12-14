@@ -19,7 +19,8 @@ mod tests;
 
 pub use manifest::{build_manifest, read_documents};
 pub use model::{
-    bundle_installed, install_model, models_dir, pinned_bundle, ModelBundle, MODEL_ATTRIBUTION,
+    bundle_installed, install_model, models_dir, pinned_bundle, record_install_failure,
+    ModelBundle, MODEL_ATTRIBUTION,
 };
 pub use pair::{is_english, pair_choices, resolve_pair, FileChoice, PairChoices, ResolvedPair};
 pub use select::{applicable_map, map_is_stale};

@@ -122,3 +122,19 @@ async fn retry_after_failed_install_downloads_again() {
     assert!(bundle_installed(&dir.path().join("test-model-v1"), &second).await);
     assert!(!fixed.received_requests().await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn record_install_failure_marks_the_model_failed_without_the_cause() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let b = bundle("http://127.0.0.1:1", sha(b"weights"));
+    let cause = anyhow::anyhow!("dns error: no such host 127.0.0.1:1");
+
+    record_install_failure(&pool, &b, &cause).await.unwrap();
+
+    let state = model_state(&pool).await.unwrap();
+    assert_eq!(state.status, OmnisyncModelStatus::Failed);
+    assert_eq!(state.progress, None);
+    let error = state.error.unwrap();
+    assert!(error.contains("reach GitHub"), "{error}");
+    assert!(!error.contains("127.0.0.1"), "{error}");
+}
