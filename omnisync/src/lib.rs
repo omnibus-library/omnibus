@@ -48,11 +48,11 @@ impl OmnisyncError {
     /// The reason readers see: plain words, never a path.
     pub fn reader_message(&self) -> &'static str {
         match self {
-            OmnisyncError::Manifest(_) => "the matcher couldn't read the request",
-            OmnisyncError::ModelMissing(_) => "the speech model isn't installed",
-            OmnisyncError::HashMismatch { .. } => "the speech model's files are damaged",
-            OmnisyncError::Ffmpeg(_) => "an audio file couldn't be decoded",
-            OmnisyncError::Runtime(_) => "the speech engine couldn't start",
+            OmnisyncError::Manifest(_) => "the matcher couldn’t read the request",
+            OmnisyncError::ModelMissing(_) => "the speech model isn’t installed",
+            OmnisyncError::HashMismatch { .. } => "the speech model’s files are damaged",
+            OmnisyncError::Ffmpeg(_) => "an audio file couldn’t be decoded",
+            OmnisyncError::Runtime(_) => "the speech engine couldn’t start",
         }
     }
 }
