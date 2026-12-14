@@ -8,6 +8,7 @@ use super::super::rank::Rejection;
 use super::*;
 
 mod change;
+mod given_up;
 mod handoff;
 mod list;
 mod new_book;

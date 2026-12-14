@@ -35,7 +35,6 @@ test.describe("book request", () => {
     expectMutation,
   }) => {
     const book = buildExternalBook();
-    const author = book.authors[0];
     let findings!: Awaited<ReturnType<typeof prowlarrFor>>;
     let release!: () => void;
 
@@ -76,7 +75,7 @@ test.describe("book request", () => {
       await expect(
         requestsPage.bestMatchOf(requestsPage.version("EPUB")),
       ).toBeVisible();
-      expect(findings.searches).toEqual([`${book.title} ${author}`]);
+      expect(findings.searches).toEqual([book.title]);
     });
 
     await test.step("see where a version came from", async () => {
