@@ -21,8 +21,9 @@ offset back on its own ruler. `paragraphStartSeconds` and `paragraphCfi` in
 **The specs steer it through files.** `OMNISYNC_STUB_DIR` is set for the
 server and for Playwright alike; the `omnisyncStub` fixture
 (`utils/omnisyncStub.ts`) writes `hold-<stem>`, which stops a run of the
-audio file `<stem>.<ext>` at 50% until released, and `coverage-<stem>`, the
-share a run reports (below 0.9 fails it). That is how a spec sees "Waiting to
+audio file `<stem>.<ext>` at 50% until released; `coverage-<stem>`, the share
+of the text a run reports (below 0.5 fails it, below 0.9 makes it abridged);
+and `audio-<stem>`, the share of the audio (below 0.8 fails it). That is how a spec sees "Waiting to
 match · 1 ahead" and "Matching · 50%": hold the book ahead, queue the next.
 Without `OMNISYNC_STUB_DIR` the specs skip locally and fail under `CI`.
 

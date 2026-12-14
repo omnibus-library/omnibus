@@ -25,12 +25,22 @@ export function pairLabel(pair: OmnisyncPair): string {
   return `${pair.ebook_label} with ${audio}`;
 }
 
+/** A share as a whole percent, floored as the server floors it: the nudge keeps 0.29 from reading 28. */
+const percent = (share: number) => Math.floor(share * 100 + 1e-9);
+
 /** Why a run failed, in the server's words, or from the share it matched. */
 function failureReason(request: NonNullable<OmnisyncStatus["request"]>) {
   if (request.reason) return request.reason;
   if (request.coverage != null)
-    return `only ${Math.floor(request.coverage * 100)}% of the text lined up`;
+    return `only ${percent(request.coverage)}% of the text lined up`;
   return null;
+}
+
+/** How a map in use lines up: word by word, or abridged with the share of the text it matched. */
+function matchedLead(map: NonNullable<OmnisyncStatus["map"]>) {
+  return map.abridged
+    ? `Matched, abridged · ${percent(map.coverage)}% of the text`
+    : "Matched word by word";
 }
 
 const withReason = (lead: string, reason: string | null) =>
@@ -41,7 +51,7 @@ function workLine(request: OmnisyncStatus["request"]): OmnisyncLine | null {
   if (request?.state === "running") {
     const done = request.progress;
     return {
-      text: done == null ? "Matching" : `Matching · ${Math.floor(done * 100)}%`,
+      text: done == null ? "Matching" : `Matching · ${percent(done)}%`,
       tone: "plain",
     };
   }
@@ -68,7 +78,7 @@ export function omnisyncLines(
   const inUse =
     map && !map.stale
       ? {
-          text: `Matched word by word · ${pairLabel(map.pair)}`,
+          text: `${matchedLead(map)} · ${pairLabel(map.pair)}`,
           tone: "plain" as const,
         }
       : null;

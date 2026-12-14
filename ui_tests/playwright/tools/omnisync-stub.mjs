@@ -21,6 +21,8 @@
  * - `coverage-<stem>`: a share of the text from 0 to 1 the run reports
  *   instead of 0.97: under 0.5 it fails for matching too little, and under
  *   0.9 it passes as abridged.
+ * - `audio-<stem>`: a share of the audio the run reports instead of 0.98:
+ *   under 0.8 it fails for matching too little of the audio.
  *
  * Plain Node with no dependencies, so it runs wherever the server does.
  */
@@ -84,18 +86,21 @@ for (const doc of manifest.documents ?? []) {
   }
 }
 
-const coverageFile = control("coverage");
-const coverage =
-  coverageFile && existsSync(coverageFile)
-    ? Number(readFileSync(coverageFile, "utf8").trim())
-    : 0.97;
+/** The share a control file holds, or `fallback` when there is none. */
+function share(name, fallback) {
+  const file = control(name);
+  return file && existsSync(file)
+    ? Number(readFileSync(file, "utf8").trim())
+    : fallback;
+}
+
+const coverage = share("coverage", 0.97);
 emit({ type: "progress", done_seconds: total, total_seconds: total });
-// Every stretch of the timeline holds a word, and nothing trails off unread:
-// a run passes or fails on `coverage` alone.
+// Nothing trails off unread: a run passes or fails on its two shares.
 emit({
   type: "summary",
   coverage,
-  audio_matched: 0.98,
+  audio_matched: share("audio", 0.98),
   unnarrated_tail: 0,
   audio_seconds: total,
   elapsed_seconds: 1,

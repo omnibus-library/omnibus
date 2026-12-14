@@ -59,6 +59,17 @@ export function aWireReadyStatus(
   });
 }
 
+/** A book whose map is in use but abridged: 64% of its text matched. */
+export function aWireAbridgedStatus(
+  pair: OmnisyncPair = aWireOmnisyncPair(),
+): OmnisyncStatus {
+  const ready = aWireReadyStatus(pair);
+  return {
+    ...ready,
+    map: ready.map && { ...ready.map, coverage: 0.64, abridged: true },
+  };
+}
+
 /** A request for `pair` in `state`, as the status carries it. */
 export function aWireOmnisyncRequest(
   state: "queued" | "running" | "failed",

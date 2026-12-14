@@ -15,6 +15,7 @@ import {
   physicalHandlers,
 } from "../../testing/handlers";
 import {
+  aWireAbridgedStatus,
   aWireOmnisyncPair,
   aWireOmnisyncRequest,
   aWireOmnisyncStatus,
@@ -727,6 +728,21 @@ export const OmnisyncReadyNamesTheOneFile: Story = {
     await expect(await omnisyncRow(canvas)).toHaveTextContent(
       "Matched word by word · Book.epub with Part 1.m4b",
     );
+  },
+};
+
+export const OmnisyncAbridgedSaysSoWithItsShare: Story = {
+  args: { book: DUAL },
+  beforeEach: withOmnisync(aWireAbridgedStatus()),
+  play: async ({ canvas }) => {
+    const row = within(await omnisyncRow(canvas));
+    await expect(
+      row.getByText(
+        "Matched, abridged · 64% of the text · Book.epub with all files",
+      ),
+    ).toBeVisible();
+    await expect(row.getByTestId("omnisync-regenerate")).toBeVisible();
+    await expect(row.getByTestId("omnisync-remove")).toBeVisible();
   },
 };
 

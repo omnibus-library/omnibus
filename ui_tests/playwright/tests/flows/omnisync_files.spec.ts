@@ -302,6 +302,75 @@ test.describe("omnisync in files and details", () => {
     });
   });
 
+  test("say the audio lined up too little when a match fails on it", async ({
+    bookDetailPage,
+    omnisyncOn: _,
+    omnisyncStub,
+    omnisyncRequests,
+    wordBook,
+  }) => {
+    const { omnisync: row } = bookDetailPage;
+
+    await test.step("match a narration whose audio lines up too little", async () => {
+      omnisyncStub.reportAudio(WORD_BOOK.narrationB.stem, 0.6);
+      const queued = await omnisyncRequests.postGenerate(
+        wordBook.uuid,
+        wordBook.ebook.id,
+        { file: wordBook.narrationB.id },
+      );
+      await expect(queued, "queue the map").toBeOK();
+    });
+
+    await test.step("open the book's files", async () => {
+      await bookDetailPage.goto(wordBook.uuid);
+      await bookDetailPage.openTab("Files & Details");
+    });
+
+    await test.step("check the line says how much of the audio lined up", async () => {
+      await expect(row.lines).toHaveText(
+        ["Couldn’t match · only 60% of the audio lined up"],
+        { timeout: 15_000 },
+      );
+    });
+  });
+
+  test("say an abridged map is abridged, with its share of the text", async ({
+    bookDetailPage,
+    omnisyncOn: _,
+    omnisyncStub,
+    omnisyncRequests,
+    wordBook,
+  }) => {
+    const { omnisync: row } = bookDetailPage;
+    const { ebook, narrationA } = wordBook;
+
+    await test.step("match a narration that leaves text out", async () => {
+      omnisyncStub.reportCoverage(WORD_BOOK.narrationA.stem, 0.64);
+      const queued = await omnisyncRequests.postGenerate(
+        wordBook.uuid,
+        ebook.id,
+        { file: narrationA.id },
+      );
+      await expect(queued, "queue the map").toBeOK();
+    });
+
+    await test.step("open the book's files", async () => {
+      await bookDetailPage.goto(wordBook.uuid);
+      await bookDetailPage.openTab("Files & Details");
+    });
+
+    await test.step("check the line says abridged, with the share and the pair", async () => {
+      await expect(row.lines).toHaveText(
+        [
+          `Matched, abridged · 64% of the text · ${ebook.label} with ${narrationA.label}`,
+        ],
+        { timeout: 15_000 },
+      );
+      await expect(row.regenerateButton).toBeVisible();
+      await expect(row.removeButton).toBeVisible();
+    });
+  });
+
   test("show the line without controls to a reader who isn't an admin", async ({
     readerBookDetailPage,
     mapBook,

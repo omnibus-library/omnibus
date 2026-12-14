@@ -23,11 +23,16 @@ export class OmnisyncStub {
     writeFileSync(join(this.dir, `coverage-${stem}`), String(share));
   }
 
-  /** Drops every hold and coverage, so the next run goes straight through. */
+  /** Makes a run of `stem` report this share of its audio matched. */
+  reportAudio(stem: string, share: number): void {
+    writeFileSync(join(this.dir, `audio-${stem}`), String(share));
+  }
+
+  /** Drops every hold and share, so the next run goes straight through. */
   clear(): void {
     if (!existsSync(this.dir)) return;
     for (const name of readdirSync(this.dir)) {
-      if (/^(hold|coverage)-/.test(name)) {
+      if (/^(hold|coverage|audio)-/.test(name)) {
         rmSync(join(this.dir, name), { force: true });
       }
     }

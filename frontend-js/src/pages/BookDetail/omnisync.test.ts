@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  aWireAbridgedStatus,
   aWireOmnisyncChoices,
   aWireOmnisyncPair,
   aWireOmnisyncRequest,
@@ -36,6 +37,20 @@ describe("omnisyncLines", () => {
   it("names the single audio file a ready map covers", () => {
     expect(texts(aWireReadyStatus(ONE_FILE))).toEqual([
       "Matched word by word · Book.epub with Part 1.m4b",
+    ]);
+  });
+
+  it("says an abridged map is abridged, with the share of the text and the pair", () => {
+    expect(texts(aWireAbridgedStatus())).toEqual([
+      "Matched, abridged · 64% of the text · Book.epub with all files",
+    ]);
+  });
+
+  it("floors an abridged share as the server does, without losing a percent", () => {
+    const status = aWireAbridgedStatus();
+    const map = status.map && { ...status.map, coverage: 0.29 };
+    expect(texts({ ...status, map })).toEqual([
+      "Matched, abridged · 29% of the text · Book.epub with all files",
     ]);
   });
 
@@ -95,6 +110,24 @@ describe("omnisyncLines", () => {
         text: "Couldn’t match · matching took longer than its time limit",
         tone: "warn",
       },
+    ]);
+  });
+
+  it.each([
+    "only 41% of the text lined up",
+    "only 60% of the audio lined up",
+    "the audio ends at 80% of the text",
+  ])("gives a match that fell short of a bar its reason: %s", (reason) => {
+    const failed = aWireOmnisyncStatus({
+      state: "failed",
+      request: aWireOmnisyncRequest("failed", {
+        reason,
+        coverage: 0.41,
+        audio_coverage: 0.6,
+      }),
+    });
+    expect(omnisyncLines(failed, false)).toEqual([
+      { text: `Couldn’t match · ${reason}`, tone: "warn" },
     ]);
   });
 
