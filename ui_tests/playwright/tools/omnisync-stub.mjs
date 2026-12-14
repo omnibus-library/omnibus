@@ -18,8 +18,9 @@
  * - `hold-<stem>`: while it exists, a run whose first audio part is
  *   `<stem>.<ext>` stops at 50% and waits, so a spec sees it running and
  *   other requests queued behind it.
- * - `coverage-<stem>`: a share from 0 to 1 the run reports instead of 0.97,
- *   so a spec can make it fail for matching too little.
+ * - `coverage-<stem>`: a share of the text from 0 to 1 the run reports
+ *   instead of 0.97: under 0.5 it fails for matching too little, and under
+ *   0.9 it passes as abridged.
  *
  * Plain Node with no dependencies, so it runs wherever the server does.
  */
@@ -89,9 +90,13 @@ const coverage =
     ? Number(readFileSync(coverageFile, "utf8").trim())
     : 0.97;
 emit({ type: "progress", done_seconds: total, total_seconds: total });
+// Every stretch of the timeline holds a word, and nothing trails off unread:
+// a run passes or fails on `coverage` alone.
 emit({
   type: "summary",
   coverage,
+  audio_matched: 0.98,
+  unnarrated_tail: 0,
   audio_seconds: total,
   elapsed_seconds: 1,
 });

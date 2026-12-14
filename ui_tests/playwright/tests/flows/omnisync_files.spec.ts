@@ -279,7 +279,7 @@ test.describe("omnisync in files and details", () => {
     const { omnisync: row } = bookDetailPage;
 
     await test.step("match a narration that lines up too little", async () => {
-      omnisyncStub.reportCoverage(WORD_BOOK.narrationB.stem, 0.72);
+      omnisyncStub.reportCoverage(WORD_BOOK.narrationB.stem, 0.41);
       const queued = await omnisyncRequests.postGenerate(
         wordBook.uuid,
         wordBook.ebook.id,
@@ -295,7 +295,7 @@ test.describe("omnisync in files and details", () => {
 
     await test.step("check the line says how much lined up", async () => {
       await expect(row.lines).toHaveText(
-        ["Couldn’t match · only 72% of the text lined up"],
+        ["Couldn’t match · only 41% of the text lined up"],
         { timeout: 15_000 },
       );
       await expect(row.generateButton).toBeVisible();
