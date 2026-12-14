@@ -1,6 +1,6 @@
 """Independent reference timings: faster-whisper word timestamps per audio file, plus its runtime.
 
-Doubles as the cost comparison for transcribe-then-align (spec decision 3).
+Made the Omnisync fixtures' reference.jsonl (test_data/omnisync/README.md says how). Doubles as the cost comparison for transcribe-then-align (spec decision 3).
 """
 
 import argparse

@@ -29,7 +29,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 # Bundle checksums. Held at 0.10 like `db/` and `server/`, so one copy builds.
 sha2 = "0.10"
-# `omnisync eval`'s word matching, the same diff `compare.py` did with difflib.
+# `omnisync eval`'s word matching, the same diff the Python prototype did with difflib.
 similar = "3"
 thiserror = { workspace = true }
 # Folds accented letters to the ASCII the model's vocabulary spells with.

@@ -51,7 +51,7 @@ which is the audio-with-no-text case the aligner's star token exists for.
   the file's index in the full set, so short-set rows can be compared with
   full-set runs.
 
-`prototypes/omnisync/compare.py` reads this format (it uses `audio_idx` and
+`omnisync eval --reference` reads this format (it uses `audio_idx` and
 `words`; the other keys are ignored).
 
 ## The abridged fixture
@@ -71,12 +71,12 @@ reference's words. Nothing derived is kept: it all lands under
 
 ## How the references were made
 
-`prototypes/omnisync/whisper_ref.py` over all 10 files in order, in a uv
+`scripts/omnisync-whisper-ref.py` over all 10 files in order, in a uv
 virtualenv with faster-whisper 1.2.1 (CTranslate2 4.9.2):
 
 ```bash
 uv venv && uv pip install faster-whisper numpy
-python -I prototypes/omnisync/whisper_ref.py --model small.en --threads 8 \
+python -I scripts/omnisync-whisper-ref.py --model small.en --threads 8 \
   --out whisper_small_en.jsonl --audio full/audio/jekyll_{01..10}_stevenson_64kb.mp3
 ```
 
