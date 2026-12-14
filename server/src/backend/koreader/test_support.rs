@@ -3,7 +3,7 @@
 
 use axum::Router;
 use omnibus_db as db;
-use omnibus_shared::DeviceKind;
+use omnibus_shared::{DeviceKind, ProgressFormat};
 use sqlx::SqlitePool;
 
 use super::koreader_router;
@@ -55,4 +55,154 @@ pub(in crate::backend) async fn seeded_two_chapter_epub(
         &[("c1.xhtml", CHAPTER_ONE), ("c2.xhtml", CHAPTER_TWO)],
     )
     .await
+}
+
+/// Where the word "paragraph." of `CHAPTER_TWO`'s second paragraph is spoken in the
+/// audiobook [`map_two_chapter_book`] adds.
+pub(in crate::backend) const SECOND_PARAGRAPH_WORD_SECONDS: f64 = 60.6;
+
+/// The XPointer of that word, the first character after the one
+/// [`SECOND_PARAGRAPH_XPOINTER`] addresses.
+pub(in crate::backend) const SECOND_PARAGRAPH_WORD_XPOINTER: &str =
+    "/body/DocFragment[2]/body/p[2]/text().7";
+
+/// Give a [`seeded_two_chapter_epub`] book (`file` on disk) a 100 s audiobook and a ready
+/// word-level map pairing each chapter-two paragraph with its own stretch of audio; returns
+/// the audio file's id. The formats stay unlinked.
+pub(in crate::backend) async fn map_two_chapter_book(
+    pool: &SqlitePool,
+    uuid: &str,
+    file: &std::path::Path,
+) -> i64 {
+    let book_id = db::resolve_book_id_by_uuid(pool, uuid)
+        .await
+        .unwrap()
+        .unwrap();
+    let (epub, _) = db::book_file_with_id(pool, book_id, "EPUB")
+        .await
+        .unwrap()
+        .unwrap();
+    let structure = db::ebook::toc::extract_structure_from_path(file)
+        .unwrap()
+        .unwrap();
+    db::epub_structure::replace_structure(pool, epub, &structure)
+        .await
+        .unwrap();
+    let audio: i64 = sqlx::query_scalar(
+        "INSERT INTO book_files (book_id, format, filename, size_bytes, mtime_epoch, scan_key, ordinal)
+         VALUES (?, 'M4B', 'a', 5, 5, 'a.m4b', 0) RETURNING id",
+    )
+    .bind(book_id)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO book_file_parts (book_file_id, ordinal, filename, size_bytes, mtime_epoch, duration_seconds)
+         VALUES (?, 0, 'a.m4b', 5, 5, 100.0)",
+    )
+    .bind(audio)
+    .execute(pool)
+    .await
+    .unwrap();
+    // Chapter two reads "First paragraph." then "Second paragraph."; the
+    // second starts 17 characters before the chapter's end.
+    let second = structure.spine[1].visible_chars - 17;
+    let word = |o: u16, s: f64| db::omnisync::WordTiming::new(o, Some(s));
+    let segment = |start: i64, len: i64, at: f64, words| db::omnisync::SegmentRow {
+        spine_index: 1,
+        char_start: start,
+        char_end: start + len,
+        audio_file_id: audio,
+        audio_start: at,
+        audio_end: at + 1.5,
+        confidence: 0.9,
+        words,
+    };
+    let pair =
+        db::omnisync::resolve_pair(pool, book_id, epub, db::omnisync::AudioChoice::File(audio))
+            .await
+            .unwrap();
+    let (map, _) = db::omnisync::enqueue(pool, book_id, &pair, None)
+        .await
+        .unwrap();
+    db::omnisync::mark_running(pool, map.id, "m1")
+        .await
+        .unwrap();
+    db::omnisync::insert_segments(
+        pool,
+        map.id,
+        &[
+            segment(0, 16, 40.0, vec![word(0, 0.0), word(6, 0.5)]),
+            segment(second, 17, 60.0, vec![word(0, 0.0), word(7, 0.6)]),
+        ],
+    )
+    .await
+    .unwrap();
+    let shares = db::omnisync::RunShares {
+        text: 0.97,
+        audio: 0.97,
+    };
+    db::omnisync::finish(pool, map.id, shares).await.unwrap();
+    audio
+}
+
+/// Link the book's formats with follow on, as confirming the alignment does.
+pub(in crate::backend) async fn follow_link(pool: &SqlitePool, uid: i64, uuid: &str) {
+    db::cross_format::upsert_link(
+        pool,
+        uid,
+        uuid,
+        omnibus_shared::cross_format::CrossFormatLinkMode::Sequence,
+        None,
+    )
+    .await
+    .unwrap();
+}
+
+/// Store `position` for the reader, dated `at`.
+pub(in crate::backend) async fn position_at(
+    pool: &SqlitePool,
+    uid: i64,
+    uuid: &str,
+    position: Position<'_>,
+    at: i64,
+) {
+    let (format, epub_cfi, progress_percent, audio_position_seconds, book_file_id) = match position
+    {
+        Position::Reading(cfi, percent) => (
+            ProgressFormat::Epub,
+            Some(cfi.to_owned()),
+            Some(percent),
+            None,
+            None,
+        ),
+        Position::Listening(audio, seconds) => (
+            ProgressFormat::Audio,
+            None,
+            None,
+            Some(seconds),
+            Some(audio),
+        ),
+    };
+    let update = omnibus_shared::ProgressUpdate {
+        book_uuid: uuid.to_owned(),
+        format,
+        epub_cfi,
+        audio_position_seconds,
+        progress_percent,
+        kobo_location: None,
+        book_file_id,
+        client_updated_at: Some(at),
+    };
+    db::progress::upsert_progress(pool, uid, &update)
+        .await
+        .unwrap();
+}
+
+/// A position [`position_at`] stores.
+pub(in crate::backend) enum Position<'a> {
+    /// A reading position: an EPUB CFI and its whole percent.
+    Reading(&'a str, i64),
+    /// A listening position: an audio file's id and seconds into it.
+    Listening(i64, f64),
 }

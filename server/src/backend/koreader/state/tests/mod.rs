@@ -1,5 +1,8 @@
 //! Contract tests for `GET`/`PUT /koreader/v1/books/{uuid}/state`: what a KOReader write
-//! leaves for the web and iOS readers, and who wins when two devices disagree.
+//! leaves for the web and iOS readers, and who wins when two devices disagree. Follow mode
+//! has its own module.
+
+mod follow;
 
 use axum::{http::StatusCode, response::Response};
 use omnibus_db as db;
