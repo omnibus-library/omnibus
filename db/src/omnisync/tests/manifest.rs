@@ -168,6 +168,36 @@ fn read_documents_marks_gutenberg_licence_header_and_footer_as_extra() {
     );
 }
 
+#[test]
+fn read_documents_keeps_chapter_text_that_shares_a_document_with_the_gutenberg_header() {
+    let dir = crate::test_support::make_test_dir("omnisync_manifest_gutenberg_mixed");
+    let path = dir.join("pg.epub");
+    let chapter = "Marley was dead: to begin with. There is no doubt whatever about that. \
+        The register of his burial was signed by the clergyman, the clerk, the undertaker, \
+        and the chief mourner. Scrooge signed it.";
+    let mixed = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head>
+<body><header class="pg-boilerplate pgheader" id="pg-header">
+<h2>The Project Gutenberg eBook of A Christmas Carol</h2>
+<div id="pg-start-separator"><span>*** START OF THE PROJECT GUTENBERG EBOOK ***</span></div>
+</header>
+<h2>STAVE I. MARLEY'S GHOST</h2>
+<p>{chapter}</p></body></html>"#
+    );
+    std::fs::write(
+        &path,
+        crate::test_support::build_test_epub(&[("46-h-0.xhtml", mixed.as_str())]),
+    )
+    .unwrap();
+
+    let docs = read_documents(&path).unwrap();
+
+    assert_eq!(docs.len(), 1);
+    assert_eq!(docs[0].matter, DocumentMatter::Body);
+    assert!(docs[0].text.contains("Marley was dead"), "{}", docs[0].text);
+}
+
 #[tokio::test]
 async fn build_manifest_fails_when_the_epub_file_is_gone() {
     let pool = init_db("sqlite::memory:").await.unwrap();
