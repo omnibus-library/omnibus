@@ -13,6 +13,7 @@ use sqlx::SqlitePool;
 use tokio::io::AsyncWriteExt;
 
 use super::settings::{set_model_state, ModelState};
+use super::OmnisyncError;
 
 /// The credit the model's CC-BY-4.0 licence asks for.
 pub const MODEL_ATTRIBUTION: &str =
@@ -89,34 +90,44 @@ pub async fn install_model(
     models_dir: &Path,
 ) -> anyhow::Result<()> {
     let result = download_bundle(pool, client, bundle, models_dir).await;
-    let state = match &result {
-        Ok(()) => ModelState {
-            id: Some(bundle.id.clone()),
-            status: OmnisyncModelStatus::Installed,
-            progress: None,
-            error: None,
-        },
-        Err(e) => {
-            tracing::warn!(error = %format!("{e:#}"), "omnisync model install failed");
-            ModelState {
+    match &result {
+        Ok(()) => {
+            let installed = ModelState {
                 id: Some(bundle.id.clone()),
-                status: OmnisyncModelStatus::Failed,
+                status: OmnisyncModelStatus::Installed,
                 progress: None,
-                error: Some(plain_error(e)),
-            }
+                error: None,
+            };
+            set_model_state(pool, &installed).await?;
         }
-    };
-    set_model_state(pool, &state).await?;
+        Err(e) => record_install_failure(pool, bundle, e).await?,
+    }
     result
+}
+
+/// Record `bundle`'s install as failed by `e`, in the admin card's wording.
+pub async fn record_install_failure(
+    pool: &SqlitePool,
+    bundle: &ModelBundle,
+    e: &anyhow::Error,
+) -> Result<(), OmnisyncError> {
+    tracing::warn!(error = %format!("{e:#}"), "omnisync model install failed");
+    let failed = ModelState {
+        id: Some(bundle.id.clone()),
+        status: OmnisyncModelStatus::Failed,
+        progress: None,
+        error: Some(plain_error(e)),
+    };
+    set_model_state(pool, &failed).await
 }
 
 /// The admin card's wording for an install failure: what went wrong, never
 /// a path or a URL.
 fn plain_error(e: &anyhow::Error) -> String {
     if e.chain().any(|c| c.to_string().contains("checksum")) {
-        "The model download didn't match its checksum.".into()
+        "The model download didn’t match its checksum.".into()
     } else {
-        "The model couldn't be downloaded. Check the server can reach GitHub, or install it by hand."
+        "The model couldn’t be downloaded. Check the server can reach GitHub, or install it by hand."
             .into()
     }
 }

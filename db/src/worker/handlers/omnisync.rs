@@ -52,7 +52,7 @@ impl Worker {
             Ok(_) => RunEnd::Cancelled,
             Err(e) => {
                 tracing::error!(map_id, error = %e, "omnisync map read failed");
-                failed("the server couldn't read the request")
+                failed("the server couldn’t read the request")
             }
         };
         lock_unpoison(&self.omnisync.cancels).remove(&map_id);
@@ -111,7 +111,7 @@ impl Worker {
             Ok(m) => m,
             Err(e) => {
                 tracing::error!(map_id = map.id, error = %format!("{e:#}"), "omnisync manifest failed");
-                return failed("the book's files couldn't be read");
+                return failed("the book’s files couldn’t be read");
             }
         };
         let manifest_path = config.work_dir.join(format!("map-{}.json", map.id));
@@ -122,7 +122,7 @@ impl Worker {
         };
         if let Err(e) = written.await {
             tracing::error!(map_id = map.id, error = %e, "omnisync manifest not written");
-            return failed("the server couldn't prepare the request");
+            return failed("the server couldn’t prepare the request");
         }
         let model_dir = config
             .models_dir
@@ -137,7 +137,7 @@ impl Worker {
             }
             Err(e) => {
                 tracing::error!(map_id = map.id, error = %e, "omnisync aligner didn't start");
-                failed("the matcher couldn't start")
+                failed("the matcher couldn’t start")
             }
         };
         let _ = tokio::fs::remove_file(&manifest_path).await;
@@ -154,7 +154,7 @@ impl Worker {
         cancel: Option<watch::Receiver<bool>>,
     ) -> RunEnd {
         let Some(stdout) = child.stdout.take() else {
-            return failed("the matcher couldn't start");
+            return failed("the matcher couldn’t start");
         };
         let mut lines = BufReader::new(stdout).lines();
         let mut cancel = cancel.unwrap_or_else(|| watch::channel(false).1);
@@ -168,7 +168,7 @@ impl Worker {
                         if let Err(e) = self.take_line(map, audio, &line, &mut run).await {
                             tracing::error!(map_id = map.id, error = %e, "omnisync segment not stored");
                             let _ = child.kill().await;
-                            return failed("the server couldn't store the result");
+                            return failed("the server couldn’t store the result");
                         }
                     }
                     _ => break,
@@ -188,7 +188,7 @@ impl Worker {
         let status = child.wait().await;
         if let Err(e) = self.flush(map.id, &mut run.pending).await {
             tracing::error!(map_id = map.id, error = %e, "omnisync segments not stored");
-            return failed("the server couldn't store the result");
+            return failed("the server couldn’t store the result");
         }
         match (status.map(|s| s.success()), run.error, run.summary) {
             (Ok(true), None, Some(summary)) => summary.judge(),

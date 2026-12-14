@@ -770,7 +770,7 @@ async fn wait_for_model(
 }
 
 #[tokio::test]
-async fn retry_restarts_a_failed_install() {
+async fn retry_restarts_a_failed_install_and_answers_with_the_download_started() {
     use sha2::{Digest, Sha256};
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -782,11 +782,15 @@ async fn retry_restarts_a_failed_install() {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    let serve = |body: &'static [u8]| async move {
+    let serve = |body: &'static [u8], delay: Duration| async move {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/model.onnx"))
-            .respond_with(ResponseTemplate::new(200).set_body_bytes(body.to_vec()))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_bytes(body.to_vec())
+                    .set_delay(delay),
+            )
             .mount(&server)
             .await;
         server
@@ -799,7 +803,7 @@ async fn retry_restarts_a_failed_install() {
     let mut config = OmnisyncConfig::from_env();
     config.models_dir = dir.path().join("models");
     state.worker().set_omnisync_config(config);
-    let broken = serve(b"tampered").await;
+    let broken = serve(b"tampered", Duration::ZERO).await;
     state
         .worker()
         .set_omnisync_bundle(Some(bundle(broken.uri())));
@@ -816,7 +820,8 @@ async fn retry_restarts_a_failed_install() {
     let failed = wait_for_model(&app, &token, OmnisyncModelStatus::Failed).await;
     assert!(failed.model.error.is_some());
 
-    let fixed = serve(b"weights").await;
+    // Slow enough that the retry answers before the download can finish.
+    let fixed = serve(b"weights", Duration::from_millis(500)).await;
     state
         .worker()
         .set_omnisync_bundle(Some(bundle(fixed.uri())));
@@ -829,6 +834,10 @@ async fn retry_restarts_a_failed_install() {
     let res = app.clone().oneshot(retry).await.unwrap();
 
     assert_eq!(res.status(), StatusCode::OK);
+    let retried: OmnisyncSettings = body_json(res).await;
+    assert_eq!(retried.model.status, OmnisyncModelStatus::Downloading);
+    assert_eq!(retried.model.progress, Some(0.0));
+    assert_eq!(retried.model.error, None);
     let installed = wait_for_model(&app, &token, OmnisyncModelStatus::Installed).await;
     assert_eq!(installed.model.error, None);
 }

@@ -1,8 +1,13 @@
-//! A KOReader push on a book with a word-level map: the XPointer it stores as
-//! a CFI is what the web's audio resume maps by word. KOReader itself never
-//! follows a listening position; it keeps the stored reading position.
+//! A book with a word-level map, both ways through kosync: a KOReader push is what the web's
+//! audio resume maps by word, and on a follow link a newer listening position is what the
+//! next pull answers, at the matched word.
 
-use omnibus_shared::cross_format::{CrossFormatLinkMode, CrossFormatResume};
+use omnibus_shared::cross_format::CrossFormatResume;
+
+use crate::backend::koreader::test_support::{
+    follow_link, map_two_chapter_book, position_at, Position, SECOND_PARAGRAPH_WORD_SECONDS,
+    SECOND_PARAGRAPH_WORD_XPOINTER,
+};
 
 use super::*;
 
@@ -10,93 +15,8 @@ use super::*;
 async fn kosync_push_then_audio_resume_lands_on_the_matched_word() {
     let r = reader().await;
     let (uuid, document, file) = seeded_book(&r).await;
-    let book_id = db::resolve_book_id_by_uuid(&r.pool, &uuid)
-        .await
-        .unwrap()
-        .unwrap();
-    let (epub, _) = db::book_file_with_id(&r.pool, book_id, "EPUB")
-        .await
-        .unwrap()
-        .unwrap();
-    let structure = db::ebook::toc::extract_structure_from_path(&file)
-        .unwrap()
-        .unwrap();
-    db::epub_structure::replace_structure(&r.pool, epub, &structure)
-        .await
-        .unwrap();
-    let audio: i64 = sqlx::query_scalar(
-        "INSERT INTO book_files (book_id, format, filename, size_bytes, mtime_epoch, scan_key, ordinal)
-         VALUES (?, 'M4B', 'a', 5, 5, 'a.m4b', 0) RETURNING id",
-    )
-    .bind(book_id)
-    .fetch_one(&r.pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO book_file_parts (book_file_id, ordinal, filename, size_bytes, mtime_epoch, duration_seconds)
-         VALUES (?, 0, 'a.m4b', 5, 5, 100.0)",
-    )
-    .bind(audio)
-    .execute(&r.pool)
-    .await
-    .unwrap();
-    db::cross_format::upsert_link(
-        &r.pool,
-        r.user_id,
-        &uuid,
-        CrossFormatLinkMode::Sequence,
-        None,
-    )
-    .await
-    .unwrap();
-    // Chapter two reads "First paragraph." then "Second paragraph."; the
-    // second starts 17 characters before the chapter's end.
-    let second = structure.spine[1].visible_chars - 17;
-    let word = |o: u16, s: f64| db::omnisync::WordTiming::new(o, Some(s));
-    let segment = |start: i64, len: i64, at: f64, words| db::omnisync::SegmentRow {
-        spine_index: 1,
-        char_start: start,
-        char_end: start + len,
-        audio_file_id: audio,
-        audio_start: at,
-        audio_end: at + 1.5,
-        confidence: 0.9,
-        words,
-    };
-    let pair = db::omnisync::resolve_pair(
-        &r.pool,
-        book_id,
-        epub,
-        db::omnisync::AudioChoice::File(audio),
-    )
-    .await
-    .unwrap();
-    let (map, _) = db::omnisync::enqueue(&r.pool, book_id, &pair, None)
-        .await
-        .unwrap();
-    db::omnisync::mark_running(&r.pool, map.id, "m1")
-        .await
-        .unwrap();
-    db::omnisync::insert_segments(
-        &r.pool,
-        map.id,
-        &[
-            segment(0, 16, 40.0, vec![word(0, 0.0), word(6, 0.5)]),
-            segment(second, 17, 60.0, vec![word(0, 0.0), word(7, 0.6)]),
-        ],
-    )
-    .await
-    .unwrap();
-    db::omnisync::finish(
-        &r.pool,
-        map.id,
-        db::omnisync::RunShares {
-            text: 0.97,
-            audio: 0.97,
-        },
-    )
-    .await
-    .unwrap();
+    let audio = map_two_chapter_book(&r.pool, &uuid, &file).await;
+    follow_link(&r.pool, r.user_id, &uuid).await;
 
     // The XPointer sits six characters into "Second paragraph.", on the space;
     // the walk lands a position on the next visible character, so "paragraph".
@@ -122,7 +42,68 @@ async fn kosync_push_then_audio_resume_lands_on_the_matched_word() {
     assert_eq!(candidate.word_matched, Some(true));
     assert_eq!(candidate.book_file_id, Some(audio));
     assert!(
-        (candidate.audio_position_seconds.unwrap() - 60.6).abs() < 1e-6,
+        (candidate.audio_position_seconds.unwrap() - SECOND_PARAGRAPH_WORD_SECONDS).abs() < 1e-6,
         "{candidate:?}"
     );
+}
+
+/// A mapped book read to the first paragraph of chapter two at 1000, then listened on to
+/// the matched word of the second at 2000; returns its document.
+async fn read_then_listened(r: &Reader) -> (String, String) {
+    let (uuid, document, file) = seeded_book(r).await;
+    let audio = map_two_chapter_book(&r.pool, &uuid, &file).await;
+    let reading = Position::Reading(FIRST_PARAGRAPH_CFI, 50);
+    position_at(&r.pool, r.user_id, &uuid, reading, 1_000).await;
+    let listening = Position::Listening(audio, SECOND_PARAGRAPH_WORD_SECONDS);
+    position_at(&r.pool, r.user_id, &uuid, listening, 2_000).await;
+    (uuid, document)
+}
+
+#[tokio::test]
+async fn kosync_pull_returns_xpointer_of_matched_word() {
+    let r = reader().await;
+    let (uuid, document) = read_then_listened(&r).await;
+    follow_link(&r.pool, r.user_id, &uuid).await;
+
+    let res = send(
+        &r,
+        "GET",
+        &format!("/kosync/syncs/progress/{document}"),
+        None,
+    )
+    .await;
+
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = body_json::<Value>(res).await;
+    assert_eq!(body["progress"], SECOND_PARAGRAPH_WORD_XPOINTER, "{body}");
+    assert_eq!(
+        body["timestamp"], 2_000,
+        "dated by the listening, so KOReader takes it"
+    );
+    let percentage = body["percentage"].as_f64().unwrap();
+    assert!(percentage > 0.5 && percentage < 1.0, "{body}");
+    let epub = web_epub(&r, &uuid).await.unwrap();
+    assert_eq!(
+        (epub.epub_cfi.as_deref(), epub.client_updated_at),
+        (Some(FIRST_PARAGRAPH_CFI), 1_000),
+        "the pull serves the followed spot without writing it"
+    );
+}
+
+#[tokio::test]
+async fn kosync_pull_keeps_the_reading_position_on_an_unlinked_book() {
+    let r = reader().await;
+    let (_uuid, document) = read_then_listened(&r).await;
+
+    let res = send(
+        &r,
+        "GET",
+        &format!("/kosync/syncs/progress/{document}"),
+        None,
+    )
+    .await;
+
+    let body = body_json::<Value>(res).await;
+    assert_eq!(body["progress"], FIRST_PARAGRAPH_XPOINTER, "{body}");
+    assert_eq!(body["timestamp"], 1_000);
 }

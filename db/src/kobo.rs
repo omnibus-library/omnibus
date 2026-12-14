@@ -394,12 +394,13 @@ pub struct KoboBookState {
     pub koreader_percentage: Option<f64>,
     /// The `book_files` edition the position was taken in, when the writer named one.
     pub book_file_id: Option<i64>,
-    /// Newest of the read-status and progress timestamps — the value the
-    /// per-device delta compares against its snapshot to decide whether a
-    /// device's state is stale.
+    /// Newest of the read-status and progress timestamps (the audio row's too
+    /// on a follow link) — the value the per-device delta compares against its
+    /// snapshot to decide whether a device's state is stale.
     pub state_updated_at: i64,
     /// The progress row's own event time (`COALESCE(client_updated_at,
-    /// updated_at)`), 0 when the book has no progress row. This — not
+    /// updated_at)`), 0 when the book has no progress row; the Kobo follow
+    /// lane swaps in the listening position's time with its span. This — not
     /// [`Self::state_updated_at`], which is MAXed with the read-status
     /// clock — is the optimistic token for
     /// `progress::attach_derived_kobo_location`.
@@ -455,7 +456,9 @@ pub async fn reading_state_read(
 /// `reading_progress` can each have a row independently, so the two key
 /// sets are unioned and both sides are left-joined onto it (SQLite has no
 /// `FULL OUTER JOIN`). `placeholders` is shared by the two `IN (...)`
-/// clauses that scope the union to this chunk's uuids.
+/// clauses that scope the union to this chunk's uuids. On a follow link the
+/// audio row's clock joins the state's, so a listening move re-announces the
+/// book to a device that already holds it.
 fn reading_state_sql(placeholders: &str) -> String {
     format!(
         "WITH keys(book_uuid) AS (
@@ -481,19 +484,25 @@ fn reading_state_sql(placeholders: &str) -> String {
                 COALESCE(rs.updated_at, 0) AS status_updated_at,
                 MAX(
                     COALESCE(rs.updated_at, 0),
-                    COALESCE(rp.client_updated_at, rp.updated_at, 0)
+                    COALESCE(rp.client_updated_at, rp.updated_at, 0),
+                    COALESCE(ap.client_updated_at, ap.updated_at, 0)
                 ) AS state_updated_at,
                 CAST(strftime('%s','now') AS INTEGER) AS read_at
            FROM keys k
            LEFT JOIN book_read_status rs
                   ON rs.book_uuid = k.book_uuid AND rs.user_id = ?
            LEFT JOIN reading_progress rp
-                  ON rp.book_uuid = k.book_uuid AND rp.user_id = ? AND rp.format = 'epub'"
+                  ON rp.book_uuid = k.book_uuid AND rp.user_id = ? AND rp.format = 'epub'
+           LEFT JOIN cross_format_links cl
+                  ON cl.book_uuid = k.book_uuid AND cl.user_id = ? AND cl.follow = 1
+           LEFT JOIN reading_progress ap
+                  ON cl.id IS NOT NULL AND ap.book_uuid = k.book_uuid
+                 AND ap.user_id = cl.user_id AND ap.format = 'audio'"
     )
 }
 
 /// Run [`reading_state_sql`] for one chunk of uuids, binding `user_id` and
-/// the chunk into each of the query's four parameter slots.
+/// the chunk into each of the query's parameter slots.
 async fn fetch_reading_state_chunk(
     pool: &SqlitePool,
     user_id: i64,
@@ -511,7 +520,7 @@ async fn fetch_reading_state_chunk(
     for uuid in chunk {
         q = q.bind(uuid);
     }
-    q = q.bind(user_id).bind(user_id);
+    q = q.bind(user_id).bind(user_id).bind(user_id);
     Ok(q.fetch_all(pool).await?)
 }
 

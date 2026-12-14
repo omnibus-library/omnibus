@@ -83,7 +83,7 @@ That is still an hour or more of CPU per book on low-end hosts, so generation in
 - **server:**
   - new routes under `/api/books/{uuid}/omnisync` and `/api/admin/omnisync`, admin-only for generate and remove;
   - `just openapi-gen`.
-- **Kobo and KOReader:** no code change beyond the tier. `apply_follow_link_span` and kosync's `xpointer_for` already go through `resume_candidate`.
+- **Kobo and KOReader:** the tier alone doesn't reach them. Kobo's per-device delta watches only the ebook's progress, so a newer listening position on a follow-linked book has to count as a state change too. Neither KOReader lane (kosync's `get_progress`, the plugin's `get_state`) follows a listening position today; both learn to, through the rule Kobo's `apply_follow_link_span` already applies. No device software changes.
 - **frontend-js:**
   - the Files & Details `SyncRow` / `SyncLine` status and generate controls;
   - the generate dialog, where an admin picks the ebook file and audio source;
