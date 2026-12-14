@@ -7,7 +7,7 @@ See proposal.md for the motivation and specs/omnisync/spec.md for the behavior.
 - **Cross-format resume** is assembled by `resume_candidate` in `db/src/cross_format/resume.rs`.
   - `anchor_context` picks a tier and builds an `AnchorMap` of `(text_frac, audio_frac)` pairs. Declared sync points (`user_anchors` on the link) are merged over the chapter anchors from `anchors.rs`, and `interpolate` maps between neighbouring pairs.
   - `audio_candidate` and `epub_candidate` turn the result into a `CrossFormatCandidate`.
-  - Every surface goes through this one function: the web and iOS resume calls, Kobo's `apply_follow_link_span`, and kosync's `xpointer_for`.
+  - Every surface goes through this one function: the web and iOS resume calls directly, and Kobo's follow lane and both KOReader lanes through `follow_position` (decision 7).
 - **The text ruler** is the `epub_spine_stats` walk (`visible_chars`, `chars_before`).
   - `fraction_for_cfi` maps a CFI onto it, and `derive_candidate_cfi` / `cfi_at_spine_offset` map back.
   - A test (`derive_candidate_cfi_lands_on_the_same_ruler_as_the_walk`) already pins the walk to the CFIs epub.js produces.
@@ -23,7 +23,7 @@ See proposal.md for the motivation and specs/omnisync/spec.md for the behavior.
 
 **Goals:**
 - One alignment engine in Rust, with no Python or PyTorch at runtime or in the image.
-- The map plugs into the existing tier chain, so the web, Kobo and KOReader gain it through the code path they already use.
+- The map plugs into the existing tier chain, so the web gains it through the code path it already uses, and Kobo and KOReader through their follow lanes (decision 7).
 - Generation is always an admin's explicit request, for a pair of files the admin picked. The host never spends CPU on a map nobody asked for.
 - The map fits the existing linking UX: readers link files as they do today, and a map serves whichever readers' links match its pair.
 - Bounded resources: one book at a time, memory that doesn't grow with book length, and a child process the worker can kill.
@@ -183,7 +183,11 @@ Both directions snap to a word start instead of interpolating inside a word. How
 - **Matched word by word** (90% or more of the text): a gap holding a whole chapter falls through to the existing anchors for that stretch. In a good map such a gap is a chapter the narrator skipped, and the chapter tier places it better than a jump to the next one.
 - **Abridged:** a gap of any length takes the next matched word, as an unmatched word does. Gaps are the point of an abridged map, and the chapter tier would interpolate across text the recording doesn't have.
 
-Candidates report `confidence: user_anchored` and `word_matched: true` (decision 8). Kobo's span derivation and kosync's xpointer path follow unchanged; each lands as precisely as its position format allows (a kepub span holds several words).
+Candidates report `confidence: user_anchored` and `word_matched: true` (decision 8). Devices follow through one rule, `follow_position` in `db/src/cross_format/follow.rs`: a follow-linked book whose ebook resume is a `Candidate` (the listening position is newer) with a fraction. It never writes the candidate back to the ebook row.
+- **Kobo:** a newer listening position on a follow-linked book counts toward the book's state clock, so a device already holding the book gets it on its next incremental sync, not only on a full resync. The bookmark carries the listening time.
+- **KOReader:** kosync's `get_progress` and the plugin's `get_state` answer with the candidate's XPointer and the listening time. Before this change neither followed a listening position at all.
+
+Each lands as precisely as its position format allows (a kepub span holds several words).
 
 *Trade-off:* a reader who switches mid-sentence resumes mid-sentence. Snapping to sentence starts would give a listener the sentence's context, at the cost of up to 40 words of repeat; word-level was chosen for precision.
 

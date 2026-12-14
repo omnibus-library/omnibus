@@ -157,9 +157,10 @@ Added after the first review, for abridged recordings (design.md decision 3, ste
   - `reader_on_another_epub_file_gets_existing_tiers`
   - `reader_linked_to_another_narration_gets_existing_tiers`
   - `audio_position_in_second_file_maps_through_per_file_segments`
-- [ ] 2.9 Kobo and KOReader follow on the new tier, one test each:
-  - in `server/src/backend/kobo/`'s suite, `follow_link_span_uses_word_matched_position`;
-  - in the kosync suite, `kosync_pull_returns_xpointer_of_matched_word`.
+- [ ] 2.9 Kobo and KOReader follow a newer listening position on a follow-linked book, through one shared rule (`follow_position`, decision 7), each with an unlinked negative:
+  - Kobo counts the listening position toward the book's state clock: `library_sync_delivers_a_newer_listening_position_to_a_device_already_holding_the_book`, and `follow_link_span_uses_word_matched_position` for the word tier;
+  - kosync's pull: `kosync_pull_returns_xpointer_of_matched_word`;
+  - the plugin's state: `get_state_follows_a_newer_listening_position_to_the_matched_word`.
 - [ ] 2.10 `shared/` wire types, with utoipa schemas:
   - `word_matched: Option<bool>` on `CrossFormatCandidate` and on the alignment view;
   - `OmnisyncStatus` (status, coverage, progress, queue position, reason, model id, and the mapped pair: ebook file and audio source);
