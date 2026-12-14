@@ -14,6 +14,9 @@ const saved: boolean[] = [];
 const retries: number[] = [];
 
 const MODEL = aWireOmnisyncSettings().model;
+// What the server records when the download fails.
+const DOWNLOAD_FAILED =
+  "The model couldn’t be downloaded. Check the server can reach GitHub, or install it by hand.";
 const PIRANESI = {
   book_uuid: "ec8495e8-0ce8-4cb1-8c1d-b646b0a717e0",
   title: "Piranesi",
@@ -214,15 +217,13 @@ export const ShowsTheModelDownloading: Story = {
 export const AFailedDownloadSaysWhyAndTriesAgain: Story = {
   beforeEach: withSettings(
     aWireOmnisyncSettings({
-      model: { ...MODEL, status: "failed", error: "connection refused" },
+      model: { ...MODEL, status: "failed", error: DOWNLOAD_FAILED },
     }),
   ),
   play: async ({ canvas, userEvent }) => {
     const line = await canvas.findByTestId("omnisync-model");
     await expect(line).toHaveAttribute("role", "alert");
-    await expect(line).toHaveTextContent(
-      "Couldn’t download the model: connection refused",
-    );
+    await expect(line).toHaveTextContent(DOWNLOAD_FAILED);
 
     await userEvent.click(canvas.getByTestId("omnisync-model-retry"));
 
@@ -242,7 +243,7 @@ export const ARefusedRetrySaysWhy: Story = {
       failing("post", `${ROUTE}/model/retry`, 409),
       ...omnisyncSettingsHandlers(
         aWireOmnisyncSettings({
-          model: { ...MODEL, status: "failed", error: "connection refused" },
+          model: { ...MODEL, status: "failed", error: DOWNLOAD_FAILED },
         }),
       ),
     );

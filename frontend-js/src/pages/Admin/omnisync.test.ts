@@ -112,11 +112,23 @@ describe("modelLine", () => {
     );
   });
 
+  it("says a failed download couldn’t finish when the server gives no reason", () => {
+    expect(modelLine(model({ status: "failed" })).text).toBe(
+      "Couldn’t download the model.",
+    );
+  });
+
   it("gives a failed download the server's reason as an error", () => {
     expect(
-      modelLine(model({ status: "failed", error: "connection refused" })),
+      modelLine(
+        model({
+          status: "failed",
+          error:
+            "The model couldn’t be downloaded. Check the server can reach GitHub, or install it by hand.",
+        }),
+      ),
     ).toEqual({
-      text: "Couldn’t download the model: connection refused",
+      text: "The model couldn’t be downloaded. Check the server can reach GitHub, or install it by hand.",
       busy: false,
       error: true,
     });

@@ -86,7 +86,8 @@ export function modelLine(model: OmnisyncSettings["model"]): {
       };
     case "failed":
       return {
-        text: `Couldn’t download the model${model.error ? `: ${model.error}` : "."}`,
+        // The server's reason is already a whole sentence.
+        text: model.error ?? "Couldn’t download the model.",
         busy: false,
         error: true,
       };
