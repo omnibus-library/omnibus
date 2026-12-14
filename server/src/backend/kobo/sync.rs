@@ -203,49 +203,31 @@ async fn enrich_states_with_derived_spans(
 }
 
 /// Follow-mode lane: when the audiobook holds the freshest position on a follow link,
-/// serve the mapped spot instead of the reader's older CFI. Response-only: the progress
-/// row keeps its provenance. Returns `true` (a budget unit consumed) once a follow-linked
-/// resume candidate with a fraction is found, even if `derive_span_for_fraction` returns
-/// `None`; `false` means the lane was skipped entirely.
+/// serve the mapped spot instead of the reader's older one, stamped with the listening
+/// position's time so the device prefers it over its own older bookmark. Response-only:
+/// the progress row keeps its provenance. Returns `true` (a budget unit consumed) once
+/// `db::cross_format::follow_position` answers, even if `derive_span_for_fraction`
+/// returns `None`; `false` means the lane was skipped entirely.
 async fn apply_follow_link_span(
     state: &AppState,
     user_id: i64,
     book: &db::kobo::KoboBookRow,
     states: &mut HashMap<String, db::kobo::KoboBookState>,
 ) -> bool {
-    // Cheap pre-filter: most changed books have no follow link, and one indexed `get_link`
-    // read skips the timeline/progress/structure reads for all of them.
-    let follow_linked = matches!(
-        db::cross_format::get_link(state.pool(), user_id, &book.uuid).await,
-        Ok(Some(link)) if link.follow
-    );
-    if !follow_linked {
-        return false;
-    }
-    let Ok(resume) = db::cross_format::resume_candidate(
-        state.pool(),
-        user_id,
-        &book.uuid,
-        omnibus_shared::ProgressFormat::Epub,
-    )
-    .await
-    else {
-        return false;
-    };
-    if !(resume.follow
-        && resume.state == omnibus_shared::cross_format::CrossFormatResumeState::Candidate)
-    {
-        return false;
-    }
-    let Some(frac) = resume.candidate.as_ref().and_then(|c| c.fraction) else {
-        return false;
-    };
-    let loc = derive_span_for_fraction(state, book.id, &book.uuid, frac).await;
-    if let Some(s) = states.get_mut(&book.uuid) {
-        if let Some(loc) = loc {
-            s.kobo_location = Some(loc);
+    let follow = match db::cross_format::follow_position(state.pool(), user_id, &book.uuid).await {
+        Ok(Some(follow)) => follow,
+        Ok(None) => return false,
+        Err(e) => {
+            tracing::warn!(uuid = %book.uuid, error = %e, "kobo follow position failed");
+            return false;
         }
-        s.percent = resume.candidate.and_then(|c| c.percent).or(s.percent);
+    };
+    let loc = derive_span_for_fraction(state, book.id, &book.uuid, follow.fraction).await;
+    if let Some(s) = states.get_mut(&book.uuid) {
+        // No span is percent-only: the reader's old span, stamped newer, would win instead.
+        s.kobo_location = loc;
+        s.percent = Some(follow.percent);
+        s.progress_updated_at = follow.event_at;
     }
     true
 }
