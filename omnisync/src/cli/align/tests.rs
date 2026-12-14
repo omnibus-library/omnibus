@@ -49,7 +49,7 @@ fn align_manifest_rejects_unknown_version() {
     assert_eq!(
         events,
         [AlignEvent::Error {
-            message: "the matcher couldn't read the request".into()
+            message: "the matcher couldn’t read the request".into()
         }]
     );
 }
@@ -88,7 +88,7 @@ fn align_reports_model_hash_mismatch() {
     assert_eq!(
         events,
         [AlignEvent::Error {
-            message: "the speech model's files are damaged".into()
+            message: "the speech model’s files are damaged".into()
         }]
     );
 }
