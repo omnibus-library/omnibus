@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.omnibus.omnibus.data.highlights.HighlightColor
 import com.omnibus.omnibus.data.reader.ReaderTheme
+import com.omnibus.omnibus.feature.quotecard.passageShareIntent
 import com.omnibus.omnibus.feature.reader.HighlightMenu
 import com.omnibus.omnibus.feature.reader.HighlightMenuAction
 import com.omnibus.omnibus.feature.reader.HighlightMenuEntry
@@ -149,18 +150,19 @@ class ReaderHighlightMenuShareTest {
         assertEquals(listOf(HighlightMenuAction.Share), actions)
     }
 
-    // TC-12 (AC2)
+    // TC-12 (AC2). What the share intent holds is QuoteCardExportTest's; this proves the menu starts it with the passage.
     @Test
-    fun issue330_tc12_shareStartsTheShareSheetWithTheCollapsedPassageAsPlainText() {
-        val started = runShareEffect(passage = "  It was\n\n the   best \t of times.  ")
+    fun issue330_tc12_shareStartsTheShareSheetWithThePassage() {
+        val passage = "  It was\n\n the   best \t of times.  "
+        val started = runShareEffect(passage = passage)
 
         val chooser = started.single()
-        @Suppress("DEPRECATION")
-        val inner = requireNotNull(chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
-        assertEquals(Intent.ACTION_SEND, inner.action)
-        assertEquals("text/plain", inner.type)
-        assertEquals("It was the best of times.", inner.getStringExtra(Intent.EXTRA_TEXT))
+        @Suppress("DEPRECATION")
+        val sent = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.getStringExtra(Intent.EXTRA_TEXT)
+        @Suppress("DEPRECATION")
+        val expected = passageShareIntent(passage).getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.getStringExtra(Intent.EXTRA_TEXT)
+        assertEquals("the share sheet should carry the passage", expected, sent)
     }
 
     // TC-13 (AC5)

@@ -1,0 +1,87 @@
+# Spec Delta
+
+## Purpose
+
+How a book request looks for versions of a book through the admin's Prowlarr: the queries it asks, when it stops, how it ranks what comes back, and what it reports when nothing does. Binds the REST API's request lifecycle; the web, iOS and Android clients show its outcome as-is.
+
+## ADDED Requirements
+
+### Requirement: Search asks a ladder of queries
+A request's search SHALL ask Prowlarr up to six free-text queries, one at a time, in this order: the full title; the short title (before the first `:`, `;`, `–`, `—` or ` - `); the tail title (after that cut); the title without punctuation or bracketed parts; the title with roman and arabic numerals swapped; the short title, or the full title when it has no cut, with the author's last name. Ebook and audiobook requests SHALL use the same ladder.
+
+#### Scenario: A subtitle the releases leave out
+- **WHEN** a request is made for a book titled `Moms on Call – Toddlers: 15 Months-4 Years` and the indexers hold a release named `Moms on Call: Toddler Book by Jennifer Walker, Laura A Hunter`
+- **THEN** the search asks `Moms on Call – Toddlers: 15 Months-4 Years` first and `Moms on Call` second, and the request reaches choosing with that release among its versions
+
+#### Scenario: An audiobook request
+- **WHEN** an audiobook request is made for the same book
+- **THEN** the search asks the same queries in the same order, in the audiobook category
+
+### Requirement: Repeated and too-short queries are skipped
+The search SHALL NOT ask a query that matches an earlier one in the ladder, ignoring case and surrounding spaces. It SHALL NOT ask a short or tail title shorter than four characters, and SHALL skip any step that produces no query.
+
+#### Scenario: A plain title
+- **WHEN** a request is made for `Dracula` by `Bram Stoker` and no query finds a best match
+- **THEN** the search asks `Dracula` and then `Dracula Stoker`, and nothing else
+
+#### Scenario: A tail too short to search
+- **WHEN** a request is made for a book titled `Dune: II`
+- **THEN** the search does not ask `II`
+
+### Requirement: The author is asked only as a last name
+The author SHALL appear only in the last query, as the last word of the first author's name after dropping trailing credentials written in capitals, such as `RN`, `BSN`, `PhD` or `MD`. A book with no author SHALL skip that query.
+
+#### Scenario: An author with credentials
+- **WHEN** a request is made for a book whose first author is `Jennifer Walker RN BSN`
+- **THEN** the last query ends in `Walker`, and no query contains `RN`, `BSN` or `Jennifer`
+
+### Requirement: The search stops at a best match
+The search SHALL stop asking queries once the results gathered so far include a best match. Otherwise it SHALL ask every query in the ladder.
+
+#### Scenario: The full title finds the book
+- **WHEN** the first query returns a release that ranks as the best match
+- **THEN** the search asks no further query
+
+#### Scenario: Only weaker matches are found
+- **WHEN** the second query returns releases that are kept but none ranks as the best match
+- **THEN** the search keeps asking the remaining queries
+
+### Requirement: Results are merged and ranked against the full title
+The results of every query asked SHALL be merged, with a release that more than one query returned counted once, and ranked together against the book's full title and first author, whatever query found each one.
+
+#### Scenario: Two queries return the same release
+- **WHEN** the first and second queries both return the same release
+- **THEN** the request offers it once
+
+#### Scenario: A short query finds sibling books
+- **WHEN** the short title `Moms on Call` returns releases for three different Moms on Call books
+- **THEN** none of them is badged the best match, since each is ranked against the full title
+
+### Requirement: A late Prowlarr failure keeps what was found
+When Prowlarr fails on one query after earlier queries found a kept result, the search SHALL stop and end at choosing with what it found. When it fails before any kept result, the search SHALL retry and give up as it does today, ending stuck with the search-failed reason.
+
+#### Scenario: Prowlarr goes away partway down the ladder
+- **WHEN** the second query finds a kept release and Prowlarr is unreachable for the third
+- **THEN** the request reaches choosing with that release
+
+#### Scenario: Prowlarr is down from the start
+- **WHEN** Prowlarr is unreachable for the first query and stays so for the whole retry window
+- **THEN** the request ends stuck with the search-failed reason, as it does today
+
+### Requirement: A not-found search says what it tried
+A search that ends with no kept result SHALL record a detail that lists every query it asked, in order, says how many results came back and why they were dropped, and names the indexers Prowlarr has switched off with when each comes back, out of how many indexers there are. A query longer than 80 characters SHALL be cut short in the detail with an ellipsis.
+
+#### Scenario: Nothing found while one indexer is off
+- **WHEN** every query comes back empty and Prowlarr has switched off one of its 14 indexers, `TorrentDownload`, until a set time
+- **THEN** the request ends stuck as not found, and its detail lists each query asked and says `1 of 14 indexers off (TorrentDownload until …)`
+
+#### Scenario: The indexer list can't be read
+- **WHEN** every query comes back empty and Prowlarr's indexer list can't be read
+- **THEN** the detail lists the queries and says nothing about indexers
+
+### Requirement: Each query is logged
+The server SHALL log each query it asks at info level, with the request, the query, how many results came back and how many of them were kept.
+
+#### Scenario: An operator reads the server log
+- **WHEN** a search asks two queries
+- **THEN** the server log has one line for each, giving its query, its result count and its kept count

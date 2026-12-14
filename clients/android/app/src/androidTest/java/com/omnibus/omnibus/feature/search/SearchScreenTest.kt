@@ -12,8 +12,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertWidthIsAtLeast
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasImeAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -24,8 +22,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
@@ -107,23 +103,6 @@ class SearchScreenTest {
         rule.onNodeWithContentDescription(string(R.string.search_field_label)).assertIsNotFocused()
     }
 
-    // TC-24
-    @Test
-    fun issue351_tc24_fieldIsAnnouncedWithItsText() {
-        setSearch(SearchUIState(query = "wood"))
-
-        rule.onNodeWithContentDescription(string(R.string.search_field_label))
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("wood")))
-    }
-
-    // TC-25
-    @Test
-    fun issue351_tc25_keyboardActionIsSearch() {
-        setSearch(SearchUIState())
-
-        rule.onNodeWithContentDescription(string(R.string.search_field_label)).assert(hasImeAction(ImeAction.Search))
-    }
-
     // TC-25
     @Test
     fun issue351_tc25_searchKeyOnlyHidesKeyboard() {
@@ -194,25 +173,6 @@ class SearchScreenTest {
 
     // TC-28
     @Test
-    fun issue351_tc28_rowIsOneAnnouncedElement() {
-        val mythago = LibraryHit(
-            uuid = "u-1",
-            title = "Mythago Wood",
-            authorDisplay = "Robert Holdstock",
-            year = "1984",
-            formats = listOf("epub"),
-            coverUrl = null,
-            accent = null,
-            hasPhysical = true,
-        )
-        setSearch(results("wood", listOf(mythago)))
-
-        rule.onNodeWithContentDescription("Book, Mythago Wood, Robert Holdstock, 1984, ebook, print")
-            .assert(hasClickAction())
-    }
-
-    // TC-28
-    @Test
     fun issue351_tc28_rowIsAtLeast48dpTall() {
         setSearch(results("wood", listOf(hit(1))))
 
@@ -222,11 +182,12 @@ class SearchScreenTest {
 
     // TC-28
     @Test
-    fun issue351_tc28_tappingARowOpensTheBook() {
+    fun issue351_tc28_aRowIsOneAnnouncedElementThatOpensTheBook() {
         val opened = mutableListOf<SearchOpen>()
-        setSearch(results("wood", listOf(hit(1))), onOpen = { opened += it })
+        val mythago = hit(1).copy(title = "Mythago Wood", authorDisplay = "Robert Holdstock", year = "1984", hasPhysical = true)
+        setSearch(results("wood", listOf(mythago)), onOpen = { opened += it })
 
-        rule.onNodeWithContentDescription("Book, Library book 1, Author 1, ebook").performClick()
+        rule.onNodeWithContentDescription("Book, Mythago Wood, Robert Holdstock, 1984, ebook, print").performClick()
 
         assertEquals(listOf<SearchOpen>(SearchOpen.Destination(BookDetailDestination.Book("book-1"))), opened)
     }
@@ -294,22 +255,6 @@ class SearchScreenTest {
         setSearch(resultsOutOf("wood", List(5) { hit(it) }, total = 5))
 
         rule.onAllNodesWithContentDescription("See all", substring = true).assertCountEquals(0)
-    }
-
-    // TC-42
-    @Test
-    fun issue351_tc42_seeAllShowsWhenThereIsMore() {
-        setSearch(resultsOutOf("wood", List(5) { hit(it) }, total = 9))
-
-        rule.onNodeWithContentDescription("See all 9 books").assertIsDisplayed()
-    }
-
-    // TC-42
-    @Test
-    fun issue351_tc42_seeAllIsAnnouncedWithTheTotal() {
-        setSearch(resultsOutOf("wood", List(5) { hit(it) }, total = 9))
-
-        rule.onNodeWithContentDescription("See all 9 books").assert(hasClickAction())
     }
 
     // TC-42

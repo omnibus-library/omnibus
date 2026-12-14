@@ -22,6 +22,7 @@ import com.omnibus.omnibus.feature.reader.ui.ReaderLoadStatus
 import com.omnibus.omnibus.feature.reader.ui.ReaderScripts
 import com.omnibus.omnibus.feature.reader.ui.ReaderWebView
 import com.omnibus.omnibus.feature.reader.ui.TestEpub
+import com.omnibus.omnibus.feature.reader.ui.evaluate
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import java.io.ByteArrayInputStream
 import kotlinx.coroutines.Dispatchers
@@ -47,65 +48,41 @@ class WebViewSnapshotterTest {
         BookFileSource { BookFileResult.Opened(ByteArrayInputStream(epub), epub.size.toLong()) },
     )
 
+    // One boot for every claim: booting the WebView is most of this class's cost.
     @Test
-    fun tc323_aSnapshotOfTheNextPageIsNotTheSnapshotOfThePageInFront() {
+    fun tc323_capturesTheFrontAndNextPagesInPlace() {
         val controller = bootedReader()
+        val scrollBefore = pageScroll()
+        val movementsBefore = movements().size
+
         val (front, next) = captureFrontAndNext(controller)
 
         try {
             assertFalse("the next page should draw differently", next.sameAs(front))
-        } finally {
-            front.recycle()
-            next.recycle()
-        }
-    }
-
-    @Test
-    fun tc323_neitherSnapshotIsASingleFlatColour() {
-        val controller = bootedReader()
-        val (front, next) = captureFrontAndNext(controller)
-
-        try {
             assertTrue("the page in front should show content", front.distinctSamples() > 1)
             assertTrue("the next page should show content", next.distinctSamples() > 1)
+            assertEquals("peeking should not scroll the page", scrollBefore, pageScroll())
+            assertEquals("peeking should not report a movement", movementsBefore, movements().size)
         } finally {
             front.recycle()
             next.recycle()
         }
-    }
 
-    @Test
-    fun tc323_eachSnapshotFitsTheBudget() {
-        val controller = bootedReader()
-        val (front, next) = captureFrontAndNext(controller)
-
+        // The window is under the default budget on any phone, so a small one proves the capture honours it.
+        val small = onMain {
+            val webView = checkNotNull(findWebView())
+            val budget = webView.width * webView.height / 4
+            budget to (checkNotNull(WebViewSnapshotter(webView, maxPixels = budget).capture()) as BitmapPageImage).bitmap
+        }
         try {
-            assertTrue("the page in front is ${front.width}x${front.height}", front.pixelCount() <= MAX_PIXELS)
-            assertTrue("the next page is ${next.width}x${next.height}", next.pixelCount() <= MAX_PIXELS)
+            assertTrue(
+                "a ${small.second.width}x${small.second.height} capture should fit ${small.first} pixels",
+                small.second.pixelCount() <= small.first,
+            )
+            assertTrue("the scaled capture should still show content", small.second.distinctSamples() > 1)
         } finally {
-            front.recycle()
-            next.recycle()
+            small.second.recycle()
         }
-    }
-
-    @Test
-    fun tc323_takingSnapshotsDoesNotMoveThePage() {
-        val controller = bootedReader()
-        val snapshotter = onMain { WebViewSnapshotter(checkNotNull(findWebView())) }
-        val front = onMain { snapshotter.capture() }
-        val movementsBefore = movements().size
-
-        val next = onMain {
-            assertEquals(JsonPrimitive(true), controller.call(ReaderScripts.peek(1)))
-            snapshotter.capture()
-        }
-        onMain { assertEquals(JsonPrimitive(true), controller.call(ReaderScripts.peek(0))) }
-        // A relocate from the peeks would arrive on the main thread soon after; this window is the check's only bound.
-        Thread.sleep(1_000)
-
-        assertEquals(movementsBefore, movements().size)
-        front?.recycle()
-        next?.recycle()
     }
 
     /** Boots the fixture book and waits until the page has moved once, so the page is showing content. */
@@ -150,6 +127,9 @@ class WebViewSnapshotterTest {
             }
         }
     }
+
+    /** How far epub.js has scrolled its page container, which is where the page sits in its section. */
+    private fun pageScroll(): String = rule.evaluate("String(document.querySelector('.epub-container').scrollLeft)")
 
     private fun awaitReady(controller: ReaderController) {
         rule.waitUntil(timeoutMillis = 30_000) { controller.status == ReaderLoadStatus.Ready }
