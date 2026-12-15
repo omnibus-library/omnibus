@@ -8019,7 +8019,7 @@
           "Requests"
         ],
         "summary": "Cancel a request",
-        "description": "The request reads `cancelled` at once. The download is told to stop a few seconds later\n(see `cancel_at`), so `DELETE /api/requests/{id}/cancel` can take the cancel back until\nthen. Only a request that is searching, waiting on a pick, picked or still downloading can\nbe cancelled. Only the reader who made the request, a reader who can pick versions, or an\nadmin, can do this.",
+        "description": "The request reads `cancelled` at once. The download is told to stop a few seconds later\n(see `cancel_at`), so `DELETE /api/requests/{id}/cancel` can take the cancel back until\nthen. Only a request that is searching, waiting on a pick, picked, still downloading or\nstuck can be cancelled. Only the reader who made the request, a reader who can pick\nversions, or an admin, can do this.",
         "operationId": "cancel_book_request",
         "parameters": [
           {
@@ -8054,7 +8054,7 @@
             "description": "Book requests are off on this server, or there is no such request."
           },
           "409": {
-            "description": "The request can't be cancelled now: it is stuck, already cancelled or fully downloaded."
+            "description": "The request is already cancelled or fully downloaded."
           }
         }
       },
@@ -8063,7 +8063,7 @@
           "Requests"
         ],
         "summary": "Undo a cancel",
-        "description": "Takes a cancel back while its grace lasts (until `cancel_at`), putting the request in the\nstate it was cancelled from; a request cancelled while looking searches again, which counts\nas a start. After the grace the download is stopped and cannot be undone, nor can a cancel\nonce you started another request for the same book. Only a reader who can pick versions, an\nadmin, or the reader who made the request while they can ask for books, can do this.",
+        "description": "Takes a cancel back while its grace lasts (until `cancel_at`), putting the request in the\nstate it was cancelled from; a request cancelled while looking searches again, which counts\nas a start. After the grace the download is stopped and cannot be undone, nor can a cancel\nonce you started another request for the same book. A request cancelled while stuck goes\nback to stuck whatever you have started since, and counts as no start. Only a reader who can\npick versions, an admin, or the reader who made the request while they can ask for books,\ncan do this.",
         "operationId": "undo_cancel_book_request",
         "parameters": [
           {
@@ -8098,10 +8098,10 @@
             "description": "Book requests are off on this server, or there is no such request."
           },
           "409": {
-            "description": "The request isn't cancelled, the undo grace has ended, or you have started another request for this book."
+            "description": "The request isn't cancelled, the undo grace has ended, or you have started another request for this book (a request cancelled while stuck is restored regardless)."
           },
           "429": {
-            "description": "You started too many requests lately, or have too many in progress to restore this one."
+            "description": "You started too many requests lately, or have too many in progress to restore this one (a request cancelled while stuck is restored regardless)."
           }
         }
       }
@@ -8302,7 +8302,7 @@
           "Requests"
         ],
         "summary": "Try a request again",
-        "description": "Searches again for a request that is `stuck` or still `looking`, and puts it back to\n`looking`; poll `GET /api/requests/{id}` as after a start. That counts as a start toward\nthe rate limit. A request stuck on a stopped download (`stopped_moving`) instead drops that\ndownload and goes back to `choose` among the other versions, with nothing searched and\nnothing counted. One stuck because its finished download could not be added to the library\n(`couldnt_add`) goes back to `on_its_way` and only the adding is tried again: the download\nis kept, nothing is searched or fetched, and nothing is counted. Only a reader who can pick\nversions, or an admin, can do this.",
+        "description": "Searches again for a request that is `stuck` or still `looking`, and puts it back to\n`looking`; poll `GET /api/requests/{id}` as after a start. That counts as a start toward\nthe rate limit. A request stuck on a stopped download (`stopped_moving`) instead drops that\ndownload and goes back to `choose` among the other versions, with nothing searched and\nnothing counted. One stuck because its finished download could not be added to the library\n(`couldnt_add`) goes back to `on_its_way` and only the adding is tried again: the download\nis kept, nothing is searched or fetched, and nothing is counted. A stuck request is refused\nonce its reader has asked for the same book again or has too many requests in progress.\nOnly a reader who can pick versions, or an admin, can do this.",
         "operationId": "retry_book_request",
         "parameters": [
           {
@@ -8337,10 +8337,10 @@
             "description": "Book requests are off on this server, or there is no such request."
           },
           "409": {
-            "description": "The request is past searching: it is waiting on a pick or was picked, or its download can't be added again because you asked for the same book since."
+            "description": "The request is past searching: it is waiting on a pick or was picked, or it is stuck and its reader asked for the same book since."
           },
           "429": {
-            "description": "You started too many requests lately, or have too many in progress."
+            "description": "You started too many requests lately, or the request's reader has too many in progress."
           }
         }
       }

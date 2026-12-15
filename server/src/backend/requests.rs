@@ -552,8 +552,9 @@ pub(super) async fn delete_keep_request_cover(
 /// download and goes back to `choose` among the other versions, with nothing searched and
 /// nothing counted. One stuck because its finished download could not be added to the library
 /// (`couldnt_add`) goes back to `on_its_way` and only the adding is tried again: the download
-/// is kept, nothing is searched or fetched, and nothing is counted. Only a reader who can pick
-/// versions, or an admin, can do this.
+/// is kept, nothing is searched or fetched, and nothing is counted. A stuck request is refused
+/// once its reader has asked for the same book again or has too many requests in progress.
+/// Only a reader who can pick versions, or an admin, can do this.
 #[utoipa::path(
     post,
     path = "/api/requests/{id}/retry",
@@ -565,8 +566,8 @@ pub(super) async fn delete_keep_request_cover(
         (status = 401, description = "You aren't signed in."),
         (status = 403, description = "Your account can't pick versions."),
         (status = 404, description = "Book requests are off on this server, or there is no such request."),
-        (status = 409, description = "The request is past searching: it is waiting on a pick or was picked, or its download can't be added again because you asked for the same book since."),
-        (status = 429, description = "You started too many requests lately, or have too many in progress."),
+        (status = 409, description = "The request is past searching: it is waiting on a pick or was picked, or it is stuck and its reader asked for the same book since."),
+        (status = 429, description = "You started too many requests lately, or the request's reader has too many in progress."),
     ),
 )]
 pub(super) async fn post_retry_request(
@@ -591,10 +592,14 @@ pub(super) async fn post_retry_request(
         Ok(RequestState::Looking) => search_again(&state, user.id, id),
         Ok(_) => state.request_kick().notify_one(),
         Err(RequestError::WrongState) => {
-            return (StatusCode::CONFLICT, "this request can't be searched again").into_response();
+            return (
+                StatusCode::CONFLICT,
+                "this request can't be searched again: it isn't stuck, or its reader has asked for the book again",
+            )
+                .into_response();
         }
         Err(RequestError::TooManyLive) => {
-            return too_many("you have too many requests in progress");
+            return too_many("its reader has too many requests in progress");
         }
         Err(e) => return internal("restart request", e),
     }
@@ -703,9 +708,9 @@ pub(super) async fn post_choose_version(
 ///
 /// The request reads `cancelled` at once. The download is told to stop a few seconds later
 /// (see `cancel_at`), so `DELETE /api/requests/{id}/cancel` can take the cancel back until
-/// then. Only a request that is searching, waiting on a pick, picked or still downloading can
-/// be cancelled. Only the reader who made the request, a reader who can pick versions, or an
-/// admin, can do this.
+/// then. Only a request that is searching, waiting on a pick, picked, still downloading or
+/// stuck can be cancelled. Only the reader who made the request, a reader who can pick
+/// versions, or an admin, can do this.
 #[utoipa::path(
     post,
     path = "/api/requests/{id}/cancel",
@@ -717,7 +722,7 @@ pub(super) async fn post_choose_version(
         (status = 401, description = "You aren't signed in."),
         (status = 403, description = "The request is another reader's and your account can't pick versions."),
         (status = 404, description = "Book requests are off on this server, or there is no such request."),
-        (status = 409, description = "The request can't be cancelled now: it is stuck, already cancelled or fully downloaded."),
+        (status = 409, description = "The request is already cancelled or fully downloaded."),
     ),
 )]
 pub(super) async fn post_cancel_request(
@@ -733,9 +738,11 @@ pub(super) async fn post_cancel_request(
             state.request_kick().notify_one();
             answer(&state, id, &user).await
         }
-        Err(RequestError::WrongState) => {
-            (StatusCode::CONFLICT, "this request can't be cancelled").into_response()
-        }
+        Err(RequestError::WrongState) => (
+            StatusCode::CONFLICT,
+            "this request is already cancelled or downloaded",
+        )
+            .into_response(),
         Err(e) => internal("cancel request", e),
     }
 }
@@ -745,8 +752,10 @@ pub(super) async fn post_cancel_request(
 /// Takes a cancel back while its grace lasts (until `cancel_at`), putting the request in the
 /// state it was cancelled from; a request cancelled while looking searches again, which counts
 /// as a start. After the grace the download is stopped and cannot be undone, nor can a cancel
-/// once you started another request for the same book. Only a reader who can pick versions, an
-/// admin, or the reader who made the request while they can ask for books, can do this.
+/// once you started another request for the same book. A request cancelled while stuck goes
+/// back to stuck whatever you have started since, and counts as no start. Only a reader who can
+/// pick versions, an admin, or the reader who made the request while they can ask for books,
+/// can do this.
 #[utoipa::path(
     delete,
     path = "/api/requests/{id}/cancel",
@@ -758,8 +767,8 @@ pub(super) async fn post_cancel_request(
         (status = 401, description = "You aren't signed in."),
         (status = 403, description = "Your account can't ask for books or pick versions, or the request is another reader's and it can't pick versions."),
         (status = 404, description = "Book requests are off on this server, or there is no such request."),
-        (status = 409, description = "The request isn't cancelled, the undo grace has ended, or you have started another request for this book."),
-        (status = 429, description = "You started too many requests lately, or have too many in progress to restore this one."),
+        (status = 409, description = "The request isn't cancelled, the undo grace has ended, or you have started another request for this book (a request cancelled while stuck is restored regardless)."),
+        (status = 429, description = "You started too many requests lately, or have too many in progress to restore this one (a request cancelled while stuck is restored regardless)."),
     ),
 )]
 pub(super) async fn delete_cancel_request(
@@ -767,11 +776,12 @@ pub(super) async fn delete_cancel_request(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Response {
-    if let Err(res) = restorable_request(&state, &user, id).await {
-        return res;
-    }
-    // Undoing a cancel starts the request again, so it counts like a start.
-    if !state.request_starts().has_room(user.id) {
+    let row = match restorable_request(&state, &user, id).await {
+        Ok(row) => row,
+        Err(res) => return res,
+    };
+    // Undoing a cancel starts the request again, so it counts like a start; a stuck one is not searched.
+    if row.prior_state != Some(RequestState::Stuck) && !state.request_starts().has_room(user.id) {
         return too_many("you started too many requests; try again in a few minutes");
     }
     match store::undo_cancel(state.pool(), id, store::unix_now(), MAX_LIVE).await {

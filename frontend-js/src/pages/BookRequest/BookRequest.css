@@ -333,6 +333,7 @@
 .rq-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
 }
 /* A download: the pick and its bar, with Choose another and Cancel beside them. */

@@ -150,6 +150,46 @@ test.describe("book request", () => {
     });
   });
 
+  test("cancel a request that found nothing", async ({
+    askerScanRequests,
+    createdBookUuids,
+    prowlarrFor,
+    askerWishlistsPage,
+    askerRequestsPage,
+    askerExpectMutation,
+  }) => {
+    const book = buildExternalBook();
+
+    await test.step("wish for a book the library lacks, with no version to be found", async () => {
+      const added = await askerScanRequests.postWishlistEntry(book);
+      await expect(added).toBeOK();
+      createdBookUuids.add((await added.json()).book_uuid);
+      await prowlarrFor([]);
+    });
+
+    await test.step("request the ebook as a reader who can't pick versions", async () => {
+      await askerWishlistsPage.goto();
+      await askerExpectMutation(bookRequests.start(), () =>
+        askerWishlistsPage.requestEbook(book.title),
+      );
+      await askerRequestsPage.assertDisplayed();
+    });
+
+    await test.step("see that nothing was found", async () => {
+      await expect(askerRequestsPage.paneState).toHaveText("Couldn’t find it", {
+        timeout: 10_000,
+      });
+    });
+
+    await test.step("cancel it and see Undo", async () => {
+      await askerExpectMutation(bookRequests.cancel(), () =>
+        askerRequestsPage.cancel(),
+      );
+      await expect(askerRequestsPage.paneState).toHaveText("Cancelled");
+      await expect(askerRequestsPage.undoButton).toBeVisible();
+    });
+  });
+
   test("a requested ebook reaches Ready to read on the wished book", async ({
     scanRequests,
     ebooksRequests,

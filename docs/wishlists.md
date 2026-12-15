@@ -47,7 +47,7 @@ Two states can end a request early:
 - **Stuck**: something went wrong, with a plain reason ("Couldn't find it", "Stopped moving", "Couldn't add it")
   and, for readers who can pick versions, a "Try again" button; anyone else sees "Waiting for someone who can pick
   versions to try again."
-- **Cancelled**: the user cancelled it (see S7).
+- **Cancelled**: the user cancelled it (see S7, S8).
 
 A found result is a **version**, never a "copy": "copy" already means a physical book in Omnibus. A version row shows
 its name, then where it came from, its format, size and seeds ("MyAnonamouse · EPUB · 1.8 MB · 142 seeds", or "Usenet"
@@ -173,4 +173,26 @@ Notes:
   you · EPUB · 2.4 MB · stopped at 40%"). It never guesses a reason; choosing another version records "Swapped for
   another version" instead
 - Cancel is no longer offered once the import has started
+- Only the user who made the request, or someone who can pick versions, can cancel it
+
+## S8. Stuck Request is Cancelled
+
+1. User, who can ask for books but not pick versions, adds Dracula to their wishlist
+2. User requests the EPUB for Dracula, and the search finds nothing
+   - The request shows "Couldn't find it", with "Waiting for someone who can pick versions to try again."
+3. User selects Dracula on the requests page and clicks "Cancel request"
+   - The request shows as cancelled right away, with an "Undo" toast
+4. User clicks "Undo" before the toast closes
+   - The request shows "Couldn't find it" again, with the same detail as before
+5. User cancels it again and lets the toast close
+   - The request moves to the book's request history as "Cancelled"
+
+End result: A request that found nothing no longer sits on the book page for good, and "Undo" brings it back whole
+
+Notes:
+
+- Whoever can pick versions sees "Cancel request" beside "Try again" on any stuck request, whatever its reason
+- Once the "Undo" has run out, a download the request still has in the client ("Stopped moving", "Couldn't add it") is
+  stopped and its files deleted; a request that found nothing has no download, so the client is left alone
+- "Undo" still works when the user has requested the same book again since
 - Only the user who made the request, or someone who can pick versions, can cancel it

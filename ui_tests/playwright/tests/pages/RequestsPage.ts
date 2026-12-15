@@ -23,6 +23,8 @@ export class RequestsPage extends BasePage {
   /** Who asked for the selected book's request, and when. */
   readonly paneRequester: Locator;
   readonly paneCancelButton: Locator;
+  /** The Undo on the toast a cancel raises. */
+  readonly undoButton: Locator;
   readonly looking: Locator;
   readonly versions: Locator;
   /** The Choose buttons on the versions, none for a reader who can't pick versions. */
@@ -55,6 +57,7 @@ export class RequestsPage extends BasePage {
     this.paneState = this.paneLane.getByTestId("request-state");
     this.paneRequester = this.paneLane.getByTestId("request-requester");
     this.paneCancelButton = this.paneLane.getByTestId("request-cancel");
+    this.undoButton = page.getByRole("button", { name: "Undo" });
     this.looking = this.paneLane.getByTestId("request-looking");
     this.versions = this.paneLane.getByTestId("request-version");
     this.waitingForAdmin = this.paneLane.getByTestId(

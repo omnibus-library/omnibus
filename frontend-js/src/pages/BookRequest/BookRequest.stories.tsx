@@ -1475,6 +1475,133 @@ export const AReaderWhoCanPickSeesTryAgainNotTheWait: Story = {
   },
 };
 
+export const AnAskerCanCancelTheirStuckRequestAndUndoIt: Story = {
+  parameters: { user: ASKER },
+  beforeEach({ msw }) {
+    msw.use(...seed(STUCK));
+  },
+  play: async ({ canvas, userEvent }) => {
+    const cancel = await canvas.findByRole("button", {
+      name: "Cancel request",
+    });
+    await expect(cancel).toBeVisible();
+
+    await userEvent.click(cancel);
+
+    await waitFor(() =>
+      expect(canvas.getByTestId("request-state")).toHaveTextContent(
+        "Cancelled",
+      ),
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(canvas.getByTestId("request-state")).toHaveTextContent(
+        "Couldn’t find it",
+      ),
+    );
+    await expect(fake.writes).toEqual([
+      { kind: "cancel", id: 7 },
+      { kind: "undo", id: 7 },
+    ]);
+  },
+};
+
+export const AChooserSeesTryAgainThenCancelOnAStuckRequest: Story = {
+  parameters: { user: READER },
+  beforeEach({ msw }) {
+    msw.use(...seed(STUCK));
+  },
+  play: async ({ canvas }) => {
+    const tryAgain = await canvas.findByRole("button", { name: "Try again" });
+    const row = tryAgain.closest<HTMLElement>(".rq-actions");
+    if (!row) throw new Error("Try again sits in no actions row");
+
+    await expect(
+      within(row)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Try again", "Cancel request"]);
+    await expect(canvas.getAllByTestId("request-cancel")).toHaveLength(1);
+  },
+};
+
+export const CancelWaitsWhileTryAgainIsRunning: Story = {
+  parameters: { user: READER },
+  beforeEach({ msw }) {
+    held = deferred();
+    msw.use(
+      http.post("/api/requests/:id/retry", async () => {
+        await held.promise;
+        return HttpResponse.json(aWireRequest({ state: "looking" }));
+      }),
+      ...seed(STUCK),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Try again" }),
+    );
+
+    const cancel = canvas.getByRole("button", { name: "Cancel request" });
+    await expect(cancel).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(cancel);
+    // Once the held retry lands, a cancel sent by that click would long since have reached the fake.
+    held.release();
+    await waitFor(() =>
+      expect(canvas.getByTestId("request-state")).toHaveTextContent("Looking"),
+    );
+    await expect(fake.writes).toEqual([]);
+  },
+};
+
+export const TryAgainWaitsWhileCancelIsRunning: Story = {
+  parameters: { user: READER },
+  beforeEach({ msw }) {
+    held = deferred();
+    msw.use(
+      http.post("/api/requests/:id/cancel", async () => {
+        await held.promise;
+        return HttpResponse.json(
+          aWireRequest({ ...STUCK, state: "cancelled", cancelled_by: 1 }),
+        );
+      }),
+      ...seed(STUCK),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Cancel request" }),
+    );
+
+    const tryAgain = canvas.getByRole("button", { name: "Try again" });
+    await expect(tryAgain).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(tryAgain);
+    // Once the held cancel lands, a retry sent by that click would long since have reached the fake.
+    held.release();
+    await waitFor(() =>
+      expect(canvas.getByTestId("request-state")).toHaveTextContent(
+        "Cancelled",
+      ),
+    );
+    await expect(fake.writes).toEqual([]);
+  },
+};
+
+export const AnotherReadersStuckRequestOffersNoCancel: Story = {
+  parameters: { user: NOT_THE_MAKER },
+  beforeEach({ msw }) {
+    msw.use(...seed(STUCK));
+  },
+  play: async ({ canvas }) => {
+    await canvas.findByTestId("request-stuck-detail");
+
+    await expect(canvas.queryByTestId("request-cancel")).toBeNull();
+    await expect(
+      canvas.queryByRole("button", { name: "Cancel request" }),
+    ).toBeNull();
+  },
+};
+
 export const AReaderWhoCannotPickGetsNoTryAgainOnALongSearch: Story = {
   parameters: { user: ASKER },
   beforeEach({ msw }) {
@@ -1546,6 +1673,33 @@ export const AReaderWhoCanPickCancelsAndChoosesAnotherOnAnotherReadersDownload: 
       await expect(
         canvas.getByRole("button", { name: "Choose another" }),
       ).toBeVisible();
+    },
+  };
+
+export const AChooserSeesTryAgainThenCancelNamingTheRequesterOnAnotherReadersStuckRequest: Story =
+  {
+    parameters: { user: CHOOSER },
+    beforeEach({ msw }) {
+      fake = requestFake([aWireRequest({ ...STUCK, user_id: 1 })], {
+        names: GRACE,
+      });
+      msw.use(bookHandler(HYPERION), ...fake.handlers);
+    },
+    play: async ({ canvas }) => {
+      const tryAgain = await canvas.findByRole("button", { name: "Try again" });
+      await canvas.findByRole("button", {
+        name: "Cancel Ada Lovelace’s request for Hyperion",
+      });
+      const row = tryAgain.closest<HTMLElement>(".rq-actions");
+      if (!row) throw new Error("Try again sits in no actions row");
+
+      await expect(
+        within(row)
+          .getAllByRole("button")
+          .map(
+            (button) => button.getAttribute("aria-label") ?? button.textContent,
+          ),
+      ).toEqual(["Try again", "Cancel Ada Lovelace’s request for Hyperion"]);
     },
   };
 

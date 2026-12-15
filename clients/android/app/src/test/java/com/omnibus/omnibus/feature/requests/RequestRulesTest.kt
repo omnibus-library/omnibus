@@ -177,7 +177,6 @@ class RequestRulesTest : DescribeSpec({
                     request(RequestState.OnItsWay, 0.4) to true,
                     request(RequestState.OnItsWay, 1.0) to false,
                     request(RequestState.Ready, 1.0) to false,
-                    request(RequestState.Stuck) to false,
                     request(RequestState.Cancelled) to false,
                 ),
             ) { (request, cancellable) -> isCancellable(request) shouldBe cancellable }
@@ -531,6 +530,12 @@ class RequestRulesTest : DescribeSpec({
 
             listOf(offersCancel(ASKER, mine), offersCancel(ASKER, theirs), offersCancel(CHOOSER, theirs), offersCancel(ASKER, finished)) shouldBe
                 listOf(true, false, true, false)
+        }
+
+        it("offers Cancel on a stuck request") {
+            val mine = request(RequestState.Stuck).copy(userId = ASKER.id)
+
+            offersCancel(ASKER, mine) shouldBe true
         }
     }
 

@@ -1037,10 +1037,22 @@ class BookRequestViewModelTest : DescribeSpec({
             requests.callsTo("cancel").map { it.args } shouldBe listOf(listOf<Any?>(5L))
         }
 
+        // Scenario: book-request-cancellation › A requester without Pick versions can clear their stuck request
+        it("sends one cancel for an asker's stuck request and offers Undo") {
+            val uuid = randomString()
+            val stuck = request(uuid, 5, RequestState.Stuck, userId = ASKER.id)
+            val (vm, requests) = cancellablePage(uuid, stuck, viewer = ASKER)
+            requests.answer("cancel", ok(stuck.copy(state = RequestState.Cancelled, cancelAt = 1_010)))
+
+            vm.cancel(5)
+
+            listOf(requests.callsTo("cancel").size, vm.uiState.value.message?.undoRequestId) shouldBe listOf(1, 5L)
+        }
+
         it("sends nothing for a request that can no longer be cancelled") {
             val uuid = randomString()
             val finished = request(uuid, 5, RequestState.OnItsWay).copy(progress = 1.0)
-            val (vm, requests) = cancellablePage(uuid, finished, request(uuid, 6, RequestState.Stuck))
+            val (vm, requests) = cancellablePage(uuid, finished, request(uuid, 6, RequestState.Cancelled))
 
             vm.cancel(5)
             vm.cancel(6)

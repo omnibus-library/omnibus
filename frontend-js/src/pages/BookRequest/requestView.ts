@@ -95,13 +95,13 @@ export const isDownloading = ({
 }: Pick<BookRequest, "state" | "progress">) =>
   state === "on_its_way" && (progress ?? 0) < 1;
 
-/** Whether Cancel is offered: any request still going, until its download is complete. */
+/** Whether Cancel is offered: any request still going or stuck, until its download is complete. */
 export const isCancellable = (
   request: Pick<BookRequest, "state" | "progress">,
 ) =>
   request.state === "on_its_way"
     ? isDownloading(request)
-    : isLive(request.state);
+    : isLive(request.state) || request.state === "stuck";
 
 /** A download's progress as a whole percent, rounded down and held under 100 until it is done, so the bar never reads done early. */
 export function progressPercent(progress: number | null) {

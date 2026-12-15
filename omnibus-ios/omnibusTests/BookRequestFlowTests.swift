@@ -289,10 +289,10 @@ struct BookRequestFlowTests {
 
         @Test(arguments: [
             (RequestState.looking, nil, true), (.choose, nil, true), (.chosen, nil, true), (.onItsWay, nil, true),
-            (.onItsWay, 0.4, true), (.onItsWay, 1, false), (.ready, 1, false), (.stuck, nil, false),
+            (.onItsWay, 0.4, true), (.onItsWay, 1, false), (.ready, 1, false), (.stuck, nil, true),
             (.cancelled, nil, false),
         ] as [(RequestState, Double?, Bool)])
-        func isCancellableWhileGoingUntilTheDownloadIsComplete(state: RequestState, progress: Double?, expected: Bool) {
+        func isCancellableWhileGoingOrStuckUntilTheDownloadIsComplete(state: RequestState, progress: Double?, expected: Bool) {
             #expect(BookRequestFlow.isCancellable(aRequest(state: state, progress: progress)) == expected)
         }
 
