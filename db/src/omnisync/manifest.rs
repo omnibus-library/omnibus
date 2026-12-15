@@ -1,9 +1,10 @@
 //! The manifest `omnisync align` reads for one EPUB and its audio: the EPUB
 //! as visible text on the spine-stats ruler (non-linear, navigation and note
 //! documents dropped; front and back matter marked so coverage leaves it
-//! out, Project Gutenberg's licence header and footer included), the audio
-//! files with their parts and timeline offsets, and the chapter pairs the
-//! anchored tier matches. Text comes from the same walk the ruler is
+//! out, Project Gutenberg's licence header and footer included), and the
+//! audio files with their parts and timeline offsets. Chapters stay out of
+//! it: their labels can disagree across the formats, and the aligner finds
+//! its place by ear. Text comes from the same walk the ruler is
 //! measured with, so every offset the aligner reports is one the mapping
 //! tier can read. It reads the book's indexed files only, so it runs
 //! before any map exists.
@@ -13,13 +14,11 @@ use std::path::Path;
 
 use anyhow::Context;
 use omnibus_shared::omnisync::protocol::{
-    AlignManifest, DocumentMatter, ManifestAudio, ManifestAudioPart, ManifestChapter,
-    ManifestDocument, MANIFEST_VERSION,
+    AlignManifest, DocumentMatter, ManifestAudio, ManifestAudioPart, ManifestDocument,
+    MANIFEST_VERSION,
 };
 use quick_xml::events::Event;
 use sqlx::SqlitePool;
-
-use crate::cross_format::{chapter_anchor_pairs, AudioTimeline, TimelineFile};
 
 /// `epub:type` tokens of note documents, which are never narrated in place.
 const NOTE_TYPES: &[&str] = &[
@@ -69,13 +68,11 @@ pub async fn build_manifest(
         .await?
         .context("the EPUB file is gone")?;
     let documents = tokio::task::spawn_blocking(move || read_documents(&epub)).await??;
-    let (timeline, audio) = audio_files(pool, audio_file_ids).await?;
-    let chapters = chapter_pairs(pool, ebook_file_id, &timeline).await?;
+    let audio = audio_files(pool, audio_file_ids).await?;
     Ok(AlignManifest {
         version: MANIFEST_VERSION,
         documents,
         audio,
-        chapters,
     })
 }
 
@@ -83,9 +80,8 @@ pub async fn build_manifest(
 async fn audio_files(
     pool: &SqlitePool,
     audio_file_ids: &[i64],
-) -> anyhow::Result<(AudioTimeline, Vec<ManifestAudio>)> {
+) -> anyhow::Result<Vec<ManifestAudio>> {
     let mut start = 0.0f64;
-    let mut files = Vec::new();
     let mut audio = Vec::new();
     for &id in audio_file_ids {
         let root: String = sqlx::query_scalar(
@@ -99,11 +95,6 @@ async fn audio_files(
         .context("an audio file is gone")?;
         let parts = crate::hls::get_parts(pool, id).await?;
         let duration: f64 = parts.iter().map(|p| p.duration_seconds.max(0.0)).sum();
-        files.push(TimelineFile {
-            book_file_id: id,
-            start_seconds: start,
-            duration_seconds: duration,
-        });
         audio.push(ManifestAudio {
             book_file_id: id,
             start_seconds: start,
@@ -121,39 +112,7 @@ async fn audio_files(
         });
         start += duration;
     }
-    Ok((
-        AudioTimeline {
-            files,
-            total_seconds: start,
-        },
-        audio,
-    ))
-}
-
-/// Chapter boundaries matched across the formats; empty when they don't
-/// pair, which aligns the book as one stream.
-async fn chapter_pairs(
-    pool: &SqlitePool,
-    ebook_file_id: i64,
-    timeline: &AudioTimeline,
-) -> anyhow::Result<Vec<ManifestChapter>> {
-    if timeline.total_seconds <= 0.0 {
-        return Ok(Vec::new());
-    }
-    let pairs = chapter_anchor_pairs(pool, ebook_file_id, timeline).await?;
-    let stats = crate::epub_structure::get_spine_stats(pool, ebook_file_id).await?;
-    Ok(pairs
-        .into_iter()
-        .filter_map(|(text, audio)| {
-            let (spine_index, char_offset) =
-                crate::epub_structure::position_at_fraction(&stats, text)?;
-            Some(ManifestChapter {
-                spine_index,
-                char_offset,
-                audio_seconds: audio * timeline.total_seconds,
-            })
-        })
-        .collect())
+    Ok(audio)
 }
 
 /// Every narratable spine document of the EPUB at `path`, in reading order.

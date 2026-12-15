@@ -96,8 +96,7 @@ fn align_reports_model_hash_mismatch() {
 /// Chapters 3 and 7 of the LibriVox Jekyll & Hyde against Whisper's word
 /// times. The manifest (`tests/data/short_fixture_manifest.json`) is the
 /// `omnisync_manifest` example's output for the fixture, cut to the two
-/// chapters' documents and paired at the second file, with paths relative
-/// to the fixture directory.
+/// chapters' documents, with paths relative to the fixture directory.
 #[test]
 #[ignore = "needs the model bundle and fixtures; run `just omnisync-eval`"]
 fn align_fixture_meets_accuracy_floor() {

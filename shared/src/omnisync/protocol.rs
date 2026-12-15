@@ -1,7 +1,7 @@
 //! The worker ↔ aligner protocol: the manifest the worker writes for one
-//! map (narrated text on the server's visible-character ruler, the map's
-//! audio files on its timeline, and chapter pairs), and the JSON lines
-//! `omnisync align` prints back. Not part of the REST contract.
+//! map (narrated text on the server's visible-character ruler and the map's
+//! audio files on its timeline), and the JSON lines `omnisync align` prints
+//! back. Not part of the REST contract.
 
 use serde::{Deserialize, Serialize};
 
@@ -16,11 +16,6 @@ pub struct AlignManifest {
     pub documents: Vec<ManifestDocument>,
     /// The map's audio files, in timeline order.
     pub audio: Vec<ManifestAudio>,
-    /// Chapter boundaries paired across the formats, in order. Pair `i` covers the text and
-    /// audio from boundary `i` to boundary `i + 1` (or the end). Empty means the whole book
-    /// aligns as one stream.
-    #[serde(default)]
-    pub chapters: Vec<ManifestChapter>,
 }
 
 /// Whether a document counts toward coverage.
@@ -57,15 +52,6 @@ pub struct ManifestAudio {
 pub struct ManifestAudioPart {
     pub path: String,
     pub duration_seconds: f64,
-}
-
-/// A chapter boundary present in both formats.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct ManifestChapter {
-    pub spine_index: i64,
-    pub char_offset: u64,
-    /// Seconds on the map's timeline.
-    pub audio_seconds: f64,
 }
 
 /// One line `omnisync align` prints on stdout.

@@ -3,9 +3,9 @@
 //! more than that, every later window commits nothing. After two such
 //! windows in a row, `align_stream` greedy-decodes 30 s of the audio from
 //! the first of them into a rough transcript, and [`PickUp::find`] looks
-//! ahead of the stuck sentence, within the region, for the stretch of text
+//! ahead of the stuck sentence, to the end of the book, for the stretch of text
 //! sharing the most of its word trigrams; the next window restarts at that
-//! stretch's sentence. The trigram index is built once per region, so an
+//! stretch's sentence. The trigram index is built once per run, so an
 //! attempt costs an argmax over 30 s of held emissions and a lookup per
 //! transcript word: no second model pass.
 
@@ -61,19 +61,19 @@ pub fn detokenize(tokenizer: &Tokenizer, columns: &[usize]) -> Vec<String> {
         .collect()
 }
 
-/// One region's text, indexed by word n-gram.
+/// The book's text, indexed by word n-gram.
 #[derive(Debug, Clone)]
 pub struct PickUp<'a> {
     tokenizer: &'a Tokenizer,
     vocab: HashMap<String, u32>,
-    /// Per sentence, its first word's place in the region; one more entry for the end.
+    /// Per sentence, its first word's place in the text; one more entry for the end.
     first_word: Vec<usize>,
     /// Each n-gram's starting places, ascending.
     grams: HashMap<[u32; NGRAM], Vec<u32>>,
 }
 
 impl<'a> PickUp<'a> {
-    /// Index `sentences` (each its spoken words), the whole of one region.
+    /// Index `sentences` (each its spoken words), the whole book's.
     pub fn new(tokenizer: &'a Tokenizer, sentences: &[Vec<String>]) -> Self {
         let mut vocab = HashMap::new();
         let mut first_word = Vec::with_capacity(sentences.len() + 1);

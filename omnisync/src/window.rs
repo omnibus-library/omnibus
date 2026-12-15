@@ -1,4 +1,4 @@
-//! Sliding windows over one chapter's emissions, the prototype's
+//! Sliding windows over the book's emissions, the prototype's
 //! `align_chapter`: 90 s windows holding 1.5× the text the audio should
 //! speak; a sentence commits once it ends before the window's last 15 s,
 //! the first sentence the path didn't reach starts the next window, and a
@@ -84,7 +84,7 @@ impl SentenceTokens {
     }
 }
 
-/// A committed sentence, in frames from the chapter's start.
+/// A committed sentence, in frames from the timeline's start.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Aligned {
     pub sentence: usize,

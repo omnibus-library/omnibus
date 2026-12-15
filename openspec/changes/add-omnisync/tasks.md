@@ -51,10 +51,10 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
   - `coverage_tail_stops_at_a_document_with_a_tenth_of_its_words_matched`
   - `coverage_counts_unnarrated_documents_before_the_end`
   - `expanded_number_takes_start_of_its_first_spoken_word`, where `1886` maps back to one original word
-- [x] 1.9 Manifest builder in `db` (`db/src/omnisync/manifest.rs`): spine texts of one EPUB from the `epub_spine_stats` walk, skipping non-linear, navigation and footnote documents; paths and timeline offsets of the chosen audio files; chapter pairs from `anchors.rs`. It takes a book's EPUB file id and audio file ids and reads only the tables the scanner already fills, so it runs before the Omnisync tables exist. Add an `omnibus-db` example, `omnisync_manifest`, that writes a manifest for any EPUB and audio files. Tests:
+- [x] 1.9 Manifest builder in `db` (`db/src/omnisync/manifest.rs`): spine texts of one EPUB from the `epub_spine_stats` walk, skipping non-linear, navigation and footnote documents; paths and timeline offsets of the chosen audio files. It takes a book's EPUB file id and audio file ids and reads only the tables the scanner already fills, so it runs before the Omnisync tables exist. Add an `omnibus-db` example, `omnisync_manifest`, that writes a manifest for any EPUB and audio files. Tests:
   - `manifest_offsets_match_spine_stats_ruler` on a fixture EPUB;
-  - `manifest_falls_back_to_one_stream_when_chapters_do_not_pair`.
-- [x] 1.10 `omnisync align` worker protocol (`cli/align.rs`): reads the manifest JSON; streams ffmpeg audio per chapter pair; prints `progress`, `segment` (with its word offsets and starts) and `summary` JSON lines; exits non-zero with an error line on failure. Tests:
+  - `manifest_puts_the_audio_files_on_one_timeline`.
+- [x] 1.10 `omnisync align` worker protocol (`cli/align.rs`): reads the manifest JSON; streams ffmpeg audio; prints `progress`, `segment` (with its word offsets and starts) and `summary` JSON lines; exits non-zero with an error line on failure. Tests:
   - `align_manifest_rejects_unknown_version`
   - `align_reports_model_hash_mismatch`
 - [x] 1.11 `omnisync eval --segments --reference`: matches words through `similar`'s diff, counts only runs of 3 or more, and reports median, p90, the shares within 0.5 s and 1 s and drift slope, for sentence starts and for word starts, plus coverage. Add `just omnisync-eval`, which fetches the model and fixtures, builds a manifest with the 1.9 example, aligns, scores, and runs the real-model tests. Document the recipes in CLAUDE.md's quick commands. Unit tests in `cli/eval/tests.rs`:
@@ -70,10 +70,10 @@ Already done: the model bundle is published as the `omnisync-model-v1` release, 
 
 Added after the first review, for abridged recordings (design.md decision 3, steps 8 and 9). 1.15 is this milestone's check for them; the milestone isn't finished until it passes too.
 
-- [x] 1.13 Picking up after a cut (`window.rs`, `pipeline.rs`): after two windows in a row commit nothing, greedy-decode the next 30 s, score the region's text ahead of the stuck sentence on shared word n-grams, and restart at the best stretch when it clears a score floor; the text skipped over stays unmatched. Tests:
+- [x] 1.13 Picking up after a cut (`window.rs`, `pipeline.rs`): after two windows in a row commit nothing, greedy-decode the next 30 s, score the book's text ahead of the stuck sentence on shared word n-grams, and restart at the best stretch when it clears a score floor; the text skipped over stays unmatched. Tests:
   - `window_picks_up_after_text_the_audio_left_out`
   - `window_slides_on_when_no_stretch_ahead_clears_the_floor`
-  - `pick_up_searches_only_ahead_within_the_region`
+  - `pick_up_searches_only_ahead`
 - [x] 1.14 The two shares and the early-stop check (`window.rs`, `cli/align.rs`, `cli/eval.rs`, `shared/src/omnisync/protocol.rs`): audio matched over 30-second stretches; the `summary` event carries text matched, audio matched and the unnarrated tail's share; the verdict fails below 80% audio matched, below 50% text matched, or on a tail over 15%, each with its own reason; `eval` reports both shares through the same code. Tests:
   - `audio_matched_counts_stretches_holding_a_matched_word`
   - `verdict_fails_when_audio_matched_is_under_eighty_percent`
@@ -85,6 +85,9 @@ Added after the first review, for abridged recordings (design.md decision 3, ste
   - word starts on the kept text meet 1.12's short-fixture floors, including the first sentence after each cut;
   - the full and short fixtures still pass 1.12 unchanged, and the mismatched pair still fails.
   Record the numbers in design.md's Benchmarks.
+- [x] 1.16 Align the book as one stream (`pipeline.rs`, `db/src/omnisync/manifest.rs`): drop the chapter pairs from the manifest and the aligner, and hold decoded audio to the file's timestamps (`audio.rs`), which the pairs' seeks had been hiding. Tests:
+  - `run_picks_up_past_a_document_the_audio_leaves_out`
+  - `decoder_follows_the_files_timestamps_not_its_sample_count`
 
 ## 2. The backend: generate a map and serve positions from it
 

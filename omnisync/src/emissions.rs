@@ -159,11 +159,6 @@ impl<A: SampleSource, M: Scorer> Stream<A, M> {
         &self.ring
     }
 
-    /// Give back the model for the next chapter.
-    pub fn into_model(self) -> M {
-        self.model
-    }
-
     /// Read until the buffer holds samples up to `upto` (absolute) or the audio ends.
     fn buffer_to(&mut self, upto: usize) -> anyhow::Result<()> {
         let started = Instant::now();

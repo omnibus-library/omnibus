@@ -80,7 +80,6 @@ rm -rf "$abridged" && mkdir -p "$abridged/audio"
   --out-reference "$abridged/reference.jsonl" > "$abridged/abridge.json"
 jq -r '.files[] | [.source, .output, .filter] | @tsv' "$abridged/abridge.json" |
   while IFS=$'\t' read -r source output filter; do
-    # No tags, so the cut files pair no chapters, as the full fixture's don't.
     ffmpeg -nostdin -hide_banner -loglevel error -i "$full/audio/$source" \
       -filter_complex "$filter" -map '[out]' -map_metadata -1 -c:a libmp3lame -b:a 64k \
       "$abridged/audio/$output"
