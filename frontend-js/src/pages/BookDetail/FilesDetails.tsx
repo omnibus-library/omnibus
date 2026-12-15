@@ -96,14 +96,14 @@ function Detail({ book, row }: { book: BookDetail; row: DetailRow }) {
 }
 
 /** Each format's own place, linked or not: the lead sentence goes once the formats follow each other. */
-function SyncRow({ book }: { book: BookDetail }) {
+function SyncRow({ book, onLink }: { book: BookDetail; onLink: () => void }) {
   const { link } = useQuery(alignmentQuery(book.uuid)).data ?? {};
   const linked = Boolean(link && !link.stale);
   const playback = usePlayback();
   return (
     <div className="bp-sync-row">
       {!linked && <p>Each format keeps its own place.</p>}
-      <SyncLine uuid={book.uuid} />
+      <SyncLine uuid={book.uuid} onLink={onLink} />
       <ButtonLink
         variant="ghost"
         size="sm"
@@ -184,7 +184,9 @@ export function FilesDetails({
               {(book.hasEbook || book.hasAudio || book.hasPdf) && (
                 <ExportMenu book={book} />
               )}
-              {book.hasEbook && book.hasAudio && <SyncRow book={book} />}
+              {book.hasEbook && book.hasAudio && (
+                <SyncRow book={book} onLink={() => onOpenDialog("link")} />
+              )}
               {canRequestEbook && <RequestSlot book={book} kind="ebook" />}
               {canRequestAudiobook && (
                 <RequestSlot book={book} kind="audiobook" />

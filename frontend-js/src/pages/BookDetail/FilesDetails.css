@@ -148,6 +148,7 @@
   color: var(--ink-1);
 }
 .bp-root .bp-sync-row .bd-sync-panel {
+  flex: 1 1 100%;
   max-width: none;
   margin: 0;
 }
@@ -155,6 +156,19 @@
   margin-top: 0;
   color: var(--ink-1);
   font: 400 14px / 1.4 var(--sans);
+}
+.bp-root .bp-sync-row .bdmq-syncline-warn {
+  color: var(--warn);
+}
+.bp-sync-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+/* The button stands at the row's end, or under the line where both don't fit. */
+.bp-sync-state .bdmq-syncline {
+  flex: 1 1 auto;
 }
 
 /* Physical copies: the same rows, on the panel. */

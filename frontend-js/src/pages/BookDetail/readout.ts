@@ -1,6 +1,7 @@
 import type {
   Alignment,
   BookDetail,
+  LinkChoice,
   Position,
   Progress,
   ReadStatusValue,
@@ -175,10 +176,32 @@ export function interpolatePairs(
   return frac;
 }
 
+/** The audio files a link maps onto: the chosen narration alone, or every file in turn. */
+export function linkedFiles(
+  audioFiles: Alignment["audioFiles"],
+  choice: Pick<LinkChoice, "mode" | "fileId"> | null,
+): Alignment["audioFiles"] {
+  return choice?.mode === "narrations"
+    ? audioFiles.filter((f) => f.id === choice.fileId)
+    : audioFiles;
+}
+
+/** Where the reader last listened within `files`, 0 to 1; `null` when that was in another of the book's files. */
+export function listenedWithin(
+  alignment: Alignment,
+  files: Alignment["audioFiles"],
+): number | null {
+  // Checked against the whole book first: a position naming no file could be in any of several.
+  if (alignment.listening?.fileId == null && alignment.audioFiles.length !== 1)
+    return null;
+  return listeningFrac({ ...alignment, audioFiles: files });
+}
+
 /** The audio position a linked book is at: the listening position, else the reading one mapped onto the timeline. */
 export function linkedAudioAt(alignment: Alignment): string | null {
-  const total = alignment.audioFiles.reduce((sum, f) => sum + f.seconds, 0);
-  const listened = listeningFrac(alignment);
+  const audioFiles = linkedFiles(alignment.audioFiles, alignment.link);
+  const total = audioFiles.reduce((sum, f) => sum + f.seconds, 0);
+  const listened = listenedWithin(alignment, audioFiles);
   if (listened !== null) return formatHm(listened * total);
   const percent = alignment.reading?.percent;
   if (total <= 0 || percent == null) return null;

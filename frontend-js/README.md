@@ -68,10 +68,11 @@ clubmates' unlocked notes in their chapters, who can see each of yours, the coun
 recolour or delete many at once. Its body is `HighlightsBrowse.tsx`, its card `HighlightCard.tsx`, the writes and dialogs
 behind the card `useHighlightActions.tsx` and the wait on the book's structure `useBookStructure.ts`, which a club's Notes
 tab renders through too. Files & Details has each file's name,
-size and length with Send to Kindle and Kobo, Export, the sync line, physical
+size and length with Send to Kindle and Kobo, Export, the sync line, whose button
+opens Position sync (`LinkDialog.tsx`, drawn from what `linkPreview.ts` builds), physical
 copies and the wishlist, the details with an Add link on each one that is unset,
 and the curator's edit, merge and delete. Finishing a book plays a ribbon burst
-and shows what is next. The alignment modal is left to the screen that owns it.
+and shows what is next.
 `/check-in` is a child route of `/`: the check-in flow is a dialog over the
 blurred library, which stays mounted beneath it. The library's hero sets the
 Continue Reading fan beside your series in progress (`GET /api/series/in-progress`):

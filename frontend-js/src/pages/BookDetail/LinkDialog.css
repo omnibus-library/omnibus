@@ -1,0 +1,198 @@
+/* Position sync: the dialog that links a book's ebook to its audiobook. */
+.link-modal {
+  width: min(620px, 100%);
+  overflow-y: auto;
+}
+.link-modal .del-title {
+  font-size: 28px;
+}
+.link-lanes {
+  display: grid;
+  gap: 6px;
+}
+.link-lane-label {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.link-lane {
+  position: relative;
+  height: 30px;
+  margin-block: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-2);
+}
+/* The mapped marker's ≈ stands above its lane. */
+.link-lane + .link-lane {
+  margin-top: 22px;
+}
+.link-tick,
+.link-boundary,
+.link-marker {
+  position: absolute;
+}
+.link-tick {
+  top: 8px;
+  bottom: 8px;
+  width: 1px;
+  background: var(--ink-2);
+  opacity: 0.45;
+}
+.link-boundary {
+  inset-block: 0;
+  width: 2px;
+  background: var(--bg-1);
+}
+.link-marker {
+  inset-block: -5px;
+  width: 0;
+  margin-left: -1px;
+  border-left: 2px solid var(--accent);
+}
+.link-marker.is-mapped {
+  border-left-style: dashed;
+}
+.link-marker.is-mapped::before {
+  content: "≈";
+  position: absolute;
+  bottom: 100%;
+  left: -1px;
+  color: var(--ink-0);
+  font: 600 14px / 1 var(--sans);
+  transform: translateX(-50%);
+}
+.link-legend {
+  margin: 0;
+  font-size: 13.5px;
+}
+.link-legend > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 4px;
+}
+.link-legend dt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-1);
+}
+.link-legend dt::before {
+  content: "";
+  height: 14px;
+  border-left: 2px solid var(--accent);
+}
+.link-legend dt.is-mapped::before {
+  border-left-style: dashed;
+}
+.link-legend dd {
+  margin: 0;
+  color: var(--ink-0);
+  font-weight: 600;
+}
+.link-choice,
+.link-files {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.link-choice > legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--ink-0);
+  font-size: 15px;
+  font-weight: 600;
+}
+.link-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 24px;
+}
+.link-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding-block: 9px;
+  cursor: pointer;
+}
+.link-option input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.link-option b {
+  display: block;
+  color: var(--ink-0);
+  font-size: 15px;
+  font-weight: 600;
+}
+.link-option small {
+  color: var(--ink-1);
+  font-size: 13px;
+}
+.link-files .link-option {
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+.link-files .link-option input {
+  margin-top: 0;
+}
+.link-files small {
+  flex: none;
+  color: var(--ink-2);
+}
+.link-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-0);
+  font-size: 14px;
+}
+.link-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-1);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.link-note > [aria-hidden] {
+  font-weight: 600;
+}
+.link-note.is-ok > [aria-hidden] {
+  color: var(--ok);
+}
+.link-note.is-estimate > [aria-hidden] {
+  color: var(--accent);
+}
+.link-note.is-warn > [aria-hidden] {
+  color: var(--warn);
+}
+.link-foot {
+  align-items: center;
+}
+.link-modal .link-unlink {
+  margin-right: auto;
+  border-color: transparent;
+  background: none;
+}
+@media (max-width: 720px) {
+  .link-choices {
+    grid-template-columns: 1fr;
+  }
+  .link-modal .del-actions button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 480px) {
+  .link-foot .btn.primary {
+    flex: 1 1 100%;
+    order: -1;
+  }
+}

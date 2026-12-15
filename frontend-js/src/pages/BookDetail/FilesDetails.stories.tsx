@@ -12,6 +12,7 @@ import { nowSecs } from "../../format";
 import {
   failing,
   followHandlers,
+  hanging,
   physicalHandlers,
 } from "../../testing/handlers";
 import { requestFake } from "../../testing/requestHandlers";
@@ -517,6 +518,35 @@ export const SyncUnlinked: Story = {
         "⇄ positions aren't synced — each format keeps its own spot",
       ),
     ).toBeInTheDocument();
+    await expect(canvas.getByTestId("sync-link-open")).toHaveTextContent(
+      "Link formats",
+    );
+  },
+};
+
+export const SyncLinkFormatsOpensPositionSync: Story = {
+  args: { book: DUAL },
+  beforeEach({ msw }) {
+    msw.use(getGetAlignmentMockHandler200({ ...ALIGNED, link: null }));
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Link formats" }),
+    );
+
+    await expect(args.onOpenDialog).toHaveBeenLastCalledWith("link");
+  },
+};
+
+export const SyncLoadingOffersNoButton: Story = {
+  args: { book: DUAL },
+  beforeEach({ msw }) {
+    msw.use(hanging("/api/books/:uuid/alignment"));
+  },
+  play: async ({ canvas }) => {
+    const row = within(await canvas.findByTestId("sync-link-row"));
+    await expect(row.queryByRole("button")).toBeNull();
+    await expect(row.queryByText(/aren't synced/)).toBeNull();
   },
 };
 
@@ -533,41 +563,15 @@ export const SyncStale: Story = {
     msw.use(getGetAlignmentMockHandler200({ ...ALIGNED, link: STALE_LINK }));
   },
   play: async ({ canvas }) => {
-    // One audio file: a sync point re-links it, so the line says where to press.
-    await expect(
-      await canvas.findByText(
-        "⇄ the audiobook files changed since you linked — sync is paused · press Synced here in the reader or player to link again",
-      ),
-    ).toHaveAttribute("role", "status");
-  },
-};
-
-export const SyncStaleMultiFile: Story = {
-  args: { book: DUAL },
-  beforeEach({ msw }) {
-    msw.use(
-      getGetAlignmentMockHandler200({
-        ...ALIGNED,
-        audio_files: [
-          ...ALIGNED.audio_files,
-          {
-            book_file_id: 22,
-            duration_seconds: 3_600,
-            chapter_starts: [],
-            label: "b.m4b",
-          },
-        ],
-        link: STALE_LINK,
-      }),
-    );
-  },
-  play: async ({ canvas }) => {
-    // Several files need the alignment confirmed, which Synced here can't do.
     await expect(
       await canvas.findByText(
         "⇄ the audiobook files changed since you linked — sync is paused",
       ),
     ).toHaveAttribute("role", "status");
+    await expect(
+      canvas.getByRole("button", { name: "Review link" }),
+    ).toBeInTheDocument();
+    await expect(canvas.queryByRole("switch")).toBeNull();
   },
 };
 
@@ -587,6 +591,9 @@ export const SyncFollowSwitch: Story = {
     });
     await expect(toggle).toHaveAttribute("aria-checked", "true");
     await expect(toggle).toHaveTextContent("following");
+    await expect(
+      canvas.getByRole("button", { name: "Manage link" }),
+    ).toBeInTheDocument();
 
     await userEvent.click(toggle);
 
@@ -638,6 +645,7 @@ export const SyncLoadFails: Story = {
       await canvas.findByText("couldn't load the sync status"),
     ).toBeInTheDocument();
     await expect(canvas.getByRole("button", { name: "Retry" })).toBeEnabled();
+    await expect(canvas.queryByRole("button", { name: /link/i })).toBeNull();
   },
 };
 
