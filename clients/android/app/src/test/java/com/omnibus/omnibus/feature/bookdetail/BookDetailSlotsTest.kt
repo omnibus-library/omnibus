@@ -1,6 +1,7 @@
 package com.omnibus.omnibus.feature.bookdetail
 
 import com.omnibus.omnibus.feature.bookdetail.files.details.BookDetailsSection
+import com.omnibus.omnibus.feature.bookdetail.files.link.FormatLinkSection
 import com.omnibus.omnibus.feature.bookdetail.finish.FinishCardSection
 import com.omnibus.omnibus.feature.bookdetail.highlights.HighlightsSection
 import com.omnibus.omnibus.feature.bookdetail.journal.JournalSection
@@ -15,12 +16,13 @@ import com.omnibus.omnibus.feature.bookdetail.progress.ReadingProgressSection
 import com.omnibus.omnibus.feature.bookdetail.reviews.HouseholdReviewsSection
 import com.omnibus.omnibus.feature.bookdetail.reviews.mine.MyReviewSection
 import com.omnibus.omnibus.feature.bookdetail.slots.BookDetailSlots
+import com.omnibus.omnibus.feature.requests.start.RequestFilesSection
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContainInOrder
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 
-// Order only, never the whole list, so a new section can land beside these without a false failure.
+// Order only, so a new section can land beside these without a false failure. The Files tab holds nothing else by design.
 class BookDetailSlotsTest : DescribeSpec({
 
     describe("the sections the book page shows") {
@@ -50,8 +52,9 @@ class BookDetailSlotsTest : DescribeSpec({
             BookDetailSlots.Registered.highlightsSections.shouldNotContain(JournalSection)
         }
 
-        it("#114: the Files tab ends with the Details list") {
-            BookDetailSlots.Registered.filesSections.last() shouldBe BookDetailsSection
+        it("#114 / #115: the Files tab runs from the Request slots through the link row to the Details list") {
+            BookDetailSlots.Registered.filesSections shouldBe
+                listOf(RequestFilesSection, FormatLinkSection, BookDetailsSection)
         }
 
         it("TC-78 / TC-27: the stage puts the reading progress ahead of the finish card") {
