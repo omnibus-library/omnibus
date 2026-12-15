@@ -12,6 +12,7 @@ mod listing;
 mod membership;
 mod smart_fields;
 mod smart_rules;
+mod smart_status;
 
 use omnibus_shared::{
     CreateShelfRequest, MatchMode, RuleField, RuleOp, ShelfKind, ShelfRule, Visibility,

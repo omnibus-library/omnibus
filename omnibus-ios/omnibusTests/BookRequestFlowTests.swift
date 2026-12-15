@@ -63,7 +63,9 @@ struct BookRequestFlowTests {
     }
 
     struct Steps {
-        private func steps(_ request: BookRequest) -> [BookRequestFlow.Step]? { BookRequestFlow.steps(request) }
+        private func steps(_ request: BookRequest, canChoose: Bool = true) -> [BookRequestFlow.Step]? {
+            BookRequestFlow.steps(request, canChoose: canChoose)
+        }
 
         @Test func makesLookingTheCurrentStepOfASearch() {
             #expect(
@@ -81,6 +83,17 @@ struct BookRequestFlowTests {
                 steps(aRequest(state: .choose, versions: found)) == [
                     .init(label: "Looking \u{b7} 2 found", status: .done),
                     .init(label: "Choose a version", status: .current),
+                    .init(label: "On its way", status: .todo),
+                    .init(label: "Ready", status: .todo),
+                ])
+        }
+
+        @Test func namesThePickAnAdminsAndCountsNothingForAReaderWhoCantChoose() {
+            let found = [aVersion(id: 1), aVersion(id: 2)]
+            #expect(
+                steps(aRequest(state: .choose, versions: found), canChoose: false) == [
+                    .init(label: "Looking", status: .done),
+                    .init(label: "Admin review", status: .current),
                     .init(label: "On its way", status: .todo),
                     .init(label: "Ready", status: .todo),
                 ])

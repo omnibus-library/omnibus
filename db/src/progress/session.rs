@@ -3,11 +3,13 @@
 //! the `(user_id, client_id)` partial unique index (migration 0052). The
 //! device's capture-time UTC offset rides along (migration 0080) — NULL when
 //! the client sends none, which `db::stats::patterns` reads as "can't place
-//! this on a local clock" rather than as UTC.
+//! this on a local clock" rather than as UTC. An inserted session reports to the
+//! read-status rules, which may reopen a finished or DNF book on real reading.
 
-use omnibus_shared::{ProgressFormat, SessionReport};
+use omnibus_shared::{ProgressFormat, ReadOrigin, SessionReport};
 use sqlx::{Sqlite, SqlitePool, Transaction};
 
+use crate::read_status::Activity;
 use crate::resolve_canonical_book_uuid_exec;
 
 use super::ProgressError;
@@ -22,6 +24,16 @@ pub async fn record_session_tx(
     user_id: i64,
     report: &SessionReport,
 ) -> Result<bool, ProgressError> {
+    record_session_from_tx(tx, user_id, report, ReadOrigin::Web).await
+}
+
+/// [`record_session_tx`] for a device, recording `origin` on any read the session opens.
+pub async fn record_session_from_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    report: &SessionReport,
+    origin: ReadOrigin,
+) -> Result<bool, ProgressError> {
     // Resolve through the same merged-uuid-aware path as `upsert_progress`,
     // so a uuid that was format-merged or auto-attached after the session
     // started still records against the surviving book instead of being
@@ -31,27 +43,32 @@ pub async fn record_session_tx(
     else {
         return Ok(false);
     };
-    insert_session_tx(tx, user_id, report, &book_uuid).await?;
+    if insert_session_tx(tx, user_id, report, &book_uuid).await? {
+        let activity = Activity::session(report.ended_at, report.read_client_id.as_deref(), origin);
+        crate::read_status::record_activity_tx(tx, user_id, &book_uuid, &activity).await?;
+    }
     Ok(true)
 }
 
 /// Insert one session row into the correct per-format table using a
 /// **pre-resolved** canonical `books.uuid`: the INSERT-only half of
 /// [`record_session_tx`], so batch writers can pre-resolve every uuid in bulk and
-/// loop pure inserts. The caller commits or rolls back, and owns the
-/// "skip on unknown uuid" branch (an entry missing from the bulk map).
+/// loop pure inserts. The caller commits or rolls back, owns the "skip on unknown
+/// uuid" branch (an entry missing from the bulk map), and reports each inserted
+/// book to `read_status::record_activity_tx`. Returns whether a row was inserted
+/// (`false`: a replay of a stored `client_id`).
 pub async fn insert_session_tx(
     tx: &mut Transaction<'_, Sqlite>,
     user_id: i64,
     report: &SessionReport,
     canonical_uuid: &str,
-) -> Result<(), ProgressError> {
+) -> Result<bool, ProgressError> {
     // OR IGNORE against the partial-unique `(user_id, client_id)` index from
     // migration 0052: a report the client replayed because it never saw the
     // reply collapses onto the row it already wrote instead of doubling the
     // reading time it represents. Reports without a client id are
     // unconstrained and insert as before.
-    match report.format {
+    let inserted = match report.format {
         ProgressFormat::Epub => {
             sqlx::query(
                 "INSERT OR IGNORE INTO reading_sessions
@@ -69,7 +86,7 @@ pub async fn insert_session_tx(
             .bind(report.utc_offset_minutes)
             .bind(zone_or_null(report))
             .execute(&mut **tx)
-            .await?;
+            .await?
         }
         ProgressFormat::Audio => {
             sqlx::query(
@@ -88,10 +105,10 @@ pub async fn insert_session_tx(
             .bind(report.utc_offset_minutes)
             .bind(zone_or_null(report))
             .execute(&mut **tx)
-            .await?;
+            .await?
         }
-    }
-    Ok(())
+    };
+    Ok(inserted.rows_affected() > 0)
 }
 
 /// The report's capture-time zone name, blank-to-NULL at the bind rather than
@@ -116,9 +133,19 @@ pub async fn record_session(
     user_id: i64,
     report: &SessionReport,
 ) -> Result<bool, ProgressError> {
+    record_session_from(pool, user_id, report, ReadOrigin::Web).await
+}
+
+/// [`record_session`] for a device, recording `origin` on any read the session opens.
+pub async fn record_session_from(
+    pool: &SqlitePool,
+    user_id: i64,
+    report: &SessionReport,
+    origin: ReadOrigin,
+) -> Result<bool, ProgressError> {
     // Same BEGIN IMMEDIATE reasoning as `upsert_progress` above (#1862).
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let result = record_session_tx(&mut tx, user_id, report).await?;
+    let result = record_session_from_tx(&mut tx, user_id, report, origin).await?;
     tx.commit().await?;
     Ok(result)
 }

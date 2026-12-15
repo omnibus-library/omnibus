@@ -11,6 +11,7 @@ import {
   PEOPLE,
 } from "../../testing/clubHandlers";
 import { failing } from "../../testing/handlers";
+import { panelSlidIn } from "../BookDetail/BookTabs";
 import { alignmentQuery } from "../BookDetail/queries";
 import type { Club } from "./Club";
 import { Club as ClubPage } from "./Club";
@@ -423,6 +424,7 @@ export const AnAdminWhoIsNotAMemberIsToldNotesAreForMembers: Story = {
   play: async ({ canvas, userEvent }) => {
     await opened(canvas, "Hard Science");
     await userEvent.click(canvas.getByRole("tab", { name: "Notes" }));
+    await panelSlidIn();
     const panel = within(
       await canvas.findByRole("tabpanel", { name: "Notes" }),
     );

@@ -39,6 +39,13 @@ private actor AudienceLog {
     }
 }
 
+/// Turned on partway through a test, to fail the calls after it.
+private actor Switch {
+    private(set) var on = false
+
+    func flip() { on = true }
+}
+
 @MainActor
 struct ClubNotesModelTests {
     @Test func loadReadsTheClubsNotesAndYourHighlightsInTheBook() async {
@@ -54,6 +61,82 @@ struct ClubNotesModelTests {
         #expect(model.shared.lockedCount == 4)
         #expect(model.notes.map(\.id) == [5, 9])
         #expect(model.state(hasBook: true, tracked: true) == .notes)
+    }
+
+    @Test func loadReadsYourReadingPositionInTheBook() async {
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(readingPosition: { uuid in
+                BookProgress(
+                    bookUUID: uuid,
+                    records: [ProgressRecord(bookUUID: uuid, format: .epub, epubCFI: "epubcfi(/6/58!/4/2)", updatedAt: 1)],
+                    furthest: .epub
+                )
+            })
+        )
+        await model.load(bookUUID: "u-p")
+        #expect(model.readingPosition?.furthest == .epub)
+        #expect(model.readingPosition?.record(for: .epub)?.epubCFI == "epubcfi(/6/58!/4/2)")
+    }
+
+    @Test func loadKeepsTheNotesWhenYourReadingPositionCantBeRead() async {
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                clubNotes: { _ in SharedNotes(notes: [note(9, spine: 2, bp: 3000)], lockedCount: 0) },
+                readingPosition: { _ in throw APIError.offline }
+            )
+        )
+        await model.load(bookUUID: "u-p")
+        #expect(model.phase == .loaded)
+        #expect(model.readingPosition == nil)
+        #expect(model.notes.map(\.id) == [9])
+    }
+
+    @Test func loadDropsTheLastReadingPositionWhenAReloadFails() async {
+        let failing = Switch()
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(
+                clubNotes: { _ in
+                    if await failing.on { throw APIError.offline }
+                    return .none
+                },
+                readingPosition: { uuid in BookProgress(bookUUID: uuid, records: [], furthest: .epub) }
+            )
+        )
+        await model.load(bookUUID: "u-p")
+        #expect(model.readingPosition != nil)
+        await failing.flip()
+        await model.load(bookUUID: "u-q")
+        #expect(model.readingPosition == nil)
+        #expect(model.state(hasBook: true, tracked: true) == .offline)
+    }
+
+    @Test func loadForAnotherBookDropsThePreviousReadingPositionBeforeItsAnswerLands() async {
+        let started = Gate()
+        let release = Gate()
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(readingPosition: { uuid in
+                if uuid == "u-q" {
+                    await started.open()
+                    await release.wait()
+                }
+                return BookProgress(
+                    bookUUID: uuid, records: [ProgressRecord(bookUUID: uuid, format: .epub, updatedAt: 1)],
+                    furthest: .epub
+                )
+            })
+        )
+        await model.load(bookUUID: "u-p")
+        #expect(model.readingPosition?.bookUUID == "u-p")
+        let loading = Task { await model.load(bookUUID: "u-q") }
+        await started.wait()
+        #expect(model.readingPosition == nil)
+        await release.open()
+        _ = await loading.result
+        #expect(model.readingPosition?.bookUUID == "u-q")
     }
 
     @Test func loadShowsTheOfflineStateWhenTheServerCantBeReached() async {

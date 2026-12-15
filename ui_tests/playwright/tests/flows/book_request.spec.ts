@@ -35,7 +35,6 @@ test.describe("book request", () => {
     expectMutation,
   }) => {
     const book = buildExternalBook();
-    const author = book.authors[0];
     let findings!: Awaited<ReturnType<typeof prowlarrFor>>;
     let release!: () => void;
 
@@ -76,7 +75,7 @@ test.describe("book request", () => {
       await expect(
         requestsPage.bestMatchOf(requestsPage.version("EPUB")),
       ).toBeVisible();
-      expect(findings.searches).toEqual([`${book.title} ${author}`]);
+      expect(findings.searches).toEqual([book.title]);
     });
 
     await test.step("see where a version came from", async () => {
@@ -127,14 +126,12 @@ test.describe("book request", () => {
       await askerRequestsPage.assertDisplayed();
     });
 
-    await test.step("see the versions with no Choose, and a line saying whose turn it is", async () => {
-      await expect(askerRequestsPage.versions).toHaveCount(2, {
-        timeout: 10_000,
-      });
-      await expect(askerRequestsPage.chooseButtons).toHaveCount(0);
-      await expect(askerRequestsPage.waitingForChooser).toHaveText(
-        "Waiting for someone who can pick versions.",
+    await test.step("see that an admin will pick a version, and no versions", async () => {
+      await expect(askerRequestsPage.waitingForAdmin).toContainText(
+        "An admin will pick a version",
+        { timeout: 10_000 },
       );
+      await expect(askerRequestsPage.versions).toHaveCount(0);
       await expect(askerRequestsPage.paneCancelButton).toBeVisible();
     });
 

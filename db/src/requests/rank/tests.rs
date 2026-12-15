@@ -704,3 +704,65 @@ mod cause {
         assert_eq!(all[0].cause, Some(Rejection::Protocol));
     }
 }
+
+mod short_title {
+    use super::*;
+
+    const SUBTITLED: &str = "Moms on Call – Toddlers: 15 Months-4 Years";
+    const HUNTER: &str = "Laura Hunter, RN";
+
+    fn ranked_for(title: &str, author: &str, releases: Vec<ProwlarrRelease>) -> Vec<Ranked> {
+        rank(
+            releases,
+            title,
+            author,
+            RequestKind::Ebook,
+            ReleaseProtocol::Torrent,
+            false,
+        )
+    }
+
+    #[test]
+    fn keeps_a_release_that_matches_only_the_short_title() {
+        let toddler = release("Moms on Call: Toddler Book by Jennifer Walker, Laura A Hunter EPUB");
+
+        let all = ranked_for(SUBTITLED, HUNTER, vec![toddler]);
+
+        assert!(!all[0].rejected);
+    }
+
+    #[test]
+    fn keeps_but_never_badges_a_sibling_book_that_shares_the_short_title() {
+        let baby = release("Moms on Call: Baby Book by Jennifer Walker, Laura A Hunter EPUB");
+
+        let all = ranked_for(SUBTITLED, HUNTER, vec![baby]);
+
+        assert!(!all[0].rejected);
+        assert!(!all[0].best_match);
+    }
+
+    #[test]
+    fn drops_a_release_that_matches_neither_the_full_nor_the_short_title() {
+        let potty = release("Potty Training in 3 Days Laura Hunter EPUB");
+
+        let all = ranked_for(SUBTITLED, HUNTER, vec![potty]);
+
+        assert_eq!(all[0].cause, Some(Rejection::Book));
+    }
+
+    #[test]
+    fn drops_a_release_matching_the_short_title_that_never_names_the_author() {
+        let all = ranked_for(SUBTITLED, HUNTER, vec![release("Moms on Call EPUB")]);
+
+        assert_eq!(all[0].cause, Some(Rejection::Book));
+    }
+
+    #[test]
+    fn ignores_a_short_title_under_four_characters() {
+        let apocalypse = release("Odd Apocalypse Dean Koontz EPUB");
+
+        let all = ranked_for("Odd: Thomas", "Dean Koontz", vec![apocalypse]);
+
+        assert_eq!(all[0].cause, Some(Rejection::Book));
+    }
+}

@@ -86,6 +86,7 @@ async fn save_epub_percent(pool: &SqlitePool, user: i64, uuid: &str, percent: i6
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(at),
+            read_client_id: None,
         },
     )
     .await
@@ -105,6 +106,7 @@ async fn save_audio(pool: &SqlitePool, user: i64, uuid: &str, seconds: f64, at: 
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(at),
+            read_client_id: None,
         },
     )
     .await
@@ -168,6 +170,7 @@ async fn book_progress_falls_back_to_recency_when_a_record_reports_no_percent() 
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(200),
+            read_client_id: None,
         },
     )
     .await
@@ -333,6 +336,7 @@ async fn book_progress_resolves_a_comic_page_to_its_percent_and_no_chapter() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(100),
+            read_client_id: None,
         },
     )
     .await
@@ -407,6 +411,7 @@ async fn book_progress_resolves_a_pdf_page_onto_its_outline_chapter() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(100),
+            read_client_id: None,
         },
     )
     .await
@@ -479,6 +484,7 @@ async fn book_progress_resolves_a_pdf_page_against_the_pdf_on_a_mixed_book() {
                 kobo_location: None,
                 book_file_id: None,
                 client_updated_at: Some(100 + page as i64),
+                read_client_id: None,
             },
         )
         .await
@@ -542,6 +548,7 @@ async fn the_resume_feed_names_the_chapter_without_opening_the_archive() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(100),
+            read_client_id: None,
         },
     )
     .await
@@ -581,6 +588,7 @@ async fn the_per_book_read_walks_the_cfi_for_a_percent_through_the_chapter() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(100),
+            read_client_id: None,
         },
     )
     .await
@@ -653,6 +661,7 @@ async fn the_per_book_read_measures_a_real_cfi_against_the_archive_on_disk() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(100),
+            read_client_id: None,
         },
     )
     .await
@@ -706,6 +715,7 @@ async fn the_resume_feed_reports_no_percent_rather_than_a_spine_documents_start(
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(100),
+            read_client_id: None,
         },
     )
     .await

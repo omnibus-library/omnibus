@@ -9,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { EbooksRequests } from "../apiRequests/EbooksRequests";
+import type { ReadStatusRequests } from "../apiRequests/ReadStatusRequests";
 import type { IndexedBook } from "../data/authors";
 import { isAudioFormat } from "../data/bookDetail";
 import type { SeededBookmark } from "../data/bookmarks";
@@ -42,7 +43,11 @@ import {
   EventClock,
   type ProgressRecord,
 } from "../data/progress";
-import type { ReadStatus, ReadStatusRecord } from "../data/readStatus";
+import type {
+  ReadingAttempt,
+  ReadStatus,
+  ReadStatusRecord,
+} from "../data/readStatus";
 import { buildRecentPoint, type RecentBook } from "../data/recentProgress";
 import type { BookReviews, Review, ReviewPatch } from "../data/reviews";
 import type { LibrarySettings, ServerLibrary } from "../data/settings";
@@ -123,6 +128,70 @@ async function indexedBooks(ebooks: EbooksRequests): Promise<IndexedBook[]> {
   return books;
 }
 
+/** The full status the server reports for the book; `null` on a failed read or no row, so it stays safe inside `expect.poll`. */
+async function fullStatus(
+  requests: ReadStatusRequests,
+  bookUuid: string,
+): Promise<ReadStatus | null> {
+  const response = await requests.getReadStatus(bookUuid);
+  if (!response.ok()) return null;
+  const record: ReadStatusRecord | null = await response.json();
+  return record ? (record.reading_status ?? record.status) : null;
+}
+
+/** Deletes every read of the book, so the next status starts from no history. */
+async function deleteEveryRead(
+  requests: ReadStatusRequests,
+  bookUuid: string,
+): Promise<void> {
+  const listed = await requests.getReads(bookUuid);
+  await expect(listed, "list the book's reads").toBeOK();
+  const reads: ReadingAttempt[] = await listed.json();
+  for (const { id } of reads) {
+    const deleted = await requests.deleteRead(id);
+    expect(deleted.status(), `delete read ${id}`).toBe(204);
+  }
+}
+
+// Converges by read-then-write, because concurrent writes can hit SQLite's
+// busy timeout while a seed reindex is still writing.
+async function converge(
+  requests: ReadStatusRequests,
+  bookUuid: string,
+  status: ReadStatus,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        if ((await fullStatus(requests, bookUuid)) === status) return status;
+        await requests.putReadStatus(bookUuid, status);
+        return "pending";
+      },
+      {
+        message: `preset ${bookUuid} to ${status}`,
+        timeout: 15_000,
+        intervals: [200, 500, 1_000],
+      },
+    )
+    .toBe(status);
+}
+
+/**
+ * Parks the book at `status`. Reads outlive a status now, so a book that has
+ * to move starts again from no reads: otherwise Reading after an earlier
+ * Finished lands as Rereading. Rereading is a finish, then a reread.
+ */
+async function parkStatus(
+  requests: ReadStatusRequests,
+  bookUuid: string,
+  status: ReadStatus,
+): Promise<void> {
+  if ((await fullStatus(requests, bookUuid)) === status) return;
+  await deleteEveryRead(requests, bookUuid);
+  if (status === "rereading") await converge(requests, bookUuid, "finished");
+  await converge(requests, bookUuid, status);
+}
+
 type DataFixtures = {
   /** Set with `test.use` to point the audiobook library at a copy too, for a test that imports an audiobook. */
   audiobookImports: boolean;
@@ -142,6 +211,7 @@ type DataFixtures = {
   storedPosition: (bookUuid: string) => Promise<ProgressRecord | null>;
   storedReadStatus: (bookUuid: string) => Promise<ReadStatus | null>;
   setReadStatus: (bookUuid: string, status: ReadStatus) => Promise<void>;
+  resetReads: (bookUuid: string) => Promise<void>;
   parkBook: (
     bookUuid: string,
     anchor: string,
@@ -524,33 +594,17 @@ export const test = base.extend<DataFixtures>({
 
   // Null on a failed read or no row, so it stays safe inside `expect.poll`.
   storedReadStatus: async ({ readStatusRequests }, use) => {
-    await use(async (bookUuid) => {
-      const response = await readStatusRequests.getReadStatus(bookUuid);
-      if (!response.ok()) return null;
-      const record: ReadStatusRecord | null = await response.json();
-      return record?.status ?? null;
-    });
+    await use((bookUuid) => fullStatus(readStatusRequests, bookUuid));
   },
 
-  // Converges by read-then-write, because concurrent writes can hit SQLite's
-  // busy timeout while a seed reindex is still writing.
-  setReadStatus: async ({ readStatusRequests, storedReadStatus }, use) => {
-    await use(async (bookUuid, status) => {
-      await expect
-        .poll(
-          async () => {
-            if ((await storedReadStatus(bookUuid)) === status) return status;
-            await readStatusRequests.putReadStatus(bookUuid, status);
-            return "pending";
-          },
-          {
-            message: `preset ${bookUuid} to ${status}`,
-            timeout: 15_000,
-            intervals: [200, 500, 1_000],
-          },
-        )
-        .toBe(status);
-    });
+  setReadStatus: async ({ readStatusRequests }, use) => {
+    await use((bookUuid, status) =>
+      parkStatus(readStatusRequests, bookUuid, status),
+    );
+  },
+
+  resetReads: async ({ readStatusRequests }, use) => {
+    await use((bookUuid) => deleteEveryRead(readStatusRequests, bookUuid));
   },
 
   // Parks the read status, the page and no highlights or bookmarks, so a
@@ -570,7 +624,8 @@ export const test = base.extend<DataFixtures>({
         await expect(deleted, `delete bookmark ${id}`).toBeOK();
       }
 
-      await setReadStatus(bookUuid, status);
+      // The page first: a move on an unread book opens a read, which parking
+      // the status then clears.
       await expect
         .poll(
           async () =>
@@ -584,6 +639,7 @@ export const test = base.extend<DataFixtures>({
           },
         )
         .toBe(200);
+      await setReadStatus(bookUuid, status);
     });
   },
 
@@ -758,27 +814,22 @@ export const test = base.extend<DataFixtures>({
     });
   },
 
-  // Sets the owner's status now and puts each book it touched back to unread
-  // after the test.
+  // Sets the owner's status now and, after the test, deletes each touched
+  // book's reads and puts it back to unread.
   presetReadStatus: async (
-    { setReadStatus, readerReadStatusRequests },
+    { readStatusRequests, readerReadStatusRequests },
     use,
   ) => {
-    const set = async (bookUuid: string, status: ReadStatus, owner: Owner) => {
-      if (owner === "admin") return setReadStatus(bookUuid, status);
-      const saved = await readerReadStatusRequests.putReadStatus(
-        bookUuid,
-        status,
-      );
-      await expect(saved, `preset the reader's status to ${status}`).toBeOK();
-    };
+    const as = (owner: Owner) =>
+      owner === "admin" ? readStatusRequests : readerReadStatusRequests;
     const started = new Map<string, [Owner, string]>();
     await use(async (bookUuid, status, owner = "admin") => {
       started.set(`${owner}:${bookUuid}`, [owner, bookUuid]);
-      await set(bookUuid, status, owner);
+      await parkStatus(as(owner), bookUuid, status);
     });
     for (const [owner, uuid] of started.values()) {
-      await set(uuid, "unread", owner);
+      await deleteEveryRead(as(owner), uuid);
+      await parkStatus(as(owner), uuid, "unread");
     }
   },
 

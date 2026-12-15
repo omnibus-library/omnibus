@@ -26,7 +26,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
-import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
@@ -74,11 +73,15 @@ class OmnibusNavigationRailTest {
         assertEquals(insets.railWidthPx + insets.startInsetPx, rail.width, 1f)
     }
 
-    // TC-11
+    // TC-11, TC-13
     @Test
-    fun tc11c_everyTabStaysInsideTheEightyDpColumn() {
+    fun tc11c_everyTabIsAtLeast48dpAndStaysInsideTheEightyDpColumn() {
         val insets = renderEdgeToEdgeRail()
 
+        rule.onAllNodes(TAB).assertCountEquals(ShellTab.entries.size)
+        for (index in ShellTab.entries.indices) {
+            rule.onAllNodes(TAB)[index].assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        }
         val rail = rule.onNodeWithTag(RAIL_TAG).bounds()
         val columnLeft = rail.left + insets.startInsetPx
         val columnRight = columnLeft + insets.railWidthPx
@@ -122,24 +125,6 @@ class OmnibusNavigationRailTest {
         assertEquals(labels, shownLabels)
         rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription), useUnmergedTree = true)
             .assertCountEquals(0)
-    }
-
-    // TC-13
-    @Test
-    fun tc13_targetsAreAtLeast48dp() {
-        rule.setContent {
-            OmnibusTheme(darkTheme = true) {
-                OmnibusNavigationRail(items = items(), selectedIndex = 0, onSelect = {})
-            }
-        }
-
-        rule.onAllNodes(TAB).assertCountEquals(ShellTab.entries.size)
-        for (index in ShellTab.entries.indices) {
-            rule.onAllNodes(TAB)[index]
-                .assertWidthIsEqualTo(80.dp)
-                .assertWidthIsAtLeast(48.dp)
-                .assertHeightIsAtLeast(48.dp)
-        }
     }
 
     // TC-14

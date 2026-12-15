@@ -1,7 +1,8 @@
 //  ClubBooksTab.swift
 //  The club page's Books: Up next — the first few, who suggested each, and
 //  Start beside them for the owner between books — then Past books as a rail
-//  of covers with when the club read each. "All" opens either list in full.
+//  of covers with when the club read each. "All" opens either list in full;
+//  tapping any book opens its page.
 
 import SwiftUI
 
@@ -38,6 +39,7 @@ struct ClubBooksTab: View {
                 ForEach(club.upNext.prefix(Self.shownUpNext)) { suggestion in
                     SuggestionRow(
                         suggestion: suggestion,
+                        onOpen: { onOpenBook(suggestion.book) },
                         onStart: offersStart ? { onStart(suggestion.book) } : nil,
                         startDisabled: model.isBusy
                     )
@@ -72,6 +74,8 @@ struct ClubBooksTab: View {
 /// One up-next book: cover, title, author, and who suggested it — or Start in its place.
 struct SuggestionRow: View {
     let suggestion: ClubSuggestion
+    /// Opens the book's page; nil while the row is being edited.
+    var onOpen: (() -> Void)?
     /// Set while the owner can start it; Start then replaces the suggester.
     var onStart: (() -> Void)?
     var startDisabled = false
@@ -80,19 +84,14 @@ struct SuggestionRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            BookCover(identity: CoverIdentity(suggestion.book), size: .sm, cornerRadius: 3)
-                .frame(width: 38)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(suggestion.book.displayTitle)
-                    .font(.ui(15.5, weight: .semibold))
-                    .foregroundStyle(palette.ink0Color)
-                    .lineLimit(2)
-                Text(suggestion.book.authorDisplay)
-                    .font(.ui(14))
-                    .foregroundStyle(palette.ink2Color)
-                    .lineLimit(1)
+            // The book and Start are siblings: a button nested in another loses its taps.
+            if let onOpen {
+                Button(action: onOpen) { book }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("club-suggestion-open-\(suggestion.id)")
+            } else {
+                book
             }
-            Spacer(minLength: 0)
             if let onStart {
                 Button("Start", action: onStart)
                     .buttonStyle(QuietPillStyle(height: 34))
@@ -104,6 +103,26 @@ struct SuggestionRow: View {
             }
         }
         .padding(.vertical, 10)
+    }
+
+    private var book: some View {
+        HStack(spacing: 14) {
+            BookCover(identity: CoverIdentity(suggestion.book), size: .sm, cornerRadius: 3)
+                .frame(width: 38)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(suggestion.book.displayTitle)
+                    .font(.ui(15.5, weight: .semibold))
+                    .foregroundStyle(palette.ink0Color)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Text(suggestion.book.authorDisplay)
+                    .font(.ui(14))
+                    .foregroundStyle(palette.ink2Color)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
     }
 }
 

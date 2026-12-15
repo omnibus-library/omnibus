@@ -32,6 +32,8 @@ enum Haptics {
 struct FilledButtonStyle: ButtonStyle {
     @Environment(\.palette) private var palette
     var prominent = true
+    /// Stands in for the accent, for an action that should read as destructive.
+    var fill: Color? = nil
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -41,7 +43,7 @@ struct FilledButtonStyle: ButtonStyle {
             .padding(.vertical, 14)
             .background(
                 RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                    .fill(prominent ? palette.accentColor : palette.bg2Color)
+                    .fill(fill ?? (prominent ? palette.accentColor : palette.bg2Color))
             )
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .opacity(configuration.isPressed ? 0.9 : 1)

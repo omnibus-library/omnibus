@@ -41,6 +41,7 @@ import {
   RequestHistory,
 } from "./RequestHistory";
 import {
+  ADMIN_WAIT_HEADING,
   canCancel,
   convertsToEpub,
   downloadPercent,
@@ -90,8 +91,7 @@ function VersionRow({
   choosing: boolean;
   /** Some version is being chosen, so no other can be. */
   locked: boolean;
-  /** Absent when the viewer may not pick versions. */
-  onChoose: (() => void) | null;
+  onChoose: () => void;
   /** Lets the page move focus to this row. */
   rowRef?: Ref<HTMLLIElement>;
 }) {
@@ -157,7 +157,7 @@ function VersionRow({
           </p>
         )}
       </div>
-      {onChoose && !version.rejected && (
+      {!version.rejected && (
         <Button
           variant={best ? "primary" : "default"}
           size="sm"
@@ -179,13 +179,10 @@ function VersionRow({
 
 function Choices({
   request,
-  canChoose,
   focusFirst,
   onFocused,
 }: {
   request: Request;
-  /** The viewer can pick versions; any other waits on someone who can. */
-  canChoose: boolean;
   /** Move focus to the first version, once, as the lane arrives after a swap. */
   focusFirst: boolean;
   onFocused: () => void;
@@ -220,11 +217,6 @@ function Choices({
       <p className="rq-found" data-testid="request-versions-found">
         {versionsFound(request.versions)}
       </p>
-      {!canChoose && (
-        <p className="rq-note" data-testid="request-waiting-for-chooser">
-          Waiting for someone who can pick versions.
-        </p>
-      )}
       <ul id={listId} className="rq-versions" aria-label="Versions found">
         {shown.map((version, index) => (
           <VersionRow
@@ -233,7 +225,7 @@ function Choices({
             version={version}
             choosing={choose.isPending && choose.variables === version.id}
             locked={choose.isPending}
-            onChoose={canChoose ? () => choose.mutate(version.id) : null}
+            onChoose={() => choose.mutate(version.id)}
           />
         ))}
       </ul>
@@ -252,6 +244,18 @@ function Choices({
         </div>
       )}
     </>
+  );
+}
+
+/** What a reader who can't pick versions sees in place of the versions found: who picks one, and that nothing is theirs to do. */
+function AdminWait() {
+  return (
+    <div className="rq-wait" data-testid="request-waiting-for-admin">
+      <p className="rq-wait-title">An admin will pick a version</p>
+      <p className="rq-version-meta">
+        You’ll see it download here once they do.
+      </p>
+    </div>
   );
 }
 
@@ -639,13 +643,18 @@ function Lane({
       />
     );
   const Heading = context.variant === "pane" ? "h3" : "h2";
-  const { heading, note, explicit } = stateView(
+  const view = stateView(
     request.state,
     request.stuckReason,
     request.kind,
     request.stuckDetail,
   );
-  const steps = stepsFor(request);
+  const { note, explicit } = view;
+  const heading =
+    request.state === "choose" && !canChoose
+      ? ADMIN_WAIT_HEADING
+      : view.heading;
+  const steps = stepsFor(request, canChoose);
   return (
     <section
       className="rq-panel rq-lane"
@@ -687,14 +696,16 @@ function Lane({
       {request.state === "looking" && (
         <Looking request={request} canChoose={canChoose} onTried={focusTitle} />
       )}
-      {request.state === "choose" && (
-        <Choices
-          request={request}
-          canChoose={canChoose}
-          focusFirst={focusVersions}
-          onFocused={() => setFocusVersions(false)}
-        />
-      )}
+      {request.state === "choose" &&
+        (canChoose ? (
+          <Choices
+            request={request}
+            focusFirst={focusVersions}
+            onFocused={() => setFocusVersions(false)}
+          />
+        ) : (
+          <AdminWait />
+        ))}
       {request.state === "chosen" && <Picked request={request} />}
       {request.state === "ready" && <Added request={request} />}
       {request.state === "ready" && canChoose && request.coverOffer && (

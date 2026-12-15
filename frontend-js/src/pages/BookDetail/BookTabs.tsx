@@ -7,8 +7,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { prefersReducedMotion } from "../../motion";
-import { turnMode, turnPage } from "../../viewTransition";
 
 export const TABS = [
   { id: "overview", label: "Overview" },
@@ -36,17 +36,29 @@ export const isTabId = (id: unknown): id is TabId =>
 export const useBookTabs = (first: TabId = "overview") =>
   usePageTabs<TabId>(TABS, first);
 
-/** The open tab of `tabs` and how to change it. The swap is a page turn, and `--dir` tells the turn which way to go. */
+/** Resolves once the panel that just opened has slid in, or another tab cut its slide short. */
+export const panelSlidIn = async (): Promise<void> => {
+  const slides = document
+    .getAnimations()
+    .filter(
+      (animation) =>
+        animation instanceof CSSAnimation &&
+        animation.animationName === "bp-page-in",
+    );
+  await Promise.all(slides.map((slide) => slide.finished.catch(() => {})));
+};
+
+/** The open tab of `tabs` and how to change it. The new panel slides in on the live page, so a click mid-slide lands at once; `--dir` tells it which side to come from. */
 export function usePageTabs<Id extends string>(
   tabs: readonly PageTab<Id>[],
   first: Id,
 ) {
   const [tab, setTab] = useState<Id>(first);
-  // Only without View Transitions: the page that just opened plays its own entrance.
+  // The panel that just opened plays its own entrance.
   const [entering, setEntering] = useState<Id | null>(null);
-  // The tab last asked for, which leads `tab` through a page turn: two asks inside one turn compare with each other.
+  // The tab last asked for, read by a `selectTab` whose closure predates the last switch.
   const target = useRef<Id>(first);
-  /** Resolves once the new panel is in the DOM, so a caller can focus within it; `settled` waits for the turn to be drawn too, so a scroll doesn't run under it. */
+  /** Shows `next` before it returns; the promise resolves at once, or with `settled` once the panel has slid in and laid itself out. */
   const selectTab = useCallback(
     (next: Id, settled = false): Promise<void> => {
       if (next === target.current) return Promise.resolve();
@@ -56,16 +68,15 @@ export function usePageTabs<Id extends string>(
         at(next) > at(target.current) ? "1" : "-1",
       );
       target.current = next;
-      const css = turnMode() === "css";
-      const turn = turnPage(() => {
+      flushSync(() => {
         setTab(next);
-        setEntering(css ? next : null);
+        setEntering(prefersReducedMotion() ? null : next);
       });
-      return settled ? turn.finished : turn.updated;
+      return settled ? panelSlidIn() : Promise.resolve();
     },
     [tabs],
   );
-  /** Whether `id` is still the tab last asked for, so a caller that waited on a turn can tell the reader moved on. */
+  /** Whether `id` is still the tab last asked for, so a caller that waited on a slide can tell the reader moved on. */
   const stillOn = useCallback((id: Id) => target.current === id, []);
   return { tab, entering, selectTab, stillOn };
 }

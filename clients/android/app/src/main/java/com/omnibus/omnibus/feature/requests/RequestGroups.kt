@@ -83,7 +83,7 @@ internal fun mainRequest(listings: List<RequestListing>, viewer: RequestViewer):
 
 /** Where a request stands, after its format. A phone drops the group's own word, so a download reads "62%". */
 private fun whereItStands(request: BookRequest, group: RequestGroupKey, wording: RequestWording): String = when (request.state) {
-    RequestState.Choose -> if (group == RequestGroupKey.NeedsYou) wording.chooseAVersion else wording.choosingAVersion
+    RequestState.Choose -> if (group == RequestGroupKey.NeedsYou) wording.chooseAVersion else wording.waitingForAnAdmin
     RequestState.Looking -> wording.lookingForAVersion
     RequestState.Chosen -> wording.onItsWayLower
     RequestState.OnItsWay -> downloadPercent(request)?.let { "$it%" } ?: wording.onItsWayLower

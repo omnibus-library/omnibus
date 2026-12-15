@@ -31,8 +31,9 @@ class MastheadTest {
             .assertTextContains("Library", substring = true)
     }
 
+    // TC-51, TC-9
     @Test
-    fun tc51_addButtonHasLabelAndInvokesCallbackOnClick() {
+    fun tc51_addButtonIsALabelled48dpTargetThatInvokesTheCallback() {
         var taps = 0
         rule.setContent {
             OmnibusTheme(darkTheme = true) {
@@ -40,22 +41,11 @@ class MastheadTest {
             }
         }
 
-        rule.onNodeWithContentDescription(ADD_LABEL).performClick()
-        assertEquals(1, taps)
-    }
-
-    // TC-9
-    @Test
-    fun issue319_tc9_addButtonIsAtLeast48dp() {
-        rule.setContent {
-            OmnibusTheme(darkTheme = true) {
-                MastheadAddButton(onAddBooks = {})
-            }
-        }
-
         rule.onNodeWithContentDescription(ADD_LABEL)
             .assertTouchWidthIsEqualTo(48.dp)
             .assertTouchHeightIsEqualTo(48.dp)
+            .performClick()
+        assertEquals(1, taps)
     }
 
     private companion object {

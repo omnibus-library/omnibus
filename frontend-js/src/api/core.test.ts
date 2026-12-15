@@ -6,6 +6,7 @@ import {
   bumpAvatarBust,
   bumpCoverBust,
   coverUrl,
+  failure,
   isHttpUrl,
   parseUserId,
   replaceQueryData,
@@ -148,5 +149,22 @@ describe("isHttpUrl", () => {
     ["https://", false],
   ])("reads %j as %s", (address, expected) => {
     expect(isHttpUrl(address)).toBe(expected);
+  });
+});
+
+describe("failure", () => {
+  it("reads the wait in seconds from Retry-After", () => {
+    const error = failure({ status: 429, data: "slow", retryAfter: "600" });
+
+    expect(error.retryAfterSecs).toBe(600);
+  });
+
+  it.each([
+    ["no header", null],
+    ["an HTTP date", "Wed, 21 Oct 2026 07:28:00 GMT"],
+  ])("reports no wait for %s", (_case, retryAfter) => {
+    const error = failure({ status: 429, data: "slow", retryAfter });
+
+    expect(error.retryAfterSecs).toBeNull();
   });
 });

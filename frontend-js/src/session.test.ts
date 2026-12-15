@@ -48,13 +48,13 @@ describe("startSession", () => {
 
 describe("endSession", () => {
   it("sends the reader to the login page, replacing the history entry", () => {
-    const visits: [string, { replace: true }][] = [];
+    const visits: [string, { replace: true; flushSync?: boolean }][] = [];
 
     endSession(new QueryClient(), (to, options) => {
       visits.push([to, options]);
     });
 
-    expect(visits).toEqual([["/login", { replace: true }]]);
+    expect(visits).toEqual([["/login", { replace: true, flushSync: true }]]);
   });
 
   it("reads the session as a guest rather than as unknown", () => {

@@ -154,6 +154,8 @@ fun LibraryScreen(
     onOpenShelves: () -> Unit = {},
     onOpenShelf: (Long) -> Unit = {},
     onOpenScanner: () -> Unit = {},
+    notice: String? = null,
+    onNoticeShown: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -192,6 +194,8 @@ fun LibraryScreen(
         onOpenPlayer = onOpenPlayer,
         onResumeHandled = viewModel::resumeHandled,
         onUnavailableDismissed = viewModel::unavailableDismissed,
+        notice = notice,
+        onNoticeShown = onNoticeShown,
     )
 }
 
@@ -226,6 +230,8 @@ fun LibraryScreen(
  * @param onAddBooksClosed Called when the Add books sheet closes, by Done, an option, Back, the scrim or a swipe.
  * @param onOpenScanner Called when Scan a barcode is chosen on the Add books sheet, after the sheet has closed.
  * @param reducedMotion Whether the system asks for no animation. Tests pass it to force either path.
+ * @param notice A finished sentence to tell the reader once, in the snackbar. Null when there is none.
+ * @param onNoticeShown Called once [notice] has been handed to the snackbar, so the caller clears it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -261,6 +267,8 @@ internal fun LibraryScreenContent(
     onAddBooksClosed: () -> Unit = {},
     onOpenScanner: () -> Unit = {},
     reducedMotion: Boolean = rememberReducedMotion(),
+    notice: String? = null,
+    onNoticeShown: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
 
@@ -271,6 +279,13 @@ internal fun LibraryScreenContent(
     LaunchedEffect(uiState.transientError) {
         val message = transientMessage ?: return@LaunchedEffect
         onTransientErrorShown()
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
+    // Handed back as soon as it is shown, so a recomposition or a return to this tab can't show it twice.
+    LaunchedEffect(notice) {
+        val message = notice ?: return@LaunchedEffect
+        onNoticeShown()
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
 

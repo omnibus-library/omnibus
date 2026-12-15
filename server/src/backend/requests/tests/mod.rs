@@ -105,7 +105,7 @@ async fn prowlarr_with_dracula() -> MockServer {
     }]);
     Mock::given(method("GET"))
         .and(path("/api/v1/search"))
-        .and(query_param("query", "Dracula Bram Stoker"))
+        .and(query_param("query", "Dracula"))
         .respond_with(ResponseTemplate::new(200).set_body_json(release))
         .mount(&server)
         .await;

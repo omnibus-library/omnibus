@@ -11,6 +11,7 @@ import type { Chapter } from "../BookDetail/readout";
 import {
   canCancel,
   chapterAt,
+  clubTabOf,
   dayLabel,
   lanes,
   monthYear,
@@ -144,5 +145,14 @@ describe("canCancel", () => {
     expect(canCancel(sent, ADA, false)).toBe(true);
     expect(canCancel(sent, 9 as UserId, true)).toBe(true);
     expect(canCancel(sent, 9 as UserId, false)).toBe(false);
+  });
+});
+
+describe("clubTabOf", () => {
+  it("opens the tab the link names, and Overview for none or an unknown one", () => {
+    expect(clubTabOf("books")).toBe("books");
+    expect(clubTabOf("notes")).toBe("notes");
+    expect(clubTabOf(null)).toBe("overview");
+    expect(clubTabOf("reviews")).toBe("overview");
   });
 });

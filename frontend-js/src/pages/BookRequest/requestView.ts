@@ -410,15 +410,19 @@ const STEP_OF = {
   ready: 4,
 } as const;
 
-/** A lane's stepper, Looking → Choose a version → On its way → Ready, labelled by how far the request got; `null` for a stuck or cancelled one, which says so in words instead. */
+/** A choose-state request's heading for a reader who can't pick versions. */
+export const ADMIN_WAIT_HEADING = "Waiting for an admin";
+
+/** A lane's stepper, Looking → Choose a version → On its way → Ready, labelled by how far the request got; `null` for a stuck or cancelled one, which says so in words instead. A reader who can't pick versions sees Admin review for the pick, and no count of what the search found. */
 export function stepsFor(
   request: Pick<BookRequest, "state" | "progress" | "versions">,
+  canChoose: boolean,
 ): RequestStep[] | null {
   if (request.state === "stuck" || request.state === "cancelled") return null;
   const at = STEP_OF[request.state];
   const status = (step: number): RequestStep["status"] =>
     step < at ? "done" : step === at ? "current" : "todo";
-  const found = request.versions.length;
+  const found = canChoose ? request.versions.length : 0;
   return [
     {
       label: at > 0 && found > 0 ? `Looking · ${found} found` : "Looking",
@@ -426,7 +430,11 @@ export function stepsFor(
       percent: null,
     },
     {
-      label: at > 1 ? "Chose a version" : "Choose a version",
+      label: !canChoose
+        ? "Admin review"
+        : at > 1
+          ? "Chose a version"
+          : "Choose a version",
       status: status(1),
       percent: null,
     },

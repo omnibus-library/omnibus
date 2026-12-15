@@ -25,9 +25,10 @@ import com.omnibus.omnibus.feature.shell.ui.SignedInShellRoute
  * Whether the user should be sent to sign-in: the session is known to be gone (an explicit false,
  * not the not-yet-read null) and the shell is still on the stack, wherever it sits under the top.
  * A sign-out that arrives while a switch is on top waits until the reader stays (the switch's sync can end with a 401).
+ * It also waits while [signOutHeld], which covers the active library's account being deleted until the switch opens.
  */
-internal fun shouldLeaveForLogin(backstack: List<NavKey>, isSignedIn: Boolean?): Boolean =
-    isSignedIn == false && SignedInShellRoute in backstack && backstack.lastOrNull() !is SwitchingRoute
+internal fun shouldLeaveForLogin(backstack: List<NavKey>, isSignedIn: Boolean?, signOutHeld: Boolean = false): Boolean =
+    isSignedIn == false && !signOutHeld && SignedInShellRoute in backstack && backstack.lastOrNull() !is SwitchingRoute
 
 /**
  * Replaces the whole stack with the sign-in screen, or with the re-sign-in screen for [reSignInLibraryId] when the
@@ -121,6 +122,7 @@ internal fun MutableList<NavKey>.closePlayer(route: PlayerRoute) {
  * @param isSignedIn null until the session is read; an explicit false sends the user to sign-in.
  * @param reSignInLibraryId the active library when it has a username, so a session end goes to its re-sign-in screen
  * instead of plain sign-in (#372). Null for plain sign-in.
+ * @param signOutHeld whether a session end is held back from sign-in, while the active library's account is deleted.
  * @param entryProvider builds each destination's entry. Routes are declared in [MainActivity].
  */
 @Composable
@@ -128,13 +130,14 @@ internal fun RootNavDisplay(
     backstack: MutableList<NavKey>,
     isSignedIn: Boolean?,
     reSignInLibraryId: String? = null, // #372
+    signOutHeld: Boolean = false,
     entryProvider: (NavKey) -> NavEntry<NavKey>,
 ) {
     // Null means the session hasn't been read yet, so only an explicit false leaves the shell. Keyed on the top too,
     // so a sign-out held back by a switch is acted on once the switching screen is gone.
     val top = backstack.lastOrNull()
-    LaunchedEffect(isSignedIn, top, reSignInLibraryId) {
-        if (shouldLeaveForLogin(backstack, isSignedIn)) backstack.leaveForLogin(reSignInLibraryId)
+    LaunchedEffect(isSignedIn, top, reSignInLibraryId, signOutHeld) {
+        if (shouldLeaveForLogin(backstack, isSignedIn, signOutHeld)) backstack.leaveForLogin(reSignInLibraryId)
     }
 
     // The shell, the reader and the player inset themselves, so the Scaffold must not pad them.

@@ -1,8 +1,9 @@
-//! Login.
+//! Login, and re-checking a signed-in account's password, on one shared lockout ledger.
 
 use sqlx::{Row, SqlitePool};
 
 use super::password::{hash_password, verify_password};
+use super::users::unlock_user;
 use super::{now_unix, row_to_user, AuthError, AuthResult, User};
 
 /// Lockout schedule (minutes), keyed on the number of prior lockouts. After
@@ -43,7 +44,7 @@ pub async fn verify_login(pool: &SqlitePool, username: &str, password: &str) -> 
                 u.display_name, u.hidden_formats,
                 u.book_detail_scroll_stops, u.stack_series, u.share_stats, u.stats_exclusions,
                 EXISTS(SELECT 1 FROM user_avatars a WHERE a.user_id = u.id) AS has_avatar,
-                u.failed_login_count, u.locked_until
+                u.locked_until
          FROM users u WHERE u.username = ? COLLATE NOCASE",
     )
     .bind(username)
@@ -63,62 +64,88 @@ pub async fn verify_login(pool: &SqlitePool, username: &str, password: &str) -> 
     let user_id: i64 = row.get("id");
     let phc: String = row.get("password_hash");
     let locked_until: Option<i64> = row.get("locked_until");
-    let failed: i64 = row.get("failed_login_count");
 
-    // If a prior lockout window has elapsed, the counter must reset so a
-    // single subsequent failure doesn't instantly re-lock (the counter is
-    // still >= LOCKOUT_MIN_AFTER from the previous window). We treat the
-    // effective failure count as zero from this point.
-    let effective_failed = match locked_until {
-        Some(until) if until > now => {
-            // A wrong password answers `InvalidCredentials` — no username
-            // oracle. Attempts are counted but the window never moves, so an
-            // attacker can't extend someone else's lockout. Past the
-            // disclosure cap even the right password answers generically, so
-            // the window itself can't be brute-forced. The attempt is reserved
-            // atomically (`RETURNING` the post-increment count) so a batch of
-            // concurrent guesses cannot all read the same pre-cap value.
-            let ok = verify_password(password, &phc)?;
-            let attempts: i64 = sqlx::query_scalar(
-                "UPDATE users SET failed_login_count = failed_login_count + 1 \
-                 WHERE id = ? RETURNING failed_login_count",
-            )
-            .bind(user_id)
-            .fetch_one(pool)
-            .await?;
-            if ok && attempts <= LOCKOUT_MIN_AFTER + LOCKOUT_DISCLOSURE_ATTEMPTS {
-                return Err(AuthError::AccountLocked { until_unix: until });
-            }
-            return Err(AuthError::InvalidCredentials);
+    if let Some(until) = locked_until.filter(|until| *until > now) {
+        // A wrong password answers `InvalidCredentials` — no username
+        // oracle. Attempts are counted but the window never moves, so an
+        // attacker can't extend someone else's lockout. Past the
+        // disclosure cap even the right password answers generically, so
+        // the window itself can't be brute-forced. The attempt is reserved
+        // atomically (`RETURNING` the post-increment count) so a batch of
+        // concurrent guesses cannot all read the same pre-cap value.
+        let ok = verify_password(password, &phc)?;
+        let attempts: i64 = sqlx::query_scalar(
+            "UPDATE users SET failed_login_count = failed_login_count + 1 \
+             WHERE id = ? RETURNING failed_login_count",
+        )
+        .bind(user_id)
+        .fetch_one(pool)
+        .await?;
+        if ok && attempts <= LOCKOUT_MIN_AFTER + LOCKOUT_DISCLOSURE_ATTEMPTS {
+            return Err(AuthError::AccountLocked { until_unix: until });
         }
-        Some(_) => 0,
-        None => failed,
-    };
-
-    let ok = verify_password(password, &phc)?;
-    if !ok {
-        let new_failed = effective_failed + 1;
-        let new_lock = if new_failed >= LOCKOUT_MIN_AFTER {
-            Some(now + LOCKOUT_DURATION_SECS)
-        } else {
-            None
-        };
-        sqlx::query("UPDATE users SET failed_login_count = ?, locked_until = ? WHERE id = ?")
-            .bind(new_failed)
-            .bind(new_lock)
-            .bind(user_id)
-            .execute(pool)
-            .await?;
         return Err(AuthError::InvalidCredentials);
     }
 
-    // Success: clear counters.
-    sqlx::query("UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE id = ?")
-        .bind(user_id)
-        .execute(pool)
-        .await?;
+    if !verify_password(password, &phc)? {
+        record_failed_attempt(pool, user_id, now).await?;
+        return Err(AuthError::InvalidCredentials);
+    }
+    // A row deleted since the read is a vanished account: the generic answer, never a 404.
+    match unlock_user(pool, user_id).await {
+        Err(AuthError::UserNotFound) => return Err(AuthError::InvalidCredentials),
+        other => other?,
+    }
 
     Ok(row_to_user(&row))
+}
+
+/// Check a signed-in account's password. Unlike `verify_login` there is no
+/// username to hide, so a locked account answers `AccountLocked` whatever
+/// the password: it is neither checked nor counted, and the window never moves.
+pub async fn confirm_password(pool: &SqlitePool, user_id: i64, password: &str) -> AuthResult<()> {
+    let row = sqlx::query("SELECT password_hash, locked_until FROM users WHERE id = ?")
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or(AuthError::UserNotFound)?;
+
+    let now = now_unix();
+    let phc: String = row.get("password_hash");
+    let locked_until: Option<i64> = row.get("locked_until");
+    if let Some(until) = locked_until.filter(|until| *until > now) {
+        return Err(AuthError::AccountLocked { until_unix: until });
+    }
+
+    if !verify_password(password, &phc)? {
+        record_failed_attempt(pool, user_id, now).await?;
+        return Err(AuthError::InvalidCredentials);
+    }
+    unlock_user(pool, user_id).await
+}
+
+/// Count one wrong password, in one statement so concurrent guesses each count. The count
+/// restarts once a stored lock has elapsed, and reaching `LOCKOUT_MIN_AFTER` locks the account;
+/// a lock still live is neither moved nor cleared.
+async fn record_failed_attempt(pool: &SqlitePool, user_id: i64, now: i64) -> AuthResult<()> {
+    sqlx::query(
+        "UPDATE users SET
+            failed_login_count = CASE WHEN locked_until <= ?1 THEN 1 ELSE failed_login_count + 1 END,
+            locked_until = CASE
+                WHEN locked_until > ?1 THEN locked_until
+                WHEN (CASE WHEN locked_until <= ?1 THEN 1 ELSE failed_login_count + 1 END) >= ?2
+                    THEN ?1 + ?3
+                ELSE NULL
+            END
+         WHERE id = ?4",
+    )
+    .bind(now)
+    .bind(LOCKOUT_MIN_AFTER)
+    .bind(LOCKOUT_DURATION_SECS)
+    .bind(user_id)
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 #[cfg(test)]

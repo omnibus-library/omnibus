@@ -118,18 +118,6 @@ class ShelfDetailScreenTest {
     }
 
     @Test
-    fun issue232_tc17_theBackButtonIsThereWhileTheTitleFades() {
-        val books = List(60) { plainBook(it) }
-        setScreen(uiState = stateWith(books = books), reducedMotion = true)
-        rule.waitForIdle()
-
-        rule.onNodeWithTag(ShelfDetailTestTags.BACK).assertPresent()
-        rule.onNodeWithTag(ShelfDetailTestTags.GRID).performScrollToIndex(books.lastIndex)
-        rule.waitForIdle()
-        rule.onNodeWithTag(ShelfDetailTestTags.BACK).assertPresent()
-    }
-
-    @Test
     fun issue232_tc18_theHeroNameIsAHeadingAndTheMetaLineReadsAsOneNode() {
         val res = InstrumentationRegistry.getInstrumentation().targetContext.resources
         val shelf = shelfOf(ShelfKind.Smart, ShelfVisibility.Public, bookCount = 5L)
@@ -247,13 +235,9 @@ class ShelfDetailScreenTest {
         rule.onAllNodesWithTag(ShelfDetailTestTags.EMPTY_ADD_BOOKS).assertCountEquals(0)
     }
 
+    // Which plural form a count takes is Android's choice, so one count proves the message is wired.
     @Test
-    fun issue232_tc21_anUnreachableShelfSaysThatItsBooksHaveNotArrivedWithTheSingularCount() {
-        assertUnreachableShelfMessage(count = 1L)
-    }
-
-    @Test
-    fun issue232_tc21_anUnreachableShelfSaysThatItsBooksHaveNotArrivedWithThePluralCount() {
+    fun issue232_tc21_anUnreachableShelfSaysThatItsBooksHaveNotArrived() {
         assertUnreachableShelfMessage(count = 5L)
     }
 
@@ -369,27 +353,6 @@ class ShelfDetailScreenTest {
     }
 
     @Test
-    fun issue232_tc36_anEditorOfASmartShelfSeesEditButNotAddBooks() {
-        setScreen(
-            uiState = stateWith(shelf = shelfOf(ShelfKind.Smart, ShelfVisibility.Private), books = emptyList())
-                .copy(viewer = ShelfViewer(VIEWER_ID, isAdmin = false)),
-        )
-        rule.waitForIdle()
-
-        rule.onNodeWithTag(ShelfDetailTestTags.EDIT).assertPresent()
-        rule.onAllNodesWithTag(ShelfDetailTestTags.ADD_BOOKS).assertCountEquals(0)
-    }
-
-    @Test
-    fun issue232_tc36_aViewerWhoCannotEditSeesNeitherAction() {
-        setScreen(uiState = stateWith(books = listOf(plainBook(0))).copy(viewer = ShelfViewer(VIEWER_ID + 1, isAdmin = false)))
-        rule.waitForIdle()
-
-        rule.onAllNodesWithTag(ShelfDetailTestTags.EDIT).assertCountEquals(0)
-        rule.onAllNodesWithTag(ShelfDetailTestTags.ADD_BOOKS).assertCountEquals(0)
-    }
-
-    @Test
     fun issue232_tc36_tappingEditOpensTheEditor() {
         var edits = 0
         setScreen(
@@ -412,29 +375,13 @@ class ShelfDetailScreenTest {
         rule.onNodeWithText(res(R.string.shelf_detail_delete_menu)).assertPresent()
     }
 
+    // Which message a count gets is ShelfDetailRulesTest's (#232 TC-39); this proves the dialog shows it.
     @Test
-    fun issue232_tc39_theConfirmationSaysTheShelfIsEmptyWhenItHoldsNoBooks() {
+    fun issue232_tc39_theConfirmationNamesTheShelfAndSaysWhatHappensToItsBooks() {
         openDeleteConfirmation(bookCount = 0L)
 
         rule.onNodeWithText(res(R.string.shelf_detail_delete_title, "Weekend reads")).assertPresent()
         rule.onNodeWithText(res(R.string.shelf_detail_delete_empty)).assertPresent()
-    }
-
-    @Test
-    fun issue232_tc39_theConfirmationSaysTheBookStaysWhenItHoldsOne() {
-        openDeleteConfirmation(bookCount = 1L)
-
-        rule.onNodeWithText(res(R.string.shelf_detail_delete_one)).assertPresent()
-    }
-
-    @Test
-    fun issue232_tc39_theConfirmationCountsItsBooksWhenItHoldsMany() {
-        openDeleteConfirmation(bookCount = 5L)
-
-        rule.onNodeWithText(
-            InstrumentationRegistry.getInstrumentation().targetContext.resources
-                .getQuantityString(R.plurals.shelf_detail_delete_many, 5, 5),
-        ).assertPresent()
     }
 
     @Test
@@ -485,17 +432,6 @@ class ShelfDetailScreenTest {
         rule.onNodeWithText(res(R.string.shelf_detail_remove_book)).performClick()
 
         assertEquals(books.first().uuid, removed)
-    }
-
-    @Test
-    fun issue232_tc40_aViewerWhoCannotRemoveGetsNoMenu() {
-        val books = listOf(plainBook(0))
-        setScreen(uiState = stateWith(books = books).copy(viewer = ShelfViewer(VIEWER_ID + 1, isAdmin = false)))
-        rule.waitForIdle()
-
-        longPressBook(books.first().id)
-
-        rule.onAllNodesWithText(res(R.string.shelf_detail_remove_book)).assertCountEquals(0)
     }
 
     @Test

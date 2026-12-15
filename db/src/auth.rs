@@ -28,7 +28,7 @@ pub use device::{
     validate_device_name, LIST_DEVICES_LIMIT, MAX_CLIENT_VERSION_CHARS, MAX_DEVICES_PER_USER,
     MAX_DEVICE_NAME_CHARS,
 };
-pub use login::verify_login;
+pub use login::{confirm_password, verify_login};
 pub use password::{hash_password, validate_password, validate_username, verify_password};
 pub use session::{
     create_impersonation_session, create_session, list_sessions_for_user, lookup_session,
