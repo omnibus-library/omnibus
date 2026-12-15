@@ -70,10 +70,3 @@ On Android, copying a Details value that was cut in the middle SHALL copy the wh
 #### Scenario: TalkBack on the Files row
 - **WHEN** TalkBack reaches the Files row of a book holding an EPUB and an M4B
 - **THEN** it reads "Files", then both filenames
-
-### Requirement: [Android] The tab holds only the Request slots and Details
-On Android, the tab SHALL show the "Not in the library" Request slots, then "Details", and nothing else: no section of per-format rows, no downloads, and no Export or Delete. When neither section applies, the tab SHALL be blank.
-
-#### Scenario: Book with several files
-- **WHEN** an Android reader opens the Files tab of an audiobook made of three files
-- **THEN** no section lists formats, and the Details Files row lists all three files

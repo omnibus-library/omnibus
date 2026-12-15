@@ -43,5 +43,5 @@ Each group is one PR. Groups 2, 3 and 4 don't depend on each other. "The case ta
 
 ## Workflow follow-up
 
-- Archive `list-every-file-in-details` before this change; both edit the same Android requirement in `book-files-tab`.
-- Archive with `/openspec-archive-change` once groups 1 to 5 have merged.
+- Archived before `list-every-file-in-details`, whose last tasks need a Mac. Its edit to the Android layout requirement was dropped from that change, because this one already carries the wording.
+- Still open when archived: 4.4, 5.1 and 5.2. The iOS screenshots and the three-client check need a Mac, and the Figma fold-in waits until the clients have merged.
