@@ -168,6 +168,9 @@
 .link-note.is-ok > [aria-hidden] {
   color: var(--ok);
 }
+.link-note.is-estimate > [aria-hidden] {
+  color: var(--accent);
+}
 .link-note.is-warn > [aria-hidden] {
   color: var(--warn);
 }

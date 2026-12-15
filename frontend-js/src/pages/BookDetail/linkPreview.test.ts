@@ -72,7 +72,7 @@ describe("linkPreview", () => {
 
       expect(audioAt(preview, "mapped")).toBe(38);
       expect(preview.note).toEqual({
-        tone: "warn",
+        tone: "estimate",
         text: "This preview is an estimate. The chapters of the files you've chosen are matched when you confirm.",
       });
     });

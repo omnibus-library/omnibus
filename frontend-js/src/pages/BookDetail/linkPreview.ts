@@ -10,7 +10,8 @@ export type MarkerKind = "reading" | "mapped" | "listened";
 
 export type LegendRow = { kind: MarkerKind; label: string; value: string };
 
-export type LinkNote = { tone: "ok" | "warn" | "plain"; text: string };
+/** How a jump will land: on matched chapters, close but estimated, or not at all while sync is paused. */
+export type LinkNote = { tone: "ok" | "warn" | "estimate"; text: string };
 
 /** One format from start to end; every place on it is a fraction of its length. */
 export type Lane = {
@@ -67,7 +68,7 @@ function noteFor(alignment: Alignment, served: boolean): LinkNote {
     };
   if (!served)
     return {
-      tone: "warn",
+      tone: "estimate",
       text: "This preview is an estimate. The chapters of the files you've chosen are matched when you confirm.",
     };
   if (match?.bySyncPoints)
@@ -81,7 +82,7 @@ function noteFor(alignment: Alignment, served: boolean): LinkNote {
       text: `${match.matched} of ${match.chapters} chapters matched — jumps land chapter-accurately.`,
     };
   return {
-    tone: "plain",
+    tone: "estimate",
     text:
       audioMarks > 0
         ? "The audio's chapter marks couldn't be aligned with this ebook — the mapping is a straight percent-for-percent estimate, so jumps land close, not exact."

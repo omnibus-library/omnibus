@@ -255,7 +255,7 @@ function LaneTrack({ lane }: { lane: Lane }) {
 const spoken = (legend: LegendRow[]) =>
   legend.map((row) => `${row.label} ${row.value}`).join(", ");
 
-const NOTE_MARK = { ok: "✓", warn: "!", plain: null } as const;
+const NOTE_MARK = { ok: "✓", warn: "!", estimate: "≈" } as const;
 
 function Preview({
   preview: { ebook, audio, legend, note },
@@ -264,7 +264,6 @@ function Preview({
   preview: LinkPreview;
   children?: ReactNode;
 }) {
-  const mark = NOTE_MARK[note.tone];
   return (
     <>
       <div
@@ -297,7 +296,7 @@ function Preview({
       )}
       {children}
       <p className={`link-note is-${note.tone}`} data-testid="alignment-note">
-        {mark && <span aria-hidden="true">{mark}</span>}
+        <span aria-hidden="true">{NOTE_MARK[note.tone]}</span>
         <span>{note.text}</span>
       </p>
     </>
