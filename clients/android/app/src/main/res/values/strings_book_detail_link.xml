@@ -1,0 +1,78 @@
+<resources>
+    <string name="book_detail_link_row_offer">Link book and audiobook</string>
+    <string name="book_detail_link_row_offer_detail">Carry your place across, chapter by chapter</string>
+    <string name="book_detail_link_row_linked">Book and audiobook linked</string>
+    <string name="book_detail_link_row_linked_detail">Your place carries across, chapter by chapter</string>
+    <string name="book_detail_link_row_check">Check the book and audiobook link</string>
+    <string name="book_detail_link_row_check_detail">The files changed since you linked them</string>
+
+    <string name="book_detail_link_title">Position sync</string>
+    <string name="book_detail_link_close">Close</string>
+    <string name="book_detail_link_loading">Loading position sync</string>
+    <string name="book_detail_link_load_error_title">Couldn\'t load position sync</string>
+    <string name="book_detail_link_load_error_message">How this book and its audiobook line up didn\'t load. Check your connection and try again.</string>
+    <string name="book_detail_link_retry">Try again</string>
+    <string name="book_detail_link_intro_off">Check that the mapped position lands about where it should, then confirm. Sync stays off until you do, and you can unlink any time.</string>
+    <string name="book_detail_link_intro_on">Check that the mapped position lands about where it should. Confirm again after a change, or unlink any time.</string>
+
+    <plurals name="book_detail_link_ebook_chapters">
+        <item quantity="one">Ebook · %d chapter</item>
+        <item quantity="other">Ebook · %d chapters</item>
+    </plurals>
+    <string name="book_detail_link_ebook_percent">Ebook · percent of text</string>
+    <!-- %1$s is the length, such as "11h 20m". -->
+    <string name="book_detail_link_audio_one">Audiobook · %1$s</string>
+    <!-- %1$d is the number of files, always more than one. %2$s is the length. -->
+    <string name="book_detail_link_audio_files">Audiobook · %1$d files · %2$s</string>
+    <!-- %1$s is the file name. %2$s is the length. -->
+    <string name="book_detail_link_audio_narration">Audiobook · %1$s · %2$s</string>
+    <string name="book_detail_link_reading">You\'re reading</string>
+    <string name="book_detail_link_mapped">Maps to the audio</string>
+    <string name="book_detail_link_listened">Last listened</string>
+    <string name="book_detail_link_reading_value">%1$d%%</string>
+    <string name="book_detail_link_mapped_value">≈ %1$s</string>
+    <!-- One marker read aloud: %1$s is its name, %2$s its value. -->
+    <string name="book_detail_link_a11y_place">%1$s: %2$s</string>
+    <string name="book_detail_link_no_places">Nothing to compare yet — read or listen a little first, and the positions will land on these lanes.</string>
+
+    <!-- %1$d is always more than one. -->
+    <string name="book_detail_link_choice_title">This book has %1$d audio files</string>
+    <string name="book_detail_link_sequence">One book, in sequence</string>
+    <string name="book_detail_link_sequence_detail">The files play one after another.</string>
+    <string name="book_detail_link_narrations">Different narrations</string>
+    <string name="book_detail_link_narrations_detail">Each file is the whole book. Pick the one to sync.</string>
+
+    <string name="book_detail_link_note_stale">The audio files changed since you linked — sync is paused, and the alignment re-checks when you confirm again.</string>
+    <string name="book_detail_link_note_unsaved">This preview is an estimate. The chapters of the files you\'ve chosen are matched when you confirm.</string>
+    <string name="book_detail_link_note_sync_points">Using your sync points — the audiobook\'s chapters didn\'t line up with the book\'s, so they\'re set aside.</string>
+    <string name="book_detail_link_note_matched">%1$d of %2$d chapters matched — jumps land chapter-accurately.</string>
+    <string name="book_detail_link_note_unaligned">The audio\'s chapter marks couldn\'t be aligned with this ebook — the mapping is a straight percent-for-percent estimate, so jumps land close, not exact.</string>
+    <string name="book_detail_link_note_no_marks">No chapter marks in the audio — the mapping is a straight percent-for-percent estimate, so jumps land close, not exact.</string>
+
+    <string name="book_detail_link_confirm">Looks right — sync positions</string>
+    <string name="book_detail_link_saving">Saving…</string>
+    <string name="book_detail_link_offline">You\'re offline. Linking needs a connection.</string>
+    <string name="book_detail_link_follow">Follow the other format</string>
+    <string name="book_detail_link_follow_detail">On, opening one format picks up where the other left off. Off keeps this alignment and just stops the jumps — Unlink is what discards it.</string>
+    <string name="book_detail_link_unlink">Unlink</string>
+    <string name="book_detail_link_unlinking">Unlinking…</string>
+    <string name="book_detail_link_unlink_question">Your ebook and audiobook will keep separate places again.</string>
+    <plurals name="book_detail_link_unlink_sync_points">
+        <item quantity="one">Your ebook and audiobook will keep separate places again. The sync point you set is discarded.</item>
+        <item quantity="other">Your ebook and audiobook will keep separate places again. The %d sync points you set are discarded.</item>
+    </plurals>
+    <string name="book_detail_link_keep">Keep linked</string>
+
+    <string name="book_detail_link_confirm_failed">Couldn\'t save the link. Try again.</string>
+    <string name="book_detail_link_confirm_failed_no_answer">No answer from the server. The link wasn\'t saved.</string>
+    <string name="book_detail_link_unlink_failed">Couldn\'t unlink them. Try again.</string>
+    <string name="book_detail_link_unlink_failed_no_answer">No answer from the server. They\'re still linked.</string>
+    <string name="book_detail_link_follow_failed">Couldn\'t save that. Try again.</string>
+    <string name="book_detail_link_follow_failed_no_answer">No answer from the server. The setting wasn\'t saved.</string>
+    <string name="book_detail_link_failed_book_changed">This book changed on the server. Check the preview and try again.</string>
+
+    <string name="book_detail_link_discard_title">Discard your change?</string>
+    <string name="book_detail_link_discard_message">You changed how the audio files fit together, but didn\'t confirm it.</string>
+    <string name="book_detail_link_discard_confirm">Discard</string>
+    <string name="book_detail_link_discard_keep">Keep editing</string>
+</resources>
