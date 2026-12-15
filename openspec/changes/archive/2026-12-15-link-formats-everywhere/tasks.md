@@ -31,9 +31,9 @@ Each group is one PR. Groups 2, 3 and 4 don't depend on each other. "The case ta
 
 ## 4. iOS: make the sheet match the spec (needs a Mac)
 
-- [ ] 4.1 Move the preview maths out of `AlignmentSheet.swift` into a pure builder that takes the choice on screen. Verify with `just ios-test`, `CrossFormatTests`: every row of the case table. The unsaved-choice, sync-points and missing-narration rows fail against today's logic first.
-- [ ] 4.2 Draw from it: a dashed mapped marker in the lane and the legend, file names instead of paths, the linked introduction, the "Nothing to compare yet" line, the offline line, and the lanes as one VoiceOver item. Offer a retry when loading fails, with no confirm button. Verify with `just ios-test` for the copy and label choices.
-- [ ] 4.3 Ask before unlinking with the system alert, "Keep linked" and "Unlink", saying how many sync points go. Verify with `just ios-test` for the message at 0, 1 and 3 sync points.
+- [x] 4.1 Move the preview maths out of `AlignmentSheet.swift` into a pure builder that takes the choice on screen. Verify with `just ios-test`, `CrossFormatTests`: every row of the case table. The unsaved-choice, sync-points and missing-narration rows fail against today's logic first.
+- [x] 4.2 Draw from it: a dashed mapped marker in the lane and the legend, file names instead of paths, the linked introduction, the "Nothing to compare yet" line, the offline line, and the lanes as one VoiceOver item. Offer a retry when loading fails, with no confirm button. Verify with `just ios-test` for the copy and label choices.
+- [x] 4.3 Ask before unlinking with the system alert, "Keep linked" and "Unlink", saying how many sync points go. Verify with `just ios-test` for the message at 0, 1 and 3 sync points.
 - [ ] 4.4 Run `/ios-validate`. Verify with screenshots of the sheet not linked, linked, with a narration chosen but not saved, stale, offline, and asking to unlink.
 
 ## 5. Wrap-up, with the last client to ship
@@ -43,5 +43,5 @@ Each group is one PR. Groups 2, 3 and 4 don't depend on each other. "The case ta
 
 ## Workflow follow-up
 
-- Archive `list-every-file-in-details` before this change; both edit the same Android requirement in `book-files-tab`.
-- Archive with `/openspec-archive-change` once groups 1 to 5 have merged.
+- Archived before `list-every-file-in-details`, whose last tasks need a Mac. Its edit to the Android layout requirement was dropped from that change, because this one already carries the wording.
+- Still open when archived: 4.4, 5.1 and 5.2. The iOS screenshots and the three-client check need a Mac, and the Figma fold-in waits until the clients have merged.

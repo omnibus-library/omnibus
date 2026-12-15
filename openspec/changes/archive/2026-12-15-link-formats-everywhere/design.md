@@ -8,7 +8,7 @@ See proposal.md for why. What shapes the approach:
 - **iOS is the reference** for copy and layout: `AlignmentSheet.swift`, `BookFilesTab.swift` (`linkRow`) and `BookDetailDerivations.swift` (`syncRow`). The bugs listed in the proposal were found by reading that code, not by running it, so each fix starts with a failing test.
 - **The web once had this dialog.** The retired client's version is in git at `17f2c0791^:frontend/src/components/alignment_modal/`. Its wording for the sync-points note and the empty preview is reused here.
 - **Single-file books can already be linked without the surface**: setting a sync point creates the link (`db/src/cross_format/declare.rs`). The spec records that as intended, so Unlink has to be reachable for a link the reader never confirmed.
-- **These writes are configuration** under [rule 08](../../../.claude/rules/08-offline-writes.md), so they never enter an outbox.
+- **These writes are configuration** under [rule 08](../../../../.claude/rules/08-offline-writes.md), so they never enter an outbox.
 
 ### The approved design
 
@@ -111,7 +111,7 @@ iOS offers it for any ebook. Web and Android ask for an EPUB, which is what the 
 
 ### `book-files-tab` and the in-flight change
 
-`list-every-file-in-details` MODIFIES `[Android] The tab holds only the Request slots and Details`, which this change renames. That change archives first: in the other order its delta would name a requirement that no longer exists. This change's text already carries its wording ("no section of per-format rows", and the three-file scenario).
+`list-every-file-in-details` MODIFIES `[Android] The tab holds only the Request slots and Details`, which this change renames. This change archived first, so that edit was dropped from the other change's delta, which would otherwise name a requirement that no longer exists.
 
 ## Risks / Trade-offs
 
