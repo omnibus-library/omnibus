@@ -181,3 +181,262 @@ struct FollowSwitchRuleTests {
         #expect(!AlignmentSheet.followWriteNeeded(current: nil, next: false))
     }
 }
+
+private let hour = 3600.0
+
+private func audioFile(
+    _ id: Int64, hours: Double, starts: [Double] = [], label: String? = nil
+) -> AlignmentAudioFile {
+    AlignmentAudioFile(
+        bookFileID: id, label: label ?? "file-\(id).m4b", durationSeconds: hours * hour, chapterStarts: starts
+    )
+}
+
+private func savedLink(
+    _ mode: CrossFormatLinkMode = .sequence, primary: Int64? = nil, stale: Bool = false
+) -> AlignmentLink {
+    AlignmentLink(mode: mode, primaryBookFileID: primary, stale: stale, confirmedAt: 1, follow: true)
+}
+
+/// The cases every client's preview is held to, from the link-formats design's table.
+@Suite("Link preview")
+struct LinkPreviewTests {
+    let three = [audioFile(1, hours: 2, starts: [0, hour]), audioFile(2, hours: 3, starts: [0]), audioFile(3, hours: 5, starts: [0])]
+    let anchors = [[0.2, 0.3], [0.6, 0.7]]
+    let match = AlignmentMatch(matched: 22, ebookChapters: 24, confidence: .chapterAnchored)
+
+    /// Linked in sequence over three files, read to 38%, with 22 chapters matched.
+    private var linked: AlignmentView {
+        AlignmentView(
+            link: savedLink(), anchorMatch: match, audioFiles: three,
+            reading: AlignmentPosition(percent: 38, clientUpdatedAt: 1), anchorPairs: anchors
+        )
+    }
+
+    /// Where the marker of `kind` stands, in tenths of a percent of the audio lane.
+    private func audioAt(_ preview: LinkPreview, _ kind: LinkPreview.MarkerKind) -> Int? {
+        preview.audio.markers.first { $0.kind == kind }.map { Int(($0.at * 1000).rounded()) }
+    }
+
+    private func value(_ preview: LinkPreview, _ kind: LinkPreview.MarkerKind) -> String? {
+        preview.legend.first { $0.kind == kind }?.value
+    }
+
+    @Test("the saved choice maps through the anchors and counts the matched chapters")
+    func savedChoiceUsesAnchors() {
+        let preview = LinkPreview.make(linked, choice: .sequence)
+        #expect(preview.ebook.markers == [.init(kind: .reading, at: 0.38)])
+        #expect(audioAt(preview, .mapped) == 480)
+        #expect(value(preview, .reading) == "38%")
+        #expect(value(preview, .mapped) == "\u{2248} 4h 48m")
+        #expect(preview.note == .matched(22, of: 24))
+        #expect(preview.note.text == "22 of 24 chapters matched — jumps land chapter-accurately.")
+    }
+
+    @Test("an unsaved choice maps percent for percent and says it is an estimate")
+    func unsavedChoiceIsAnEstimate() {
+        let preview = LinkPreview.make(linked, choice: .narration(2))
+        #expect(audioAt(preview, .mapped) == 380)
+        #expect(preview.note == .unsavedChoice)
+        #expect(preview.note.mark == "\u{2248}")
+    }
+
+    @Test("another narration than the saved one is unsaved, and so is any without a link")
+    func anotherNarrationIsUnsaved() {
+        var book = linked
+        book.link = savedLink(.narrations, primary: 1)
+        #expect(LinkPreview.make(book, choice: .narration(1)).note == .matched(22, of: 24))
+        #expect(LinkPreview.make(book, choice: .narration(2)).note == .unsavedChoice)
+        #expect(LinkPreview.make(book, choice: .sequence).note == .unsavedChoice)
+        book.link = nil
+        #expect(LinkPreview.make(book, choice: .sequence).note == .matched(22, of: 24))
+        #expect(LinkPreview.make(book, choice: .narration(1)).note == .unsavedChoice)
+    }
+
+    @Test("without anchors the mapped place is the reading place")
+    func noAnchors() {
+        var book = linked
+        book.anchorPairs = []
+        #expect(audioAt(LinkPreview.make(book, choice: .sequence), .mapped) == 380)
+    }
+
+    @Test("past the last anchor it heads for the end of the audio")
+    func pastTheLastAnchor() {
+        var book = linked
+        book.reading?.percent = 80
+        #expect(audioAt(LinkPreview.make(book, choice: .sequence), .mapped) == 850)
+    }
+
+    @Test("a stale link maps percent for percent and says so before anything else")
+    func staleLink() {
+        var book = linked
+        book.link = savedLink(stale: true)
+        let preview = LinkPreview.make(book, choice: .sequence)
+        #expect(audioAt(preview, .mapped) == 380)
+        #expect(preview.note == .filesChanged)
+        #expect(LinkPreview.make(book, choice: .narration(1)).note == .filesChanged)
+    }
+
+    @Test("the reader's own sync points are named, never 0 chapters matched")
+    func syncPointsNote() {
+        var book = linked
+        book.anchorMatch = AlignmentMatch(matched: 0, ebookChapters: 24, confidence: .userAnchored)
+        let note = LinkPreview.make(book, choice: .sequence).note
+        #expect(note == .syncPoints)
+        #expect(note.text.hasPrefix("Using your sync points"))
+    }
+
+    @Test("marks that don't align are told from no marks at all")
+    func estimateNotes() {
+        var book = linked
+        book.anchorMatch = nil
+        #expect(LinkPreview.make(book, choice: .sequence).note == .noMarks)
+        book.audioChapterMarks = 12
+        #expect(LinkPreview.make(book, choice: .sequence).note == .marksDontAlign)
+    }
+
+    @Test("a place in file 2 of 3 counts the file before it")
+    func listenedInSequence() {
+        var book = linked
+        book.listening = AlignmentAudioPosition(bookFileID: 2, seconds: hour, clientUpdatedAt: 1)
+        let preview = LinkPreview.make(book, choice: .sequence)
+        #expect(audioAt(preview, .listened) == 300)
+        #expect(value(preview, .listened) == "3h")
+    }
+
+    @Test("a place shows in the narration it was heard in and in no other")
+    func listenedInANarration() {
+        var book = linked
+        book.listening = AlignmentAudioPosition(bookFileID: 2, seconds: hour, clientUpdatedAt: 1)
+        #expect(value(LinkPreview.make(book, choice: .narration(2)), .listened) == "1h")
+        let other = LinkPreview.make(book, choice: .narration(1))
+        #expect(audioAt(other, .listened) == nil)
+        #expect(value(other, .listened) == nil)
+    }
+
+    @Test("a place naming no file is known only when the book has one")
+    func listenedWithoutAFile() {
+        var book = linked
+        book.listening = AlignmentAudioPosition(seconds: hour, clientUpdatedAt: 1)
+        #expect(audioAt(LinkPreview.make(book, choice: .sequence), .listened) == nil)
+        // Picking a narration can't tell which file it was either.
+        #expect(audioAt(LinkPreview.make(book, choice: .narration(1)), .listened) == nil)
+        book.audioFiles = [three[0]]
+        #expect(audioAt(LinkPreview.make(book, choice: .sequence), .listened) == 500)
+    }
+
+    @Test("the sheet opens on the saved choice, or the first file for a narration that is gone")
+    func openingChoice() {
+        var book = linked
+        #expect(LinkPreview.savedChoice(book) == .sequence)
+        book.link = savedLink(.narrations, primary: 3)
+        #expect(LinkPreview.savedChoice(book) == .narration(3))
+        book.audioFiles.removeLast()
+        #expect(LinkPreview.savedChoice(book) == .narration(1))
+        book.link = nil
+        #expect(LinkPreview.savedChoice(book) == .sequence)
+    }
+
+    @Test("one file is always a sequence, and never reads as unsaved")
+    func oneFile() {
+        var book = linked
+        book.audioFiles = [three[0]]
+        book.link = savedLink(.narrations, primary: 1)
+        #expect(LinkPreview.savedChoice(book) == .sequence)
+        #expect(LinkPreview.make(book, choice: .sequence).note == .matched(22, of: 24))
+    }
+
+    @Test("a book opened in neither format has no markers and nothing to name")
+    func noPlaces() {
+        let preview = LinkPreview.make(AlignmentView(audioFiles: three), choice: .sequence)
+        #expect(preview.ebook.markers.isEmpty)
+        #expect(preview.audio.markers.isEmpty)
+        #expect(preview.legend.isEmpty)
+    }
+
+    @Test("audio of no known length draws an empty lane")
+    func noLength() {
+        var book = linked
+        book.audioFiles = [audioFile(1, hours: 0, starts: [0])]
+        let preview = LinkPreview.make(book, choice: .sequence)
+        #expect(preview.audio.ticks.isEmpty)
+        #expect(preview.audio.markers.isEmpty)
+        #expect(preview.legend.map(\.kind) == [.reading])
+    }
+
+    @Test("the audio lane marks where chapters and files start for the choice on screen")
+    func audioLane() {
+        let sequence = LinkPreview.make(linked, choice: .sequence).audio
+        #expect(sequence.ticks == [0, 0.1, 0.2, 0.5])
+        #expect(sequence.boundaries == [0.2, 0.5])
+        #expect(sequence.label == "Audiobook · 3 files · 10h")
+        let one = LinkPreview.make(linked, choice: .narration(1)).audio
+        #expect(one.ticks == [0, 0.5])
+        #expect(one.boundaries.isEmpty)
+    }
+
+    @Test("a narration is named by its file, not its folders")
+    func fileNames() {
+        var book = linked
+        let label = "Frank Herbert/Dune/Dune (Full Cast).m4b"
+        book.audioFiles = [audioFile(1, hours: 21, label: label), three[1]]
+        #expect(LinkPreview.fileName(book.audioFiles[0]) == "Dune (Full Cast).m4b")
+        #expect(
+            LinkPreview.make(book, choice: .narration(1)).audio.label == "Audiobook · Dune (Full Cast).m4b · 21h"
+        )
+    }
+
+    @Test("the ebook lane counts its chapters, or says it has none to count")
+    func ebookLane() {
+        var book = linked
+        #expect(LinkPreview.make(book, choice: .sequence).ebook.label == "Ebook · percent of text")
+        let chapters = (0..<200).map { AlignmentEbookChapter(title: "\($0)", percent: Double($0) / 2) }
+        book.ebook = AlignmentEbook(totalChars: 1, chapters: chapters)
+        let many = LinkPreview.make(book, choice: .sequence).ebook
+        #expect(many.label == "Ebook · 200 chapters")
+        #expect(many.ticks.count <= 48)
+        book.ebook?.chapters = Array(chapters.prefix(1))
+        #expect(LinkPreview.make(book, choice: .sequence).ebook.label == "Ebook · 1 chapter")
+    }
+
+    @Test("the lanes read aloud name the same places as the legend")
+    func spokenLanes() {
+        var book = linked
+        book.audioFiles = [audioFile(1, hours: 10)]
+        book.listening = AlignmentAudioPosition(bookFileID: 1, seconds: 3 * hour + 17 * 60, clientUpdatedAt: 1)
+        #expect(
+            LinkPreview.make(book, choice: .sequence).spoken
+                == "Ebook · percent of text. Audiobook · 10h. You're reading: 38%. "
+                + "Maps to the audio: \u{2248} 4h 48m. Last listened: 3h 17m"
+        )
+    }
+}
+
+@Suite("Link sheet copy")
+struct LinkSheetCopyTests {
+    @Test("the introduction says sync is off only when nothing syncs")
+    func intro() {
+        #expect(LinkSheetCopy.intro(nil).contains("Sync stays off until you do"))
+        #expect(LinkSheetCopy.intro(savedLink(stale: true)).contains("Sync stays off until you do"))
+        #expect(!LinkSheetCopy.intro(savedLink()).contains("Sync stays off"))
+    }
+
+    @Test("unlinking says how many sync points go", arguments: [
+        (0, "Your ebook and audiobook will keep separate places again."),
+        (1, "Your ebook and audiobook will keep separate places again. The sync point you set is discarded."),
+        (3, "Your ebook and audiobook will keep separate places again. The 3 sync points you set are discarded."),
+    ] as [(Int64, String)])
+    func unlinkQuestion(syncPoints: Int64, expected: String) {
+        #expect(LinkSheetCopy.unlinkQuestion(syncPoints: syncPoints) == expected)
+    }
+
+    @Test("a write with no answer says what didn't happen; a refusal says why")
+    func writeFailures() {
+        #expect(LinkWrite.confirm.failure(APIError.offline) == "No answer from the server. The link wasn't saved.")
+        #expect(
+            LinkWrite.unlink.failure(APIError.transport("The connection was lost."))
+                == "No answer from the server. They're still linked."
+        )
+        #expect(LinkWrite.follow.failure(APIError.http(status: 409, message: "Not linked")) == "Not linked")
+    }
+}
