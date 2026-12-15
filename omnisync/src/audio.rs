@@ -3,7 +3,8 @@
 //! sits in memory. The timeline is the manifest's: each part starts where
 //! the parts before it end by their listed durations, so a part that
 //! decodes short is padded with silence (and a long one cut) to keep every
-//! later part on its offset. ffmpeg is the server's (`OMNIBUS_FFMPEG_PATH`).
+//! later part on its offset. Within a part, ffmpeg holds the samples to the
+//! file's own timestamps. ffmpeg is the server's (`OMNIBUS_FFMPEG_PATH`).
 
 use std::io::Read;
 use std::path::PathBuf;
@@ -68,6 +69,11 @@ struct Running {
     exact: Option<usize>,
 }
 
+/// Trim overlapping packets and fill gaps once they add up to 0.1 s, never
+/// stretching. Raw output drops timestamps, and a file joined from chapters
+/// can hold seconds more samples than its timeline, the one players seek on.
+const FOLLOW_TIMESTAMPS: &str = "aresample=async=1:min_hard_comp=0.1";
+
 /// Tolerance for a stretch ending at its last part's end (manifest
 /// durations are rounded).
 const END_SLACK: f64 = 0.05;
@@ -116,7 +122,8 @@ impl Decoder {
         if let Some(len) = cut.length {
             cmd.arg("-t").arg(format!("{len:.3}"));
         }
-        cmd.args(["-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"])
+        cmd.args(["-vn", "-af", FOLLOW_TIMESTAMPS])
+            .args(["-ac", "1", "-ar", "16000", "-f", "f32le", "-"])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
