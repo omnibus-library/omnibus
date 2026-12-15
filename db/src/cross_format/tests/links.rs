@@ -158,6 +158,50 @@ async fn reconfirm_keeps_follow_and_clears_anchors_only_when_the_audio_set_chang
 }
 
 #[tokio::test]
+async fn confirm_link_keeps_follow_off_when_the_reader_turned_it_off() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid, audio) = seed_dual_book(&pool, &[1_000.0]).await;
+    upsert_link(&pool, user, &uuid, CrossFormatLinkMode::Sequence, None)
+        .await
+        .unwrap();
+    assert!(set_follow(&pool, user, &uuid, false).await.unwrap());
+
+    let link = upsert_link(&pool, user, &uuid, CrossFormatLinkMode::Sequence, None)
+        .await
+        .unwrap();
+    assert!(!link.follow);
+
+    // A stale link too: the files changed, the reader's setting did not.
+    sqlx::query("UPDATE book_files SET mtime_epoch = 777 WHERE id = ?")
+        .bind(audio[0])
+        .execute(&pool)
+        .await
+        .unwrap();
+    let link = upsert_link(&pool, user, &uuid, CrossFormatLinkMode::Sequence, None)
+        .await
+        .unwrap();
+    assert!(!link.follow);
+}
+
+#[tokio::test]
+async fn confirm_link_turns_follow_on_after_an_unlink() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid, _) = seed_dual_book(&pool, &[1_000.0]).await;
+    upsert_link(&pool, user, &uuid, CrossFormatLinkMode::Sequence, None)
+        .await
+        .unwrap();
+    set_follow(&pool, user, &uuid, false).await.unwrap();
+    assert!(delete_link(&pool, user, &uuid).await.unwrap());
+
+    let link = upsert_link(&pool, user, &uuid, CrossFormatLinkMode::Sequence, None)
+        .await
+        .unwrap();
+    assert!(link.follow);
+}
+
+#[tokio::test]
 async fn reordering_audio_files_reads_as_a_different_set_and_clears_anchors() {
     let pool = init_db("sqlite::memory:").await.unwrap();
     let user = seed_user(&pool, "alice").await;
