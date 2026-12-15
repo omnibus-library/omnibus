@@ -57,9 +57,13 @@ Availability isn't part of decoding. It is a filter applied when rendering (see 
 
 ### Packing
 - `pack(items, columns) -> [Placement]` is a first-fit dense packer: each item takes the first row-major position where its `w×h` fits, so a later 1×1 backfills a gap an earlier 2×1 left. It's the same rule as iOS's home screen, and the A2 comps were drawn with it.
-- The column count is 3 below 600pt/dp and 6 at 600 and up. A two-screen device packs one 3-column grid per screen: it fills the first screen, and the remaining items continue on the second. The packer runs once per screen, so nothing lands on the hinge.
-- Cell size and gutters come from the comps: 112pt cells with 12pt gutters on a 402pt phone. On the Duo the cell is scaled to fit each screen.
-- The packer is pure, so both platforms test it with the same table of layouts, including those in the A2 row (Starting Set, Club First, Requests First, All Small, Big Picture).
+- There are always 3 columns. Below 600pt/dp Home is one scroll: `pack(items, columns: 3)` with no page breaks.
+- At 600 and up Home shows pages: `paginate(items, rowsPerPage)` packs the same way, but with a barrier every `rowsPerPage` rows. A widget that would cross it starts the next page, and later, smaller widgets still backfill the gap. If the page count comes out odd, the last page is split at the row boundary nearest its middle that no widget crosses, the extra row going to the leading side; a one-row last page stays whole.
+- Odd pages stack on the leading side and even pages on the trailing side, in two columns that scroll together, so an open phone shows pages 1 and 2 and a page down shows 3 and 4.
+- `rowsPerPage` is the number of rows that fit the height Home has on screen. Each page is half the window wide, or one screen of a two-screen device. It's worked out when laying out and never stored, so the same layout opens the same way on any device.
+- **Why pages, not 6 columns:** the leading screen of an open phone matches the closed phone, and a long Home reads like a book. **Why split a lone last page:** a short Home, the Starting Set included, would otherwise open with the trailing screen blank.
+- Cell size and gutters come from the comps: 112pt cells with 12pt gutters on a 402pt phone, 101pt cells on each screen of the iPhone Duo.
+- The packer is pure, so both platforms test it with the same table of layouts, including those in the A2 row (Starting Set, Club First, Requests First, All Small, Big Picture) and the two iPhone Duo rows (a short Home and a long one).
 
 ### Availability
 `available(kind, context) -> Bool` reads three facts:

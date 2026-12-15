@@ -24,12 +24,14 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - an unseen kind goes to the tray and sets the pencil dot;
   - an unavailable kind is filtered when rendering but kept in storage;
   - the Starting Set without clubs and without requests.
-- [ ] 2.2 `Features/Home/HomePacker.swift`: `pack(items:columns:)`, plus splitting into two screens. Tests in `omnibusTests/HomePackerTests.swift`:
+- [ ] 2.2 `Features/Home/HomePacker.swift`: `pack(items:columns:)` and `paginate(items:rowsPerPage:)`. Tests in `omnibusTests/HomePackerTests.swift`:
   - the shared table: Starting Set, Club First, Requests First, All Small and Big Picture at 3 columns;
-  - the Starting Set at 6 columns;
-  - the Duo split across two screens;
-  - a later 1×1 backfilling a gap.
-- [ ] 2.3 `Features/Home/HomeView.swift`: the grid, the page wash (`ContinueHero`'s `washTone` rule), the pencil with its dot, and the reset toast. Then `AppTab` in `OmnibusTabBar.swift` becomes Home, Library, Search, You (Stats leaves the bar), and `MainTabView` starts on Home. A UI test in `omnibusUITests`: a fresh install lands on Home showing the Starting Set.
+  - a later 1×1 backfilling a gap;
+  - the Starting Set on one lone page, split 3 rows and 2;
+  - the long iPhone Duo layout: pages 1 and 2 full, and a last page split into Series, then Authors and Scanner;
+  - a 3×2 pushed past a page break, with a later 1×1 filling the row it left;
+  - a one-row last page left whole.
+- [ ] 2.3 `Features/Home/HomeView.swift`: the grid as one scroll, or two pages side by side scrolling together from 600pt, the page wash (`ContinueHero`'s `washTone` rule), the pencil with its dot, and the reset toast. Then `AppTab` in `OmnibusTabBar.swift` becomes Home, Library, Search, You (Stats leaves the bar), and `MainTabView` starts on Home. A UI test in `omnibusUITests`: a fresh install lands on Home showing the Starting Set.
 - [ ] 2.4 The widgets, one view per kind under `Features/Home/Widgets/`, each with its own cache-first loader, skeleton, error and empty states. Current Read at 3×2 reuses `ContinueHero`, and swipes with page dots at every size. Unit tests:
   - the Requests fold (Chosen into On its way, Cancelled out of the pie and the total, slices in the Requests page's groups and tones);
   - the Shelves pick (favorites, then recently updated, the count per size);
@@ -48,7 +50,7 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
 
 - [ ] 3.1 `data/home/`: the `HomeLayout` model, kotlinx-serialization JSON, the DataStore, and the three-step decode, with `StartingSet` and `available`. Unit tests in `src/test/.../data/home/HomeLayoutTest.kt`, mirroring 2.1 case for case.
 - [ ] 3.2 `feature/home/HomePacker.kt`. Tests in `src/test/.../feature/home/HomePackerTest.kt`, mirroring 2.2's table.
-- [ ] 3.3 `feature/home/HomeScreen.kt` and `HomeViewModel.kt`: the grid at 3 and 6 columns beside `OmnibusNavigationRail`, the wash through `ui/theme/Oklch.kt`, the pencil dot, and the reset toast as a Snackbar. `ShellTab` becomes Home, Library, Search, You with `Start = Home`, on the tab bar and the rail. Tests:
+- [ ] 3.3 `feature/home/HomeScreen.kt` and `HomeViewModel.kt`: the grid as one scroll, or two pages side by side scrolling together from 600dp, beside `OmnibusNavigationRail`, the wash through `ui/theme/Oklch.kt`, the pencil dot, and the reset toast as a Snackbar. `ShellTab` becomes Home, Library, Search, You with `Start = Home`, on the tab bar and the rail. Tests:
   - a `ShellTab` test for the order and start tab;
   - screenshot tests in `screenshotTest` for the Starting Set at 412dp and 851dp, in Atrium and Light.
 - [ ] 3.4 The widgets under `feature/home/widgets/`, with the same states as 2.4. Current Read reuses `ContinueCards`' hero. Unit tests mirror 2.4.

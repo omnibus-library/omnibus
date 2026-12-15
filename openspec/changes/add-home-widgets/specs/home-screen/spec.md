@@ -32,20 +32,43 @@ iOS and Android Settings SHALL have a "Start on Library" toggle, stored only on 
 - **WHEN** a reader turns the toggle on on their iPhone
 - **THEN** their Android phone still opens on Home
 
-### Requirement: The grid has three columns, six on wide screens
-Home SHALL lay widgets on a grid of square cells. Below 600 points or dp of width the grid SHALL have 3 columns. At 600 and wider it SHALL have 6 columns at the same cell size. A device that shows two separate screens SHALL get one 3-column grid per screen, and no widget SHALL span the hinge.
+### Requirement: Home scrolls, and wide screens show two pages side by side
+Home SHALL lay widgets on a grid of square cells, 3 columns wide, and SHALL scroll vertically. Below 600 points or dp of width, Home SHALL be a single scroll. At 600 and wider (an open fold, a two-screen device open flat, a tablet) Home SHALL be cut into pages, each as many rows as fit one screen's height, and SHALL show two pages side by side: odd pages on the leading side, even pages on the trailing side, both scrolling together. No widget SHALL span the hinge or the gap between the two pages.
 
 #### Scenario: Phone
 - **WHEN** Home is shown 402 points wide
-- **THEN** the grid has 3 columns
+- **THEN** it is one 3-column scroll with no page breaks
+
+#### Scenario: Opening the phone
+- **WHEN** a reader opens an iPhone Duo flat and their layout runs longer than two screens
+- **THEN** the leading screen shows page 1 and the trailing screen shows page 2
+
+#### Scenario: Scrolling a page down
+- **WHEN** the reader then scrolls down one page
+- **THEN** both screens move together, and they show pages 3 and 4
 
 #### Scenario: Open Pixel Fold
 - **WHEN** Home is shown 851dp wide on one continuous screen
-- **THEN** the grid has 6 columns, with the navigation rail at the leading edge
+- **THEN** it shows two pages side by side, with the navigation rail at the leading edge
 
-#### Scenario: Two-screen device open flat
-- **WHEN** Home is shown across two screens separated by a hinge
-- **THEN** each screen holds its own 3-column grid and the layout continues from the first screen onto the second
+#### Scenario: Closing the phone
+- **WHEN** a reader closes the phone
+- **THEN** Home is one scroll again, with the same widgets in the same order
+
+### Requirement: Pages break between rows, and the last page is shared out
+When Home shows pages, a widget that doesn't fit in the rows left on a page SHALL start the next page, and a later, smaller widget SHALL still fill the gap it left. When the last page would sit alone on the leading side, its rows SHALL be split between the two sides at the row boundary nearest its middle that no widget crosses, with the extra row going to the leading side, so the trailing screen isn't left blank. A last page of a single row SHALL stay whole on the leading side.
+
+#### Scenario: A short Home
+- **WHEN** the Starting Set (five rows) is shown on an open iPhone Duo
+- **THEN** Current Read, Clubs and Requests sit on the leading screen, and Wishlist, Stats and Shelves on the trailing screen
+
+#### Scenario: A widget can't be cut
+- **WHEN** the last page holds Series at 3×2, then Authors at 2×1 and Scanner at 1×1
+- **THEN** Series takes the leading page and Authors and Scanner the trailing page
+
+#### Scenario: Pushed past a page break
+- **WHEN** a 3×2 widget comes next and one row is left on the page
+- **THEN** it starts the next page, and a later 1×1 may fill the row it left
 
 ### Requirement: Widgets pack densely in layout order
 Home SHALL place widgets in the order of the reader's layout, each at the first free position that fits it, scanning rows top to bottom and columns from the leading edge. A later, smaller widget SHALL fill a gap an earlier, wider widget left. The same layout SHALL reflow to every grid width without being edited.
@@ -54,9 +77,9 @@ Home SHALL place widgets in the order of the reader's layout, each at the first 
 - **WHEN** a 3-column layout is Clubs 2×1, Shelves 3×1, Wishlist 1×1
 - **THEN** Wishlist sits beside Clubs on the first row and Shelves takes the second row
 
-#### Scenario: Same layout, wider grid
-- **WHEN** a layout made on a phone is shown on a 6-column grid
-- **THEN** the widgets keep their order and sizes and pack into 6 columns
+#### Scenario: Same layout, wider screen
+- **WHEN** a layout made on a closed phone is shown with the phone open
+- **THEN** the widgets keep their order and sizes and pack into pages
 
 ### Requirement: The top of Home takes the leading book's tone
 When the first widget on Home is about one book, the top of the page SHALL take that book's CoverIdentity tone, at the lightness the theme uses for tone washes on dark or light grounds. Current Read leads with its current book, and Clubs with the club's current book. When no single book leads, there SHALL be no wash.

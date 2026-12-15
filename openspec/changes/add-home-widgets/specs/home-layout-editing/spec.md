@@ -46,6 +46,10 @@ In edit mode, a long-press on a widget SHALL pick it up, and dropping it SHALL m
 - **WHEN** a reader drags Current Read below Clubs
 - **THEN** the layout order becomes Clubs, Current Read, and the page wash follows Clubs' book
 
+#### Scenario: Drag across to the other screen
+- **WHEN** Home shows two pages side by side and a reader drags a widget from page 1 onto page 2
+- **THEN** the widget moves later in the layout order, and closing the phone shows it at that place in the single scroll
+
 ### Requirement: The layout is saved on the device
 The layout SHALL be stored on the device only: an ordered list of widgets, each with its size and options, plus the tray's last sizes. It SHALL NOT be sent to the server or synced. Every edit SHALL be saved when Done is tapped, and edit mode SHALL work offline.
 
