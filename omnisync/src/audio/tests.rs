@@ -85,6 +85,42 @@ fn decoder_pads_a_short_part_to_its_listed_duration() {
     );
 }
 
+/// A 10 s tone in packets of 1,600 samples (0.1 s), timed in samples by
+/// `ts`, an expression over `N`, the packet's number.
+fn retimed(path: &Path, ts: &str) -> bool {
+    Command::new("ffmpeg")
+        .args(["-v", "error", "-y", "-f", "lavfi", "-i"])
+        .arg("sine=frequency=440:duration=10:sample_rate=16000:samples_per_frame=1600")
+        .args(["-c:a", "pcm_s16le", "-bsf:a"])
+        .arg(format!("setts=ts={ts}"))
+        .arg(path)
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// Files joined from chapters overlap their packets a little at each join,
+/// so counting samples runs late of the place a player seeks to.
+#[test]
+fn decoder_follows_the_files_timestamps_not_its_sample_count() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    // At every tenth packet the rest move 0.05 s (800 samples) earlier, or later.
+    for (name, step, seconds) in [("overlap.mka", -800, 9.55), ("gap.mka", 800, 10.45)] {
+        let file = dir.path().join(name);
+        if !retimed(&file, &format!("N*1600+floor(N/10)*{step}")) {
+            eprintln!("skipping: ffmpeg isn't available");
+            return;
+        }
+        let mut d = Decoder::range(&[part(&file.to_string_lossy(), 0.0, seconds)], 0.0, seconds);
+        let mut buf = Vec::new();
+        while d.read(&mut buf, 5000).expect("decodes") > 0 {}
+        let got = buf.len() as f64 / SAMPLE_RATE as f64;
+        assert!(
+            (got - seconds).abs() <= 0.11,
+            "{name}: {got} s for {seconds} s"
+        );
+    }
+}
+
 #[test]
 fn decoder_reports_ffmpeg_failure_for_unreadable_file() {
     let dir = tempfile::tempdir().expect("tempdir");

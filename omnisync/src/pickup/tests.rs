@@ -3,8 +3,8 @@ use crate::tokenizer::{Piece, PieceKind};
 
 use super::*;
 
-/// `n` sentences of three words each, `<region>0` to `<region>{3n-1}`.
-fn region(name: &str, n: usize) -> Vec<Vec<String>> {
+/// `n` sentences of three words each, `<name>0` to `<name>{3n-1}`.
+fn text_of(name: &str, n: usize) -> Vec<Vec<String>> {
     (0..n)
         .map(|k| (0..3).map(|w| format!("{name}{}", 3 * k + w)).collect())
         .collect()
@@ -25,8 +25,8 @@ fn tokenizer() -> Tokenizer {
 }
 
 #[test]
-fn pick_up_searches_only_ahead_within_the_region() {
-    let (tokenizer, text) = (tokenizer(), region("a", 12));
+fn pick_up_searches_only_ahead() {
+    let (tokenizer, text) = (tokenizer(), text_of("a", 12));
     let pick_up = PickUp::new(&tokenizer, &text);
     let back = heard(&text, 2, 5);
     assert_eq!(pick_up.best(&back, 1), Some(2), "ahead of sentence 1");
@@ -35,14 +35,17 @@ fn pick_up_searches_only_ahead_within_the_region() {
     let twice = [text.clone(), text[2..5].to_vec()].concat();
     let pick_up = PickUp::new(&tokenizer, &twice);
     assert_eq!(pick_up.best(&back, 6), Some(12));
-    // Text of the next region isn't in this region's index.
-    let next = region("b", 12);
-    assert_eq!(pick_up.best(&heard(&next, 2, 5), 0), None);
+    let other = text_of("b", 12);
+    assert_eq!(
+        pick_up.best(&heard(&other, 2, 5), 0),
+        None,
+        "not in the book"
+    );
 }
 
 #[test]
 fn pick_up_restarts_at_the_sentence_of_the_first_shared_ngram() {
-    let (tokenizer, text) = (tokenizer(), region("a", 20));
+    let (tokenizer, text) = (tokenizer(), text_of("a", 20));
     let pick_up = PickUp::new(&tokenizer, &text);
     // Misheard words around the stretch, and one inside it.
     let mut words = vec!["x".to_string(), "y".to_string()];

@@ -64,8 +64,7 @@ reference words (`words`, end exclusive), or drops the whole file.
 `omnisync abridge` cuts at the middle of the silence either side (at least
 0.3 s, so no word is split), shifts the later reference times, and prints
 the ffmpeg filters that keep the rest; the script re-encodes the kept audio
-as 64 kbps MP3 with its tags stripped, so, like the full set, the files pair
-no chapters and the book aligns as one stream. The plan keeps 70.2% of the
+as 64 kbps MP3 with its tags stripped. The plan keeps 70.2% of the
 reference's words. Nothing derived is kept: it all lands under
 `$CARGO_TARGET_DIR/omnisync-eval/abridged/`.
 

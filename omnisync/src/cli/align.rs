@@ -1,6 +1,6 @@
 //! `omnisync align`: the worker protocol. Reads the manifest, checks the
-//! model bundle, streams each chapter pair's audio through ffmpeg and the
-//! search, and prints JSON lines: `progress`, `segment`s, then a `summary`.
+//! model bundle, streams the audio through ffmpeg and the search, and
+//! prints JSON lines: `progress`, `segment`s, then a `summary`.
 //! On failure it prints one `error` line in plain words (the reason readers
 //! see, never a path; the detail goes to stderr) and exits non-zero.
 //! A run that falls short of the bars is still a summary, with its text and
@@ -72,7 +72,7 @@ fn run(flags: &Flags, out: &mut dyn Write) -> anyhow::Result<Report> {
         &prepared,
         &tokenizer,
         model,
-        |from, to| Decoder::range(&parts, from, to),
+        Decoder::range(&parts, 0.0, prepared.total_seconds),
         |event| write_event(out, event),
     )
 }

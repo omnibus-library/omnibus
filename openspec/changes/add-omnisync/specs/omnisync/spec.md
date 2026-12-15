@@ -121,8 +121,19 @@ When the audio leaves out a stretch of the ebook's text, matching SHALL find whe
 - **THEN** the words after the cut match, and the three pages are unmatched
 
 #### Scenario: A whole chapter cut
-- **WHEN** a recording leaves out chapter 14 entirely, and the ebook's chapters don't pair with the audio's chapter marks
+- **WHEN** a recording leaves out chapter 14 entirely
 - **THEN** matching picks up again at chapter 15
+
+### Requirement: Matching doesn't depend on chapter labels
+Matching SHALL find its place from the words spoken, and SHALL NOT depend on the audio's chapter marks agreeing with the ebook's chapters.
+
+#### Scenario: Audio numbers its front matter
+- **WHEN** an audiobook labels its credits and prologue "Chapter 1" to "Chapter 3", so the book's chapter 1 is its "Chapter 4"
+- **THEN** the book's chapter 1 matches the audio of "Chapter 4"
+
+#### Scenario: Tracks labelled as chapters
+- **WHEN** a 32-chapter book's recording is 12 tracks labelled "Chapter 1" to "Chapter 12"
+- **THEN** every chapter the recording narrates matches where it is spoken
 
 ### Requirement: A map is judged on its text and its audio
 Text matched SHALL be the share of the ebook's narrated words the map matched, leaving out a trailing run of whole documents with almost none of their words matched, up to 15% of the narrated words. Audio matched SHALL be the share of the audio, in 30-second stretches, holding a matched word. A generation SHALL fail, with a reason giving the share, when audio matched is below 80% or text matched is below 50%, and SHALL NOT be used.
