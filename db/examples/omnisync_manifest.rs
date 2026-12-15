@@ -2,7 +2,7 @@
 //! files, the way the server does, and print it as JSON. Indexes the files
 //! with the real scanners into an in-memory database (audio parts and
 //! chapters, then the EPUB's spine and chapters as the worker's backfill would) from a scratch copy, files them under one book, and runs the real
-//! `build_manifest`, so text offsets and chapter pairs are what a server
+//! `build_manifest`, so the text and its offsets are what a server
 //! would hand `omnisync align`. Paths in the output are the originals.
 //!
 //! ```text
@@ -60,10 +60,9 @@ async fn main() -> anyhow::Result<()> {
         }
     }
     eprintln!(
-        "omnisync_manifest: {} documents, {} audio files, {} chapter pairs",
+        "omnisync_manifest: {} documents, {} audio files",
         manifest.documents.len(),
-        manifest.audio.len(),
-        manifest.chapters.len()
+        manifest.audio.len()
     );
     println!("{}", serde_json::to_string(&manifest)?);
     Ok(())

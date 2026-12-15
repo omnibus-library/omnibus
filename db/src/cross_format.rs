@@ -24,7 +24,6 @@ mod tests;
 pub use alignment::alignment_view;
 // Position resolution has the same question to answer as the anchor matcher:
 // whether a file's marks are real chapters or the indexer's per-part filler.
-pub(crate) use anchors::chapter_anchor_pairs;
 pub(crate) use anchors::is_synthetic_title;
 pub use declare::declare_sync_point;
 pub use follow::{follow_position, FollowPosition};

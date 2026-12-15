@@ -81,7 +81,7 @@ async fn manifest_offsets_match_spine_stats_ruler() {
 }
 
 #[tokio::test]
-async fn manifest_falls_back_to_one_stream_when_chapters_do_not_pair() {
+async fn manifest_puts_the_audio_files_on_one_timeline() {
     let pool = init_db("sqlite::memory:").await.unwrap();
     let path = fixture_epub("omnisync_manifest_stream");
     let dir = path.parent().unwrap();
@@ -116,7 +116,6 @@ async fn manifest_falls_back_to_one_stream_when_chapters_do_not_pair() {
 
     let manifest = build_manifest(&pool, book_id, epub, &[a, b]).await.unwrap();
 
-    assert!(manifest.chapters.is_empty());
     let audio: Vec<(i64, f64)> = manifest
         .audio
         .iter()

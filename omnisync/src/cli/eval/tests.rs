@@ -157,7 +157,6 @@ fn eval_coverage_leaves_out_an_unnarrated_tail_like_align() {
                 duration_seconds: 60.0,
             }],
         }],
-        chapters: Vec::new(),
     };
     // 87 of 100 words; the unnarrated last tenth leaves 87 of 90.
     let segments = [segment(1, 87, 87), segment(1, 3, 0)];
