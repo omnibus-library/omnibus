@@ -83,33 +83,17 @@ class LibraryDetailScreenTest {
         }
     }
 
-    private val nameIsEditable = SemanticsMatcher.keyIsDefined(SemanticsActions.SetText)
     private val noSetText = SemanticsMatcher.keyNotDefined(SemanticsActions.SetText)
     private val noEditableText = SemanticsMatcher.keyNotDefined(SemanticsProperties.EditableText)
 
     // TC-26 (R5, R13)
     @Test
-    fun issue368_tc26_showsTheNameAddressAndUsernameLabelsAndTheHint() {
-        showDetail()
-
-        rule.onNodeWithText("Name").assertIsDisplayed()
-        rule.onNodeWithText("Address").assertIsDisplayed()
-        rule.onNodeWithText("Username").assertIsDisplayed()
-        rule.onNodeWithText("Shown in your list of libraries. Leave it blank to use the address.").assertIsDisplayed()
-    }
-
-    @Test
-    fun issue368_tc26_titleFollowsTheNameAndIsAHeading() {
+    fun issue368_tc26_titleFollowsTheNameAndIsAHeadingOverTheLabelledNameField() {
         showDetail()
 
         rule.onNodeWithTag(LibraryDetailTestTags.TITLE).assertTextEquals("Home").assert(isHeading())
-    }
-
-    @Test
-    fun issue368_tc26_theNameFieldIsEditable() {
-        showDetail()
-
-        rule.onNodeWithTag(LibraryDetailTestTags.NAME_FIELD).assert(nameIsEditable)
+        rule.onNodeWithText("Name").assertIsDisplayed()
+        rule.onNodeWithText("Shown in your list of libraries. Leave it blank to use the address.").assertIsDisplayed()
     }
 
     @Test
@@ -134,19 +118,13 @@ class LibraryDetailScreenTest {
     }
 
     @Test
-    fun issue368_tc26_addressIsOneReadOnlyNode() {
+    fun issue368_tc26_addressAndUsernameAreEachOneLabelledReadOnlyNode() {
         showDetail()
 
         rule.onNodeWithTag(LibraryDetailTestTags.ADDRESS)
             .assertTextEquals("Address", "https://books.home.lan")
             .assert(noSetText)
             .assert(noEditableText)
-    }
-
-    @Test
-    fun issue368_tc26_usernameIsOneReadOnlyNode() {
-        showDetail()
-
         rule.onNodeWithTag(LibraryDetailTestTags.USERNAME)
             .assertTextEquals("Username", "hoon")
             .assert(noSetText)

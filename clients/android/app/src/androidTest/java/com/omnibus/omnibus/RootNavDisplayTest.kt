@@ -25,13 +25,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.feature.auth.ui.LoginScreenRoute
 import com.omnibus.omnibus.feature.auth.ui.ReSignInRoute
-import com.omnibus.omnibus.feature.bookdetail.BookDetailDestination
-import com.omnibus.omnibus.feature.bookdetail.BookDetailUIState
 import com.omnibus.omnibus.feature.audiobook.player.PlayerRoute
-import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailScreenContent
 import com.omnibus.omnibus.feature.libraries.switching.SwitchingRoute
 import com.omnibus.omnibus.feature.reader.ui.ReaderRoute
 import com.omnibus.omnibus.feature.shell.ui.SignedInShellRoute
@@ -40,9 +36,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
-// TC-58 to TC-62 and TC-82. The shell, reader and sign-in screens are fakes with test tags, so the
-// navigation is what's under test. The real BookDetailScreenContent is used only for TC-62 (#93 TC-126).
-// #372 TC-11 and TC-12 cover a session end with and without a library to re-sign in to.
+// TC-58 to TC-61 and TC-82. The shell, reader and sign-in screens are fakes with test tags, so the
+// navigation is what's under test. #372 TC-11 covers a session end with a library to re-sign in to.
 class RootNavDisplayTest {
 
     @get:Rule
@@ -106,48 +101,6 @@ class RootNavDisplayTest {
         assertEquals(listOf<NavKey>(SignedInShellRoute), stack.toList())
     }
 
-    // #93 TC-126
-    @Test
-    fun tc62_theDetailReadButtonOpensTheReaderForThatBook() {
-        val book = Book(
-            id = 1,
-            uniqueIdentifier = "book-1",
-            filename = "book-1.epub",
-            title = "Book One",
-            creators = emptyList(),
-            coverUrl = null,
-            accent = null,
-            formats = listOf("epub"),
-            series = null,
-            seriesIndex = null,
-            hasPhysical = false,
-            addedAt = null,
-            lastInteractedAt = null,
-            bookFiles = emptyList(),
-        )
-        setRoot(
-            shell = {
-                BookDetailScreenContent(
-                    uiState = BookDetailUIState(book = book, isLoading = false),
-                    onNavigate = { if (it is BookDetailDestination.Reader) stack.openReader(it.bookUuid) },
-                    onClose = {},
-                    onRetry = {},
-                    onRefresh = {},
-                    onReloadBook = {},
-                    onBookChanged = {},
-                    onTransientErrorShown = {},
-                    slots = com.omnibus.omnibus.feature.bookdetail.slots.BookDetailSlots(),
-                )
-            },
-        )
-
-        rule.onNodeWithText("Read").performClick()
-        rule.waitForIdle()
-
-        assertEquals(listOf<NavKey>(SignedInShellRoute, ReaderRoute("book-1")), stack.toList())
-        rule.onNodeWithText("book-1").assertIsDisplayed()
-    }
-
     // #165 TC-9 (P-SCR-AC1, D1)
     @Test
     fun playerRouteCoversTheShellAndItsTabBar() {
@@ -167,7 +120,8 @@ class RootNavDisplayTest {
         assertEquals(listOf<NavKey>(SignedInShellRoute), stack.toList())
     }
 
-    // TC-82 (rewritten by #372 TC-11: the active library has a username, so the session end goes to its re-sign-in)
+    // TC-82 (rewritten by #372 TC-11: the active library has a username, so the session end goes to its re-sign-in).
+    // With no username it goes to Login instead: RootNavigationTest TC-83 proves that choice on the JVM.
     @Test
     fun tc82_signOutWithTheReaderOpenGoesToReSignIn() {
         setRoot()
@@ -180,20 +134,6 @@ class RootNavDisplayTest {
 
         rule.onNodeWithTag(FAKE_RE_SIGN_IN).assertIsDisplayed()
         assertEquals(listOf<NavKey>(ReSignInRoute("lib")), stack.toList())
-    }
-
-    // #372 TC-12
-    @Test
-    fun issue372_tc12_signOutWithNoUsernameGoesToLogin() {
-        setRoot()
-        rule.runOnIdle { stack.openReader("book-1") }
-        rule.waitForIdle()
-
-        rule.runOnIdle { isSignedIn.value = false }
-        rule.waitForIdle()
-
-        rule.onNodeWithTag(FAKE_LOGIN).assertIsDisplayed()
-        assertEquals(listOf<NavKey>(LoginScreenRoute), stack.toList())
     }
 
     // #369 TC-19

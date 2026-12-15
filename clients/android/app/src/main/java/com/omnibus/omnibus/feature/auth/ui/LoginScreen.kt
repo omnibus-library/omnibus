@@ -283,22 +283,16 @@ internal fun LoginContent(
     val isBusy = uiState.loginStatus == LoginStatus.AUTH_PENDING
     val signInName = lockedUsername ?: username // #372
     val canSubmit = signInName.isNotBlank() && password.isNotEmpty() && !isBusy
-    val errorMessage = when (uiState.loginStatus) {
-        LoginStatus.INVALID_CREDENTIALS -> stringResource(R.string.login_error_invalid_credentials)
-        LoginStatus.TOO_MANY_ATTEMPTS -> when (mode) {
-            LoginMode.LOGIN -> stringResource(R.string.login_error_too_many_attempts)
-            LoginMode.REGISTER -> stringResource(R.string.login_error_too_many_register_attempts)
-        }
-        LoginStatus.SERVER_UNREACHABLE -> stringResource(
-            R.string.login_error_unreachable,
-            uiState.serverAddress.removePrefix("http://"),
-        )
-        LoginStatus.SERVER_ERROR -> stringResource(R.string.login_error_server)
-        LoginStatus.USERNAME_TAKEN -> stringResource(R.string.login_error_username_taken)
-        LoginStatus.REGISTRATION_DISABLED -> stringResource(R.string.login_error_registration_disabled)
-        LoginStatus.INVALID_DETAILS -> stringResource(R.string.login_error_invalid_details)
-
-        else -> null
+    val errorMessage = when (val error = loginError(uiState.loginStatus, mode, uiState.serverAddress)) {
+        LoginError.InvalidCredentials -> stringResource(R.string.login_error_invalid_credentials)
+        LoginError.TooManySignInAttempts -> stringResource(R.string.login_error_too_many_attempts)
+        LoginError.TooManyRegisterAttempts -> stringResource(R.string.login_error_too_many_register_attempts)
+        is LoginError.Unreachable -> stringResource(R.string.login_error_unreachable, error.address)
+        LoginError.ServerError -> stringResource(R.string.login_error_server)
+        LoginError.UsernameTaken -> stringResource(R.string.login_error_username_taken)
+        LoginError.RegistrationDisabled -> stringResource(R.string.login_error_registration_disabled)
+        LoginError.InvalidDetails -> stringResource(R.string.login_error_invalid_details)
+        null -> null
     }.takeIf { showError && uiState.loginStatus.isFailure }
 
     val submit = {

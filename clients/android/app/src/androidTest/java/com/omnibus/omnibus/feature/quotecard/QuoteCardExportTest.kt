@@ -68,27 +68,21 @@ class QuoteCardExportTest {
     }
 
     @Test
-    fun capture_rendersThePostCardAs1080By1350OpaquePngFilledWithItsGradient() {
+    fun capture_rendersThePostCardAs1080By1350OpaquePngOfGradientAndLightInk() {
         val png = runBlocking { exporterFor(QuoteShape.Post).capture() }
 
         val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
         assertNotNull("the bytes are not an image", bitmap)
-        assertEquals(1080, bitmap.width)
-        assertEquals(1350, bitmap.height)
-        val corner = bitmap.getPixel(0, 0)
+        // The size follows exportSize, whose per-shape heights QuoteCardStyleTest covers.
+        assertEquals("width", 1080, bitmap.width)
+        assertEquals("height", 1350, bitmap.height)
         assertEquals("the centre is transparent", 0xFF, bitmap.getPixel(540, 675) ushr 24)
         // The top-left corner is the gradient's first stop, #7A1F16.
+        val corner = bitmap.getPixel(0, 0)
         listOf(16 to 0x7A, 8 to 0x1F, 0 to 0x16).forEach { (shift, expected) ->
             val channel = (corner ushr shift) and 0xFF
-            assertTrue("channel at $shift was $channel, expected about $expected", abs(channel - expected) <= 3)
+            assertTrue("corner channel at $shift was $channel, expected about $expected", abs(channel - expected) <= 3)
         }
-    }
-
-    @Test
-    fun capture_drawsThePassageInLightInkOverTheGradient() {
-        val png = runBlocking { exporterFor(QuoteShape.Post).capture() }
-
-        val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
         // Light ink is #F5F0E8; the Ember gradient never gets near it, so any such pixel is a glyph.
         val inkPixels = (400 until 900).sumOf { y ->
             (0 until 1080).count { x ->
@@ -96,16 +90,7 @@ class QuoteCardExportTest {
                 (pixel shr 16 and 0xFF) > 0xD0 && (pixel shr 8 and 0xFF) > 0xD0 && (pixel and 0xFF) > 0xC0
             }
         }
-        assertTrue("no ink in the passage band: $inkPixels pixels", inkPixels > 2_000)
-    }
-
-    @Test
-    fun capture_isStoryHeightForTheStoryShape() {
-        val png = runBlocking { exporterFor(QuoteShape.Story).capture() }
-
-        val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
-        assertEquals(1080, bitmap.width)
-        assertEquals(1920, bitmap.height)
+        assertTrue("no light ink in the passage band: $inkPixels pixels", inkPixels > 2_000)
     }
 
     @Test

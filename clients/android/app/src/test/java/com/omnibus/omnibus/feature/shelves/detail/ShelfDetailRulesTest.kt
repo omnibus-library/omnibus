@@ -341,4 +341,30 @@ class ShelfDetailRulesTest : DescribeSpec({
             }
         }
     }
+
+    describe("the delete confirmation's message") {
+        context("when the shelf holds no books") {
+            it("#232 TC-39: says the shelf is empty") {
+                deleteShelfMessage(0L) shouldBe DeleteShelfMessage.Empty
+            }
+        }
+
+        context("when the shelf holds one book") {
+            it("#232 TC-39: says the book stays") {
+                deleteShelfMessage(1L) shouldBe DeleteShelfMessage.One
+            }
+        }
+
+        context("when the shelf holds more than one book") {
+            it("#232 TC-39: counts them") {
+                val count = randomInt(2..100_000)
+
+                deleteShelfMessage(count.toLong()) shouldBe DeleteShelfMessage.Many(count)
+            }
+
+            it("#232 TC-39: reads a count past the largest Int as the largest Int") {
+                deleteShelfMessage(Int.MAX_VALUE + randomLong(1L..1_000L)) shouldBe DeleteShelfMessage.Many(Int.MAX_VALUE)
+            }
+        }
+    }
 })
