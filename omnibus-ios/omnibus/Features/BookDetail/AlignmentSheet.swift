@@ -1,9 +1,10 @@
 //  AlignmentSheet.swift
 //  The cross-format alignment sheet: both lanes with chapter ticks and
 //  position markers, the sequence-vs-narrations declaration for multi-file
-//  audio, the anchor-match readout, and confirm/unlink. Sync stays off
-//  until the user confirms here. Configuration-shaped writes (rule 08):
-//  online-only, never queued — the confirm is disabled offline.
+//  audio, the anchor-match readout, and confirm/unlink. What it shows comes
+//  from LinkPreview. Sync stays off until the user confirms here.
+//  Configuration-shaped writes (rule 08): online-only, never queued — every
+//  one is disabled offline.
 
 import SwiftUI
 
@@ -16,16 +17,27 @@ struct AlignmentSheet: View {
     private var connectivity = Connectivity.shared
 
     @State private var view: AlignmentView?
-    @State private var error: String?
-    @State private var busy = false
+    @State private var loadError: String?
+    @State private var writeError: String?
+    /// The confirm or unlink in flight; the sheet closes when it lands.
+    @State private var write: LinkWrite?
+    @State private var askingUnlink = false
     @State private var mode: CrossFormatLinkMode = .sequence
     @State private var primary: Int64?
     /// The value of an in-flight follow write, shown over the stored one for
     /// the round trip and cleared either way when it settles. Doubles as the
-    /// in-flight guard; `busy` belongs to confirm/unlink and must not
+    /// in-flight guard; `write` belongs to confirm/unlink and must not
     /// disable those for this one.
     @State private var followPending: Bool?
     @State private var followError: String?
+
+    private var busy: Bool { write != nil }
+
+    /// The audio files as they stand on the sheet, saved or not.
+    private var choice: LinkChoice {
+        guard mode == .narrations, let primary else { return .sequence }
+        return .narration(primary)
+    }
 
     init(book: Book, onChanged: @escaping () -> Void) {
         self.book = book
@@ -36,23 +48,26 @@ struct AlignmentSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.lg) {
-                    Text("Check that the mapped position lands about where it should, then confirm. Sync stays off until you do, and you can unlink any time.")
-                        .font(.ui(13))
-                        .foregroundStyle(palette.ink2Color)
-
                     if let view {
-                        lanes(view)
-                        legend(view)
-                        if view.audioFiles.count > 1 { choice(view) }
-                        matchNote(view)
-                        actions(view)
-                    } else if error == nil {
-                        ProgressView().frame(maxWidth: .infinity)
-                    }
-                    if let error {
-                        Text(error)
+                        let preview = LinkPreview.make(view, choice: choice)
+                        Text(LinkSheetCopy.intro(view.link))
                             .font(.ui(13))
-                            .foregroundStyle(palette.warnColor)
+                            .foregroundStyle(palette.ink2Color)
+                        lanes(preview)
+                        legend(preview)
+                        if view.audioFiles.count > 1 { fileChoice(view) }
+                        matchNote(preview.note)
+                        actions(view)
+                    } else if let loadError {
+                        ErrorStateView(message: loadError) {
+                            self.loadError = nil
+                            Task { await load() }
+                        }
+                        .accessibilityIdentifier("alignment-load-error")
+                    } else {
+                        ProgressView()
+                            .frame(maxWidth: .infinity, minHeight: 120)
+                            .accessibilityLabel("Loading position sync")
                     }
                 }
                 .screenPadding()
@@ -70,159 +85,107 @@ struct AlignmentSheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .task { await load() }
+        .alert("Unlink the formats?", isPresented: $askingUnlink) {
+            Button("Keep linked", role: .cancel) {}
+            Button("Unlink", role: .destructive) { unlink() }
+        } message: {
+            Text(LinkSheetCopy.unlinkQuestion(syncPoints: view?.link?.userAnchors ?? 0))
+        }
     }
 
     @MainActor
     private func load() async {
         do {
             let v = try await UserDataService.alignment(uuid: book.uuid)
-            mode = v.link?.mode ?? .sequence
-            primary = v.link?.primaryBookFileID ?? v.audioFiles.first?.bookFileID
+            let saved = LinkPreview.savedChoice(v)
+            mode = saved.mode
+            primary = saved.primaryBookFileID ?? v.audioFiles.first?.bookFileID
             view = v
-        } catch {
-            self.error = (error as? APIError)?.errorDescription ?? error.localizedDescription
-        }
+        } catch where !isCancellation(error) {
+            loadError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        } catch {}
     }
 
     // MARK: Lanes
 
-    private func lanes(_ view: AlignmentView) -> some View {
+    /// One item to VoiceOver, saying what the legend says: the ticks and
+    /// lines mean nothing read one by one.
+    private func lanes(_ preview: LinkPreview) -> some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            laneLabel(ebookLabel(view))
-            lane(
-                ticks: (view.ebook?.chapters ?? []).map { $0.percent / 100 },
-                marker: view.reading?.percent.map { Double($0) / 100 },
-                mapped: nil
-            )
-            laneLabel(audioLabel(view))
-            lane(
-                ticks: audioTicks(view),
-                marker: listeningFraction(view),
-                mapped: mappedFraction(view)
-            )
+            laneLabel(preview.ebook.label)
+            lane(preview.ebook)
+            // Room for the ≈ that stands over the mapped marker.
+            lane(preview.audio).padding(.top, 14)
+            laneLabel(preview.audio.label)
         }
-    }
-
-    /// Reading fraction mapped through the served anchor pairs — the same
-    /// interpolation the jump runs, so the preview cannot disagree.
-    private func mappedFraction(_ view: AlignmentView) -> Double? {
-        guard let pct = view.reading?.percent else { return nil }
-        var frac = Double(pct) / 100
-        var prev = (0.0, 0.0)
-        for pair in view.anchorPairs + [[1.0, 1.0]] where pair.count == 2 {
-            let (t, a) = (pair[0], pair[1])
-            if frac <= t {
-                if t - prev.0 < .ulpOfOne { return prev.1 }
-                let k = (frac - prev.0) / (t - prev.0)
-                frac = min(max(prev.1 + k * (a - prev.1), 0), 1)
-                return frac
-            }
-            prev = (t, a)
-        }
-        return frac
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(preview.spoken)
+        .accessibilityIdentifier("alignment-lanes")
     }
 
     private func laneLabel(_ text: String) -> some View {
         Text(text)
-            .font(.ui(11))
+            .font(.ui(12))
             .foregroundStyle(palette.ink2Color)
-            .textCase(.uppercase)
     }
 
-    /// One horizontal lane: a track with chapter ticks, a solid position
-    /// marker, and the dashed mapped-preview marker.
-    private func lane(ticks: [Double], marker: Double?, mapped: Double?) -> some View {
+    /// One horizontal lane: a track with chapter ticks, heavier lines between
+    /// files, and the position markers.
+    private func lane(_ lane: LinkPreview.Lane) -> some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 8)
                     .fill(palette.ink2Color.opacity(0.12))
                 RoundedRectangle(cornerRadius: 8)
                     .strokeBorder(palette.ink2Color.opacity(0.25), lineWidth: 1)
-                ForEach(Array(ticks.enumerated()), id: \.offset) { _, tick in
+                ForEach(Array(lane.ticks.enumerated()), id: \.offset) { _, tick in
                     Rectangle()
                         .fill(palette.ink2Color.opacity(0.4))
                         .frame(width: 1, height: 16)
                         .offset(x: geo.size.width * min(max(tick, 0), 1))
                 }
-                if let marker {
+                ForEach(Array(lane.boundaries.enumerated()), id: \.offset) { _, boundary in
                     Rectangle()
-                        .fill(palette.accentColor)
-                        .frame(width: 2, height: 34)
-                        .offset(x: geo.size.width * min(max(marker, 0), 1) - 1)
+                        .fill(palette.ink2Color.opacity(0.8))
+                        .frame(width: 2, height: geo.size.height)
+                        .offset(x: geo.size.width * boundary - 1)
                 }
-                if let mapped {
-                    Rectangle()
-                        .fill(palette.accentColor.opacity(0.7))
-                        .frame(width: 2, height: 34)
-                        .offset(x: geo.size.width * min(max(mapped, 0), 1) - 1)
+                ForEach(Array(lane.markers.enumerated()), id: \.offset) { _, marker in
+                    markerLine(marker.kind, height: 38)
                         .overlay(alignment: .top) {
-                            Text("\u{2248}")
-                                .font(.ui(10))
-                                .foregroundStyle(palette.accentColor)
-                                .offset(
-                                    x: geo.size.width * min(max(mapped, 0), 1) - 1,
-                                    y: -14
-                                )
+                            if marker.kind == .mapped {
+                                Text("\u{2248}")
+                                    .font(.ui(11))
+                                    .foregroundStyle(palette.ink1Color)
+                                    .fixedSize()
+                                    .offset(y: -14)
+                            }
                         }
+                        .offset(x: geo.size.width * min(max(marker.at, 0), 1) - 1)
                 }
             }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
         .frame(height: 30)
     }
 
-    private func ebookLabel(_ view: AlignmentView) -> String {
-        guard let ebook = view.ebook else { return "Ebook · percent of text" }
-        return "Ebook · \(ebook.chapters.count) chapters"
-    }
-
-    private func audioLabel(_ view: AlignmentView) -> String {
-        let total = view.audioFiles.reduce(0.0) { $0 + $1.durationSeconds }
-        let files = view.audioFiles.count
-        let suffix = Format.duration(total)
-        return files > 1 ? "Audiobook · \(files) files · \(suffix)" : "Audiobook · \(suffix)"
-    }
-
-    /// Chapter starts across the (mode-filtered) timeline as fractions.
-    private func timelineFiles(_ view: AlignmentView) -> [AlignmentAudioFile] {
-        switch mode {
-        case .sequence: view.audioFiles
-        case .narrations: view.audioFiles.filter { $0.bookFileID == primary }
+    /// Dashed for the mapped place, so it is told from the two known ones
+    /// without colour.
+    private func markerLine(_ kind: LinkPreview.MarkerKind, height: CGFloat) -> some View {
+        Path { path in
+            path.move(to: CGPoint(x: 1, y: 0))
+            path.addLine(to: CGPoint(x: 1, y: height))
         }
-    }
-
-    private func audioTicks(_ view: AlignmentView) -> [Double] {
-        let files = timelineFiles(view)
-        let total = files.reduce(0.0) { $0 + $1.durationSeconds }
-        guard total > 0 else { return [] }
-        var ticks: [Double] = []
-        var start = 0.0
-        for file in files {
-            ticks.append(contentsOf: file.chapterStarts.map { (start + $0) / total })
-            start += file.durationSeconds
-        }
-        return ticks
-    }
-
-    private func listeningFraction(_ view: AlignmentView) -> Double? {
-        guard let pos = view.listening else { return nil }
-        let files = timelineFiles(view)
-        let total = files.reduce(0.0) { $0 + $1.durationSeconds }
-        guard total > 0 else { return nil }
-        let fileID = pos.bookFileID ?? (files.count == 1 ? files.first?.bookFileID : nil)
-        guard let fileID else { return nil }
-        var start = 0.0
-        for file in files {
-            if file.bookFileID == fileID {
-                return (start + min(max(pos.seconds, 0), file.durationSeconds)) / total
-            }
-            start += file.durationSeconds
-        }
-        return nil
+        .stroke(
+            palette.accentColor,
+            style: StrokeStyle(lineWidth: 2, dash: kind == .mapped ? [4, 3] : [])
+        )
+        .frame(width: 2, height: height)
     }
 
     // MARK: Declaration + actions
 
-    private func choice(_ view: AlignmentView) -> some View {
+    private func fileChoice(_ view: AlignmentView) -> some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             SectionLabel("This book has \(view.audioFiles.count) audio files")
             PillSelector(
@@ -238,103 +201,107 @@ struct AlignmentSheet: View {
             if mode == .narrations {
                 VStack(spacing: 0) {
                     ForEach(Array(view.audioFiles.enumerated()), id: \.element.id) { index, file in
-                        RecordRow(label: file.label, isFirst: index == 0) {
-                            Button {
-                                primary = file.bookFileID
-                            } label: {
-                                Image(
-                                    systemName: primary == file.bookFileID
-                                        ? "largecircle.fill.circle" : "circle"
-                                )
-                                .foregroundStyle(palette.accentColor)
-                            }
-                            .buttonStyle(.plain)
-                        }
+                        if index > 0 { Hairline() }
+                        narrationRow(file)
                     }
                     RecordRule()
                 }
             }
         }
+        // A choice made while it saves would not be the one that was saved.
+        .disabled(busy)
     }
 
-    private func matchNote(_ view: AlignmentView) -> some View {
-        Group {
-            if view.link?.stale == true {
-                // Anchoring (and the marks count) is suppressed while
-                // stale — say so instead of misreading the zeros.
-                Text("The audio files changed since you linked — sync is paused, and the alignment re-checks when you confirm again.")
-                    .font(.ui(12))
-                    .foregroundStyle(palette.ink2Color)
-            } else if let match = view.anchorMatch {
-                Text("\u{2713} \(match.matched) of \(match.ebookChapters) chapters matched — jumps land chapter-accurately.")
-                    .font(.ui(12))
-                    .foregroundStyle(palette.ink2Color)
-            } else if (view.audioChapterMarks ?? 0) > 0 {
-                Text("The audio's chapter marks couldn't be aligned with this ebook — the mapping is a straight percent-for-percent estimate, so jumps land close, not exact.")
-                    .font(.ui(12))
-                    .foregroundStyle(palette.ink2Color)
-            } else {
-                Text("No chapter marks in the audio — the mapping is a straight percent-for-percent estimate, so jumps land close, not exact.")
-                    .font(.ui(12))
+    /// Not a `RecordRow`: its small-caps label would change the file's name.
+    private func narrationRow(_ file: AlignmentAudioFile) -> some View {
+        let isOn = primary == file.bookFileID
+
+        return Button {
+            Haptics.select()
+            primary = file.bookFileID
+        } label: {
+            HStack(spacing: Spacing.md) {
+                Image(systemName: isOn ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(palette.accentColor)
+                Text(LinkPreview.fileName(file))
+                    .font(.ui(14))
+                    .foregroundStyle(palette.ink1Color)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: Spacing.sm)
+                Text(LinkPreview.length(file.durationSeconds))
+                    .font(.ui(13))
                     .foregroundStyle(palette.ink2Color)
             }
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)
+    }
+
+    private func matchNote(_ note: LinkNote) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
+            Text(note.mark)
+                .foregroundStyle(markColor(note))
+                .accessibilityHidden(true)
+            Text(note.text)
+                .foregroundStyle(palette.ink2Color)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.ui(12))
+        .accessibilityIdentifier("alignment-note")
+    }
+
+    private func markColor(_ note: LinkNote) -> Color {
+        switch note {
+        case .matched, .syncPoints: palette.okColor
+        case .filesChanged: palette.warnColor
+        case .unsavedChoice, .marksDontAlign, .noMarks: palette.ink2Color
         }
     }
 
     /// The al-mobile artboard's legend: each marker named with its value,
     /// so the lanes read without decoding line styles.
     @ViewBuilder
-    private func legend(_ view: AlignmentView) -> some View {
-        VStack(spacing: 0) {
-            if let reading = view.reading, let pct = reading.percent {
-                legendRow(dashed: false, label: "You're reading", value: "\(pct)%")
-            }
-            if let mapped = mappedFraction(view) {
-                let total = timelineFiles(view).reduce(0.0) { $0 + $1.durationSeconds }
-                if total > 0 {
-                    legendRow(
-                        dashed: true,
-                        label: "Maps to the audio",
-                        value: "\u{2248} " + Format.duration(mapped * total)
-                    )
+    private func legend(_ preview: LinkPreview) -> some View {
+        if preview.legend.isEmpty {
+            Text(LinkSheetCopy.nothingToCompare)
+                .font(.ui(12))
+                .foregroundStyle(palette.ink2Color)
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(preview.legend.enumerated()), id: \.offset) { _, row in
+                    legendRow(row)
                 }
             }
-            if let listened = listeningFraction(view) {
-                let total = timelineFiles(view).reduce(0.0) { $0 + $1.durationSeconds }
-                if total > 0 {
-                    legendRow(
-                        dashed: false,
-                        label: "Last listened",
-                        value: Format.duration(listened * total)
-                    )
-                }
-            }
+            .padding(.top, Spacing.xs)
         }
-        .padding(.top, Spacing.xs)
     }
 
-    private func legendRow(dashed: Bool, label: String, value: String) -> some View {
+    private func legendRow(_ row: LinkPreview.LegendRow) -> some View {
         HStack(spacing: Spacing.sm) {
-            Rectangle()
-                .fill(palette.accentColor.opacity(dashed ? 0.7 : 1))
-                .frame(width: 2, height: 13)
-            Text(label)
+            markerLine(row.kind, height: 14)
+            Text(row.label)
                 .font(.ui(12))
                 .foregroundStyle(palette.ink2Color)
             Spacer()
-            Text(value)
+            Text(row.value)
                 .font(.ui(12, weight: .medium))
                 .foregroundStyle(palette.ink1Color)
         }
         .padding(.vertical, 5)
+        .accessibilityElement(children: .combine)
     }
 
     private func actions(_ view: AlignmentView) -> some View {
         VStack(spacing: Spacing.sm) {
+            if !connectivity.isOnline { statusLine(LinkSheetCopy.offline) }
+            if let writeError { statusLine(writeError) }
+
             Button {
                 confirm()
             } label: {
-                Text(busy ? "Saving…" : "Looks right — sync positions")
+                Text(write == .confirm ? "Saving…" : "Looks right — sync positions")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(FilledButtonStyle())
@@ -348,11 +315,20 @@ struct AlignmentSheet: View {
             if view.link != nil {
                 if view.link?.stale != true { followSwitch }
 
-                Button("Unlink", role: .destructive) { unlink() }
-                    .disabled(busy || !connectivity.isOnline)
-                    .accessibilityIdentifier("alignment-unlink")
+                Button(write == .unlink ? "Unlinking…" : "Unlink", role: .destructive) {
+                    askingUnlink = true
+                }
+                .disabled(busy || !connectivity.isOnline)
+                .accessibilityIdentifier("alignment-unlink")
             }
         }
+    }
+
+    private func statusLine(_ text: String) -> some View {
+        Text(text)
+            .font(.ui(13))
+            .foregroundStyle(palette.warnColor)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The off-switch for the automatic jumps. Distinct from Unlink below
@@ -425,45 +401,41 @@ struct AlignmentSheet: View {
             } catch {
                 // Nothing to revert — dropping `followPending` drops the knob
                 // back to the stored value on its own.
-                followError = (error as? APIError)?.errorDescription
-                    ?? error.localizedDescription
+                followError = LinkWrite.follow.failure(error)
                 Haptics.warning()
             }
         }
     }
 
     private func confirm() {
-        busy = true
-        error = nil
-        Task {
-            do {
-                try await UserDataService.confirmCrossFormatLink(
-                    uuid: book.uuid,
-                    mode: mode,
-                    primaryBookFileID: mode == .narrations ? primary : nil
-                )
-                busy = false
-                onChanged()
-                dismiss()
-            } catch {
-                busy = false
-                self.error = (error as? APIError)?.errorDescription ?? error.localizedDescription
-            }
+        let saving = choice
+        send(.confirm) {
+            try await UserDataService.confirmCrossFormatLink(
+                uuid: book.uuid,
+                mode: saving.mode,
+                primaryBookFileID: saving.primaryBookFileID
+            )
         }
     }
 
     private func unlink() {
-        busy = true
-        error = nil
+        send(.unlink) { try await UserDataService.unlinkCrossFormat(uuid: book.uuid) }
+    }
+
+    /// Runs a write and closes the sheet when it lands. A failure stays on
+    /// the sheet with its reason and the reader's choice.
+    private func send(_ kind: LinkWrite, _ request: @escaping @MainActor () async throws -> Void) {
+        guard write == nil else { return }
+        write = kind
+        writeError = nil
         Task {
+            defer { write = nil }
             do {
-                try await UserDataService.unlinkCrossFormat(uuid: book.uuid)
-                busy = false
+                try await request()
                 onChanged()
                 dismiss()
             } catch {
-                busy = false
-                self.error = (error as? APIError)?.errorDescription ?? error.localizedDescription
+                writeError = kind.failure(error)
             }
         }
     }

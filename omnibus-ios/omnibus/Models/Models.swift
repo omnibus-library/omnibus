@@ -2776,7 +2776,10 @@ struct AlignmentView: Codable, Hashable, Sendable {
         case audioChapterMarks = "audio_chapter_marks"
         case anchorPairs = "anchor_pairs"
     }
+}
 
+// In an extension, so the struct keeps its memberwise init.
+extension AlignmentView {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         link = try c.decodeIfPresent(AlignmentLink.self, forKey: .link)
