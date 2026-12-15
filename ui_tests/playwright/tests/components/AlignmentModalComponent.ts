@@ -1,16 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
 import { BaseComponent } from "./BaseComponent";
 
-/** The modal where a reader confirms how a book's ebook and audio line up. */
+/** Position sync: the dialog where a reader links a book's ebook to its audio, checks the link, and unlinks them. */
 export class AlignmentModalComponent extends BaseComponent {
   readonly root: Locator;
   readonly lanes: Locator;
   readonly narrationChoice: Locator;
-  readonly lowConfidenceNote: Locator;
-  readonly percentagePill: Locator;
-  readonly syncStaysOffNote: Locator;
+  readonly matchNote: Locator;
   readonly confirmButton: Locator;
   readonly unlinkButton: Locator;
+  readonly unlinkConfirmButton: Locator;
+  readonly keepLinkedButton: Locator;
   readonly cancelButton: Locator;
   readonly errorAlert: Locator;
 
@@ -19,21 +19,30 @@ export class AlignmentModalComponent extends BaseComponent {
     this.root = page.getByTestId("alignment-modal");
     this.lanes = page.getByTestId("alignment-lanes");
     this.narrationChoice = page.getByTestId("alignment-choice");
-    this.lowConfidenceNote = page.getByTestId("alignment-lowconf");
-    this.percentagePill = page.getByTestId("alignment-linear-pill");
-    this.syncStaysOffNote = page.getByText("Sync stays off until you confirm");
+    this.matchNote = page.getByTestId("alignment-note");
     this.confirmButton = page.getByTestId("alignment-confirm");
     this.unlinkButton = page.getByTestId("alignment-unlink");
+    this.unlinkConfirmButton = page.getByTestId("alignment-unlink-confirm");
+    this.keepLinkedButton = page.getByTestId("alignment-keep");
     this.cancelButton = page.getByTestId("alignment-cancel");
-    this.errorAlert = page.getByRole("alert");
+    this.errorAlert = this.root.getByRole("alert");
   }
 
   async confirm(): Promise<void> {
     await this.confirmButton.click();
   }
 
+  /** Opens the question; nothing is unlinked until `confirmUnlink`. */
   async unlink(): Promise<void> {
     await this.unlinkButton.click();
+  }
+
+  async confirmUnlink(): Promise<void> {
+    await this.unlinkConfirmButton.click();
+  }
+
+  async keepLinked(): Promise<void> {
+    await this.keepLinkedButton.click();
   }
 
   async cancel(): Promise<void> {

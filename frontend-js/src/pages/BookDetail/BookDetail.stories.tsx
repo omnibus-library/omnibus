@@ -20,6 +20,7 @@ import {
   failing,
   highlightsHandlers,
   journalHandlers,
+  linkHandlers,
   mergeHandlers,
   physicalHandlers,
   readStatusHandlers,
@@ -705,6 +706,55 @@ export const FilelessRecordOffersDeleteRecordButNotMerge: Story = {
       "Delete record…",
     );
     await expect(canvas.queryByTestId("merge-with")).not.toBeInTheDocument();
+  },
+};
+
+export const LinkFormatsCoversThePageAndLinksTheBook: Story = {
+  ...atWidth(390),
+  beforeEach({ msw }) {
+    msw.use(
+      ...linkHandlers(
+        aWireAlignment({
+          audio_files: [
+            {
+              book_file_id: 12,
+              duration_seconds: 3600,
+              chapter_starts: [],
+              label: "a.m4b",
+            },
+          ],
+        }),
+      ),
+      ...bookDetailHandlers(
+        aWireBook({
+          formats: ["EPUB", "M4B"],
+          book_files: [aWireFile(), aWireFile({ id: 12, format: "M4B" })],
+        }),
+      ),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("tab", { name: "Files & Details" }),
+    );
+    await panelSlidIn();
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Link formats" }),
+    );
+    const confirm = await canvas.findByTestId("alignment-confirm");
+    // Mounted in the tab, the panel's transform would box it in.
+    const backdrop = canvas
+      .getByTestId("alignment-modal")
+      .getBoundingClientRect();
+    await expect(backdrop.top).toBe(0);
+    await expect(backdrop.height).toBe(window.innerHeight);
+
+    await userEvent.click(confirm);
+
+    const manage = await canvas.findByRole("button", { name: "Manage link" });
+    await expect(canvas.queryByTestId("alignment-modal")).toBeNull();
+    // Focus goes back to the button that opened it.
+    await waitFor(() => expect(manage).toHaveFocus());
   },
 };
 

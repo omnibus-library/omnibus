@@ -39,22 +39,17 @@ test.describe("cross-format sync link", () => {
     });
 
     // The position is not asserted: other specs open this fixture in readers
-    // and players in parallel. The Link formats button the row offers is
-    // asserted by the linking tests, which React can't run yet.
+    // and players in parallel.
     await test.step("check the unlinked entry row shows", async () => {
       await bookDetailPage.assertDisplayedFor(dualFormatUuid);
       await bookDetailPage.topNav.assertDisplayed();
       await expect(bookDetailPage.syncLink.root).toBeVisible();
       await expect(bookDetailPage.syncLink.unlinkedSummary).toBeVisible();
+      await expect(bookDetailPage.syncLink.linkFormatsButton).toBeVisible();
     });
   });
 
   test.describe("linking", () => {
-    test.fixme(
-      true,
-      "Parity gap: the React book page has no alignment modal, so it can't link, manage or unlink the formats",
-    );
-
     test("link the formats and show the chip", async ({
       bookDetailPage,
       dualFormatUuid,
@@ -75,18 +70,13 @@ test.describe("cross-format sync link", () => {
       await test.step("check the modal offers the percentage mapping", async () => {
         await expect(alignmentModal.lanes).toBeVisible();
         await expect(alignmentModal.narrationChoice).toHaveCount(0);
-        // The lone audio mark can't pair with the ebook's chapters, so the
-        // mismatch state renders; the pill's counts vary with the structure
-        // backfill, so only the stable tail is asserted.
-        await expect(alignmentModal.lowConfidenceNote).toContainText(
-          "so sync will go by percentage instead",
+        // The lone audio mark can't pair with the ebook's chapters.
+        await expect(alignmentModal.matchNote).toContainText(
+          "the mapping is a straight percent-for-percent estimate",
         );
-        await expect(alignmentModal.percentagePill).toContainText(
-          "no 1:1 match",
-        );
-        await expect(alignmentModal.syncStaysOffNote).toHaveCount(0);
+        await expect(alignmentModal.unlinkButton).toHaveCount(0);
         await expect(alignmentModal.confirmButton).toHaveText(
-          "Sync Based Off Percentage",
+          "Looks right — sync positions",
         );
       });
 
@@ -125,9 +115,19 @@ test.describe("cross-format sync link", () => {
         await expect(alignmentModal.root).toBeVisible();
       });
 
+      await test.step("keep the link when asked", async () => {
+        await alignmentModal.unlink();
+        await expect(alignmentModal.root).toContainText(
+          "Your ebook and audiobook will keep separate places again.",
+        );
+        await alignmentModal.keepLinked();
+        await expect(alignmentModal.confirmButton).toBeVisible();
+      });
+
       await test.step("unlink the formats", async () => {
+        await alignmentModal.unlink();
         await expectMutation(crossFormat.unlink(), () =>
-          alignmentModal.unlink(),
+          alignmentModal.confirmUnlink(),
         );
         linkedBookUuids.delete(dualFormatUuid);
       });

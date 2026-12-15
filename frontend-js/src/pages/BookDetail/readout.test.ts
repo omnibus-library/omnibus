@@ -229,6 +229,31 @@ describe("linkedAudioAt", () => {
     expect(linkedAudioAt(aligned)).toBe("30m");
   });
 
+  it("counts only the narration the link syncs", () => {
+    const aligned = toAlignment({
+      audio_files: [
+        ...files,
+        {
+          book_file_id: 2,
+          duration_seconds: 3600,
+          chapter_starts: [],
+          label: "two",
+        },
+      ],
+      reading: { percent: 50, client_updated_at: 1 },
+      listening: { book_file_id: 1, seconds: 600, client_updated_at: 1 },
+      link: {
+        mode: "narrations",
+        primary_book_file_id: 2,
+        stale: false,
+        confirmed_at: 1,
+      },
+    });
+
+    // Last heard in the other narration, so the reading place is what maps.
+    expect(linkedAudioAt(aligned)).toBe("30m");
+  });
+
   it("is null without an audio timeline", () => {
     expect(
       linkedAudioAt(

@@ -6,7 +6,14 @@ import {
   aWirePosition,
 } from "../testing/wire";
 import type { BookUuid } from "./core";
-import { saveReadingPosition, toChapterList, toHighlight } from "./reading";
+import {
+  confirmLink,
+  saveReadingPosition,
+  toAlignment,
+  toChapterList,
+  toHighlight,
+  unlinkFormats,
+} from "./reading";
 
 const A = "book-a" as BookUuid;
 const B = "book-b" as BookUuid;
@@ -122,6 +129,112 @@ describe("toChapterList", () => {
         { title: "Cover", spineIndex: 0 },
         { title: "Chapter I", spineIndex: 4 },
       ],
+    });
+  });
+});
+
+describe("toAlignment", () => {
+  const FILE = {
+    book_file_id: 7,
+    duration_seconds: 60,
+    chapter_starts: [0, 30],
+    label: "Frank Herbert/Dune/Dune (Full Cast).m4b",
+  };
+
+  it("names an audio file without its folders and keeps its chapter starts", () => {
+    const { audioFiles } = toAlignment({ audio_files: [FILE] });
+
+    expect(audioFiles).toEqual([
+      {
+        id: 7,
+        seconds: 60,
+        name: "Dune (Full Cast).m4b",
+        chapterStarts: [0, 30],
+      },
+    ]);
+  });
+
+  it("keeps how the link was confirmed and how its chapters matched", () => {
+    const { link, match, audioMarks } = toAlignment({
+      audio_files: [FILE],
+      audio_chapter_marks: 9,
+      anchor_match: {
+        matched: 0,
+        ebook_chapters: 24,
+        confidence: "user_anchored",
+      },
+      link: {
+        mode: "narrations",
+        primary_book_file_id: 7,
+        stale: false,
+        confirmed_at: 5,
+        user_anchors: 3,
+      },
+    });
+
+    expect(link).toEqual({
+      mode: "narrations",
+      fileId: 7,
+      stale: false,
+      follow: false,
+      confirmedAt: 5,
+      syncPoints: 3,
+    });
+    expect(match).toEqual({ matched: 0, chapters: 24, bySyncPoints: true });
+    expect(audioMarks).toBe(9);
+  });
+});
+
+describe("the link writes", () => {
+  const sent = () => {
+    const stub = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response(null, { status: 204 }),
+    );
+    vi.stubGlobal("fetch", stub);
+    return () => {
+      const [url, init] = stub.mock.calls[0] ?? [];
+      return {
+        url,
+        method: init?.method,
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      };
+    };
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("confirms a sequence without naming a file", async () => {
+    const request = sent();
+    await confirmLink(A, { mode: "sequence", fileId: null });
+
+    expect(request()).toEqual({
+      url: "/api/books/book-a/cross-format-link",
+      method: "POST",
+      body: { book_uuid: "book-a", mode: "sequence" },
+    });
+  });
+
+  it("confirms a narration with the file to sync", async () => {
+    const request = sent();
+    await confirmLink(A, { mode: "narrations", fileId: 7 });
+
+    expect(request().body).toEqual({
+      book_uuid: "book-a",
+      mode: "narrations",
+      primary_book_file_id: 7,
+    });
+  });
+
+  it("unlinks with a bodyless DELETE", async () => {
+    const request = sent();
+    await unlinkFormats(A);
+
+    expect(request()).toEqual({
+      url: "/api/books/book-a/cross-format-link",
+      method: "DELETE",
+      body: null,
     });
   });
 });

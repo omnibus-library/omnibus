@@ -24,9 +24,9 @@ this before handing the flow over and withholds it from an agent that owns
 fewer than two; if you were handed it anyway and own only one, journal that
 and end `uncertain` — do not upload a second book to make the numbers work.
 
-The detail page's **Link Formats** control offers the same join from the other
-direction when two books are one work in two formats. It is a merge under
-another name, and the same ownership rule applies to both books.
+**Link formats** on the detail page is not a merge: it syncs your place between
+the ebook and the audiobook of one book. Two books that are one work in two
+formats have to be merged first.
 
 ## Steps
 

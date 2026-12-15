@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Alignment, type BookUuid, setFollow } from "../../api";
+import { Button } from "../../components/Button/Button";
 import { nowSecs, recency } from "../../format";
 import { alignmentQuery } from "./queries";
 import { linkedAudioAt } from "./readout";
@@ -70,8 +71,19 @@ function Linked({
   );
 }
 
-/** Where the ebook and audiobook stand: unlinked, linked with a follow switch, or paused because the audio changed and how to resume. */
-export function SyncLine({ uuid }: { uuid: BookUuid }) {
+const openLabel = (link: Link | null) => {
+  if (!link) return "Link formats";
+  return link.stale ? "Review link" : "Manage link";
+};
+
+/** Where the ebook and audiobook stand: unlinked, linked with a follow switch, or paused because the audio changed; `onLink` opens Position sync. */
+export function SyncLine({
+  uuid,
+  onLink,
+}: {
+  uuid: BookUuid;
+  onLink: () => void;
+}) {
   const query = useQuery(alignmentQuery(uuid));
   const { data: alignment } = query;
   return (
@@ -90,19 +102,30 @@ export function SyncLine({ uuid }: { uuid: BookUuid }) {
             </button>
           </div>
         )
-      ) : !alignment.link ? (
-        <div className="mono bdmq-syncline">
-          ⇄ positions aren't synced — each format keeps its own spot
-        </div>
-      ) : alignment.link.stale ? (
-        <div className="mono bdmq-syncline bdmq-syncline-warn" role="status">
-          ⇄ the audiobook files changed since you linked — sync is paused
-          {/* One file re-links on a sync point; several need the alignment confirmed. */}
-          {alignment.audioFiles.length === 1 &&
-            " · press Synced here in the reader or player to link again"}
-        </div>
       ) : (
-        <Linked uuid={uuid} alignment={alignment} link={alignment.link} />
+        <div className="bp-sync-state">
+          {!alignment.link ? (
+            <div className="mono bdmq-syncline">
+              ⇄ positions aren't synced — each format keeps its own spot
+            </div>
+          ) : alignment.link.stale ? (
+            <div
+              className="mono bdmq-syncline bdmq-syncline-warn"
+              role="status"
+            >
+              ⇄ the audiobook files changed since you linked — sync is paused
+            </div>
+          ) : (
+            <Linked uuid={uuid} alignment={alignment} link={alignment.link} />
+          )}
+          <Button
+            size="sm"
+            data-testid={alignment.link ? "sync-link-manage" : "sync-link-open"}
+            onClick={onLink}
+          >
+            {openLabel(alignment.link)}
+          </Button>
+        </div>
       )}
     </section>
   );

@@ -8,6 +8,7 @@ import {
   getBookmarks,
   getCrossFormatResume,
   getDeleteBookmarkUrl,
+  getDeleteCrossFormatLinkUrl,
   getDeleteHighlightUrl,
   getDeleteReadUrl,
   getEbookChapters,
@@ -18,6 +19,7 @@ import {
   getPatchHighlightColorUrl,
   getPatchHighlightNoteUrl,
   getPostCrossFormatFollowUrl,
+  getPostCrossFormatLinkUrl,
   getPostSyncPointUrl,
   getReadSessions,
   getReads,
@@ -169,8 +171,22 @@ export function toAlignment(wire: AlignmentViewOutput) {
     audioFiles: wire.audio_files.map((f) => ({
       id: f.book_file_id,
       seconds: f.duration_seconds,
+      /** The file's name, without the library folders above it. */
+      name: f.label.split("/").at(-1) || f.label,
+      /** Where each chapter starts, in seconds from the start of the file. */
+      chapterStarts: f.chapter_starts,
     })),
     anchorPairs: wire.anchor_pairs ?? [],
+    /** How the mapping is anchored; `null` when it goes by proportion, or the link is stale. */
+    match: wire.anchor_match
+      ? {
+          matched: wire.anchor_match.matched,
+          chapters: wire.anchor_match.ebook_chapters,
+          bySyncPoints: wire.anchor_match.confidence === "user_anchored",
+        }
+      : null,
+    /** How many chapter marks the audio has that could have matched the ebook's. */
+    audioMarks: wire.audio_chapter_marks ?? 0,
     reading: wire.reading ? { percent: wire.reading.percent ?? null } : null,
     listening: wire.listening
       ? {
@@ -183,6 +199,9 @@ export function toAlignment(wire: AlignmentViewOutput) {
           stale: wire.link.stale,
           follow: wire.link.follow ?? false,
           confirmedAt: wire.link.confirmed_at,
+          mode: wire.link.mode,
+          fileId: wire.link.primary_book_file_id ?? null,
+          syncPoints: wire.link.user_anchors ?? 0,
         }
       : null,
   };
@@ -360,6 +379,28 @@ export async function saveStartPosition(
 
 /** Where a reread puts the audio: the server's teardown guard refuses anything under a second. */
 export const AUDIO_START_SECONDS = 1;
+
+/** How a book's audio files fit together: one after another, or each the whole book, `fileId` being the one to sync. */
+export type LinkChoice =
+  | { mode: "sequence"; fileId: null }
+  | { mode: "narrations"; fileId: number };
+
+/** Links the book's formats as `choice` says, or confirms the link again. */
+export async function confirmLink(
+  uuid: BookUuid,
+  { mode, fileId }: LinkChoice,
+): Promise<void> {
+  await send(getPostCrossFormatLinkUrl(encodeURIComponent(uuid)), "POST", {
+    book_uuid: uuid,
+    mode,
+    ...(fileId === null ? {} : { primary_book_file_id: fileId }),
+  });
+}
+
+/** Removes the link and its sync points; both formats keep their own place. */
+export async function unlinkFormats(uuid: BookUuid): Promise<void> {
+  await send(getDeleteCrossFormatLinkUrl(encodeURIComponent(uuid)), "DELETE");
+}
 
 /** Turns follow mode on or off for a linked book. */
 export async function setFollow(

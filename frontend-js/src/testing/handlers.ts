@@ -53,6 +53,7 @@ import {
   type PaletteResults,
   type PhysicalCopy,
   PostCrossFormatFollowBody,
+  PostCrossFormatLinkBody,
   PostJournalBody,
   PostJournalPreviewBody,
   PutAuthorPhotoUrlBody,
@@ -1144,6 +1145,41 @@ export function followHandlers(
       const body = PostCrossFormatFollowBody.parse(await request.json());
       writes.push(body);
       follow = body.enabled;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ];
+}
+
+/** A body the link route was sent, or `"unlink"` for a DELETE. */
+export type LinkWrite = { mode: string; primary?: number } | "unlink";
+
+/** A book's format link, kept between the alignment read, the confirm and the unlink as the server keeps it. */
+export function linkHandlers(aligned: AlignmentView, writes: LinkWrite[] = []) {
+  let link = aligned.link ?? null;
+  return [
+    http.get("/api/books/:uuid/alignment", () =>
+      HttpResponse.json({ ...aligned, link }),
+    ),
+    http.post("/api/books/:uuid/cross-format-link", async ({ request }) => {
+      const body = PostCrossFormatLinkBody.parse(await request.json());
+      const primary = body.primary_book_file_id ?? undefined;
+      writes.push({
+        mode: body.mode,
+        ...(primary !== undefined && { primary }),
+      });
+      link = {
+        mode: body.mode,
+        primary_book_file_id: primary ?? null,
+        stale: false,
+        follow: link?.follow ?? true,
+        confirmed_at: Math.trunc(Date.now() / 1000),
+        user_anchors: 0,
+      };
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.delete("/api/books/:uuid/cross-format-link", () => {
+      writes.push("unlink");
+      link = null;
       return new HttpResponse(null, { status: 204 });
     }),
   ];

@@ -13,6 +13,7 @@ import {
 } from "../../components/ShelfPicker/ShelfPicker";
 import { useToast } from "../../components/Toast/Toast";
 import { useCurrentUser } from "../../session";
+import { LinkDialog } from "./LinkDialog";
 import { bookQuery, shelvesQuery, useLeaveBook } from "./queries";
 import {
   automaticShelves,
@@ -22,7 +23,7 @@ import {
 } from "./shelves";
 
 /** The dialogs the book page opens from its More menu and its tabs; the page owns which is open. */
-export type BookDialog = "shelf" | "merge" | "delete";
+export type BookDialog = "shelf" | "merge" | "delete" | "link";
 
 /** The book's shelf facts, the picker's list of them, and the write that files it onto a hand-picked shelf or takes it off. */
 export function useShelfMembership(book: BookDetail) {
@@ -159,6 +160,8 @@ export function BookDialogs({ book, dialog, onClose }: BookDialogsProps) {
           onClose={onClose}
         />
       );
+    case "link":
+      return <LinkDialog uuid={book.uuid} onClose={onClose} />;
     default: {
       const _exhaustive: never = dialog;
       return _exhaustive;
