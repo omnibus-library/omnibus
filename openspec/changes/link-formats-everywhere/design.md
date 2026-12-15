@@ -16,23 +16,23 @@ Figma: [Feature Proposals › Link Ebook & Audiobook](https://www.figma.com/desi
 
 **Android, the Files tab row**
 
-![The link row on the Files tab](mockups/android-files-tab.png)
-![The link row in each state](mockups/android-link-row-states.png)
+- [The link row on the Files tab](https://www.figma.com/design/LmlMVf6VyJbTaRbSjdkIyf/Feature-Proposals?node-id=128-49)
+- [The link row in each state](https://www.figma.com/design/LmlMVf6VyJbTaRbSjdkIyf/Feature-Proposals?node-id=128-103)
 
 **Android, the sheet**
 
-![Not linked, one audio file](mockups/android-not-linked.png)
-![Several files, in sequence](mockups/android-sequence.png)
-![Several files, different narrations](mockups/android-narrations.png)
-![Already linked](mockups/android-linked.png)
-![Unlink asks first](mockups/android-unlink-asks.png)
-![Files changed, offline, light theme](mockups/android-stale-offline-light.png)
-![From 600dp wide](mockups/android-wide.png)
+- [Not linked, one audio file](https://www.figma.com/design/LmlMVf6VyJbTaRbSjdkIyf/Feature-Proposals?node-id=128-125)
+- [Several files, in sequence](https://www.figma.com/design/LmlMVf6VyJbTaRbSjdkIyf/Feature-Proposals?node-id=128-281)
+- [Several files, different narrations](https://www.figma.com/design/LmlMVf6VyJbTaRbSjdkIyf/Feature-Proposals?node-id=128-450)
+- [Already linked](https://www.figma.com/design/LmlMVf6VyJbTaRbSjdkIyf/Feature-Proposals?node-id=128-626)
+- [Unlink asks first](https://www.figma.com/design/LmlMVf6VyJbTaRbSjdkIyf/Feature-Proposals?node-id=128-792)
+- [Files changed, offline, light theme](https://www.figma.com/design/LmlMVf6VyJbTaRbSjdkIyf/Feature-Proposals?node-id=128-861)
+- [From 600dp wide](https://www.figma.com/design/LmlMVf6VyJbTaRbSjdkIyf/Feature-Proposals?node-id=129-498)
 
 **Web**
 
-![The sync row in each state](mockups/web-sync-row-states.png)
-![The dialog, linked, several files](mockups/web-dialog-linked.png)
+- [The sync row in each state](https://www.figma.com/design/LmlMVf6VyJbTaRbSjdkIyf/Feature-Proposals?node-id=129-645)
+- [The dialog, linked, several files](https://www.figma.com/design/LmlMVf6VyJbTaRbSjdkIyf/Feature-Proposals?node-id=129-667)
 
 ## Goals / Non-Goals
 
