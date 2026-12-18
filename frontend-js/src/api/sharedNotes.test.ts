@@ -60,12 +60,14 @@ describe("sharedNoteAsHighlight", () => {
         spine_index: 4,
         chapter_title: "Ch 3",
         book_position_bp: 6150,
+        epub_cfi_range: "epubcfi(/6/10!/4/8,/1:0,/1:7)",
       }),
     );
 
     expect(sharedNoteAsHighlight(note)).toMatchObject({
       id: 501,
       anchor: null,
+      sortAnchor: "epubcfi(/6/10!/4/8,/1:0,/1:7)",
       spineIndex: 4,
       chapterTitle: "Ch 3",
       percentThroughBook: 61.5,

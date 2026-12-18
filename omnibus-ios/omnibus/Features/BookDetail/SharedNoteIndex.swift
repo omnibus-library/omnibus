@@ -1,8 +1,9 @@
 //  SharedNoteIndex.swift
 //  Other readers' notes as the Book Map holds them. A shared note becomes a highlight-shaped item —
-//  no anchor of its own, placed by the spine document and chapter title the server filed it under —
+//  no anchor to open, placed by the spine document and chapter title the server filed it under —
 //  so the map, the chapter rows, the search and the card take it as they take the reader's own.
-//  Who wrote it, and where in its document the passage sits, are looked up here by its id.
+//  Who wrote it, and where in its document the passage sits (its range, else its book position),
+//  are looked up here by its id, so it sorts among the reader's own rather than after them.
 
 import Foundation
 
@@ -28,9 +29,14 @@ struct SharedNoteIndex {
 
     init(_ list: [SharedNote]) {
         items = list.map(\.asHighlight)
-        index = HighlightIndex(items, positions: Dictionary(
-            list.map { ($0.id, $0.bookPositionBp) }, uniquingKeysWith: { _, last in last }
-        ))
+        index = HighlightIndex(
+            items,
+            positions: Dictionary(list.map { ($0.id, $0.bookPositionBp) }, uniquingKeysWith: { _, last in last }),
+            ranges: Dictionary(
+                list.compactMap { note in note.epubCFIRange.map { (note.id, $0) } },
+                uniquingKeysWith: { _, last in last }
+            )
+        )
         notes = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
     }
 

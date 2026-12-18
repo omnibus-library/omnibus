@@ -22,6 +22,7 @@ private let noteJSON = """
     {"id":12,"book_uuid":"u-p","author":{"user_id":2,"name":"Maya Lin","has_avatar":true},
      "by_assistant":true,"audience":"club","clubs":[{"id":7,"name":"Sunday Readers"},{"id":8,"name":"Night Owls"}],
      "color":"blue","text":"The Beauty of the House","note":"**Yes.**","note_html":"<p><strong>Yes.</strong></p>",
+     "epub_cfi_range":"epubcfi(/6/8!/4/2,/1:0,/1:9)",
      "spine_index":3,"chapter_title":"Part One","book_position_bp":4501,"created_at":1792000000}
     """
 
@@ -38,6 +39,7 @@ struct SharedNotesCodecTests {
         #expect(note.text == "The Beauty of the House")
         #expect(note.note == "**Yes.**")
         #expect(note.noteHtml == "<p><strong>Yes.</strong></p>")
+        #expect(note.epubCFIRange == "epubcfi(/6/8!/4/2,/1:0,/1:9)")
         #expect(note.spineIndex == 3)
         #expect(note.chapterTitle == "Part One")
         #expect(note.bookPositionBp == 4501)
@@ -57,6 +59,7 @@ struct SharedNotesCodecTests {
         #expect(note.audience == .everyone)
         #expect(note.clubs.isEmpty)
         #expect(note.text == nil)
+        #expect(note.epubCFIRange == nil)
         #expect(note.spineIndex == nil)
         #expect(note.bookPositionBp == 10_000)
     }

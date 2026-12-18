@@ -385,6 +385,8 @@ export function toHighlight(wire: HighlightWire) {
     note: wire.note ?? null,
     noteHtml: wire.note_html ?? null,
     anchor: wire.epub_cfi_range ?? null,
+    /** The range book order reads: `anchor`, or another reader's note's range, which can't be opened. */
+    sortAnchor: wire.epub_cfi_range ?? null,
     createdAt: wire.created_at,
     /** Who can see it besides you, as it stands now. */
     audience,
