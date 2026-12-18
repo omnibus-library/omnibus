@@ -1,0 +1,67 @@
+# Tasks
+
+Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Figma's Feature Proposals › Home Widgets page. Group 1 lands first, so both apps have the request counts to build against.
+
+## 1. Request summary (shared, db, server)
+
+- [ ] 1.1 Add `RequestScope` (`mine`, `everyone`, default `mine`) and `RequestSummary` (one `i64` per `RequestState`) to `shared/src/book_requests.rs`. Serde tests in its `tests` module: the default scope, a bad scope failing to decode, and the summary's field names.
+- [ ] 1.2 Add a grouped count to `db/src/requests/store`: counts by state for one user or for all, with `cancelled` limited to the last 30 days. Check first whether `updated_at` moves on cancel, and use `cancel_at` if it doesn't. Tests:
+  - `summary_counts_each_state_for_one_reader`;
+  - `summary_counts_every_reader_for_everyone`;
+  - `summary_drops_cancellations_older_than_30_days`;
+  - `summary_reports_zero_for_empty_states`.
+- [ ] 1.3 Add `GET /api/requests/summary` to `server/src/backend/requests.rs` behind `RequestsViewer`, with `#[utoipa::path]` and registered with `routes!`. Integration tests in `server/src/backend/requests/tests/`: 200 with counts, `scope=everyone`, 400 for a bad scope, 401 signed out, 404 with requests off, and 5xx on a closed pool.
+- [ ] 1.4 Run `just openapi-gen` and commit `openapi/openapi.json`. Regenerate the web client so its check passes, with no web UI change.
+
+## 2. iOS
+
+- [ ] 2.1 `Features/Home/HomeLayout.swift`: the model, its JSON coding, and the three-step decode (parse, clean, reconcile), plus `StartingSet` and `available(kind:context:)`. Tests in `omnibusTests/HomeLayoutTests.swift`:
+  - an unparseable layout resets;
+  - a newer `version` resets;
+  - an unknown kind is dropped silently;
+  - a disallowed size is dropped;
+  - a duplicate kind is dropped;
+  - an unseen kind goes to the tray and sets the pencil dot;
+  - an unavailable kind is filtered when rendering but kept in storage;
+  - the Starting Set without clubs and without requests.
+- [ ] 2.2 `Features/Home/HomePacker.swift`: `pack(items:columns:)` and `paginate(items:rowsPerPage:)`. Tests in `omnibusTests/HomePackerTests.swift`:
+  - the shared table: Starting Set, Club First, Requests First, All Small and Big Picture at 3 columns;
+  - a later 1×1 backfilling a gap;
+  - the Starting Set on one lone page, split 3 rows and 2;
+  - the long iPhone Duo layout: pages 1 and 2 full, and a last page split into Series, then Authors and Scanner;
+  - a 3×2 pushed past a page break, with a later 1×1 filling the row it left;
+  - a one-row last page left whole.
+- [ ] 2.3 `Features/Home/HomeView.swift`: the grid as one scroll, or two pages side by side scrolling together from 600pt, the page wash (`ContinueHero`'s `washTone` rule), the pencil with its dot, and the reset toast. Then `AppTab` in `OmnibusTabBar.swift` becomes Home, Library, Search, You (Stats leaves the bar), and `MainTabView` starts on Home. A UI test in `omnibusUITests`: a fresh install lands on Home showing the Starting Set.
+- [ ] 2.4 The widgets, one view per kind under `Features/Home/Widgets/`, each with its own cache-first loader, skeleton, error and empty states. Current Read at 3×2 reuses `ContinueHero`, and swipes with page dots at every size. Unit tests:
+  - the Requests fold (Chosen into On its way, Cancelled out of the pie and the total, slices in the Requests page's groups and tones);
+  - the Shelves pick (favorites, then recently updated, the count per size);
+  - the Stats figure → `StatsRange` mapping;
+  - the Library sort passed on to the Library screen.
+- [ ] 2.5 Edit mode: − badges, outlines, a jiggle that respects reduced motion, the size picker popover with its Options row, the Not on Home tray, the + sheet, and long-press reordering. The layout is saved on Done. UI tests:
+  - resize Clubs to 3×1;
+  - remove Stats and restore it from the tray;
+  - add Series from +;
+  - drag Current Read below Clubs;
+  - an offline edit that survives a relaunch.
+- [ ] 2.6 `AccountView` gets the section list (Library, Shelves, Series, Authors, Stats, Clubs, Wishlist, Requests, with availability applied) and, under a Testing heading among its settings, the "Start on Library" toggle. Nothing else on You changes. UI tests: Stats opens from You, and the toggle brings back Library, Search, Stats, You.
+- [ ] 2.7 Snapshot or screenshot tests of Home's Starting Set in Atrium, Pure Black, Light and Sepia, checked against the A2 Themes row.
+
+## 3. Android
+
+- [ ] 3.1 `data/home/`: the `HomeLayout` model, kotlinx-serialization JSON, the DataStore, and the three-step decode, with `StartingSet` and `available`. Unit tests in `src/test/.../data/home/HomeLayoutTest.kt`, mirroring 2.1 case for case.
+- [ ] 3.2 `feature/home/HomePacker.kt`. Tests in `src/test/.../feature/home/HomePackerTest.kt`, mirroring 2.2's table.
+- [ ] 3.3 `feature/home/HomeScreen.kt` and `HomeViewModel.kt`: the grid as one scroll, or two pages side by side scrolling together from 600dp, beside `OmnibusNavigationRail`, the wash through `ui/theme/Oklch.kt`, the pencil dot, and the reset toast as a Snackbar. `ShellTab` becomes Home, Library, Search, You with `Start = Home`, on the tab bar and the rail. Tests:
+  - a `ShellTab` test for the order and start tab;
+  - screenshot tests in `screenshotTest` for the Starting Set at 412dp and 851dp, in Atrium and Light.
+- [ ] 3.4 The widgets under `feature/home/widgets/`, with the same states as 2.4. Current Read reuses `ContinueCards`' hero. Unit tests mirror 2.4.
+- [ ] 3.5 Edit mode: − badges, outlines, no jiggle, the size bottom sheet with its Options row and no remove button, the tray, the + sheet, and long-press reordering. The layout is saved on Done. Device tests in `androidTest` mirror 2.5's flows.
+- [ ] 3.6 `feature/you/YouScreen.kt` gets the section list and the "Start on Library" toggle, as in 2.6. Device tests cover the list with clubs and requests off, and the toggle restoring Library, Search, Stats, You.
+
+## 4. Design system and Figma
+
+- [ ] 4.1 Fold the shipped A2 frames into Core: Home (Mobile) gets its own page pair, with `Home (Web)` holding only its `Header`. Set the Feature Proposals page to `Shipped`, with the Decision naming the PRs (omnibus-figma: Folding shipped work in).
+- [ ] 4.2 Move the new parts into DS · Components: the widget shells at each size, the size picker with its Options row, the Not on Home tray, the − badge, the reset toast, the pencil dot, the local Book Fan, and `Icon/Home` (into DS · Foundations). Then republish and swap instances in Core and Feature Proposals (omnibus-figma: Components on approval).
+
+## 5. Follow-up
+
+- [ ] 5.1 File a GitHub issue to remove the "Start on Library" toggle once the test period ends. Link it from this change's PR.
