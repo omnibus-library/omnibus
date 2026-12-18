@@ -20600,7 +20600,7 @@
               "string",
               "null"
             ],
-            "description": "Where the passage sits in the text, as an EPUB range CFI, so a client can list\nit among your own highlights in the same chapter. Null when the server can't\nplace it in the text."
+            "description": "The passage's stored EPUB CFI, usually a range, for listing it among your own\nhighlights; use it for ordering only. Null when none was recorded."
           },
           "id": {
             "type": "integer",
