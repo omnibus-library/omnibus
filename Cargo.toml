@@ -1,9 +1,11 @@
 [workspace]
-members = ["server", "shared", "db", "mcp", "mock-kobo", "mock-requests"]
+members = ["server", "shared", "db", "mcp", "mock-kobo", "mock-requests", "omnisync"]
 # `mcp` is out of default-members — it is a standalone client binary that daily
 # server work never needs to compile; build it explicitly with
 # `cargo build -p omnibus-mcp`. `mock-kobo` (a fake Kobo for sync tests) and
-# `mock-requests` (a fake Prowlarr and download clients) are out for the same reason.
+# `mock-requests` (a fake Prowlarr and download clients) are out for the same reason,
+# and so is `omnisync` (the forced aligner the worker spawns), which alone loads
+# ONNX Runtime.
 default-members = ["server", "shared"]
 resolver = "2"
 

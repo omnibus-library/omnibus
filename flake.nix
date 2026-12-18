@@ -105,24 +105,29 @@
           # shells out via OMNIBUS_KEPUBIFY_PATH). In slim so `just test` and
           # CI always run the real-conversion round trip rather than skip it.
           pkgs.kepubify
+          # ONNX Runtime for the `omnisync` aligner, which opens it at runtime
+          # (`ort`'s `load-dynamic`) through ORT_DYLIB_PATH, exported below. In
+          # slim so `cargo test -p omnisync` and `just lint` load the real library.
+          pkgs.onnxruntime
+          # ffmpeg decodes audio for the aligner (and is the HLS pipeline's
+          # backend, `db::hls` via OMNIBUS_FFMPEG_PATH). In slim so
+          # `just omnisync-eval` runs from the default shell.
+          pkgs.ffmpeg-headless
           # Spec-driven change planning (`openspec/`); in slim because the
           # agent skills under .agents/skills/ call it from the editor shell.
           pkgs-openspec.openspec
         ];
 
-        # Web extras: node + pnpm + ffmpeg. Node + pnpm build the
+        # Web extras: node + pnpm. Node + pnpm build the
         # React client (frontend-js/) the dev server serves, and run the
         # Playwright npm project's tooling (e.g. `ui_tests/playwright/tools/`,
         # via `pnpm exec tsx …`). pnpm is the package manager for both npm
         # projects (each `packageManager` field pins the matching version); its
         # build-script allowlist and version self-management are configured in
-        # each project's `pnpm-workspace.yaml` / `.npmrc`. ffmpeg is the runtime backend for the F2.3 audiobook HLS
-        # pipeline (`db::hls` shells out via OMNIBUS_FFMPEG_PATH); kept out of
-        # slim `default` since daily cargo work doesn't need it.
+        # each project's `pnpm-workspace.yaml` / `.npmrc`.
         webExtras = [
           pkgs-unstable.nodejs_22
           pkgs-unstable.pnpm
-          pkgs.ffmpeg-headless
         ];
 
         # E2E extras layer on top of webExtras: Playwright's Nix-provided
@@ -204,6 +209,9 @@
 
           # The openspec CLI phones home with usage stats unless told not to.
           export OPENSPEC_TELEMETRY="''${OPENSPEC_TELEMETRY:-0}"
+
+          # The library the `omnisync` aligner loads at runtime (load-dynamic).
+          export ORT_DYLIB_PATH="''${ORT_DYLIB_PATH:-${pkgs.onnxruntime}/lib/libonnxruntime.so}"
 
           # Source per-repo .env last so it can override any default set
           # above. Look in the worktree root (resolved via git so
