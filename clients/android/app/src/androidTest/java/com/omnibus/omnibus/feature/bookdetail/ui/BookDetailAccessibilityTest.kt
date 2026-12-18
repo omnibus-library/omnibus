@@ -1,8 +1,11 @@
 package com.omnibus.omnibus.feature.bookdetail.ui
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.library.Creator
 import com.omnibus.omnibus.feature.bookdetail.BookDetailUIState
@@ -17,9 +20,10 @@ class BookDetailAccessibilityTest {
     @get:Rule
     val rule = createComposeRule()
 
+    // TC-81
     // TC-95
     @Test
-    fun issue93_tc95_backCoverAuthorAndSeriesAreDescribed() {
+    fun issue93_tc81_tc95_theTitleIsAHeadingAndBackCoverAuthorAndSeriesAreDescribed() {
         rule.setDetailScreen(
             BookDetailUIState(
                 book = testDetailBook(
@@ -32,6 +36,7 @@ class BookDetailAccessibilityTest {
             ),
         )
 
+        rule.onNodeWithTag(BookDetailTestTags.TITLE, useUnmergedTree = true).assert(isHeading(), messagePrefixOnError = { "the title" })
         rule.onNodeWithContentDescription(detailText(R.string.navigation_back)).assertIsDisplayed()
         rule.onNodeWithContentDescription(detailText(R.string.book_detail_cover_description, "Dune Messiah"))
             .assertIsDisplayed()

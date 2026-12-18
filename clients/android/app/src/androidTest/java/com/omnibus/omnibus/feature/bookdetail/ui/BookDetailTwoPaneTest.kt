@@ -119,29 +119,35 @@ class BookDetailTwoPaneTest {
 
     private fun ComposeContentTestRule.barBottom() = onNodeWithTag(BookDetailTestTags.TOP_BAR).bounds().bottom
 
-    // TC-23
+    // TC-23, TC-24, TC-26, TC-38
     @Test
-    fun issue211_tc23_twoPanesPlaceTheStageBesideTheStrip() {
+    fun issue211_tc23_twoPanesPutTheStageSlotsAndActionAreaBesideTheTabsUnderOneWash() {
         rule.page()
 
         val stage = rule.stage()
         val strip = rule.strip()
         assertTrue("stage ends at ${stage.right}, strip starts at ${strip.left}", stage.right <= strip.left + 1f)
-        assertTrue(stage.top < strip.bottom && strip.top < stage.bottom)
-    }
-
-    // TC-24
-    @Test
-    fun issue211_tc24_leadingPaneHoldsTheStageSlotsAndTheTrailingPaneHoldsTheTabs() {
-        rule.page()
-
-        val strip = rule.strip()
+        assertTrue("the stage and the strip share a band", stage.top < strip.bottom && strip.top < stage.bottom)
+        // TC-24: the leading pane holds the stage's slots; the trailing one holds the tabs.
         val title = rule.onNodeWithTag(BookDetailTestTags.TITLE).bounds()
         val statusRow = rule.onNodeWithTag(BookDetailTestTags.STATUS_ROW).bounds()
         val panel = rule.onNodeWithTag(BookDetailTabsTestTags.PANEL).bounds()
-        assertTrue(title.right <= strip.left + 1f)
-        assertTrue(statusRow.right <= strip.left + 1f)
-        assertTrue(panel.left >= rule.stage().right - 1f)
+        assertTrue("the title ends before the strip", title.right <= strip.left + 1f)
+        assertTrue("the status row ends before the strip", statusRow.right <= strip.left + 1f)
+        assertTrue("the panel starts after the stage", panel.left >= stage.right - 1f)
+        // TC-26: one wash spans both panes.
+        rule.onAllNodesWithTag(BookDetailTestTags.WASH).assertCountEquals(1)
+        val wash = rule.onNodeWithTag(BookDetailTestTags.WASH).bounds()
+        val tabArea = rule.tabArea()
+        assertTrue("the wash spans the stage", wash.left <= stage.left + 1f && wash.right >= stage.right - 1f)
+        assertTrue("the wash spans the tab area across", wash.left <= tabArea.left + 1f && wash.right >= tabArea.right - 1f)
+        assertTrue("the wash spans the tab area down", wash.top <= tabArea.top + 1f && wash.bottom >= tabArea.bottom - 1f)
+        // TC-38: the action area sits at the foot of the leading pane.
+        val action = rule.actionArea()
+        val root = rule.onRoot().bounds()
+        assertTrue("the action area ends before the tab area", action.right <= tabArea.left + 1f)
+        assertEquals("the action area's bottom", root.bottom, action.bottom, 1f)
+        assertTrue("the action area is narrower than the window", action.width < root.width)
     }
 
     // TC-25
@@ -153,20 +159,6 @@ class BookDetailTwoPaneTest {
         val stage = rule.stage()
         assertTrue(strip.left < stage.left)
         assertTrue(stage.left >= strip.right - 1f)
-    }
-
-    // TC-26
-    @Test
-    fun issue211_tc26_oneWashSpansBothPanes() {
-        rule.page()
-
-        rule.onAllNodesWithTag(BookDetailTestTags.WASH).assertCountEquals(1)
-        val wash = rule.onNodeWithTag(BookDetailTestTags.WASH).bounds()
-        val tabArea = rule.tabArea()
-        val stage = rule.stage()
-        assertTrue(wash.left <= stage.left + 1f && wash.right >= stage.right - 1f)
-        assertTrue(wash.left <= tabArea.left + 1f && wash.right >= tabArea.right - 1f)
-        assertTrue(wash.top <= tabArea.top + 1f && wash.bottom >= tabArea.bottom - 1f)
     }
 
     // TC-27
@@ -211,72 +203,48 @@ class BookDetailTwoPaneTest {
         assertTrue(rule.ribbonNode().bounds().height < restingHeight)
     }
 
-    // TC-31
+    // TC-31, TC-33, TC-34, TC-35
     @Test
-    fun issue211_tc31_scrollingThePanelLeavesTheStageAlone() {
+    fun issue211_tc31_scrollingThePanelLeavesTheStageAndTheStripAloneAndClipsThePanel() {
         val stage = ScrollState(0)
         val panel = ScrollState(0)
         rule.page(stage = stage, panel = panel)
 
         val stageTop = rule.stage().top
+        val strip = rule.strip()
+        val restingRibbon = rule.ribbonNode().bounds()
+        assertTrue("TC-35: the panel should start under the strip", rule.onNodeWithTag(BookDetailTabsTestTags.PANEL).bounds().top >= strip.bottom - 1f)
         assertTrue("panel needs range", panel.maxValue > 0)
         rule.scrollTo(panel)
-        assertTrue(panel.value > 0)
-        assertEquals(stageTop, rule.stage().top, 1f)
-        assertEquals(0, stage.value)
+        assertTrue("the panel should have scrolled", panel.value > 0)
+        assertEquals("TC-31: the stage's top", stageTop, rule.stage().top, 1f)
+        assertEquals("TC-31: the stage's scroll", 0, stage.value)
+        assertEquals("TC-33: the strip's top", strip.top, rule.strip().top, 1f)
+        assertTrue("TC-33: the strip should stay under the bar", rule.strip().top >= rule.barBottom() - 1f)
+        val scrolledRibbon = rule.ribbonNode().bounds()
+        assertEquals("TC-34: the ribbon's height", restingRibbon.height, scrolledRibbon.height, 1f)
+        assertEquals("TC-34: the ribbon's top", restingRibbon.top, scrolledRibbon.top, 1f)
+        assertTrue(
+            "TC-35: the panel's viewport should clip under the strip",
+            rule.onNodeWithTag(BookDetailTabsTestTags.PANEL_VIEWPORT).bounds().top >= strip.bottom - 1f,
+        )
     }
 
-    // TC-32
+    // TC-32, TC-39
     @Test
-    fun issue211_tc32_scrollingTheStageLeavesThePanelAndTheStripAlone() {
+    fun issue211_tc32_scrollingTheStageLeavesThePanelTheStripAndTheActionRowAlone() {
         val stage = ScrollState(0)
         val panel = ScrollState(0)
         rule.page(stage = stage, panel = panel)
 
         val stripTop = rule.strip().top
+        val restingAction = rule.actionArea()
         assertTrue("stage needs range", stage.maxValue > 0)
         rule.scrollTo(stage)
-        assertEquals(0, panel.value)
-        assertEquals(stripTop, rule.strip().top, 1f)
-    }
-
-    // TC-33
-    @Test
-    fun issue211_tc33_stripStaysFixedWhilePanelScrolls() {
-        val panel = ScrollState(0)
-        rule.page(panel = panel)
-
-        val restingTop = rule.strip().top
-        assertTrue("panel needs range", panel.maxValue > 0)
-        rule.scrollTo(panel)
-        assertEquals(restingTop, rule.strip().top, 1f)
-        assertTrue(rule.strip().top >= rule.barBottom() - 1f)
-    }
-
-    // TC-34
-    @Test
-    fun issue211_tc34_stripNeverPinsSoItsRibbonStaysOut() {
-        val panel = ScrollState(0)
-        rule.page(panel = panel)
-
-        val restingRibbon = rule.ribbonNode().bounds()
-        assertTrue("panel needs range", panel.maxValue > 0)
-        rule.scrollTo(panel)
-        val scrolledRibbon = rule.ribbonNode().bounds()
-        assertEquals(restingRibbon.height, scrolledRibbon.height, 1f)
-        assertEquals(restingRibbon.top, scrolledRibbon.top, 1f)
-    }
-
-    // TC-35
-    @Test
-    fun issue211_tc35_panelSitsUnderTheStripAndClipsToItsViewport() {
-        val panel = ScrollState(0)
-        rule.page(panel = panel)
-
-        val strip = rule.strip()
-        assertTrue(rule.onNodeWithTag(BookDetailTabsTestTags.PANEL).bounds().top >= strip.bottom - 1f)
-        rule.scrollTo(panel)
-        assertTrue(rule.onNodeWithTag(BookDetailTabsTestTags.PANEL_VIEWPORT).bounds().top >= strip.bottom - 1f)
+        assertEquals("TC-32: the panel's scroll", 0, panel.value)
+        assertEquals("TC-32: the strip's top", stripTop, rule.strip().top, 1f)
+        assertEquals("TC-39: the action row's top", restingAction.top, rule.actionArea().top, 1f)
+        assertTrue("TC-39: the stage should end above the action row", rule.onNodeWithTag("fake-stage").bounds().bottom <= rule.actionArea().top)
     }
 
     // TC-36
@@ -302,31 +270,6 @@ class BookDetailTwoPaneTest {
         val ribbon = rule.ribbonNode().bounds()
         val files = rule.tabNode(BookDetailTab.Files).bounds()
         assertEquals((files.left + files.right) / 2f, (ribbon.left + ribbon.right) / 2f, 1f)
-    }
-
-    // TC-38
-    @Test
-    fun issue211_tc38_actionAreaSitsAtTheFootOfTheLeadingPane() {
-        rule.page()
-
-        val action = rule.actionArea()
-        val root = rule.onRoot().bounds()
-        assertTrue(action.right <= rule.tabArea().left + 1f)
-        assertEquals(root.bottom, action.bottom, 1f)
-        assertTrue(action.width < root.width)
-    }
-
-    // TC-39
-    @Test
-    fun issue211_tc39_stageScrollsBetweenTheBarAndTheUnbackedActionRow() {
-        val stage = ScrollState(0)
-        rule.page(stage = stage)
-
-        val restingAction = rule.actionArea()
-        assertTrue("stage needs range", stage.maxValue > 0)
-        rule.scrollTo(stage)
-        assertEquals(restingAction.top, rule.actionArea().top, 1f)
-        assertTrue(rule.onNodeWithTag("fake-stage").bounds().bottom <= rule.actionArea().top)
     }
 
     // TC-40

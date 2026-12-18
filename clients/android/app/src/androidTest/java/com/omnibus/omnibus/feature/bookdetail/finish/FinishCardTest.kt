@@ -13,10 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.series.SeriesMember
-import com.omnibus.omnibus.feature.bookdetail.BookDetailDestination
-import com.omnibus.omnibus.feature.bookdetail.SectionContextRecorder
 import com.omnibus.omnibus.feature.bookdetail.detailText
-import com.omnibus.omnibus.feature.bookdetail.testSectionContext
 import com.omnibus.omnibus.ui.theme.Oklch
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
@@ -59,58 +56,46 @@ class FinishCardTest {
     }
 
     @Test
-    fun issue97_tc32_leaveAReviewOpensTheReviewSheet() {
+    fun issue97_tc32_tc34_theReviewRowIsALabelledButtonThatOpensTheReviewSheet() {
         var reviews = 0
         setCard(
             model = FinishCardModel("The Hound", sampleTotals, FinishAction.Review),
             onLeaveReview = { reviews++ },
         )
 
-        rule.onNodeWithTag(FinishTestTags.REVIEW_ROW).performClick()
-
-        rule.runOnIdle { assertEquals(1, reviews) }
-    }
-
-    @Test
-    fun issue97_tc33_upNextOpensTheNextBook() {
-        val recorder = SectionContextRecorder()
-        val context = testSectionContext(recorder = recorder)
-        setCard(
-            model = FinishCardModel("The Hound", sampleTotals, FinishAction.UpNext(nextMember, "Sherlock Holmes")),
-            onOpenBook = { context.onNavigate(BookDetailDestination.Book(it)) },
-        )
-
-        rule.onNodeWithTag(FinishTestTags.NEXT_ROW).performClick()
-
-        rule.runOnIdle {
-            assertEquals(listOf<BookDetailDestination>(BookDetailDestination.Book("uuid-3")), recorder.navigations)
-        }
-    }
-
-    @Test
-    fun issue97_tc34_theCardIsAHeadingWithReadableButtonRows() {
-        setCard(FinishCardModel("The Hound", sampleTotals, FinishAction.Review))
-
         rule.onNodeWithTag(FinishTestTags.TITLE, useUnmergedTree = true)
-            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading), messagePrefixOnError = { "the title is a heading" })
         val review = rule.onNodeWithTag(FinishTestTags.REVIEW_ROW)
-        review.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        review.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button), messagePrefixOnError = { "the row is a button" })
         assertEquals(
+            "the row's click label",
             detailText(R.string.book_detail_finish_review_action),
             review.fetchSemanticsNode().config[SemanticsActions.OnClick].label,
         )
+
+        review.performClick()
+
+        rule.runOnIdle { assertEquals("leave a review taps", 1, reviews) }
     }
 
     @Test
-    fun issue97_tc34_theNextRowIsAButtonWithItsOwnLabel() {
-        setCard(FinishCardModel("The Hound", sampleTotals, FinishAction.UpNext(nextMember, "Sherlock Holmes")))
+    fun issue97_tc33_tc34_theNextRowIsALabelledButtonThatOpensTheNextBook() {
+        val opened = mutableListOf<String>()
+        setCard(
+            model = FinishCardModel("The Hound", sampleTotals, FinishAction.UpNext(nextMember, "Sherlock Holmes")),
+            onOpenBook = { opened += it },
+        )
 
         val next = rule.onNodeWithTag(FinishTestTags.NEXT_ROW)
-        next.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        next.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button), messagePrefixOnError = { "the row is a button" })
         assertEquals(
+            "the row's click label",
             detailText(R.string.book_detail_finish_next_action),
             next.fetchSemanticsNode().config[SemanticsActions.OnClick].label,
         )
+
+        next.performClick()
+
+        rule.runOnIdle { assertEquals("the books opened", listOf("uuid-3"), opened) }
     }
 }

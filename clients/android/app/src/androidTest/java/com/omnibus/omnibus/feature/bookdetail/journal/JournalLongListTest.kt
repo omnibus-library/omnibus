@@ -17,6 +17,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+/** Three pages: enough to page twice and land past the first page, without building rows nobody looks at. */
+private const val LIST_SIZE = 60
+
 private fun cards(count: Int): List<JournalCardModel> =
     (1..count).map { testCard(it.toLong(), authorName = "Ann", createdAtMillis = null, preview = listOf(PreviewRun.Text("Passage $it"))) }
 
@@ -55,7 +58,7 @@ class JournalLongListTest {
     @Test
     fun tc59_scrollingComposesMoreAndReachesTheLastCard() {
         val scroll = ScrollState(0)
-        rule.setList(JournalUIState(JournalUIContent.Loaded(cards(1000)), 0L), scroll)
+        rule.setList(JournalUIState(JournalUIContent.Loaded(cards(LIST_SIZE)), 0L), scroll)
         val before = composedCards()
 
         rule.scrollTo(scroll)
@@ -63,8 +66,8 @@ class JournalLongListTest {
 
         scrollToEnd(scroll)
 
-        rule.onNodeWithTag(JournalTestTags.card(1000)).assertExists()
-        rule.onNodeWithTag(JournalTestTags.card(1000)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag(JournalTestTags.card(LIST_SIZE.toLong())).assertExists()
+        rule.onNodeWithTag(JournalTestTags.card(LIST_SIZE.toLong())).performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag(JournalTestTags.MORE).assertDoesNotExist()
     }
 
@@ -73,7 +76,7 @@ class JournalLongListTest {
     fun tc61_composedPageSurvivesRestore() {
         val tester = StateRestorationTester(rule)
         val scroll = ScrollState(0)
-        val state = JournalUIState(JournalUIContent.Loaded(cards(1000)), 0L)
+        val state = JournalUIState(JournalUIContent.Loaded(cards(LIST_SIZE)), 0L)
         tester.setContent {
             OmnibusTheme(darkTheme = true) {
                 Column(Modifier.verticalScroll(scroll)) {

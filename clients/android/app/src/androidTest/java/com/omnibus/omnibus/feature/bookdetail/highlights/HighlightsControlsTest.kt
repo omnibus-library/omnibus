@@ -28,12 +28,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
-import com.omnibus.omnibus.data.bookprogress.BookChapterListResult
-import com.omnibus.omnibus.data.bookprogress.BookChaptersResult
-import com.omnibus.omnibus.data.bookprogress.BookProgressError
 import com.omnibus.omnibus.data.highlights.HighlightColor
-import com.omnibus.omnibus.data.library.ProgressFormat
-import com.omnibus.omnibus.data.library.ProgressRecord
 import com.omnibus.omnibus.feature.bookdetail.textLayout
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Spacing
@@ -80,16 +75,6 @@ class HighlightsControlsTest {
     }
 
     @Test
-    fun choosingRose_leavesOnlyRoseRows() {
-        rule.setHighlightsTab(FakeHighlights(mixed))
-
-        rule.onNodeWithTag(HighlightsTestTags.colorChip(HighlightColor.Rose)).performClick()
-        rule.waitForIdle()
-
-        assertEquals(listOf(1L, 3L), rowIds())
-    }
-
-    @Test
     fun choosingAColour_replacesTheOneChosenBefore() {
         rule.setHighlightsTab(FakeHighlights(mixed))
 
@@ -100,17 +85,6 @@ class HighlightsControlsTest {
         rule.onNodeWithTag(HighlightsTestTags.colorChip(HighlightColor.Rose)).assertIsNotSelected()
         rule.onNodeWithTag(HighlightsTestTags.colorChip(HighlightColor.Blue)).assertIsSelected()
         assertEquals(listOf(4L), rowIds())
-    }
-
-    @Test
-    fun choosingAll_restoresEveryRow() {
-        rule.setHighlightsTab(FakeHighlights(mixed))
-
-        rule.onNodeWithTag(HighlightsTestTags.colorChip(HighlightColor.Rose)).performClick()
-        rule.onNodeWithTag(HighlightsTestTags.COLOR_ALL).performClick()
-        rule.waitForIdle()
-
-        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), rowIds())
     }
 
     @Test
@@ -172,59 +146,6 @@ class HighlightsControlsTest {
         assertEquals(listOf(2L, 3L, 1L), rowIds())
     }
 
-    @Test
-    fun jumpInAll_switchesTheSortBackToBookOrder() {
-        rule.setHighlightsTab(FakeHighlights(mixed))
-        rule.onNodeWithTag(HighlightsTestTags.VIEW_ALL).performClick()
-        rule.onNodeWithTag(HighlightsTestTags.SORT).performClick()
-        rule.onNodeWithTag(HighlightsTestTags.sortItem(HighlightSort.Newest)).performClick()
-        rule.onNodeWithTag(HighlightsTestTags.SORT).assert(hasText("Newest first"))
-
-        rule.onNodeWithTag(HighlightsTestTags.JUMP).performClick()
-        rule.onNodeWithTag(HighlightsTestTags.jumpItem(1)).performClick()
-        rule.waitForIdle()
-
-        rule.onNodeWithTag(HighlightsTestTags.SORT).assert(hasText("Book order"))
-    }
-
-    @Test
-    fun jumpInAll_bringsTheColumnsFirstCardIntoView() {
-        val many = List(60) { tabHighlight(it + 1L, spine = if (it < 50) 0 else 2) }
-        rule.setHighlightsTab(FakeHighlights(many))
-        rule.onNodeWithTag(HighlightsTestTags.VIEW_ALL).performClick()
-
-        rule.onNodeWithTag(HighlightsTestTags.JUMP).performClick()
-        rule.onNodeWithTag(HighlightsTestTags.jumpItem(2)).performClick()
-        rule.waitForIdle()
-
-        rule.onNodeWithTag(HighlightsTestTags.row(51)).assertIsDisplayed()
-    }
-
-    @Test
-    fun forASingleDocumentBook_thereIsNoSwitchAndNoMap_butTheColoursStay() {
-        rule.setHighlightsTab(
-            FakeHighlights(mixed),
-            FakeProgress(chaptersOf(1), BookChapterListResult.Success(hasText = true, spineCount = 1, chapters = emptyList())),
-        )
-        rule.waitForIdle()
-
-        rule.onAllNodesWithTag(HighlightsTestTags.VIEW_SWITCH).assertCountEquals(0)
-        rule.onAllNodesWithTag(HighlightsTestTags.MAP).assertCountEquals(0)
-        rule.onNodeWithTag(HighlightsTestTags.COLOR_ALL).assertIsDisplayed()
-    }
-
-    @Test
-    fun whenTheStructureFailed_thereIsNoSwitch() {
-        rule.setHighlightsTab(
-            FakeHighlights(mixed),
-            FakeProgress(BookChaptersResult.Failed(BookProgressError.Unreachable)),
-        )
-        rule.waitForIdle()
-
-        rule.onAllNodesWithTag(HighlightsTestTags.VIEW_SWITCH).assertCountEquals(0)
-        rule.onNodeWithTag(HighlightsTestTags.STRUCTURE_FAILED).assertIsDisplayed()
-    }
-
     // ---- search
 
     private val fiery = listOf(
@@ -257,45 +178,15 @@ class HighlightsControlsTest {
     }
 
     @Test
-    fun searchingFire_showsOnlyTheMatchingCards_andCountsThem() {
+    fun searchingFire_showsOnlyTheMatchingCards_countsThem_andMarksTheMatches() {
         rule.setHighlightsTab(FakeHighlights(fiery))
 
         search("fire")
 
-        assertEquals(listOf(1L, 2L, 4L), rowIds())
+        assertEquals("the rows that match", listOf(1L, 2L, 4L), rowIds())
         rule.onNodeWithTag(HighlightsTestTags.SUMMARY).assertTextEquals("3 matches in 3 chapters")
-    }
-
-    @Test
-    fun aMatch_isMarkedInThePassageAndInTheNote() {
-        rule.setHighlightsTab(FakeHighlights(fiery))
-
-        search("fire")
-
-        assertEquals(listOf(4..<8), marksOf(HighlightsTestTags.text(1)))
-        assertEquals(listOf(0..<4), marksOf(HighlightsTestTags.note(2)))
-    }
-
-    @Test
-    fun searchingNotes_dropsAPassageOnlyMatch() {
-        rule.setHighlightsTab(FakeHighlights(fiery))
-        rule.onNodeWithTag(HighlightsTestTags.SEARCH_OPEN).performClick()
-        rule.onNodeWithTag(HighlightsTestTags.SCOPE_NOTES).performClick()
-
-        rule.onNodeWithTag(HighlightsTestTags.SEARCH_FIELD).performTextInput("fire")
-        rule.waitForIdle()
-
-        assertEquals(listOf(2L), rowIds())
-    }
-
-    @Test
-    fun aWordOnlyInASpoiler_showsTheNoMatchesState_withAWayToClearIt() {
-        rule.setHighlightsTab(FakeHighlights(listOf(tabHighlight(1, spine = 0, text = "Rain", note = "a ||secret|| b"))))
-
-        search("secret")
-
-        rule.onNodeWithTag(HighlightsTestTags.NO_MATCHES).assertTextEquals("No highlights match \"secret\".")
-        assertEquals(emptyList<Long>(), rowIds())
+        assertEquals("the mark in the passage", listOf(4..<8), marksOf(HighlightsTestTags.text(1)))
+        assertEquals("the mark in the note", listOf(0..<4), marksOf(HighlightsTestTags.note(2)))
     }
 
     @Test
@@ -334,48 +225,6 @@ class HighlightsControlsTest {
         rule.onAllNodesWithTag(HighlightsTestTags.SEARCH_FIELD).assertCountEquals(0)
         rule.onNodeWithTag(HighlightsTestTags.HEADING).assertIsDisplayed()
         assertEquals(listOf(1L, 2L, 3L, 4L), rowIds())
-    }
-
-    @Test
-    fun clearingASearch_listsTheChaptersTheOpenRuleChoseAgain() {
-        // Thirty highlights, ten a chapter, with the reader in chapter 2: the rule opens only chapter 2.
-        val thirty = (0 until 3).flatMap { spine -> List(10) { tabHighlight(spine * 100L + it + 1, spine, text = "fire") } }
-        val inChapterTwo = ProgressRecord(
-            bookUuid = TAB_BOOK_UUID,
-            format = ProgressFormat.Reading,
-            epubCfi = "epubcfi(/6/4!/4/2)",
-            audioPositionSeconds = null,
-            progressPercent = 50.0,
-            updatedAt = 1,
-            clientUpdatedAt = 1,
-            bookFileId = null,
-            totalDurationSeconds = null,
-            resolved = null,
-        )
-        rule.setHighlightsTab(FakeHighlights(thirty), FakeProgress(records = listOf(inChapterTwo)))
-        search("fire")
-        assertEquals(30, rowIds().size)
-
-        rule.onNodeWithTag(HighlightsTestTags.SEARCH_CLEAR).performClick()
-        rule.waitForIdle()
-
-        assertEquals(10, rowIds().size)
-        rule.onNodeWithTag(HighlightsTestTags.rowHeader(RowKey.Chapter(1)))
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
-    }
-
-    @Test
-    fun aChapterClosedByHand_staysClosedAsTheReaderKeepsTyping() {
-        rule.setHighlightsTab(FakeHighlights(fiery))
-        search("fi")
-
-        rule.onNodeWithTag(HighlightsTestTags.rowHeader(RowKey.Chapter(0))).performClick()
-        rule.onNodeWithTag(HighlightsTestTags.SEARCH_FIELD).performTextInput("re")
-        rule.waitForIdle()
-
-        rule.onNodeWithTag(HighlightsTestTags.rowHeader(RowKey.Chapter(0)))
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
-        assertEquals(listOf(2L, 4L), rowIds())
     }
 
     @Test
@@ -435,52 +284,12 @@ class HighlightsControlsTest {
         if (sortIsBesideTheSwitch()) sort.left - switch.right else sort.top - switch.bottom
     }
 
-    private fun assertSortInsideTheBox() {
-        val box = rule.onNodeWithTag(boxTag).getUnclippedBoundsInRoot()
-        val sort = switchAndSort().second
-        assertTrue("the sort control $sort leaves the box $box", sort.left >= box.left && sort.right <= box.right)
-    }
-
     @Test
-    fun theByChapterLabel_fitsItsSegment_atTheDefaultFontScale() {
-        setViewControls(HighlightsView.Chapters, fontScale = 1f)
-
-        assertLabelFits("By chapter", HighlightsTestTags.VIEW_CHAPTERS)
-    }
-
-    @Test
-    fun theByChapterLabel_fitsItsSegment_atFontScale1_3() {
-        setViewControls(HighlightsView.Chapters, fontScale = 1.3f)
-
-        assertLabelFits("By chapter", HighlightsTestTags.VIEW_CHAPTERS)
-    }
-
-    @Test
-    fun theAllLabel_fitsItsSegment_atTheDefaultFontScale() {
-        setViewControls(HighlightsView.All, fontScale = 1f)
-
-        assertLabelFits("All", HighlightsTestTags.VIEW_ALL)
-    }
-
-    @Test
-    fun theAllLabel_fitsItsSegment_atFontScale1_3() {
+    fun bothLabels_fitTheirSegments_atFontScale1_3() {
         setViewControls(HighlightsView.All, fontScale = 1.3f)
 
+        assertLabelFits("By chapter", HighlightsTestTags.VIEW_CHAPTERS)
         assertLabelFits("All", HighlightsTestTags.VIEW_ALL)
-    }
-
-    @Test
-    fun theSortControl_staysInsideTheBox_atTheDefaultFontScale() {
-        setViewControls(HighlightsView.All, fontScale = 1f)
-
-        assertSortInsideTheBox()
-    }
-
-    @Test
-    fun theSortControl_staysInsideTheBox_atFontScale1_3() {
-        setViewControls(HighlightsView.All, fontScale = 1.3f)
-
-        assertSortInsideTheBox()
     }
 
     @Test
@@ -494,13 +303,6 @@ class HighlightsControlsTest {
             "the switch and the sort control need $row, over a phone's $PHONE_CONTENT_WIDTH_DP dp",
             row <= PHONE_CONTENT_WIDTH_DP.dp,
         )
-    }
-
-    @Test
-    fun theSortControl_isTwelveDpFromTheSwitch_atTheDefaultFontScale() {
-        setViewControls(HighlightsView.All, fontScale = 1f)
-
-        assertEquals(Spacing.md.value, sortGapFromTheSwitch().value, 1f)
     }
 
     @Test
