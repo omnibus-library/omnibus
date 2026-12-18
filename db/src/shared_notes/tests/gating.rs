@@ -23,6 +23,22 @@ async fn book_shared_notes_unlocks_at_the_boundary_and_counts_the_rest() {
 }
 
 #[tokio::test]
+async fn book_shared_notes_gives_each_note_its_range_for_book_order() {
+    let f = fixture().await;
+    let author = reader(&f.pool, "author").await;
+    let viewer = reader(&f.pool, "viewer").await;
+    note_at(&f, author, "everyone", &[], 4500).await;
+    mark_status(&f.pool, viewer.user_id, &f.uuid, ReadStatus::Finished).await;
+    let seen = book_shared_notes(&f.pool, viewer.user_id, &f.uuid)
+        .await
+        .unwrap();
+    assert_eq!(
+        seen.notes[0].epub_cfi_range.as_deref(),
+        Some("epubcfi(/6/2!/4/2,/1:0,/1:4)")
+    );
+}
+
+#[tokio::test]
 async fn book_shared_notes_shows_nothing_without_a_known_place() {
     let f = fixture().await;
     let author = reader(&f.pool, "author").await;

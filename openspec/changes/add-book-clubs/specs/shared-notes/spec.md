@@ -152,6 +152,10 @@ The tab SHALL list notes in the Book Map's chapter rows, with a count, a colour-
 - **WHEN** a member picks All and sorts by newest
 - **THEN** every note on the tab, theirs and other members', is in one list, newest first
 
+#### Scenario: Your notes and a clubmate's in one chapter
+- **WHEN** a member and a clubmate have each shared notes on passages in the same chapter
+- **THEN** the chapter lists them in the order their passages come in the chapter, whoever wrote each
+
 ### Requirement: The club's notes filter by colour and search like the Book Map
 The tab SHALL offer the Book Map's one-tap colour filters and its search over passages, notes or both, with matches marked, counted on the map, and summed up in one line. Binds: web, iOS.
 

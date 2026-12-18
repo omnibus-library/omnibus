@@ -20595,6 +20595,13 @@
             "format": "int64",
             "description": "When the highlight was made, in Unix seconds."
           },
+          "epub_cfi_range": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the passage sits in the text, as an EPUB range CFI, so a client can list\nit among your own highlights in the same chapter. Null when the server can't\nplace it in the text."
+          },
           "id": {
             "type": "integer",
             "format": "int64",
