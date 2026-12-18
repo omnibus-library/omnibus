@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Downloads and offline · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Downloads and offline · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Download books and audiobooks to the Omnibus iPhone app, manage the space they take, and read with no connection. What works offline, how changes sync back later, and what happens when a book changes on the server.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="clubs.html">Book clubs</a></li>
+    <li><a href="shared-notes.html">Shared notes</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html" aria-current="page">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Mobile</p>
+<!-- /docs:crumbs -->
+<h1>Downloads and offline</h1>
+<p class="lede">The iPhone app can keep books on the phone, so they read and play on a plane, underground or anywhere your server is out of reach. What you do with them while you're offline is saved on the phone and reaches your server once it can.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>iPhone</li><li>iPad</li></ul>
+<p>Downloading for offline is part of the iPhone and iPad app. The web app always needs your server, and the Android app doesn't download books yet.</p>
+
+<h2 id="downloading">Downloading a book</h2>
+<ol class="steps">
+  <li><p>Open the book's page and switch to the <strong>Files</strong> tab.</p></li>
+  <li><p>Under <strong>On this phone</strong>, tap the download button (an arrow) beside <strong>Ebook</strong> or <strong>Audiobook</strong>. A book with both has a button for each, and you can download either or both.</p></li>
+  <li><p>The button turns into a progress ring, with the transfer's progress shown underneath. When it finishes, it becomes a check mark and the row says <strong>downloaded</strong>.</p></li>
+</ol>
+<p>Downloads carry on when you leave the app, and pick up again if the phone or the connection drops partway. While one is moving, the row under it says what it's doing:</p>
+<dl>
+  <div><dt>Downloading</dt><dd>Bytes are arriving. A multi-part audiobook shows each part.</dd></div>
+  <div><dt>Waiting for Wi-Fi</dt><dd>You're on cellular and <strong>Download over Wi-Fi only</strong> is on. It starts by itself on Wi-Fi.</dd></div>
+  <div><dt>Paused while listening</dt><dd>An audiobook is streaming. Downloads wait so the two don't fight over the connection.</dd></div>
+  <div><dt>Retrying</dt><dd>Something interrupted it, and it will try again.</dd></div>
+</dl>
+<p>Tap the progress ring to cancel. If a download fails, the button shows a warning with the reason beside it; tap it to try again.</p>
+<p>Along with the file, the app saves the book's cover and your place, highlights, bookmarks, journal and review for it, so the book opens offline where you left off with everything marked.</p>
+
+<h3 id="what-cant-download">What can't be downloaded</h3>
+<ul>
+  <li><strong>Audiobooks the server converts as they play.</strong> M4B, M4A and MP3 audiobooks download. Other audio formats only play by streaming, because the server turns them into something the phone can play on the fly; the download says so.</li>
+  <li><strong>Audiobooks, without the download permission.</strong> Saving an audiobook for offline uses the same permission as downloading a copy of it. If an admin has turned that off for your account, the audiobook download fails. Ebooks still download. See <a href="admin-people.html">People and permissions</a>.</li>
+</ul>
+
+<h2 id="managing-downloads">Managing downloads and space</h2>
+<p><strong>You</strong> › <strong>Downloads</strong> lists everything on the phone, newest first, with each book's format and size, or its progress while it's still downloading. Tap a row to open the book's page. The total space they take is at the bottom, and on the You tab as <strong>Storage used</strong>.</p>
+<dl>
+  <div><dt>Remove one download</dt><dd>In <strong>Downloads</strong>, press and hold the book and choose <strong>Remove download</strong>. Or, on the book's <strong>Files</strong> tab, tap the check mark and confirm <strong>Remove download</strong>. Only the copy on the phone goes; the book stays in your library and your place in it is kept.</dd></div>
+  <div><dt>Download over Wi-Fi only</dt><dd>At the bottom of <strong>Downloads</strong>. On by default, so a download started away from Wi-Fi waits rather than using cellular data. Turn it off to download over cellular too.</dd></div>
+  <div><dt>Clear cached covers</dt><dd>On the You tab. Frees the space taken by cover images the app has saved while you browse. It leaves your downloads alone.</dd></div>
+</dl>
+<p>Signing out keeps your downloads on the phone. <strong>Change server</strong> removes them all, along with everything else the app holds for the old server.</p>
+
+<h2 id="what-works-offline">What works offline</h2>
+<p>When the server can't be reached, an <strong>Offline</strong> pill appears at the top of the Library tab. It's the only place the app shows it. The app keeps a copy of your whole library's catalogue on the phone, so a lot still works:</p>
+<dl>
+  <div><dt>Works offline</dt><dd>Reading and listening to downloaded books. Browsing and sorting the library, and <strong>Show</strong> › <strong>Offline</strong> for just the books on the phone. Search. Book pages you've opened before.</dd></div>
+  <div><dt>Needs the server</dt><dd>Opening a book that isn't downloaded; its page says <strong>Offline. This book isn't downloaded.</strong> Library filters such as Shelf or Tag, except on the Offline view. Anything that changes the library or your settings; see <a href="#needs-connection">below</a>.</dd></div>
+</dl>
+
+<h2 id="changes-offline">Changes you make offline</h2>
+<p>Everything you do to a book while you read is saved on the phone straight away and shows up at once, as if you were online. The app keeps a queue of these changes, which survives closing the app or restarting the phone, and sends it to the server when it can.</p>
+<p>These are saved offline and synced later:</p>
+<ul>
+  <li>Where you are in a book or audiobook. Only the latest place is kept, so an hour of reading queues one position, not hundreds.</li>
+  <li>Read status: <strong>Unread</strong>, <strong>Reading</strong>, <strong>Finished</strong>. Opening a book and finishing it change it for you, offline too.</li>
+  <li>Your star rating and review, including private notes and the spoiler setting.</li>
+  <li>Highlights: new ones, colour changes, notes and deletions.</li>
+  <li>Bookmarks you add or remove.</li>
+  <li>Journal entries you write, edit or delete. A new entry shows its plain text until the server has formatted it.</li>
+  <li>Time spent reading and listening, for your stats.</li>
+  <li>Playback speed for an audiobook.</li>
+  <li>Adding books to a shelf, taking them off, and deleting a shelf.</li>
+</ul>
+
+<h3 id="needs-connection">What never waits for later</h3>
+<p>Some things are deliberately not queued. While you're offline, their buttons are greyed out (often with <strong>Needs a connection</strong>), or they fail with a message straight away, so nothing looks saved that isn't:</p>
+<ul>
+  <li><strong>Settings and anything shared.</strong> Your profile, Kindle email, hidden formats, <strong>Stack series</strong>, <strong>Share stats with household</strong>, reading goals; creating or editing a shelf; editing a book's details, merging or deleting books; adding books to the wishlist; and the admin's server settings. These are things someone else, or you on another device, may have changed in the meantime. Replaying an old change hours later would quietly undo theirs.</li>
+  <li><strong>Things that happen now.</strong> Send to Kindle, Send to Kobo, starting a book request, uploading a file, checking in a copy by barcode, <strong>Sync here</strong>, and reindexing. A send queued on a plane would deliver a book you might have finished by the time you land.</li>
+</ul>
+
+<h2 id="syncing-back">When the connection comes back</h2>
+<p>The app notices on its own and sends the queue, oldest first. While it does, the Library pill reads <strong>Syncing</strong> with a count, then disappears. A short queue goes in a second or two, so you may never see it.</p>
+<ul>
+  <li><strong>You</strong> › <strong>Waiting to sync</strong> shows how many changes are still queued, with <strong>Sync now</strong> to send them straight away.</li>
+  <li>If the server refuses a change outright (the book was deleted meanwhile, say), it can't be retried. It appears under <strong>You</strong> › <strong>Couldn't sync</strong> with what the server said, and the phone goes back to the server's version. Tap <strong>Discard</strong> to clear the list.</li>
+  <li>Where you are in a book is settled across devices: if you read further on another device in the meantime, opening the book offers <strong>Read further elsewhere</strong> (or <strong>Listened further elsewhere</strong> in the player), and you choose whether to jump.</li>
+</ul>
+<p>Signing out sends anything waiting first. If someone else then signs in on the same phone before those changes reached the server, they are dropped rather than written to the wrong account.</p>
+
+<h2 id="changed-on-server">When a book changes on the server</h2>
+<p>A downloaded copy is a snapshot of the file as it was. If the file in your library is replaced later, for instance with a better edition, the app notices the next time it checks:</p>
+<ul>
+  <li>In <strong>Downloads</strong>, the row reads <strong>Update available</strong> with the new size.</li>
+  <li>On the book's <strong>Files</strong> tab, the check mark becomes an update button (two arrows). Tap it to download the new version.</li>
+</ul>
+<p>Your copy keeps working in the meantime; there's no need to update before you read. An update keeps the old copy on the phone until the new one has fully arrived, so a failed or interrupted update leaves you with the book you had, never with nothing.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="ios.html"><small>Previous</small><span>iPhone and iPad app</span></a>
+  <a class="next" href="ios-widgets-carplay.html"><small>Next</small><span>Widgets, Siri and CarPlay</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/ios-offline.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

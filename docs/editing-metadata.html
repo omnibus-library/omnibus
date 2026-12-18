@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>Editing metadata · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Editing metadata · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="Fix a book's title, authors, series, tags, cover and more. Fetch details from Open Library, Google Books and Hardcover, preview each change, and revert any time.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html" aria-current="page">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="clubs.html">Book clubs</a></li>
+    <li><a href="shared-notes.html">Shared notes</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Your library</p>
+<!-- /docs:crumbs -->
+<h1>Editing metadata</h1>
+<p class="lede">When a book's title is garbled, its author is misspelled or its series is missing, fix it in Omnibus. Your edits are kept in Omnibus's database and never written into the file, and you can always go back to what the file said.</p>
+<ul class="avail"><li class="avail-h">Works on</li><li>Web</li><li>iPhone</li><li>Android (genres and tags)</li></ul>
+
+<h2 id="who-can-edit">Who can edit</h2>
+<p>Metadata belongs to the whole library: a corrected title is what everyone in the household sees. Saving an edit needs the <strong>Edit metadata</strong> permission, which an admin gives under <strong>Administration › People</strong> (see <a href="admin-people.html">People and permissions</a>). Admins have it already. Without it, you can open the editor but your changes won't save.</p>
+<p>Editing in the library's table view, one cell or many books at once, is for admins only; see <a href="#quick-edits">Quicker edits</a>.</p>
+
+<h2 id="opening-the-editor">Opening the editor</h2>
+<ul>
+  <li>On a book's page, open <strong>More actions</strong> (the <strong>⋯</strong> button) and choose <strong>Edit metadata</strong>.</li>
+  <li>Or choose the <strong>Files &amp; Details</strong> tab and click <strong>Edit metadata</strong> under <strong>Details</strong>. A detail that's missing, such as the publisher, the publication date, the language or the ISBN, reads <strong>Not set</strong> with an <strong>Add</strong> link that opens the editor on that field.</li>
+</ul>
+<p>The editor opens over the book page, with the cover, title and author at the top, three tabs (<strong>Details</strong>, <strong>Artwork</strong> and <strong>Identifiers</strong>) and a <strong>Fetch metadata</strong> button.</p>
+
+<h2 id="fields">The fields</h2>
+<p>The <strong>Details</strong> tab holds every field you can change. An edited field is marked as you go, and a tab holding edits shows a dot.</p>
+<dl>
+  <div><dt><strong>Title</strong></dt><dd>Up to 500 characters.</dd></div>
+  <div><dt><strong>Authors</strong></dt><dd>One chip per author, primary author first. Type a name to add one, picking from the library's authors as you type, or remove a chip with its close button.</dd></div>
+  <div><dt><strong>Series</strong> and <strong>Number in series</strong></dt><dd>The series name, suggested from the library's series, and the book's place in it: a number such as <code>3</code> or <code>2.5</code>. Clear the series name to take the book out of its series.</dd></div>
+  <div><dt><strong>Publisher</strong>, <strong>Language</strong></dt><dd>Free text.</dd></div>
+  <div><dt><strong>Published</strong></dt><dd>A year, a month or a day: <code>2014</code>, <code>2014-02</code> or <code>2014-02-18</code>.</dd></div>
+  <div><dt><strong>Print pages</strong></dt><dd>The printed edition's page count, a whole number from 1 to 20000.</dd></div>
+  <div><dt><strong>ISBN-13</strong> and <strong>ISBN-10</strong></dt><dd>Without hyphens: 13 digits, or 9 digits followed by a digit or <code>X</code>.</dd></div>
+  <div><dt><strong>Description</strong></dt><dd>Plain text or HTML.</dd></div>
+  <div><dt><strong>Tags</strong> and <strong>Genres</strong></dt><dd>Chips, like authors, suggested from what the library already uses. See <a href="authors-series-tags.html">Authors, series and tags</a>.</dd></div>
+</dl>
+<p>The <strong>Identifiers</strong> tab lists the identifiers written in the book's file, such as ISBNs and other catalogue numbers. It's for reference; change the ISBNs on the <strong>Details</strong> tab.</p>
+<p>Emptying a field saves it as empty: it doesn't bring back what the file said. To return to the file's values, <a href="#reverting">revert</a>.</p>
+
+<h2 id="saving">Saving your changes</h2>
+<ol class="steps">
+  <li><p>Change the fields you want. The bar at the bottom counts them, as in <strong>3 unsaved changes</strong>.</p></li>
+  <li><p>Click <strong>Done</strong>. Omnibus saves, closes the editor and confirms with <strong>Saved 3 changes to</strong> and the book's title.</p></li>
+</ol>
+<ul>
+  <li><strong>Discard edits</strong> throws away everything you haven't saved.</li>
+  <li>Closing with changes unsaved asks <strong>Save your 3 changes before closing?</strong> (or however many there are) with <strong>Keep editing</strong>, <strong>Don't save</strong> and <strong>Save</strong>.</li>
+  <li>A value Omnibus can't accept is highlighted, with the reason, and <strong>Done</strong> waits until you fix it.</li>
+</ul>
+
+<h2 id="covers">Changing the cover</h2>
+<p>The <strong>Artwork</strong> tab shows the current cover and where it came from.</p>
+<ul>
+  <li><strong>Replace cover</strong>: choose an image file from your computer.</li>
+  <li><strong>Or paste an image URL</strong>: paste an address starting with <code>https://</code> and click <strong>Apply</strong>.</li>
+  <li>The new cover waits for <strong>Done</strong>, like the other fields, and counts as one change. <strong>Drop the new cover</strong> lets it go.</li>
+  <li><strong>Revert to scanned cover</strong>, shown when the book has a cover you set, goes back to the file's own cover. Unlike everything else on the sheet, it happens straight away.</li>
+</ul>
+
+<h2 id="fetching">Fetching metadata from the catalogues</h2>
+<p>Instead of typing, you can take details from Open Library, Google Books and, when an admin has added its key, Hardcover. You see each change before it goes in.</p>
+<ol class="steps">
+  <li><p>Click <strong>Fetch metadata</strong>. Omnibus searches straight away for the book's title and first author.</p></li>
+  <li><p>If the results aren't right, change <strong>Title or ISBN</strong> and <strong>Author</strong> and click <strong>Search</strong>. Typing a 10- or 13-digit ISBN searches by ISBN.</p></li>
+  <li><p>Each catalogue offers its best match, with its cover, title, author, publisher, year and page count. A line above the list says what each catalogue returned, so one that's down never looks like an empty answer.</p></li>
+  <li><p>Click an edition. Omnibus lists each field it would change, as what you have now → what the edition says. Fields you've left empty start ticked; fields it would overwrite start unticked, so nothing you've written is replaced unless you choose it. The cover starts ticked only when the book has none.</p></li>
+  <li><p>Tick what you want and click <strong>Apply</strong> (it counts them, as in <strong>Apply 3 changes</strong>). You're back on <strong>Details</strong> with those changes filled in and marked.</p></li>
+  <li><p>Click <strong>Done</strong> to save them, as with any other edit.</p></li>
+</ol>
+<p>If nothing matches, Omnibus suggests a shorter title or the ISBN. <strong>Back to editing</strong> leaves without applying anything. Which catalogues are asked, and their keys, are set by an admin: see <a href="admin-metadata.html">Metadata providers</a>.</p>
+
+<h2 id="reverting">Reverting to the file's values</h2>
+<p>When a book has edits, the bottom of the <strong>Details</strong> tab offers <strong>Revert to scanned values</strong>. It asks first, then drops every edit to the book, its cover included, and brings back the values read from its files. That can't be undone, but you can make new edits afterwards.</p>
+
+<h2 id="quick-edits">Quicker edits</h2>
+<h3 id="chips-on-the-book-page">Genres and tags on the book page</h3>
+<p>With the <strong>Edit metadata</strong> permission, the <strong>Genres</strong> and <strong>Tags</strong> rows on a book's page can be edited in place. Type in <strong>Add genre</strong> or <strong>Add tag</strong> to add one, or remove a chip; each change is saved as you make it.</p>
+<h3 id="table-cells">In the library table</h3>
+<p>Admins can edit straight from the library's table view. Click a title, series, published or language cell to edit it in place; <kbd>Enter</kbd> or clicking away saves, and <kbd>Esc</kbd> discards. The authors, tags and genres cells open a chip editor instead, where each add or remove is saved straight away. See <a href="browsing.html">Browsing the library</a> for the table view.</p>
+<h3 id="bulk-edit">Many books at once</h3>
+<ol class="steps">
+  <li><p>In the table view, tick the books you want to change. A bar appears with how many are selected.</p></li>
+  <li><p>Click <strong>Edit</strong>. Fill in only what should change: <strong>Authors</strong> replaces every selected book's authors; <strong>Series</strong>, <strong>Publisher</strong> and <strong>Language</strong> set those fields; <strong>Add tags</strong>, <strong>Remove tags</strong>, <strong>Add genres</strong> and <strong>Remove genres</strong> change the lists without replacing them. Blank fields are left as they are on every book.</p></li>
+  <li><p>Click <strong>Apply to</strong> and the number of books. Either every book changes or, if one fails, none do.</p></li>
+</ol>
+
+<h2 id="files-untouched">Your files stay as they are</h2>
+<ul>
+  <li>Edits are stored in the Omnibus database, never in the book's file. A later scan of the same file doesn't undo them: by default your edits win over what the file says. An admin can change that order under <strong>Administration › Metadata</strong>.</li>
+  <li>When an EPUB leaves Omnibus, it carries your edits: <strong>Download EPUB</strong> on the web, a book synced to a Kobo or KOReader, and an OPDS download all get a copy with your title, authors, series and cover written in. The file in your library is never changed.</li>
+  <li>PDFs, and books sent with <a href="kindle.html">Send to Kindle</a>, go out exactly as they are on disk.</li>
+</ul>
+<p>The review you see when <a href="adding-books.html#uploading">uploading a book</a> is this same editor, and what you change there is saved the same way.</p>
+
+<h2 id="on-phones">On iPhone and Android</h2>
+<p>The iPhone app has the same editor, with <strong>Details</strong>, <strong>Artwork</strong> and <strong>Identifiers</strong> tabs and <strong>Fetch metadata</strong>, under <strong>Edit metadata</strong> in the book page's More menu, for readers with the permission. A new cover there waits for Save like the other fields. See <a href="ios.html">iPhone and iPad app</a>. The Android app edits a book's genres and tags from its page; see <a href="android.html">Android app</a>.</p>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="book-requests.html"><small>Previous</small><span>Book requests</span></a>
+  <a class="next" href="merging-and-deleting.html"><small>Next</small><span>Merging and deleting</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/editing-metadata.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>

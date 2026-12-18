@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- docs:head -->
+<title>iPhone and iPad app · Omnibus docs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="iPhone and iPad app · Omnibus docs">
+<meta property="og:type" content="article">
+<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- /docs:head -->
+<meta name="description" content="The native Omnibus app for iPhone and iPad: getting it through TestFlight, signing in to your own server, and everything it does, from the reader and the audiobook player to barcode scanning, shelves, stats and settings.">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<!-- docs:header -->
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand-docs" href="./">Docs</a>
+  <nav class="top-nav" aria-label="Site">
+    <a class="wide" href="../index.html#journey">Features</a>
+    <a class="wide" href="https://github.com/omnibus-library/omnibus">GitHub</a>
+    <a class="wide" href="https://discord.gg/hb6Q3hWuq">Discord</a>
+    <a class="btn" href="install.html">Deploy</a>
+  </nav>
+</header>
+<!-- /docs:header -->
+<div class="docs">
+<!-- docs:nav -->
+<nav class="side" id="side" aria-label="Documentation">
+  <input class="side-filter" type="search" placeholder="Filter pages" aria-label="Filter pages">
+  <div class="side-group"><p class="side-h">Getting started</p><ul>
+    <li><a href="./">Introduction</a></li>
+    <li><a href="install.html">Install with Docker</a></li>
+    <li><a href="first-run.html">First run</a></li>
+    <li><a href="household.html">Add your household</a></li>
+    <li><a href="apps-and-devices.html">Apps and devices</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your library</p><ul>
+    <li><a href="browsing.html">Browsing the library</a></li>
+    <li><a href="search.html">Search</a></li>
+    <li><a href="book-pages.html">Book pages</a></li>
+    <li><a href="authors-series-tags.html">Authors, series and tags</a></li>
+    <li><a href="shelves.html">Shelves and smart shelves</a></li>
+    <li><a href="adding-books.html">Adding books</a></li>
+    <li><a href="physical-books.html">Physical books</a></li>
+    <li><a href="wishlists.html">Wishlists</a></li>
+    <li><a href="book-requests.html">Book requests</a></li>
+    <li><a href="editing-metadata.html">Editing metadata</a></li>
+    <li><a href="merging-and-deleting.html">Merging and deleting</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reading and listening</p><ul>
+    <li><a href="reading.html">Reading ebooks</a></li>
+    <li><a href="pdfs-and-comics.html">PDFs and comics</a></li>
+    <li><a href="highlights-and-bookmarks.html">Highlights and bookmarks</a></li>
+    <li><a href="journal-and-reviews.html">Journal, ratings and reviews</a></li>
+    <li><a href="clubs.html">Book clubs</a></li>
+    <li><a href="shared-notes.html">Shared notes</a></li>
+    <li><a href="audiobooks.html">Listening to audiobooks</a></li>
+    <li><a href="ebook-and-audiobook.html">Ebook and audiobook together</a></li>
+    <li><a href="stats-and-goals.html">Stats and goals</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Mobile</p><ul>
+    <li><a href="ios.html" aria-current="page">iPhone and iPad app</a></li>
+    <li><a href="ios-offline.html">Downloads and offline</a></li>
+    <li><a href="ios-widgets-carplay.html">Widgets, Siri and CarPlay</a></li>
+    <li><a href="android.html">Android app</a></li>
+    <li><a href="mobile-web.html">In a phone browser</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">E-readers</p><ul>
+    <li><a href="kobo.html">Kobo</a></li>
+    <li><a href="koreader.html">KOReader</a></li>
+    <li><a href="kindle.html">Send to Kindle</a></li>
+    <li><a href="opds.html">OPDS catalog</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">AI assistants</p><ul>
+    <li><a href="mcp.html">MCP server</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Your account</p><ul>
+    <li><a href="settings.html">Settings</a></li>
+    <li><a href="sessions-and-tokens.html">Sessions and API tokens</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Administration</p><ul>
+    <li><a href="admin-people.html">People and permissions</a></li>
+    <li><a href="admin-sharing.html">Server address and sharing</a></li>
+    <li><a href="admin-sources.html">Library sources</a></li>
+    <li><a href="admin-maintenance.html">Maintenance and tasks</a></li>
+    <li><a href="admin-metadata.html">Metadata providers</a></li>
+    <li><a href="admin-cleanup.html">Library cleanup</a></li>
+    <li><a href="admin-integrations.html">Integrations</a></li>
+    <li><a href="admin-notifications.html">Notifications</a></li>
+    <li><a href="admin-health.html">Health, logs and metrics</a></li>
+    <li><a href="reverse-proxy.html">HTTPS and reverse proxies</a></li>
+    <li><a href="backups-and-updates.html">Backups and updates</a></li>
+    <li><a href="configuration.html">Configuration reference</a></li>
+  </ul></div>
+  <div class="side-group"><p class="side-h">Reference</p><ul>
+    <li><a href="rest-api.html">REST API</a></li>
+    <li><a href="formats.html">Supported formats</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></div>
+  <div class="side-foot">
+    <a href="https://github.com/omnibus-library/omnibus/releases">Release notes</a>
+    <a href="https://github.com/omnibus-library/omnibus/issues">Issues on GitHub</a>
+    <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  </div>
+</nav>
+<!-- /docs:nav -->
+<main class="doc" id="content">
+<article class="prose">
+<!-- docs:crumbs -->
+<p class="crumbs"><a href="./">Docs</a> › Mobile</p>
+<!-- /docs:crumbs -->
+<h1>iPhone and iPad app</h1>
+<p class="lede">Omnibus has a native app for iPhone and iPad. It signs in to your own server, reads and plays everything in your library, keeps books on the phone for when you're away from home, and turns the camera into a scanner for the books on your shelves.</p>
+
+<div class="cards">
+  <a class="card" href="ios-offline.html"><strong>Downloads and offline</strong><span>Keep books on the phone and read with no connection.</span></a>
+  <a class="card" href="ios-widgets-carplay.html"><strong>Widgets, Siri and CarPlay</strong><span>The Continue widget, voice shortcuts and the car.</span></a>
+</div>
+
+<h2 id="getting-the-app">Getting the app</h2>
+<p>The app is in TestFlight, Apple's app for test builds, while it's open for testing. It isn't on the App Store.</p>
+<ol class="steps">
+  <li><p>Join the <a href="https://discord.gg/hb6Q3hWuq">Omnibus Discord</a> and ask for an invite to the iOS app.</p></li>
+  <li><p>Install TestFlight from the App Store if you don't have it.</p></li>
+  <li><p>Open the invite link on your iPhone or iPad. It opens in TestFlight; tap <strong>Install</strong>.</p></li>
+</ol>
+<p>The app needs iOS or iPadOS 26.4 or later; there is no version for older systems. New builds arrive through TestFlight, numbered after the server release they were built alongside, so keep your server reasonably current.</p>
+
+<h2 id="signing-in">Signing in to your server</h2>
+<p>There is no Omnibus account anywhere but your own server. The app talks to it directly, so all it needs is an address your phone can reach:</p>
+<ul>
+  <li><strong>At home,</strong> the server's local address and port, such as <code>192.168.1.10:3000</code>. <code>localhost</code> means the phone itself, so it won't work here. Plain <code>http://</code> is fine on your own network.</li>
+  <li><strong>Away from home,</strong> an address that reaches the server from outside, ideally over HTTPS. <a href="reverse-proxy.html">HTTPS and reverse proxies</a> covers putting Omnibus behind one.</li>
+</ul>
+<p>The app signs in with a token rather than a browser cookie, so <code>OMNIBUS_PUBLIC_ORIGIN</code> and <code>OMNIBUS_SECURE_COOKIES</code> don't affect it. Those only matter for browsers.</p>
+<ol class="steps">
+  <li><p>Open the app. On <strong>Connect to Omnibus</strong>, type the address under <strong>Server address</strong>. Include the port unless it's 80 or 443, and type <code>https://</code> at the front if your server uses it; otherwise the app assumes <code>http://</code>.</p></li>
+  <li><p>Tap <strong>Connect</strong>. The app checks that a server answers there before going on, so a typo shows up now as "Couldn't reach …" rather than later as a failed sign-in.</p></li>
+  <li><p>On <strong>Welcome back</strong>, enter your <strong>Username</strong> and <strong>Password</strong> and tap <strong>Sign in</strong>.</p></li>
+</ol>
+<p>No account yet? Tap <strong>Register</strong>, choose a username and a password of at least 10 characters, and tap <strong>Create account</strong>. That works only while the server allows sign-ups; otherwise ask whoever runs it (see <a href="household.html">Add your household</a>). <strong>Use a different server</strong> takes you back to the address.</p>
+<p>The phone's sign-in appears with your other sessions, so you can revoke it from the web if the phone goes missing. See <a href="sessions-and-tokens.html">Sessions and API tokens</a>.</p>
+
+<h2 id="finding-your-way">Finding your way around</h2>
+<p>Four tabs run along the bottom: <strong>Library</strong>, <strong>Search</strong>, <strong>Stats</strong> and <strong>You</strong>. Each keeps its own history, and you can swipe from the left edge to go back. While an audiobook is playing, a mini player sits just above the tabs; tap it to open the full player. Pull down on the Library, a shelf or a book page to refresh it.</p>
+
+<h2 id="library">The Library tab</h2>
+<p>The landing screen leads with what you're in the middle of, then your shelves, then the whole collection.</p>
+<dl>
+  <div><dt>Continue</dt><dd>Up to five books in progress, as cards you swipe between. <strong>Read</strong> or <strong>Play</strong> picks up where you left off; tap the cover or the title for the book page instead.</dd></div>
+  <div><dt>Shelves</dt><dd>Your favorite shelves as cover mosaics, with <strong>New shelf</strong> and <strong>All</strong> beside the heading. See <a href="#shelves">Shelves</a>.</dd></div>
+  <div><dt>All books</dt><dd>The cover grid. A small arrow on a cover means it's downloaded. If you hide formats, the heading says how many books that leaves out.</dd></div>
+</dl>
+<p>The round button beside <strong>All books</strong> holds <strong>Show</strong> (<strong>All</strong>, <strong>Ebooks</strong>, <strong>Audiobooks</strong> or <strong>Offline</strong>, the books downloaded to this phone), <strong>Sort</strong> (<strong>Newest added</strong>, <strong>Title</strong>, <strong>Author</strong>, <strong>Series</strong>, <strong>Recently interacted</strong> or <strong>Last updated</strong>) and the direction. It fills with colour while it's set to anything but the default, and the sort order is kept between launches.</p>
+<p>Under the heading, the filter row narrows the grid by <strong>Shelf</strong>, <strong>Tag</strong>, <strong>Genre</strong>, <strong>Author</strong>, <strong>Series</strong> or <strong>Format</strong>. Tap one, choose <strong>Includes any</strong> or <strong>Excludes any</strong>, pick values and tap <strong>Apply</strong>. The <strong>×</strong> on a filter clears it; <strong>Clear filters</strong> clears them all. Filters need the server, except on the Offline view, which works from what's on the phone. <a href="browsing.html">Browsing the library</a> explains the filters in more depth.</p>
+<p>With <strong>Stack series</strong> on (on the You tab), each series folds into one stack; tap it to deal its books out in place. Press and hold any cover for <strong>Edit metadata</strong> if your account can edit books.</p>
+<p>The button with a plus in a viewfinder, at the top, opens <strong>Add books</strong>: <a href="#adding-books">upload a file or scan a barcode</a>. When the server is out of reach, an <strong>Offline</strong> pill appears beside it.</p>
+
+<h2 id="search">Search</h2>
+<p>The Search tab searches books, authors, series, tags and genres as you type, with each kind in its own section and <strong>All</strong> leading to the full list. It answers first from the copy of your library the app keeps on the phone, so it works offline, then from the server. While the field is empty it shows <strong>Browse</strong> tiles for <strong>Authors</strong>, <strong>Series</strong>, <strong>Tags</strong>, <strong>Genres</strong> and <strong>Shelves</strong>, and a <strong>Recently finished</strong> row. See <a href="search.html">Search</a> and <a href="authors-series-tags.html">Authors, series and tags</a>.</p>
+
+<h2 id="book-pages">Book pages</h2>
+<p>A book's page sets it on a wash of its own cover colours, with your place in it. Tap the author to see their other books. The read status pill (<strong>Unread</strong>, <strong>Reading</strong>, <strong>Finished</strong>) is a menu; the stars beside it open the household's reviews.</p>
+<p>The bar along the bottom always holds the next thing to do: <strong>Start reading</strong>, <strong>Continue · Chapter 4</strong>, <strong>Continue listening</strong>, <strong>Read again</strong> and so on. When a book has both an ebook and an audiobook, two round buttons sit beside it: one for the other format (headphones to listen, a book to read), and <strong>Read along</strong>, a book with a headphones badge, which opens the ebook with the audiobook playing underneath. A book on your wishlist shows <strong>Find a copy</strong> and <strong>Check in</strong> instead.</p>
+<p>Below the cover are four tabs:</p>
+<dl>
+  <div><dt>Overview</dt><dd>The description, genres and tags (editors can add more with the <strong>+</strong> chip), <strong>Your reading</strong>, the household's <strong>Activity</strong>, more by the author, the rest of the series and suggestions from Hardcover.</dd></div>
+  <div><dt>Reviews</dt><dd>Your stars and review, the household's reviews, and the book's journal. See <a href="#highlights-journal">below</a> and <a href="journal-and-reviews.html">Journal, ratings and reviews</a>.</dd></div>
+  <div><dt>Highlights</dt><dd>Your highlights. See <a href="#highlights-journal">below</a>.</dd></div>
+  <div><dt>Files</dt><dd>What this phone holds of the book, with the download buttons; formats the library lacks, with <strong>Request</strong> when book requests are on (see <a href="book-requests.html">Book requests</a>); the link between the ebook and the audiobook (see <a href="ebook-and-audiobook.html">Ebook and audiobook together</a>); and the edition details.</dd></div>
+</dl>
+<p>The <strong>…</strong> button at the top right holds the rest. Rows that need the server say <strong>Needs a connection</strong> and grey out while you're offline.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Menu item</th><th>What it does</th><th>Who sees it</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Add to shelf</strong></td><td>Tick or untick your hand-picked shelves. Smart shelves are listed under <strong>Automatic</strong> but can't be changed here.</td><td>Everyone</td></tr>
+    <tr><td><strong>Bookmarks</strong></td><td>Every bookmark in the book; tap one to go there, swipe one to remove it.</td><td>Books with files</td></tr>
+    <tr><td><strong>Export…</strong></td><td><strong>Send to Kindle</strong>, <strong>Send to Kobo</strong> (saves a KEPUB), and <strong>Download</strong> the ebook or audiobook to the share sheet, to save in Files or hand to another app. See <a href="kindle.html">Send to Kindle</a>.</td><td>Books with files; the save rows need the download permission</td></tr>
+    <tr><td><strong>Edit metadata</strong></td><td>One sheet for every field and the cover; nothing changes until you tap Save. See <a href="editing-metadata.html">Editing metadata</a>.</td><td>Edit permission</td></tr>
+    <tr><td><strong>Remove from wishlist</strong></td><td>Takes the book off your wishlist.</td><td>Wishlisted books</td></tr>
+    <tr><td><strong>Merge with…</strong></td><td>Folds a duplicate into this book, with an undo while you stay on the page.</td><td>Edit permission or admins</td></tr>
+    <tr><td><strong>Delete files…</strong> or <strong>Delete record…</strong></td><td>Removes files from disk, or the record of a book with none. See <a href="merging-and-deleting.html">Merging and deleting</a>.</td><td>Admins</td></tr>
+  </tbody>
+</table></div>
+<p>More on everything a book page shows is in <a href="book-pages.html">Book pages</a>.</p>
+
+<h2 id="reading">Reading an ebook</h2>
+<p>Tap <strong>Start reading</strong> or <strong>Continue reading</strong>. The book opens bare, the way a printed one does, at your place, even if you last read it on the web, a Kobo or KOReader. A book with an EPUB opens in the reader; a comic-only book opens in the comic pager, and a PDF-only book in the PDF reader (see <a href="#comics-and-pdfs">below</a>).</p>
+
+<h3 id="turning-pages">Turning pages</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Gesture</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td>Tap the outer fifth of the page, right or left</td><td>Next or previous page</td></tr>
+    <tr><td>Swipe sideways</td><td>The page follows your finger and turns once you've dragged it far enough, or flick it</td></tr>
+    <tr><td>Tap the middle</td><td>Show or hide the controls</td></tr>
+    <tr><td>Press and hold a word</td><td>Start a selection (see <a href="#highlights-and-notes">Highlights and notes</a>)</td></tr>
+    <tr><td>Tap a highlight</td><td>Open its menu</td></tr>
+  </tbody>
+</table></div>
+<p>Above and below the page sit the book's title and the page number. With the controls showing, they switch to how many pages are left in the chapter and the page count.</p>
+
+<h3 id="reader-controls">The reader's controls</h3>
+<p>A tap in the middle brings up two buttons: <strong>×</strong> at the top right closes the book, and the menu button at the bottom right opens the menu:</p>
+<dl>
+  <div><dt>Contents · 42%</dt><dd>Tap it for the table of contents. Press and hold it, then slide, to move through the whole book; the chapter and page you'd land on show as you go. After a slide, a <strong>Page N</strong> button at the top left takes you back to where you were.</dd></div>
+  <div><dt>Bookmarks &amp; Highlights</dt><dd>Opens the same sheet at its <strong>Bookmarks</strong> tab; <strong>Notes</strong>, beside it, lists your highlights. Tap an entry to go to it; swipe it left to delete it.</dd></div>
+  <div><dt>Themes &amp; Settings</dt><dd>The page's look; see <a href="#reading-settings">Reading settings</a>.</dd></div>
+  <div><dt>Synced here</dt><dd>For a book with both an ebook and an audiobook: marks this spot as matching the audiobook's current position. Needs a connection.</dd></div>
+  <div><dt>Add bookmark and Share</dt><dd>The two round buttons beside the menu. The bookmark icon fills for a moment to confirm.</dd></div>
+</dl>
+<p>If another device read further than where the book opened, a banner offers <strong>Read further elsewhere</strong>; tap <strong>Go</strong> to jump there or <strong>×</strong> to stay. For a book you also listen to, it may offer <strong>Listened further in the audiobook</strong> instead.</p>
+
+<h3 id="reading-settings">Reading settings</h3>
+<p><strong>Themes &amp; Settings</strong> opens the <strong>Reading</strong> sheet. The settings are kept on the phone and apply to every book.</p>
+<dl>
+  <div><dt>Page</dt><dd><strong>Light</strong>, <strong>Sepia</strong>, <strong>Dark</strong> or <strong>Black</strong>, separate from the app's own theme.</dd></div>
+  <div><dt>Type</dt><dd>The typeface (<strong>Original</strong>, the book's own, or <strong>Editorial</strong>, <strong>Classic</strong>, <strong>Modern</strong>, <strong>Sans</strong>, <strong>Mono</strong>), the <strong>Size</strong> from 12 to 34 points, and the <strong>Line height</strong>.</dd></div>
+  <div><dt>Layout</dt><dd>Margins (<strong>Narrow</strong>, <strong>Normal</strong>, <strong>Wide</strong>); <strong>Single Page</strong> or <strong>Two Pages</strong> where the screen is wide enough; the page turn, <strong>Slide</strong> or <strong>Curl</strong>; and <strong>Justify text</strong>.</dd></div>
+</dl>
+
+<h3 id="highlights-and-notes">Highlights and notes</h3>
+<p>Press and hold a word, then drag to take in more; the selection grows a word at a time. Once you let go, drag the handles at either end to adjust it letter by letter. To carry a selection onto the next page, hold your finger at the edge of the page until it turns.</p>
+<p>A menu appears over the passage. Tap a colour (<strong>Amber</strong>, <strong>Green</strong>, <strong>Blue</strong>, <strong>Rose</strong> or <strong>Violet</strong>) to highlight it, or choose:</p>
+<ul>
+  <li><strong>Note</strong>: highlight it and write a note on it.</li>
+  <li><strong>Quote</strong>: make a quote card image, with your choice of background, type and shape, to share or copy.</li>
+  <li><strong>Copy</strong>, <strong>Look Up</strong> (the dictionary), <strong>Translate</strong> and <strong>Share</strong>.</li>
+</ul>
+<p>Tap an existing highlight for the same menu: tap another colour to change it, <strong>Edit note</strong>, or <strong>Remove</strong>. <a href="highlights-and-bookmarks.html">Highlights and bookmarks</a> covers how they travel to the web and your e-readers.</p>
+
+<h3 id="comics-and-pdfs">Comics and PDFs</h3>
+<p>Comics (CBZ) page natively: swipe or tap the outer quarters to turn, pinch or double-tap to zoom, and tap the middle for the close button and a page slider. PDFs open in a native reader with the same controls, plus <strong>Contents</strong>, <strong>Bookmarks &amp; Highlights</strong> and <strong>Add bookmark</strong>, and you can select text to highlight it. Positions and highlights match the web's. See <a href="pdfs-and-comics.html">PDFs and comics</a>.</p>
+
+<h2 id="highlights-journal">Highlights, reviews and the journal</h2>
+<p>On a book page, the <strong>Highlights</strong> tab lists your highlights. Each one's <strong>…</strong> menu has <strong>Open in book</strong>, <strong>Add a note</strong> or <strong>Edit note</strong>, <strong>Color</strong> and <strong>Delete</strong>.</p>
+<p>The <strong>Reviews</strong> tab opens on your own card. Tap or drag the stars to rate (half stars count) and the rating saves at once; until you have rated, it reads <strong>Not rated yet</strong>. <strong>Write a review</strong> opens the editor for the text, private notes only you can see, and a spoiler warning. Once you have written something, the card shows a five-line preview, and <strong>Read your review</strong> opens the rest and your private notes in place. With only private notes, it says <strong>Only private notes so far</strong> and opens them the same way. <strong>Delete review</strong> removes all of it. Below it, the household's reviews sit in a row you swipe sideways, and <strong>See all</strong> at the end lists every one, each with <strong>Read more</strong> when it runs long. A review that gives away the story stays covered until you finish the book or tap <strong>Show review</strong>.</p>
+<p>At the end of the <strong>Reviews</strong> tab is the book's <strong>Journal</strong>, which anyone reading the book can add to. Tap <strong>New entry</strong>, write (Markdown works), and choose whether to <strong>Record progress</strong> with it or <strong>Save as draft</strong>; then tap <strong>Publish</strong> or <strong>Save draft</strong>. Your own entries have <strong>Edit</strong> and <strong>Delete</strong>. The app shows headings, lists, quotes, code, links and <code>||spoilers||</code> (tap to reveal); images and tables show as plain text. Bookmarks are under <strong>…</strong> › <strong>Bookmarks</strong>. See <a href="journal-and-reviews.html">Journal, ratings and reviews</a>.</p>
+
+<h2 id="listening">Listening to an audiobook</h2>
+<p>Tap <strong>Start listening</strong> or <strong>Continue listening</strong>. If a book has more than one audiobook file, such as two narrations, the app asks which. The player opens full screen; swipe it down, or tap the chevron at the top left, to shrink it to the mini player and keep listening while you browse.</p>
+<dl>
+  <div><dt>Chapter and scrubber</dt><dd>The chapter's name sits above the scrubber; tap it for the <strong>Chapters</strong> list. The scrubber spans the current chapter, so it's easy to aim. Underneath: time into the chapter, time left in the book at your speed, and time left in the chapter.</dd></div>
+  <div><dt>Transport</dt><dd>Previous chapter, back 15 seconds, play and pause, forward 30 seconds, next chapter.</dd></div>
+  <div><dt>Speed</dt><dd>Presets from 0.5× to 2.0×, or <strong>Fine-tune</strong> from 0.5× to 3.0× in 0.05 steps. Each book remembers its own speed.</dd></div>
+  <div><dt>Car Mode</dt><dd>See <a href="#car-mode">below</a>.</dd></div>
+  <div><dt>Sleep</dt><dd><strong>Off</strong>, 15, 30 or 45 minutes, 1 to 4 hours, or <strong>End of chapter</strong>. A countdown shows at the top while it runs.</dd></div>
+  <div><dt>Bookmark</dt><dd>Bookmarks the current moment. The bookmark icon at the top lists them.</dd></div>
+  <div><dt>Sync here</dt><dd>For a book with an ebook too: marks this moment as matching your place in the ebook. The book icon at the top opens the ebook.</dd></div>
+</dl>
+<p>Playback carries on with the screen locked. The lock screen, Control Center, headphones and AirPods all control it; their skip buttons jump back 15 or forward 30 seconds and never skip a whole chapter, so a stray press can't lose your place. If another device listened further, a banner offers <strong>Listened further elsewhere</strong> with <strong>Go</strong>. More in <a href="audiobooks.html">Listening to audiobooks</a>.</p>
+
+<h3 id="car-mode">Car Mode</h3>
+<p><strong>Car Mode</strong> turns the player into five large targets you can hit without looking: back 15 seconds, forward 30 seconds, play and pause, and previous and next chapter. It keeps the screen awake while it's open. Tap the close button to leave. In a car with CarPlay, use <a href="ios-widgets-carplay.html">CarPlay</a> instead.</p>
+
+<h2 id="adding-books">Scanning and adding books</h2>
+<p>Tap the viewfinder button at the top of the Library (or <strong>You</strong> › <strong>Add books</strong>) for two choices.</p>
+<h3 id="scanning-a-barcode">Scan a barcode</h3>
+<p>Use this to check in a printed copy you own, or to add a book you want to your wishlist.</p>
+<ol class="steps">
+  <li><p>Tap <strong>Scan a barcode</strong> and point the camera at the barcode on the back cover. No barcode, or the camera can't read it? Type the 13-digit ISBN, or a title, under <strong>Or enter book details</strong>.</p></li>
+  <li><p>The app looks the book up in your library, then with online providers, and tells you what it found:</p>
+    <ul>
+      <li><strong>In your library</strong>: add an optional <strong>Edition note</strong> and tap <strong>Check in this copy</strong>.</li>
+      <li><strong>On your wishlist</strong>: checking a copy in also takes it off your wishlist.</li>
+      <li><strong>Possible match</strong>: a book with the same title and author but a different ISBN. Confirm it's the same book, or tap <strong>No, add as a new physical book</strong>.</li>
+      <li><strong>Not in your library</strong>: <strong>Add as physical book</strong>, or <strong>Add to wishlist</strong> to track a book you don't own yet.</li>
+      <li><strong>Already on your shelf</strong>: you've already checked in a copy.</li>
+    </ul>
+    <p>If the lookup lands on the wrong book, <strong>I already have this book</strong> lets you search your library and file the copy against the right one.</p>
+  </li>
+  <li><p>Tap <strong>Scan another</strong> for the next book, or <strong>Done</strong>.</p></li>
+</ol>
+<p>Checking in needs a connection. See <a href="physical-books.html">Physical books</a>.</p>
+<h3 id="uploading">Upload a file</h3>
+<p><strong>Upload a file</strong> adds an EPUB, PDF, M4B, M4A or MP3 from the phone or iCloud Drive. The app reads the title and author from the file and shows them under <strong>Confirm details</strong> so you can correct them, because they decide where the book is filed; tap <strong>Add</strong>. It needs a connection and an account that may upload. See <a href="adding-books.html">Adding books</a>.</p>
+<h3 id="wishlists">Wishlists</h3>
+<p><strong>You</strong> › <strong>Wishlists</strong> shows your wishlist, or anyone else's in the household from the picker at the top. Tap <strong>+</strong> to add a book by title, author or ISBN, or scan its barcode. Tap a book for <strong>Find a copy</strong> (an Amazon search), <strong>Request</strong> when book requests are on, <strong>Open book page</strong> and <strong>Remove from wishlist</strong>. See <a href="wishlists.html">Wishlists</a>.</p>
+
+<h2 id="shelves">Shelves</h2>
+<p>Your favorite shelves appear as a row on the Library tab, and every shelf you can see is listed in full under <strong>You</strong> › <strong>Shelves</strong> or the <strong>Shelves</strong> tile in Search. The full list can be filtered by kind (<strong>All</strong>, <strong>Smart</strong>, <strong>Hand-picked</strong>) and by owner, sorted <strong>A–Z</strong> or by <strong>Most books</strong>, and searched by shelf or owner. Shelves need a connection to create or edit.</p>
+<dl>
+  <div><dt>Create a shelf</dt><dd>Tap <strong>New shelf</strong> on the Library row, or <strong>+</strong> on the Shelves screen. Give it a <strong>Name</strong> and, if you like, a <strong>Description</strong>; choose <strong>Manual</strong> (you pick the books) or <strong>Smart</strong> (books join when they match your conditions, with <strong>Match all</strong> or <strong>Match any</strong>); choose <strong>Private</strong> or <strong>Public</strong>; leave <strong>Favorite</strong> on to put it on your Library row; tap <strong>Create</strong>.</dd></div>
+  <div><dt>Favorite a shelf</dt><dd>Tap the star on a shelf's card in the full list, or in the bar on the shelf's own screen, or press and hold the shelf and choose <strong>Favorite</strong>. A filled star means <strong>Favorited</strong> and puts the shelf on your Library row; choose it again to take it off. New shelves are favorites unless you turn off <strong>Favorite</strong> when you create them. Favoriting needs a connection. See <a href="shelves.html#favorites">Favorite shelves</a>.</dd></div>
+  <div><dt>Add books</dt><dd>On a hand-picked shelf's screen, tap <strong>+</strong>, search, tick books and tap <strong>Add</strong>. Or, from a book's page, <strong>…</strong> › <strong>Add to shelf</strong>.</dd></div>
+  <div><dt>Remove a book</dt><dd>On the shelf's screen, press and hold the cover and choose <strong>Remove from shelf</strong>.</dd></div>
+  <div><dt>Edit a shelf</dt><dd>Tap the pencil on the shelf's screen, or press and hold the shelf and choose <strong>Edit shelf</strong>. Change its name, description, visibility or conditions and tap <strong>Save</strong>. You can edit your own shelves; admins can edit anyone's.</dd></div>
+  <div><dt>Delete a shelf</dt><dd>Press and hold the shelf and choose <strong>Delete shelf</strong>, then confirm. The books on it stay in your library; the shelf can't be brought back. This one works offline too, and happens once the phone reconnects.</dd></div>
+</dl>
+<p>See <a href="shelves.html">Shelves and smart shelves</a> for how smart shelf conditions work.</p>
+
+<h2 id="stats">Stats</h2>
+<p>The Stats tab shows your reading and listening. The period switcher (<strong>Week</strong>, <strong>Month</strong>, <strong>Year</strong>, <strong>All</strong>) moves only the figures under <strong>In this window</strong>; your streak, goals, the activity heatmap and the library's figures sit below, under <strong>Not tied to the window</strong>. Tap a figure for the detail behind it. When others in the household share their stats, a picker at the top switches whose stats you're looking at.</p>
+<p>Goals live under <strong>You</strong> › <strong>Reading goals</strong>: books this year, and daily pages and minutes. See <a href="stats-and-goals.html">Stats and goals</a>.</p>
+
+<h2 id="you-and-settings">The You tab and settings</h2>
+<p>Tap your name at the top to change your display name or picture (<strong>Change picture</strong>, <strong>Remove</strong>). Below it:</p>
+<dl>
+  <div><dt>Appearance</dt><dd>The app's theme: <strong>Atrium</strong> (dark), <strong>Pure Black</strong>, <strong>Light</strong> or <strong>Sepia</strong>.</dd></div>
+  <div><dt>Reading</dt><dd><strong>Reading goals</strong>.</dd></div>
+  <div><dt>User settings</dt><dd><strong>Stack series</strong> folds each series into one stack in book grids. <strong>Share stats with household</strong> lets other readers on the server see your stats page. <strong>Leave out of my stats</strong> picks books your stats should ignore.</dd></div>
+  <div><dt>Library</dt><dd><strong>Add books</strong>, <strong>Shelves</strong>, <strong>Wishlists</strong>, <strong>Requests</strong> (when book requests are on, with a count of books waiting on you), <strong>Authors</strong>, <strong>Series</strong> and <strong>Tags</strong>. Admins also get <strong>Server settings</strong>.</dd></div>
+  <div><dt>Offline</dt><dd><strong>Downloads</strong>, <strong>Storage used</strong>, changes <strong>Waiting to sync</strong>, and <strong>Clear cached covers</strong>. See <a href="ios-offline.html">Downloads and offline</a>.</dd></div>
+  <div><dt>Send to Kindle</dt><dd>Your <strong>Kindle email</strong>, where Send to Kindle delivers. Tap <strong>Save</strong>.</dd></div>
+  <div><dt>Hidden formats</dt><dd>Tap formats to hide them from your All books view, then <strong>Save</strong>. A book stays while any of its formats is visible.</dd></div>
+</dl>
+<p>The theme is kept on the phone. Your profile, goals and the other settings here are saved on the server straight away, so they need a connection. Your password, Kobo and KOReader devices and API tokens are managed in the web app's <a href="settings.html">Settings</a>.</p>
+<p>For admins, <strong>Server settings</strong> holds the ebook and audiobook <strong>Library paths</strong>, the way in to notification connections (<strong>Connections and public URL</strong>), and maintenance: <strong>Reindex library</strong>, <strong>Scan library</strong> and <strong>Rebuild search index</strong>. Everything else administrative is on the web; see <a href="admin-sources.html">Library sources</a>, <a href="admin-notifications.html">Notifications</a> and <a href="admin-maintenance.html">Maintenance and tasks</a>.</p>
+
+<h2 id="ipad-and-foldables">iPad, landscape and foldable iPhones</h2>
+<p>The app uses the room a bigger screen gives it:</p>
+<ul>
+  <li>On an iPad, the tabs move to the top of the screen, as in Apple's own apps. On a foldable iPhone (iPhone Duo) they run down the side when the system puts its bar there, and the mini player sits in the bar.</li>
+  <li>A book page splits into two panes on a wide screen (a phone on its side, an iPad, or an iPhone Duo opened flat): the cover and the action on one side, the tabs on the other. A partly folded iPhone Duo splits it at the hinge.</li>
+  <li>Stats and the You tab spread across two pages on a wide screen held sideways, or folded like a book.</li>
+  <li>The Continue row shows two cards at once, and grids keep their columns clear of the hinge.</li>
+  <li>The reader offers <strong>Two Pages</strong> in landscape, or with an iPhone Duo unfolded, where the spine lands on the hinge.</li>
+</ul>
+
+<h2 id="signing-out">Signing out or changing server</h2>
+<p><strong>You</strong> › <strong>Sign out</strong> asks you to confirm. The app sends any changes still waiting to sync first, and downloaded books stay on the phone for next time. Signing in again takes you to <strong>Welcome back</strong> with the same server.</p>
+<p><strong>You</strong> › <strong>Change server</strong> signs you out and forgets everything the app holds for this server, downloads included, because none of it belongs to the next one. Use it only when you really are moving to another server.</p>
+<p>The Home Screen widget and Spotlight are cleared too, so the next person to pick the phone up doesn't see your books.</p>
+
+<h2 id="if-it-doesnt-work">If it doesn't work</h2>
+<dl>
+  <div><dt>"Couldn't reach …" on the Connect screen</dt><dd>Check the address and port in a browser on the same phone. On your home network, make sure the phone is on Wi-Fi, not cellular. If the server uses HTTPS, type <code>https://</code> in front.</dd></div>
+  <div><dt>A book won't open away from home</dt><dd>Books stream from the server unless they're downloaded. Download the ones you'll want before you leave; see <a href="ios-offline.html">Downloads and offline</a>.</dd></div>
+  <div><dt>A menu item is greyed out with "Needs a connection"</dt><dd>It changes something on the server and won't be queued for later. Try again once the Library's <strong>Offline</strong> pill has gone.</dd></div>
+  <div><dt>Something's missing that the web has</dt><dd>Some things, such as passwords, devices and most administration, are only in the web app. Open your server in Safari for those.</dd></div>
+</dl>
+</article>
+<!-- docs:pager -->
+<nav class="pager" aria-label="Previous and next page">
+  <a class="prev" href="stats-and-goals.html"><small>Previous</small><span>Stats and goals</span></a>
+  <a class="next" href="ios-offline.html"><small>Next</small><span>Downloads and offline</span></a>
+</nav>
+<!-- /docs:pager -->
+<!-- docs:foot -->
+<footer class="doc-foot">
+  <a href="https://github.com/omnibus-library/omnibus/edit/main/site/src/docs/ios.html">Edit this page on GitHub</a>
+  <a href="https://discord.gg/hb6Q3hWuq">Ask on Discord</a>
+  <p class="fine">Omnibus is free and MIT licensed.</p>
+</footer>
+<!-- /docs:foot -->
+</main>
+</div>
+<script src="docs.js" defer></script>
+</body>
+</html>
