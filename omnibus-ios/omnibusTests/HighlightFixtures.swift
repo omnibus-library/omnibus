@@ -8,11 +8,11 @@ import Foundation
 
 func aHighlight(
     id: Int64 = 1, color: HighlightColor = .amber, anchor: String? = nil, spine: Int64? = nil,
-    createdAt: Int64 = 0, text: String? = nil, note: String? = nil
+    createdAt: Int64 = 0, text: String? = nil, note: String? = nil, clientID: String? = nil
 ) -> Highlight {
     Highlight(
         id: id, bookUUID: "book", epubCFIRange: anchor, color: color, note: note, text: text,
-        clientID: nil, createdAt: createdAt, spineIndex: spine
+        clientID: clientID, createdAt: createdAt, spineIndex: spine
     )
 }
 

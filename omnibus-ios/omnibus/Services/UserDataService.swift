@@ -455,9 +455,11 @@ enum UserDataService {
     /// moment the book was closed — it looked fine until then, because the
     /// reader had drawn it into the web view from its own state.
     ///
-    /// The caller always gets the local row: it carries the minted `client_id`,
-    /// which is what every later op addresses, so a note can hang off the
-    /// passage before the create has reached the server at all.
+    /// The caller gets the server's row once the create has landed and the
+    /// replica holds it, else the local row. Both carry the minted `client_id`
+    /// every later op addresses, so a note can hang off the passage before the
+    /// create reaches the server; the server's id is how the reader knows it
+    /// has, which changing the audience waits for.
     @discardableResult
     static func createHighlight(_ payload: CreateHighlight) async -> Highlight? {
         let optimistic = payload.optimistic
@@ -465,8 +467,9 @@ enum UserDataService {
         let landed = await SyncEngine.shared.write(
             kind: OpKind.highlight, path: "/api/highlights", body: payload, coalesce: false
         )
-        if landed { await refreshHighlights(payload.bookUUID) }
-        return optimistic
+        guard landed else { return optimistic }
+        await refreshHighlights(payload.bookUUID)
+        return optimistic.landed(in: await localHighlights(uuid: payload.bookUUID)) ?? optimistic
     }
 
     static func setHighlightColor(_ highlight: Highlight, color: HighlightColor) async {

@@ -1096,6 +1096,19 @@ extension Highlight {
         byAssistant = try c.decodeIfPresent(Bool.self, forKey: .byAssistant) ?? false
         percentThroughBook = try c.decodeIfPresent(Double.self, forKey: .percentThroughBook)
     }
+
+    /// The server's copy of a row still on its stand-in id, once `list` holds one under the same handle.
+    func landed(in list: [Highlight]) -> Highlight? {
+        guard AnnotationID.isPending(id), let clientID else { return nil }
+        return list.first { $0.clientID == clientID && !AnnotationID.isPending($0.id) }
+    }
+}
+
+extension [Highlight] {
+    /// Each row still on its stand-in id swapped for the server's copy in `fresh`; the rest untouched.
+    func adoptingLanded(from fresh: [Highlight]) -> [Highlight] {
+        map { $0.landed(in: fresh) ?? $0 }
+    }
 }
 
 /// A book's table of contents from `GET /api/ebooks/{uuid}/chapters`: the
