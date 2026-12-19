@@ -7,28 +7,30 @@ The iOS and Android apps open on Library, and everything else a reader cares abo
 ## What Changes
 
 - **Home becomes the first tab** on iOS and Android, so the tabs read Home, Library, Search, You. Library keeps its tab, and Stats moves from the tab bar into You.
-- **Eleven widgets**: Current Read, Clubs, Requests, Wishlist, Stats, Library, Shelves, Series, Authors, Search and Scanner. Each comes in 1×1, 2×1, 3×1, 2×2 and 3×2. Search and Scanner stop at 3×1. Current Read at 3×2 is the Continue Hero the Library tab shows today. It is an ordinary widget, so it can be moved or removed.
+- **Ten widgets**: Current Read, Clubs, Requests, Wishlist, Stats, Library, Shelves, Series, Search and Scanner. Each comes in 1×1, 2×1, 3×1, 2×2 and 3×2. Search and Scanner stop at 3×1. Current Read at 3×2 is the Continue Hero the Library tab shows today. It is an ordinary widget, so it can be moved or removed.
 - **The grid**: 3 columns that scroll vertically. Widgets pack densely in list order, and there is no free placement. From 600 points or dp up (an open Pixel Fold or iPhone Duo, a tablet), Home is cut into pages one screen tall and shows two side by side, like a book: pages 1 and 2, then 3 and 4 a page down. When the last page would sit alone, its rows are shared out between the two sides, so neither screen is left blank. Home is never more than six cells wide, so on a tablet the cells grow to fill each page. A phone turned sideways, too short for four rows a page, stays one scroll. The scroll runs free, with no snapping.
 - **The page wash**: when Home leads with one book, the top of the page takes that cover's CoverIdentity tone. That book is the hero's, or the club's when Clubs is first. The tone follows the theme's light or dark lightness rule. With no single book leading, there is no wash.
 - **Editing**:
   - A pencil button turns on edit mode. Each widget gets a − badge and a white outline, and on iOS the widgets jiggle.
   - Tapping a widget opens a size picker with an Options row for that widget's settings (sort, scope, which figure).
-  - Removed widgets wait in a Not on Home tray. + opens the tray, and a long-press drag reorders widgets.
+  - + at the top, or an empty + outline after the last widget, opens Add a Widget: a sheet of the widgets not on Home, where picking one opens a second page to choose its size. A removed widget goes back to that list. A long-press drag reorders widgets.
 - **The layout lives on the device**, in UserDefaults on iOS and DataStore on Android. It is not synced, and editing works offline. The stored layout is versioned:
   - Entries a version doesn't know are dropped.
   - A layout that can't be read resets to the Starting Set and shows the toast "Home was reset to its starting layout". Nothing is reported to the server.
-  - Widgets added by a later app version land in the tray, with a dot on the pencil.
+  - Widgets added by a later app version wait in Add a Widget, with a dot on the pencil.
 - **The Starting Set** is the default layout: Current Read 3×2, Clubs 2×1, Requests 1×1, Wishlist 1×1, Stats 2×1 and Shelves 3×1, less any widget that isn't available.
-- **Availability**: a widget whose feature is unavailable is offered nowhere, not on Home, in the tray or in the Starting Set. That covers Clubs when an admin turned clubs off, Requests when the server has book requests off, and Scanner on a device without a camera. The widget returns to its saved place when the feature comes back.
+- **Availability**: a widget whose feature is unavailable is offered nowhere, not on Home, in Add a Widget or in the Starting Set. That covers Clubs when an admin turned clubs off, Requests when the server has book requests off, and Scanner on a device without a camera. The widget returns to its saved place when the feature comes back.
 - **Each widget loads on its own**: a skeleton while loading, cached data or "Couldn't load · Retry" on failure, and a one-line nudge into the matching screen when it's empty.
 - **Clubs** shows the club, its current book, the member count and progress. It has no new-notes count.
 - **Requests** counts states through a new `GET /api/requests/summary?scope=mine|everyone`. Its Options row switches between Mine and Everyone, and Mine is the default.
-- **You gains a section list**: Library, Shelves, Series, Authors, Stats, Clubs, Wishlist and Requests (Clubs and Requests only while they're on). Home is the reader's shortcuts and You the way to everything, so they overlap on purpose, and removing a widget never strands a section. The rest of You, its settings included, doesn't change.
+- **You gains a section list**: Library, Shelves, Series, Stats, Clubs, Wishlist and Requests (Clubs and Requests only while they're on). Home is the reader's shortcuts and You the way to everything, so they overlap on purpose, and removing a widget never strands a section. The rest of You, its settings included, doesn't change.
 - **A temporary "Start on Library" toggle** in Settings, stored on the device and off by default, brings back the old tab bar (Library, Search, Stats, You). It is a test-period escape hatch, and a later change removes it.
 - **Out of scope**:
   - the web client, at every width;
   - the iOS system widgets (WidgetKit's `ContinueWidget`);
   - the Highlights widget, which is drawn as a future feature;
+  - the Authors widget, drawn in the catalog but left for a later change, since Android has no Authors screen and neither app has an author sort;
+  - Authors in You's section list, for the same reason;
   - a club new-notes or unread count;
   - an Android theme picker;
   - free placement or gaps in the grid;
@@ -39,8 +41,8 @@ The iOS and Android apps open on Library, and everything else a reader cares abo
 
 ### New Capabilities
 - `home-screen`: Home as the first tab on iOS and Android, the grid and how it reflows by width and screen count, the page wash, what tapping a widget opens, each widget's loading, error and empty states, the You section list, and the temporary Start on Library toggle.
-- `home-widgets`: the eleven widgets, their sizes, what each shows at each size, their options, the Starting Set, and when a widget is available.
-- `home-layout-editing`: edit mode, resizing, removing, adding from the tray, reordering, saving the layout on the device, and how a saved layout survives app updates and corruption.
+- `home-widgets`: the ten widgets, their sizes, what each shows at each size, their options, the Starting Set, and when a widget is available.
+- `home-layout-editing`: edit mode, resizing, removing, adding from Add a Widget, reordering, saving the layout on the device, and how a saved layout survives app updates and corruption.
 - `request-summary`: the REST endpoint that counts book requests by state for one reader or for everyone.
 
 ### Modified Capabilities

@@ -21,14 +21,14 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - an unknown kind is dropped silently;
   - a disallowed size is dropped;
   - a duplicate kind is dropped;
-  - an unseen kind goes to the tray and sets the pencil dot;
+  - an unseen kind waits in Add a Widget and sets the pencil dot;
   - an unavailable kind is filtered when rendering but kept in storage;
   - the Starting Set without clubs and without requests.
 - [ ] 2.2 `Features/Home/HomePacker.swift`: `pack(items:columns:)` and `paginate(items:rowsPerPage:)`. Tests in `omnibusTests/HomePackerTests.swift`:
   - the shared table: Starting Set, Club First, Requests First, All Small and Big Picture at 3 columns;
   - a later 1×1 backfilling a gap;
   - the Starting Set on one lone page, split 3 rows and 2;
-  - the long iPhone Duo layout: pages 1 and 2 full, and a last page split into Series, then Authors and Scanner;
+  - the long iPhone Duo layout: pages 1 and 2 full, and a last page split into Series, then Scanner;
   - a 3×2 pushed past a page break, with a later 1×1 filling the row it left;
   - a one-row last page left whole;
   - one scroll under 600pt, and under four rows a page (a landscape phone);
@@ -39,13 +39,13 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - the Shelves pick (favorites, then recently updated, the count per size);
   - the Stats figure → `StatsRange` mapping;
   - the Library sort passed on to the Library screen.
-- [ ] 2.5 Edit mode: − badges, outlines, a jiggle that respects reduced motion, the size picker popover with its Options row, the Not on Home tray, the + sheet, and long-press reordering. The layout is saved on Done. UI tests:
+- [ ] 2.5 Edit mode: − badges, outlines, a jiggle that respects reduced motion, the size picker popover with its Options row, the empty + outline, the Add a Widget sheet with its size page, and long-press reordering. The layout is saved on Done. UI tests:
   - resize Clubs to 3×1;
-  - remove Stats and restore it from the tray;
-  - add Series from +;
+  - remove Stats and add it back from +, the size page starting on 2×1;
+  - add Series at 2×1 from +;
   - drag Current Read below Clubs;
   - an offline edit that survives a relaunch.
-- [ ] 2.6 `AccountView` gets the section list (Library, Shelves, Series, Authors, Stats, Clubs, Wishlist, Requests, with availability applied) and, under a Testing heading among its settings, the "Start on Library" toggle. Nothing else on You changes. UI tests: Stats opens from You, and the toggle brings back Library, Search, Stats, You.
+- [ ] 2.6 `AccountView` gets the section list (Library, Shelves, Series, Stats, Clubs, Wishlist, Requests, with availability applied) and, under a Testing heading among its settings, the "Start on Library" toggle. Nothing else on You changes. UI tests: Stats opens from You, and the toggle brings back Library, Search, Stats, You.
 - [ ] 2.7 Snapshot or screenshot tests of Home's Starting Set in Atrium, Pure Black, Light and Sepia, checked against the A2 Themes row.
 
 ## 3. Android
@@ -56,13 +56,13 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - a `ShellTab` test for the order and start tab;
   - screenshot tests in `screenshotTest` for the Starting Set at 412dp and 851dp, in Atrium and Light.
 - [ ] 3.4 The widgets under `feature/home/widgets/`, with the same states as 2.4. Current Read reuses `ContinueCards`' hero. Unit tests mirror 2.4.
-- [ ] 3.5 Edit mode: − badges, outlines, no jiggle, the size bottom sheet with its Options row and no remove button, the tray, the + sheet, and long-press reordering. The layout is saved on Done. Device tests in `androidTest` mirror 2.5's flows.
+- [ ] 3.5 Edit mode: − badges, outlines, no jiggle, the size bottom sheet with its Options row and no remove button, the empty + outline, the Add a Widget sheet with its size page, and long-press reordering. The layout is saved on Done. Device tests in `androidTest` mirror 2.5's flows.
 - [ ] 3.6 `feature/you/YouScreen.kt` gets the section list and the "Start on Library" toggle, as in 2.6. Device tests cover the list with clubs and requests off, and the toggle restoring Library, Search, Stats, You.
 
 ## 4. Design system and Figma
 
 - [ ] 4.1 Fold the shipped A2 frames into Core: Home (Mobile) gets its own page pair, with `Home (Web)` holding only its `Header`. Set the Feature Proposals page to `Shipped`, with the Decision naming the PRs (omnibus-figma: Folding shipped work in).
-- [ ] 4.2 Move the new parts into DS · Components: the widget shells at each size, the size picker with its Options row, the Not on Home tray, the − badge, the reset toast, the pencil dot, the local Book Fan, and `Icon/Home` (into DS · Foundations). Then republish and swap instances in Core and Feature Proposals (omnibus-figma: Components on approval).
+- [ ] 4.2 Move the new parts into DS · Components: the widget shells at each size, the size picker with its Options row, the Add a Widget sheet and its size page, the empty + outline, the − badge, the reset toast, the pencil dot, the local Book Fan, and `Icon/Home` (into DS · Foundations). Then republish and swap instances in Core and Feature Proposals (omnibus-figma: Components on approval).
 
 ## 5. Follow-up
 

@@ -18,7 +18,6 @@ See proposal.md for the motivation and the four specs for the behaviour. The com
 - Library: the total from `GET /api/ebooks`' `X-Total-Count`, the format mix from `GET /api/library-composition`, and covers from `GET /api/ebooks` in the widget's `SortKey`.
 - Shelves: `GET /api/shelves`. It has a favorite flag, a book count, and up to four member uuids for covers.
 - Series: `GET /api/series/in-progress`. Its own docs say it was built for a home page.
-- Authors: `GET /api/authors`, ordered by book count on the client. There is no sort option: iOS's `AuthorsView` orders by name only, and Android has no Authors screen.
 - Scanner: iOS `Features/CheckIn/`, Android `feature/scan/` (CameraX).
 
 **Constraints:**
@@ -35,23 +34,23 @@ See proposal.md for the motivation and the four specs for the behaviour. The com
 
 **Non-Goals:**
 - Syncing layouts between devices. A later change can lift the stored model to a `users` column, because the model is already plain JSON.
-- The web client, the WidgetKit extension, Highlights, club unread notes, and Android theme choice.
+- The web client, the WidgetKit extension, Highlights, Authors, club unread notes, and Android theme choice.
 
 ## Decisions
 
 ### The layout model
 - `HomeLayout { version: Int, items: [HomeItem], seen: [WidgetKind], lastSizes: [WidgetKind: Size] }`, where `HomeItem { kind: WidgetKind, size: Size, options: [String: String] }`.
   - `seen` lists every kind this layout has met, so a new kind can be told apart from a removed one.
-  - `lastSizes` remembers the size of a removed widget for the tray.
+  - `lastSizes` remembers the size of a removed widget, so Add a Widget starts on it.
 - It is stored as JSON: iOS `UserDefaults` key `omnibus.home.layout`, Android DataStore `home.layout`. That's the same split the theme and the library sort use today.
-- `WidgetKind` and `Size` are string-keyed enums, and `options` is a string map (`sort`, `scope`, `figure`, `author`). An unknown string therefore drops one entry instead of failing the whole decode, which is what the update rule needs.
+- `WidgetKind` and `Size` are string-keyed enums, and `options` is a string map (`sort`, `scope`, `figure`). An unknown string therefore drops one entry instead of failing the whole decode, which is what the update rule needs.
 - **Why not a server column now?** Interview decision: less work for v1, and offline editing needs nothing. The JSON shape is the same one a later sync would store.
 
 ### Decoding
 Decoding runs in three steps, and each step is a pure function with its own tests:
 1. **Parse.** If the JSON doesn't parse, or `version` is missing or newer than the app knows, the result is `.reset`: save the Starting Set and show the toast once.
 2. **Clean.** Drop items with an unknown kind, a size the kind doesn't allow, or a duplicate kind. This is silent.
-3. **Reconcile.** Kinds the app offers that aren't in `seen` go into the tray and set the pencil-dot flag. They're added to `seen` once edit mode opens.
+3. **Reconcile.** Kinds the app offers that aren't in `seen` wait in Add a Widget and set the pencil-dot flag. They're added to `seen` once edit mode opens.
 
 Availability isn't part of decoding. It is a filter applied when rendering (see below), so a widget whose feature comes back is still in the saved layout.
 
@@ -72,7 +71,7 @@ Availability isn't part of decoding. It is a filter applied when rendering (see 
 - `bookRequests`, from `/api/auth/me`.
 - `hasCamera`.
 
-Rendering, the tray and the Starting Set all pass through this filter. The stored layout never does.
+Rendering, Add a Widget and the Starting Set all pass through this filter. The stored layout never does.
 
 ### The page wash
 - The wash uses the first placed item's book: Current Read's book on the page showing, or Clubs' current book.
@@ -119,5 +118,5 @@ These were not covered in the interview; the comps or the implementation can ove
 - Clubs swipes between the reader's clubs in clubs-list order.
 - Stats' bars show the last 7 days from 2×1 up.
 - The Shelves 1×1 shows the shelf count.
-- A widget re-added from + goes at the end of the layout.
+- A widget added from + goes at the end of the layout, at the size picked on the sheet's second page.
 - The jiggle respects reduced motion.

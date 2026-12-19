@@ -6,8 +6,8 @@ The widgets a reader can put on Home: what each shows at each size, the options 
 
 ## ADDED Requirements
 
-### Requirement: Eleven widgets in five sizes
-Home SHALL offer Current Read, Clubs, Requests, Wishlist, Stats, Library, Shelves, Series, Authors, Search and Scanner. Each SHALL come in 1×1, 2×1, 3×1, 2×2 and 3×2 (columns × rows), except Search and Scanner, which SHALL stop at 3×1. A layout SHALL hold each widget at most once.
+### Requirement: Ten widgets in five sizes
+Home SHALL offer Current Read, Clubs, Requests, Wishlist, Stats, Library, Shelves, Series, Search and Scanner. Each SHALL come in 1×1, 2×1, 3×1, 2×2 and 3×2 (columns × rows), except Search and Scanner, which SHALL stop at 3×1. A layout SHALL hold each widget at most once.
 
 #### Scenario: Size picker for Scanner
 - **WHEN** a reader opens the size picker on Scanner
@@ -15,14 +15,14 @@ Home SHALL offer Current Read, Clubs, Requests, Wishlist, Stats, Library, Shelve
 
 #### Scenario: No duplicates
 - **WHEN** Clubs is already on Home
-- **THEN** the tray does not offer a second Clubs
+- **THEN** Add a Widget does not offer a second Clubs
 
 ### Requirement: A widget is offered only when its feature is available
-A widget whose feature is unavailable SHALL be offered nowhere: not on Home, in the tray or in the Starting Set. That covers Clubs while an admin has turned clubs off, Requests while the server has book requests off, and Scanner on a device without a camera. A saved layout SHALL keep the entry, so the widget returns to its saved place once the feature is back.
+A widget whose feature is unavailable SHALL be offered nowhere: not on Home, in Add a Widget or in the Starting Set. That covers Clubs while an admin has turned clubs off, Requests while the server has book requests off, and Scanner on a device without a camera. A saved layout SHALL keep the entry, so the widget returns to its saved place once the feature is back.
 
 #### Scenario: Clubs turned off
 - **WHEN** an admin turns clubs off and a reader with Clubs on Home opens the app
-- **THEN** Clubs is gone from Home and the tray, and the other widgets close the gap
+- **THEN** Clubs is gone from Home and Add a Widget, and the other widgets close the gap
 
 #### Scenario: Clubs turned back on
 - **WHEN** the admin turns clubs back on
@@ -33,15 +33,15 @@ A widget whose feature is unavailable SHALL be offered nowhere: not on Home, in 
 - **THEN** Clubs stays on Home and shows its error state
 
 ### Requirement: The Starting Set is the default layout
-A reader with no saved layout on the device SHALL get the Starting Set: Current Read 3×2, Clubs 2×1, Requests 1×1, Wishlist 1×1, Stats 2×1, Shelves 3×1. Any of those that is unavailable SHALL be left out. Every other available widget SHALL start in the tray.
+A reader with no saved layout on the device SHALL get the Starting Set: Current Read 3×2, Clubs 2×1, Requests 1×1, Wishlist 1×1, Stats 2×1, Shelves 3×1. Any of those that is unavailable SHALL be left out. Every other available widget SHALL start in Add a Widget.
 
 #### Scenario: First launch
 - **WHEN** a reader opens Home for the first time on a device, with clubs and book requests on
-- **THEN** Home shows the Starting Set, and Library, Series, Authors, Search and Scanner wait in the tray
+- **THEN** Home shows the Starting Set, and Library, Series, Search and Scanner wait in Add a Widget
 
 #### Scenario: Requests off
 - **WHEN** the same happens on a server with book requests off
-- **THEN** the Starting Set has no Requests widget, and the tray doesn't offer it
+- **THEN** the Starting Set has no Requests widget, and Add a Widget doesn't offer it
 
 ### Requirement: Current Read shows the books in progress
 Current Read SHALL show the reader's books in progress, the same books and order as the Continue Hero, one at a time. At every size, the reader SHALL be able to swipe between them, with page dots. Each book's surfaces SHALL take its CoverIdentity tone, and its resume control SHALL read Read or Play by format. At 3×2 it SHALL be the Continue Hero.
@@ -121,13 +121,6 @@ Series SHALL show the reader's series in progress, next book first: the series n
 #### Scenario: Next book not started
 - **WHEN** the next book in a series in progress hasn't been opened
 - **THEN** its control reads Start
-
-### Requirement: Authors shows authors in the reader's sort
-Authors SHALL show authors with their book counts and covers, most books first. It SHALL have no sort, because the apps' Authors pages have none to share. Its Options row SHALL be able to pin it to one author.
-
-#### Scenario: Most books first
-- **WHEN** a reader has Authors on Home
-- **THEN** the author with the most books in the library is first
 
 ### Requirement: Search and Scanner are shortcuts
 Search SHALL be a search field that opens the Search tab focused, with only the icon at 1×1. Scanner SHALL be a shortcut into the scanner, with one line saying what it does and a round scan button, and only the button at 1×1.

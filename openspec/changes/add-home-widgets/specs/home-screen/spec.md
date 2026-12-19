@@ -78,8 +78,8 @@ When Home shows pages, a widget that doesn't fit in the rows left on a page SHAL
 - **THEN** Current Read, Clubs and Requests sit on the leading screen, and Wishlist, Stats and Shelves on the trailing screen
 
 #### Scenario: A widget can't be cut
-- **WHEN** the last page holds Series at 3×2, then Authors at 2×1 and Scanner at 1×1
-- **THEN** Series takes the leading page and Authors and Scanner the trailing page
+- **WHEN** the last page holds Series at 3×2, then Scanner at 1×1
+- **THEN** Series takes the leading page and Scanner the trailing page
 
 #### Scenario: Pushed past a page break
 - **WHEN** a 3×2 widget comes next and one row is left on the page
@@ -112,7 +112,7 @@ When the first widget on Home is about one book, the top of the page SHALL take 
 - **THEN** the top of Home has no wash
 
 ### Requirement: Tapping a widget opens what it shows
-Tapping a widget's header SHALL open that area's screen. Tapping one item inside a widget (a book, club, shelf, series or author) SHALL open that item. Search SHALL open the Search tab with the field focused, and Scanner SHALL open the scanner. Library SHALL open with the widget's sort applied, and the Library screen itself is otherwise unchanged.
+Tapping a widget's header SHALL open that area's screen. Tapping one item inside a widget (a book, club, shelf or series) SHALL open that item. Search SHALL open the Search tab with the field focused, and Scanner SHALL open the scanner. Library SHALL open with the widget's sort applied, and the Library screen itself is otherwise unchanged.
 
 #### Scenario: Header
 - **WHEN** a reader taps the Clubs widget's header
@@ -134,7 +134,7 @@ Each widget SHALL load its own data. While a widget loads it SHALL show a skelet
 - **THEN** the Clubs widget shows a nudge to join or start a club, and tapping it opens clubs
 
 ### Requirement: You lists every section
-On iOS and Android, You SHALL be the way to everything in the app, and SHALL overlap Home on purpose. It SHALL have a "Browse the entire library" list of Library, Shelves, Series, Authors, Stats, Clubs, Wishlist and Requests, in that order, each opening its screen. Clubs SHALL be left out when an admin has turned clubs off, and Requests when the server has book requests off. Everything else on You, its settings included, SHALL stay as it was before this change.
+On iOS and Android, You SHALL be the way to everything in the app, and SHALL overlap Home on purpose. It SHALL have a "Browse the entire library" list of Library, Shelves, Series, Stats, Clubs, Wishlist and Requests, in that order, each opening its screen. Clubs SHALL be left out when an admin has turned clubs off, and Requests when the server has book requests off. Everything else on You, its settings included, SHALL stay as it was before this change.
 
 #### Scenario: Library removed from Home
 - **WHEN** a reader removes the Library widget from Home
