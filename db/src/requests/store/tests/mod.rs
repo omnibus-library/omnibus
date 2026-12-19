@@ -1,8 +1,8 @@
 use sqlx::SqlitePool;
 
 use crate::requests::test_support::update;
-use crate::{create_fileless_book, FilelessBook};
 use crate::test_support::seed_user;
+use crate::{create_fileless_book, FilelessBook};
 
 use super::super::prowlarr::ProwlarrRelease;
 use super::super::rank::Rejection;

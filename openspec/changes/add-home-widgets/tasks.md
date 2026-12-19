@@ -10,7 +10,7 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - `summary_counts_every_reader_for_everyone`;
   - `summary_drops_cancellations_older_than_30_days`;
   - `summary_reports_zero_for_empty_states`.
-- [ ] 1.3 Add `GET /api/requests/summary` to `server/src/backend/requests.rs` behind `RequestsViewer`, with `#[utoipa::path]` and registered with `routes!`. Integration tests in `server/src/backend/requests/tests/`: 200 with counts, `scope=everyone`, 400 for a bad scope, 401 signed out, 404 with requests off, and 5xx on a closed pool.
+- [x] 1.3 Add `GET /api/requests/summary` to `server/src/backend/requests.rs` behind `RequestsViewer`, with `#[utoipa::path]` and registered with `routes!`. Integration tests in `server/src/backend/requests/tests/`: 200 with counts, `scope=everyone`, 400 for a bad scope, 401 signed out, 404 with requests off, and 5xx on a closed pool.
 - [ ] 1.4 Run `just openapi-gen` and commit `openapi/openapi.json`. Regenerate the web client so its check passes, with no web UI change.
 
 ## 2. iOS
