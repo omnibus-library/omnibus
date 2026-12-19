@@ -260,7 +260,7 @@ class HomePackerTest : DescribeSpec({
 
     describe("the cell size") {
         it("fills the page's width between its margins and gutters") {
-            cellSize(512.dp) shouldBe 152.dp
+            cellSize(364.dp) shouldBe 100.dp
         }
     }
 
@@ -321,7 +321,7 @@ class HomePackerTest : DescribeSpec({
 
         context("when the height is either side of four rows a page") {
             it("is one scroll at three rows and two pages of four rows at four") {
-                homeArrangement(width = 851.dp, height = 520.dp, items = StartingSet).shouldBeInstanceOf<HomeArrangement.Scroll>()
+                homeArrangement(width = 851.dp, height = 500.dp, items = StartingSet).shouldBeInstanceOf<HomeArrangement.Scroll>()
                 homeArrangement(width = 851.dp, height = 540.dp, items = StartingSet)
                     .shouldBeInstanceOf<HomeArrangement.Spreads>().rowsPerPage shouldBe 4
             }

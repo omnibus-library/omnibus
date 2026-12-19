@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.feature.shell.RailBreakpoint
+import com.omnibus.omnibus.ui.theme.Spacing
 import kotlin.math.abs
 
 /** Home's grid is always this many cells wide. */
@@ -14,7 +15,7 @@ const val HOME_COLUMNS = 3
 val HomeGutter: Dp = 12.dp
 
 /** The space between a page's edge and its cells. */
-val HomeMargin: Dp = 16.dp
+val HomeMargin: Dp = Spacing.screen
 
 /** The fewest rows a page may hold before Home stays one scroll. */
 private const val MIN_ROWS_PER_PAGE = 4
