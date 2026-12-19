@@ -7973,6 +7973,48 @@
         }
       }
     },
+    "/api/requests/summary": {
+      "get": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Count requests by state",
+        "description": "How many requests are in each state: the signed-in reader's own, or every reader's with\n`scope=everyone`. Requests are public on the server, so any signed-in reader may ask for\neither. `cancelled` counts only requests cancelled in the last 30 days.",
+        "operationId": "request_summary",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "`mine` (the default) or `everyone`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestScope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`scope` isn't `mine` or `everyone`."
+          },
+          "401": {
+            "description": "You aren't signed in."
+          },
+          "404": {
+            "description": "Book requests are off on this server."
+          }
+        }
+      }
+    },
     "/api/requests/{id}": {
       "get": {
         "tags": [
@@ -19001,6 +19043,14 @@
           }
         }
       },
+      "RequestScope": {
+        "type": "string",
+        "description": "Whose requests `GET /api/requests/summary` counts.",
+        "enum": [
+          "mine",
+          "everyone"
+        ]
+      },
       "RequestState": {
         "type": "string",
         "description": "Where a request stands.",
@@ -19013,6 +19063,49 @@
           "stuck",
           "cancelled"
         ]
+      },
+      "RequestSummary": {
+        "type": "object",
+        "description": "How many requests are in each state. `cancelled` counts only those cancelled in the last\n30 days; every other state counts every request in it.",
+        "required": [
+          "looking",
+          "choose",
+          "chosen",
+          "on_its_way",
+          "ready",
+          "stuck",
+          "cancelled"
+        ],
+        "properties": {
+          "cancelled": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "choose": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "chosen": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "looking": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "on_its_way": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ready": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stuck": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "RequestVersion": {
         "type": "object",
