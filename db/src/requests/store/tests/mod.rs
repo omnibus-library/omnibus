@@ -1,6 +1,7 @@
 use sqlx::SqlitePool;
 
 use crate::requests::test_support::update;
+use crate::{create_fileless_book, FilelessBook};
 use crate::test_support::seed_user;
 
 use super::super::prowlarr::ProwlarrRelease;
@@ -13,6 +14,7 @@ mod handoff;
 mod list;
 mod new_book;
 mod notify;
+mod summary;
 
 const MAX_LIVE: i64 = 5;
 
@@ -25,6 +27,32 @@ async fn request_count(pool: &SqlitePool) -> i64 {
         .fetch_one(pool)
         .await
         .unwrap()
+}
+
+/// A fileless book titled `title`: its uuid.
+async fn seed_book(pool: &SqlitePool, title: &str) -> String {
+    create_fileless_book(
+        pool,
+        FilelessBook {
+            title: title.to_string(),
+            authors: vec!["Bram Stoker".to_string()],
+            isbn: None,
+            pubdate: None,
+            description: None,
+            cover: None,
+        },
+    )
+    .await
+    .unwrap()
+}
+
+/// An ebook request by `user` for `book_uuid`, still looking: its id.
+async fn seed_request(pool: &SqlitePool, user: i64, book_uuid: &str) -> i64 {
+    start(pool, user, book_uuid, RequestKind::Ebook, MAX_LIVE)
+        .await
+        .unwrap()
+        .request
+        .id
 }
 
 async fn seed_result(pool: &SqlitePool, request_id: i64, title: &str, score: f64, rejected: i64) {

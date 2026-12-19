@@ -571,6 +571,7 @@ pub async fn choose(pool: &SqlitePool, id: i64, result_id: i64) -> Result<(), Re
 mod change;
 mod download;
 mod list;
+mod summary;
 
 pub use change::{cancel, swap, undo_cancel, CANCEL_GRACE_SECS};
 pub use download::{
@@ -580,6 +581,7 @@ pub use download::{
     resolve_legacy_tag, set_import_key, unix_now, with_legacy_tag,
 };
 pub use list::{list, ListFilter, Listed};
+pub use summary::summary;
 
 #[cfg(test)]
 mod tests;
