@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_reset_notice">Home was reset to its starting layout</string>
+    <string name="home_widget_loading">Loading %1$s</string>
+
+    <string name="home_widget_current_read">Current Read</string>
+    <string name="home_widget_clubs">Clubs</string>
+    <string name="home_widget_requests">Requests</string>
+    <string name="home_widget_wishlist">Wishlist</string>
+    <string name="home_widget_stats">Stats</string>
+    <string name="home_widget_library">Library</string>
+    <string name="home_widget_shelves">Shelves</string>
+    <string name="home_widget_series">Series</string>
+    <string name="home_widget_search">Search</string>
+    <string name="home_widget_scanner">Scanner</string>
+</resources>

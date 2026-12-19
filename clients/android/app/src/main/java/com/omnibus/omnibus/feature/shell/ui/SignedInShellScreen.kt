@@ -38,6 +38,7 @@ import com.omnibus.omnibus.feature.bookdetail.stub.BookDetailPlaceholderScreen
 import com.omnibus.omnibus.feature.bookdetail.transition.ProvideBookCoverTransition
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailRoute
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailScreen
+import com.omnibus.omnibus.feature.home.HomeScreen
 import com.omnibus.omnibus.feature.libraries.manage.LibraryDetailRoute
 import com.omnibus.omnibus.feature.libraries.manage.LibraryDetailScreen
 import com.omnibus.omnibus.feature.libraries.manage.ManageLibrariesRoute
@@ -59,6 +60,7 @@ import com.omnibus.omnibus.feature.shelves.detail.ShelfDetailRoute
 import com.omnibus.omnibus.feature.shelves.detail.ui.ShelfDetailScreen
 import com.omnibus.omnibus.feature.shelves.ui.ShelvesRoute
 import com.omnibus.omnibus.feature.shelves.ui.ShelvesScreen
+import com.omnibus.omnibus.feature.shell.HomeRoot
 import com.omnibus.omnibus.feature.shell.LibraryRoot
 import com.omnibus.omnibus.feature.shell.SearchRoot
 import com.omnibus.omnibus.feature.shell.ShellNavigationLayout
@@ -131,7 +133,7 @@ fun SignedInShellScreen(
 @Composable
 internal fun rememberShellNavigator(): ShellNavigator {
     val stacks = ShellTab.entries.associateWith { rememberNavBackStack(it.root) }
-    val selectedTab = rememberSaveable { mutableStateOf(ShellTab.Start) }
+    val selectedTab = rememberSaveable { mutableStateOf(ShellTab.Bar.first()) }
     return remember(stacks) { ShellNavigator(stacks, selectedTab) }
 }
 
@@ -152,7 +154,7 @@ private fun SignedInShellContent(
     onNoticeShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tabBarItems = ShellTab.entries.map {
+    val tabBarItems = navigator.bar.map {
         OmnibusTabBarItem(stringResource(it.label), it.icon, it.selectedIcon)
     }
     val uriHandler = LocalUriHandler.current
@@ -180,8 +182,8 @@ private fun SignedInShellContent(
     }
 
     val navigationLayout = rememberShellNavigationLayout()
-    val selectedIndex = ShellTab.entries.indexOf(navigator.selected)
-    val onSelect: (Int) -> Unit = { navigator.select(ShellTab.entries[it]) }
+    val selectedIndex = navigator.bar.indexOf(navigator.selected)
+    val onSelect: (Int) -> Unit = { navigator.select(navigator.bar[it]) }
     // The mini player is hidden on Book Detail (P-MINI-1).
     val showsMiniPlayer = !shellHidesMiniPlayer(navigator.backStack.lastOrNull())
     // The shell owns the mini player's state above the layout switch, so the bar and the rail share one instance (#286 R17).
@@ -232,6 +234,9 @@ private fun SignedInShellContent(
                         rememberViewModelStoreNavEntryDecorator(),
                     ),
                     entryProvider = entryProvider {
+                        entry<HomeRoot> {
+                            ShellPaddedEntry { HomeScreen() }
+                        }
                         // The Library fills the window and reads the insets itself, so it takes no wrapper.
                         entry<LibraryRoot> {
                             LibraryScreen(
@@ -336,7 +341,9 @@ private fun SignedInShellContent(
                         }
                         entry<StatsRoot> {
                             ShellPaddedEntry {
-                                StatsScreen(onOpenBook = { navigator.navigateTo(BookDetailRoute(it), ShellTab.Stats) })
+                                StatsScreen(
+                                    onOpenBook = { navigator.navigateTo(BookDetailRoute(it), navigator.ownerOf(StatsRoot)) },
+                                )
                             }
                         }
                         entry<YouRoot> {

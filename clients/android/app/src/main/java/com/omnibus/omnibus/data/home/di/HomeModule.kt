@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.dataStoreFile
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import com.omnibus.omnibus.data.home.DefaultDeviceCamera
+import com.omnibus.omnibus.data.home.DeviceCamera
 import com.omnibus.omnibus.data.home.local.DefaultHomePreferencesStore
 import com.omnibus.omnibus.data.home.local.HomePreferencesStore
 import com.omnibus.omnibus.di.IoDispatcher
@@ -27,6 +29,10 @@ abstract class HomeModule {
     @Binds
     @Singleton
     abstract fun bindHomePreferencesStore(store: DefaultHomePreferencesStore): HomePreferencesStore
+
+    @Binds
+    @Singleton
+    abstract fun bindDeviceCamera(camera: DefaultDeviceCamera): DeviceCamera
 
     companion object {
         // A file of its own: two DataStores must never share one file.
