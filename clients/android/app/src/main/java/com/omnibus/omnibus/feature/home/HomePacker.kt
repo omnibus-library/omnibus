@@ -1,0 +1,110 @@
+package com.omnibus.omnibus.feature.home
+
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.omnibus.omnibus.data.home.HomeItem
+import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.feature.shell.RailBreakpoint
+import kotlin.math.abs
+
+/** Home's grid is always this many cells wide. */
+const val HOME_COLUMNS = 3
+
+/** The space between cells. */
+val HomeGutter: Dp = 12.dp
+
+/** The space between a page's edge and its cells. */
+val HomeMargin: Dp = 16.dp
+
+/** The fewest rows a page may hold before Home stays one scroll. */
+private const val MIN_ROWS_PER_PAGE = 4
+
+private val TALLEST_WIDGET = WidgetSize.entries.maxOf { it.rows }
+
+/** A widget at a cell of the grid. [row] and [column] are zero-based. */
+data class Placement(val item: HomeItem, val column: Int, val row: Int)
+
+/** One screen's worth of widgets, with [rows] the page is tall. Rows are counted from the page's own top. */
+data class HomePage(val placements: List<Placement>, val rows: Int)
+
+/** How Home lays its widgets out for a window. */
+sealed interface HomeArrangement {
+
+    /** One continuous scroll of square cells [cell] wide. */
+    data class Scroll(val placements: List<Placement>, val cell: Dp) : HomeArrangement
+
+    /** Pages shown two side by side: even indexes leading, odd indexes trailing, [rowsPerPage] rows tall. */
+    data class Spreads(val pages: List<HomePage>, val rowsPerPage: Int, val cell: Dp) : HomeArrangement
+}
+
+/** The side of a square cell on a page [pageWidth] wide. */
+fun cellSize(pageWidth: Dp): Dp = (pageWidth - HomeMargin * 2 - HomeGutter * 2) / HOME_COLUMNS
+
+/** Places each of [items], in order, at the first free position that fits it, scanning rows top to bottom. */
+fun pack(items: List<HomeItem>): List<Placement> = packInto(items, rowsPerPage = null)
+
+/**
+ * Places [items] as [pack] does, but with a barrier every [rowsPerPage] rows: a widget that would cross it starts the next
+ * page, and a later, smaller one still fills the gap it left. An odd number of pages leaves the last one alone on the leading
+ * side, so it is split at the row boundary nearest its middle that no widget crosses, the extra row going leading.
+ *
+ * @param rowsPerPage Rows a page holds, at least as many as the tallest widget.
+ */
+fun paginate(items: List<HomeItem>, rowsPerPage: Int): List<HomePage> {
+    val placements = packInto(items, rowsPerPage)
+    val pageCount = placements.maxOfOrNull { it.row / rowsPerPage + 1 } ?: 0
+    val pages = List(pageCount) { index ->
+        val own = placements.filter { it.row / rowsPerPage == index }.map { it.copy(row = it.row - index * rowsPerPage) }
+        HomePage(own, rows = if (index == pageCount - 1) own.usedRows() else rowsPerPage)
+    }
+    return if (pages.size % 2 == 1) pages.dropLast(1) + splitInTwo(pages.last()) else pages
+}
+
+/**
+ * Arranges [items] for a window [width] by [height], which is the space Home itself has, beside any rail. Home is one scroll
+ * under [RailBreakpoint] and when a page would hold fewer than four rows; otherwise it is two pages side by side.
+ */
+fun homeArrangement(width: Dp, height: Dp, items: List<HomeItem>): HomeArrangement {
+    val pageWidth = width / 2
+    val cell = cellSize(pageWidth)
+    val rowsPerPage = ((height + HomeGutter) / (cell + HomeGutter)).toInt()
+    return if (width >= RailBreakpoint && rowsPerPage >= MIN_ROWS_PER_PAGE) {
+        HomeArrangement.Spreads(paginate(items, rowsPerPage), rowsPerPage, cell)
+    } else {
+        HomeArrangement.Scroll(pack(items), cellSize(width))
+    }
+}
+
+private fun packInto(items: List<HomeItem>, rowsPerPage: Int?): List<Placement> {
+    require(rowsPerPage == null || rowsPerPage >= TALLEST_WIDGET) { "A page must hold the tallest widget" }
+    val taken = mutableSetOf<Pair<Int, Int>>()
+    return items.map { item ->
+        val size = item.size
+        val spot = generateSequence(0) { it + 1 }
+            .flatMap { row -> (0..HOME_COLUMNS - size.columns).map { column -> row to column } }
+            .first { (row, column) ->
+                val crossesBarrier = rowsPerPage != null && row / rowsPerPage != (row + size.rows - 1) / rowsPerPage
+                !crossesBarrier && cells(row, column, size.rows, size.columns).none { it in taken }
+            }
+        taken += cells(spot.first, spot.second, size.rows, size.columns)
+        Placement(item, column = spot.second, row = spot.first)
+    }
+}
+
+private fun cells(row: Int, column: Int, rows: Int, columns: Int): List<Pair<Int, Int>> =
+    (row until row + rows).flatMap { r -> (column until column + columns).map { c -> r to c } }
+
+private fun List<Placement>.usedRows(): Int = maxOfOrNull { it.row + it.item.size.rows } ?: 0
+
+/** Splits [page] at the row boundary nearest its middle that no widget crosses, or keeps it whole when there is none. */
+private fun splitInTwo(page: HomePage): List<HomePage> {
+    val boundary = (1 until page.rows)
+        .filter { b -> page.placements.none { it.row < b && b < it.row + it.item.size.rows } }
+        .minWithOrNull(compareBy({ abs(it - page.rows / 2.0) }, { -it }))
+        ?: return listOf(page)
+    val (leading, trailing) = page.placements.partition { it.row < boundary }
+    return listOf(
+        HomePage(leading, rows = boundary),
+        HomePage(trailing.map { it.copy(row = it.row - boundary) }, rows = page.rows - boundary),
+    )
+}
