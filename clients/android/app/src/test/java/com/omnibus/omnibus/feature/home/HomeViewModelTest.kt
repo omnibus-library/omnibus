@@ -7,6 +7,20 @@ import com.omnibus.omnibus.data.home.DecodedLayout
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.HomeLayout
 import com.omnibus.omnibus.data.home.TestDeviceCamera
+import com.omnibus.omnibus.data.home.TestHomeWidgetsRepository
+import com.omnibus.omnibus.data.home.WidgetData
+import com.omnibus.omnibus.data.home.WidgetResult
+import com.omnibus.omnibus.data.library.BookAvailability
+import com.omnibus.omnibus.data.library.ProgressFormat
+import com.omnibus.omnibus.data.library.ResumePoint
+import com.omnibus.omnibus.data.library.TestBookAvailability
+import com.omnibus.omnibus.data.library.about
+import com.omnibus.omnibus.data.library.randomBook
+import com.omnibus.omnibus.data.library.randomResumePoint
+import com.omnibus.omnibus.data.library.withRecord
+import com.omnibus.omnibus.feature.library.ResumeTarget
+import com.omnibus.omnibus.feature.library.cardId
+import com.omnibus.omnibus.testing.TestTimeSource
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.data.home.decodeHomeLayout
@@ -55,7 +69,9 @@ class HomeViewModelTest : DescribeSpec({
         store: TestHomePreferencesStore = TestHomePreferencesStore(),
         auth: TestAuthRepository = TestAuthRepository(),
         camera: TestDeviceCamera = TestDeviceCamera(),
-    ) = HomeViewModel(store, auth, camera)
+        widgets: TestHomeWidgetsRepository = TestHomeWidgetsRepository(),
+        availability: BookAvailability = TestBookAvailability(),
+    ) = HomeViewModel(store, auth, camera, widgets, availability, TestTimeSource())
 
     describe("the widgets Home shows") {
 
@@ -146,6 +162,141 @@ class HomeViewModelTest : DescribeSpec({
                 val vm = sut(store, authAs(bookRequests = true), TestDeviceCamera(hasCamera = false))
 
                 vm.kinds() shouldBe listOf(WidgetKind.Stats)
+            }
+        }
+    }
+
+    describe("each widget's own state") {
+        val currentRead = layoutWith(WidgetKind.CurrentRead, WidgetKind.Stats)
+        val saved = TestHomePreferencesStore(encodeHomeLayout(currentRead))
+
+        context("when nothing has loaded") {
+            it("is loading") {
+                sut(saved, authAs(true)).uiState.value.states[WidgetKind.CurrentRead] shouldBe WidgetState.Loading
+            }
+        }
+
+        context("when the widget has loaded") {
+            // Scenario: home-widgets › Two books in progress
+            it("holds what loaded") {
+                val data = WidgetData.CurrentRead(listOf(randomResumePoint()))
+                val widgets = TestHomeWidgetsRepository().apply { results[WidgetKind.CurrentRead] = WidgetResult.Success(data) }
+
+                sut(saved, authAs(true), widgets = widgets).uiState.value.states[WidgetKind.CurrentRead] shouldBe
+                    WidgetState.Loaded(data)
+            }
+        }
+
+        context("when the widget fails and another is still loading") {
+            // Scenario: home-screen › One widget fails
+            it("fails that widget only") {
+                val widgets = TestHomeWidgetsRepository().apply { results[WidgetKind.CurrentRead] = WidgetResult.Failure }
+
+                val states = sut(saved, authAs(true), widgets = widgets).uiState.value.states
+
+                listOf(states[WidgetKind.CurrentRead], states[WidgetKind.Stats]) shouldBe
+                    listOf(WidgetState.Failed, WidgetState.Loading)
+            }
+        }
+
+        context("when Home is shown again") {
+            it("loads the widgets again, once more per showing") {
+                val widgets = TestHomeWidgetsRepository().apply {
+                    results[WidgetKind.CurrentRead] = WidgetResult.Success(WidgetData.CurrentRead(emptyList()))
+                }
+                val vm = sut(saved, authAs(true), widgets = widgets)
+
+                vm.shown()
+
+                widgets.loads.count { it.kind == WidgetKind.CurrentRead } shouldBe 2
+            }
+        }
+    }
+
+    describe("the wash at the top of Home") {
+        val points = listOf(randomResumePoint(), randomResumePoint())
+        val loaded = TestHomeWidgetsRepository().apply {
+            results[WidgetKind.CurrentRead] = WidgetResult.Success(WidgetData.CurrentRead(points))
+        }
+        val saved = TestHomePreferencesStore(encodeHomeLayout(layoutWith(WidgetKind.CurrentRead, WidgetKind.Stats)))
+
+        // Scenario: home-screen › Hero first
+        it("is the book Current Read shows when it is first") {
+            sut(saved, authAs(true), widgets = loaded).uiState.value.wash shouldBe points[0].book
+        }
+
+        // Scenario: home-screen › Hero first
+        it("follows the page Current Read swipes to") {
+            val vm = sut(saved, authAs(true), widgets = loaded)
+
+            vm.pageShown(WidgetKind.CurrentRead, page = 1)
+
+            vm.uiState.value.wash shouldBe points[1].book
+        }
+
+        // Scenario: home-screen › No book leads
+        it("is none when another widget is first") {
+            val requestsFirst = TestHomePreferencesStore(encodeHomeLayout(layoutWith(WidgetKind.Requests, WidgetKind.CurrentRead)))
+
+            sut(requestsFirst, authAs(true), widgets = loaded).uiState.value.wash shouldBe null
+        }
+    }
+
+    describe("resuming the book Current Read shows") {
+        val saved = TestHomePreferencesStore(encodeHomeLayout(layoutWith(WidgetKind.CurrentRead)))
+
+        fun bookIn(vararg formats: String) = randomBook().copy(uniqueIdentifier = randomString(8..16), formats = formats.toList())
+
+        fun resumingWith(point: ResumePoint, canOpen: Boolean): Pair<HomeViewModel, String> {
+            val widgets = TestHomeWidgetsRepository().apply {
+                results[WidgetKind.CurrentRead] = WidgetResult.Success(WidgetData.CurrentRead(listOf(point)))
+            }
+            val vm = sut(saved, authAs(true), widgets = widgets, availability = TestBookAvailability(canOpen))
+            return vm to point.cardId
+        }
+
+        val reading = randomResumePoint().about(bookIn("epub")).withRecord { copy(format = ProgressFormat.Reading) }
+        val listening = randomResumePoint().about(bookIn("m4b")).withRecord { copy(format = ProgressFormat.Listening) }
+
+        context("when a reading book can be opened") {
+            it("opens its reader") {
+                val (vm, cardId) = resumingWith(reading, canOpen = true)
+
+                vm.resume(cardId)
+
+                vm.uiState.value.opening shouldBe HomeOpening.Resume(ResumeTarget.Reader(reading.book.uuid))
+            }
+        }
+
+        context("when a listening book can be opened") {
+            it("opens its player at the saved file") {
+                val (vm, cardId) = resumingWith(listening, canOpen = true)
+
+                vm.resume(cardId)
+
+                vm.uiState.value.opening shouldBe
+                    HomeOpening.Resume(ResumeTarget.Player(listening.book.uuid, listening.record.bookFileId))
+            }
+        }
+
+        context("when the book can't be opened for its medium") {
+            it("opens its Book Detail instead") {
+                val (vm, cardId) = resumingWith(reading, canOpen = false)
+
+                vm.resume(cardId)
+
+                vm.uiState.value.opening shouldBe HomeOpening.BookDetail(reading.book.uuid)
+            }
+        }
+
+        context("when the screen has opened it") {
+            it("clears the one-shot") {
+                val (vm, cardId) = resumingWith(reading, canOpen = true)
+                vm.resume(cardId)
+
+                vm.openingHandled()
+
+                vm.uiState.value.opening shouldBe null
             }
         }
     }

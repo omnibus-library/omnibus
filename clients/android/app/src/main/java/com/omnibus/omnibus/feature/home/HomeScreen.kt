@@ -1,6 +1,7 @@
 package com.omnibus.omnibus.feature.home
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +39,9 @@ import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.feature.home.ui.HomeGrid
+import com.omnibus.omnibus.feature.library.ResumeTarget
+import com.omnibus.omnibus.feature.library.ui.coverIdentity
+import com.omnibus.omnibus.feature.library.ui.isLightGround
 import com.omnibus.omnibus.feature.home.widgets.HomeWidget
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Spacing
@@ -44,19 +50,46 @@ import com.omnibus.omnibus.ui.theme.displayTextStyle
 /** The height of the row above the grid, which holds the wordmark and, later, the edit controls. */
 private val TopBarHeight = 48.dp
 
+/** How far down Home the wash reaches before it has faded into the page. */
+private val WashHeight = 420.dp
+
 /**
  * The Home tab: the reader's widgets on a grid, with a notice the one time their layout was reset.
  *
  * Stateful wrapper that feeds [HomeScreenContent] from [HomeViewModel].
+ *
+ * @param onOpenReader Opens the reader for a book, at the saved position.
+ * @param onOpenPlayer Opens the player for a book, at the given file or the saved one when it is null.
+ * @param onOpenBook Opens a book's page.
+ * @param onOpenLibrary Opens the Library tab.
  */
 @Composable
 fun HomeScreen(
+    onOpenReader: (bookUuid: String) -> Unit,
+    onOpenPlayer: (bookUuid: String, bookFileId: Long?) -> Unit,
+    onOpenBook: (bookUuid: String) -> Unit,
+    onOpenLibrary: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val resetMessage = stringResource(R.string.home_reset_notice)
+
+    // Runs each time Home enters composition, so a book read since shows its new place.
+    LaunchedEffect(Unit) { viewModel.shown() }
+
+    LaunchedEffect(uiState.opening) {
+        when (val opening = uiState.opening) {
+            null -> return@LaunchedEffect
+            is HomeOpening.BookDetail -> onOpenBook(opening.uuid)
+            is HomeOpening.Resume -> when (val target = opening.target) {
+                is ResumeTarget.Reader -> onOpenReader(target.bookUuid)
+                is ResumeTarget.Player -> onOpenPlayer(target.bookUuid, target.bookFileId)
+            }
+        }
+        viewModel.openingHandled()
+    }
 
     // Cleared after the notice goes, so leaving Home while it shows brings it back, and nothing else does.
     LaunchedEffect(uiState.resetNotice) {
@@ -66,7 +99,14 @@ fun HomeScreen(
         }
     }
 
-    HomeScreenContent(uiState, snackbarHostState, modifier)
+    val intents = HomeIntents(
+        onResume = viewModel::resume,
+        onRetry = viewModel::retry,
+        onPageShown = viewModel::pageShown,
+        onOpenBook = onOpenBook,
+        onOpenLibrary = onOpenLibrary,
+    )
+    HomeScreenContent(uiState, snackbarHostState, intents, modifier)
 }
 
 /** Home's layout, without the ViewModel. Internal so screenshot tests can render each state. */
@@ -74,9 +114,19 @@ fun HomeScreen(
 internal fun HomeScreenContent(
     uiState: HomeUiState,
     snackbarHostState: SnackbarHostState,
+    intents: HomeIntents,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxSize()) {
+    val palette = OmnibusTheme.palette
+    val wash = uiState.wash?.let { book ->
+        remember(book, palette.bg0) { homeWashColors(book.coverIdentity().tone, isLightGround(palette.bg0)) }
+    }
+    val washPx = with(LocalDensity.current) { WashHeight.toPx() }
+    Box(
+        modifier
+            .fillMaxSize()
+            .then(if (wash != null) Modifier.background(Brush.verticalGradient(listOf(wash, palette.bg0), endY = washPx)) else Modifier),
+    ) {
         Column(Modifier.fillMaxSize()) {
             HomeTopBar(Modifier.height(TopBarHeight))
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -84,7 +134,9 @@ internal fun HomeScreenContent(
                     homeArrangement(maxWidth, maxHeight, uiState.items)
                 }
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    HomeGrid(arrangement) { item -> HomeWidget(item) }
+                    HomeGrid(arrangement) { item ->
+                        HomeWidget(item, uiState.states[item.kind] ?: WidgetState.Loading, intents)
+                    }
                     Spacer(Modifier.height(HomeMargin))
                 }
             }
@@ -123,6 +175,7 @@ private fun HomeScreenPreview() {
                 ),
             ),
             snackbarHostState = remember { SnackbarHostState() },
+            intents = HomeIntents(),
         )
     }
 }

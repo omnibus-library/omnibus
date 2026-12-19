@@ -235,7 +235,14 @@ private fun SignedInShellContent(
                     ),
                     entryProvider = entryProvider {
                         entry<HomeRoot> {
-                            ShellPaddedEntry { HomeScreen() }
+                            ShellPaddedEntry {
+                                HomeScreen(
+                                    onOpenReader = { onOpenReader(it, null) },
+                                    onOpenPlayer = { uuid, fileId -> onOpenPlayer(uuid, fileId, null) },
+                                    onOpenBook = { navigator.navigateTo(BookDetailRoute(it), ShellTab.Home) },
+                                    onOpenLibrary = { navigator.select(ShellTab.Library) },
+                                )
+                            }
                         }
                         // The Library fills the window and reads the insets itself, so it takes no wrapper.
                         entry<LibraryRoot> {
