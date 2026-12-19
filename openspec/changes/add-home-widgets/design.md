@@ -18,7 +18,7 @@ See proposal.md for the motivation and the four specs for the behaviour. The com
 - Library: the total from `GET /api/ebooks`' `X-Total-Count`, the format mix from `GET /api/library-composition`, and covers from `GET /api/ebooks` in the widget's `SortKey`.
 - Shelves: `GET /api/shelves`. It has a favorite flag, a book count, and up to four member uuids for covers.
 - Series: `GET /api/series/in-progress`. Its own docs say it was built for a home page.
-- Authors: `GET /api/authors`, plus `GET /api/authors/reading` for Recent. Each client sorts the result, as the web does in `browseOrder.ts`.
+- Authors: `GET /api/authors`, ordered by book count on the client. There is no sort option: iOS's `AuthorsView` orders by name only, and Android has no Authors screen.
 - Scanner: iOS `Features/CheckIn/`, Android `feature/scan/` (CameraX).
 
 **Constraints:**
@@ -57,12 +57,13 @@ Availability isn't part of decoding. It is a filter applied when rendering (see 
 
 ### Packing
 - `pack(items, columns) -> [Placement]` is a first-fit dense packer: each item takes the first row-major position where its `w×h` fits, so a later 1×1 backfills a gap an earlier 2×1 left. It's the same rule as iOS's home screen, and the A2 comps were drawn with it.
-- There are always 3 columns. Below 600pt/dp Home is one scroll: `pack(items, columns: 3)` with no page breaks.
-- At 600 and up Home shows pages: `paginate(items, rowsPerPage)` packs the same way, but with a barrier every `rowsPerPage` rows. A widget that would cross it starts the next page, and later, smaller widgets still backfill the gap. If the page count comes out odd, the last page is split at the row boundary nearest its middle that no widget crosses, the extra row going to the leading side; a one-row last page stays whole.
-- Odd pages stack on the leading side and even pages on the trailing side, in two columns that scroll together, so an open phone shows pages 1 and 2 and a page down shows 3 and 4.
+- There are always 3 columns. Below 600pt/dp, or when a page would hold fewer than four rows (a phone in landscape), Home is one scroll: `pack(items, columns: 3)` with no page breaks.
+- Otherwise Home shows pages: `paginate(items, rowsPerPage)` packs the same way, but with a barrier every `rowsPerPage` rows. A widget that would cross it starts the next page, and later, smaller widgets still backfill the gap. If the page count comes out odd, the last page is split at the row boundary nearest its middle that no widget crosses, the extra row going to the leading side; a one-row last page stays whole.
+- Odd pages stack on the leading side and even pages on the trailing side, in two columns that scroll together, so an open phone shows pages 1 and 2 and a page down shows 3 and 4. The scroll runs free; it doesn't snap to page breaks.
+- Home is never wider than two pages (six cells). On one continuous screen (a Fold, a tablet) the cells grow to fill each page: `(pageWidth - margins - 2 × gutter) / 3`.
 - `rowsPerPage` is the number of rows that fit the height Home has on screen. Each page is half the window wide, or one screen of a two-screen device. It's worked out when laying out and never stored, so the same layout opens the same way on any device.
 - **Why pages, not 6 columns:** the leading screen of an open phone matches the closed phone, and a long Home reads like a book. **Why split a lone last page:** a short Home, the Starting Set included, would otherwise open with the trailing screen blank.
-- Cell size and gutters come from the comps: 112pt cells with 12pt gutters on a 402pt phone, 101pt cells on each screen of the iPhone Duo.
+- Cell size and gutters come from the comps: 112pt cells with 12pt gutters on a 402pt phone, 101pt cells on each screen of the iPhone Duo. Wider pages use the formula above.
 - The packer is pure, so both platforms test it with the same table of layouts, including those in the A2 row (Starting Set, Club First, Requests First, All Small, Big Picture) and the two iPhone Duo rows (a short Home and a long one).
 
 ### Availability

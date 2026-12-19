@@ -123,11 +123,11 @@ Series SHALL show the reader's series in progress, next book first: the series n
 - **THEN** its control reads Start
 
 ### Requirement: Authors shows authors in the reader's sort
-Authors SHALL show authors with their book counts and covers, in one of the Authors page's sorts (Surname, Most books, Recent), or pinned to one author, picked from the Options row. The current sort SHALL show at its top right.
+Authors SHALL show authors with their book counts and covers, most books first. It SHALL have no sort, because the apps' Authors pages have none to share. Its Options row SHALL be able to pin it to one author.
 
-#### Scenario: Most books
-- **WHEN** a reader picks Most books
-- **THEN** the author with the most books is first and the widget reads "Most books" at its top right
+#### Scenario: Most books first
+- **WHEN** a reader has Authors on Home
+- **THEN** the author with the most books in the library is first
 
 ### Requirement: Search and Scanner are shortcuts
 Search SHALL be a search field that opens the Search tab focused, with only the icon at 1×1. Scanner SHALL be a shortcut into the scanner, with one line saying what it does and a round scan button, and only the button at 1×1.

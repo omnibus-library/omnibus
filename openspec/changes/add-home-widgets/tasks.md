@@ -30,7 +30,9 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - the Starting Set on one lone page, split 3 rows and 2;
   - the long iPhone Duo layout: pages 1 and 2 full, and a last page split into Series, then Authors and Scanner;
   - a 3×2 pushed past a page break, with a later 1×1 filling the row it left;
-  - a one-row last page left whole.
+  - a one-row last page left whole;
+  - one scroll under 600pt, and under four rows a page (a landscape phone);
+  - the cell size growing to fill a tablet's page.
 - [ ] 2.3 `Features/Home/HomeView.swift`: the grid as one scroll, or two pages side by side scrolling together from 600pt, the page wash (`ContinueHero`'s `washTone` rule), the pencil with its dot, and the reset toast. Then `AppTab` in `OmnibusTabBar.swift` becomes Home, Library, Search, You (Stats leaves the bar), and `MainTabView` starts on Home. A UI test in `omnibusUITests`: a fresh install lands on Home showing the Starting Set.
 - [ ] 2.4 The widgets, one view per kind under `Features/Home/Widgets/`, each with its own cache-first loader, skeleton, error and empty states. Current Read at 3×2 reuses `ContinueHero`, and swipes with page dots at every size. Unit tests:
   - the Requests fold (Chosen into On its way, Cancelled out of the pie and the total, slices in the Requests page's groups and tones);

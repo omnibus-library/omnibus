@@ -33,11 +33,23 @@ iOS and Android Settings SHALL have a "Start on Library" toggle, stored only on 
 - **THEN** their Android phone still opens on Home
 
 ### Requirement: Home scrolls, and wide screens show two pages side by side
-Home SHALL lay widgets on a grid of square cells, 3 columns wide, and SHALL scroll vertically. Below 600 points or dp of width, Home SHALL be a single scroll. At 600 and wider (an open fold, a two-screen device open flat, a tablet) Home SHALL be cut into pages, each as many rows as fit one screen's height, and SHALL show two pages side by side: odd pages on the leading side, even pages on the trailing side, both scrolling together. No widget SHALL span the hinge or the gap between the two pages.
+Home SHALL lay widgets on a grid of square cells, 3 columns wide, and SHALL scroll vertically, running free without snapping to pages. Home SHALL be a single scroll below 600 points or dp of width, and whenever a page would hold fewer than four rows. Otherwise (an open fold, a two-screen device open flat, a tablet) Home SHALL be cut into pages, each as many rows as fit one screen's height, and SHALL show two pages side by side: odd pages on the leading side, even pages on the trailing side, both scrolling together. Home SHALL never be more than two pages, six cells, wide: on one continuous screen, the cells SHALL grow to fill each page's width. No widget SHALL span the hinge or the gap between the two pages.
 
 #### Scenario: Phone
 - **WHEN** Home is shown 402 points wide
 - **THEN** it is one 3-column scroll with no page breaks
+
+#### Scenario: Landscape phone
+- **WHEN** an iPhone is turned sideways, wider than 600 points but too short for four rows
+- **THEN** Home stays one 3-column scroll
+
+#### Scenario: Tablet
+- **WHEN** Home is shown on a tablet 1024 points wide
+- **THEN** it shows two pages of 3 columns, the cells grown to fill each page
+
+#### Scenario: Free scroll
+- **WHEN** a reader scrolls part of the way down a page and lets go
+- **THEN** Home stops where they let go, not at a page break
 
 #### Scenario: Opening the phone
 - **WHEN** a reader opens an iPhone Duo flat and their layout runs longer than two screens
