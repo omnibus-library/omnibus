@@ -8006,9 +8006,6 @@
           "400": {
             "description": "`scope` isn't `mine` or `everyone`."
           },
-          "401": {
-            "description": "You aren't signed in."
-          },
           "404": {
             "description": "Book requests are off on this server."
           }

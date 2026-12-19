@@ -865,4 +865,14 @@ mod database_failure {
 
         assert!(matches!(result, Err(RequestError::Db(_))));
     }
+
+    #[tokio::test]
+    async fn summary_propagates_a_db_error_when_the_pool_is_closed() {
+        let pool = pool().await;
+        pool.close().await;
+
+        let result = summary(&pool, None, NOW).await;
+
+        assert!(matches!(result, Err(RequestError::Db(_))));
+    }
 }

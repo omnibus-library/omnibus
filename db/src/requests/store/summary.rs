@@ -2,7 +2,7 @@
 //! widget can draw its pie without listing every request.
 
 use omnibus_shared::{RequestState, RequestSummary};
-use sqlx::{Row, SqlitePool};
+use sqlx::{QueryBuilder, Row, SqlitePool};
 
 use super::RequestError;
 
@@ -16,18 +16,22 @@ pub async fn summary(
     user_id: Option<i64>,
     now: i64,
 ) -> Result<RequestSummary, RequestError> {
-    let rows = sqlx::query(
+    let mut query = QueryBuilder::new(
         "SELECT q.state, COUNT(*) AS n
            FROM book_requests q
            JOIN books b ON b.uuid = q.book_uuid
-          WHERE (?1 IS NULL OR q.user_id = ?1)
-            AND (q.state != 'cancelled' OR q.updated_at >= ?2)
-          GROUP BY q.state",
-    )
-    .bind(user_id)
-    .bind(now - CANCELLED_WINDOW_SECS)
-    .fetch_all(pool)
-    .await?;
+          WHERE (q.state != 'cancelled' OR q.updated_at >= ",
+    );
+    query.push_bind(now - CANCELLED_WINDOW_SECS).push(")");
+    // Only when set, so the planner can take the reader index.
+    if let Some(user) = user_id {
+        query.push(" AND q.user_id = ").push_bind(user);
+    }
+    let rows = query
+        .push(" GROUP BY q.state")
+        .build()
+        .fetch_all(pool)
+        .await?;
     let mut counts = RequestSummary::default();
     for row in &rows {
         let Some(state) = RequestState::from_db(row.try_get("state")?) else {

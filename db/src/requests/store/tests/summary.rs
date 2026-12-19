@@ -5,7 +5,6 @@ use omnibus_shared::RequestSummary;
 use super::*;
 
 const DAY: i64 = 24 * 60 * 60;
-const NOW: i64 = 1_800_000_000;
 
 /// A request by `user` for a new book titled `title`, moved into `state`: its id.
 async fn seed_in(pool: &SqlitePool, user: i64, title: &str, state: &str) -> i64 {
@@ -87,6 +86,21 @@ async fn drops_cancellations_older_than_30_days() {
 async fn reports_zero_for_every_state_without_requests() {
     let pool = pool().await;
     let ada = seed_user(&pool, "ada").await;
+
+    let counts = summary(&pool, Some(ada), NOW).await.unwrap();
+
+    assert_eq!(counts, RequestSummary::default());
+}
+
+#[tokio::test]
+async fn leaves_out_a_request_whose_book_is_gone() {
+    let pool = pool().await;
+    let ada = seed_user(&pool, "ada").await;
+    seed_in(&pool, ada, "Dracula", "looking").await;
+    sqlx::query("DELETE FROM books")
+        .execute(&pool)
+        .await
+        .unwrap();
 
     let counts = summary(&pool, Some(ada), NOW).await.unwrap();
 

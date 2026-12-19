@@ -46,6 +46,16 @@ async fn counts_every_readers_requests_for_everyone() {
 }
 
 #[tokio::test]
+async fn lets_a_reader_without_the_request_permissions_count_everyones() {
+    let (app, _, pool) = two_readers_looking().await;
+    let (_, plain) = reader(&pool, "plain").await;
+
+    let counts = counted(&app, "/api/requests/summary?scope=everyone", &plain).await;
+
+    assert_eq!(counts.looking, 2);
+}
+
+#[tokio::test]
 async fn answers_400_to_a_scope_that_isnt_mine_or_everyone() {
     let (app, ada, _pool) = two_readers_looking().await;
 
@@ -64,7 +74,11 @@ async fn answers_400_to_a_scope_that_isnt_mine_or_everyone() {
 #[tokio::test]
 async fn answers_500_when_the_database_fails() {
     let (app, ada, pool) = two_readers_looking().await;
-    pool.close().await;
+    // Not a closed pool: sign-in would fail first, before the count runs.
+    sqlx::query("DROP TABLE book_requests")
+        .execute(&pool)
+        .await
+        .unwrap();
 
     let res = send(&app, "GET", "/api/requests/summary", Some(&ada), None).await;
 

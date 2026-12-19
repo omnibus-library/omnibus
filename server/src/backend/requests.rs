@@ -390,7 +390,6 @@ pub(super) async fn get_requests(
     responses(
         (status = 200, description = "The counts.", body = RequestSummary),
         (status = 400, description = "`scope` isn't `mine` or `everyone`."),
-        (status = 401, description = "You aren't signed in."),
         (status = 404, description = "Book requests are off on this server."),
     ),
 )]
