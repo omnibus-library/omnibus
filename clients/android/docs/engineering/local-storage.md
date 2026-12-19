@@ -2,7 +2,7 @@
 
 | Version | Status | Last updated |
 |---|---|---|
-| 2.0.0 | Accepted | 2026-12-03 |
+| 2.1.0 | Accepted | 2026-12-19 |
 
 ## Summary
 
@@ -69,6 +69,7 @@ libraries 1 ──< books 1 ──┬── reading_positions        0..1
 | Offline covers | Per library | Disk cache at `files/covers/<library id>/` |
 | Reader appearance settings | Device-wide | DataStore `reader_preferences.preferences_pb` |
 | Library sort and grouping | Device-wide | DataStore `library_preferences.preferences_pb` |
+| Home layout | Device-wide | DataStore `home_preferences.preferences_pb` |
 | Export files | Device-wide, temporary | `cache/` |
 
 ## Requirements
@@ -168,6 +169,10 @@ The data layer follows `docs/engineering/feature-layers.md`.
 ---
 
 ## Changelog
+
+**2.1.0** (2026-12-19)
+
+- Adds the Home layout to a device-wide DataStore. Why: the layout is configuration, so it stays on the device and editing works offline.
 
 **2.0.0** (2026-12-03)
 
