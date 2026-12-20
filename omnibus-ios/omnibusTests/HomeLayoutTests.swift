@@ -266,6 +266,36 @@ struct HomeStartingSetTests {
     }
 }
 
+@Suite("The sort a Library widget reads its covers in")
+struct HomeLibrarySortTests {
+    private func library(sort: String? = nil) -> HomeItem {
+        HomeItem(kind: .library, size: .twoByOne, options: sort.map { ["sort": $0] } ?? [:])
+    }
+
+    @Test("is Newest Added, newest first, when none is picked")
+    func noSortIsNewestAddedNewestFirst() {
+        #expect(librarySort(of: library()) == LibrarySortPreference(sort: .newestAdded, direction: .desc))
+    }
+
+    @Test("is the sort picked, names running A to Z and dates newest first")
+    func aPickedSortRunsNamesAToZAndDatesNewestFirst() {
+        let picked = Dictionary(uniqueKeysWithValues: SortKey.allCases.map { ($0.rawValue, librarySort(of: library(sort: $0.rawValue))) })
+        #expect(picked == [
+            "title": LibrarySortPreference(sort: .title, direction: .asc),
+            "author": LibrarySortPreference(sort: .author, direction: .asc),
+            "series": LibrarySortPreference(sort: .series, direction: .asc),
+            "recently_interacted": LibrarySortPreference(sort: .recentlyInteracted, direction: .desc),
+            "last_updated": LibrarySortPreference(sort: .lastUpdated, direction: .desc),
+            "newest_added": LibrarySortPreference(sort: .newestAdded, direction: .desc),
+        ])
+    }
+
+    @Test("is Newest Added for a sort this app doesn't know")
+    func anUnknownSortIsNewestAdded() {
+        #expect(librarySort(of: library(sort: "shoe_size")) == LibrarySortPreference(sort: .newestAdded, direction: .desc))
+    }
+}
+
 @Suite("The Home layout store")
 struct HomeLayoutStoreTests {
     @Test("no saved layout saves the Starting Set with no notice")
@@ -277,6 +307,14 @@ struct HomeLayoutStoreTests {
         #expect(result.newKinds.isEmpty)
         #expect(!result.didReset)
         #expect(defaults.string(forKey: HomeLayoutStore.layoutKey) == encodeHomeLayout(expected))
+    }
+
+    @Test("a Starting Set saved without requests reports them as a kind it hasn't met")
+    func aStartingSetWithoutRequestsLeavesThemUnmet() {
+        let off = context(bookRequests: false)
+        let result = HomeLayoutStore(defaults: scratchDefaults()).load(context: off)
+        #expect(result.newKinds == [.requests])
+        #expect(!result.didReset)
     }
 
     @Test("a saved layout is read and nothing is written")

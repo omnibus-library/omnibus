@@ -127,6 +127,13 @@ struct ContinueHero: View {
     }
 }
 
+extension OKLCH {
+    /// The tone the Continue card, and Home's page behind its first book, are washed with.
+    func continueWash(onLightGround: Bool) -> OKLCH {
+        OKLCH(onLightGround ? 0.93 : 0.24, c * 0.6, h)
+    }
+}
+
 /// How the continue carousel pages across the width it has.
 enum ContinueHeroLayout {
     static let cardHeight: CGFloat = 176
@@ -189,7 +196,7 @@ private struct HeroCard: View {
     }
 
     private var washTone: OKLCH {
-        OKLCH(palette.bg0.l > 0.5 ? 0.93 : 0.24, tone.c * 0.6, tone.h)
+        tone.continueWash(onLightGround: palette.bg0.l > 0.5)
     }
 
     private var rule: Color {

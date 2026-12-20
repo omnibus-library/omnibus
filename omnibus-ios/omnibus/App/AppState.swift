@@ -309,6 +309,7 @@ final class AppState {
         try? FileManager.default.removeItem(at: PDFDocumentSource.cacheDirectory)
         await Connectivity.shared.refreshPendingCount()
         MyClubs.shared.reset()
+        await HomeFeeds.forgetSession()
     }
 
     func signedIn(_ user: UserSummary) {
@@ -350,6 +351,7 @@ final class AppState {
         // Whoever signs in next must not inherit this reader's filters or shelf ids.
         LibraryFilterStore.shared.clear()
         MyClubs.shared.reset()
+        await HomeFeeds.forgetSession()
         user = nil
         phase = .needsLogin
         // Same reason as `changeServer`: the widget survives the sign-out.
@@ -360,6 +362,7 @@ final class AppState {
     private func handleUnauthorized() {
         guard phase == .ready else { return }
         MyClubs.shared.reset()
+        Task { await HomeFeeds.forgetSession() }
         user = nil
         phase = .needsLogin
         // The token was already cleared by the 401 that got us here, so this

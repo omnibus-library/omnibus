@@ -112,6 +112,16 @@ struct HomeItem: Equatable, Sendable {
     }
 }
 
+/// The sort and direction a Library widget reads its covers in, and hands the Library when tapped.
+/// Names run A to Z and dates newest first, so the widget and the Library it opens show one order.
+func librarySort(of item: HomeItem) -> LibrarySortPreference {
+    let sort = item.optionValue.flatMap(SortKey.init(rawValue:)) ?? .newestAdded
+    switch sort {
+    case .title, .author, .series: return LibrarySortPreference(sort: sort, direction: .asc)
+    case .recentlyInteracted, .lastUpdated, .newestAdded: return LibrarySortPreference(sort: sort, direction: .desc)
+    }
+}
+
 /// A reader's Home, kept on the device.
 struct HomeLayout: Equatable, Sendable {
     /// The widgets in layout order, each kind at most once; unavailable kinds stay in the list.

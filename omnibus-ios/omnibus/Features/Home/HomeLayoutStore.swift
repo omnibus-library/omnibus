@@ -13,15 +13,15 @@ struct HomeLayoutStore {
 
     /// The saved layout, the kinds it has never met, and whether it had to be replaced.
     /// With nothing saved, or text this app can't read, the Starting Set is saved in its place;
-    /// a layout that reads is returned untouched.
+    /// a layout that reads is returned untouched. Every kind counts as offered here: whether one
+    /// is available changes while the app runs, so the dot and Add a Widget apply that themselves.
     func load(context: AvailabilityContext) -> (layout: HomeLayout, newKinds: Set<HomeWidgetKind>, didReset: Bool) {
-        let offered = Set(HomeWidgetKind.allCases.filter { available($0, context: context) })
         guard let text = defaults.string(forKey: Self.layoutKey) else {
-            return (saveStartingSet(context: context), [], false)
+            return replacedWithStartingSet(context: context, didReset: false)
         }
-        switch decodeHomeLayout(text, offered: offered) {
+        switch decodeHomeLayout(text, offered: Set(HomeWidgetKind.allCases)) {
         case let .loaded(layout, newKinds): return (layout, newKinds, false)
-        case .reset: return (saveStartingSet(context: context), [], true)
+        case .reset: return replacedWithStartingSet(context: context, didReset: true)
         }
     }
 
@@ -29,9 +29,12 @@ struct HomeLayoutStore {
         defaults.set(encodeHomeLayout(layout), forKey: Self.layoutKey)
     }
 
-    private func saveStartingSet(context: AvailabilityContext) -> HomeLayout {
+    private func replacedWithStartingSet(
+        context: AvailabilityContext, didReset: Bool
+    ) -> (layout: HomeLayout, newKinds: Set<HomeWidgetKind>, didReset: Bool) {
         let layout = startingSet(context: context)
         save(layout)
-        return layout
+        let met = layout.seen.union(layout.items.map(\.kind))
+        return (layout, Set(HomeWidgetKind.allCases).subtracting(met), didReset)
     }
 }
