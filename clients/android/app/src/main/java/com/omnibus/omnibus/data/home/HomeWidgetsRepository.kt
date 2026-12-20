@@ -3,7 +3,12 @@ package com.omnibus.omnibus.data.home
 import com.omnibus.omnibus.data.clubs.Club
 import com.omnibus.omnibus.data.clubs.ClubsRepository
 import com.omnibus.omnibus.data.clubs.ClubsResult
+import com.omnibus.omnibus.data.library.Book
+import com.omnibus.omnibus.data.library.LibraryCategory
+import com.omnibus.omnibus.data.library.LibraryPageResult
 import com.omnibus.omnibus.data.library.LibraryRepository
+import com.omnibus.omnibus.data.library.ShelfPreview
+import com.omnibus.omnibus.data.library.ShelfPreviewsResult
 import com.omnibus.omnibus.data.library.RecentProgressResult
 import com.omnibus.omnibus.data.library.ResumePoint
 import com.omnibus.omnibus.data.requests.RequestListing
@@ -18,6 +23,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
@@ -35,6 +41,25 @@ sealed interface WidgetData {
 
     /** The reader's stats for the range the widget's figure needs. */
     data class Stats(val summary: StatsSummary) : WidgetData
+
+    /**
+     * The library's size, and the covers its widget shows in the widget's sort.
+     *
+     * @property audiobooks How many of the books are audiobooks, or null when the widget is too small to say.
+     */
+    data class Library(val total: Long, val audiobooks: Long?, val books: List<Book>) : WidgetData
+
+    /** The reader's shelves, in the order the server lists them. */
+    data class Shelves(val previews: List<ShelfPreview>) : WidgetData
+}
+
+/** How many covers a Library widget of [size] shows. A 1×1 shows only the library's size. */
+fun libraryCoverCount(size: WidgetSize): Int = when (size) {
+    WidgetSize.OneByOne -> 0
+    WidgetSize.TwoByOne -> 4
+    WidgetSize.ThreeByOne -> 6
+    WidgetSize.TwoByTwo -> 8
+    WidgetSize.ThreeByTwo -> 12
 }
 
 /** The outcome of loading one widget. */
@@ -79,6 +104,8 @@ class DefaultHomeWidgetsRepository @Inject constructor(
             WidgetKind.Requests -> requests(item)
             WidgetKind.Clubs -> clubs()
             WidgetKind.Stats -> stats(item)
+            WidgetKind.Library -> library(item)
+            WidgetKind.Shelves -> shelves()
             // Kinds are added as their widgets land, and until then they never answer.
             else -> awaitCancellation()
         }
@@ -90,6 +117,43 @@ class DefaultHomeWidgetsRepository @Inject constructor(
         is RecentProgressResult.Success -> WidgetResult.Success(WidgetData.CurrentRead(result.points))
         is RecentProgressResult.Failure -> WidgetResult.Failure
         RecentProgressResult.NoServer -> WidgetResult.NoServer
+    }
+
+    /**
+     * The library's size from an All query and, from 2×1, the audiobook count from an Audiobooks query, both in the widget's
+     * sort, so the covers come from the All query's first page.
+     */
+    private suspend fun library(item: HomeItem): WidgetResult = coroutineScope {
+        val sort = librarySortOf(item)
+        val all = async { library.getBooksPageFlow(LibraryCategory.All.toQuery(sort.sort, sort.direction)).first() }
+        val audiobooks = if (item.size == WidgetSize.OneByOne) {
+            null
+        } else {
+            async { library.getBooksPageFlow(LibraryCategory.Audiobooks.toQuery(sort.sort, sort.direction)).first() }
+        }
+        val counted = all.await()
+        val audio = audiobooks?.await()
+        when {
+            counted is LibraryPageResult.NoServer || audio is LibraryPageResult.NoServer -> WidgetResult.NoServer
+            counted is LibraryPageResult.Success && (audio == null || audio is LibraryPageResult.Success) -> {
+                val page = counted.page
+                WidgetResult.Success(
+                    WidgetData.Library(
+                        total = page.total ?: page.books.size.toLong(),
+                        audiobooks = (audio as? LibraryPageResult.Success)?.page?.let { it.total ?: it.books.size.toLong() },
+                        books = page.books.take(libraryCoverCount(item.size)),
+                    ),
+                )
+            }
+            else -> WidgetResult.Failure
+        }
+    }
+
+    /** The last emission, since a shelf list may answer from its cache before it answers from the server. */
+    private suspend fun shelves(): WidgetResult = when (val result = library.getShelfPreviewsFlow().last()) {
+        is ShelfPreviewsResult.Success -> WidgetResult.Success(WidgetData.Shelves(result.previews))
+        ShelfPreviewsResult.NoServer -> WidgetResult.NoServer
+        is ShelfPreviewsResult.Failure -> WidgetResult.Failure
     }
 
     /** One call for the widget: the figure's range, since the streak, the year's books, today's minutes and the week's days don't depend on it. */

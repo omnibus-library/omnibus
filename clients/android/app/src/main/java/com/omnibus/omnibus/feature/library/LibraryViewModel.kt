@@ -26,6 +26,7 @@ import com.omnibus.omnibus.di.TimeSource
 import com.omnibus.omnibus.feature.library.addbooks.AddBooksOption
 import com.omnibus.omnibus.feature.library.addbooks.addBooksOptions as addBooksOptionsFor
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,6 +75,9 @@ class LibraryViewModel @Inject constructor(
     private val seriesReads = mutableMapOf<Long, Job>()
     private val seriesReadPermits = Semaphore(SERIES_READ_CONCURRENCY)
 
+    /** Completes once the saved sort has been read, so a sort handed over from Home can't be undone by it. */
+    private val sortRestored = CompletableDeferred<Unit>()
+
     /** Bumped by every shelves load, so a superseded load cannot overwrite a newer one. */
     private var shelvesToken = 0
     private var shelvesJob: Job? = null
@@ -85,6 +89,7 @@ class LibraryViewModel @Inject constructor(
             val saved = sortPreferenceStore.preference.first()
             val grouped = sortPreferenceStore.groupBySeries.first()
             _uiState.update { it.copy(sort = saved.sort, direction = saved.direction, groupBySeries = grouped) }
+            sortRestored.complete(Unit)
             reload(refreshing = false)
         }
         viewModelScope.launch {
@@ -249,6 +254,21 @@ class LibraryViewModel @Inject constructor(
         _uiState.update { it.copy(sort = sort, nextCursor = null) }
         persistSort()
         reload(refreshing = false, resetScroll = true)
+    }
+
+    /**
+     * Applies the sort and direction a Library widget on Home asked for, once the saved sort has been read. It is saved
+     * as if the reader had picked it, and the first page reloads. Does nothing when the Library already has it.
+     */
+    fun applyRequestedSort(preference: LibrarySortPreference) {
+        viewModelScope.launch {
+            sortRestored.await()
+            val state = _uiState.value
+            if (preference.sort == state.sort && preference.direction == state.direction) return@launch
+            _uiState.update { it.copy(sort = preference.sort, direction = preference.direction, nextCursor = null) }
+            persistSort()
+            reload(refreshing = false, resetScroll = true)
+        }
     }
 
     /** Flips the sort order, reloads from the first page and saves the choice. */

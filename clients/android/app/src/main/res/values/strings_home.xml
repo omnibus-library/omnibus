@@ -26,6 +26,25 @@
     <string name="home_stats_minutes_today">today</string>
     <string name="home_stats_minutes_today_goal">today · goal %1$dm</string>
 
+    <plurals name="home_library_books">
+        <item quantity="one">%1$s book</item>
+        <item quantity="other">%1$s books</item>
+    </plurals>
+    <plurals name="home_library_audiobooks">
+        <item quantity="one">%1$s audiobook</item>
+        <item quantity="other">%1$s audiobooks</item>
+    </plurals>
+    <string name="home_library_counts">%1$s · %2$s</string>
+    <plurals name="home_library_unit">
+        <item quantity="one">book</item>
+        <item quantity="other">books</item>
+    </plurals>
+    <plurals name="home_shelves_unit">
+        <item quantity="one">shelf</item>
+        <item quantity="other">shelves</item>
+    </plurals>
+    <string name="home_shelves_empty">No shelves yet</string>
+
     <string name="home_widget_current_read">Current Read</string>
     <string name="home_widget_clubs">Clubs</string>
     <string name="home_widget_requests">Requests</string>

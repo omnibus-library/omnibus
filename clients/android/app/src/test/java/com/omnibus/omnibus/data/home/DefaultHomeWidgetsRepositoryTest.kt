@@ -4,7 +4,18 @@ import com.omnibus.omnibus.data.clubs.ClubsError
 import com.omnibus.omnibus.data.clubs.ClubsResult
 import com.omnibus.omnibus.data.clubs.TestClubsRepository
 import com.omnibus.omnibus.data.clubs.randomClub
+import com.omnibus.omnibus.data.library.Book
+import com.omnibus.omnibus.data.library.BooksPage
+import com.omnibus.omnibus.data.library.BooksPageQuery
 import com.omnibus.omnibus.data.library.LibraryError
+import com.omnibus.omnibus.data.library.LibraryPageResult
+import com.omnibus.omnibus.data.library.LibraryRepository
+import com.omnibus.omnibus.data.library.LibrarySort
+import com.omnibus.omnibus.data.library.ShelfPreviewsResult
+import com.omnibus.omnibus.data.library.SortDirection
+import com.omnibus.omnibus.data.library.randomBook
+import com.omnibus.omnibus.data.library.randomShelfPreview
+import kotlinx.coroutines.flow.flow
 import com.omnibus.omnibus.data.stats.StatsError
 import com.omnibus.omnibus.data.stats.StatsRange
 import com.omnibus.omnibus.data.stats.StatsResult
@@ -25,7 +36,7 @@ import io.kotest.matchers.shouldBe
 class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
 
     fun sut(
-        library: TestLibraryRepository = TestLibraryRepository(),
+        library: LibraryRepository = TestLibraryRepository(),
         requests: TestRequestsRepository = TestRequestsRepository(),
         clubs: TestClubsRepository = TestClubsRepository(),
         stats: TestStatsRepository = TestStatsRepository(),
@@ -166,6 +177,95 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
 
         it("reports no server when none is saved") {
             sut(clubs = TestClubsRepository(ClubsResult.NoServer)).load(clubsItem) shouldBe WidgetResult.NoServer
+        }
+    }
+
+    describe("loading Library") {
+
+        /** A library that answers an All query with [all] and an Audiobooks query with [audiobooks], and records each query. */
+        class BooksByCategory(val all: LibraryPageResult, val audiobooks: LibraryPageResult) :
+            LibraryRepository by TestLibraryRepository() {
+            val queries = mutableListOf<BooksPageQuery>()
+
+            override fun getBooksPageFlow(query: BooksPageQuery, cursor: String?) = flow {
+                queries += query
+                emit(if (query.formats.isEmpty()) all else audiobooks)
+            }
+        }
+
+        fun pageOf(total: Long?, books: List<Book>) = LibraryPageResult.Success(BooksPage(books, null, total, null))
+
+        fun libraryItem(size: WidgetSize, sort: String? = null) =
+            HomeItem(WidgetKind.Library, size, sort?.let { mapOf("sort" to it) } ?: emptyMap())
+
+        val books = List(20) { randomBook() }
+
+        context("when the widget is 1×1") {
+            it("asks only for the library's size, in the default sort") {
+                val library = BooksByCategory(pageOf(1284, books), pageOf(312, emptyList()))
+
+                sut(library = library).load(libraryItem(WidgetSize.OneByOne)) shouldBe
+                    WidgetResult.Success(WidgetData.Library(total = 1284, audiobooks = null, books = emptyList()))
+
+                library.queries shouldBe listOf(BooksPageQuery(sort = LibrarySort.NewestAdded, dir = SortDirection.Desc))
+            }
+        }
+
+        context("when the widget is wider or taller") {
+            it("adds the audiobook count and as many covers as its size shows") {
+                val sizes = mapOf(WidgetSize.TwoByOne to 4, WidgetSize.ThreeByOne to 6, WidgetSize.TwoByTwo to 8, WidgetSize.ThreeByTwo to 12)
+                sizes.forEach { (size, covers) ->
+                    val library = BooksByCategory(pageOf(1284, books), pageOf(312, emptyList()))
+
+                    sut(library = library).load(libraryItem(size)) shouldBe
+                        WidgetResult.Success(WidgetData.Library(total = 1284, audiobooks = 312, books = books.take(covers)))
+                }
+            }
+
+            // Scenario: home-widgets › Sorted by Recently Interacted
+            it("reads both counts and the covers in the item's sort") {
+                val library = BooksByCategory(pageOf(1, books), pageOf(1, emptyList()))
+
+                sut(library = library).load(libraryItem(WidgetSize.TwoByOne, sort = "recently_interacted"))
+
+                library.queries.map { it.sort to it.dir } shouldBe
+                    listOf(LibrarySort.RecentlyInteracted to SortDirection.Desc, LibrarySort.RecentlyInteracted to SortDirection.Desc)
+                library.queries.map { it.formats.isEmpty() }.sorted() shouldBe listOf(false, true)
+            }
+        }
+
+        it("counts the books it was given when the server reports no total") {
+            val library = BooksByCategory(pageOf(null, books.take(3)), pageOf(null, books.take(2)))
+
+            sut(library = library).load(libraryItem(WidgetSize.TwoByOne)) shouldBe
+                WidgetResult.Success(WidgetData.Library(total = 3, audiobooks = 2, books = books.take(3)))
+        }
+
+        it("fails when either read fails, and reports no server when none is saved") {
+            val failing = BooksByCategory(pageOf(1, books), LibraryPageResult.Failure(LibraryError.Unreachable))
+            val noServer = BooksByCategory(LibraryPageResult.NoServer, LibraryPageResult.NoServer)
+
+            listOf(sut(library = failing), sut(library = noServer)).map { it.load(libraryItem(WidgetSize.TwoByOne)) } shouldBe
+                listOf(WidgetResult.Failure, WidgetResult.NoServer)
+        }
+    }
+
+    describe("loading Shelves") {
+        val shelvesItem = HomeItem(WidgetKind.Shelves, WidgetSize.ThreeByOne)
+
+        it("is the shelves the server listed") {
+            val previews = listOf(randomShelfPreview(), randomShelfPreview())
+            val library = TestLibraryRepository().apply { defaultShelfPreviews = ShelfPreviewsResult.Success(previews) }
+
+            sut(library = library).load(shelvesItem) shouldBe WidgetResult.Success(WidgetData.Shelves(previews))
+        }
+
+        it("fails when the shelves can't be read, and reports no server when none is saved") {
+            val failing = TestLibraryRepository().apply { defaultShelfPreviews = ShelfPreviewsResult.Failure(LibraryError.Unreachable) }
+            val noServer = TestLibraryRepository().apply { defaultShelfPreviews = ShelfPreviewsResult.NoServer }
+
+            listOf(sut(library = failing), sut(library = noServer)).map { it.load(shelvesItem) } shouldBe
+                listOf(WidgetResult.Failure, WidgetResult.NoServer)
         }
     }
 

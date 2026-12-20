@@ -58,6 +58,7 @@ import com.omnibus.omnibus.data.library.Creator
 import com.omnibus.omnibus.data.library.LibraryCategory
 import com.omnibus.omnibus.data.library.LibraryError
 import com.omnibus.omnibus.data.library.LibrarySort
+import com.omnibus.omnibus.data.library.LibrarySortPreference
 import com.omnibus.omnibus.data.library.ProgressFormat
 import com.omnibus.omnibus.data.library.SortDirection
 import com.omnibus.omnibus.feature.bookdetail.transition.BookCoverOrigin
@@ -143,6 +144,8 @@ private val GRID_BOTTOM_GAP = 40.dp
  * @param onOpenPlayer Called with the book's uuid and saved file id when a Continue card resumes listening.
  * @param onOpenSeries Called with the series id and name when an unfolded series' "Series page" is tapped.
  * @param onOpenShelves Called when the Shelves rail's All link is tapped.
+ * @param requestedSort The sort a Library widget on Home asked the Library to open in, or null when none did.
+ * @param onRequestedSortApplied Called once [requestedSort] has been handed to the Library, so the caller clears it.
  */
 @Composable
 fun LibraryScreen(
@@ -156,9 +159,19 @@ fun LibraryScreen(
     onOpenScanner: () -> Unit = {},
     notice: String? = null,
     onNoticeShown: () -> Unit = {},
+    requestedSort: LibrarySortPreference? = null,
+    onRequestedSortApplied: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    // A Library widget on Home asked for a sort: apply it once, then say so, so it isn't applied again.
+    LaunchedEffect(requestedSort) {
+        requestedSort?.let {
+            viewModel.applyRequestedSort(it)
+            onRequestedSortApplied()
+        }
+    }
     val gridState = rememberLazyGridState()
     val continueState = rememberContinueCarouselState(cardCount = { uiState.continueCards.size })
 

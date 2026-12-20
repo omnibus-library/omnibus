@@ -1,6 +1,8 @@
 package com.omnibus.omnibus.data.home
 
 import com.omnibus.omnibus.data.library.LibrarySort
+import com.omnibus.omnibus.data.library.LibrarySortPreference
+import com.omnibus.omnibus.data.library.SortDirection
 
 /** The version stored with a layout. A stored layout with a newer version can't be read and resets. */
 const val HOME_LAYOUT_VERSION = 1
@@ -81,6 +83,19 @@ val WidgetKind.option: WidgetOption?
 
         else -> null
     }
+
+/**
+ * The sort and direction a Library widget reads its covers in, and hands to the Library when tapped. Names run A to Z and
+ * dates newest first, so the widget and the Library it opens show the same order.
+ */
+fun librarySortOf(item: HomeItem): LibrarySortPreference {
+    val sort = LibrarySort.fromApiName(item.optionValue()) ?: LibrarySort.NewestAdded
+    val direction = when (sort) {
+        LibrarySort.Title, LibrarySort.Author, LibrarySort.Series -> SortDirection.Asc
+        else -> SortDirection.Desc
+    }
+    return LibrarySortPreference(sort, direction)
+}
 
 /** One widget on Home: its kind, size and the value it holds for its [option], keyed as stored. */
 data class HomeItem(val kind: WidgetKind, val size: WidgetSize, val options: Map<String, String> = emptyMap())

@@ -2,17 +2,29 @@ package com.omnibus.omnibus.feature.home
 
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetKind
+import com.omnibus.omnibus.data.library.LibrarySortPreference
 
-/** Everything a tap on Home can ask for: the view model's intents and the shell's destinations. Each defaults to nothing. */
+/**
+ * Everything a tap on Home can ask for: the view model's intents, which [HomeScreen] fills in, and the shell's
+ * destinations, which the shell does. Each defaults to nothing, so a preview needs none.
+ */
 internal data class HomeIntents(
     val onResume: (cardId: String) -> Unit = {},
     val onRetry: (HomeItem) -> Unit = {},
     val onPageShown: (WidgetKind, page: Int) -> Unit = { _, _ -> },
+    val onAddRequest: () -> Unit = {},
+    /** Opens the reader for a book, at the saved position. */
+    val onOpenReader: (bookUuid: String) -> Unit = {},
+    /** Opens the player for a book, at the given file or the saved one when it is null. */
+    val onOpenPlayer: (bookUuid: String, bookFileId: Long?) -> Unit = { _, _ -> },
     val onOpenBook: (uuid: String) -> Unit = {},
     val onOpenLibrary: () -> Unit = {},
+    /** Opens the Library tab ordered the way a Library widget shows its covers. */
+    val onOpenLibrarySorted: (LibrarySortPreference) -> Unit = {},
     val onOpenRequests: () -> Unit = {},
     val onOpenRequest: (bookUuid: String) -> Unit = {},
-    val onAddRequest: () -> Unit = {},
     val onOpenClubs: () -> Unit = {},
     val onOpenStats: () -> Unit = {},
+    val onOpenShelves: () -> Unit = {},
+    val onOpenShelf: (shelfId: Long) -> Unit = {},
 )

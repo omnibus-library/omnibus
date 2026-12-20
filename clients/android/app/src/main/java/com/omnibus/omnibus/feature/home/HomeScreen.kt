@@ -66,25 +66,11 @@ private val WashHeight = 420.dp
  *
  * Stateful wrapper that feeds [HomeScreenContent] from [HomeViewModel].
  *
- * @param onOpenReader Opens the reader for a book, at the saved position.
- * @param onOpenPlayer Opens the player for a book, at the given file or the saved one when it is null.
- * @param onOpenBook Opens a book's page.
- * @param onOpenLibrary Opens the Library tab.
- * @param onOpenRequests Opens the Requests list.
- * @param onOpenRequest Opens a book's request page, which also follows a request started from the Request a book sheet.
- * @param onOpenClubs Opens the reader's clubs.
- * @param onOpenStats Opens the reader's stats.
+ * @param navigation Where Home's taps lead. The shell fills in its destinations; the view model's intents are added here.
  */
 @Composable
-fun HomeScreen(
-    onOpenReader: (bookUuid: String) -> Unit,
-    onOpenPlayer: (bookUuid: String, bookFileId: Long?) -> Unit,
-    onOpenBook: (bookUuid: String) -> Unit,
-    onOpenLibrary: () -> Unit,
-    onOpenRequests: () -> Unit,
-    onOpenRequest: (bookUuid: String) -> Unit,
-    onOpenClubs: () -> Unit,
-    onOpenStats: () -> Unit,
+internal fun HomeScreen(
+    navigation: HomeIntents,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
     addRequestViewModel: AddRequestViewModel = hiltViewModel(),
@@ -108,10 +94,10 @@ fun HomeScreen(
     LaunchedEffect(uiState.opening) {
         when (val opening = uiState.opening) {
             null -> return@LaunchedEffect
-            is HomeOpening.BookDetail -> onOpenBook(opening.uuid)
+            is HomeOpening.BookDetail -> navigation.onOpenBook(opening.uuid)
             is HomeOpening.Resume -> when (val target = opening.target) {
-                is ResumeTarget.Reader -> onOpenReader(target.bookUuid)
-                is ResumeTarget.Player -> onOpenPlayer(target.bookUuid, target.bookFileId)
+                is ResumeTarget.Reader -> navigation.onOpenReader(target.bookUuid)
+                is ResumeTarget.Player -> navigation.onOpenPlayer(target.bookUuid, target.bookFileId)
             }
         }
         viewModel.openingHandled()
@@ -129,21 +115,15 @@ fun HomeScreen(
     LaunchedEffect(addState.pendingOpen) {
         addState.pendingOpen?.let { uuid ->
             showsAddRequest = false
-            onOpenRequest(uuid)
+            navigation.onOpenRequest(uuid)
             addRequestViewModel.opened()
         }
     }
 
-    val intents = HomeIntents(
+    val intents = navigation.copy(
         onResume = viewModel::resume,
         onRetry = viewModel::retry,
         onPageShown = viewModel::pageShown,
-        onOpenBook = onOpenBook,
-        onOpenLibrary = onOpenLibrary,
-        onOpenRequests = onOpenRequests,
-        onOpenRequest = onOpenRequest,
-        onOpenClubs = onOpenClubs,
-        onOpenStats = onOpenStats,
         onAddRequest = {
             addRequestViewModel.updateQuery("")
             showsAddRequest = true
@@ -160,7 +140,7 @@ fun HomeScreen(
             onRequestRecord = { addRequestViewModel.startFromRecord(it, requested) },
             onOpen = { uuid ->
                 showsAddRequest = false
-                onOpenRequest(uuid)
+                navigation.onOpenRequest(uuid)
             },
             onClose = { showsAddRequest = false },
         )

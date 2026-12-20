@@ -12,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -38,6 +39,8 @@ import com.omnibus.omnibus.feature.bookdetail.stub.BookDetailPlaceholderScreen
 import com.omnibus.omnibus.feature.bookdetail.transition.ProvideBookCoverTransition
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailRoute
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailScreen
+import com.omnibus.omnibus.data.library.LibrarySortPreference
+import com.omnibus.omnibus.feature.home.HomeIntents
 import com.omnibus.omnibus.feature.home.HomeScreen
 import com.omnibus.omnibus.feature.libraries.manage.LibraryDetailRoute
 import com.omnibus.omnibus.feature.libraries.manage.LibraryDetailScreen
@@ -165,6 +168,8 @@ private fun SignedInShellContent(
     val addBooksTitle = stringResource(R.string.shelf_detail_add_books)
     // Clubs has no screen here yet, so Home's links to it open the stand-in the other unbuilt destinations use.
     val clubsTitle = stringResource(R.string.home_widget_clubs)
+    // The sort a Library widget asked the Library tab to open in, held until the Library applies it once.
+    var requestedSort by remember { mutableStateOf<LibrarySortPreference?>(null) }
     // [asking] is the entry's own key: the tab is resolved when the link is tapped, not when the entry composed.
     val openDestination: (BookDetailDestination, NavKey) -> Unit = { destination, asking ->
         destination.dispatch(
@@ -239,14 +244,22 @@ private fun SignedInShellContent(
                         entry<HomeRoot> {
                             ShellPaddedEntry {
                                 HomeScreen(
-                                    onOpenReader = { onOpenReader(it, null) },
-                                    onOpenPlayer = { uuid, fileId -> onOpenPlayer(uuid, fileId, null) },
-                                    onOpenBook = { navigator.navigateTo(BookDetailRoute(it), ShellTab.Home) },
-                                    onOpenLibrary = { navigator.select(ShellTab.Library) },
-                                    onOpenRequests = { navigator.navigateTo(RequestsRoute, ShellTab.Home) },
-                                    onOpenRequest = { navigator.navigateTo(BookRequestRoute(it), ShellTab.Home) },
-                                    onOpenClubs = { navigator.navigateTo(BookDetailPlaceholderRoute(clubsTitle), ShellTab.Home) },
-                                    onOpenStats = { navigator.navigateTo(StatsRoot, ShellTab.Home) },
+                                    HomeIntents(
+                                        onOpenReader = { onOpenReader(it, null) },
+                                        onOpenPlayer = { uuid, fileId -> onOpenPlayer(uuid, fileId, null) },
+                                        onOpenBook = { navigator.navigateTo(BookDetailRoute(it), ShellTab.Home) },
+                                        onOpenLibrary = { navigator.select(ShellTab.Library) },
+                                        onOpenLibrarySorted = {
+                                            requestedSort = it
+                                            navigator.select(ShellTab.Library)
+                                        },
+                                        onOpenRequests = { navigator.navigateTo(RequestsRoute, ShellTab.Home) },
+                                        onOpenRequest = { navigator.navigateTo(BookRequestRoute(it), ShellTab.Home) },
+                                        onOpenClubs = { navigator.navigateTo(BookDetailPlaceholderRoute(clubsTitle), ShellTab.Home) },
+                                        onOpenStats = { navigator.navigateTo(StatsRoot, ShellTab.Home) },
+                                        onOpenShelves = { navigator.navigateTo(ShelvesRoute, ShellTab.Home) },
+                                        onOpenShelf = { navigator.navigateTo(ShelfDetailRoute(it), ShellTab.Home) },
+                                    ),
                                 )
                             }
                         }
@@ -262,6 +275,8 @@ private fun SignedInShellContent(
                                 onOpenScanner = onOpenScanner,
                                 notice = notice,
                                 onNoticeShown = onNoticeShown,
+                                requestedSort = requestedSort,
+                                onRequestedSortApplied = { requestedSort = null },
                             )
                         }
                         entry<BookDetailRoute> { key ->
