@@ -24,7 +24,7 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - an unseen kind waits in Add a Widget and sets the pencil dot;
   - an unavailable kind is filtered when rendering but kept in storage;
   - the Starting Set without clubs and without requests.
-- [ ] 2.2 `Features/Home/HomePacker.swift`: `pack(items:columns:)` and `paginate(items:rowsPerPage:)`. Tests in `omnibusTests/HomePackerTests.swift`:
+- [x] 2.2 `Features/Home/HomePacker.swift`: `pack(items:columns:)` and `paginate(items:rowsPerPage:)`. Tests in `omnibusTests/HomePackerTests.swift`:
   - the shared table: Starting Set, Club First, Requests First, All Small and Big Picture at 3 columns;
   - a later 1×1 backfilling a gap;
   - the Starting Set on one lone page, split 3 rows and 2;

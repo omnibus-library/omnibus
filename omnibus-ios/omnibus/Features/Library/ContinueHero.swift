@@ -25,7 +25,7 @@ struct ContinueHero: View {
     /// Where a partly folded iPhone Duo's hinge crosses the carousel, two up.
     @State private var foldSpan: FoldSpan?
 
-    private var height: CGFloat { 176 }
+    private var height: CGFloat { ContinueHeroLayout.cardHeight }
 
     /// Cards in view at once: two where the screen holds two phone-width
     /// cards (the open iPhone Duo, an iPad), so a lone card never stretches.
@@ -43,7 +43,7 @@ struct ContinueHero: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: ContinueHeroLayout.stackSpacing) {
             // A paging `ScrollView` rather than a `TabView(.page)`: that style is
             // a `UIPageViewController`, which brings its own scroll view and
             // fights the landing scroll view it's nested in — a swipe that isn't
@@ -119,7 +119,7 @@ struct ContinueHero: View {
             ForEach(0..<pages, id: \.self) { position in
                 Capsule()
                     .fill(position == index ? palette.ink1Color : palette.ink3Color.opacity(0.4))
-                    .frame(width: position == index ? 16 : 5, height: 5)
+                    .frame(width: position == index ? 16 : 5, height: ContinueHeroLayout.dotsHeight)
             }
         }
         .animation(Motion.snap, value: index)
@@ -129,6 +129,12 @@ struct ContinueHero: View {
 
 /// How the continue carousel pages across the width it has.
 enum ContinueHeroLayout {
+    static let cardHeight: CGFloat = 176
+    static let stackSpacing: CGFloat = 10
+    static let dotsHeight: CGFloat = 5
+    /// What the card, the gap under it and its dots take: the slot Home's 3x2 hero gets.
+    static let slotHeight = cardHeight + stackSpacing + dotsHeight
+
     /// Width the carousel needs before it shows two cards at once.
     static let twoUpWidth: CGFloat = 700
 
