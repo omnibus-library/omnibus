@@ -259,6 +259,10 @@ internal fun HomeScreenContent(
                             lifted = null
                             target = -1
                         },
+                        onMoveBy = { item, places ->
+                            val to = uiState.items.indexOf(item) + places
+                            if (to in uiState.items.indices) intents.onMove(item.kind, to)
+                        },
                     )
                 } else {
                     null
@@ -279,10 +283,6 @@ internal fun HomeScreenContent(
     }
     sizeSheet?.let { kind ->
         uiState.items.firstOrNull { it.kind == kind }?.let { item ->
-                        onMoveBy = { item, places ->
-                            val to = uiState.items.indexOf(item) + places
-                            if (to in uiState.items.indices) intents.onMove(item.kind, to)
-                        },
             HomeSizeSheet(
                 item = item,
                 onResize = { intents.onResize(kind, it) },
