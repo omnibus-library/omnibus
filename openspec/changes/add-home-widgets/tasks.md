@@ -15,7 +15,7 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
 
 ## 2. iOS
 
-- [ ] 2.1 `Features/Home/HomeLayout.swift`: the model, its JSON coding, and the three-step decode (parse, clean, reconcile), plus `StartingSet` and `available(kind:context:)`. Tests in `omnibusTests/HomeLayoutTests.swift`:
+- [x] 2.1 `Features/Home/HomeLayout.swift`: the model, its JSON coding, and the three-step decode (parse, clean, reconcile), plus `StartingSet` and `available(kind:context:)`. Tests in `omnibusTests/HomeLayoutTests.swift`:
   - an unparseable layout resets;
   - a newer `version` resets;
   - an unknown kind is dropped silently;
