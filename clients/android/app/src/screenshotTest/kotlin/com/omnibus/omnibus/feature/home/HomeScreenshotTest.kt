@@ -84,9 +84,15 @@ private fun HomeShot(state: HomeUiState) {
     Shot { HomeScreenContent(state, remember { SnackbarHostState() }, HomeIntents()) }
 }
 
+/** The ground a sheet is drawn on in a preview: the size sheet's and Add a Widget's differ. */
+private enum class OmnibusSheet { Size, Add }
+
 @Composable
-private fun SheetShot(content: @Composable () -> Unit) {
-    Shot { Column(Modifier.fillMaxWidth().background(OmnibusTheme.palette.bg0)) { content() } }
+private fun SheetShot(sheet: OmnibusSheet = OmnibusSheet.Size, content: @Composable () -> Unit) {
+    Shot {
+        val palette = OmnibusTheme.palette
+        Column(Modifier.fillMaxWidth().background(if (sheet == OmnibusSheet.Size) palette.bg2 else palette.bg1)) { content() }
+    }
 }
 
 @PreviewTest
@@ -174,11 +180,11 @@ fun HomeSizeSheetContentShot() {
 }
 
 @PreviewTest
-@Preview(name = "Light", widthDp = 412, heightDp = 420)
-@Preview(name = "Dark", widthDp = 412, heightDp = 420, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Light", widthDp = 412, heightDp = 760)
+@Preview(name = "Dark", widthDp = 412, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeAddSheetSizePage() {
-    SheetShot {
+    SheetShot(OmnibusSheet.Add) {
         HomeAddSheetContent(
             addable = listOf(AddableWidget(WidgetKind.Series, WidgetSize.OneByOne)),
             picked = WidgetKind.Series,
@@ -191,10 +197,29 @@ fun HomeAddSheetSizePage() {
     }
 }
 
+/** Add a Widget's list, with the Starting Set's leftovers: each with its preview tile, description and plus. */
+@PreviewTest
+@Preview(name = "Light", widthDp = 412, heightDp = 560)
+@Preview(name = "Dark", widthDp = 412, heightDp = 560, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun HomeAddSheetList() {
+    SheetShot(OmnibusSheet.Add) {
+        HomeAddSheetContent(
+            addable = listOf(WidgetKind.Library, WidgetKind.Series, WidgetKind.Search, WidgetKind.Scanner).map { AddableWidget(it, WidgetSize.OneByOne) },
+            picked = null,
+            size = null,
+            onPick = {},
+            onSize = {},
+            onBack = {},
+            onAdd = { _, _ -> },
+        )
+    }
+}
+
 /** The same widget, loading and failing, at 2×1 (the Empty & Error frames). */
 @PreviewTest
-@Preview(name = "Light", widthDp = 412, heightDp = 400)
-@Preview(name = "Dark", widthDp = 412, heightDp = 400, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Light", widthDp = 412, heightDp = 680)
+@Preview(name = "Dark", widthDp = 412, heightDp = 680, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeLoadingErrorAndEmpty() {
     HomeShot(
