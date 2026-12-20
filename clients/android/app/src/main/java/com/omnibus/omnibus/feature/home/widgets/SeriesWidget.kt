@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +69,15 @@ internal fun seriesRow(series: SeriesProgress): SeriesRow {
         control = if (series.nextBookUuid in series.started) SeriesControl.Resume else SeriesControl.Start,
         nextBook = next,
     )
+}
+
+/** Where the Start or Resume control sends the reader: the reader for an ebook, else the player for an audiobook, else the book's page. */
+internal enum class SeriesOpen { Reader, Player, BookDetail }
+
+internal fun seriesOpenFor(book: Book): SeriesOpen = when {
+    book.hasEbook -> SeriesOpen.Reader
+    book.hasAudiobook -> SeriesOpen.Player
+    else -> SeriesOpen.BookDetail
 }
 
 /** How many series a widget of [size] lists: one up to 3×1, two with a second row. */
@@ -149,14 +159,17 @@ private fun Segments(read: List<Boolean>) {
 private fun SeriesControlPill(control: SeriesControl, next: Book, intents: HomeIntents) {
     val palette = OmnibusTheme.palette
     val label = stringResource(if (control == SeriesControl.Resume) R.string.home_series_resume else R.string.home_series_start)
-    Box(
-        Modifier
-            .clip(CircleShape)
-            .background(palette.accent)
-            // An audiobook-only book has no reader, so it opens in the player.
-            .clickable(role = Role.Button) { if (next.hasEbook) intents.onOpenReader(next.uuid) else intents.onOpenPlayer(next.uuid, null) }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        Text(label, style = uiTextStyle(12, FontWeight.SemiBold, palette.accentInk), maxLines = 1, softWrap = false)
+    val open = {
+        when (seriesOpenFor(next)) {
+            SeriesOpen.Reader -> intents.onOpenReader(next.uuid)
+            SeriesOpen.Player -> intents.onOpenPlayer(next.uuid, null)
+            SeriesOpen.BookDetail -> intents.onOpenBook(next.uuid)
+        }
+    }
+    // The touch target is 48dp tall while the pill stays as drawn.
+    Box(Modifier.minimumInteractiveComponentSize().clickable(role = Role.Button, onClick = open), contentAlignment = Alignment.Center) {
+        Box(Modifier.clip(CircleShape).background(palette.accent).padding(horizontal = 12.dp, vertical = 6.dp)) {
+            Text(label, style = uiTextStyle(12, FontWeight.SemiBold, palette.accentInk), maxLines = 1, softWrap = false)
+        }
     }
 }

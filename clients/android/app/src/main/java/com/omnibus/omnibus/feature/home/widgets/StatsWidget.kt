@@ -99,7 +99,7 @@ private fun StatsContent(size: WidgetSize, data: WidgetData.Stats, headline: Hea
         Modifier.fillMaxSize().clickable(role = Role.Button, onClick = intents.onOpenStats).padding(Spacing.md),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        if (size != WidgetSize.OneByOne) WidgetHeader(WidgetKind.Stats, intents.onOpenStats)
+        if (size != WidgetSize.OneByOne) WidgetHeader(WidgetKind.Stats, onClick = null)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Column(Modifier.weight(1f)) {
                 Text(value, style = displayTextStyle(if (size == WidgetSize.OneByOne) 28 else 34, palette.ink0))

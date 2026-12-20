@@ -3,6 +3,7 @@
     <string name="home_reset_notice">Home was reset to its starting layout</string>
     <string name="home_widget_loading">Loading %1$s</string>
 
+    <string name="home_widget_retry_named">Couldn\'t load %1$s · Retry</string>
     <string name="home_widget_retry">Couldn\'t load · Retry</string>
     <string name="home_current_read_empty">Nothing in progress. Browse the library</string>
 

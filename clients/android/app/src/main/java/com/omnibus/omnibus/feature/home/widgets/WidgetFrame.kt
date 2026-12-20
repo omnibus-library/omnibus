@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -99,7 +100,7 @@ internal fun <T> WidgetFrame(
 
             loaded != null -> NudgeBody(kind, nudge)
 
-            state is WidgetState.Failed -> RetryBody(kind, onRetry)
+            state is WidgetState.Failed -> RetryBody(kind, name, onRetry)
 
             else -> SkeletonBody(name, size)
         }
@@ -108,13 +109,16 @@ internal fun <T> WidgetFrame(
 
 /**
  * A widget's header: its name, and [trailing] at the far end when it has a setting to show. Tapping it opens the widget's
- * area.
+ * area, unless [onClick] is null because the whole widget already does.
  */
 @Composable
-internal fun WidgetHeader(kind: WidgetKind, onClick: () -> Unit, modifier: Modifier = Modifier, trailing: String? = null) {
+internal fun WidgetHeader(kind: WidgetKind, onClick: (() -> Unit)?, modifier: Modifier = Modifier, trailing: String? = null) {
     val palette = OmnibusTheme.palette
     Row(
-        modifier = modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).testTag(headerTag(kind)),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .testTag(headerTag(kind)),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -154,11 +158,13 @@ private fun SkeletonBar(widthFraction: Float) {
 }
 
 @Composable
-private fun RetryBody(kind: WidgetKind, onRetry: () -> Unit) {
+private fun RetryBody(kind: WidgetKind, name: String, onRetry: () -> Unit) {
+    val failed = stringResource(R.string.home_widget_retry_named, name)
     Box(
         Modifier
             .fillMaxSize()
             .clickable(role = Role.Button, onClick = onRetry)
+            .semantics { contentDescription = failed }
             .padding(Spacing.md)
             .testTag(retryTag(kind)),
         contentAlignment = Alignment.Center,
@@ -166,6 +172,7 @@ private fun RetryBody(kind: WidgetKind, onRetry: () -> Unit) {
         Text(
             text = stringResource(R.string.home_widget_retry),
             style = uiTextStyle(13, FontWeight.Medium, OmnibusTheme.palette.ink2),
+            modifier = Modifier.clearAndSetSemantics {},
         )
     }
 }

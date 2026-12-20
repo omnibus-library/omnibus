@@ -63,6 +63,21 @@ class SeriesWidgetTest : DescribeSpec({
         }
     }
 
+    describe("where the series control sends the reader") {
+
+        it("is the reader for a book with an ebook, even when it has an audiobook too") {
+            seriesOpenFor(randomBook().copy(formats = listOf("epub", "m4b"))) shouldBe SeriesOpen.Reader
+        }
+
+        it("is the player for a book that is only an audiobook") {
+            seriesOpenFor(randomBook().copy(formats = listOf("m4b"))) shouldBe SeriesOpen.Player
+        }
+
+        it("is the book's page for a book with neither, such as one the library only wants") {
+            seriesOpenFor(randomBook().copy(formats = emptyList())) shouldBe SeriesOpen.BookDetail
+        }
+    }
+
     describe("the series a widget shows") {
         it("is one up to 3×1 and two at 2×2 and 3×2") {
             WidgetSize.entries.associateWith { seriesRowCount(it) } shouldBe mapOf(

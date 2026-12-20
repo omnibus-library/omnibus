@@ -32,6 +32,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -171,7 +174,14 @@ private fun ClubTile(card: ClubCard, size: WidgetSize, hasDots: Boolean, intents
             if (identity != null) {
                 BookCover(
                     identity,
-                    Modifier.fillMaxHeight().coverShadow(3.dp).clickable { card.book?.let { intents.onOpenBook(it.uuid) } },
+                    Modifier
+                        .fillMaxHeight()
+                        .coverShadow(3.dp)
+                        .clickable { card.book?.let { intents.onOpenBook(it.uuid) } }
+                        .semantics {
+                            contentDescription = card.book?.displayTitle.orEmpty()
+                            role = Role.Button
+                        },
                     size = CoverSize.Sm,
                 )
             }

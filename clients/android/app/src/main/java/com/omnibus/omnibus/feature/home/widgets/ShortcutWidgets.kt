@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.R
@@ -32,6 +33,9 @@ import com.omnibus.omnibus.feature.home.WidgetState
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Spacing
 import com.omnibus.omnibus.ui.theme.uiTextStyle
+
+/** The Search widget's visible label, which its tap target describes instead. */
+internal const val SEARCH_LABEL_TAG = "home-widget-search-label"
 
 /**
  * Search: a search field that opens the Search tab with the field focused. The 1×1 is only the icon. It has no feed, so
@@ -53,7 +57,7 @@ internal fun SearchWidget(item: HomeItem, intents: HomeIntents, modifier: Modifi
         ) {
             Icon(painterResource(R.drawable.ic_tab_search), contentDescription = null, tint = palette.ink2, modifier = Modifier.size(20.dp))
             if (item.size != WidgetSize.OneByOne) {
-                Text(label, style = uiTextStyle(15, FontWeight.Normal, palette.ink2), modifier = Modifier.clearAndSetSemantics {})
+                Text(label, style = uiTextStyle(15, FontWeight.Normal, palette.ink2), modifier = Modifier.clearAndSetSemantics { testTag = SEARCH_LABEL_TAG })
             }
         }
     }
@@ -83,7 +87,7 @@ internal fun ScannerWidget(item: HomeItem, intents: HomeIntents, modifier: Modif
             }
             Box(
                 Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(palette.accent)
                     .clickable(role = Role.Button, onClick = intents.onOpenScanner)

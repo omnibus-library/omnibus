@@ -24,7 +24,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -110,14 +112,18 @@ private fun CoverRow(books: List<WantedBook>, intents: HomeIntents, modifier: Mo
         val width = minOf((maxWidth - gap * (columns - 1)) / columns, maxHeight * (2f / 3f))
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             books.forEach { wanted ->
-                Box(Modifier.width(width)) {
-                    BookCover(
-                        identity = wanted.book.coverIdentity(),
-                        modifier = Modifier
-                            .width(width)
-                            .coverShadow(2.dp)
-                            .clickable { intents.onOpenBook(wanted.book.uuid) },
-                    )
+                val title = wanted.book.displayTitle
+                val arrived = stringResource(R.string.home_wishlist_arrived)
+                Box(
+                    Modifier
+                        .width(width)
+                        .clickable { intents.onOpenBook(wanted.book.uuid) }
+                        .semantics {
+                            contentDescription = if (wanted.arrived) "$title, $arrived" else title
+                            role = Role.Button
+                        },
+                ) {
+                    BookCover(identity = wanted.book.coverIdentity(), modifier = Modifier.width(width).coverShadow(2.dp))
                     if (wanted.arrived) ArrivedMark(Modifier.align(Alignment.TopEnd).padding(3.dp))
                 }
             }
@@ -125,12 +131,12 @@ private fun CoverRow(books: List<WantedBook>, intents: HomeIntents, modifier: Mo
     }
 }
 
+/** The mark on a cover the library now holds. Its words ride on the cover's own node, so it is silent. */
 @Composable
 private fun ArrivedMark(modifier: Modifier = Modifier) {
     val palette = OmnibusTheme.palette
-    val label = stringResource(R.string.home_wishlist_arrived)
     Box(
-        modifier.size(14.dp).clip(CircleShape).background(palette.ok).semantics { contentDescription = label },
+        modifier.size(14.dp).clip(CircleShape).background(palette.ok).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = palette.accentInk, modifier = Modifier.size(9.dp))

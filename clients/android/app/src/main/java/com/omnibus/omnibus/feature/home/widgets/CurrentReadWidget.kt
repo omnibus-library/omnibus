@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -154,7 +156,10 @@ private fun CompactCard(card: ContinueCard, size: WidgetSize, hasDots: Boolean, 
             .padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = if (hasDots) DotsClearance else 10.dp),
     ) {
         when (size) {
-            WidgetSize.OneByOne -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            WidgetSize.OneByOne -> Column(
+                Modifier.fillMaxSize().semantics { contentDescription = card.book.displayTitle },
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 BookCover(identity, Modifier.weight(1f).align(Alignment.CenterHorizontally).coverShadow(4.dp))
                 ReadBar(card.fraction, colors.rule)
             }

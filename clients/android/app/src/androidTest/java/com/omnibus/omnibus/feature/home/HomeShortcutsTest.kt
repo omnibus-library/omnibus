@@ -2,6 +2,7 @@ package com.omnibus.omnibus.feature.home
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -10,6 +11,7 @@ import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.feature.home.widgets.SEARCH_LABEL_TAG
 import com.omnibus.omnibus.feature.home.widgets.ScannerWidget
 import com.omnibus.omnibus.feature.home.widgets.SearchWidget
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
@@ -73,7 +75,14 @@ class HomeShortcutsTest {
     fun searchAtOneByOneIsOnlyItsIcon() {
         setSearch(WidgetSize.OneByOne)
 
-        rule.onAllNodesWithText(string(R.string.search_field_label)).assertCountEquals(0)
+        rule.onAllNodesWithTag(SEARCH_LABEL_TAG, useUnmergedTree = true).assertCountEquals(0)
         rule.onNodeWithContentDescription(string(R.string.search_field_label)).assertExists()
+    }
+
+    @Test
+    fun searchFromTwoByOneShowsItsLabelBesideTheIcon() {
+        setSearch(WidgetSize.TwoByOne)
+
+        rule.onAllNodesWithTag(SEARCH_LABEL_TAG, useUnmergedTree = true).assertCountEquals(1)
     }
 }

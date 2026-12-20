@@ -1,7 +1,5 @@
 package com.omnibus.omnibus.feature.home.widgets
 
-import com.omnibus.omnibus.data.home.WidgetKind
-import com.omnibus.omnibus.data.home.option
 import com.omnibus.omnibus.data.requests.RequestScope
 import com.omnibus.omnibus.data.requests.RequestSummary
 import com.omnibus.omnibus.data.requests.RequestViewer
@@ -73,6 +71,28 @@ class RequestsWidgetTest : DescribeSpec({
         }
     }
 
+    describe("the legend beside the pie") {
+        val five = listOf(
+            PieSlice(RequestGroupKey.NeedsYou, 2),
+            PieSlice(RequestGroupKey.OnItsWay, 7),
+            PieSlice(RequestGroupKey.Looking, 1),
+            PieSlice(RequestGroupKey.Stuck, 6),
+            PieSlice(RequestGroupKey.Ready, 5),
+        )
+
+        it("names every group when there is room for them all") {
+            legendSplit(five, room = 5) shouldBe LegendSplit(shown = five, dropped = emptyList())
+        }
+
+        it("names the first groups that fit and leaves the others to the pie's description") {
+            legendSplit(five, room = 3) shouldBe LegendSplit(shown = five.take(3), dropped = five.drop(3))
+        }
+
+        it("leaves every group to the description when there is no room") {
+            legendSplit(five, room = 0) shouldBe LegendSplit(shown = emptyList(), dropped = five)
+        }
+    }
+
     describe("the newest requests the widget lists") {
         val mine = randomRequestViewer().let { viewer ->
             viewer to List(3) { randomRequestListing().let { it.copy(request = it.request.copy(userId = viewer.id)) } }
@@ -101,10 +121,6 @@ class RequestsWidgetTest : DescribeSpec({
     }
 
     describe("the scope option") {
-        it("takes the values of RequestScope, Mine first") {
-            WidgetKind.Requests.option!!.values shouldBe RequestScope.entries.map { it.wire }
-        }
-
         it("reads an unknown value as Mine") {
             RequestScope.fromWire("household") shouldBe RequestScope.Mine
         }

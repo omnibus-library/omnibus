@@ -17,6 +17,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.R
@@ -110,7 +113,8 @@ private fun CoverGrid(books: List<Book>, columns: Int, intents: HomeIntents, mod
                             modifier = Modifier
                                 .width(width)
                                 .coverShadow(2.dp)
-                                .clickable { intents.onOpenBook(book.uuid) },
+                                .clickable { intents.onOpenBook(book.uuid) }
+                                .semantics { contentDescription = book.displayTitle; role = Role.Button },
                         )
                     }
                 }
