@@ -295,7 +295,7 @@ private fun SignedInShellContent(
                                         onOpenLibrary = { navigator.select(ShellTab.Library) },
                                         onOpenLibrarySorted = {
                                             requestedSort = it
-                                            navigator.select(ShellTab.Library)
+                                            navigator.openAtRoot(ShellTab.Library)
                                         },
                                         onOpenRequests = { navigator.navigateTo(RequestsRoute, ShellTab.Home) },
                                         onOpenRequest = { navigator.navigateTo(BookRequestRoute(it), ShellTab.Home) },
@@ -308,7 +308,7 @@ private fun SignedInShellContent(
                                         onOpenSeries = { id, name -> navigator.navigateTo(SeriesDetailsRoute(id, name), ShellTab.Home) },
                                         onOpenSearch = {
                                             focusSearch = true
-                                            navigator.select(ShellTab.Search)
+                                            navigator.openAtRoot(ShellTab.Search)
                                         },
                                         onOpenScanner = onOpenScanner,
                                     ),

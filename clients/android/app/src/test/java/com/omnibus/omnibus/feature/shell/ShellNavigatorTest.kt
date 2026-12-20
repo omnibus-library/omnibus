@@ -93,6 +93,27 @@ class ShellNavigatorTest : DescribeSpec({
         }
     }
 
+    describe("opening a tab at its root") {
+        it("selects it with nothing pushed on it, so a hand-off from Home lands on its root") {
+            val stacks = rootStacks()
+            val navigator = sut(stacks, ShellTab.Home)
+            navigator.navigateTo(randomPushed(), ShellTab.Library)
+            navigator.navigateTo(randomPushed(), ShellTab.Library)
+
+            navigator.openAtRoot(ShellTab.Library)
+
+            listOf(navigator.selected, stacks.getValue(ShellTab.Library).toList()) shouldBe listOf(ShellTab.Library, listOf(ShellTab.Library.root))
+        }
+
+        it("counts no re-selection, which would clear the tab's query") {
+            val navigator = sut(selected = ShellTab.Search)
+
+            navigator.openAtRoot(ShellTab.Search)
+
+            navigator.reselections(ShellTab.Search) shouldBe 0
+        }
+    }
+
     describe("pushing a destination") {
         it("ignores a destination already on top, so a double tap stacks nothing") {
             val stacks = rootStacks()
@@ -238,6 +259,14 @@ class ShellNavigatorTest : DescribeSpec({
             navigator.ownerOf(pushed) shouldBe other
         }
 
+        it("is a tab in the bar, never a tab that only keeps its stack off the bar") {
+            val stacks = rootStacks()
+            val navigator = sut(stacks, selected = ShellTab.Library)
+            navigator.navigateTo(StatsRoot, ShellTab.You)
+
+            navigator.ownerOf(StatsRoot) shouldBe ShellTab.You
+        }
+
         it("is the selected tab when no tab has the destination on top") {
             val selected = barTab()
 
@@ -320,7 +349,6 @@ class ShellNavigatorTest : DescribeSpec({
         }
 
         context("when at the root of another tab") {
-            // Scenario: home-screen › Signing in lands on Home
             it("returns to Home") {
                 val navigator = sut(selected = tabOtherThan(ShellTab.Home))
 

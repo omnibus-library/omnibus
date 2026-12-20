@@ -38,7 +38,8 @@ class ShellNavigator(
     /**
      * The bar's stacks flattened with the selected tab's last, which is what a single `NavDisplay`
      * shows. Unselected tabs stay in the list so their entries keep their saved state. A tab off the bar adds nothing,
-     * so a destination pushed onto another tab's stack, such as Stats from Home, is never in the list twice.
+     * so Stats' own root is not in the list a second time when Home or You holds it. A key pushed onto two bar tabs'
+     * stacks is still in the list twice, so each such screen has its own entry.
      */
     val backStack: List<NavKey>
         get() = bar.filter { it != selected }.flatMap { stacks.getValue(it) } + stacks.getValue(selected)
@@ -49,7 +50,7 @@ class ShellNavigator(
      */
     fun ownerOf(key: NavKey): ShellTab = when {
         stacks.getValue(selected).lastOrNull() == key -> selected
-        else -> ShellTab.entries.firstOrNull { stacks.getValue(it).lastOrNull() == key } ?: selected
+        else -> bar.firstOrNull { stacks.getValue(it).lastOrNull() == key } ?: selected
     }
 
     /** How many times [tab] was selected while already selected. Read from Compose state, so a reader recomposes on change. */
@@ -63,6 +64,12 @@ class ShellNavigator(
         } else {
             selectedTab.value = tab
         }
+    }
+
+    /** Selects [tab] showing its root: its stack is popped first. Unlike [select], opening the selected tab counts no re-selection. */
+    fun openAtRoot(tab: ShellTab) {
+        popToRoot(tab)
+        selectedTab.value = tab
     }
 
     /**
