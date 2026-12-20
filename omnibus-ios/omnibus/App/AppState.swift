@@ -71,6 +71,8 @@ final class AppState {
                 UserDefaults.standard.removePersistentDomain(forName: domain)
             }
         }
+        // After the reset above, so the unreadable layout is what Home finds.
+        UITestHome.corruptLayoutIfAsked()
         // Second hermetic hook: seed a server and token so the suite reaches
         // the signed-in shell without one. The address is a closed port, so
         // the confirm-behind request fails fast and `confirmIdentity` leaves
@@ -126,7 +128,7 @@ final class AppState {
         // the store to open. `bootstrap` paints from `localMe()`, so this is
         // what carries the launch to `.ready`.
         if ProcessInfo.processInfo.arguments.contains(Self.uiTestShellArgument) {
-            await Cache.write(CacheKey.me, Self.uiTestShellUser)
+            await Cache.write(CacheKey.me, UITestHome.shellUser(Self.uiTestShellUser))
         }
         // A fixture book to assert a book page against, which needs the store open too.
         if ProcessInfo.processInfo.arguments.contains(UITestBook.argument) {

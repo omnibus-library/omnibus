@@ -33,7 +33,7 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - a one-row last page left whole;
   - one scroll under 600pt, and under four rows a page (a landscape phone);
   - the cell size growing to fill a tablet's page.
-- [ ] 2.3 `Features/Home/HomeView.swift`: the grid as one scroll, or two pages side by side scrolling together from 600pt, the page wash (`ContinueHero`'s `washTone` rule), the pencil with its dot, and the reset toast. Then `AppTab` in `OmnibusTabBar.swift` becomes Home, Library, Search, You (Stats leaves the bar), and `MainTabView` starts on Home. A UI test in `omnibusUITests`: a fresh install lands on Home showing the Starting Set.
+- [x] 2.3 `Features/Home/HomeView.swift`: the grid as one scroll, or two pages side by side scrolling together from 600pt, the page wash (`ContinueHero`'s `washTone` rule), the pencil with its dot, and the reset toast. Then `AppTab` in `OmnibusTabBar.swift` becomes Home, Library, Search, You (Stats leaves the bar), and `MainTabView` starts on Home. A UI test in `omnibusUITests`: a fresh install lands on Home showing the Starting Set.
 - [ ] 2.4 The widgets, one view per kind under `Features/Home/Widgets/`, each with its own cache-first loader, skeleton, error and empty states. Current Read at 3×2 reuses `ContinueHero`, and swipes with page dots at every size. Unit tests:
   - the Requests fold (Chosen into On its way, Cancelled out of the pie and the total, slices in the Requests page's groups and tones);
   - the Shelves pick (favorites, then recently updated, the count per size);

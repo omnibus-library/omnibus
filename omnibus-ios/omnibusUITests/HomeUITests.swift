@@ -1,0 +1,80 @@
+//  HomeUITests.swift
+//  Home as the app's first tab: a fresh install lands on it showing the
+//  Starting Set, and a layout the app can't read is replaced, with a toast the
+//  once. Hermetic: launched into the signed-in shell with Home reading fixed
+//  fixtures (`--uitest-home-fixtures`), and the server never answers.
+
+import XCTest
+
+final class HomeUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    private static let shell = [
+        "--uitest-shell", "--uitest-offline", "--uitest-home-fixtures", "--uitest-book-requests",
+    ]
+
+    private func launch(_ extra: [String] = [], reset: Bool = true) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += (reset ? ["--uitest-reset"] : []) + Self.shell + extra
+        app.launch()
+        return app
+    }
+
+    private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    func testAFreshInstallLandsOnHomeShowingTheStartingSet() throws {
+        let app = launch()
+        let home = app.buttons["Home"].firstMatch
+        XCTAssertTrue(home.waitForExistence(timeout: 20), "the shell should show a Home tab")
+        XCTAssertTrue(home.isSelected, "the app should open on Home")
+
+        let startingSet = [
+            ("current_read", "3x2"), ("clubs", "2x1"), ("requests", "1x1"),
+            ("wishlist", "1x1"), ("stats", "2x1"), ("shelves", "3x1"),
+        ]
+        var frames: [CGRect] = []
+        for (kind, size) in startingSet {
+            let widget = element("home-widget-\(kind)", in: app)
+            XCTAssertTrue(widget.waitForExistence(timeout: 10), "\(kind) should be on Home")
+            XCTAssertEqual(widget.value as? String, size, "\(kind) should be \(size)")
+            frames.append(widget.frame)
+        }
+        for ((before, after), index) in zip(zip(frames, frames.dropFirst()), 1...) {
+            let below = after.minY > before.minY + 1
+            let beside = abs(after.minY - before.minY) <= 1 && after.minX > before.minX
+            XCTAssertTrue(below || beside, "\(startingSet[index].0) should follow \(startingSet[index - 1].0)")
+        }
+        XCTAssertFalse(element("home-widget-library", in: app).exists, "Library waits in Add a Widget")
+    }
+
+    func testACorruptLayoutResetsWithAToastOnce() throws {
+        let app = launch(["--uitest-home-corrupt"])
+        XCTAssertTrue(
+            element("home-toast", in: app).waitForExistence(timeout: 20),
+            "a layout that can't be read should say it was reset"
+        )
+        XCTAssertTrue(element("home-widget-shelves", in: app).exists, "Home should show the Starting Set")
+        app.terminate()
+
+        let again = launch(reset: false)
+        XCTAssertTrue(element("home-widget-shelves", in: again).waitForExistence(timeout: 20))
+        XCTAssertFalse(element("home-toast", in: again).exists, "the notice shows once")
+    }
+
+    func testTheTabsAreHomeLibrarySearchYou() throws {
+        let app = launch()
+        let labels = ["Home", "Library", "Search", "You"]
+        var edges: [CGFloat] = []
+        for label in labels {
+            let tab = app.buttons[label].firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 20), "the bar should hold \(label)")
+            edges.append(tab.frame.minX)
+        }
+        XCTAssertEqual(edges, edges.sorted(), "the tabs should run Home, Library, Search, You")
+        XCTAssertFalse(app.buttons["Stats"].exists, "Stats leaves the bar")
+    }
+}
