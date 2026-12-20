@@ -73,4 +73,49 @@ class DefaultHomePreferencesStoreTest : DescribeSpec({
             }
         }
     }
+
+    describe("the Start on Library setting") {
+
+        context("when nothing is stored") {
+            // Scenario: home-screen › Toggle is per device
+            it("is off") {
+                sut().startOnLibrary.first() shouldBe false
+            }
+        }
+
+        context("when it is turned on and the app restarts") {
+            // Scenario: home-screen › Toggle is per device
+            it("is still on") {
+                val dir = createTempDirectory("home-start-test").toFile()
+                val file = File(dir, "home_preferences.preferences_pb")
+                try {
+                    val firstScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+                    sut(PreferenceDataStoreFactory.create(scope = firstScope, produceFile = { file })).saveStartOnLibrary(true)
+                    firstScope.coroutineContext.job.cancelAndJoin()
+
+                    val secondScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+                    val reopened = sut(PreferenceDataStoreFactory.create(scope = secondScope, produceFile = { file }))
+
+                    reopened.startOnLibrary.first() shouldBe true
+                    secondScope.coroutineContext.job.cancelAndJoin()
+                } finally {
+                    dir.deleteRecursively()
+                }
+            }
+        }
+
+        it("leaves the layout as it was when it is saved") {
+            val store = sut()
+            store.saveLayout("layout")
+
+            store.saveStartOnLibrary(true)
+
+            store.layout.first() shouldBe "layout"
+        }
+
+        it("is off when the read fails, and a failed write doesn't throw") {
+            sut(FailingPreferencesDataStore()).startOnLibrary.first() shouldBe false
+            shouldNotThrowAny { sut(FailingPreferencesDataStore()).saveStartOnLibrary(true) }
+        }
+    }
 })

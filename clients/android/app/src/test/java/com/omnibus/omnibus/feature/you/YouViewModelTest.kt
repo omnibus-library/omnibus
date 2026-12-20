@@ -3,6 +3,10 @@ package com.omnibus.omnibus.feature.you
 import app.cash.turbine.test
 import com.omnibus.omnibus.data.auth.TestAuthRepository
 import com.omnibus.omnibus.data.auth.randomCurrentUser
+import com.omnibus.omnibus.data.clubs.ClubsError
+import com.omnibus.omnibus.data.clubs.ClubsResult
+import com.omnibus.omnibus.data.clubs.TestClubsRepository
+import com.omnibus.omnibus.data.home.local.TestHomePreferencesStore
 import com.omnibus.omnibus.data.library.randomBook
 import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
@@ -50,7 +54,83 @@ class YouViewModelTest : DescribeSpec({
         requests: TestRequestsRepository = TestRequestsRepository(),
         auth: TestAuthRepository = authAs(),
         libraries: LibrariesRepository = TestLibrariesRepository(),
-    ) = YouViewModel(requests, auth, libraries)
+        clubs: TestClubsRepository = TestClubsRepository(),
+        home: TestHomePreferencesStore = TestHomePreferencesStore(),
+    ) = YouViewModel(requests, auth, libraries, clubs, home)
+
+    describe("the sections under Browse the entire library") {
+        val everything = listOf(
+            YouSection.Library, YouSection.Shelves, YouSection.Series, YouSection.Stats,
+            YouSection.Clubs, YouSection.Wishlist, YouSection.Requests,
+        )
+
+        it("are Library, Shelves, Series, Stats, Clubs, Wishlist and Requests, in that order") {
+            val vm = sut(auth = authAs(bookRequests = true), clubs = TestClubsRepository(ClubsResult.Success(emptyList())))
+
+            vm.shown()
+
+            vm.uiState.value.sections shouldBe everything
+        }
+
+        context("when an admin has turned clubs off") {
+            it("leave out Clubs") {
+                val vm = sut(auth = authAs(bookRequests = true), clubs = TestClubsRepository(ClubsResult.Disabled))
+
+                vm.shown()
+
+                vm.uiState.value.sections shouldBe everything - YouSection.Clubs
+            }
+        }
+
+        context("when the clubs request fails, or has not answered yet") {
+            // Scenario: home-widgets › Unknown is not off
+            it("keep Clubs") {
+                val failed = sut(auth = authAs(bookRequests = true), clubs = TestClubsRepository(ClubsResult.Failure(ClubsError.Unreachable)))
+                val waiting = sut(auth = authAs(bookRequests = true))
+                failed.shown()
+                waiting.shown()
+
+                listOf(failed, waiting).map { it.uiState.value.sections } shouldBe listOf(everything, everything)
+            }
+        }
+
+        context("when the server has book requests off") {
+            // Scenario: home-screen › Requests off
+            it("leave out Requests") {
+                val vm = sut(auth = authAs(bookRequests = false), clubs = TestClubsRepository(ClubsResult.Success(emptyList())))
+
+                vm.shown()
+
+                vm.uiState.value.sections shouldBe everything - YouSection.Requests
+            }
+        }
+
+        context("when the session is not known yet") {
+            it("leave out Requests until it is") {
+                val vm = sut(auth = TestAuthRepository())
+
+                vm.shown()
+
+                vm.uiState.value.sections shouldBe everything - YouSection.Requests
+            }
+        }
+    }
+
+    describe("the Start on Library setting") {
+        it("is off until the reader turns it on, and saves each change on the device") {
+            val home = TestHomePreferencesStore()
+            val vm = sut(home = home)
+            val before = vm.uiState.value.startOnLibrary
+
+            vm.setStartOnLibrary(true)
+
+            listOf(before, vm.uiState.value.startOnLibrary, home.startOnLibrarySaves) shouldBe listOf(false, true, listOf(true))
+        }
+
+        it("reads the setting the device already holds") {
+            sut(home = TestHomePreferencesStore(initialStartOnLibrary = true)).uiState.value.startOnLibrary shouldBe true
+        }
+    }
 
     describe("the account card's library") {
         context("when the active library gains a username") {

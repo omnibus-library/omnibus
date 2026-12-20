@@ -69,10 +69,12 @@ import com.omnibus.omnibus.feature.shell.SearchRoot
 import com.omnibus.omnibus.feature.shell.ShellNavigationLayout
 import com.omnibus.omnibus.feature.shell.ShellNavigator
 import com.omnibus.omnibus.feature.shell.ShellTab
+import com.omnibus.omnibus.feature.shell.ShellViewModel
 import com.omnibus.omnibus.feature.shell.StatsRoot
 import com.omnibus.omnibus.feature.shell.YouRoot
 import com.omnibus.omnibus.feature.stats.ui.StatsScreen
 import com.omnibus.omnibus.feature.you.YouScreen
+import com.omnibus.omnibus.feature.you.YouSection
 import com.omnibus.omnibus.ui.components.OmnibusTabBarItem
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import kotlinx.serialization.Serializable
@@ -110,7 +112,44 @@ fun SignedInShellScreen(
     notice: String? = null,
     onNoticeShown: () -> Unit = {},
 ) {
-    val navigator = rememberShellNavigator()
+    // Nothing shows until the device says which tabs to open with, so the shell never opens on the wrong one.
+    val bar by hiltViewModel<ShellViewModel>().bar.collectAsState()
+    bar?.let { tabs ->
+        SignedInShell(
+            tabs = tabs,
+            onOpenReader = onOpenReader,
+            onOpenPlayer = onOpenPlayer,
+            onOpenScanner = onOpenScanner,
+            pendingScannedBook = pendingScannedBook,
+            onPendingScannedBookOpened = onPendingScannedBookOpened,
+            onSwitchLibrary = onSwitchLibrary,
+            onAddLibrary = onAddLibrary,
+            onRemoveActiveLibrary = onRemoveActiveLibrary,
+            onDeleteActiveAccount = onDeleteActiveAccount,
+            notice = notice,
+            onNoticeShown = onNoticeShown,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun SignedInShell(
+    tabs: List<ShellTab>,
+    onOpenReader: (bookUuid: String, startCfi: String?) -> Unit,
+    onOpenPlayer: (bookUuid: String, bookFileId: Long?, positionSeconds: Double?) -> Unit,
+    onOpenScanner: () -> Unit,
+    pendingScannedBook: String?,
+    onPendingScannedBookOpened: () -> Unit,
+    onSwitchLibrary: (libraryId: String) -> Unit,
+    onAddLibrary: () -> Unit,
+    onRemoveActiveLibrary: (libraryId: String) -> Unit, // #374
+    onDeleteActiveAccount: (libraryId: String) -> Unit,
+    notice: String?,
+    onNoticeShown: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val navigator = rememberShellNavigator(tabs)
     val activity = LocalActivity.current
 
     SignedInShellContent(
@@ -132,12 +171,12 @@ fun SignedInShellScreen(
     )
 }
 
-/** Creates a [ShellNavigator] whose stacks and selection survive rotation and process death. */
+/** Creates a [ShellNavigator] for [bar] whose stacks and selection survive rotation and process death. */
 @Composable
-internal fun rememberShellNavigator(): ShellNavigator {
+internal fun rememberShellNavigator(bar: List<ShellTab> = ShellTab.Bar): ShellNavigator {
     val stacks = ShellTab.entries.associateWith { rememberNavBackStack(it.root) }
-    val selectedTab = rememberSaveable { mutableStateOf(ShellTab.Bar.first()) }
-    return remember(stacks) { ShellNavigator(stacks, selectedTab) }
+    val selectedTab = rememberSaveable { mutableStateOf(bar.first()) }
+    return remember(stacks, bar) { ShellNavigator(stacks, selectedTab, bar) }
 }
 
 @Composable
@@ -391,7 +430,17 @@ private fun SignedInShellContent(
                         entry<YouRoot> {
                             ShellPaddedEntry {
                                 YouScreen(
-                                    onOpenRequests = { navigator.navigateTo(RequestsRoute, ShellTab.You) },
+                                    onOpenSection = { section ->
+                                        when (section) {
+                                            YouSection.Library -> navigator.select(ShellTab.Library)
+                                            YouSection.Shelves -> navigator.navigateTo(ShelvesRoute, ShellTab.You)
+                                            YouSection.Stats -> navigator.navigateTo(StatsRoot, ShellTab.You)
+                                            YouSection.Requests -> navigator.navigateTo(RequestsRoute, ShellTab.You)
+                                            YouSection.Series -> navigator.navigateTo(BookDetailPlaceholderRoute(seriesTitle), ShellTab.You)
+                                            YouSection.Clubs -> navigator.navigateTo(BookDetailPlaceholderRoute(clubsTitle), ShellTab.You)
+                                            YouSection.Wishlist -> navigator.navigateTo(BookDetailPlaceholderRoute(wishlistTitle), ShellTab.You)
+                                        }
+                                    },
                                     onOpenManageLibraries = { navigator.navigateTo(ManageLibrariesRoute, ShellTab.You) },
                                     onSwitchTo = onSwitchLibrary,
                                     onAddLibrary = onAddLibrary,

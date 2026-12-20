@@ -74,7 +74,7 @@ class AccountCardTest {
         val uiState = mutableStateOf(YouUIState(showsRequests = true, library = home))
         rule.setContent {
             OmnibusTheme {
-                YouScreenContent(uiState.value, RequestWording(), onOpenRequests = {})
+                YouScreenContent(uiState.value, RequestWording(), onOpenSection = {})
             }
         }
 
@@ -107,7 +107,7 @@ class AccountCardTest {
                 YouScreenContent(
                     YouUIState(showsRequests = false, library = home),
                     RequestWording(),
-                    onOpenRequests = {},
+                    onOpenSection = {},
                     onOpenSwitcher = { opens++ },
                 )
             }
