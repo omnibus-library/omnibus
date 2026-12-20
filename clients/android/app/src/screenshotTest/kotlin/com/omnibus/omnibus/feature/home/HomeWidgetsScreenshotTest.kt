@@ -151,7 +151,7 @@ private val Data: Map<WidgetKind, WidgetState<WidgetData>> = mapOf(
 /** One widget at every size it comes in, on the phone's grid, with the comps' own sample data. */
 @Composable
 private fun SizesShot(kind: WidgetKind, options: Map<String, String> = emptyMap()) {
-    Shot(darkTheme = true) {
+    Shot {
         HomeScreenContent(
             uiState = HomeUiState(
                 items = kind.sizes.map { HomeItem(kind, it, options) },
@@ -165,51 +165,69 @@ private fun SizesShot(kind: WidgetKind, options: Map<String, String> = emptyMap(
 }
 
 @PreviewTest
-@Preview(name = "Dark", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Dark412", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Light360", widthDp = 360, heightDp = 820)
+@Preview(name = "Dark360", widthDp = 360, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeCurrentReadSizes() = SizesShot(WidgetKind.CurrentRead)
 
 @PreviewTest
-@Preview(name = "Dark", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Dark412", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Light360", widthDp = 360, heightDp = 820)
+@Preview(name = "Dark360", widthDp = 360, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeClubsSizes() = SizesShot(WidgetKind.Clubs)
 
 @PreviewTest
-@Preview(name = "Dark", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Dark412", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Light360", widthDp = 360, heightDp = 820)
+@Preview(name = "Dark360", widthDp = 360, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeRequestsSizes() = SizesShot(WidgetKind.Requests)
 
 @PreviewTest
-@Preview(name = "Dark", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Dark412", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Light360", widthDp = 360, heightDp = 820)
+@Preview(name = "Dark360", widthDp = 360, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeWishlistSizes() = SizesShot(WidgetKind.Wishlist)
 
 @PreviewTest
-@Preview(name = "Dark", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Dark412", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Light360", widthDp = 360, heightDp = 820)
+@Preview(name = "Dark360", widthDp = 360, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeStatsSizes() = SizesShot(WidgetKind.Stats)
 
 @PreviewTest
-@Preview(name = "Dark", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Dark412", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Light360", widthDp = 360, heightDp = 820)
+@Preview(name = "Dark360", widthDp = 360, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeLibrarySizes() = SizesShot(WidgetKind.Library)
 
 @PreviewTest
-@Preview(name = "Dark", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Dark412", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Light360", widthDp = 360, heightDp = 820)
+@Preview(name = "Dark360", widthDp = 360, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeShelvesSizes() = SizesShot(WidgetKind.Shelves)
 
 @PreviewTest
-@Preview(name = "Dark", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Dark412", widthDp = 412, heightDp = 940, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Light360", widthDp = 360, heightDp = 820)
+@Preview(name = "Dark360", widthDp = 360, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeSeriesSizes() = SizesShot(WidgetKind.Series)
 
 /** Search and Scanner stop at 3×1, so one preview holds both. */
 @PreviewTest
-@Preview(name = "Dark", widthDp = 412, heightDp = 640, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Dark412", widthDp = 412, heightDp = 640, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Light360", widthDp = 360, heightDp = 560)
+@Preview(name = "Dark360", widthDp = 360, heightDp = 560, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeShortcutsSizes() {
-    Shot(darkTheme = true) {
+    Shot {
         HomeScreenContent(
             uiState = HomeUiState(
                 items = WidgetSize.Strip.map { HomeItem(WidgetKind.Search, it) } + WidgetSize.Strip.map { HomeItem(WidgetKind.Scanner, it) },
@@ -219,3 +237,36 @@ fun HomeShortcutsSizes() {
         )
     }
 }
+
+private val StartingSet = listOf(
+    HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo),
+    HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne),
+    HomeItem(WidgetKind.Requests, WidgetSize.OneByOne),
+    HomeItem(WidgetKind.Wishlist, WidgetSize.OneByOne),
+    HomeItem(WidgetKind.Stats, WidgetSize.TwoByOne),
+    HomeItem(WidgetKind.Shelves, WidgetSize.ThreeByOne),
+)
+
+@Composable
+private fun StartingSetShot() {
+    Shot {
+        HomeScreenContent(
+            uiState = HomeUiState(items = StartingSet, states = Data, viewer = Viewer, wash = Kings),
+            snackbarHostState = remember { SnackbarHostState() },
+            intents = HomeIntents(),
+        )
+    }
+}
+
+/** The Starting Set on a 360dp phone, every widget loaded: the narrowest cells the grid gives its widgets. */
+@PreviewTest
+@Preview(name = "Light360", widthDp = 360, heightDp = 720)
+@Preview(name = "Dark360", widthDp = 360, heightDp = 720, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun HomeStartingSetLoaded360() = StartingSetShot()
+
+/** The same at 1.3× the font size, which is what a reader who has turned the system font up sees. */
+@PreviewTest
+@Preview(name = "Dark360LargeFont", widthDp = 360, heightDp = 860, fontScale = 1.3f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun HomeStartingSetLargeFont() = StartingSetShot()

@@ -25,6 +25,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 
 // Fixed books, not random: the screenshots must be stable.
 private fun book(id: Long, title: String, author: String) = Book(
@@ -84,15 +85,10 @@ private fun HomeShot(state: HomeUiState) {
     Shot { HomeScreenContent(state, remember { SnackbarHostState() }, HomeIntents()) }
 }
 
-/** The ground a sheet is drawn on in a preview: the size sheet's and Add a Widget's differ. */
-private enum class OmnibusSheet { Size, Add }
-
+/** A sheet's content on [ground], which differs between the size sheet and Add a Widget. */
 @Composable
-private fun SheetShot(sheet: OmnibusSheet = OmnibusSheet.Size, content: @Composable () -> Unit) {
-    Shot {
-        val palette = OmnibusTheme.palette
-        Column(Modifier.fillMaxWidth().background(if (sheet == OmnibusSheet.Size) palette.bg2 else palette.bg1)) { content() }
-    }
+private fun SheetShot(ground: @Composable () -> Color, content: @Composable () -> Unit) {
+    Shot { Column(Modifier.fillMaxWidth().background(ground())) { content() } }
 }
 
 @PreviewTest
@@ -170,7 +166,7 @@ fun HomeStatsMinutesTodayOneByOne() {
 @Preview(name = "Dark", widthDp = 412, heightDp = 420, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeSizeSheetContentShot() {
-    SheetShot {
+    SheetShot(ground = { OmnibusTheme.palette.bg2 }) {
         HomeSizeSheetContent(
             item = HomeItem(WidgetKind.Library, WidgetSize.TwoByOne),
             onResize = {},
@@ -184,7 +180,7 @@ fun HomeSizeSheetContentShot() {
 @Preview(name = "Dark", widthDp = 412, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeAddSheetSizePage() {
-    SheetShot(OmnibusSheet.Add) {
+    SheetShot(ground = { OmnibusTheme.palette.bg1 }) {
         HomeAddSheetContent(
             addable = listOf(AddableWidget(WidgetKind.Series, WidgetSize.OneByOne)),
             picked = WidgetKind.Series,
@@ -203,7 +199,7 @@ fun HomeAddSheetSizePage() {
 @Preview(name = "Dark", widthDp = 412, heightDp = 560, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeAddSheetList() {
-    SheetShot(OmnibusSheet.Add) {
+    SheetShot(ground = { OmnibusTheme.palette.bg1 }) {
         HomeAddSheetContent(
             addable = listOf(WidgetKind.Library, WidgetKind.Series, WidgetKind.Search, WidgetKind.Scanner).map { AddableWidget(it, WidgetSize.OneByOne) },
             picked = null,
