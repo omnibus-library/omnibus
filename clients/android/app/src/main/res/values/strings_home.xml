@@ -43,6 +43,14 @@
         <item quantity="one">shelf</item>
         <item quantity="other">shelves</item>
     </plurals>
+    <string name="home_wishlist_empty">Nothing wished for yet</string>
+    <string name="home_wishlist_wanted">wanted</string>
+    <string name="home_wishlist_summary">%1$d wanted · %2$d now in your library</string>
+    <string name="home_wishlist_arrived">Now in your library</string>
+    <string name="home_series_empty">No series in progress</string>
+    <string name="home_series_up_next">Up next · Book %1$s · %2$s</string>
+    <string name="home_series_start">Start</string>
+    <string name="home_series_resume">Resume</string>
     <string name="home_shelves_empty">No shelves yet</string>
 
     <string name="home_widget_current_read">Current Read</string>

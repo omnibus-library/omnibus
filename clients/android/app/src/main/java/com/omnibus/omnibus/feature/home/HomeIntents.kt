@@ -27,4 +27,7 @@ internal data class HomeIntents(
     val onOpenStats: () -> Unit = {},
     val onOpenShelves: () -> Unit = {},
     val onOpenShelf: (shelfId: Long) -> Unit = {},
+    val onOpenWishlist: () -> Unit = {},
+    val onOpenSeriesList: () -> Unit = {},
+    val onOpenSeries: (seriesId: Long, name: String) -> Unit = { _, _ -> },
 )

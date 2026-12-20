@@ -166,8 +166,10 @@ private fun SignedInShellContent(
         settings = stringResource(R.string.book_detail_placeholder_settings),
     )
     val addBooksTitle = stringResource(R.string.shelf_detail_add_books)
-    // Clubs has no screen here yet, so Home's links to it open the stand-in the other unbuilt destinations use.
+    // Clubs, Wishlist and Series have no list screen here yet, so Home's links to them open the stand-in the other unbuilt destinations use.
     val clubsTitle = stringResource(R.string.home_widget_clubs)
+    val wishlistTitle = stringResource(R.string.home_widget_wishlist)
+    val seriesTitle = stringResource(R.string.home_widget_series)
     // The sort a Library widget asked the Library tab to open in, held until the Library applies it once.
     var requestedSort by remember { mutableStateOf<LibrarySortPreference?>(null) }
     // [asking] is the entry's own key: the tab is resolved when the link is tapped, not when the entry composed.
@@ -259,6 +261,9 @@ private fun SignedInShellContent(
                                         onOpenStats = { navigator.navigateTo(StatsRoot, ShellTab.Home) },
                                         onOpenShelves = { navigator.navigateTo(ShelvesRoute, ShellTab.Home) },
                                         onOpenShelf = { navigator.navigateTo(ShelfDetailRoute(it), ShellTab.Home) },
+                                        onOpenWishlist = { navigator.navigateTo(BookDetailPlaceholderRoute(wishlistTitle), ShellTab.Home) },
+                                        onOpenSeriesList = { navigator.navigateTo(BookDetailPlaceholderRoute(seriesTitle), ShellTab.Home) },
+                                        onOpenSeries = { id, name -> navigator.navigateTo(SeriesDetailsRoute(id, name), ShellTab.Home) },
                                     ),
                                 )
                             }

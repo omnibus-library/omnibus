@@ -1,8 +1,10 @@
 package com.omnibus.omnibus.feature.bookdetail.wishlist
 
+import com.omnibus.omnibus.data.wishlist.WishlistListResult
 import com.omnibus.omnibus.data.wishlist.WishlistRemovalResult
 import com.omnibus.omnibus.data.wishlist.WishlistRepository
 import com.omnibus.omnibus.data.wishlist.WishlistState
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -34,6 +36,8 @@ internal class TestWishlistRepository : WishlistRepository {
     fun seed(bookUuid: String, state: WishlistState) {
         stateFor(bookUuid).value = state
     }
+
+    override suspend fun wanted(): WishlistListResult = awaitCancellation()
 
     override fun getWishlistFlow(bookUuid: String): Flow<WishlistState> {
         flowCalls += bookUuid

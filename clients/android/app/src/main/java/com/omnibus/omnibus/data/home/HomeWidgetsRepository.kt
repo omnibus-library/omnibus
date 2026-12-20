@@ -16,9 +16,15 @@ import com.omnibus.omnibus.data.requests.RequestScope
 import com.omnibus.omnibus.data.requests.RequestSummary
 import com.omnibus.omnibus.data.requests.RequestsRepository
 import com.omnibus.omnibus.data.requests.RequestsResult
+import com.omnibus.omnibus.data.series.SeriesInProgressResult
+import com.omnibus.omnibus.data.series.SeriesProgress
+import com.omnibus.omnibus.data.series.SeriesRepository
 import com.omnibus.omnibus.data.stats.StatsRepository
 import com.omnibus.omnibus.data.stats.StatsResult
 import com.omnibus.omnibus.data.stats.StatsSummary
+import com.omnibus.omnibus.data.wishlist.WantedBook
+import com.omnibus.omnibus.data.wishlist.WishlistListResult
+import com.omnibus.omnibus.data.wishlist.WishlistRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -51,6 +57,12 @@ sealed interface WidgetData {
 
     /** The reader's shelves, in the order the server lists them. */
     data class Shelves(val previews: List<ShelfPreview>) : WidgetData
+
+    /** The books on the reader's wishlist, in the server's order. */
+    data class Wishlist(val books: List<WantedBook>) : WidgetData
+
+    /** The series the reader is partway through, most recently read first. */
+    data class Series(val series: List<SeriesProgress>) : WidgetData
 }
 
 /** How many covers a Library widget of [size] shows. A 1×1 shows only the library's size. */
@@ -92,6 +104,8 @@ class DefaultHomeWidgetsRepository @Inject constructor(
     private val requestsRepository: RequestsRepository,
     private val clubsRepository: ClubsRepository,
     private val statsRepository: StatsRepository,
+    private val wishlistRepository: WishlistRepository,
+    private val seriesRepository: SeriesRepository,
 ) : HomeWidgetsRepository {
 
     private val cache = ConcurrentHashMap<CacheKey, WidgetData>()
@@ -106,6 +120,8 @@ class DefaultHomeWidgetsRepository @Inject constructor(
             WidgetKind.Stats -> stats(item)
             WidgetKind.Library -> library(item)
             WidgetKind.Shelves -> shelves()
+            WidgetKind.Wishlist -> wishlist()
+            WidgetKind.Series -> series()
             // Kinds are added as their widgets land, and until then they never answer.
             else -> awaitCancellation()
         }
@@ -147,6 +163,18 @@ class DefaultHomeWidgetsRepository @Inject constructor(
             }
             else -> WidgetResult.Failure
         }
+    }
+
+    private suspend fun wishlist(): WidgetResult = when (val result = wishlistRepository.wanted()) {
+        is WishlistListResult.Success -> WidgetResult.Success(WidgetData.Wishlist(result.books))
+        WishlistListResult.NoServer -> WidgetResult.NoServer
+        is WishlistListResult.Failed -> WidgetResult.Failure
+    }
+
+    private suspend fun series(): WidgetResult = when (val result = seriesRepository.inProgress()) {
+        is SeriesInProgressResult.Success -> WidgetResult.Success(WidgetData.Series(result.series))
+        SeriesInProgressResult.NoServer -> WidgetResult.NoServer
+        is SeriesInProgressResult.Failure -> WidgetResult.Failure
     }
 
     /** The last emission, since a shelf list may answer from its cache before it answers from the server. */

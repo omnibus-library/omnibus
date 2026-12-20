@@ -16,11 +16,19 @@ import com.omnibus.omnibus.data.library.SortDirection
 import com.omnibus.omnibus.data.library.randomBook
 import com.omnibus.omnibus.data.library.randomShelfPreview
 import kotlinx.coroutines.flow.flow
+import com.omnibus.omnibus.data.series.SeriesError
+import com.omnibus.omnibus.data.series.SeriesInProgressResult
+import com.omnibus.omnibus.data.series.SeriesProgress
+import com.omnibus.omnibus.data.series.TestSeriesRepository
 import com.omnibus.omnibus.data.stats.StatsError
 import com.omnibus.omnibus.data.stats.StatsRange
 import com.omnibus.omnibus.data.stats.StatsResult
 import com.omnibus.omnibus.data.stats.TestStatsRepository
 import com.omnibus.omnibus.data.stats.randomStatsSummary
+import com.omnibus.omnibus.data.wishlist.TestWishlistRepository
+import com.omnibus.omnibus.data.wishlist.WantedBook
+import com.omnibus.omnibus.data.wishlist.WishlistError
+import com.omnibus.omnibus.data.wishlist.WishlistListResult
 import com.omnibus.omnibus.data.library.RecentProgressResult
 import com.omnibus.omnibus.data.library.TestLibraryRepository
 import com.omnibus.omnibus.data.library.randomResumePoint
@@ -40,7 +48,9 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
         requests: TestRequestsRepository = TestRequestsRepository(),
         clubs: TestClubsRepository = TestClubsRepository(),
         stats: TestStatsRepository = TestStatsRepository(),
-    ) = DefaultHomeWidgetsRepository(library, requests, clubs, stats)
+        wishlist: TestWishlistRepository = TestWishlistRepository(),
+        series: TestSeriesRepository = TestSeriesRepository(),
+    ) = DefaultHomeWidgetsRepository(library, requests, clubs, stats, wishlist, series)
 
     val currentRead = HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo)
 
@@ -295,6 +305,44 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
             val noServer = TestStatsRepository().apply { answer(StatsRange.Week, StatsResult.NoServer) }
 
             listOf(sut(stats = failing), sut(stats = noServer)).map { it.load(statsItem(StatsFigure.Streak)) } shouldBe
+                listOf(WidgetResult.Failure, WidgetResult.NoServer)
+        }
+    }
+
+    describe("loading Wishlist") {
+        val wishlistItem = HomeItem(WidgetKind.Wishlist, WidgetSize.TwoByOne)
+
+        it("is the books the reader wants") {
+            val wanted = listOf(WantedBook(randomBook(), arrived = true), WantedBook(randomBook(), arrived = false))
+            val wishlist = TestWishlistRepository().apply { wantedResult = WishlistListResult.Success(wanted) }
+
+            sut(wishlist = wishlist).load(wishlistItem) shouldBe WidgetResult.Success(WidgetData.Wishlist(wanted))
+        }
+
+        it("fails when the list can't be read, and reports no server when none is saved") {
+            val failing = TestWishlistRepository().apply { wantedResult = WishlistListResult.Failed(WishlistError.Unreachable) }
+            val noServer = TestWishlistRepository().apply { wantedResult = WishlistListResult.NoServer }
+
+            listOf(sut(wishlist = failing), sut(wishlist = noServer)).map { it.load(wishlistItem) } shouldBe
+                listOf(WidgetResult.Failure, WidgetResult.NoServer)
+        }
+    }
+
+    describe("loading Series") {
+        val seriesItem = HomeItem(WidgetKind.Series, WidgetSize.ThreeByOne)
+
+        it("is the series in progress") {
+            val inProgress = listOf(SeriesProgress(1, "S", listOf(randomBook()), emptySet(), emptySet(), "x"))
+            val series = TestSeriesRepository().apply { inProgressResult = SeriesInProgressResult.Success(inProgress) }
+
+            sut(series = series).load(seriesItem) shouldBe WidgetResult.Success(WidgetData.Series(inProgress))
+        }
+
+        it("fails when the read fails, and reports no server when none is saved") {
+            val failing = TestSeriesRepository().apply { inProgressResult = SeriesInProgressResult.Failure(SeriesError.Unreachable) }
+            val noServer = TestSeriesRepository().apply { inProgressResult = SeriesInProgressResult.NoServer }
+
+            listOf(sut(series = failing), sut(series = noServer)).map { it.load(seriesItem) } shouldBe
                 listOf(WidgetResult.Failure, WidgetResult.NoServer)
         }
     }
