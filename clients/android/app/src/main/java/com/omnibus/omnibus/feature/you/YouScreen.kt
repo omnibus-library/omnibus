@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -164,14 +165,11 @@ internal fun YouScreenContent(
                 }
             }
             uiState.library?.let { AccountCard(it, onClick = onOpenSwitcher) }
-            Plate {
-                YouRow(
-                    label = stringResource(R.string.libraries_manage_you_row),
-                    icon = R.drawable.ic_libraries_manage,
-                    testTag = YouScreenTestTags.LIBRARIES_ROW,
-                    onClick = onOpenManageLibraries,
-                )
-            }
+            LibrariesRow(
+                label = stringResource(R.string.libraries_manage_you_row),
+                testTag = YouScreenTestTags.LIBRARIES_ROW,
+                onClick = onOpenManageLibraries,
+            )
             SectionHeading(stringResource(R.string.you_testing_heading))
             StartOnLibraryRow(uiState.startOnLibrary, onStartOnLibraryChange)
         }
@@ -245,7 +243,35 @@ private fun StartOnLibraryRow(on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-/** A row on the You root: its accent icon, its label, an optional pill, and a trailing chevron. */
+/** The Libraries row, as it was before the section list got its plate: a plain row with its label and a trailing arrow. */
+@Composable
+private fun LibrariesRow(label: String, testTag: String, onClick: () -> Unit) {
+    val palette = OmnibusTheme.palette
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .testTag(testTag),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = uiTextStyle(16, FontWeight.Medium, palette.ink0),
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_arrow_back),
+            contentDescription = null,
+            tint = palette.ink3,
+            modifier = Modifier.size(16.dp).rotate(180f),
+        )
+    }
+}
+
+/** A row on the You root's section list: its accent icon, its label, an optional pill, and a trailing chevron. */
 @Composable
 private fun YouRow(label: String, @DrawableRes icon: Int, testTag: String, onClick: () -> Unit, pill: String? = null) {
     val palette = OmnibusTheme.palette
