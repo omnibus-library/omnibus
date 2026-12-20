@@ -291,6 +291,13 @@ class HomePackerTest : DescribeSpec({
                 arrangement.shouldBeInstanceOf<HomeArrangement.Spreads>().pages.map { it.rows } shouldBe listOf(6, 5)
             }
 
+            // Scenario: home-screen › Same layout, wider screen
+            it("keeps the widgets' order and sizes when a layout made on a phone is shown open") {
+                val spreads = homeArrangement(width = 851.dp, height = 800.dp, items = LongLayout)
+
+                spreads.shouldBeInstanceOf<HomeArrangement.Spreads>().pages.flatMap { it.placements }.map { it.item } shouldBe LongLayout
+            }
+
             // Scenario: home-screen › Closing the phone
             it("holds the same widgets as the scroll it becomes under 600dp") {
                 val spreads = homeArrangement(width = 851.dp, height = 800.dp, items = LongLayout)

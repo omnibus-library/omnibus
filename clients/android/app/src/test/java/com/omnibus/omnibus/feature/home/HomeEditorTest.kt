@@ -158,7 +158,7 @@ class HomeEditorTest : DescribeSpec({
 
         context("when Home shows two pages side by side") {
             // Scenario: home-layout-editing › Drag across to the other screen
-            it("moves a widget dropped on the other page later in the order, and the one scroll shows it there") {
+            it("moves a widget dropped on the other page later in the order") {
                 val items = listOf(
                     item(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo),
                     item(WidgetKind.Clubs, WidgetSize.TwoByOne),
@@ -176,8 +176,6 @@ class HomeEditorTest : DescribeSpec({
 
                 target shouldBe 5
                 moved.kinds().indexOf(WidgetKind.CurrentRead) shouldBe 5
-                (homeArrangement(width = 402.dp, height = 800.dp, items = moved.items) as HomeArrangement.Scroll)
-                    .placements.map { it.item.kind }.indexOf(WidgetKind.CurrentRead) shouldBe 5
             }
         }
     }

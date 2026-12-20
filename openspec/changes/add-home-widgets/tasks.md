@@ -57,7 +57,7 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - screenshot tests in `screenshotTest` for the Starting Set at 412dp and 851dp, in Atrium and Light.
 - [x] 3.4 The widgets under `feature/home/widgets/`, with the same states as 2.4. Current Read reuses `ContinueCards`' hero. Unit tests mirror 2.4.
 - [x] 3.5 Edit mode: − badges, outlines, no jiggle, the size bottom sheet with its Options row and no remove button, the empty + outline, the Add a Widget sheet with its size page, and long-press reordering. The layout is saved on Done. Device tests in `androidTest` mirror 2.5's flows.
-- [x] 3.6 `feature/you/YouScreen.kt` gets the section list and the "Start on Library" toggle, as in 2.6. Device tests cover the list with clubs and requests off, and the toggle restoring Library, Search, Stats, You.
+- [x] 3.6 `feature/you/YouScreen.kt` gets the section list and the "Start on Library" toggle, as in 2.6. Device tests (`YouScreenTest`) cover the list with clubs and requests off and the switch; unit tests (`ShellTabTest`, `ShellViewModelTest`) cover the toggle swapping the bar to Library, Search, Stats, You.
 
 ## 4. Design system and Figma
 

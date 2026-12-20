@@ -17,7 +17,6 @@ class ShellViewModelTest : DescribeSpec({
 
     describe("the tabs the shell shows") {
 
-        // Scenario: home-screen › Toggle on
         it("are the bar with Home when Start on Library is off") {
             ShellViewModel(TestHomePreferencesStore(initialStartOnLibrary = false)).bar.value shouldBe ShellTab.Bar
         }

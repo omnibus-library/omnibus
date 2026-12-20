@@ -53,7 +53,6 @@ class DefaultClubsRepositoryTest : DescribeSpec({
         }
 
         context("when an admin has turned clubs off") {
-            // Scenario: home-widgets › Clubs turned off
             it("is Disabled for a 403 whose body is clubs_disabled") {
                 withScriptedServer {
                     script.answer(403, "clubs_disabled")
@@ -64,7 +63,6 @@ class DefaultClubsRepositoryTest : DescribeSpec({
         }
 
         context("when the answer is not that clubs are off") {
-            // Scenario: home-widgets › Unknown is not off
             it("fails for any other 403, a 5xx, a 401 or a body that isn't clubs") {
                 withScriptedServer {
                     script.answer(403, "forbidden")

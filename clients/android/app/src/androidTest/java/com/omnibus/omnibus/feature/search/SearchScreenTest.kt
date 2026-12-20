@@ -279,7 +279,6 @@ class SearchScreenTest {
         assertEquals(listOf<SearchOpen>(SearchOpen.Route(SearchSeeAllRoute(SearchSectionKind.Books, "wood"))), opened)
     }
 
-    // Scenario: home-widgets › Search tapped
     @Test
     fun theFieldTakesFocusWhenAsked() {
         var focused = 0

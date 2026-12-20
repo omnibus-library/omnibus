@@ -222,7 +222,6 @@ class DefaultStatsRepositoryTest : DescribeSpec({
         }
 
         context("when the server sends the sessions and the daily minutes goal") {
-            // Scenario: home-widgets › Pick a figure
             it("reads the sessions, the minutes today and the minutes goal") {
                 val summary = summaryOf(
                     """{"as_of_day":"2026-03-15","heatmap":[],"sessions":14,""" +

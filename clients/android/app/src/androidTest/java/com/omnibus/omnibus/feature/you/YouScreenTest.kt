@@ -53,7 +53,17 @@ class YouScreenTest {
         assertEquals(YouSection.entries.toList(), opened)
     }
 
-    // Scenario: home-screen › Toggle on
+    // Scenario: home-screen › Stats from You
+    @Test
+    fun tappingStatsOnYouOpensStats() {
+        val opened = mutableListOf<YouSection>()
+        setYou(YouUIState(showsRequests = false), onOpenSection = { opened += it })
+
+        rule.onNodeWithTag(YouScreenTestTags.row(YouSection.Stats)).performScrollTo().performClick()
+
+        assertEquals(listOf(YouSection.Stats), opened)
+    }
+
     @Test
     fun startOnLibraryShowsItsSettingAndReportsAChange() {
         val changes = mutableListOf<Boolean>()
