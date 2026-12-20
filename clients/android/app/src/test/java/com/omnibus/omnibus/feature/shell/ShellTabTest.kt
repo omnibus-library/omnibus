@@ -12,6 +12,11 @@ class ShellTabTest : DescribeSpec({
             ShellTab.Bar shouldBe listOf(ShellTab.Home, ShellTab.Library, ShellTab.Search, ShellTab.You)
         }
 
+        // Scenario: home-screen › Library removed from Home
+        it("keep Library whichever widgets Home holds, because the bar is not built from Home's layout") {
+            listOf(ShellTab.bar(startOnLibrary = false), ShellTab.bar(startOnLibrary = true)).map { ShellTab.Library in it } shouldBe listOf(true, true)
+        }
+
         context("when Start on Library is off") {
             it("is the bar with Home in it") {
                 ShellTab.bar(startOnLibrary = false) shouldBe ShellTab.Bar

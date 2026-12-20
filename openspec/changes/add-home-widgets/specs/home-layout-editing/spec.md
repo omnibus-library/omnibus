@@ -7,7 +7,7 @@ How a reader changes their Home in the iOS and Android apps, and how the layout 
 ## ADDED Requirements
 
 ### Requirement: The pencil turns on edit mode
-Home SHALL have a pencil button that turns on edit mode, which replaces it with + and Done. In edit mode every widget SHALL show a − badge and a white outline. On iOS the widgets SHALL also jiggle, except the one whose size picker is open. Android SHALL not jiggle. With reduced motion on, iOS SHALL not jiggle either.
+Home SHALL have a pencil button that turns on edit mode, which replaces it with + and Done. In edit mode every widget SHALL show a − badge and a white outline, ink on a light theme. On iOS the widgets SHALL also jiggle, except the one whose size picker is open. Android SHALL not jiggle. With reduced motion on, iOS SHALL not jiggle either.
 
 #### Scenario: Enter edit mode on iOS
 - **WHEN** a reader taps the pencil on iOS

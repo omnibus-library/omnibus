@@ -6,11 +6,6 @@ import com.omnibus.omnibus.data.auth.randomCurrentUser
 import com.omnibus.omnibus.data.clubs.ClubsError
 import com.omnibus.omnibus.data.clubs.ClubsResult
 import com.omnibus.omnibus.data.clubs.TestClubsRepository
-import com.omnibus.omnibus.data.home.HomeItem
-import com.omnibus.omnibus.data.home.HomeLayout
-import com.omnibus.omnibus.data.home.WidgetKind
-import com.omnibus.omnibus.data.home.WidgetSize
-import com.omnibus.omnibus.data.home.encodeHomeLayout
 import com.omnibus.omnibus.data.home.local.TestHomePreferencesStore
 import com.omnibus.omnibus.data.library.randomBook
 import com.omnibus.omnibus.data.libraries.Library
@@ -25,7 +20,6 @@ import com.omnibus.omnibus.data.requests.TestRequestsRepository
 import com.omnibus.omnibus.data.requests.randomBookRequest
 import com.omnibus.omnibus.data.requests.randomRequestListing
 import io.kotest.core.spec.style.DescribeSpec
-import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -76,18 +70,6 @@ class YouViewModelTest : DescribeSpec({
             vm.shown()
 
             vm.uiState.value.sections shouldBe everything
-        }
-
-        context("when the Library widget is not on Home") {
-            // Scenario: home-screen › Library removed from Home
-            it("still list Library") {
-                val withoutLibrary = HomeLayout(listOf(HomeItem(WidgetKind.Stats, WidgetSize.TwoByOne)), WidgetKind.entries.toSet(), emptyMap())
-                val vm = sut(home = TestHomePreferencesStore(encodeHomeLayout(withoutLibrary)))
-
-                vm.shown()
-
-                vm.uiState.value.sections shouldContain YouSection.Library
-            }
         }
 
         context("when an admin has turned clubs off") {
