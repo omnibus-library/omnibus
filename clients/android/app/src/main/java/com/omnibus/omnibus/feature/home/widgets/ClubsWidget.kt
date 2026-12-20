@@ -33,7 +33,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -171,17 +170,14 @@ private fun ClubTile(card: ClubCard, size: WidgetSize, hasDots: Boolean, intents
             trailing = card.memberCount?.let { pluralStringResource(R.plurals.home_clubs_members, it.toInt(), it.toInt()) },
         )
         Row(Modifier.fillMaxWidth().height(if (size.rows > 1) 64.dp else 44.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (identity != null) {
+            card.book?.let { book ->
                 BookCover(
-                    identity,
+                    book.coverIdentity(),
                     Modifier
                         .fillMaxHeight()
                         .coverShadow(3.dp)
-                        .clickable { card.book?.let { intents.onOpenBook(it.uuid) } }
-                        .semantics {
-                            contentDescription = card.book?.displayTitle.orEmpty()
-                            role = Role.Button
-                        },
+                        .clickable(role = Role.Button) { intents.onOpenBook(book.uuid) }
+                        .semantics { contentDescription = book.displayTitle },
                     size = CoverSize.Sm,
                 )
             }

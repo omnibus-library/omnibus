@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import com.omnibus.omnibus.data.home.HomeItem
+import com.omnibus.omnibus.data.home.StatsFigure
 import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
@@ -17,6 +18,7 @@ import com.omnibus.omnibus.data.library.ProgressRecord
 import com.omnibus.omnibus.data.library.ResumePoint
 import com.omnibus.omnibus.feature.home.ui.HomeAddSheetContent
 import com.omnibus.omnibus.feature.home.ui.HomeSizeSheetContent
+import com.omnibus.omnibus.feature.stats.ui.shotOverall
 import com.omnibus.omnibus.screenshot.Shot
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import androidx.compose.foundation.background
@@ -131,6 +133,20 @@ fun HomeEditMode() {
             wash = wayOfKings,
             editing = true,
             hasNewKinds = false,
+        ),
+    )
+}
+
+/** Minutes today at 1×1 on a 360dp phone, with three digits: the number and its unit must stay on one line. */
+@PreviewTest
+@Preview(name = "Light", widthDp = 360, heightDp = 200)
+@Composable
+fun HomeStatsMinutesTodayOneByOne() {
+    val summary = shotOverall().copy(minutesToday = 125, minutesGoal = 180)
+    HomeShot(
+        HomeUiState(
+            items = listOf(HomeItem(WidgetKind.Stats, WidgetSize.OneByOne, mapOf("figure" to StatsFigure.MinutesToday.key))),
+            states = mapOf(WidgetKind.Stats to WidgetState.Loaded(WidgetData.Stats(summary, summary.activity))),
         ),
     )
 }

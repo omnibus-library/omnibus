@@ -64,17 +64,27 @@ class SeriesWidgetTest : DescribeSpec({
     }
 
     describe("where the series control sends the reader") {
+        fun withFormats(vararg formats: String) = randomBook().copy(formats = formats.toList(), bookFiles = emptyList())
 
-        it("is the reader for a book with an ebook, even when it has an audiobook too") {
-            seriesOpenFor(randomBook().copy(formats = listOf("epub", "m4b"))) shouldBe SeriesOpen.Reader
+
+        it("is the reader for a book with an epub, even when it has an audiobook too") {
+            seriesOpenFor(withFormats("epub", "m4b")) shouldBe SeriesOpen.Reader
         }
 
         it("is the player for a book that is only an audiobook") {
-            seriesOpenFor(randomBook().copy(formats = listOf("m4b"))) shouldBe SeriesOpen.Player
+            seriesOpenFor(withFormats("m4b")) shouldBe SeriesOpen.Player
         }
 
-        it("is the book's page for a book with neither, such as one the library only wants") {
-            seriesOpenFor(randomBook().copy(formats = emptyList())) shouldBe SeriesOpen.BookDetail
+        it("is the player for a book whose only ebook is one the reader can't open, such as a pdf") {
+            seriesOpenFor(withFormats("pdf", "m4b")) shouldBe SeriesOpen.Player
+        }
+
+        it("is the book's page for a book whose only format is one neither the reader nor the player opens") {
+            seriesOpenFor(withFormats("cbz")) shouldBe SeriesOpen.BookDetail
+        }
+
+        it("is the book's page for a book with no format, such as one the library only wants") {
+            seriesOpenFor(withFormats()) shouldBe SeriesOpen.BookDetail
         }
     }
 

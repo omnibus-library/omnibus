@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,11 +70,11 @@ internal fun seriesRow(series: SeriesProgress): SeriesRow {
     )
 }
 
-/** Where the Start or Resume control sends the reader: the reader for an ebook, else the player for an audiobook, else the book's page. */
+/** Where the Start or Resume control sends the reader: the reader for an EPUB, else the player for an audiobook, else the book's page. */
 internal enum class SeriesOpen { Reader, Player, BookDetail }
 
 internal fun seriesOpenFor(book: Book): SeriesOpen = when {
-    book.hasEbook -> SeriesOpen.Reader
+    book.hasEpub -> SeriesOpen.Reader
     book.hasAudiobook -> SeriesOpen.Player
     else -> SeriesOpen.BookDetail
 }
@@ -166,10 +165,9 @@ private fun SeriesControlPill(control: SeriesControl, next: Book, intents: HomeI
             SeriesOpen.BookDetail -> intents.onOpenBook(next.uuid)
         }
     }
-    // The touch target is 48dp tall while the pill stays as drawn.
-    Box(Modifier.minimumInteractiveComponentSize().clickable(role = Role.Button, onClick = open), contentAlignment = Alignment.Center) {
-        Box(Modifier.clip(CircleShape).background(palette.accent).padding(horizontal = 12.dp, vertical = 6.dp)) {
-            Text(label, style = uiTextStyle(12, FontWeight.SemiBold, palette.accentInk), maxLines = 1, softWrap = false)
-        }
+    Box(
+        Modifier.clip(CircleShape).background(palette.accent).clickable(role = Role.Button, onClick = open).padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Text(label, style = uiTextStyle(12, FontWeight.SemiBold, palette.accentInk), maxLines = 1, softWrap = false)
     }
 }

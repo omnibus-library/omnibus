@@ -21,12 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -117,11 +116,8 @@ private fun CoverRow(books: List<WantedBook>, intents: HomeIntents, modifier: Mo
                 Box(
                     Modifier
                         .width(width)
-                        .clickable { intents.onOpenBook(wanted.book.uuid) }
-                        .semantics {
-                            contentDescription = if (wanted.arrived) "$title, $arrived" else title
-                            role = Role.Button
-                        },
+                        .clickable(role = Role.Button) { intents.onOpenBook(wanted.book.uuid) }
+                        .semantics { contentDescription = if (wanted.arrived) "$title, $arrived" else title },
                 ) {
                     BookCover(identity = wanted.book.coverIdentity(), modifier = Modifier.width(width).coverShadow(2.dp))
                     if (wanted.arrived) ArrivedMark(Modifier.align(Alignment.TopEnd).padding(3.dp))
@@ -131,12 +127,15 @@ private fun CoverRow(books: List<WantedBook>, intents: HomeIntents, modifier: Mo
     }
 }
 
-/** The mark on a cover the library now holds. Its words ride on the cover's own node, so it is silent. */
+/** The test tag of the mark on a cover the library now holds. */
+internal const val ARRIVED_MARK_TAG = "home-wishlist-arrived-mark"
+
+/** The mark on a cover the library now holds. Its words ride on the cover's own node. */
 @Composable
 private fun ArrivedMark(modifier: Modifier = Modifier) {
     val palette = OmnibusTheme.palette
     Box(
-        modifier.size(14.dp).clip(CircleShape).background(palette.ok).clearAndSetSemantics {},
+        modifier.size(14.dp).clip(CircleShape).background(palette.ok).testTag(ARRIVED_MARK_TAG),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = palette.accentInk, modifier = Modifier.size(9.dp))

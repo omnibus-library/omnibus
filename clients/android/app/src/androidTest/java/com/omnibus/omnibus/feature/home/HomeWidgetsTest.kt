@@ -4,14 +4,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
@@ -21,10 +27,6 @@ import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.data.library.Book
-import com.omnibus.omnibus.data.library.Creator
-import com.omnibus.omnibus.data.library.ProgressFormat
-import com.omnibus.omnibus.data.library.ProgressRecord
-import com.omnibus.omnibus.data.library.ResumePoint
 import com.omnibus.omnibus.data.library.Shelf
 import com.omnibus.omnibus.data.library.ShelfKind
 import com.omnibus.omnibus.data.library.ShelfPreview
@@ -37,31 +39,18 @@ import com.omnibus.omnibus.data.requests.RequestState
 import com.omnibus.omnibus.data.requests.RequestSummary
 import com.omnibus.omnibus.data.requests.RequestViewer
 import com.omnibus.omnibus.data.wishlist.WantedBook
+import com.omnibus.omnibus.feature.home.widgets.ARRIVED_MARK_TAG
 import com.omnibus.omnibus.feature.home.widgets.HomeWidget
 import com.omnibus.omnibus.feature.home.widgets.headerTag
 import com.omnibus.omnibus.feature.home.widgets.nudgeTag
 import com.omnibus.omnibus.feature.home.widgets.retryTag
+import com.omnibus.omnibus.feature.home.widgets.widgetTag
+import com.omnibus.omnibus.feature.library.ui.ContinueTestTags
+import com.omnibus.omnibus.feature.requests.requestWording
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-
-private fun book(uuid: String, title: String) = Book(
-    id = 1,
-    uniqueIdentifier = uuid,
-    filename = "$title.epub",
-    title = title,
-    creators = listOf(Creator(name = "Author", role = null, fileAs = null, id = null)),
-    coverUrl = null,
-    accent = null,
-    formats = listOf("epub"),
-    series = null,
-    seriesIndex = null,
-    hasPhysical = false,
-    addedAt = null,
-    lastInteractedAt = null,
-    bookFiles = emptyList(),
-)
 
 private val Dune = book("dune", "Dune")
 
@@ -87,7 +76,7 @@ class HomeWidgetsTest {
 
     private fun string(id: Int, vararg args: Any): String = InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
 
-    /** One widget in a cell of its size, each cell narrower than any window a test runs in. */
+    /** One widget in a cell of its size, each cell no wider than a 360dp phone gives. */
     private fun show(
         item: HomeItem,
         data: WidgetData?,
@@ -137,6 +126,26 @@ class HomeWidgetsTest {
         assertEquals(1, opened)
     }
 
+    // Scenario: home-widgets › Two books in progress
+    @Test
+    fun twoBooksInProgressShowTheLatestWithTwoDotsAndASwipeShowsTheOther() {
+        show(
+            HomeItem(WidgetKind.CurrentRead, WidgetSize.TwoByOne),
+            WidgetData.CurrentRead(listOf(resumePoint(Dune), resumePoint(book("emma", "Emma")))),
+        )
+
+        rule.onNodeWithText("Dune").assertIsDisplayed()
+        rule.onAllNodesWithText("Emma").assertCountEquals(0)
+        rule.onNodeWithTag(ContinueTestTags.dot(0)).assertExists()
+        rule.onNodeWithTag(ContinueTestTags.dot(1)).assertExists()
+        rule.onAllNodesWithTag(ContinueTestTags.dot(2)).assertCountEquals(0)
+
+        rule.onNodeWithTag(widgetTag(WidgetKind.CurrentRead)).performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+
+        rule.onNodeWithText("Emma").assertIsDisplayed()
+    }
+
     // Scenario: home-widgets › Nothing in progress
     @Test
     fun nothingInProgressShowsANudgeThatOpensTheLibrary() {
@@ -170,7 +179,7 @@ class HomeWidgetsTest {
             viewer = RequestViewer(id = 1, canStart = true, canChoose = false),
         )
 
-        rule.onNodeWithText(string(R.string.requests_list_add)).assertExists()
+        rule.onNodeWithText(string(R.string.requests_list_add)).assertIsDisplayed()
     }
 
     // Scenario: home-widgets › Book arrived
@@ -181,8 +190,12 @@ class HomeWidgetsTest {
             WidgetData.Wishlist(listOf(WantedBook(Dune, arrived = true), WantedBook(book("emma", "Emma"), arrived = false))),
         )
 
-        rule.onNodeWithContentDescription(string(R.string.home_wishlist_arrived), substring = true).assertExists()
+        val dune = "Dune, ${string(R.string.home_wishlist_arrived)}"
+        rule.onNodeWithContentDescription(dune).assertExists()
         rule.onNodeWithContentDescription("Emma").assertExists()
+        // The mark is on Dune's cover and on no other.
+        rule.onNode(hasTestTag(ARRIVED_MARK_TAG) and hasAnyAncestor(hasContentDescription(dune)), useUnmergedTree = true).assertExists()
+        rule.onAllNodesWithTag(ARRIVED_MARK_TAG, useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Test
@@ -218,9 +231,20 @@ class HomeWidgetsTest {
     }
 
     @Test
+    fun aWiderRequestsWidgetsPieSaysItsTotalAndTheGroupsItsLegendLeavesOut() {
+        val wording = requestWording(InstrumentationRegistry.getInstrumentation().targetContext.resources)
+        show(
+            HomeItem(WidgetKind.Requests, WidgetSize.TwoByOne),
+            WidgetData.Requests(RequestSummary(looking = 3, choose = 1, chosen = 0, onItsWay = 2, ready = 7, stuck = 4, cancelled = 0), emptyList()),
+            viewer = RequestViewer(id = 1, canStart = true, canChoose = true),
+        )
+
+        rule.onNodeWithContentDescription("17, ${wording.groupStuck} 4, ${wording.groupReady} 7").assertExists()
+    }
+
+    @Test
     fun aOneByOneCurrentReadNamesItsBook() {
-        val record = ProgressRecord(Dune.uuid, ProgressFormat.Reading, null, null, 10.0, 0, null, null, null, null)
-        show(HomeItem(WidgetKind.CurrentRead, WidgetSize.OneByOne), WidgetData.CurrentRead(listOf(ResumePoint(record, Dune, null, null, null))))
+        show(HomeItem(WidgetKind.CurrentRead, WidgetSize.OneByOne), WidgetData.CurrentRead(listOf(resumePoint(Dune))))
 
         rule.onNodeWithContentDescription("Dune").assertExists()
     }
@@ -237,7 +261,8 @@ class HomeWidgetsTest {
     }
 
     private companion object {
-        val CELL = 96.dp
-        val GUTTER = 12.dp
+        /** The cell a 360dp phone gives, so a widget is drawn at the size it has on a real screen. */
+        val CELL = cellSize(360.dp)
+        val GUTTER = HomeGutter
     }
 }

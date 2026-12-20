@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -81,12 +80,6 @@ internal fun requestsPie(summary: RequestSummary, viewer: RequestViewer): List<P
         .sortedBy { it.group }
 }
 
-/** The slices a legend has room to name, and the ones it doesn't, which the pie's description names instead. */
-internal data class LegendSplit(val shown: List<PieSlice>, val dropped: List<PieSlice>)
-
-/** Names every slice in the legend when [room] rows allow it, else the first [room] and leaves the rest to the pie's description. */
-internal fun legendSplit(slices: List<PieSlice>, room: Int): LegendSplit = LegendSplit(slices.take(room), slices.drop(room))
-
 /** The newest [limit] of [listings], newest first: the viewer's own for [RequestScope.Mine], every reader's for Everyone. */
 internal fun requestsListing(
     listings: List<RequestListing>,
@@ -127,13 +120,14 @@ private fun RequestsContent(item: HomeItem, data: WidgetData.Requests, viewer: R
     val size = item.size
     val scope = RequestScope.fromWire(item.optionValue())
     val slices = remember(data, viewer) { requestsPie(data.summary, viewer) }
-    val split = legendSplit(slices, if (size == WidgetSize.OneByOne) 0 else LEGEND_ROWS)
     if (size == WidgetSize.OneByOne) {
         Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClick = intents.onOpenRequests).padding(Spacing.md)) {
-            Pie(slices, split.dropped, Modifier.fillMaxSize().aspectRatio(1f).align(Alignment.Center))
+            Pie(slices, notInLegend = slices, namesWidget = true, Modifier.fillMaxSize().aspectRatio(1f).align(Alignment.Center))
         }
         return
     }
+    // Three rows fit a 2×1; the groups after them are in the pie's description instead.
+    val legend = slices.take(LEGEND_ROWS)
     Column(Modifier.fillMaxSize().clipToBounds().padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         WidgetHeader(
             kind = WidgetKind.Requests,
@@ -141,22 +135,23 @@ private fun RequestsContent(item: HomeItem, data: WidgetData.Requests, viewer: R
             trailing = stringResource(if (scope == RequestScope.Mine) R.string.home_requests_scope_mine else R.string.home_requests_scope_everyone),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            Pie(slices, split.dropped, Modifier.size(if (size.rows > 1) 64.dp else 60.dp))
-            Legend(split.shown)
+            Pie(slices, notInLegend = slices.drop(LEGEND_ROWS), namesWidget = false, Modifier.size(if (size.rows > 1) 64.dp else 60.dp))
+            Legend(legend)
         }
         if (size.rows > 1) RequestList(item, data, viewer, scope, intents)
     }
 }
 
 @Composable
-private fun Pie(slices: List<PieSlice>, notInLegend: List<PieSlice>, modifier: Modifier = Modifier) {
+private fun Pie(slices: List<PieSlice>, notInLegend: List<PieSlice>, namesWidget: Boolean, modifier: Modifier = Modifier) {
     val palette = OmnibusTheme.palette
     val wording = rememberRequestWording()
     val total = slices.sumOf { it.count }
     val colors = slices.map { it.group.tone.color(palette) }
-    // One node for the pie: the widget's name, the total, and every group the legend has no room for.
+    // One node for the pie: the total and every group the legend has no room for, led by the widget's name where no header says it.
+    val name = stringResource(R.string.home_widget_requests)
     val description = (
-        listOf(stringResource(R.string.home_widget_requests), total.toString()) +
+        listOfNotNull(name.takeIf { namesWidget }, total.toString()) +
             notInLegend.map { "${groupLabel(it.group, wording)} ${it.count}" }
         ).joinToString(", ")
     Box(modifier.clearAndSetSemantics { contentDescription = description }, contentAlignment = Alignment.Center) {
@@ -240,14 +235,11 @@ private fun RequestList(item: HomeItem, data: WidgetData.Requests, viewer: Reque
 @Composable
 private fun RequestButton(onClick: () -> Unit) {
     val palette = OmnibusTheme.palette
-    // The touch target is 48dp tall while the pill stays as drawn.
-    Box(Modifier.minimumInteractiveComponentSize().clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.CenterStart) {
-        Box(Modifier.clip(CircleShape).background(palette.accent).padding(horizontal = 12.dp, vertical = 6.dp)) {
-            Text(
-                text = stringResource(R.string.requests_list_add),
-                style = uiTextStyle(12, FontWeight.SemiBold, palette.accentInk),
-                maxLines = 1,
-            )
-        }
+    Box(Modifier.clip(CircleShape).background(palette.accent).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Text(
+            text = stringResource(R.string.requests_list_add),
+            style = uiTextStyle(12, FontWeight.SemiBold, palette.accentInk),
+            maxLines = 1,
+        )
     }
 }

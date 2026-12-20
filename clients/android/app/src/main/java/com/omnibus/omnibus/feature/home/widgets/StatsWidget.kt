@@ -93,7 +93,7 @@ internal fun StatsWidget(
 @Composable
 private fun StatsContent(size: WidgetSize, data: WidgetData.Stats, headline: Headline, intents: HomeIntents) {
     val palette = OmnibusTheme.palette
-    val (value, caption) = headlineText(headline)
+    val text = headlineText(headline)
     val bars = remember(data) { weekBars(data.activity, data.summary.asOfDay) }
     Column(
         Modifier.fillMaxSize().clickable(role = Role.Button, onClick = intents.onOpenStats).padding(Spacing.md),
@@ -102,25 +102,35 @@ private fun StatsContent(size: WidgetSize, data: WidgetData.Stats, headline: Hea
         if (size != WidgetSize.OneByOne) WidgetHeader(WidgetKind.Stats, onClick = null)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Column(Modifier.weight(1f)) {
-                Text(value, style = displayTextStyle(if (size == WidgetSize.OneByOne) 28 else 34, palette.ink0))
-                Text(caption, style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 2)
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(text.value, style = displayTextStyle(if (size == WidgetSize.OneByOne) 28 else 34, palette.ink0), maxLines = 1, softWrap = false)
+                    // The unit is small and beside the number, so a 1×1 holds both on one line.
+                    text.unit?.let { Text(it, style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 1, modifier = Modifier.padding(bottom = 5.dp)) }
+                }
+                Text(text.caption, style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 2)
             }
             if (size != WidgetSize.OneByOne) WeekBars(bars, Modifier.weight(1f).height(if (size.rows > 1) 72.dp else 40.dp))
         }
     }
 }
 
-/** The headline's big number and the words that go with it. */
+/** The headline's big [value], its [unit] when the number needs one beside it, and the [caption] under it. */
+private data class HeadlineText(val value: String, val unit: String?, val caption: String)
+
 @Composable
-private fun headlineText(headline: Headline): Pair<String, String> = when (headline) {
-    is Headline.Streak -> headline.days.toString() to stringResource(R.string.home_stats_streak)
-    is Headline.BooksThisYear -> headline.books.toString() to stringResource(R.string.home_stats_books_this_year)
-    is Headline.Sessions -> headline.sessions.toString() to stringResource(R.string.home_stats_sessions)
-    is Headline.Hours -> stringResource(R.string.home_stats_hours_value, headline.hours) to stringResource(R.string.home_stats_hours)
-    is Headline.Minutes -> stringResource(R.string.home_stats_minutes_value, headline.today) to when (headline.goal) {
-        null -> stringResource(R.string.home_stats_minutes_today)
-        else -> stringResource(R.string.home_stats_minutes_today_goal, headline.goal)
-    }
+private fun headlineText(headline: Headline): HeadlineText = when (headline) {
+    is Headline.Streak -> HeadlineText(headline.days.toString(), null, stringResource(R.string.home_stats_streak))
+    is Headline.BooksThisYear -> HeadlineText(headline.books.toString(), null, stringResource(R.string.home_stats_books_this_year))
+    is Headline.Sessions -> HeadlineText(headline.sessions.toString(), null, stringResource(R.string.home_stats_sessions))
+    is Headline.Hours -> HeadlineText(stringResource(R.string.home_stats_hours_value, headline.hours), null, stringResource(R.string.home_stats_hours))
+    is Headline.Minutes -> HeadlineText(
+        value = headline.today.toString(),
+        unit = stringResource(R.string.home_stats_minutes_unit),
+        caption = when (headline.goal) {
+            null -> stringResource(R.string.home_stats_minutes_today)
+            else -> stringResource(R.string.home_stats_minutes_today_goal, headline.goal)
+        },
+    )
 }
 
 @Composable
