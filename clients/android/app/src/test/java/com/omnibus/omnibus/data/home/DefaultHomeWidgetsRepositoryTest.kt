@@ -346,4 +346,12 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
                 listOf(WidgetResult.Failure, WidgetResult.NoServer)
         }
     }
+
+    describe("loading Search and Scanner") {
+        it("is always ready, since a shortcut has nothing to load") {
+            listOf(WidgetKind.Search, WidgetKind.Scanner).forEach { kind ->
+                sut().load(HomeItem(kind, WidgetSize.TwoByOne)) shouldBe WidgetResult.Success(WidgetData.Shortcut)
+            }
+        }
+    }
 })

@@ -35,7 +35,8 @@ internal fun HomeWidget(
 
         WidgetKind.Series -> SeriesWidget(item, state, intents, modifier)
 
-        // Kinds are added as their widgets land, and until then they show their loading frame.
-        else -> WidgetFrame(item.kind, item.size, WidgetState.Loading, onRetry = {}, modifier = modifier) {}
+        WidgetKind.Search -> SearchWidget(item, intents, modifier)
+
+        WidgetKind.Scanner -> ScannerWidget(item, intents, modifier)
     }
 }

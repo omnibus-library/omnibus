@@ -68,7 +68,7 @@ class StatsWidgetTest : DescribeSpec({
 
         context("when the server couldn't measure the minutes today") {
             it("is zero minutes") {
-                headline(StatsFigure.MinutesToday, randomStatsSummary().copy(minutesToday = null)) shouldBe
+                headline(StatsFigure.MinutesToday, randomStatsSummary().copy(minutesToday = null, minutesGoal = null)) shouldBe
                     Headline.Minutes(today = 0, goal = null)
             }
         }

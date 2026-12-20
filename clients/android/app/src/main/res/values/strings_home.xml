@@ -51,6 +51,8 @@
     <string name="home_series_up_next">Up next · Book %1$s · %2$s</string>
     <string name="home_series_start">Start</string>
     <string name="home_series_resume">Resume</string>
+    <string name="home_scanner_line">Scan a barcode to add or find a book</string>
+    <string name="home_scanner_button">Scan a barcode</string>
     <string name="home_shelves_empty">No shelves yet</string>
 
     <string name="home_widget_current_read">Current Read</string>

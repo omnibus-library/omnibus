@@ -26,7 +26,6 @@ import com.omnibus.omnibus.data.wishlist.WantedBook
 import com.omnibus.omnibus.data.wishlist.WishlistListResult
 import com.omnibus.omnibus.data.wishlist.WishlistRepository
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
@@ -63,6 +62,9 @@ sealed interface WidgetData {
 
     /** The series the reader is partway through, most recently read first. */
     data class Series(val series: List<SeriesProgress>) : WidgetData
+
+    /** What Search and Scanner hold: nothing, since a shortcut has no feed. */
+    data object Shortcut : WidgetData
 }
 
 /** How many covers a Library widget of [size] shows. A 1×1 shows only the library's size. */
@@ -122,8 +124,7 @@ class DefaultHomeWidgetsRepository @Inject constructor(
             WidgetKind.Shelves -> shelves()
             WidgetKind.Wishlist -> wishlist()
             WidgetKind.Series -> series()
-            // Kinds are added as their widgets land, and until then they never answer.
-            else -> awaitCancellation()
+            WidgetKind.Search, WidgetKind.Scanner -> WidgetResult.Success(WidgetData.Shortcut)
         }
         if (result is WidgetResult.Success) cache[CacheKey(item)] = result.data
         return result

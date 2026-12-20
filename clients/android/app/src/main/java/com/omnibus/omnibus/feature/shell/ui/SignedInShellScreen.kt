@@ -172,6 +172,8 @@ private fun SignedInShellContent(
     val seriesTitle = stringResource(R.string.home_widget_series)
     // The sort a Library widget asked the Library tab to open in, held until the Library applies it once.
     var requestedSort by remember { mutableStateOf<LibrarySortPreference?>(null) }
+    // Home's Search shortcut asks the Search tab to focus its field, once.
+    var focusSearch by remember { mutableStateOf(false) }
     // [asking] is the entry's own key: the tab is resolved when the link is tapped, not when the entry composed.
     val openDestination: (BookDetailDestination, NavKey) -> Unit = { destination, asking ->
         destination.dispatch(
@@ -264,6 +266,11 @@ private fun SignedInShellContent(
                                         onOpenWishlist = { navigator.navigateTo(BookDetailPlaceholderRoute(wishlistTitle), ShellTab.Home) },
                                         onOpenSeriesList = { navigator.navigateTo(BookDetailPlaceholderRoute(seriesTitle), ShellTab.Home) },
                                         onOpenSeries = { id, name -> navigator.navigateTo(SeriesDetailsRoute(id, name), ShellTab.Home) },
+                                        onOpenSearch = {
+                                            focusSearch = true
+                                            navigator.select(ShellTab.Search)
+                                        },
+                                        onOpenScanner = onOpenScanner,
                                     ),
                                 )
                             }
@@ -351,6 +358,8 @@ private fun SignedInShellContent(
                                 SearchScreen(
                                     resetKey = navigator.reselections(ShellTab.Search),
                                     onOpen = { openFromSearch(it, SearchRoot) },
+                                    focusField = focusSearch,
+                                    onFieldFocused = { focusSearch = false },
                                 )
                             }
                         }

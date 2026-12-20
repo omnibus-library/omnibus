@@ -30,4 +30,7 @@ internal data class HomeIntents(
     val onOpenWishlist: () -> Unit = {},
     val onOpenSeriesList: () -> Unit = {},
     val onOpenSeries: (seriesId: Long, name: String) -> Unit = { _, _ -> },
+    /** Opens the Search tab with its field focused. */
+    val onOpenSearch: () -> Unit = {},
+    val onOpenScanner: () -> Unit = {},
 )
