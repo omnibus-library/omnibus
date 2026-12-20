@@ -1,0 +1,28 @@
+//  CoverFan.swift
+//  Up to three covers fanned out, the first in front: a series, a shelf or a
+//  wishlist at a glance. `FannedCovers` is fixed to the club stage's size, so
+//  Home's small widgets draw their own at the width they have.
+
+import SwiftUI
+
+struct CoverFan: View {
+    let books: [Book]
+    /// The front cover's width.
+    var coverWidth: CGFloat = 40
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(books.prefix(3).enumerated().reversed()), id: \.offset) { index, book in
+                let side: CGFloat = index == 0 ? 0 : (index == 1 ? -1 : 1)
+                BookCover(identity: CoverIdentity(book), size: .sm, cornerRadius: 3)
+                    .frame(width: index == 0 ? coverWidth : coverWidth * 0.82)
+                    .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
+                    .rotationEffect(.degrees(Double(side) * 7), anchor: .bottom)
+                    .offset(x: side * coverWidth * 0.5, y: index == 0 ? 0 : 3)
+                    .zIndex(index == 0 ? 1 : 0)
+            }
+        }
+        .frame(width: coverWidth * 1.7, height: coverWidth * 1.5 + 3)
+        .accessibilityHidden(true)
+    }
+}

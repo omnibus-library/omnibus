@@ -52,14 +52,14 @@ extension WidgetState {
 }
 
 extension WidgetData {
-    var currentRead: [ResumePoint]? { if case let .currentRead(value) = self { value } else { nil } }
-    var clubs: [ClubSummary]? { if case let .clubs(value) = self { value } else { nil } }
-    var requests: RequestsData? { if case let .requests(value) = self { value } else { nil } }
-    var wishlist: [WishlistBook]? { if case let .wishlist(value) = self { value } else { nil } }
-    var stats: StatsData? { if case let .stats(value) = self { value } else { nil } }
-    var library: LibraryData? { if case let .library(value) = self { value } else { nil } }
-    var shelves: [ShelfPreview]? { if case let .shelves(value) = self { value } else { nil } }
-    var series: [SeriesInProgress]? { if case let .series(value) = self { value } else { nil } }
+    var asCurrentRead: [ResumePoint]? { if case let .currentRead(value) = self { value } else { nil } }
+    var asClubs: [ClubSummary]? { if case let .clubs(value) = self { value } else { nil } }
+    var asRequests: RequestsData? { if case let .requests(value) = self { value } else { nil } }
+    var asWishlist: [WishlistBook]? { if case let .wishlist(value) = self { value } else { nil } }
+    var asStats: StatsData? { if case let .stats(value) = self { value } else { nil } }
+    var asLibrary: LibraryData? { if case let .library(value) = self { value } else { nil } }
+    var asShelves: [ShelfPreview]? { if case let .shelves(value) = self { value } else { nil } }
+    var asSeries: [SeriesInProgress]? { if case let .series(value) = self { value } else { nil } }
 }
 
 /// What sits at a widget header's trailing edge.
@@ -73,7 +73,10 @@ enum WidgetHeaderTrailing {
 struct WidgetFrame<Value, Content: View>: View {
     let item: HomeItem
     let state: WidgetState<Value>
-    var trailing: WidgetHeaderTrailing?
+    /// What the header says at its trailing edge, from what loaded.
+    var trailing: (Value) -> WidgetHeaderTrailing? = { _ in nil }
+    /// Whether the header shows once loaded; Current Read's cards state their own.
+    var showsHeader = true
     /// Opens the screen the widget summarises; the header is its button.
     let open: () -> Void
     let retry: () -> Void
@@ -87,10 +90,10 @@ struct WidgetFrame<Value, Content: View>: View {
             case .loading:
                 WidgetSkeleton(size: item.size)
             case .failed:
-                header
+                header(trailing: nil)
                 failure
             case let .loaded(value):
-                header
+                if showsHeader { header(trailing: trailing(value)) }
                 content(value)
             }
         }
@@ -100,7 +103,7 @@ struct WidgetFrame<Value, Content: View>: View {
         .clipShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
     }
 
-    private var header: some View {
+    private func header(trailing: WidgetHeaderTrailing?) -> some View {
         Button(action: open) {
             HStack(spacing: 6) {
                 Image(systemName: item.kind.icon)
@@ -113,7 +116,7 @@ struct WidgetFrame<Value, Content: View>: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 4)
-                trailingView
+                trailingView(trailing)
             }
             // The target is 44pt tall; the layout only keeps the 18pt of the row.
             .padding(.vertical, 13)
@@ -125,7 +128,7 @@ struct WidgetFrame<Value, Content: View>: View {
     }
 
     @ViewBuilder
-    private var trailingView: some View {
+    private func trailingView(_ trailing: WidgetHeaderTrailing?) -> some View {
         switch trailing {
         case let .label(text):
             Text(text.uppercased())

@@ -68,7 +68,12 @@ enum RequestsFlow {
     static let defaultFolds: [RequestGroupKey: Bool] = [.cancelled: true]
 
     static func groupKey(of request: BookRequest, viewer: RequestViewer) -> RequestGroupKey {
-        switch request.state {
+        groupKey(of: request.state, viewer: viewer)
+    }
+
+    /// The group a request in `state` files under, which a count of requests has no request to ask.
+    static func groupKey(of state: RequestState, viewer: RequestViewer) -> RequestGroupKey {
+        switch state {
         case .choose: viewer.canChoose ? .needsYou : .looking
         case .looking: .looking
         case .chosen, .onItsWay: .onItsWay

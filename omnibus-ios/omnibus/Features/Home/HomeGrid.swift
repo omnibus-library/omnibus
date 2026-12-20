@@ -38,16 +38,27 @@ struct HomeWidgetView: View {
     @Environment(\.openDestination) private var openDestination
 
     var body: some View {
-        if item.kind.hasFeed {
-            WidgetFrame(
-                item: item, state: model.state(for: item), open: open, retry: { model.retry(item) }
-            ) { _ in
-                EmptyView()
-            }
-        } else {
-            WidgetFrame(
-                item: item, state: WidgetState<Void>.loaded(()), open: open, retry: {}
-            ) { _ in
+        let state = model.state(for: item)
+        let retry = { model.retry(item) }
+        switch item.kind {
+        case .currentRead:
+            CurrentReadWidget(
+                item: item, state: state.compactMap(\.asCurrentRead), retry: retry,
+                pageShown: { model.pageShown(.currentRead, page: $0) })
+        case .clubs:
+            ClubsWidget(
+                item: item, state: state.compactMap(\.asClubs), retry: retry,
+                pageShown: { model.pageShown(.clubs, page: $0) })
+        case .requests:
+            RequestsWidget(item: item, state: state.compactMap(\.asRequests), retry: retry)
+        case .wishlist:
+            WishlistWidget(item: item, state: state.compactMap(\.asWishlist), retry: retry)
+        case .stats:
+            StatsWidget(item: item, state: state.compactMap(\.asStats), retry: retry)
+        case .library, .shelves, .series:
+            WidgetFrame(item: item, state: state, open: open, retry: retry) { _ in EmptyView() }
+        case .search, .scanner:
+            WidgetFrame(item: item, state: WidgetState<Void>.loaded(()), open: open, retry: {}) { _ in
                 EmptyView()
             }
         }
@@ -72,7 +83,7 @@ struct HomeWidgetView: View {
 
     /// Resumes the book Current Read leads with; with nothing in progress, opens the Library.
     private func openCurrentRead() {
-        guard case let .loaded(data) = model.state(for: item), let point = data.currentRead.map(currentReadCards)?.first else {
+        guard case let .loaded(data) = model.state(for: item), let point = data.asCurrentRead.map(currentReadCards)?.first else {
             Presentation.shared.requestedTab = .library
             return
         }

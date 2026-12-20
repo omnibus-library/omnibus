@@ -17,6 +17,10 @@ struct ContinueHero: View {
     /// title (matching the web hero) or via the long-press menu; the card's
     /// main tap resumes the book.
     var onOpenDetail: (Book) -> Void = { _ in }
+    /// Each card's inset in its page, where the host already insets the carousel (Home's grid does).
+    var horizontalInset: CGFloat?
+    /// Reports the index of the card the carousel settled on, for what follows the book shown.
+    var onPageChange: (Int) -> Void = { _ in }
 
     @Environment(\.palette) private var palette
     @State private var selected: ResumePoint.ID?
@@ -39,7 +43,7 @@ struct ContinueHero: View {
     /// Each card's inset within its page: wide enough, across a fold, that
     /// the gutter between two cards clears the hinge.
     private var cardInset: CGFloat {
-        max(Spacing.screen, (pageFold?.gap ?? 0) / 2 + Spacing.sm)
+        horizontalInset ?? max(Spacing.screen, (pageFold?.gap ?? 0) / 2 + Spacing.sm)
     }
 
     var body: some View {
@@ -92,6 +96,7 @@ struct ContinueHero: View {
         }
         // Two up, a card that led no page would scroll to a stop paging never makes.
         .onChange(of: perPage) { _, _ in selected = pageStart(of: selected) }
+        .onChange(of: selected) { _, id in onPageChange(points.firstIndex { $0.id == id } ?? 0) }
     }
 
     /// The card leading the page `id` is on, which is where the carousel can rest.

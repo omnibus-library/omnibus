@@ -125,7 +125,7 @@ private let fixtureStats: StatsData = {
     ]
     week.dailyGoals.minutes = DailyGoal(kind: "minutes", target: 45, current: 32, day: "2026-07-12")
     week.dailyGoals.minutesToday = 32
-    return StatsData(figure: week, week: week)
+    return StatsData(figure: week, week: week, month: week)
 }()
 
 /// Four shelves, the second a favorite.

@@ -27,6 +27,8 @@ struct StatsData: Sendable {
     var figure: StatsSummary
     /// The week the bars draw, which is `figure` itself unless the figure asks for more.
     var week: StatsSummary?
+    /// The month the 3x2's month column reads hours from.
+    var month: StatsSummary?
 }
 
 struct LibraryData: Sendable {
@@ -75,8 +77,7 @@ struct HomeFeeds: Sendable {
         case .currentRead: return mapReads(currentRead()) { WidgetData.currentRead($0) }
         case .clubs: return mapReads(clubs()) { WidgetData.clubs($0) }
         case .requests:
-            let scope = item.optionValue.flatMap(RequestScope.init(rawValue:)) ?? .mine
-            return mapReads(requests(scope)) { WidgetData.requests($0) }
+            return mapReads(requests(requestsScope(of: item))) { WidgetData.requests($0) }
         case .wishlist: return mapReads(wishlist()) { WidgetData.wishlist($0) }
         case .stats: return mapReads(stats(StatsFigure.from(item.optionValue))) { WidgetData.stats($0) }
         case .library:
@@ -203,15 +204,15 @@ private func liveRequests(_ scope: RequestScope) async throws -> RequestsData {
 
 private func liveStats(_ figure: StatsFigure) -> HomeStream<StatsData> {
     homeStream { continuation in
-        var week: StatsSummary?
+        var others: [StatsRange: StatsSummary] = [:]
         for try await read in UserDataService.stats(range: figure.range) {
-            if figure.range == .week {
-                week = read.value
-            } else if week == nil {
-                week = try? await firstValue(of: UserDataService.stats(range: .week))
+            for range in [StatsRange.week, .month] where range != figure.range && others[range] == nil {
+                others[range] = try? await firstValue(of: UserDataService.stats(range: range))
             }
-            continuation.yield(
-                CacheRead(value: StatsData(figure: read.value, week: week), isFresh: read.isFresh))
+            let data = StatsData(
+                figure: read.value, week: figure.range == .week ? read.value : others[.week],
+                month: figure.range == .month ? read.value : others[.month])
+            continuation.yield(CacheRead(value: data, isFresh: read.isFresh))
         }
     }
 }
