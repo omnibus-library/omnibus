@@ -127,15 +127,29 @@ internal fun HomeSizeSheet(
 ) {
     val palette = OmnibusTheme.palette
     HomeSheet(onClose, HomeSheetTags.SIZE_SHEET) { hideThen ->
-        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).padding(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text(
-                text = stringResource(R.string.home_edit_size_title, stringResource(item.kind.title())),
-                style = displayTextStyle(24, palette.ink0),
-                modifier = Modifier.semantics { heading() },
-            )
-            SizeChoices(item.kind, selected = item.size, onPick = { size -> hideThen { onResize(size) } })
-            item.kind.option?.let { OptionsRow(item, onOption) }
-        }
+        HomeSizeSheetContent(item, onResize = { size -> hideThen { onResize(size) } }, onOption = onOption)
+    }
+}
+
+/** The size sheet's content, without the sheet around it, so screenshots can draw it. */
+@Composable
+internal fun HomeSizeSheetContent(
+    item: HomeItem,
+    onResize: (WidgetSize) -> Unit,
+    onOption: (key: String, value: String) -> Unit,
+) {
+    val palette = OmnibusTheme.palette
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).padding(bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        Text(
+            text = stringResource(R.string.home_edit_size_title, stringResource(item.kind.title())),
+            style = displayTextStyle(24, palette.ink0),
+            modifier = Modifier.semantics { heading() },
+        )
+        SizeChoices(item.kind, selected = item.size, onPick = onResize)
+        item.kind.option?.let { OptionsRow(item, onOption) }
     }
 }
 
@@ -246,53 +260,72 @@ internal fun HomeAddSheet(
     onAdd: (WidgetKind, WidgetSize) -> Unit,
     onClose: () -> Unit,
 ) {
-    val palette = OmnibusTheme.palette
     var picked by rememberSaveable { mutableStateOf<WidgetKind?>(null) }
     var size by rememberSaveable { mutableStateOf<WidgetSize?>(null) }
     HomeSheet(onClose, HomeSheetTags.ADD_SHEET) { hideThen ->
-        val kind = picked
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).padding(bottom = Spacing.xl).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md),
-        ) {
-            if (kind == null) {
-                Text(stringResource(R.string.home_edit_add_title), style = displayTextStyle(26, palette.ink0), modifier = Modifier.semantics { heading() })
-                addable.forEach { widget ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable(role = Role.Button) {
-                                picked = widget.kind
-                                size = widget.startSize
-                            }
-                            .padding(vertical = Spacing.md)
-                            .testTag(HomeSheetTags.addable(widget.kind)),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(stringResource(widget.kind.title()), style = uiTextStyle(16, FontWeight.Medium, palette.ink0), modifier = Modifier.weight(1f))
-                        Icon(painterResource(R.drawable.ic_reader_chevron_right), contentDescription = null, tint = palette.ink3, modifier = Modifier.size(18.dp))
-                    }
-                }
-            } else {
-                TextLinkButton(
-                    text = stringResource(R.string.home_edit_add_back),
-                    color = palette.accent,
-                    size = 15,
-                    onClick = { picked = null },
-                )
-                Text(stringResource(kind.title()), style = displayTextStyle(26, palette.ink0), modifier = Modifier.semantics { heading() })
-                SizeChoices(kind, selected = size, onPick = { size = it })
-                Box(
+        HomeAddSheetContent(
+            addable = addable,
+            picked = picked,
+            size = size,
+            onPick = { widget ->
+                picked = widget.kind
+                size = widget.startSize
+            },
+            onSize = { size = it },
+            onBack = { picked = null },
+            onAdd = { kind, chosen -> hideThen { onAdd(kind, chosen) } },
+        )
+    }
+}
+
+/**
+ * The Add a Widget sheet's two pages, without the sheet around them: the list of [addable] while nothing is [picked], and
+ * the size page for [picked] once something is.
+ */
+@Composable
+internal fun HomeAddSheetContent(
+    addable: List<AddableWidget>,
+    picked: WidgetKind?,
+    size: WidgetSize?,
+    onPick: (AddableWidget) -> Unit,
+    onSize: (WidgetSize) -> Unit,
+    onBack: () -> Unit,
+    onAdd: (WidgetKind, WidgetSize) -> Unit,
+) {
+    val palette = OmnibusTheme.palette
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).padding(bottom = Spacing.xl).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        if (picked == null) {
+            Text(stringResource(R.string.home_edit_add_title), style = displayTextStyle(26, palette.ink0), modifier = Modifier.semantics { heading() })
+            addable.forEach { widget ->
+                Row(
                     Modifier
                         .fillMaxWidth()
-                        .background(palette.accent, CircleShape)
-                        .clickable(role = Role.Button) { size?.let { chosen -> hideThen { onAdd(kind, chosen) } } }
-                        .padding(vertical = 14.dp)
-                        .testTag(HomeSheetTags.ADD_TO_HOME),
-                    contentAlignment = Alignment.Center,
+                        .clickable(role = Role.Button) { onPick(widget) }
+                        .padding(vertical = Spacing.md)
+                        .testTag(HomeSheetTags.addable(widget.kind)),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.home_edit_add_to_home), style = uiTextStyle(15, FontWeight.SemiBold, palette.accentInk))
+                    Text(stringResource(widget.kind.title()), style = uiTextStyle(16, FontWeight.Medium, palette.ink0), modifier = Modifier.weight(1f))
+                    Icon(painterResource(R.drawable.ic_reader_chevron_right), contentDescription = null, tint = palette.ink3, modifier = Modifier.size(18.dp))
                 }
+            }
+        } else {
+            TextLinkButton(text = stringResource(R.string.home_edit_add_back), color = palette.accent, size = 15, onClick = onBack)
+            Text(stringResource(picked.title()), style = displayTextStyle(26, palette.ink0), modifier = Modifier.semantics { heading() })
+            SizeChoices(picked, selected = size, onPick = onSize)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(palette.accent, CircleShape)
+                    .clickable(role = Role.Button) { size?.let { chosen -> onAdd(picked, chosen) } }
+                    .padding(vertical = 14.dp)
+                    .testTag(HomeSheetTags.ADD_TO_HOME),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(stringResource(R.string.home_edit_add_to_home), style = uiTextStyle(15, FontWeight.SemiBold, palette.accentInk))
             }
         }
     }
