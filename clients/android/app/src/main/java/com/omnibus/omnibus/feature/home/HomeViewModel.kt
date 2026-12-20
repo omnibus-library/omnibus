@@ -13,6 +13,7 @@ import com.omnibus.omnibus.data.home.HomeWidgetsRepository
 import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetResult
+import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.data.home.decodeHomeLayout
 import com.omnibus.omnibus.data.home.encodeHomeLayout
 import com.omnibus.omnibus.data.home.local.HomePreferencesStore
@@ -21,6 +22,9 @@ import com.omnibus.omnibus.data.home.visibleItems
 import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.data.library.BookAvailability
 import com.omnibus.omnibus.data.library.ProgressFormat
+import com.omnibus.omnibus.data.requests.NobodyViewer
+import com.omnibus.omnibus.data.requests.RequestViewer
+import com.omnibus.omnibus.data.requests.toRequestViewer
 import com.omnibus.omnibus.di.TimeSource
 import com.omnibus.omnibus.feature.library.ResumeTarget
 import com.omnibus.omnibus.feature.library.continueCardsOf
@@ -52,6 +56,7 @@ private val FirstSaveWait = 3.seconds
  *
  * @property items The widgets to draw, in layout order, with every unavailable one left out.
  * @property states Where each shown widget's data stands, by kind.
+ * @property viewer What the signed-in reader may do with requests, which the Requests widget offers by.
  * @property wash The book the top of Home takes its tone from, or null when no single book leads.
  * @property resetNotice Whether Home was just reset to its starting layout and says so once.
  * @property opening Where a tap sent the reader, for the screen to open once and then clear.
@@ -59,6 +64,7 @@ private val FirstSaveWait = 3.seconds
 data class HomeUiState(
     val items: List<HomeItem> = emptyList(),
     val states: Map<WidgetKind, WidgetState<WidgetData>> = emptyMap(),
+    val viewer: RequestViewer = NobodyViewer,
     val wash: Book? = null,
     val resetNotice: Boolean = false,
     val opening: HomeOpening? = null,
@@ -101,6 +107,7 @@ class HomeViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { follow() }
+        viewModelScope.launch { user.collect { signedIn -> _uiState.update { it.copy(viewer = signedIn.toRequestViewer()) } } }
         viewModelScope.launch { load() }
     }
 
@@ -193,8 +200,8 @@ class HomeViewModel @Inject constructor(
         hasCamera = camera.hasCamera,
     )
 
-    /** A widget's data depends on its kind and its options. */
-    private data class LoaderKey(val kind: WidgetKind, val options: Map<String, String>) {
-        constructor(item: HomeItem) : this(item.kind, item.options)
+    /** A widget's data depends on its kind, its size and its options. */
+    private data class LoaderKey(val kind: WidgetKind, val size: WidgetSize, val options: Map<String, String>) {
+        constructor(item: HomeItem) : this(item.kind, item.size, item.options)
     }
 }

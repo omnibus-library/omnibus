@@ -3,7 +3,14 @@ package com.omnibus.omnibus.data.home
 import com.omnibus.omnibus.data.library.LibraryRepository
 import com.omnibus.omnibus.data.library.RecentProgressResult
 import com.omnibus.omnibus.data.library.ResumePoint
+import com.omnibus.omnibus.data.requests.RequestListing
+import com.omnibus.omnibus.data.requests.RequestScope
+import com.omnibus.omnibus.data.requests.RequestSummary
+import com.omnibus.omnibus.data.requests.RequestsRepository
+import com.omnibus.omnibus.data.requests.RequestsResult
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -13,6 +20,9 @@ sealed interface WidgetData {
 
     /** The reader's books in progress, as the Library's Continue cards read them. */
     data class CurrentRead(val points: List<ResumePoint>) : WidgetData
+
+    /** The request counts, and the newest requests of every reader when the widget is tall enough to list them. */
+    data class Requests(val summary: RequestSummary, val listings: List<RequestListing>) : WidgetData
 }
 
 /** The outcome of loading one widget. */
@@ -42,6 +52,7 @@ interface HomeWidgetsRepository {
  */
 class DefaultHomeWidgetsRepository @Inject constructor(
     private val library: LibraryRepository,
+    private val requests: RequestsRepository,
 ) : HomeWidgetsRepository {
 
     private val cache = ConcurrentHashMap<CacheKey, WidgetData>()
@@ -51,6 +62,7 @@ class DefaultHomeWidgetsRepository @Inject constructor(
     override suspend fun load(item: HomeItem): WidgetResult {
         val result = when (item.kind) {
             WidgetKind.CurrentRead -> currentRead()
+            WidgetKind.Requests -> requests(item)
             // Kinds are added as their widgets land, and until then they never answer.
             else -> awaitCancellation()
         }
@@ -64,8 +76,22 @@ class DefaultHomeWidgetsRepository @Inject constructor(
         RecentProgressResult.NoServer -> WidgetResult.NoServer
     }
 
-    /** A widget's data depends on its kind and its options, such as the scope of Requests. */
-    private data class CacheKey(val kind: WidgetKind, val options: Map<String, String>) {
-        constructor(item: HomeItem) : this(item.kind, item.options)
+    /** Counts the reader's own requests or everyone's, and lists the newest when the widget has two rows to show them in. */
+    private suspend fun requests(item: HomeItem): WidgetResult = coroutineScope {
+        val counted = async { requests.summary(RequestScope.fromWire(item.optionValue())) }
+        val listed = if (item.size.rows > 1) async { requests.list() } else null
+        val summary = counted.await()
+        val listings = listed?.await() ?: RequestsResult.Success(emptyList())
+        when {
+            summary is RequestsResult.NoServer || listings is RequestsResult.NoServer -> WidgetResult.NoServer
+            summary is RequestsResult.Success && listings is RequestsResult.Success ->
+                WidgetResult.Success(WidgetData.Requests(summary.value, listings.value))
+            else -> WidgetResult.Failure
+        }
+    }
+
+    /** A widget's data depends on its kind, its size and its options, such as the scope of Requests. */
+    private data class CacheKey(val kind: WidgetKind, val size: WidgetSize, val options: Map<String, String>) {
+        constructor(item: HomeItem) : this(item.kind, item.size, item.options)
     }
 }

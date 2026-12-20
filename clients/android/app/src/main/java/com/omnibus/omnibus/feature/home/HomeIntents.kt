@@ -10,4 +10,7 @@ internal data class HomeIntents(
     val onPageShown: (WidgetKind, page: Int) -> Unit = { _, _ -> },
     val onOpenBook: (uuid: String) -> Unit = {},
     val onOpenLibrary: () -> Unit = {},
+    val onOpenRequests: () -> Unit = {},
+    val onOpenRequest: (bookUuid: String) -> Unit = {},
+    val onAddRequest: () -> Unit = {},
 )

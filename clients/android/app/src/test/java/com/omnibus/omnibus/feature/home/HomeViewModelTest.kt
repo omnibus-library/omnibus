@@ -18,6 +18,7 @@ import com.omnibus.omnibus.data.library.about
 import com.omnibus.omnibus.data.library.randomBook
 import com.omnibus.omnibus.data.library.randomResumePoint
 import com.omnibus.omnibus.data.library.withRecord
+import com.omnibus.omnibus.data.requests.toRequestViewer
 import com.omnibus.omnibus.feature.library.ResumeTarget
 import com.omnibus.omnibus.feature.library.cardId
 import com.omnibus.omnibus.testing.TestTimeSource
@@ -163,6 +164,15 @@ class HomeViewModelTest : DescribeSpec({
 
                 vm.kinds() shouldBe listOf(WidgetKind.Stats)
             }
+        }
+    }
+
+    describe("the reader's request permissions") {
+        it("are the signed-in reader's, so Request a book shows only to one who can start requests") {
+            val user = randomCurrentUser()
+            val auth = TestAuthRepository().apply { currentUserState.value = user }
+
+            sut(auth = auth).uiState.value.viewer shouldBe user.toRequestViewer()
         }
     }
 

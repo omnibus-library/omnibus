@@ -241,6 +241,8 @@ private fun SignedInShellContent(
                                     onOpenPlayer = { uuid, fileId -> onOpenPlayer(uuid, fileId, null) },
                                     onOpenBook = { navigator.navigateTo(BookDetailRoute(it), ShellTab.Home) },
                                     onOpenLibrary = { navigator.select(ShellTab.Library) },
+                                    onOpenRequests = { navigator.navigateTo(RequestsRoute, ShellTab.Home) },
+                                    onOpenRequest = { navigator.navigateTo(BookRequestRoute(it), ShellTab.Home) },
                                 )
                             }
                         }

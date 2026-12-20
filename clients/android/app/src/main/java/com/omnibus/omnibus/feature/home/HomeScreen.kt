@@ -22,7 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -36,10 +39,15 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.home.HomeItem
+import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.feature.home.ui.HomeGrid
 import com.omnibus.omnibus.feature.library.ResumeTarget
+import com.omnibus.omnibus.feature.requests.add.AddRequestSheet
+import com.omnibus.omnibus.feature.requests.add.AddRequestViewModel
+import com.omnibus.omnibus.feature.requests.rememberRequestWording
+import com.omnibus.omnibus.feature.requests.requestedBooks
 import com.omnibus.omnibus.feature.library.ui.coverIdentity
 import com.omnibus.omnibus.feature.library.ui.isLightGround
 import com.omnibus.omnibus.feature.home.widgets.HomeWidget
@@ -62,6 +70,8 @@ private val WashHeight = 420.dp
  * @param onOpenPlayer Opens the player for a book, at the given file or the saved one when it is null.
  * @param onOpenBook Opens a book's page.
  * @param onOpenLibrary Opens the Library tab.
+ * @param onOpenRequests Opens the Requests list.
+ * @param onOpenRequest Opens a book's request page, which also follows a request started from the Request a book sheet.
  */
 @Composable
 fun HomeScreen(
@@ -69,10 +79,22 @@ fun HomeScreen(
     onOpenPlayer: (bookUuid: String, bookFileId: Long?) -> Unit,
     onOpenBook: (bookUuid: String) -> Unit,
     onOpenLibrary: () -> Unit,
+    onOpenRequests: () -> Unit,
+    onOpenRequest: (bookUuid: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
+    addRequestViewModel: AddRequestViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val addState by addRequestViewModel.uiState.collectAsState()
+    var showsAddRequest by rememberSaveable { mutableStateOf(false) }
+    val wording = rememberRequestWording()
+    // The books whose ebook request is going, when the Requests widget has listed them, so one opens rather than starts again.
+    val requested = remember(uiState.states[WidgetKind.Requests]) {
+        (((uiState.states[WidgetKind.Requests] as? WidgetState.Loaded)?.value) as? WidgetData.Requests)
+            ?.let { requestedBooks(it.listings) }
+            .orEmpty()
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val resetMessage = stringResource(R.string.home_reset_notice)
 
@@ -99,14 +121,44 @@ fun HomeScreen(
         }
     }
 
+    // A start that succeeded hides the sheet, then opens the request page from Home's own stack.
+    LaunchedEffect(addState.pendingOpen) {
+        addState.pendingOpen?.let { uuid ->
+            showsAddRequest = false
+            onOpenRequest(uuid)
+            addRequestViewModel.opened()
+        }
+    }
+
     val intents = HomeIntents(
         onResume = viewModel::resume,
         onRetry = viewModel::retry,
         onPageShown = viewModel::pageShown,
         onOpenBook = onOpenBook,
         onOpenLibrary = onOpenLibrary,
+        onOpenRequests = onOpenRequests,
+        onOpenRequest = onOpenRequest,
+        onAddRequest = {
+            addRequestViewModel.updateQuery("")
+            showsAddRequest = true
+        },
     )
     HomeScreenContent(uiState, snackbarHostState, intents, modifier)
+    if (showsAddRequest) {
+        AddRequestSheet(
+            uiState = addState,
+            requested = requested,
+            wording = wording,
+            onQueryChange = addRequestViewModel::updateQuery,
+            onRequestLibrary = { addRequestViewModel.startFromLibrary(it.uuid) },
+            onRequestRecord = { addRequestViewModel.startFromRecord(it, requested) },
+            onOpen = { uuid ->
+                showsAddRequest = false
+                onOpenRequest(uuid)
+            },
+            onClose = { showsAddRequest = false },
+        )
+    }
 }
 
 /** Home's layout, without the ViewModel. Internal so screenshot tests can render each state. */
@@ -135,7 +187,7 @@ internal fun HomeScreenContent(
                 }
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     HomeGrid(arrangement) { item ->
-                        HomeWidget(item, uiState.states[item.kind] ?: WidgetState.Loading, intents)
+                        HomeWidget(item, uiState.states[item.kind] ?: WidgetState.Loading, uiState.viewer, intents)
                     }
                     Spacer(Modifier.height(HomeMargin))
                 }

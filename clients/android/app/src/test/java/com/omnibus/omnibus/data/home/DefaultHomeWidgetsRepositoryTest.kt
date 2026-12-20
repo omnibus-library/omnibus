@@ -4,12 +4,21 @@ import com.omnibus.omnibus.data.library.LibraryError
 import com.omnibus.omnibus.data.library.RecentProgressResult
 import com.omnibus.omnibus.data.library.TestLibraryRepository
 import com.omnibus.omnibus.data.library.randomResumePoint
+import com.omnibus.omnibus.data.requests.RequestScope
+import com.omnibus.omnibus.data.requests.RequestsError
+import com.omnibus.omnibus.data.requests.RequestsResult
+import com.omnibus.omnibus.data.requests.TestRequestsRepository
+import com.omnibus.omnibus.data.requests.randomRequestListing
+import com.omnibus.omnibus.data.requests.randomRequestSummary
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 
 class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
 
-    fun sut(library: TestLibraryRepository = TestLibraryRepository()) = DefaultHomeWidgetsRepository(library)
+    fun sut(
+        library: TestLibraryRepository = TestLibraryRepository(),
+        requests: TestRequestsRepository = TestRequestsRepository(),
+    ) = DefaultHomeWidgetsRepository(library, requests)
 
     val currentRead = HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo)
 
@@ -58,6 +67,72 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
                 val library = TestLibraryRepository().apply { defaultRecentProgress = RecentProgressResult.NoServer }
 
                 sut(library).load(currentRead) shouldBe WidgetResult.NoServer
+            }
+        }
+    }
+
+    describe("loading Requests") {
+
+        fun requestsItem(size: WidgetSize, scope: String? = null) =
+            HomeItem(WidgetKind.Requests, size, scope?.let { mapOf("scope" to it) } ?: emptyMap())
+
+        context("when the widget is small") {
+            it("counts the reader's own requests and lists none") {
+                val summary = randomRequestSummary()
+                val requests = TestRequestsRepository().apply { answer("summary", RequestsResult.Success(summary)) }
+
+                sut(requests = requests).load(requestsItem(WidgetSize.TwoByOne)) shouldBe
+                    WidgetResult.Success(WidgetData.Requests(summary, emptyList()))
+
+                requests.calls.map { it.function to it.args } shouldBe listOf("summary" to listOf(RequestScope.Mine))
+            }
+        }
+
+        context("when the widget's scope option is Everyone") {
+            // Scenario: home-widgets › Switch to Everyone
+            it("counts every reader's requests") {
+                val requests = TestRequestsRepository().apply { answer("summary", RequestsResult.Success(randomRequestSummary())) }
+
+                sut(requests = requests).load(requestsItem(WidgetSize.OneByOne, scope = "everyone"))
+
+                requests.callsTo("summary").single().args shouldBe listOf(RequestScope.Everyone)
+            }
+        }
+
+        context("when the widget is tall enough to list requests") {
+            it("also reads the newest requests") {
+                val summary = randomRequestSummary()
+                val listings = listOf(randomRequestListing(), randomRequestListing())
+                val requests = TestRequestsRepository().apply {
+                    answer("summary", RequestsResult.Success(summary))
+                    answer("list", RequestsResult.Success(listings))
+                }
+
+                sut(requests = requests).load(requestsItem(WidgetSize.TwoByTwo)) shouldBe
+                    WidgetResult.Success(WidgetData.Requests(summary, listings))
+            }
+
+            it("fails when the list can't be read") {
+                val requests = TestRequestsRepository().apply {
+                    answer("summary", RequestsResult.Success(randomRequestSummary()))
+                    answer("list", RequestsResult.Failure(RequestsError.Unreachable))
+                }
+
+                sut(requests = requests).load(requestsItem(WidgetSize.ThreeByTwo)) shouldBe WidgetResult.Failure
+            }
+        }
+
+        context("when the summary can't be read") {
+            it("fails") {
+                val requests = TestRequestsRepository().apply { answer("summary", RequestsResult.Failure(RequestsError.Http(404, null))) }
+
+                sut(requests = requests).load(requestsItem(WidgetSize.OneByOne)) shouldBe WidgetResult.Failure
+            }
+
+            it("reports no server when none is saved") {
+                val requests = TestRequestsRepository().apply { answer("summary", RequestsResult.NoServer) }
+
+                sut(requests = requests).load(requestsItem(WidgetSize.OneByOne)) shouldBe WidgetResult.NoServer
             }
         }
     }

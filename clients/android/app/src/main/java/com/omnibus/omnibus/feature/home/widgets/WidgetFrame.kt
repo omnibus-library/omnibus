@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +42,9 @@ internal fun retryTag(kind: WidgetKind): String = "home-widget-retry-${kind.key}
 
 /** The test tag of a widget's empty nudge, by kind. */
 internal fun nudgeTag(kind: WidgetKind): String = "home-widget-nudge-${kind.key}"
+
+/** The test tag of a widget's header, by kind. */
+internal fun headerTag(kind: WidgetKind): String = "home-widget-header-${kind.key}"
 
 /** The widget's name, as its header and its accessibility label read it. */
 @StringRes
@@ -99,6 +103,28 @@ internal fun <T> WidgetFrame(
 
             else -> SkeletonBody(name, size)
         }
+    }
+}
+
+/**
+ * A widget's header: its name, and [trailing] at the far end when it has a setting to show. Tapping it opens the widget's
+ * area.
+ */
+@Composable
+internal fun WidgetHeader(kind: WidgetKind, onClick: () -> Unit, modifier: Modifier = Modifier, trailing: String? = null) {
+    val palette = OmnibusTheme.palette
+    Row(
+        modifier = modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).testTag(headerTag(kind)),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(kind.title()),
+            style = uiTextStyle(13, FontWeight.Medium, palette.ink2),
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailing != null) Text(text = trailing, style = uiTextStyle(12, FontWeight.Normal, palette.ink3), maxLines = 1)
     }
 }
 

@@ -169,6 +169,45 @@ class DefaultRequestsRepositoryTest : DescribeSpec({
             }
         }
 
+        describe("the summary of requests by state") {
+            val body = """{"looking":1,"choose":2,"chosen":3,"on_its_way":4,"ready":5,"stuck":6,"cancelled":7}"""
+
+            it("GETs api/requests/summary with the scope it is asked for") {
+                checkAll(Exhaustive.of(RequestScope.Mine to "mine", RequestScope.Everyone to "everyone")) { (scope, wire) ->
+                    withScriptedServerAnswering(200, body) {
+                        repository().summary(scope)
+
+                        nextRequest().url.toString().substringAfter("/api/") shouldBe "requests/summary?scope=$wire"
+                    }
+                }
+            }
+
+            it("decodes the seven counts") {
+                withScriptedServerAnswering(200, body) {
+                    repository().summary(RequestScope.Mine) shouldBe
+                        RequestsResult.Success(RequestSummary(looking = 1, choose = 2, chosen = 3, onItsWay = 4, ready = 5, stuck = 6, cancelled = 7))
+                }
+            }
+
+            it("fails with a session expired for a 401") {
+                withScriptedServerAnswering(401, "") {
+                    repository().summary(RequestScope.Mine) shouldBe RequestsResult.Failure(RequestsError.SessionExpired)
+                }
+            }
+
+            it("fails with the status for a 404, as the server answers while requests are off") {
+                withScriptedServerAnswering(404, "") {
+                    repository().summary(RequestScope.Mine) shouldBe RequestsResult.Failure(RequestsError.Http(404, null))
+                }
+            }
+
+            it("fails with an unexpected response for a body that isn't the summary") {
+                withScriptedServerAnswering(200, """{"looking":"many"}""") {
+                    repository().summary(RequestScope.Mine) shouldBe RequestsResult.Failure(RequestsError.UnexpectedResponse)
+                }
+            }
+        }
+
         describe("a book's wishers") {
             it("answers the wanted_by of the row whose book is the one asked for") {
                 val body = """[{"book":$NULL_BOOK,"added_at":1,"wanted_by":[{"id":3,"name":"Jordan"},{"id":4,"name":"Riley"}],"holdings":[]},
