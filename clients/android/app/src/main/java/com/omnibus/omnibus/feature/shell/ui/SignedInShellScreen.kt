@@ -292,7 +292,7 @@ private fun SignedInShellContent(
                                         onOpenReader = { onOpenReader(it, null) },
                                         onOpenPlayer = { uuid, fileId -> onOpenPlayer(uuid, fileId, null) },
                                         onOpenBook = { navigator.navigateTo(BookDetailRoute(it), ShellTab.Home) },
-                                        onOpenLibrary = { navigator.select(ShellTab.Library) },
+                                        onOpenLibrary = { navigator.openAtRoot(ShellTab.Library) },
                                         onOpenLibrarySorted = {
                                             requestedSort = it
                                             navigator.openAtRoot(ShellTab.Library)
