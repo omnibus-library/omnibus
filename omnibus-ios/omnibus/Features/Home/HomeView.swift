@@ -61,6 +61,10 @@ private struct HomeContent: View {
     @Environment(AppState.self) private var app
     @Environment(\.palette) private var palette
     @State private var scannerPresented = false
+    @State private var addPresented = false
+    /// The widget whose size picker is open, and the one lifted to be moved.
+    @State private var sizing: HomeWidgetKind?
+    @State private var lifted: HomeWidgetKind?
 
     /// How long the reset toast stays up.
     private static let toastSeconds = 5
@@ -68,21 +72,26 @@ private struct HomeContent: View {
     var body: some View {
         PaneGeometryReader { pane, _ in
             let arrangement = HomeArrangement.resolve(
-                size: pane.size, hingeGap: hingeGap(in: pane), items: model.shownItems)
+                size: pane.size, hingeGap: hingeGap(in: pane), items: arranged)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     topBar
                     HomeGrid(
-                        model: model, arrangement: arrangement, width: pane.size.width,
+                        model: model, arrangement: arrangement, width: pane.size.width, ghost: ghost,
+                        sizing: $sizing, lifted: $lifted, addWidget: { addPresented = true },
                         openScanner: { scannerPresented = true })
                 }
                 .padding(.bottom, 24)
             }
             .scrollIndicators(.hidden)
+            .scrollDisabled(lifted != nil)
         }
         .background { wash }
         .overlay(alignment: .bottom) { toast }
         .sheet(isPresented: $scannerPresented) { CheckInView() }
+        .sheet(isPresented: $addPresented) {
+            AddWidgetSheet(model: model) { addPresented = false }
+        }
         .task(id: model.feedKeys) { await model.refresh() }
         .task(id: model.resetNotice) {
             guard model.resetNotice else { return }
@@ -93,12 +102,38 @@ private struct HomeContent: View {
         .onChange(of: isSelected) { _, selected in
             if selected { Task { await model.refresh() } } else { model.leave() }
         }
+        .onChange(of: model.isEditing) { _, editing in
+            if !editing { sizing = nil }
+        }
+        #if DEBUG
+        .onAppear { applyDebugMode() }
+        #endif
         .onChange(of: Presentation.shared.progressToken) { _, _ in
             Task { await model.refresh() }
         }
     }
 
     private var context: AvailabilityContext { HomeContext.make(user: app.user) }
+
+    /// The shown widgets and, in edit mode, the empty slot after them: the first kind not on Home stands in for it.
+    private var ghost: HomeWidgetKind? {
+        guard model.isEditing, !model.addableWidgets.isEmpty else { return nil }
+        let shown = Set(model.shownItems.map(\.kind))
+        return HomeWidgetKind.allCases.first { !shown.contains($0) }
+    }
+
+    private var arranged: [HomeItem] {
+        model.shownItems + (ghost.map { [HomeItem(kind: $0, size: .oneByOne)] } ?? [])
+    }
+
+    #if DEBUG
+    /// A screen link may open Home already editing, or with Add a Widget up.
+    private func applyDebugMode() {
+        guard let mode = DebugScreenLink.shared.takeHomeMode() else { return }
+        model.startEditing()
+        if mode == .add { addPresented = true }
+    }
+    #endif
 
     /// The width of a vertical fold that divides Home, which the two pages sit either side of.
     private func hingeGap(in pane: PaneGeometry) -> CGFloat {
@@ -125,7 +160,7 @@ private struct HomeContent: View {
     @ViewBuilder
     private var controls: some View {
         if model.isEditing {
-            roundButton("plus", label: "Add a widget", id: "home-add") {}
+            roundButton("plus", label: "Add a widget", id: "home-add") { addPresented = true }
             Button {
                 Haptics.tap()
                 model.done()
