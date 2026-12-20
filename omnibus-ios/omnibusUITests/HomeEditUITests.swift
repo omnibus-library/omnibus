@@ -123,7 +123,7 @@ final class HomeEditUITests: XCTestCase {
         currentRead.press(forDuration: 0.8, thenDragTo: clubs)
 
         let moved = NSPredicate { _, _ in clubs.frame.minY < currentRead.frame.minY }
-        expectation(for: moved, evaluatedWith: nil)
+        expectation(for: moved, evaluatedWith: app)
         waitForExpectations(timeout: 5)
     }
 
