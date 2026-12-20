@@ -65,17 +65,17 @@ data class WidgetOption(val key: String, val values: List<String>, val default: 
 
 private val RequestsScope = WidgetOption("scope", listOf("mine", "everyone"), default = "mine")
 
-private val StatsFigure = WidgetOption(
+private val StatsFigureOption = WidgetOption(
     key = "figure",
-    values = listOf("streak", "books_this_year", "minutes_today", "hours_this_month", "sessions_this_week"),
-    default = "streak",
+    values = StatsFigure.entries.map { it.key },
+    default = StatsFigure.Streak.key,
 )
 
 /** The widget's setting, or null for a widget that has none. */
 val WidgetKind.option: WidgetOption?
     get() = when (this) {
         WidgetKind.Requests -> RequestsScope
-        WidgetKind.Stats -> StatsFigure
+        WidgetKind.Stats -> StatsFigureOption
         WidgetKind.Library ->
             WidgetOption("sort", LibrarySort.entries.map { it.apiName }, default = LibrarySort.NewestAdded.apiName)
 

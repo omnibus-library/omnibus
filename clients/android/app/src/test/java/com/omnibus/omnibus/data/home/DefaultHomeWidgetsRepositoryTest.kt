@@ -5,6 +5,11 @@ import com.omnibus.omnibus.data.clubs.ClubsResult
 import com.omnibus.omnibus.data.clubs.TestClubsRepository
 import com.omnibus.omnibus.data.clubs.randomClub
 import com.omnibus.omnibus.data.library.LibraryError
+import com.omnibus.omnibus.data.stats.StatsError
+import com.omnibus.omnibus.data.stats.StatsRange
+import com.omnibus.omnibus.data.stats.StatsResult
+import com.omnibus.omnibus.data.stats.TestStatsRepository
+import com.omnibus.omnibus.data.stats.randomStatsSummary
 import com.omnibus.omnibus.data.library.RecentProgressResult
 import com.omnibus.omnibus.data.library.TestLibraryRepository
 import com.omnibus.omnibus.data.library.randomResumePoint
@@ -23,7 +28,8 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
         library: TestLibraryRepository = TestLibraryRepository(),
         requests: TestRequestsRepository = TestRequestsRepository(),
         clubs: TestClubsRepository = TestClubsRepository(),
-    ) = DefaultHomeWidgetsRepository(library, requests, clubs)
+        stats: TestStatsRepository = TestStatsRepository(),
+    ) = DefaultHomeWidgetsRepository(library, requests, clubs, stats)
 
     val currentRead = HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo)
 
@@ -160,6 +166,36 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
 
         it("reports no server when none is saved") {
             sut(clubs = TestClubsRepository(ClubsResult.NoServer)).load(clubsItem) shouldBe WidgetResult.NoServer
+        }
+    }
+
+    describe("loading Stats") {
+
+        fun statsItem(figure: StatsFigure) = HomeItem(WidgetKind.Stats, WidgetSize.TwoByOne, mapOf("figure" to figure.key))
+
+        it("asks for the week for every figure but hours this month, and the month for that one") {
+            StatsFigure.entries.forEach { figure ->
+                val stats = TestStatsRepository().apply { answer(figure.range, StatsResult.Success(randomStatsSummary())) }
+
+                sut(stats = stats).load(statsItem(figure))
+
+                stats.loads shouldBe listOf(figure.range)
+            }
+        }
+
+        it("is the summary the server answered") {
+            val summary = randomStatsSummary()
+            val stats = TestStatsRepository().apply { answer(StatsRange.Week, StatsResult.Success(summary)) }
+
+            sut(stats = stats).load(statsItem(StatsFigure.Streak)) shouldBe WidgetResult.Success(WidgetData.Stats(summary))
+        }
+
+        it("fails when the stats can't be read, and reports no server when none is saved") {
+            val failing = TestStatsRepository().apply { answer(StatsRange.Week, StatsResult.Failure(StatsError.Unreachable)) }
+            val noServer = TestStatsRepository().apply { answer(StatsRange.Week, StatsResult.NoServer) }
+
+            listOf(sut(stats = failing), sut(stats = noServer)).map { it.load(statsItem(StatsFigure.Streak)) } shouldBe
+                listOf(WidgetResult.Failure, WidgetResult.NoServer)
         }
     }
 })

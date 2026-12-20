@@ -17,6 +17,15 @@
         <item quantity="other">%d members</item>
     </plurals>
 
+    <string name="home_stats_streak">day streak</string>
+    <string name="home_stats_books_this_year">books this year</string>
+    <string name="home_stats_sessions">sessions this week</string>
+    <string name="home_stats_hours_value">%1$.1f</string>
+    <string name="home_stats_hours">hours this month</string>
+    <string name="home_stats_minutes_value">%1$dm</string>
+    <string name="home_stats_minutes_today">today</string>
+    <string name="home_stats_minutes_today_goal">today · goal %1$dm</string>
+
     <string name="home_widget_current_read">Current Read</string>
     <string name="home_widget_clubs">Clubs</string>
     <string name="home_widget_requests">Requests</string>

@@ -246,6 +246,7 @@ private fun SignedInShellContent(
                                     onOpenRequests = { navigator.navigateTo(RequestsRoute, ShellTab.Home) },
                                     onOpenRequest = { navigator.navigateTo(BookRequestRoute(it), ShellTab.Home) },
                                     onOpenClubs = { navigator.navigateTo(BookDetailPlaceholderRoute(clubsTitle), ShellTab.Home) },
+                                    onOpenStats = { navigator.navigateTo(StatsRoot, ShellTab.Home) },
                                 )
                             }
                         }

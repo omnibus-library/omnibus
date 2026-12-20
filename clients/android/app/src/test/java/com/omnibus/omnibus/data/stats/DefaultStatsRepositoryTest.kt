@@ -221,6 +221,38 @@ class DefaultStatsRepositoryTest : DescribeSpec({
             )
         }
 
+        context("when the server sends the sessions and the daily minutes goal") {
+            // Scenario: home-widgets › Pick a figure
+            it("reads the sessions, the minutes today and the minutes goal") {
+                val summary = summaryOf(
+                    """{"as_of_day":"2026-03-15","heatmap":[],"sessions":14,""" +
+                        """"daily_goals":{"minutes":{"kind":"minutes","target":45,"current":34,"day":"2026-03-15"},""" +
+                        """"pages":null,"pages_today":10,"minutes_today":34}}""",
+                )
+
+                listOf(summary.sessions, summary.minutesToday, summary.minutesGoal) shouldBe listOf(14L, 34L, 45L)
+            }
+
+            it("reads the minutes today when no goal is set") {
+                val summary = summaryOf(
+                    """{"as_of_day":"2026-03-15","heatmap":[],"daily_goals":{"minutes":null,"minutes_today":12}}""",
+                )
+
+                listOf(summary.minutesToday, summary.minutesGoal) shouldBe listOf(12L, null)
+            }
+        }
+
+        context("when the sessions and the daily goals are absent or null") {
+            it("reads no sessions and no minutes") {
+                listOf(
+                    summaryOf(body("2026-03-15")),
+                    summaryOf("""{"as_of_day":"2026-03-15","heatmap":[],"sessions":null,"daily_goals":null}"""),
+                ).forEach { summary ->
+                    listOf(summary.sessions, summary.minutesToday, summary.minutesGoal) shouldBe listOf(0L, null, null)
+                }
+            }
+        }
+
         context("when the figures are absent") {
 
             it("reads none of them as zero, unknown or not sent") {

@@ -25,6 +25,8 @@ internal fun HomeWidget(
 
         WidgetKind.Clubs -> ClubsWidget(item, state, viewer, intents, modifier)
 
+        WidgetKind.Stats -> StatsWidget(item, state, intents, modifier)
+
         // Kinds are added as their widgets land, and until then they show their loading frame.
         else -> WidgetFrame(item.kind, item.size, WidgetState.Loading, onRetry = {}, modifier = modifier) {}
     }

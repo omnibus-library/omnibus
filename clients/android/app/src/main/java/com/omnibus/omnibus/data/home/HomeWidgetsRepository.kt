@@ -11,6 +11,9 @@ import com.omnibus.omnibus.data.requests.RequestScope
 import com.omnibus.omnibus.data.requests.RequestSummary
 import com.omnibus.omnibus.data.requests.RequestsRepository
 import com.omnibus.omnibus.data.requests.RequestsResult
+import com.omnibus.omnibus.data.stats.StatsRepository
+import com.omnibus.omnibus.data.stats.StatsResult
+import com.omnibus.omnibus.data.stats.StatsSummary
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -29,6 +32,9 @@ sealed interface WidgetData {
 
     /** The reader's clubs, in the order of the clubs list. */
     data class Clubs(val clubs: List<Club>) : WidgetData
+
+    /** The reader's stats for the range the widget's figure needs. */
+    data class Stats(val summary: StatsSummary) : WidgetData
 }
 
 /** The outcome of loading one widget. */
@@ -58,8 +64,9 @@ interface HomeWidgetsRepository {
  */
 class DefaultHomeWidgetsRepository @Inject constructor(
     private val library: LibraryRepository,
-    private val requests: RequestsRepository,
-    private val clubs: ClubsRepository,
+    private val requestsRepository: RequestsRepository,
+    private val clubsRepository: ClubsRepository,
+    private val statsRepository: StatsRepository,
 ) : HomeWidgetsRepository {
 
     private val cache = ConcurrentHashMap<CacheKey, WidgetData>()
@@ -71,6 +78,7 @@ class DefaultHomeWidgetsRepository @Inject constructor(
             WidgetKind.CurrentRead -> currentRead()
             WidgetKind.Requests -> requests(item)
             WidgetKind.Clubs -> clubs()
+            WidgetKind.Stats -> stats(item)
             // Kinds are added as their widgets land, and until then they never answer.
             else -> awaitCancellation()
         }
@@ -84,8 +92,15 @@ class DefaultHomeWidgetsRepository @Inject constructor(
         RecentProgressResult.NoServer -> WidgetResult.NoServer
     }
 
+    /** One call for the widget: the figure's range, since the streak, the year's books, today's minutes and the week's days don't depend on it. */
+    private suspend fun stats(item: HomeItem): WidgetResult = when (val result = statsRepository.load(StatsFigure.fromKey(item.optionValue()).range)) {
+        is StatsResult.Success -> WidgetResult.Success(WidgetData.Stats(result.summary))
+        StatsResult.NoServer -> WidgetResult.NoServer
+        is StatsResult.Failure -> WidgetResult.Failure
+    }
+
     /** Clubs being off is a failure here: a widget that is off is not shown, so nothing is left to say. */
-    private suspend fun clubs(): WidgetResult = when (val result = clubs.list()) {
+    private suspend fun clubs(): WidgetResult = when (val result = clubsRepository.list()) {
         is ClubsResult.Success -> WidgetResult.Success(WidgetData.Clubs(result.clubs))
         ClubsResult.NoServer -> WidgetResult.NoServer
         ClubsResult.Disabled, is ClubsResult.Failure -> WidgetResult.Failure
@@ -93,8 +108,8 @@ class DefaultHomeWidgetsRepository @Inject constructor(
 
     /** Counts the reader's own requests or everyone's, and lists the newest when the widget has two rows to show them in. */
     private suspend fun requests(item: HomeItem): WidgetResult = coroutineScope {
-        val counted = async { requests.summary(RequestScope.fromWire(item.optionValue())) }
-        val listed = if (item.size.rows > 1) async { requests.list() } else null
+        val counted = async { requestsRepository.summary(RequestScope.fromWire(item.optionValue())) }
+        val listed = if (item.size.rows > 1) async { requestsRepository.list() } else null
         val summary = counted.await()
         val listings = listed?.await() ?: RequestsResult.Success(emptyList())
         when {
