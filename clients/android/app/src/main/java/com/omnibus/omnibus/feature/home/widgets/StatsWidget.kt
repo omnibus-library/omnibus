@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -31,6 +32,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,7 +93,8 @@ private const val WEEK_DAYS = 7
 
 /**
  * Stats: one headline figure the reader picks, and from 2×1 the last week's reading as seven bars, a streak line, from 2×2
- * a goal ring and day letters, and at 3×2 the year's books and the month's hours beside them. Tapping it opens Stats.
+ * a second figure beside the headline and day letters, and at 3×2 the year's books and the month's hours beside them. A
+ * second figure is never one the headline already shows. Tapping it opens Stats.
  */
 @Composable
 internal fun StatsWidget(
@@ -107,32 +111,38 @@ internal fun StatsWidget(
         onRetry = { intents.onRetry(item) },
         modifier = modifier,
         nudge = WidgetNudge(R.string.home_stats_empty, intents.onOpenStats),
-        isEmpty = { it.summary.hasNoReading() },
+        isEmpty = { it.hasNoReading() },
     ) { data -> StatsContent(item.size, figure, data, intents) }
 }
 
-/** Whether the reader has read or listened to nothing the stats can count, so the widget invites them to start. */
-private fun StatsSummary.hasNoReading(): Boolean =
-    readingSeconds + listeningSeconds == 0L && (booksThisYear ?: 0) == 0 && booksFinished == 0 && currentRunDays == 0 && longestRunDays == 0
+/**
+ * Whether the reader has never read or listened to anything, so the widget invites them to start. Only the all-time activity
+ * can say: a figure's own range is empty for a reader who simply hasn't read this week, so a widget that didn't load the
+ * all-time answer never calls itself empty.
+ */
+internal fun WidgetData.Stats.hasNoReading(): Boolean = activityIsLifetime && activity.secondsByDay.isEmpty()
 
 @Composable
 private fun StatsContent(size: WidgetSize, figure: StatsFigure, data: WidgetData.Stats, intents: HomeIntents) {
     val today = data.summary.asOfDay
     val text = headlineText(headline(figure, data.summary), size, today)
     val bars = remember(data) { weekBars(data.activity, data.summary.asOfDay) }
-    val streak = data.summary.currentRunDays.takeIf { it > 0 && figure != StatsFigure.Streak }
-    Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClick = intents.onOpenStats).padding(WidgetPadding)) {
+    val streak = data.summary.currentRunDays.takeIf { it > 0 }
+    BoxWithConstraints(Modifier.fillMaxSize().clickable(role = Role.Button, onClick = intents.onOpenStats).widgetPadding()) {
+        val width = maxWidth
+        val height = maxHeight
         when (size) {
-            WidgetSize.OneByOne -> OneByOneStats(figure, text)
+            WidgetSize.OneByOne -> OneByOneStats(figure, text, width, height)
 
-            WidgetSize.TwoByOne, WidgetSize.ThreeByOne -> StripStats(size, text, streak, bars)
+            WidgetSize.TwoByOne, WidgetSize.ThreeByOne ->
+                StripStats(size, text, streak.takeIf { figure != StatsFigure.Streak }, bars, width, height)
 
-            WidgetSize.TwoByTwo -> TallStats(text, streak, data.summary, bars, today)
+            WidgetSize.TwoByTwo -> TallStats(figure, text, streak, data.summary, bars, today, height)
 
             WidgetSize.ThreeByTwo -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                TallStats(text, streak, data.summary, bars, today, Modifier.weight(1f))
+                TallStats(figure, text, streak, data.summary, bars, today, height, Modifier.weight(1f))
                 Box(Modifier.fillMaxHeight().width(1.dp).background(OmnibusTheme.palette.line))
-                MonthColumn(data, today, Modifier.width(MonthColumnWidth))
+                MonthColumn(figure, data, today, Modifier.width(MonthColumnWidth))
             }
         }
     }
@@ -140,36 +150,54 @@ private fun StatsContent(size: WidgetSize, figure: StatsFigure, data: WidgetData
 
 private val MonthColumnWidth = 100.dp
 
+/** A card this short drops what it can do without: it is the 360dp phone's 1×1 and 2×1. */
+private val TallEnough = 84.dp
+
 @Composable
-private fun OneByOneStats(figure: StatsFigure, text: HeadlineText) {
+private fun OneByOneStats(figure: StatsFigure, text: HeadlineText, width: Dp, height: Dp) {
     val palette = OmnibusTheme.palette
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Box(Modifier.weight(1f)) { WidgetHeader(WidgetKind.Stats, onClick = null) }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+            WidgetHeader(WidgetKind.Stats, onClick = null)
+            Column {
+                Text(
+                    text = text.value,
+                    style = displayTextStyle(if (height >= TallEnough) 34 else 24, palette.ink0, FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(text.caption, style = uiTextStyle(11, FontWeight.Normal, palette.ink2), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
-        Column {
-            Text(text.value, style = displayTextStyle(34, palette.ink0, FontWeight.SemiBold), maxLines = 1, softWrap = false)
-            Text(text.caption, style = uiTextStyle(11, FontWeight.Normal, palette.ink2), maxLines = 2)
+        // The figure's own glyph sits at the card's top right, where the header leaves room for it.
+        if (width >= GlyphRoomWidth) {
+            Icon(painterResource(figure.glyph()), contentDescription = null, tint = palette.accent, modifier = Modifier.align(Alignment.TopEnd).size(16.dp))
         }
-    }
-    // The figure's own glyph sits at the card's top right, beside the header.
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
-        Icon(painterResource(figure.glyph()), contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
     }
 }
 
+private val GlyphRoomWidth = 80.dp
+
 @Composable
-private fun StripStats(size: WidgetSize, text: HeadlineText, streak: Int?, bars: List<Long>) {
+private fun StripStats(size: WidgetSize, text: HeadlineText, streak: Int?, bars: List<Long>, width: Dp, height: Dp) {
     val palette = OmnibusTheme.palette
+    val wide = size == WidgetSize.ThreeByOne
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         WidgetHeader(WidgetKind.Stats, onClick = null)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text(text.value, style = displayTextStyle(28, palette.ink0, FontWeight.SemiBold), maxLines = 1, softWrap = false)
-                Text(text.caption, style = uiTextStyle(11, FontWeight.Normal, palette.ink2), maxLines = 1)
-                if (streak != null) StreakLine(streak)
+                Text(
+                    text = text.value,
+                    style = displayTextStyle(if (height >= TallEnough) 28 else 24, palette.ink0, FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(text.caption, style = uiTextStyle(11, FontWeight.Normal, palette.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (streak != null && height >= TallEnough) StreakLine(streak)
             }
-            WeekBars(bars, barWidth = if (size == WidgetSize.ThreeByOne) 12.dp else 8.dp, gap = 6.dp, height = StripBarsHeight)
+            val region = minOf(if (wide) 132.dp else 92.dp, width * 0.42f)
+            val gap = if (wide) Spacing.sm else Spacing.xs
+            WeekBars(bars, barWidth = (region - gap * 6) / 7, gap = gap, height = StripBarsHeight)
         }
     }
 }
@@ -180,37 +208,76 @@ private val StripBarsHeight = 54.dp
 private fun StreakLine(days: Int) {
     Text(
         text = stringResource(R.string.home_stats_streak_line, days),
-        style = uiTextStyle(11, FontWeight.SemiBold, OmnibusTheme.palette.accent),
+        style = uiTextStyle(11, FontWeight.SemiBold, OmnibusTheme.palette.accentText),
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
+/** From 2×2: the headline, a second figure that isn't it, and the week's bars under day letters, which take what height is left. */
 @Composable
-private fun TallStats(text: HeadlineText, streak: Int?, summary: StatsSummary, bars: List<Long>, today: Long, modifier: Modifier = Modifier) {
+private fun TallStats(
+    figure: StatsFigure,
+    text: HeadlineText,
+    streak: Int?,
+    summary: StatsSummary,
+    bars: List<Long>,
+    today: Long,
+    height: Dp,
+    modifier: Modifier = Modifier,
+) {
     val palette = OmnibusTheme.palette
+    val compact = height < TallCompactHeight
+    val ring = if (compact) 64.dp else GoalRingSize
+    // The second figure: the goal ring, unless the headline is already minutes today, and then the streak.
+    val showsStreakBeside = figure == StatsFigure.MinutesToday && streak != null
+    val barsHeight = (height - HEADER_HEIGHT - Spacing.sm * 2 - ring - DayLettersHeight).coerceIn(MinDayBarsHeight, DayBarsHeight)
     Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
         WidgetHeader(WidgetKind.Stats, onClick = null)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(text.value, style = displayTextStyle(40, palette.ink0, FontWeight.SemiBold), maxLines = 1, softWrap = false)
-                Text(text.caption, style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 2)
-                if (streak != null) StreakLine(streak)
+                Text(
+                    text = text.value,
+                    style = displayTextStyle(if (compact) 32 else 40, palette.ink0, FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(text.caption, style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (streak != null && figure != StatsFigure.Streak && !showsStreakBeside && !compact) StreakLine(streak)
             }
-            summary.minutesToday?.let { GoalRing(it, summary.minutesGoal) }
+            when {
+                showsStreakBeside -> StreakFigure(streak!!)
+                figure != StatsFigure.MinutesToday -> summary.minutesToday?.let { GoalRing(it, summary.minutesGoal, ring) }
+            }
         }
-        DayBars(bars, today)
+        DayBars(bars, today, barsHeight)
+    }
+}
+
+private val TallCompactHeight = 200.dp
+private val HEADER_HEIGHT = 18.dp
+private val DayLettersHeight = 18.dp
+private val MinDayBarsHeight = 36.dp
+
+/** The streak as a figure of its own: the count over its words, for a card whose headline is something else. */
+@Composable
+private fun StreakFigure(days: Int) {
+    val palette = OmnibusTheme.palette
+    Column(horizontalAlignment = Alignment.End) {
+        Text(days.toString(), style = displayTextStyle(28, palette.accentText, FontWeight.SemiBold), maxLines = 1)
+        Text(stringResource(R.string.home_stats_streak), style = uiTextStyle(11, FontWeight.Normal, palette.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /** A ring of today's minutes against the goal, with the minutes inside. With no goal it is only the track. */
 @Composable
-private fun GoalRing(minutes: Long, goal: Long?) {
+private fun GoalRing(minutes: Long, goal: Long?, size: Dp) {
     val palette = OmnibusTheme.palette
     val fraction = if (goal != null && goal > 0) (minutes.toFloat() / goal).coerceIn(0f, 1f) else 0f
-    Box(Modifier.size(GoalRingSize), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 8.dp.toPx()
-            val arc = Size(size.width - stroke, size.height - stroke)
+            val arc = Size(this.size.width - stroke, this.size.height - stroke)
             val inset = Offset(stroke / 2, stroke / 2)
             drawArc(palette.bg3, 0f, 360f, useCenter = false, topLeft = inset, size = arc, style = Stroke(stroke))
             if (fraction > 0f) drawArc(palette.accent, -90f, 360f * fraction, useCenter = false, topLeft = inset, size = arc, style = Stroke(stroke, cap = StrokeCap.Round))
@@ -221,19 +288,28 @@ private fun GoalRing(minutes: Long, goal: Long?) {
 
 private val GoalRingSize = 84.dp
 
-/** Seven bars up to [DayBarsHeight] tall, each over the letter of its weekday. */
+/** Seven bars up to [height] tall, each over the letter of its weekday. */
 @Composable
-private fun DayBars(bars: List<Long>, today: Long) {
+private fun DayBars(bars: List<Long>, today: Long, height: Dp) {
     val palette = OmnibusTheme.palette
     val letters = remember(today) { weekdayLetters(today) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
         val busiest = (bars.maxOrNull() ?: 0L).coerceAtLeast(1L)
         bars.forEachIndexed { index, seconds ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(width = 18.dp, height = DayBarsHeight), contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.width(18.dp).height(barHeight(seconds, busiest, DayBarsHeight)).clip(RoundedCornerShape(3.dp)).background(if (index == bars.lastIndex) palette.accent else palette.bg3))
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Box(Modifier.size(width = 18.dp, height = height), contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.width(18.dp).height(barHeight(seconds, busiest, height)).clip(RoundedCornerShape(3.dp)).background(if (index == bars.lastIndex) palette.accent else palette.bg3))
                 }
-                Text(letters[index], style = monoTextStyle(9, palette.ink2), maxLines = 1)
+                // One narrow letter on a device; a longer name from a host that has no narrow form is cut to the bar's width.
+                Text(
+                    text = letters[index],
+                    style = monoTextStyle(9, palette.ink2),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.width(18.dp),
+                )
             }
         }
     }
@@ -241,10 +317,11 @@ private fun DayBars(bars: List<Long>, today: Long) {
 
 private val DayBarsHeight = 81.dp
 
+/** The year's books and the month's hours beside the 3×2's figures, leaving out the one the headline already is. */
 @Composable
-private fun MonthColumn(data: WidgetData.Stats, today: Long, modifier: Modifier = Modifier) {
-    val books = data.summary.booksThisYear
-    val hours = data.month?.let { (it.readingSeconds + it.listeningSeconds) / SECONDS_PER_HOUR }
+private fun MonthColumn(figure: StatsFigure, data: WidgetData.Stats, today: Long, modifier: Modifier = Modifier) {
+    val books = data.summary.booksThisYear.takeIf { figure != StatsFigure.BooksThisYear }
+    val hours = data.month?.let { roundToTenth((it.readingSeconds + it.listeningSeconds) / SECONDS_PER_HOUR) }?.takeIf { figure != StatsFigure.HoursThisMonth }
     Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterVertically)) {
         if (books != null) FigureBlock(books.toString(), stringResource(R.string.home_stats_books_in_year, yearOf(today)))
         if (hours != null) FigureBlock(hoursText(hours), stringResource(R.string.home_stats_read_this_month))
@@ -256,7 +333,7 @@ private fun FigureBlock(value: String, caption: String) {
     val palette = OmnibusTheme.palette
     Column {
         Text(value, style = displayTextStyle(24, palette.ink0, FontWeight.SemiBold), maxLines = 1)
-        Text(caption, style = uiTextStyle(10.5.sp, FontWeight.Normal, palette.ink2), maxLines = 2)
+        Text(caption, style = uiTextStyle(10.5.sp, FontWeight.Normal, palette.ink2), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -283,10 +360,15 @@ private fun headlineText(headline: Headline, size: WidgetSize, today: Long): Hea
     }
 }
 
+/** [hours] to the nearest tenth, so a figure that rounds to a whole number reads as one. */
+internal fun roundToTenth(hours: Double): Double = Math.round(hours * 10) / 10.0
+
 /** Hours with a tenth only when it isn't whole: "42h" and "42.5h". */
 @Composable
-private fun hoursText(hours: Double): String =
-    if (hours % 1.0 == 0.0) stringResource(R.string.home_stats_hours_whole, hours.toInt()) else stringResource(R.string.home_stats_hours_fraction, hours)
+private fun hoursText(hours: Double): String {
+    val tenths = roundToTenth(hours)
+    return if (tenths % 1.0 == 0.0) stringResource(R.string.home_stats_hours_whole, tenths.toInt()) else stringResource(R.string.home_stats_hours_fraction, tenths)
+}
 
 /** The year [epochDay], a count of days since 1970-01-01, falls in. */
 internal fun yearOf(epochDay: Long): Int = calendarAt(epochDay).get(Calendar.YEAR)
@@ -294,19 +376,20 @@ internal fun yearOf(epochDay: Long): Int = calendarAt(epochDay).get(Calendar.YEA
 /** The name of the month [epochDay] falls in, in [locale]. */
 internal fun monthNameOf(epochDay: Long, locale: Locale = Locale.getDefault()): String = dayNames("MMMM", locale).format(calendarAt(epochDay).time)
 
-/** The first letter of the weekday name of each of the seven days ending on [today], oldest first. */
+/** The narrow weekday name of each of the seven days ending on [today], oldest first. */
 internal fun weekdayLetters(today: Long, locale: Locale = Locale.getDefault()): List<String> =
-    (today - 6..today).map { dayNames("EEE", locale).format(calendarAt(it).time).take(1).uppercase(locale) }
+    (today - 6..today).map { dayNames("EEEEE", locale).format(calendarAt(it).time) }
 
 private fun dayNames(pattern: String, locale: Locale) = SimpleDateFormat(pattern, locale).apply { calendar = utcCalendar() }
 
-/** The glyph that marks a figure on the 1×1. */
+/** The glyph that marks a figure on the 1×1, none of which is the header's own icon. */
 @DrawableRes
 internal fun StatsFigure.glyph(): Int = when (this) {
     StatsFigure.Streak -> R.drawable.ic_widget_sparkle
     StatsFigure.BooksThisYear -> R.drawable.ic_widget_finished
-    StatsFigure.MinutesToday, StatsFigure.SessionsThisWeek -> R.drawable.ic_widget_bars
+    StatsFigure.MinutesToday -> R.drawable.ic_widget_clock
     StatsFigure.HoursThisMonth -> R.drawable.ic_widget_note
+    StatsFigure.SessionsThisWeek -> R.drawable.ic_tab_library
 }
 
 /** A bar's height: [seconds] against the [busiest] day, never less than a stub so an empty day still shows. */

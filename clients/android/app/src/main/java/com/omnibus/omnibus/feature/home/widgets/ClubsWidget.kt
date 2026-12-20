@@ -62,6 +62,7 @@ import com.omnibus.omnibus.ui.components.BookCover
 import com.omnibus.omnibus.ui.components.ReaderAvatar
 import com.omnibus.omnibus.ui.components.coverShadow
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
+import com.omnibus.omnibus.ui.theme.Spacing
 import com.omnibus.omnibus.ui.theme.displayTextStyle
 import com.omnibus.omnibus.ui.theme.monoTextStyle
 import com.omnibus.omnibus.ui.theme.uiTextStyle
@@ -140,12 +141,15 @@ private fun ClubsPager(size: WidgetSize, clubs: List<Club>, viewerId: Long, inte
     }
 }
 
-/** The cover beside a club's name, by size: 34×51 at 2×1, 44×66 at 3×1, 56×84 from 2×2. */
+/** The cover beside a club's name, by size: 34×51 at 2×1, 44×66 at 3×1, and from 2×2 whatever the member rows leave. */
 private fun coverWidth(size: WidgetSize): Dp = when (size) {
     WidgetSize.TwoByOne -> 34.dp
     WidgetSize.ThreeByOne -> 44.dp
     else -> 56.dp
 }
+
+/** A card whose content is shorter than this has no room for a row of member pictures. */
+private val AvatarRoomHeight = 80.dp
 
 @Composable
 private fun ClubTile(card: ClubCard, size: WidgetSize, hasDots: Boolean, intents: HomeIntents) {
@@ -154,28 +158,31 @@ private fun ClubTile(card: ClubCard, size: WidgetSize, hasDots: Boolean, intents
     val bar = remember(identity?.tone, palette.bg0) {
         identity?.let { continueCardColors(it.tone, isLightGround(palette.bg0)).rule } ?: palette.accent
     }
-    val bottom = if (hasDots) 18.dp else WidgetPadding
-    val padding = Modifier.padding(start = WidgetPadding, top = WidgetPadding, end = WidgetPadding, bottom = bottom)
+    val inset = LocalWidgetPadding.current
+    val padding = Modifier.padding(start = inset, top = inset, end = inset, bottom = if (hasDots) DotsRoom else inset)
     val subtitle = clubSubtitle(card, size)
     when (size) {
         WidgetSize.OneByOne -> Column(
             Modifier.fillMaxSize().clickable(role = Role.Button, onClick = intents.onOpenClubs).then(padding),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             WidgetHeader(WidgetKind.Clubs, onClick = null)
             Text(card.name, style = displayTextStyle(19, palette.ink0, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Bottom) {
-                card.viewerPercent?.let { Text(stringResource(R.string.home_clubs_you_percent, it), style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 1) }
-                Spacer(Modifier.height(4.dp))
+                card.viewerPercent?.let {
+                    Text(stringResource(R.string.home_clubs_you_percent, it), style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.height(Spacing.xs))
                 MemberBar(card.viewerPercent, bar)
             }
         }
 
-        WidgetSize.TwoByOne, WidgetSize.ThreeByOne -> Box(Modifier.fillMaxSize().then(padding)) {
+        WidgetSize.TwoByOne, WidgetSize.ThreeByOne -> BoxWithConstraints(Modifier.fillMaxSize().then(padding)) {
             val coverWidth = coverWidth(size)
+            val avatars = maxHeight >= AvatarRoomHeight
             Column(Modifier.fillMaxSize().padding(end = coverWidth + 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 WidgetHeader(WidgetKind.Clubs, onClick = intents.onOpenClubs)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(Spacing.xs))
                 Text(
                     text = card.name,
                     style = displayTextStyle(if (size == WidgetSize.ThreeByOne) 20 else 18, palette.ink0, FontWeight.SemiBold),
@@ -184,26 +191,44 @@ private fun ClubTile(card: ClubCard, size: WidgetSize, hasDots: Boolean, intents
                 )
                 Text(subtitle, style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.weight(1f))
-                AvatarRow(card.members)
+                if (avatars) AvatarRow(card.members)
             }
             ClubCover(card.book, coverWidth, Modifier.align(Alignment.TopEnd), intents)
         }
 
-        else -> Column(Modifier.fillMaxSize().then(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            WidgetHeader(WidgetKind.Clubs, onClick = intents.onOpenClubs)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClubCover(card.book, coverWidth(size), Modifier, intents)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(card.name, style = displayTextStyle(22, palette.ink0, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(subtitle, style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        else -> BoxWithConstraints(Modifier.fillMaxSize().then(padding)) {
+            // Every member keeps a row, so the cover is what shrinks when the card is short.
+            val rows = card.bars.take(MAX_BARS).size
+            val rowsHeight = MemberRowHeight * rows + Spacing.sm * (rows - 1).coerceAtLeast(0)
+            val top = maxHeight - HeaderHeight - Spacing.sm * 2 - rowsHeight
+            val cover = top * 2 / 3
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                WidgetHeader(WidgetKind.Clubs, onClick = intents.onOpenClubs)
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    ClubCover(card.book, minOf(coverWidth(size), cover).coerceAtLeast(MinCoverWidth), Modifier, intents)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        // Two lines of name only where the cover leaves the room.
+                        Text(card.name, style = displayTextStyle(22, palette.ink0, FontWeight.SemiBold), maxLines = if (top >= TwoLineNameHeight) 2 else 1, overflow = TextOverflow.Ellipsis)
+                        Text(subtitle, style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                card.bars.take(MAX_BARS).forEach { MemberRow(it, bar) }
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    card.bars.take(MAX_BARS).forEach { MemberRow(it, bar) }
+                }
             }
         }
     }
 }
+
+private val HeaderHeight = 18.dp
+private val MemberRowHeight = 18.dp
+private val MinCoverWidth = 30.dp
+
+/** The height a 2×2's cover row needs for a name on two lines and the line under it. */
+private val TwoLineNameHeight = 72.dp
+
+/** The room a card keeps under its content for the page dots. */
+private val DotsRoom = 18.dp
 
 /** The line under a club's name: its member count, and from 3×1 the book it is reading before it. */
 @Composable
@@ -246,7 +271,7 @@ private const val MAX_AVATARS = 4
 @Composable
 private fun MemberRow(member: ClubBar, color: Color) {
     val palette = OmnibusTheme.palette
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.height(MemberRowHeight), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         ReaderAvatar(userId = member.userId, name = "", hasAvatar = true, size = 18.dp)
         Box(Modifier.width(24.dp)) {
             // The clubs list carries no names, so only the reader's own row can say whose it is.

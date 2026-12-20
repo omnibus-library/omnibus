@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
@@ -12,6 +13,7 @@ import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.feature.home.widgets.SEARCH_PLACEHOLDER_TAG
+import com.omnibus.omnibus.feature.home.widgets.SHORTCUT_NAME_TAG
 import com.omnibus.omnibus.feature.home.widgets.ScannerWidget
 import com.omnibus.omnibus.feature.home.widgets.SearchWidget
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
@@ -51,7 +53,18 @@ class HomeShortcutsTest {
         setScanner(WidgetSize.OneByOne)
 
         rule.onAllNodesWithText(string(R.string.home_scanner_line)).assertCountEquals(0)
+        rule.onNodeWithTag(SHORTCUT_NAME_TAG, useUnmergedTree = true).assertExists()
         rule.onNodeWithContentDescription(string(R.string.home_scanner_button)).assertExists()
+    }
+
+    @Test
+    fun tappingScannerAtOneByOneOpensTheScanner() {
+        var opened = 0
+        setScanner(WidgetSize.OneByOne) { opened++ }
+
+        rule.onNodeWithContentDescription(string(R.string.home_scanner_button)).performClick()
+
+        assertEquals(1, opened)
     }
 
     @Test
@@ -76,6 +89,7 @@ class HomeShortcutsTest {
         setSearch(WidgetSize.OneByOne)
 
         rule.onAllNodesWithTag(SEARCH_PLACEHOLDER_TAG, useUnmergedTree = true).assertCountEquals(0)
+        rule.onNodeWithTag(SHORTCUT_NAME_TAG, useUnmergedTree = true).assertExists()
         rule.onNodeWithContentDescription(string(R.string.search_field_label)).assertExists()
     }
 

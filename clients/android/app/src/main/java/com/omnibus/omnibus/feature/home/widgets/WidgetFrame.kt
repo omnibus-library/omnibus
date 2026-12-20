@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +37,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,6 +47,7 @@ import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.feature.home.WidgetState
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Radius
+import com.omnibus.omnibus.ui.theme.Spacing
 import com.omnibus.omnibus.ui.theme.monoLabelStyle
 import com.omnibus.omnibus.ui.theme.uiTextStyle
 
@@ -124,7 +129,18 @@ internal val WidgetCardRadius = 28.dp
 /** The space between a widget card's edge and what it holds. */
 internal val WidgetPadding = 14.dp
 
-private val HeaderIconSize = 18.dp
+/** A card one row tall is compact when its cell is this short, as on a 360dp phone, and holds its content closer to its edge. */
+private val CompactCardHeight = 110.dp
+
+/** The padding the card a widget sits in gives it, which a short card narrows. */
+internal val LocalWidgetPadding = compositionLocalOf { WidgetPadding }
+
+/** This composable's padding is the one its card gives it. */
+@Composable
+internal fun Modifier.widgetPadding(): Modifier = padding(LocalWidgetPadding.current)
+
+/** A header narrower than this draws its icon and name smaller, so a 1×1's name still fits beside its icon. */
+private val CompactHeaderWidth = 84.dp
 
 /**
  * The one line a widget shows when it has nothing to show, and where tapping it goes.
@@ -157,15 +173,17 @@ internal fun <T> WidgetFrame(
     val loaded = (state as? WidgetState.Loaded)?.value
     val drawsContent = loaded != null && !isEmpty(loaded)
     val card = if (drawsContent && ownCard) Modifier else Modifier.clip(RoundedCornerShape(WidgetCardRadius)).background(palette.bg2)
-    Box(modifier.fillMaxSize().then(card).testTag(widgetTag(kind))) {
-        when {
-            drawsContent -> content(loaded as T)
+    BoxWithConstraints(modifier.fillMaxSize().then(card).testTag(widgetTag(kind))) {
+        CompositionLocalProvider(LocalWidgetPadding provides if (maxHeight < CompactCardHeight) Spacing.md else WidgetPadding) {
+            when {
+                drawsContent -> content(loaded as T)
 
-            loaded != null -> NudgeBody(kind, nudge)
+                loaded != null -> NudgeBody(kind, nudge)
 
-            state is WidgetState.Failed -> RetryBody(kind, name, onRetry)
+                state is WidgetState.Failed -> RetryBody(kind, name, onRetry)
 
-            else -> SkeletonBody(name, size)
+                else -> SkeletonBody(name, size)
+            }
         }
     }
 }
@@ -183,36 +201,38 @@ internal fun WidgetHeader(
     count: String? = null,
 ) {
     val palette = OmnibusTheme.palette
-    Row(
-        modifier = modifier
+    BoxWithConstraints(
+        modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .testTag(headerTag(kind)),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(kind.icon()), contentDescription = null, tint = palette.accent, modifier = Modifier.size(HeaderIconSize))
-        Text(
-            text = stringResource(kind.title()),
-            style = uiTextStyle(13, FontWeight.SemiBold, palette.ink0),
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
-        if (label != null) Text(text = label.uppercase(), style = monoLabelStyle(9.5.sp, palette.ink2), maxLines = 1)
-        if (count != null) Text(text = count, style = uiTextStyle(11, FontWeight.Normal, palette.ink2), maxLines = 1)
+        val compact = maxWidth < CompactHeaderWidth
+        Row(horizontalArrangement = Arrangement.spacedBy(if (compact) Spacing.xs else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(kind.icon()), contentDescription = null, tint = palette.accent, modifier = Modifier.size(if (compact) 16.dp else 18.dp))
+            Text(
+                text = stringResource(kind.title()),
+                style = uiTextStyle(if (compact) 12 else 13, FontWeight.SemiBold, palette.ink0),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (label != null) Text(text = label.uppercase(), style = monoLabelStyle(9.5.sp, palette.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (count != null) Text(text = count, style = uiTextStyle(11, FontWeight.Normal, palette.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
 /** A line of text a widget draws after its icon header or an eyebrow, for its empty and failed states. */
 @Composable
-private fun StateLine(text: AnnotatedString) {
-    Text(text = text, style = uiTextStyle(13, FontWeight.Normal, OmnibusTheme.palette.ink1))
+private fun StateLine(text: AnnotatedString, modifier: Modifier = Modifier) {
+    Text(text = text, style = uiTextStyle(13, FontWeight.Normal, OmnibusTheme.palette.ink1), modifier = modifier)
 }
 
 @Composable
 private fun SkeletonBody(name: String, size: WidgetSize) {
     val loading = stringResource(R.string.home_widget_loading, name)
-    Box(Modifier.fillMaxSize().padding(WidgetPadding).semantics { contentDescription = loading }) {
+    Box(Modifier.fillMaxSize().widgetPadding().semantics { contentDescription = loading }) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SkeletonBlock(Modifier.width(80.dp).height(14.dp))
             SkeletonBlock(Modifier.fillMaxWidth().widthIn(max = 150.dp).height(18.dp))
@@ -234,14 +254,14 @@ private fun RetryBody(kind: WidgetKind, name: String, onRetry: () -> Unit) {
     val message = buildAnnotatedString {
         append(stringResource(R.string.home_widget_couldnt_load))
         append(" ")
-        withStyle(SpanStyle(color = palette.accent, fontWeight = FontWeight.SemiBold)) { append(stringResource(R.string.home_widget_retry_action)) }
+        withStyle(SpanStyle(color = palette.accentText, fontWeight = FontWeight.SemiBold)) { append(stringResource(R.string.home_widget_retry_action)) }
     }
     Column(
         Modifier
             .fillMaxSize()
             .clickable(role = Role.Button, onClick = onRetry)
             .semantics { contentDescription = failed }
-            .padding(WidgetPadding)
+            .widgetPadding()
             .testTag(retryTag(kind)),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -257,7 +277,7 @@ private fun NudgeBody(kind: WidgetKind, nudge: WidgetNudge?) {
         Modifier
             .fillMaxSize()
             .then(if (nudge != null) Modifier.clickable(role = Role.Button, onClick = nudge.onClick) else Modifier)
-            .padding(WidgetPadding)
+            .widgetPadding()
             .testTag(nudgeTag(kind)),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -266,9 +286,12 @@ private fun NudgeBody(kind: WidgetKind, nudge: WidgetNudge?) {
         } else {
             WidgetHeader(kind, onClick = null)
         }
-        if (nudge != null) StateLine(AnnotatedString(stringResource(nudge.text) + NUDGE_CHEVRON))
+        if (nudge != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                StateLine(AnnotatedString(stringResource(nudge.text)), Modifier.weight(1f, fill = false))
+                // The mark says tapping goes somewhere; it is not part of what the line reads.
+                Text("›", style = uiTextStyle(13, FontWeight.Normal, palette.ink1), modifier = Modifier.clearAndSetSemantics {})
+            }
+        }
     }
 }
-
-/** The mark after a nudge, which says that tapping it goes somewhere. */
-private const val NUDGE_CHEVRON = "  ›"

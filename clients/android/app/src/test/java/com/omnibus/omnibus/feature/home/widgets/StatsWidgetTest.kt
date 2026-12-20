@@ -1,6 +1,8 @@
 package com.omnibus.omnibus.feature.home.widgets
 
 import com.omnibus.omnibus.data.home.StatsFigure
+import com.omnibus.omnibus.data.home.WidgetData
+import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.stats.ReadingActivity
 import com.omnibus.omnibus.data.stats.epochDayOf
 import com.omnibus.omnibus.data.stats.randomStatsSummary
@@ -90,14 +92,56 @@ class StatsWidgetTest : DescribeSpec({
     }
 
     describe("the letters under the bars") {
+        // The JVM has no narrow weekday form, so it spells the name out; a device gives the one letter. Either way the first
+        // letter of each is the weekday's.
         it("are the weekdays of the seven days ending today, oldest first") {
             // 2026-03-15 is a Sunday.
-            weekdayLetters(epochDayOf("2026-03-15")!!, Locale.ENGLISH) shouldBe listOf("M", "T", "W", "T", "F", "S", "S")
+            weekdayLetters(epochDayOf("2026-03-15")!!, Locale.ENGLISH).map { it.take(1) } shouldBe listOf("M", "T", "W", "T", "F", "S", "S")
         }
 
         it("start on whichever day a week before today was") {
             // 2026-03-12 is a Thursday, so the week began on the Friday before.
-            weekdayLetters(epochDayOf("2026-03-12")!!, Locale.ENGLISH) shouldBe listOf("F", "S", "S", "M", "T", "W", "T")
+            weekdayLetters(epochDayOf("2026-03-12")!!, Locale.ENGLISH).map { it.take(1) } shouldBe listOf("F", "S", "S", "M", "T", "W", "T")
+        }
+
+        it("tell the seven days apart in a language whose weekday names all begin alike") {
+            weekdayLetters(epochDayOf("2026-03-15")!!, Locale.CHINESE).distinct().size shouldBe 7
+        }
+    }
+
+    describe("the hours a figure shows") {
+        it("round to the nearest tenth first, so a figure just under a whole number reads as whole") {
+            // 151,100 seconds is 41.97 hours, which is 42.0 to the tenth.
+            roundToTenth(151_100 / 3600.0) shouldBe 42.0
+        }
+
+        it("keep a tenth when it isn't zero") {
+            roundToTenth(152_000 / 3600.0) shouldBe 42.2
+        }
+    }
+
+    describe("a Stats widget with nothing to show") {
+        val week = randomStatsSummary()
+
+        it("is a reader whose all-time activity is empty") {
+            WidgetData.Stats(week, ReadingActivity(week.asOfDay, 0, emptyMap())).hasNoReading() shouldBe true
+        }
+
+        it("is not a reader with history who has read nothing this week") {
+            val quiet = week.copy(activity = ReadingActivity(week.asOfDay, 0, emptyMap()), currentRunDays = 0, booksThisYear = 0)
+            val history = ReadingActivity(week.asOfDay, 600, mapOf(week.asOfDay - 40 to 600L))
+
+            WidgetData.Stats(quiet, history).hasNoReading() shouldBe false
+        }
+
+        it("is never one whose activity is only the figure's own range, which says nothing about their history") {
+            WidgetData.Stats(week, ReadingActivity(week.asOfDay, 0, emptyMap()), activityIsLifetime = false).hasNoReading() shouldBe false
+        }
+    }
+
+    describe("the glyph of a figure") {
+        it("is never the icon the widget's own header already draws") {
+            StatsFigure.entries.map { it.glyph() }.none { it == WidgetKind.Stats.icon() } shouldBe true
         }
     }
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnibus.omnibus.R
@@ -41,6 +42,9 @@ import com.omnibus.omnibus.ui.theme.uiTextStyle
 /** The test tag of the placeholder in the Search widget's field, which only the wider sizes draw. */
 internal const val SEARCH_PLACEHOLDER_TAG = "home-widget-search-placeholder"
 
+/** The test tag of the name a 1×1 Search or Scanner draws under its icon, which the whole widget's description stands in for. */
+internal const val SHORTCUT_NAME_TAG = "home-widget-shortcut-name"
+
 /**
  * Search: at 1×1 a search icon over its name, and from 2×1 a search field that opens the Search tab with its field focused.
  * It has no feed, so it is always ready.
@@ -52,12 +56,12 @@ internal fun SearchWidget(item: HomeItem, intents: HomeIntents, modifier: Modifi
     WidgetFrame(WidgetKind.Search, item.size, WidgetState.Loaded(Unit), onRetry = {}, modifier = modifier) {
         val open = Modifier.fillMaxSize().clickable(role = Role.Button, onClick = intents.onOpenSearch).semantics { contentDescription = label }
         if (item.size == WidgetSize.OneByOne) {
-            Column(open.padding(WidgetPadding), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(open.widgetPadding(), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(painterResource(R.drawable.ic_tab_search), contentDescription = null, tint = palette.accent, modifier = Modifier.size(ShortcutIconSize))
-                Text(stringResource(R.string.home_widget_search), style = uiTextStyle(13, FontWeight.SemiBold, palette.ink0), modifier = Modifier.clearAndSetSemantics {})
+                Text(stringResource(R.string.home_widget_search), style = uiTextStyle(13, FontWeight.SemiBold, palette.ink0), modifier = Modifier.clearAndSetSemantics { testTag = SHORTCUT_NAME_TAG })
             }
         } else {
-            Box(open.padding(WidgetPadding), contentAlignment = Alignment.Center) {
+            Box(open.widgetPadding(), contentAlignment = Alignment.Center) {
                 Row(
                     Modifier.fillMaxWidth().height(SearchFieldHeight).clip(CircleShape).background(palette.bg3).padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -68,6 +72,7 @@ internal fun SearchWidget(item: HomeItem, intents: HomeIntents, modifier: Modifi
                         text = stringResource(R.string.home_search_placeholder),
                         style = uiTextStyle(14, FontWeight.Normal, palette.ink2),
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clearAndSetSemantics { testTag = SEARCH_PLACEHOLDER_TAG },
                     )
                 }
@@ -90,16 +95,16 @@ internal fun ScannerWidget(item: HomeItem, intents: HomeIntents, modifier: Modif
     WidgetFrame(WidgetKind.Scanner, item.size, WidgetState.Loaded(Unit), onRetry = {}, modifier = modifier) {
         if (item.size == WidgetSize.OneByOne) {
             Column(
-                Modifier.fillMaxSize().clickable(role = Role.Button, onClick = intents.onOpenScanner).semantics { contentDescription = button }.padding(WidgetPadding),
+                Modifier.fillMaxSize().clickable(role = Role.Button, onClick = intents.onOpenScanner).semantics { contentDescription = button }.widgetPadding(),
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(painterResource(R.drawable.ic_add_books_scan), contentDescription = null, tint = palette.accent, modifier = Modifier.size(ShortcutIconSize))
-                Text(stringResource(R.string.home_widget_scanner), style = uiTextStyle(13, FontWeight.SemiBold, palette.ink0), modifier = Modifier.clearAndSetSemantics {})
+                Text(stringResource(R.string.home_widget_scanner), style = uiTextStyle(13, FontWeight.SemiBold, palette.ink0), modifier = Modifier.clearAndSetSemantics { testTag = SHORTCUT_NAME_TAG })
             }
             return@WidgetFrame
         }
-        Column(Modifier.fillMaxSize().padding(WidgetPadding), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.fillMaxSize().widgetPadding(), verticalArrangement = Arrangement.SpaceBetween) {
             WidgetHeader(WidgetKind.Scanner, onClick = null)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Bottom) {
                 Text(
@@ -107,6 +112,7 @@ internal fun ScannerWidget(item: HomeItem, intents: HomeIntents, modifier: Modif
                     style = uiTextStyle(12.5.sp, FontWeight.Normal, palette.ink1),
                     modifier = Modifier.weight(1f),
                     maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Box(
                     Modifier

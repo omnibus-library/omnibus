@@ -128,6 +128,12 @@ class HomeLayoutTest : DescribeSpec({
         }
     }
 
+    describe("a widget's setting") {
+        it("reads Stats as minutes today until another figure is stored") {
+            HomeItem(WidgetKind.Stats, WidgetSize.TwoByOne).optionValue() shouldBe "minutes_today"
+        }
+    }
+
     describe("the sizes a kind allows") {
         // Scenario: home-widgets › Size picker for Scanner
         it("is 1×1, 2×1 and 3×1 for Search and Scanner") {

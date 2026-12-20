@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -48,6 +50,7 @@ import com.omnibus.omnibus.feature.home.widgets.widgetTag
 import com.omnibus.omnibus.feature.library.ui.ContinueTestTags
 import com.omnibus.omnibus.feature.requests.requestWording
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
+import java.text.NumberFormat
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -120,7 +123,7 @@ class HomeWidgetsTest {
         var opened = 0
         show(HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne), WidgetData.Clubs(emptyList()), intents = HomeIntents(onOpenClubs = { opened++ }))
 
-        rule.onNodeWithText(string(R.string.home_clubs_empty), substring = true).assertIsDisplayed()
+        rule.onNodeWithText(string(R.string.home_clubs_empty)).assertIsDisplayed()
         rule.onNodeWithTag(nudgeTag(WidgetKind.Clubs)).performClick()
 
         assertEquals(1, opened)
@@ -226,7 +229,8 @@ class HomeWidgetsTest {
     fun aOneByOneRequestsWidgetNamesItselfAndItsTotal() {
         show(HomeItem(WidgetKind.Requests, WidgetSize.OneByOne), WidgetData.Requests(Counts, emptyList()))
 
-        rule.onNodeWithContentDescription(string(R.string.home_widget_requests), substring = true).assertExists()
+        // The header names the widget; the pie says the total and, since the key has no words, each group.
+        rule.onNodeWithText(string(R.string.home_widget_requests)).assertExists()
         rule.onNodeWithContentDescription("3", substring = true).assertExists()
     }
 
@@ -264,6 +268,54 @@ class HomeWidgetsTest {
         rule.onNodeWithTag(nudgeTag(WidgetKind.Library)).performClick()
 
         assertEquals(1, opened)
+    }
+
+    @Test
+    fun aReaderWhoCanStartRequestsWithNoneIsInvitedToStartOne() {
+        var started = 0
+        show(
+            HomeItem(WidgetKind.Requests, WidgetSize.TwoByOne),
+            WidgetData.Requests(RequestSummary(0, 0, 0, 0, 0, 0, 0), emptyList()),
+            viewer = RequestViewer(id = 1, canStart = true, canChoose = false),
+            intents = HomeIntents(onAddRequest = { started++ }),
+        )
+
+        rule.onNodeWithText(string(R.string.home_requests_empty)).assertIsDisplayed()
+        rule.onNodeWithTag(nudgeTag(WidgetKind.Requests)).performClick()
+
+        assertEquals(1, started)
+    }
+
+    @Test
+    fun aReaderWhoCantStartRequestsWithNoneIsNotInvitedToStartOne() {
+        show(
+            HomeItem(WidgetKind.Requests, WidgetSize.TwoByOne),
+            WidgetData.Requests(RequestSummary(0, 0, 0, 0, 0, 0, 0), emptyList()),
+            viewer = RequestViewer(id = 1, canStart = false, canChoose = false),
+        )
+
+        rule.onNodeWithText(string(R.string.home_requests_empty_neutral)).assertIsDisplayed()
+        rule.onAllNodesWithText(string(R.string.home_requests_empty)).assertCountEquals(0)
+    }
+
+    @Test
+    fun aListedRequestIsAtLeast32dpTallSoItCanBeTapped() {
+        show(
+            HomeItem(WidgetKind.Requests, WidgetSize.TwoByTwo),
+            WidgetData.Requests(Counts, listOf(request(Dune))),
+            viewer = RequestViewer(id = 1, canStart = true, canChoose = false),
+        )
+
+        rule.onNodeWithText("Dune", useUnmergedTree = true).onParent().assertHeightIsAtLeast(32.dp)
+    }
+
+    @Test
+    fun aLibraryAtTwoByOneNamesItsBookCountAboveItsCovers() {
+        show(HomeItem(WidgetKind.Library, WidgetSize.TwoByOne), WidgetData.Library(1284, null, listOf(Dune)))
+
+        val books = InstrumentationRegistry.getInstrumentation().targetContext.resources
+            .getQuantityString(R.plurals.home_library_books, 1284, NumberFormat.getIntegerInstance().format(1284))
+        rule.onNodeWithText(books).assertIsDisplayed()
     }
 
     @Test

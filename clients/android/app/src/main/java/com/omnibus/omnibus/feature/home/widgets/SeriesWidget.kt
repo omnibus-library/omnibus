@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,10 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnibus.omnibus.R
@@ -40,6 +43,7 @@ import com.omnibus.omnibus.feature.library.ui.continueCardColors
 import com.omnibus.omnibus.feature.library.ui.coverIdentity
 import com.omnibus.omnibus.feature.library.ui.isLightGround
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
+import com.omnibus.omnibus.ui.theme.Spacing
 import com.omnibus.omnibus.ui.theme.displayTextStyle
 import com.omnibus.omnibus.ui.theme.uiTextStyle
 
@@ -119,27 +123,36 @@ internal fun SeriesWidget(
 @Composable
 private fun SeriesContent(size: WidgetSize, rows: List<SeriesRow>, intents: HomeIntents) {
     val palette = OmnibusTheme.palette
-    Column(Modifier.fillMaxSize().clipToBounds().padding(WidgetPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WidgetHeader(WidgetKind.Series, intents.onOpenSeriesList)
-        if (size == WidgetSize.OneByOne) {
-            rows.firstOrNull()?.let { OneByOneSeries(it, intents) }
-            return@Column
-        }
-        rows.forEachIndexed { index, row ->
-            if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
-            SeriesRowView(row, size, intents)
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().widgetPadding()) {
+        val room = maxHeight - HeaderHeight - Spacing.sm
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            WidgetHeader(WidgetKind.Series, intents.onOpenSeriesList)
+            if (size == WidgetSize.OneByOne) {
+                rows.firstOrNull()?.let { OneByOneSeries(it, room, intents) }
+                return@Column
+            }
+            // Each series takes an equal share of what is left, less the rules between them.
+            val share = (room - (RULE + Spacing.sm * 2) * (rows.size - 1)) / rows.size.coerceAtLeast(1)
+            rows.forEachIndexed { index, row ->
+                if (index > 0) Box(Modifier.fillMaxWidth().height(RULE).background(palette.line))
+                SeriesRowView(row, size, share, intents)
+            }
         }
     }
 }
 
+private val HeaderHeight = 18.dp
+private val RULE = 1.dp
+
 @Composable
-private fun OneByOneSeries(row: SeriesRow, intents: HomeIntents) {
+private fun OneByOneSeries(row: SeriesRow, room: Dp, intents: HomeIntents) {
     val palette = OmnibusTheme.palette
+    val line = with(LocalDensity.current) { 10.5.sp.toDp() } * 1.4f
     Column(
         Modifier.fillMaxWidth().clickable(role = Role.Button) { intents.onOpenSeries(row.id, row.name) },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        CoverFan(row.books.map { it.coverIdentity() }, coverHeight = 44.dp)
+        CoverFan(row.books.map { it.coverIdentity() }, coverHeight = minOf(44.dp, room - line - Spacing.xs).coerceAtLeast(24.dp))
         Text(
             text = stringResource(R.string.home_series_place, row.name, row.segments.count { it }, row.segments.size),
             style = uiTextStyle(10.5.sp, FontWeight.Normal, palette.ink1),
@@ -149,17 +162,22 @@ private fun OneByOneSeries(row: SeriesRow, intents: HomeIntents) {
     }
 }
 
+/** What a series row needs, as lines: its name, the next book, the segments and how many are read, with the gaps between. */
+private val FullRowHeight = 61.dp
+
 @Composable
-private fun SeriesRowView(row: SeriesRow, size: WidgetSize, intents: HomeIntents) {
+private fun SeriesRowView(row: SeriesRow, size: WidgetSize, share: Dp, intents: HomeIntents) {
     val palette = OmnibusTheme.palette
     val tone = row.nextBook?.coverIdentity()?.tone
     val fill = remember(tone, palette.bg0) { tone?.let { continueCardColors(it, isLightGround(palette.bg0)).rule } ?: palette.accent }
+    // "N of M read" is the first line a short card lets go of.
+    val showsRead = share >= FullRowHeight
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button) { intents.onOpenSeries(row.id, row.name) },
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoverFan(row.books.map { it.coverIdentity() }, coverHeight = 52.dp)
+        CoverFan(row.books.map { it.coverIdentity() }, coverHeight = minOf(52.dp, share).coerceAtLeast(24.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 text = row.name,
@@ -174,11 +192,14 @@ private fun SeriesRowView(row: SeriesRow, size: WidgetSize, intents: HomeIntents
                 overflow = TextOverflow.Ellipsis,
             )
             Segments(row.segments, fill)
-            Text(
-                text = stringResource(R.string.home_series_read, row.segments.count { it }, row.segments.size),
-                style = uiTextStyle(10, FontWeight.Normal, palette.ink2),
-                maxLines = 1,
-            )
+            if (showsRead) {
+                Text(
+                    text = stringResource(R.string.home_series_read, row.segments.count { it }, row.segments.size),
+                    style = uiTextStyle(10, FontWeight.Normal, palette.ink2),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (showsSeriesControl(size)) row.nextBook?.let { SeriesControlButton(row.control, it, fill, intents) }
     }
@@ -210,6 +231,6 @@ private fun SeriesControlButton(control: SeriesControl, next: Book, fill: Color,
         Modifier.size(width = 84.dp, height = 32.dp).clip(CircleShape).background(fill).clickable(role = Role.Button, onClick = open),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = uiTextStyle(13, FontWeight.SemiBold, palette.accentInk), maxLines = 1, softWrap = false)
+        Text(label, style = uiTextStyle(13, FontWeight.SemiBold, palette.accentInk), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

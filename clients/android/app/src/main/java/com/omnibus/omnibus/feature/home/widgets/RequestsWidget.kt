@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -16,11 +17,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -37,6 +43,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -120,6 +127,7 @@ internal fun requestStatus(listing: RequestListing, viewer: RequestViewer, wordi
 /**
  * Requests: a pie of request counts with the total in the middle, from 2×1 beside a key naming each group and the scope
  * at the top right, at 3×1 with the newest request, and from 2×2 over a list of the newest and a Request a book button.
+ * It has nothing to show for a reader with no requests, and invites one who can start a request to start one.
  */
 @Composable
 internal fun RequestsWidget(
@@ -135,7 +143,11 @@ internal fun RequestsWidget(
         state = state.map { it as WidgetData.Requests },
         onRetry = { intents.onRetry(item) },
         modifier = modifier,
-        nudge = WidgetNudge(R.string.home_requests_empty, intents.onOpenRequests),
+        nudge = if (viewer.canStart) {
+            WidgetNudge(R.string.home_requests_empty, intents.onAddRequest)
+        } else {
+            WidgetNudge(R.string.home_requests_empty_neutral, intents.onOpenRequests)
+        },
         isEmpty = { requestsPie(it.summary, viewer).isEmpty() },
     ) { data -> RequestsContent(item, data, viewer, intents) }
 }
@@ -146,55 +158,127 @@ private fun RequestsContent(item: HomeItem, data: WidgetData.Requests, viewer: R
     val scope = RequestScope.fromWire(item.optionValue())
     val slices = remember(data, viewer) { requestsPie(data.summary, viewer) }
     val label = stringResource(if (scope == RequestScope.Mine) R.string.home_requests_scope_mine else R.string.home_requests_scope_everyone)
-    Column(
-        Modifier.fillMaxSize().clipToBounds().clickable(role = Role.Button, onClick = intents.onOpenRequests).padding(WidgetPadding),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        WidgetHeader(WidgetKind.Requests, onClick = null, label = label.takeIf { size != WidgetSize.OneByOne })
-        when (size) {
-            WidgetSize.OneByOne -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Pie(slices, PieSmall, namesWidget = true, notInLegend = slices)
-                Key(slices)
-            }
-
-            WidgetSize.TwoByOne -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                Pie(slices, PieSmall, namesWidget = false)
-                Legend(slices, columns = 2)
-            }
-
-            WidgetSize.ThreeByOne -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                Pie(slices, PieSmall, namesWidget = false)
-                Legend(slices, columns = 2)
-                Spacer(Modifier.weight(1f))
-                requestsListing(data.listings, scope, viewer, 1).firstOrNull()?.let { NewestRequest(it, viewer) }
-            }
-
-            WidgetSize.TwoByTwo, WidgetSize.ThreeByTwo -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                    Pie(slices, PieLarge, namesWidget = false)
-                    Legend(slices, columns = if (size == WidgetSize.ThreeByTwo) 2 else 1)
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().clickable(role = Role.Button, onClick = intents.onOpenRequests).widgetPadding()) {
+        val width = maxWidth
+        // What is left under the header, which every size shares.
+        val room = maxHeight - HeaderHeight - Spacing.sm
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            WidgetHeader(WidgetKind.Requests, onClick = null, label = label.takeIf { size != WidgetSize.OneByOne })
+            when (size) {
+                WidgetSize.OneByOne -> {
+                    // The pie takes what the height and the key's width leave it, and the key is as tall as the pie.
+                    val pie = minOf(PieSmall, room, width - KeyWidth - Spacing.sm).coerceAtLeast(PieMin)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        Pie(slices, pie, notInLegend = slices)
+                        Key(slices, pie)
+                    }
                 }
-                RequestList(data, viewer, scope, intents, size)
+
+                WidgetSize.TwoByOne, WidgetSize.ThreeByOne -> Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Pie(slices, minOf(PieSmall, room).coerceAtLeast(PieMin))
+                    Legend(slices, columns = 2, Modifier.weight(1f, fill = size == WidgetSize.TwoByOne))
+                    if (size == WidgetSize.ThreeByOne) {
+                        requestsListing(data.listings, scope, viewer, 1).firstOrNull()?.let { NewestRequest(it, viewer, Modifier.weight(1f)) }
+                    }
+                }
+
+                WidgetSize.TwoByTwo, WidgetSize.ThreeByTwo -> TallRequests(slices, data, viewer, scope, intents, size, room)
             }
         }
     }
 }
 
+private val HeaderHeight = 18.dp
+private val PieMin = 48.dp
 private val PieSmall = 62.dp
 private val PieLarge = 80.dp
+private val KeyWidth = 22.dp
+private val ListRowHeight = 32.dp
+private val ButtonHeight = 32.dp
+
+/**
+ * From 2×2: the pie and its legend, then a rule, the newest requests and the button that starts one, each kept only while
+ * it fits the [room] under the header. The button outranks a row, and a row outranks a larger pie.
+ */
+@Composable
+private fun ColumnScope.TallRequests(
+    slices: List<PieSlice>,
+    data: WidgetData.Requests,
+    viewer: RequestViewer,
+    scope: RequestScope,
+    intents: HomeIntents,
+    size: WidgetSize,
+    room: Dp,
+) {
+    val palette = OmnibusTheme.palette
+    val wording = rememberRequestWording()
+    val columns = if (size == WidgetSize.ThreeByTwo) 2 else 1
+    val reserved = if (viewer.canStart) ButtonHeight + Spacing.sm else 0.dp
+    val legendHeight = legendHeight(slices.size, columns)
+    val pie = legendHeight.coerceIn(PieMin, PieLarge).coerceAtMost(room - reserved).coerceAtLeast(PieMin)
+    val left = room - pie - reserved
+    // Each row is a tap target, so it is at least 32dp tall; a rule and two gaps come with the list.
+    val rows = (2 downTo 1).firstOrNull { 1.dp + Spacing.sm * 2 + ListRowHeight * it + Spacing.xs * (it - 1) <= left } ?: 0
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+        Pie(slices, pie)
+        Legend(slices, columns, Modifier.weight(1f, fill = false))
+    }
+    if (rows > 0) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            requestsListing(data.listings, scope, viewer, rows).forEach { listing ->
+                val needsPick = groupOf(listing.request, viewer) == RequestGroupKey.NeedsYou
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = ListRowHeight).clickable(role = Role.Button) { intents.onOpenRequest(listing.book.uuid) },
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = listing.book.displayTitle,
+                        style = uiTextStyle(12, FontWeight.SemiBold, palette.ink0),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = requestStatus(listing, viewer, wording),
+                        style = uiTextStyle(11, FontWeight.Normal, if (needsPick) palette.accentText else palette.ink2),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+    Spacer(Modifier.weight(1f))
+    if (viewer.canStart) RequestButton(intents.onAddRequest)
+}
+
+/** How tall a legend of [count] groups in [columns] columns is, which grows with the font. */
+@Composable
+private fun legendHeight(count: Int, columns: Int): Dp {
+    val rows = (count + columns - 1) / columns.coerceAtLeast(1)
+    return LegendRowHeight() * rows
+}
+
+/** One row of the legend: its text's line, which grows with the font, and a hair of air. */
+@Composable
+private fun LegendRowHeight(): Dp = with(LocalDensity.current) { LEGEND_SIZE.toDp() * 1.4f }
+
+private val LEGEND_SIZE = 10.5.sp
 
 @Composable
-private fun Pie(slices: List<PieSlice>, size: Dp, namesWidget: Boolean, modifier: Modifier = Modifier, notInLegend: List<PieSlice> = emptyList()) {
+private fun Pie(slices: List<PieSlice>, size: Dp, modifier: Modifier = Modifier, notInLegend: List<PieSlice> = emptyList()) {
     val palette = OmnibusTheme.palette
     val wording = rememberRequestWording()
     val total = slices.sumOf { it.count }
     val colors = slices.map { it.group.tone.color(palette) }
-    // One node for the pie: the total, led by the widget's name where no header says it, then every group a key without words leaves out.
-    val name = stringResource(R.string.home_widget_requests)
-    val description = (
-        listOfNotNull(name.takeIf { namesWidget }, total.toString()) +
-            notInLegend.map { "${groupLabel(it.group, wording)} ${it.count}" }
-        ).joinToString(", ")
+    // One node for the pie: the total, then every group a key without words leaves out. The header names the widget.
+    val description = (listOf(total.toString()) + notInLegend.map { "${groupLabel(it.group, wording)} ${it.count}" }).joinToString(", ")
     Box(modifier.size(size).clearAndSetSemantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = size.toPx() * PIE_STROKE
@@ -215,7 +299,7 @@ private fun Pie(slices: List<PieSlice>, size: Dp, namesWidget: Boolean, modifier
                 start += sweep
             }
         }
-        Text(total.toString(), style = displayTextStyle(if (size == PieLarge) 26 else 20, palette.ink0, FontWeight.SemiBold))
+        Text(total.toString(), style = displayTextStyle(if (size >= PieLarge) 26 else 20, palette.ink0, FontWeight.SemiBold), maxLines = 1)
     }
 }
 
@@ -224,21 +308,23 @@ private const val PIE_STROKE = 0.14f
 
 /** The groups named, "2 on its way", in [columns] columns filled top to bottom, so a long list reads down before it reads across. */
 @Composable
-private fun Legend(slices: List<PieSlice>, columns: Int) {
+private fun Legend(slices: List<PieSlice>, columns: Int, modifier: Modifier = Modifier) {
     val palette = OmnibusTheme.palette
     val wording = rememberRequestWording()
     val perColumn = (slices.size + columns - 1) / columns.coerceAtLeast(1)
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        slices.chunked(perColumn.coerceAtLeast(1)).forEach { column ->
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    val chunks = slices.chunked(perColumn.coerceAtLeast(1))
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        chunks.forEachIndexed { index, column ->
+            // Each column is as wide as its longest line, and the last gives way first when the card is narrow.
+            Column(if (index == chunks.lastIndex) Modifier.weight(1f, fill = false) else Modifier) {
                 column.forEach { slice ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.height(LegendRowHeight()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(7.dp).clip(CircleShape).background(slice.group.tone.color(palette)))
                         Text(
                             text = "${slice.count} ${groupLabel(slice.group, wording).lowercase()}",
-                            style = uiTextStyle(10.5.sp, FontWeight.Normal, palette.ink1),
+                            style = uiTextStyle(LEGEND_SIZE, FontWeight.Normal, palette.ink1),
                             maxLines = 1,
-                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -247,15 +333,27 @@ private fun Legend(slices: List<PieSlice>, columns: Int) {
     }
 }
 
-/** The 1×1's key: a dot and a count for each group, with no words, since the pie's description names them. */
+/**
+ * The 1×1's key: a dot and a count for each group, no words, as tall as the pie it stands beside so all of them fit. It
+ * does not grow with the font, since it is decorative: the pie's description reads the groups and their counts.
+ */
 @Composable
-private fun Key(slices: List<PieSlice>) {
+private fun Key(slices: List<PieSlice>, height: Dp) {
     val palette = OmnibusTheme.palette
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        slices.forEach { slice ->
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(slice.group.tone.color(palette)))
-                Text(slice.count.toString(), style = monoTextStyle(9.5.sp, palette.ink1), maxLines = 1)
+    val row = height / slices.size.coerceAtLeast(1)
+    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1f)) {
+        Column(Modifier.height(height).clearAndSetSemantics {}, verticalArrangement = Arrangement.SpaceBetween) {
+            slices.forEach { slice ->
+                Row(Modifier.height(row), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(slice.group.tone.color(palette)))
+                    Text(
+                        text = slice.count.toString(),
+                        style = monoTextStyle(minOf(9.5f, row.value * 0.85f).sp, palette.ink1).copy(lineHeight = row.value.sp),
+                        maxLines = 1,
+                        // A hair taller than its row is harmless: it is centred, and nothing sits under it.
+                        modifier = Modifier.wrapContentHeight(unbounded = true),
+                    )
+                }
             }
         }
     }
@@ -263,57 +361,22 @@ private fun Key(slices: List<PieSlice>) {
 
 /** The newest request beside the pie at 3×1: a rule, its title, where it stands and, while it downloads, a progress bar. */
 @Composable
-private fun NewestRequest(listing: RequestListing, viewer: RequestViewer) {
+private fun NewestRequest(listing: RequestListing, viewer: RequestViewer, modifier: Modifier = Modifier) {
     val palette = OmnibusTheme.palette
     val wording = rememberRequestWording()
     val percent = downloadPercent(listing.request)
-    Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Box(Modifier.fillMaxHeight().width(1.dp).background(palette.line))
-        Column(Modifier.width(NewestWidth), verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
             Text(listing.book.displayTitle, style = uiTextStyle(12, FontWeight.SemiBold, palette.ink0), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(requestStatus(listing, viewer, wording), style = uiTextStyle(10.5.sp, FontWeight.Normal, palette.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (percent != null) {
-                Box(Modifier.padding(top = 4.dp).width(86.dp).height(4.dp).clip(CircleShape).background(palette.bg3)) {
+                Box(Modifier.padding(top = Spacing.xs).widthIn(max = 86.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(palette.bg3)) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(percent / 100f).background(palette.accent))
                 }
             }
         }
     }
-}
-
-private val NewestWidth = 96.dp
-
-@Composable
-private fun ColumnScope.RequestList(data: WidgetData.Requests, viewer: RequestViewer, scope: RequestScope, intents: HomeIntents, size: WidgetSize) {
-    val palette = OmnibusTheme.palette
-    val wording = rememberRequestWording()
-    val rows = remember(data, viewer, scope) { requestsListing(data.listings, scope, viewer, listRows(size)) }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        rows.forEach { listing ->
-            val needsPick = groupOf(listing.request, viewer) == RequestGroupKey.NeedsYou
-            Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button) { intents.onOpenRequest(listing.book.uuid) },
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = listing.book.displayTitle,
-                    style = uiTextStyle(12, FontWeight.SemiBold, palette.ink0),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = requestStatus(listing, viewer, wording),
-                    style = uiTextStyle(11, FontWeight.Normal, if (needsPick) palette.accent else palette.ink2),
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-    Spacer(Modifier.weight(1f))
-    if (viewer.canStart) RequestButton(intents.onAddRequest)
 }
 
 /** The full-width outlined pill that starts a request. */
@@ -323,7 +386,7 @@ private fun RequestButton(onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(32.dp)
+            .height(ButtonHeight)
             .clip(CircleShape)
             .border(1.dp, palette.line, CircleShape)
             .clickable(role = Role.Button, onClick = onClick),
@@ -331,6 +394,6 @@ private fun RequestButton(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(R.drawable.ic_reader_plus), contentDescription = null, tint = palette.ink1, modifier = Modifier.size(14.dp))
-        Text(stringResource(R.string.requests_list_add), style = uiTextStyle(12, FontWeight.Medium, palette.ink1), maxLines = 1)
+        Text(stringResource(R.string.requests_list_add), style = uiTextStyle(12, FontWeight.Medium, palette.ink1), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

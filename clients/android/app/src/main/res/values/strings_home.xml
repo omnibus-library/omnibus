@@ -35,10 +35,6 @@
         <item quantity="one">book</item>
         <item quantity="other">books</item>
     </plurals>
-    <plurals name="home_shelves_unit">
-        <item quantity="one">shelf</item>
-        <item quantity="other">shelves</item>
-    </plurals>
     <string name="home_wishlist_empty">Nothing wanted yet</string>
     <string name="home_wishlist_arrived">Now in your library</string>
     <string name="home_series_empty">No series in progress</string>
@@ -105,7 +101,6 @@
     <string name="home_current_read_chapter">Ch. %1$d of %2$d</string>
     <string name="home_current_read_reading">Reading</string>
     <string name="home_current_read_listening">Listening</string>
-    <string name="home_current_read_resume">Resume</string>
     <string name="home_library_empty">No books yet</string>
     <string name="home_clubs_you_percent">You · %1$d%%</string>
     <string name="home_series_place">%1$s · %2$d of %3$d</string>
@@ -190,4 +185,9 @@
         <item>+ what it does</item>
         <item>+ more room</item>
     </string-array>
+    <string name="home_requests_empty_neutral">No requests yet</string>
+    <plurals name="home_shelves_count">
+        <item quantity="one">%1$d shelf</item>
+        <item quantity="other">%1$d shelves</item>
+    </plurals>
 </resources>
