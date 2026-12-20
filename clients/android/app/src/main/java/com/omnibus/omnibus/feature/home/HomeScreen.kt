@@ -46,6 +46,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -76,6 +77,7 @@ import com.omnibus.omnibus.feature.home.widgets.HomeWidget
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Spacing
 import com.omnibus.omnibus.ui.theme.displayTextStyle
+import kotlinx.coroutines.launch
 
 /** The height of the row above the grid, which holds the wordmark and, later, the edit controls. */
 private val TopBarHeight = 48.dp
@@ -89,11 +91,15 @@ private val WashHeight = 420.dp
  * Stateful wrapper that feeds [HomeScreenContent] from [HomeViewModel].
  *
  * @param navigation Where Home's taps lead. The shell fills in its destinations; the view model's intents are added here.
+ * @param notice A finished sentence to tell the reader once, such as that an account was deleted.
+ * @param onNoticeShown Called once [notice] has been handed to the snackbar, so the caller clears it.
  */
 @Composable
 internal fun HomeScreen(
     navigation: HomeIntents,
     modifier: Modifier = Modifier,
+    notice: String? = null,
+    onNoticeShown: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     addRequestViewModel: AddRequestViewModel = hiltViewModel(),
 ) {
@@ -158,7 +164,7 @@ internal fun HomeScreen(
             showsAddRequest = true
         },
     )
-    HomeScreenContent(uiState, snackbarHostState, intents, modifier)
+    HomeScreenContent(uiState, snackbarHostState, intents, modifier, notice, onNoticeShown)
     if (showsAddRequest) {
         AddRequestSheet(
             uiState = addState,
@@ -187,16 +193,30 @@ internal object HomeTestTags {
     const val ADD_SLOT = "home-add-slot"
 }
 
-/** Home's layout, without the ViewModel. Internal so screenshot tests can render each state. */
+/**
+ * Home's layout, without the ViewModel. Internal so screenshot tests can render each state.
+ *
+ * @param notice A finished sentence to tell the reader once, such as that an account was deleted, when Home is the tab the shell opens on.
+ * @param onNoticeShown Called once [notice] has been handed to the snackbar, so the caller clears it.
+ */
 @Composable
 internal fun HomeScreenContent(
     uiState: HomeUiState,
     snackbarHostState: SnackbarHostState,
     intents: HomeIntents,
     modifier: Modifier = Modifier,
+    notice: String? = null,
+    onNoticeShown: () -> Unit = {},
 ) {
     val palette = OmnibusTheme.palette
     val density = LocalDensity.current.density
+    val scope = rememberCoroutineScope()
+    // Handed back as soon as it is shown, so a recomposition or a return to this tab can't show it twice.
+    LaunchedEffect(notice) {
+        val message = notice ?: return@LaunchedEffect
+        onNoticeShown()
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
     val wash = uiState.wash?.let { book ->
         remember(book, palette.bg0) { homeWashColors(book.coverIdentity().tone, isLightGround(palette.bg0)) }
     }

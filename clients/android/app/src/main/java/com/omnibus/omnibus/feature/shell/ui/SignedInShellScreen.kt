@@ -94,8 +94,9 @@ data object SignedInShellRoute : NavKey
  * @param onOpenPlayer opens the player on the root stack, over the shell and its tab bar, at the given file and position
  *   (or the saved ones when they are null). Book Detail reaches it through `BookDetailDestination.Player`; the Continue
  *   card through the Library.
- * @param notice a finished sentence the Library tab tells the reader once, such as that an account was deleted.
- * @param onNoticeShown called once the Library tab has shown [notice], so the caller clears it.
+ * @param notice a finished sentence the tab the shell opens on tells the reader once, such as that an account was deleted.
+ *   That is Home, or the Library tab while Start on Library is on.
+ * @param onNoticeShown called once that tab has shown [notice], so the caller clears it.
  */
 @Composable
 fun SignedInShellScreen(
@@ -311,6 +312,8 @@ private fun SignedInShellContent(
                                         },
                                         onOpenScanner = onOpenScanner,
                                     ),
+                                    notice = notice,
+                                    onNoticeShown = onNoticeShown,
                                 )
                             }
                         }
