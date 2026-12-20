@@ -86,7 +86,7 @@ Rendering, Add a Widget and the Starting Set all pass through this filter. The s
 ### Editing
 - iOS draws the jiggle as a ±0.8° alternating rotation animation, and skips it under `accessibilityReduceMotion`. Android outlines only, which matches the Pixel launcher.
 - The size picker is a popover on iOS and a `ModalBottomSheet` on Android. Its Options row opens a menu of the kind's options, the same pattern the catalog's `Library / Sort`, `Stats / Figures` and `Requests / Scope` frames show.
-- Reordering uses each platform's drag: iOS `onDrag`/`onDrop` with a live repack, and Android `detectDragGesturesAfterLongPress` over the packed placements.
+- Reordering uses a long press then a drag on both platforms, over the packed placements with a live repack: iOS `LongPressGesture` sequenced before `DragGesture`, and Android `detectDragGesturesAfterLongPress`.
 - The layout is written only on Done.
 
 ### The request summary

@@ -46,7 +46,7 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - drag Current Read below Clubs;
   - an offline edit that survives a relaunch.
 - [x] 2.6 `AccountView` gets the section list (Library, Shelves, Series, Stats, Clubs, Wishlist, Requests, with availability applied) and, under a Testing heading among its settings, the "Start on Library" toggle. Nothing else on You changes. UI tests: Stats opens from You, and the toggle brings back Library, Search, Stats, You.
-- [ ] 2.7 Snapshot or screenshot tests of Home's Starting Set in Atrium, Pure Black, Light and Sepia, checked against the A2 Themes row.
+- [x] 2.7 Snapshot or screenshot tests of Home's Starting Set in Atrium, Pure Black, Light and Sepia, checked against the A2 Themes row.
 
 ## 3. Android
 

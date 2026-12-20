@@ -416,6 +416,38 @@ two page-death paths each clear only their own half of that — `prepareForReboo
 drops `isReady` and leaves the view, `teardown` drops the view and leaves
 `isReady` — so the gate is `hasLivePage`, which asks both, never one alone.
 
+## Home
+
+The first tab is a page of widgets the reader arranges (`Features/Home/`). The
+pieces, and why they are shaped this way:
+
+- **The layout is local configuration.** `HomeLayout` is saved as JSON in
+  UserDefaults and never queued: under rule 08 it is configuration, not content,
+  so it does not touch the outbox and is not synced between devices. It reads
+  back in three steps (parse, clean, reconcile), so one bad item drops itself
+  and a layout from a newer app resets to the Starting Set with a toast.
+- **Availability is a render filter, never an edit.** A kind whose feature is off
+  (clubs, book requests, a camera) is left out of what is drawn and offered, but
+  stays in the saved layout, so it returns at its place when the feature does.
+  Unknown is not off: clubs count as off only after the server says so.
+- **One packer, two arrangements.** `HomePacker` fits widgets first-fit onto
+  three columns, then `HomeArrangement.resolve` chooses one scroll or two pages
+  from the room a window has (600pt wide and four rows), with the hinge's width
+  between the pages. Current Read at 3x2 is the Library's Continue hero, drawn as
+  tall as its card and dots, and the rows under it move up by what that saves.
+- **Each widget loads alone.** `WidgetLoader` shows the replica's value at once,
+  replaces it as the server answers, and keeps it if the answer fails; the reads
+  the replica doesn't hold keep their last answer in memory for the session,
+  which sign-out clears. `HomeModel` holds the working copy edits change and
+  writes it once, on Done.
+- **Where a tap goes** is a table on `HomeWidgetView`: a header opens the screen
+  its widget summarises, and Library and Search hand the tab a sort or a focus
+  request through `Presentation`.
+
+DEBUG builds add `omnibus://debug/screen/home`, `home/edit` and `home/add`, and
+the `--uitest-home-fixtures`, `--uitest-home-corrupt` and `--uitest-book-requests`
+launch arguments `omnibusUITests/HomeUITests` runs against.
+
 ## iPhone Duo
 
 The foldable has a compact outer display, a large inner one with a hinge down its
