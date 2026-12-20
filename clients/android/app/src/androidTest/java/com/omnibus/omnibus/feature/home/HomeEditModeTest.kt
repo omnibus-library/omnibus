@@ -3,8 +3,17 @@ package com.omnibus.omnibus.feature.home
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -13,15 +22,20 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.home.HomeItem
+import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.data.requests.RequestSummary
 import com.omnibus.omnibus.feature.home.ui.HomeSheetTags
 import com.omnibus.omnibus.feature.home.ui.badgeTag
 import com.omnibus.omnibus.feature.home.widgets.widgetTag
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -49,8 +63,9 @@ class HomeEditModeTest {
         items: List<HomeItem> = listOf(Clubs, Requests, Shelves),
         addable: List<AddableWidget> = emptyList(),
         intents: HomeIntents = HomeIntents(),
+        states: Map<WidgetKind, WidgetState<WidgetData>> = emptyMap(),
     ) {
-        state.value = HomeUiState(items = items, editing = editing, addable = addable)
+        state.value = HomeUiState(items = items, editing = editing, addable = addable, states = states)
         rule.setContent {
             OmnibusTheme {
                 HomeScreenContent(
@@ -65,7 +80,6 @@ class HomeEditModeTest {
         }
     }
 
-    // Scenario: home-layout-editing › Enter edit mode on iOS (Android: outlines and badges, no jiggle)
     @Test
     fun thePencilBecomesAddAndDoneAndEveryWidgetGetsABadge() {
         setHome(editing = false)
@@ -199,5 +213,109 @@ class HomeEditModeTest {
         rule.waitUntil { moved.isNotEmpty() }
 
         assertEquals(listOf(WidgetKind.Clubs to 2), moved)
+    }
+
+    @Test
+    fun afterPickingASizeTheSizeSheetCanOpenAgain() {
+        setHome(editing = true)
+        rule.onNodeWithTag(widgetTag(WidgetKind.Clubs)).performClick()
+        rule.onNodeWithTag(HomeSheetTags.size(WidgetSize.ThreeByOne)).performClick()
+        rule.waitUntil { rule.onAllNodesWithTag(HomeSheetTags.SIZE_SHEET).fetchSemanticsNodes().isEmpty() }
+
+        rule.onNodeWithTag(widgetTag(WidgetKind.Clubs)).performClick()
+
+        rule.onNodeWithTag(HomeSheetTags.SIZE_SHEET).assertIsDisplayed()
+    }
+
+    @Test
+    fun afterAddingAWidgetAddAWidgetCanOpenAgain() {
+        setHome(editing = true, addable = listOf(AddableWidget(WidgetKind.Series, WidgetSize.OneByOne)))
+        rule.onNodeWithTag(HomeTestTags.ADD).performClick()
+        rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).performClick()
+        rule.onNodeWithTag(HomeSheetTags.ADD_TO_HOME).performClick()
+        rule.waitUntil { rule.onAllNodesWithTag(HomeSheetTags.ADD_SHEET).fetchSemanticsNodes().isEmpty() }
+
+        rule.onNodeWithTag(HomeTestTags.ADD).performClick()
+
+        rule.onNodeWithTag(HomeSheetTags.ADD_SHEET).assertIsDisplayed()
+    }
+
+    @Test
+    fun inEditModeAWidgetsAccessibilityActionOpensItsSizesNotItsOwnAction() {
+        var openedRequests = 0
+        val loaded = WidgetState.Loaded(WidgetData.Requests(RequestSummary(1, 0, 0, 0, 0, 0, 0), emptyList()))
+        setHome(
+            editing = true,
+            items = listOf(Requests),
+            states = mapOf(WidgetKind.Requests to loaded),
+            intents = HomeIntents(onOpenRequests = { openedRequests++ }),
+        )
+
+        rule.onNodeWithTag(widgetTag(WidgetKind.Requests)).performSemanticsAction(SemanticsActions.OnClick)
+
+        rule.onNodeWithTag(HomeSheetTags.SIZE_SHEET).assertIsDisplayed()
+        assertEquals(0, openedRequests)
+    }
+
+    @Test
+    fun inEditModeAWidgetCanBeMovedLaterAndEarlierWithoutDragging() {
+        val moved = mutableListOf<Pair<WidgetKind, Int>>()
+        setHome(editing = true, intents = HomeIntents(onMove = { kind, position -> moved += kind to position }))
+
+        invokeCustomAction(WidgetKind.Requests, R.string.home_edit_move_later)
+        invokeCustomAction(WidgetKind.Requests, R.string.home_edit_move_earlier)
+
+        assertEquals(listOf(WidgetKind.Requests to 2, WidgetKind.Requests to 0), moved)
+    }
+
+    @Test
+    fun theFirstWidgetCannotMoveEarlierNorTheLastLater() {
+        val moved = mutableListOf<Pair<WidgetKind, Int>>()
+        setHome(editing = true, intents = HomeIntents(onMove = { kind, position -> moved += kind to position }))
+
+        invokeCustomAction(WidgetKind.Clubs, R.string.home_edit_move_earlier)
+        invokeCustomAction(WidgetKind.Shelves, R.string.home_edit_move_later)
+
+        assertEquals(emptyList<Pair<WidgetKind, Int>>(), moved)
+    }
+
+    @Test
+    fun theControlsOnTheTopBarAndTheBadgeAreAtLeast48dpTall() {
+        setHome(editing = false)
+        rule.onNodeWithTag(HomeTestTags.PENCIL).assertTouchHeightIsEqualTo(48.dp).assertTouchWidthIsEqualTo(48.dp)
+
+        rule.onNodeWithTag(HomeTestTags.PENCIL).performClick()
+
+        rule.onNodeWithTag(HomeTestTags.ADD).assertTouchHeightIsEqualTo(48.dp).assertTouchWidthIsEqualTo(48.dp)
+        rule.onNodeWithTag(badgeTag(Clubs)).assertTouchHeightIsEqualTo(48.dp).assertTouchWidthIsEqualTo(48.dp)
+    }
+
+    @Test
+    fun theSizeChoicesAreOneSelectableGroupWithTheCurrentSizeSelected() {
+        setHome(editing = true)
+
+        rule.onNodeWithTag(widgetTag(WidgetKind.Clubs)).performClick()
+
+        rule.onNodeWithTag(HomeSheetTags.size(WidgetSize.TwoByOne)).assertIsSelected()
+        rule.onNodeWithTag(HomeSheetTags.size(WidgetSize.ThreeByOne)).assertIsNotSelected()
+        rule.onNodeWithTag(HomeSheetTags.size(WidgetSize.TwoByOne)).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+    }
+
+    @Test
+    fun theSizePagesBackKeyReturnsToTheList() {
+        setHome(editing = true, addable = listOf(AddableWidget(WidgetKind.Series, WidgetSize.OneByOne)))
+        rule.onNodeWithTag(HomeTestTags.ADD).performClick()
+        rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).performClick()
+
+        rule.pressBack()
+
+        rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).assertIsDisplayed()
+    }
+
+    private fun invokeCustomAction(kind: WidgetKind, label: Int) {
+        val actions = rule.onNodeWithTag(widgetTag(kind)).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        val action = actions.first { it.label == string(label) }
+        rule.runOnUiThread { action.action() }
+        rule.waitForIdle()
     }
 }

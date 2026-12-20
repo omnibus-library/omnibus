@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -244,11 +245,13 @@ internal fun HomeScreenContent(
                             target = uiState.items.indexOf(item)
                         },
                         onLiftMove = { delta ->
-                            lifted = lifted?.let { it.copy(topLeft = it.topLeft + delta) }
                             lifted?.let { l ->
-                                val rect = arrangement.itemRects(shown, density).getOrNull(shown.indexOf(l.item))
-                                val centre = rect?.let { Offset(l.topLeft.x + it.width / 2, l.topLeft.y + it.height / 2) } ?: l.topLeft
-                                target = dropIndex(arrangement.itemRects(shown, density), centre)
+                                val moved = l.copy(topLeft = l.topLeft + delta)
+                                lifted = moved
+                                val rects = arrangement.itemRects(shown, density)
+                                val rect = rects.getOrNull(shown.indexOf(l.item))
+                                val centre = rect?.let { Offset(moved.topLeft.x + it.width / 2, moved.topLeft.y + it.height / 2) } ?: moved.topLeft
+                                target = dropIndex(rects, centre)
                             }
                         },
                         onDrop = {
@@ -276,6 +279,10 @@ internal fun HomeScreenContent(
     }
     sizeSheet?.let { kind ->
         uiState.items.firstOrNull { it.kind == kind }?.let { item ->
+                        onMoveBy = { item, places ->
+                            val to = uiState.items.indexOf(item) + places
+                            if (to in uiState.items.indices) intents.onMove(item.kind, to)
+                        },
             HomeSizeSheet(
                 item = item,
                 onResize = { intents.onResize(kind, it) },
@@ -291,12 +298,6 @@ internal fun HomeScreenContent(
             onClose = { showsAddSheet = false },
         )
     }
-}
-
-/** [this] with [item] moved to [position], counting the other widgets. */
-private fun List<HomeItem>.movedTo(item: HomeItem, position: Int): List<HomeItem> {
-    val rest = this - item
-    return rest.toMutableList().apply { add(position.coerceIn(0, rest.size), item) }
 }
 
 @Composable
@@ -350,7 +351,7 @@ private fun HomeTopBar(
             val addLabel = stringResource(R.string.home_edit_add)
             Box(
                 Modifier
-                    .size(40.dp)
+                    .minimumInteractiveComponentSize()
                     .clickable(role = Role.Button, onClick = onAdd)
                     .semantics { contentDescription = addLabel }
                     .testTag(HomeTestTags.ADD),
@@ -369,7 +370,7 @@ private fun HomeTopBar(
             val editLabel = stringResource(if (hasNewKinds) R.string.home_edit_new_widgets else R.string.home_edit)
             Box(
                 Modifier
-                    .size(40.dp)
+                    .minimumInteractiveComponentSize()
                     .clickable(role = Role.Button, onClick = onEdit)
                     .semantics { contentDescription = editLabel }
                     .testTag(HomeTestTags.PENCIL),

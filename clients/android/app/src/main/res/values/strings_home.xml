@@ -56,19 +56,22 @@
     <string name="home_shelves_empty">No shelves yet</string>
 
     <string name="home_edit">Edit Home</string>
-    <string name="home_edit_new_widgets">New widgets are waiting</string>
+    <string name="home_edit_new_widgets">Edit Home, new widgets are waiting</string>
     <string name="home_edit_add">Add a widget</string>
     <string name="home_edit_done">Done</string>
     <string name="home_edit_remove">Remove %1$s</string>
     <string name="home_edit_size_title">%1$s size</string>
     <string name="home_edit_size_label">%1$d × %2$d</string>
-    <string name="home_edit_size_current">Current size</string>
+    <string name="home_edit_size_description">%1$d by %2$d</string>
+    <string name="home_edit_change_size">Change size</string>
+    <string name="home_edit_move_earlier">Move earlier</string>
+    <string name="home_edit_move_later">Move later</string>
     <string name="home_edit_option_row">%1$s · %2$s</string>
     <string name="home_option_scope">Scope</string>
     <string name="home_option_sort">Sort</string>
     <string name="home_option_figure">Figure</string>
     <string name="home_edit_add_title">Add a Widget</string>
-    <string name="home_edit_add_back">‹ Widgets</string>
+    <string name="home_edit_add_back">Widgets</string>
     <string name="home_edit_add_to_home">Add to Home</string>
     <string name="home_stats_figure_streak">Day streak</string>
     <string name="home_stats_figure_books_this_year">Books this year</string>

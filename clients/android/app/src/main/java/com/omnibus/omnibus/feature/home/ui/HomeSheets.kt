@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.home.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,7 +45,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -54,6 +57,7 @@ import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.data.home.option
 import com.omnibus.omnibus.data.home.optionValue
 import com.omnibus.omnibus.data.library.LibrarySort
+import com.omnibus.omnibus.data.requests.RequestScope
 import com.omnibus.omnibus.feature.home.AddableWidget
 import com.omnibus.omnibus.feature.home.widgets.title
 import com.omnibus.omnibus.feature.library.ui.labelRes
@@ -78,7 +82,8 @@ internal object HomeSheetTags {
 
 /**
  * A sheet: a bottom sheet on a phone and a centred dialog from [RailBreakpoint] wide, as Add books does. [content] gets a
- * function that hides the sheet and then calls the action, so a bottom sheet slides away before it is dropped.
+ * function that hides the sheet, then calls the action and closes it, so a bottom sheet slides away before it is dropped
+ * and the caller's state is reset for the next time.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,14 +93,24 @@ private fun HomeSheet(onClose: () -> Unit, tag: String, content: @Composable (hi
         Dialog(onDismissRequest = onClose) {
             Column(
                 Modifier.width(DIALOG_WIDTH).background(palette.bg0, RoundedCornerShape(Radius.xl)).testTag(tag),
-            ) { content { action -> action() } }
+            ) {
+                content { action ->
+                    action()
+                    onClose()
+                }
+            }
         }
         return
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val hideThen: (() -> Unit) -> Unit = { action ->
-        scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) action() }
+        scope.launch { sheetState.hide() }.invokeOnCompletion {
+            if (!sheetState.isVisible) {
+                action()
+                onClose()
+            }
+        }
     }
     ModalBottomSheet(
         onDismissRequest = onClose,
@@ -125,7 +140,6 @@ internal fun HomeSizeSheet(
     onOption: (key: String, value: String) -> Unit,
     onClose: () -> Unit,
 ) {
-    val palette = OmnibusTheme.palette
     HomeSheet(onClose, HomeSheetTags.SIZE_SHEET) { hideThen ->
         HomeSizeSheetContent(item, onResize = { size -> hideThen { onResize(size) } }, onOption = onOption)
     }
@@ -156,7 +170,7 @@ internal fun HomeSizeSheetContent(
 /** One preview and label for each size [kind] allows. [selected] is marked, and is read as selected by screen readers. */
 @Composable
 private fun SizeChoices(kind: WidgetKind, selected: WidgetSize?, onPick: (WidgetSize) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         kind.sizes.forEach { size -> SizeChoice(size, isSelected = size == selected, onPick = { onPick(size) }, Modifier.weight(1f)) }
     }
 }
@@ -166,13 +180,13 @@ private fun SizeChoice(size: WidgetSize, isSelected: Boolean, onPick: () -> Unit
     val palette = OmnibusTheme.palette
     val shape = RoundedCornerShape(Radius.md)
     val label = stringResource(R.string.home_edit_size_label, size.columns, size.rows)
-    val current = stringResource(R.string.home_edit_size_current)
+    val spoken = stringResource(R.string.home_edit_size_description, size.columns, size.rows)
     Column(
         modifier
             .clip(shape)
             .border(if (isSelected) 2.dp else 0.5.dp, if (isSelected) palette.accent else palette.line2, shape)
-            .clickable(role = Role.RadioButton, onClick = onPick)
-            .semantics { selected = isSelected; if (isSelected) contentDescription = "$label, $current" }
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onPick)
+            .semantics { contentDescription = spoken }
             .padding(vertical = Spacing.sm)
             .testTag(HomeSheetTags.size(size)),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -199,6 +213,7 @@ private fun OptionsRow(item: HomeItem, onOption: (key: String, value: String) ->
         Row(
             Modifier
                 .fillMaxWidth()
+                .minimumInteractiveComponentSize()
                 .clickable(role = Role.Button) { open = true }
                 .padding(vertical = Spacing.md)
                 .testTag(HomeSheetTags.OPTIONS_ROW),
@@ -238,7 +253,8 @@ private fun optionTitle(kind: WidgetKind): String = stringResource(
 @Composable
 internal fun optionLabel(kind: WidgetKind, value: String): String = stringResource(
     when (kind) {
-        WidgetKind.Requests -> if (value == "everyone") R.string.home_requests_scope_everyone else R.string.home_requests_scope_mine
+        WidgetKind.Requests ->
+            if (RequestScope.fromWire(value) == RequestScope.Everyone) R.string.home_requests_scope_everyone else R.string.home_requests_scope_mine
         WidgetKind.Library -> (LibrarySort.fromApiName(value) ?: LibrarySort.NewestAdded).labelRes()
         else -> when (StatsFigure.fromKey(value)) {
             StatsFigure.Streak -> R.string.home_stats_figure_streak
@@ -263,6 +279,8 @@ internal fun HomeAddSheet(
     var picked by rememberSaveable { mutableStateOf<WidgetKind?>(null) }
     var size by rememberSaveable { mutableStateOf<WidgetSize?>(null) }
     HomeSheet(onClose, HomeSheetTags.ADD_SHEET) { hideThen ->
+        // Back from the size page returns to the list, instead of discarding the whole sheet.
+        BackHandler(enabled = picked != null) { picked = null }
         HomeAddSheetContent(
             addable = addable,
             picked = picked,
@@ -303,6 +321,7 @@ internal fun HomeAddSheetContent(
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
                         .clickable(role = Role.Button) { onPick(widget) }
                         .padding(vertical = Spacing.md)
                         .testTag(HomeSheetTags.addable(widget.kind)),
@@ -313,7 +332,10 @@ internal fun HomeAddSheetContent(
                 }
             }
         } else {
-            TextLinkButton(text = stringResource(R.string.home_edit_add_back), color = palette.accent, size = 15, onClick = onBack)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(R.drawable.ic_reader_chevron_left), contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
+                TextLinkButton(text = stringResource(R.string.home_edit_add_back), color = palette.accent, size = 15, onClick = onBack)
+            }
             Text(stringResource(picked.title()), style = displayTextStyle(26, palette.ink0), modifier = Modifier.semantics { heading() })
             SizeChoices(picked, selected = size, onPick = onSize)
             Box(

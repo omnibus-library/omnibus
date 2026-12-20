@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
@@ -33,7 +34,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
@@ -44,6 +50,7 @@ import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.feature.home.HomeArrangement
 import com.omnibus.omnibus.feature.home.cells
 import com.omnibus.omnibus.feature.home.widgets.title
+import com.omnibus.omnibus.feature.home.widgets.widgetTag
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Radius
 import kotlin.math.roundToInt
@@ -62,6 +69,8 @@ internal class GridEditing(
     val onLift: (HomeItem, topLeft: Offset) -> Unit,
     val onLiftMove: (delta: Offset) -> Unit,
     val onDrop: () -> Unit,
+    /** Moves a widget one place earlier or later, for a reader who can't drag. */
+    val onMoveBy: (HomeItem, places: Int) -> Unit,
 )
 
 /** The test tag of a widget's − badge, by kind. */
@@ -92,9 +101,12 @@ internal fun HomeGrid(
             cells.forEach { cell ->
                 key(cell.item) {
                     Box {
-                        content(cell.item)
                         if (editing != null && isEditable(cell.item)) {
+                            // In edit mode a screen reader meets one node per widget, which changes its size, not the widget's own.
+                            Box(Modifier.editSemantics(cell.item, editing)) { content(cell.item) }
                             EditChrome(cell.item, with(LocalDensity.current) { Offset(cell.left.toPx(), cell.top.toPx()) }, editing)
+                        } else {
+                            content(cell.item)
                         }
                     }
                 }
@@ -129,6 +141,37 @@ internal fun HomeGrid(
     }
 }
 
+/**
+ * Replaces what a screen reader finds in a widget with one node: the widget's name, a click that opens its size sheet and
+ * actions that move it a place earlier or later. It keeps the widget's test tag, so tests still find it.
+ */
+@Composable
+private fun Modifier.editSemantics(item: HomeItem, grid: GridEditing): Modifier {
+    val editing by rememberUpdatedState(grid)
+    val name = stringResource(item.kind.title())
+    val change = stringResource(R.string.home_edit_change_size)
+    val earlier = stringResource(R.string.home_edit_move_earlier)
+    val later = stringResource(R.string.home_edit_move_later)
+    return clearAndSetSemantics {
+        testTag = widgetTag(item.kind)
+        contentDescription = name
+        onClick(label = change) {
+            editing.onTap(item)
+            true
+        }
+        customActions = listOf(
+            CustomAccessibilityAction(earlier) {
+                editing.onMoveBy(item, -1)
+                true
+            },
+            CustomAccessibilityAction(later) {
+                editing.onMoveBy(item, 1)
+                true
+            },
+        )
+    }
+}
+
 @Composable
 private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
     // The gesture coroutines outlive a recomposition, so they read the latest callbacks rather than the ones they started with.
@@ -136,6 +179,8 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
     val cellTopLeft by rememberUpdatedState(topLeft)
     val palette = OmnibusTheme.palette
     val corners = RoundedCornerShape(Radius.lg)
+    // White reads on a dark page; a light page needs a darker line to be seen at all.
+    val outline = if (OmnibusTheme.isDark) Color.White.copy(alpha = 0.9f) else palette.ink3
     val isLifted = editing.lifted?.item == item
     val name = stringResource(item.kind.title())
     val removeLabel = stringResource(R.string.home_edit_remove, name)
@@ -151,7 +196,7 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
                     clip = false
                 }
             }
-            .border(1.5.dp, Color.White.copy(alpha = 0.9f), corners),
+            .border(1.5.dp, outline, corners),
     ) {
         // A surface over the widget, so a tap opens its sizes instead of the widget's own action.
         Box(
@@ -173,15 +218,16 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
         Box(
             Modifier
                 .align(Alignment.TopEnd)
-                .offset((-6).dp, 6.dp)
-                .size(24.dp)
-                .background(palette.bg0, CircleShape)
+                .offset((-2).dp, 2.dp)
+                .minimumInteractiveComponentSize()
                 .clickable(role = Role.Button) { editing.onRemove(item) }
                 .semantics { contentDescription = removeLabel }
                 .testTag(badgeTag(item)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ic_minus_circle), contentDescription = null, tint = palette.bad, modifier = Modifier.size(22.dp))
+            Box(Modifier.size(24.dp).background(palette.bg0, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_minus_circle), contentDescription = null, tint = palette.bad, modifier = Modifier.size(22.dp))
+            }
         }
     }
 }

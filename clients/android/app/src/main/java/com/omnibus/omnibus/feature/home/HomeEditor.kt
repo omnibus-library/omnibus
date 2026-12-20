@@ -39,8 +39,13 @@ fun HomeLayout.add(kind: WidgetKind, size: WidgetSize): HomeLayout =
 /** Puts [kind] at [toIndex] of the stored order, which counts hidden widgets too, so one keeps its slot through a reorder. */
 fun HomeLayout.move(kind: WidgetKind, toIndex: Int): HomeLayout {
     val item = items.firstOrNull { it.kind == kind } ?: return this
-    val rest = items - item
-    return copy(items = rest.toMutableList().apply { add(toIndex.coerceIn(0, rest.size), item) })
+    return copy(items = items.movedTo(item, toIndex))
+}
+
+/** This list with [item] at [position] among the others, which keep their order. A position past either end is clamped. */
+internal fun <T> List<T>.movedTo(item: T, position: Int): List<T> {
+    val rest = this - item
+    return rest.toMutableList().apply { add(position.coerceIn(0, rest.size), item) }
 }
 
 /** The size Add a Widget starts [kind] on: the one it was removed at, else its smallest. */
