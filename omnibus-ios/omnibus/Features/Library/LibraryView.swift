@@ -432,6 +432,13 @@ struct LibraryView: View {
         .onChange(of: app.user?.stackSeries) { _, on in
             model.stackSeries = on ?? false
         }
+        // Home's Library widget opens the Library in the sort it shows.
+        .onChange(of: presentation.requestedLibrarySort, initial: true) { _, requested in
+            guard let requested else { return }
+            presentation.requestedLibrarySort = nil
+            model.sort = requested.sort
+            model.direction = requested.direction
+        }
         // Background poll, mirroring the web client's sync tick. Tied to the
         // view's lifetime, so it pauses whenever the library isn't on screen.
         .task {

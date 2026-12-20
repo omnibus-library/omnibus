@@ -19,6 +19,8 @@ struct SearchView: View {
     @State private var results: PaletteResults?
     @State private var isSearching = false
     @State private var searchTask: Task<Void, Never>?
+    /// Bumped when Home's Search widget asks for the field, so it takes focus.
+    @State private var focusToken = 0
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
@@ -29,7 +31,7 @@ struct SearchView: View {
                     Masthead(title: "Search")
                     SearchField(
                         text: $query, prompt: "Books, authors, series, tags, genres",
-                        identifier: "search-query"
+                        identifier: "search-query", focusToken: focusToken
                     )
                     .screenPadding()
                 }
@@ -44,12 +46,21 @@ struct SearchView: View {
         .toolbar(.hidden, for: .navigationBar)
         .topEdgeScrim()
         .onChange(of: query) { _, value in schedule(value) }
+        .onAppear(perform: takeFocusRequest)
+        .onChange(of: Presentation.shared.searchFocusRequested) { _, _ in takeFocusRequest() }
         // Re-tapping the Search tab returns to the plain browse page, so the
         // query clears alongside the stack `SearchTab` unwinds.
         .onChange(of: reselect.token) { _, _ in
             guard reselect.tab == .search else { return }
             query = ""
         }
+    }
+
+    /// Home's Search widget asks once; the field takes focus and the ask is cleared.
+    private func takeFocusRequest() {
+        guard Presentation.shared.searchFocusRequested else { return }
+        Presentation.shared.searchFocusRequested = false
+        focusToken += 1
     }
 
     @ViewBuilder

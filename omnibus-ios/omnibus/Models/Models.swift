@@ -349,6 +349,18 @@ struct SeriesInProgress: Codable, Sendable, Identifiable {
         case lastReadAt = "last_read_at"
     }
 
+    init(
+        id: Int64, name: String, books: [Book], reading: [SeriesBookReading] = [], nextBookUUID: String,
+        lastReadAt: Int64? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.books = books
+        self.reading = reading
+        self.nextBookUUID = nextBookUUID
+        self.lastReadAt = lastReadAt
+    }
+
     /// `reading` is omitted for a series with nothing opened, so it can't be
     /// required the way a synthesized decoder would.
     init(from decoder: Decoder) throws {

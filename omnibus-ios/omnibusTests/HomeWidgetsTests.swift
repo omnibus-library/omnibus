@@ -360,3 +360,144 @@ struct CurrentReadWidgetTests {
         #expect(placeLabel(of: point("a")) == nil)
     }
 }
+
+@Suite("The Library widget")
+struct LibraryWidgetTests {
+    @Test("shows 4, 6, 8 and 12 covers from 2x1, 3x1, 2x2 and 3x2, and none at 1x1")
+    func coversAre4_6_8_12AndNoneAtOneByOne() {
+        let counts = Dictionary(uniqueKeysWithValues: WidgetSize.allCases.map { ($0.rawValue, libraryCoverCount(size: $0)) })
+        #expect(counts == ["1x1": 0, "2x1": 4, "3x1": 6, "2x2": 8, "3x2": 12])
+    }
+
+    @Test("counts books with a thousands separator and the singular for one")
+    func theCountsReadAsWords() {
+        #expect(libraryCountLine(LibraryData(books: [], total: 1284, audiobooks: 312), size: .twoByTwo) == "1,284 books \u{b7} 312 audiobooks")
+        #expect(libraryCountLine(LibraryData(books: [], total: 1284, audiobooks: 312), size: .twoByOne) == "1,284 books")
+        #expect(libraryCountLine(LibraryData(books: [], total: 1, audiobooks: nil), size: .threeByTwo) == "1 book")
+    }
+}
+
+private func shelf(_ id: Int64, favorite: Bool?) -> ShelfPreview {
+    ShelfPreview(
+        shelf: ShelfSummary(
+            id: id, ownerUserId: 1, ownerUsername: "ada", kind: .manual, name: "Shelf \(id)",
+            visibility: .private, accent: nil, bookCount: 3, ownerHasAvatar: false, favorite: favorite),
+        covers: [])
+}
+
+@Suite("The Shelves widget")
+struct ShelvesWidgetTests {
+    @Test("one favorite at 3x1 comes first, then the next two shelves")
+    func oneFavoriteAtThreeByOneComesFirstThenTwoMore() {
+        let shelves = [shelf(1, favorite: false), shelf(2, favorite: false), shelf(3, favorite: true), shelf(4, favorite: false)]
+        #expect(shelvesPick(shelves, size: .threeByOne).map(\.id) == [3, 1, 2])
+    }
+
+    @Test("several favorites come first in the server's order, before any other shelf")
+    func severalFavoritesComeFirstInServerOrder() {
+        let shelves = [shelf(1, favorite: false), shelf(2, favorite: true), shelf(3, favorite: true)]
+        #expect(shelvesPick(shelves, size: .threeByTwo).map(\.id) == [2, 3, 1])
+    }
+
+    @Test("with no favorites it is the shelves in the server's order")
+    func noFavoritesIsServerOrder() {
+        let shelves = (1...5).map { shelf(Int64($0), favorite: $0 == 2 ? nil : false) }
+        #expect(shelvesPick(shelves, size: .threeByTwo).map(\.id) == [1, 2, 3, 4])
+    }
+
+    @Test("the count per size is 1, 3, 2 and 4, and none at 1x1")
+    func theCountsPerSizeAre1_3_2_4AndNoneAtOneByOne() {
+        let shelves = (1...6).map { shelf(Int64($0), favorite: false) }
+        let counts = Dictionary(uniqueKeysWithValues: WidgetSize.allCases.map { ($0.rawValue, shelvesPick(shelves, size: $0).count) })
+        #expect(counts == ["1x1": 0, "2x1": 1, "3x1": 3, "2x2": 2, "3x2": 4])
+    }
+
+    @Test("with fewer shelves than room it shows every one")
+    func fewerShelvesThanRoomShowsEvery() {
+        let shelves = [shelf(1, favorite: false), shelf(2, favorite: false)]
+        #expect(shelvesPick(shelves, size: .threeByTwo).map(\.id) == [1, 2])
+    }
+}
+
+private func seriesBook(_ uuid: String, index: String?, title: String = "Book", formats: [String] = ["epub"]) -> Book {
+    var book = Book(id: 1, filename: "\(uuid).epub", title: title, uniqueIdentifier: uuid, formats: formats)
+    book.seriesIndex = index
+    return book
+}
+
+private func inProgress(
+    _ books: [Book], next: String, read: Set<String> = [], opened: [String: Double] = [:]
+) -> SeriesInProgress {
+    let reading = books.compactMap { book -> SeriesBookReading? in
+        if read.contains(book.uuid) { return SeriesBookReading(bookUUID: book.uuid, status: "finished", percent: 100) }
+        return opened[book.uuid].map { SeriesBookReading(bookUUID: book.uuid, status: "reading", percent: $0) }
+    }
+    return SeriesInProgress(id: 1, name: "The Expanse", books: books, reading: reading, nextBookUUID: next)
+}
+
+@Suite("The Series widget")
+struct SeriesWidgetTests {
+    private let one = seriesBook("a", index: "1")
+    private let two = seriesBook("b", index: "2", title: "Caliban's War")
+    private let three = seriesBook("c", index: "3")
+
+    @Test("a row has a segment per book, the read ones filled")
+    func aSegmentPerBookTheReadOnesFilled() {
+        #expect(seriesRow(inProgress([one, two, three], next: "b", read: ["a", "c"])).segments == [true, false, true])
+    }
+
+    @Test("the next book is named by its number and title")
+    func theNextBookIsNamedByNumberAndTitle() {
+        let row = seriesRow(inProgress([one, two, three], next: "b"))
+        #expect(row.nextNumber == "2")
+        #expect(row.nextTitle == "Caliban's War")
+    }
+
+    @Test("a next book with no number is numbered by its place in the series")
+    func aNextBookWithoutANumberIsNumberedByPlace() {
+        #expect(seriesRow(inProgress([one, seriesBook("b", index: nil)], next: "b")).nextNumber == "2")
+    }
+
+    @Test("a next book not yet opened offers Start")
+    func anUnopenedNextBookOffersStart() {
+        #expect(seriesRow(inProgress([one, two], next: "b", read: ["a"])).control == .start)
+    }
+
+    @Test("a next book with a position offers Resume")
+    func aNextBookWithAPositionOffersResume() {
+        #expect(seriesRow(inProgress([one, two], next: "b", read: ["a"], opened: ["b": 40])).control == .resume)
+    }
+
+    @Test("the row keeps the next book, which the control opens")
+    func theRowKeepsTheNextBook() {
+        #expect(seriesRow(inProgress([one, two], next: "b")).nextBook == two)
+    }
+
+    @Test("the control opens the reader for an epub, even with an audiobook too")
+    func theControlOpensTheReaderForAnEpub() {
+        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["epub", "m4b"])) == .reader)
+    }
+
+    @Test("the control opens the player for an audiobook only, or one whose ebook the reader can't open")
+    func thePlayerForAnAudiobookOnly() {
+        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["m4b"])) == .player)
+        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["pdf", "m4b"])) == .player)
+    }
+
+    @Test("the control opens the book's page when neither the reader nor the player can")
+    func theBookPageForNeither() {
+        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["cbz"])) == .bookDetail)
+        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: [])) == .bookDetail)
+    }
+
+    @Test("one series up to 3x1 and two at 2x2 and 3x2")
+    func oneRowUpToThreeByOneAndTwoAtTwoRows() {
+        let counts = Dictionary(uniqueKeysWithValues: WidgetSize.allCases.map { ($0.rawValue, seriesRowCount(size: $0)) })
+        #expect(counts == ["1x1": 1, "2x1": 1, "3x1": 1, "2x2": 2, "3x2": 2])
+    }
+
+    @Test("the Start or Resume control shows at three columns only")
+    func theControlShowsAtThreeColumnsOnly() {
+        #expect(WidgetSize.allCases.filter { showsSeriesControl(size: $0) } == [.threeByOne, .threeByTwo])
+    }
+}

@@ -393,6 +393,12 @@ final class Presentation {
     /// the tab view, the only thing that knows which tab is up.
     var requestedTab: AppTab?
 
+    /// A sort the Library should open in, set by Home's Library widget; taken and cleared by the Library.
+    var requestedLibrarySort: LibrarySortPreference?
+
+    /// Whether Search should come up with its field ready to type in, set by Home's Search widget; taken by Search.
+    var searchFocusRequested = false
+
     /// A book the reader or player was asked for and can't have. Presented as
     /// an alert rather than opened, so the answer arrives on the tap instead of
     /// as a spinner that never resolves.

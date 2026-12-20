@@ -35,8 +35,6 @@ struct HomeWidgetView: View {
     let item: HomeItem
     let openScanner: () -> Void
 
-    @Environment(\.openDestination) private var openDestination
-
     var body: some View {
         let state = model.state(for: item)
         let retry = { model.retry(item) }
@@ -55,40 +53,19 @@ struct HomeWidgetView: View {
             WishlistWidget(item: item, state: state.compactMap(\.asWishlist), retry: retry)
         case .stats:
             StatsWidget(item: item, state: state.compactMap(\.asStats), retry: retry)
-        case .library, .shelves, .series:
-            WidgetFrame(item: item, state: state, open: open, retry: retry) { _ in EmptyView() }
-        case .search, .scanner:
-            WidgetFrame(item: item, state: WidgetState<Void>.loaded(()), open: open, retry: {}) { _ in
-                EmptyView()
-            }
+        case .library:
+            LibraryWidget(item: item, state: state.compactMap(\.asLibrary), retry: retry)
+        case .shelves:
+            ShelvesWidget(item: item, state: state.compactMap(\.asShelves), retry: retry)
+        case .series:
+            SeriesWidget(item: item, state: state.compactMap(\.asSeries), retry: retry)
+        case .search:
+            SearchWidget(item: item)
+        case .scanner:
+            ScannerWidget(item: item, scan: openScanner)
         }
     }
 
-    /// Where the widget's header leads.
-    private func open() {
-        Haptics.tap()
-        switch item.kind {
-        case .currentRead: openCurrentRead()
-        case .clubs: openDestination(.clubs)
-        case .requests: openDestination(.requests)
-        case .wishlist: openDestination(.wishlists)
-        case .stats: openDestination(.stats)
-        case .library: Presentation.shared.requestedTab = .library
-        case .shelves: openDestination(.shelves)
-        case .series: openDestination(.seriesIndex)
-        case .search: Presentation.shared.requestedTab = .search
-        case .scanner: openScanner()
-        }
-    }
-
-    /// Resumes the book Current Read leads with; with nothing in progress, opens the Library.
-    private func openCurrentRead() {
-        guard case let .loaded(data) = model.state(for: item), let point = data.asCurrentRead.map(currentReadCards)?.first else {
-            Presentation.shared.requestedTab = .library
-            return
-        }
-        resumeFromHome(point)
-    }
 }
 
 /// Opens a book where its position was left, in the reader or the player by its format.
