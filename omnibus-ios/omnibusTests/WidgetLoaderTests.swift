@@ -16,7 +16,7 @@ private func reads(_ values: [String], thenFail: Bool = false) -> HomeStream<Str
 }
 
 /// A stream that stays open until the test finishes it.
-private final class Gate: @unchecked Sendable {
+private final class LoaderGate: @unchecked Sendable {
     var continuation: HomeStream<String>.Continuation?
 
     func stream() -> HomeStream<String> {
@@ -35,7 +35,7 @@ private final class Gate: @unchecked Sendable {
 struct WidgetLoaderTests {
     @Test("starts loading, then holds the value that loaded")
     func startsLoadingThenHoldsTheValue() async {
-        let gate = Gate()
+        let gate = LoaderGate()
         let loader = WidgetLoader<String>(stream: gate.stream)
         loader.run()
         #expect(loader.state == .loading)
@@ -65,7 +65,7 @@ struct WidgetLoaderTests {
 
     @Test("loads again on retry after a failure, showing loading meanwhile")
     func retryAfterAFailureLoadsAgain() async {
-        let gate = Gate()
+        let gate = LoaderGate()
         var answers: [HomeStream<String>] = [reads([], thenFail: true)]
         let loader = WidgetLoader<String> { answers.isEmpty ? gate.stream() : answers.removeFirst() }
         loader.run()
@@ -83,7 +83,7 @@ struct WidgetLoaderTests {
 
     @Test("shows the cached value while it loads")
     func showsTheCachedValueWhileLoading() {
-        let gate = Gate()
+        let gate = LoaderGate()
         let loader = WidgetLoader<String>(cached: "old", stream: gate.stream)
         loader.run()
         #expect(loader.state == .loaded("old"))
@@ -123,7 +123,7 @@ struct WidgetLoaderTests {
 
     @Test("ignores a second request to load while one is in flight")
     func ignoresASecondLoadInFlight() async {
-        let gate = Gate()
+        let gate = LoaderGate()
         var loads = 0
         let loader = WidgetLoader<String> {
             loads += 1

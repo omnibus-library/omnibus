@@ -251,7 +251,7 @@ struct StatsWidget: View {
                     .foregroundStyle(palette.ink2Color)
             }
         case let .goalRing(minutes, goal):
-            GoalRing(minutes: minutes, goal: goal)
+            StatsGoalRing(minutes: minutes, goal: goal)
         }
     }
 
@@ -308,7 +308,7 @@ struct StatsWidget: View {
 }
 
 /// A ring of today's minutes against the goal, the minutes inside; with no goal it is only the track.
-private struct GoalRing: View {
+private struct StatsGoalRing: View {
     let minutes: Int64
     let goal: Int64?
 

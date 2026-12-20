@@ -13,7 +13,7 @@ struct ClubBar: Equatable {
 }
 
 /// What a club's card says at one size.
-struct ClubCard: Equatable {
+struct ClubWidgetCard: Equatable {
     var name: String
     /// From 2x1.
     var memberCount: Int64?
@@ -25,10 +25,10 @@ struct ClubCard: Equatable {
     var bars: [ClubBar]
 }
 
-func clubCard(_ club: ClubSummary, viewerID: Int64, size: WidgetSize) -> ClubCard {
+func clubCard(_ club: ClubSummary, viewerID: Int64, size: WidgetSize) -> ClubWidgetCard {
     let others = club.progress.filter { $0.userId != viewerID }
     let viewer = club.progress.first { $0.userId == viewerID }
-    var card = ClubCard(
+    var card = ClubWidgetCard(
         name: club.name, memberCount: nil, book: club.currentBook?.book, viewerPercent: viewer?.percent,
         members: [], bars: [])
     if size != .oneByOne {
@@ -109,7 +109,7 @@ struct ClubsWidget: View {
 }
 
 private struct ClubCardView: View {
-    let card: ClubCard
+    let card: ClubWidgetCard
     let size: WidgetSize
     let viewerAvatar: UserSummary?
 
