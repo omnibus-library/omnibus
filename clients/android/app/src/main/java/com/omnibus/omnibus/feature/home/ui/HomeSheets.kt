@@ -147,15 +147,11 @@ private fun HomeSheet(
         containerColor = surface,
         contentColor = palette.ink0,
         tonalElevation = 0.dp,
-        scrimColor = SheetScrim,
-        dragHandle = { BottomSheetDefaults.DragHandle(width = 40.dp, height = 4.dp, color = palette.ink3) },
+        dragHandle = { BottomSheetDefaults.DragHandle(width = 36.dp, height = 5.dp, color = palette.line2) },
     ) { content(hideThen) }
 }
 
 private val DIALOG_WIDTH = 480.dp
-
-/** The scrim over Home and its tab bar while a sheet is open: black at half strength, on either theme. */
-private val SheetScrim = Color.Black.copy(alpha = 0.5f)
 
 /**
  * The size sheet for [item]: its icon, name and what it shows, one tile for each size its kind allows with what that size
@@ -234,7 +230,7 @@ private fun SizeChoice(size: WidgetSize, caption: String, isSelected: Boolean, s
             .then(if (stroke != null) Modifier.border(stroke, shape) else Modifier)
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onPick)
             .semantics { contentDescription = spoken }
-            .padding(horizontal = 4.dp, vertical = Spacing.md)
+            .padding(horizontal = Spacing.xs, vertical = Spacing.md)
             .testTag(HomeSheetTags.size(size)),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -283,7 +279,7 @@ private fun OptionsRow(item: HomeItem, onOption: (key: String, value: String) ->
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(optionTitle(item.kind), style = uiTextStyle(13, FontWeight.Normal, palette.ink1), modifier = Modifier.weight(1f))
-            Text(optionLabel(item.kind, current), style = uiTextStyle(13, FontWeight.SemiBold, palette.accent), maxLines = 1)
+            Text(optionLabel(item.kind, current), style = uiTextStyle(13, FontWeight.SemiBold, palette.accentText), maxLines = 1)
             Icon(painterResource(R.drawable.ic_reader_chevron_right), contentDescription = null, tint = palette.accent, modifier = Modifier.size(12.dp))
         }
         DropdownMenu(
@@ -302,7 +298,7 @@ private fun OptionsRow(item: HomeItem, onOption: (key: String, value: String) ->
                 val selected = value == current
                 DropdownMenuItem(
                     text = {
-                        Text(optionLabel(item.kind, value), style = uiTextStyle(14, if (selected) FontWeight.SemiBold else FontWeight.Normal, if (selected) palette.accent else palette.ink0))
+                        Text(optionLabel(item.kind, value), style = uiTextStyle(14, if (selected) FontWeight.SemiBold else FontWeight.Normal, if (selected) palette.accentText else palette.ink0))
                     },
                     trailingIcon = if (selected) {
                         { Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp)) }

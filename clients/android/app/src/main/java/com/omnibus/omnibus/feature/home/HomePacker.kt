@@ -121,9 +121,6 @@ internal fun HomeItem.isHero(): Boolean = kind == WidgetKind.CurrentRead && size
 /** The height of the hero's card, which is the Continue card's. */
 internal val HeroCardHeight = 176.dp
 
-/** The corner radius of the hero's card, which is the Continue card's. */
-internal val HeroCardRadius = 14.dp
-
 /** The height the hero takes: its card, the gap and the page dots. */
 private val HeroSlotHeight = 192.dp
 

@@ -237,7 +237,9 @@ internal fun HomeScreenContent(
     val shown = remember(uiState.items, lifted?.item, target) {
         lifted?.let { uiState.items.movedTo(it.item, target) } ?: uiState.items
     }
-    val washBook = if (lifted != null) leadingWashBook(shown, uiState.states, 0) else uiState.wash
+    // The wash follows the live order only once a drag changes which widget leads; otherwise it keeps the page the leader is on.
+    val leaderChanged = shown.firstOrNull() != uiState.items.firstOrNull()
+    val washBook = if (lifted != null && leaderChanged) leadingWashBook(shown, uiState.states, 0) else uiState.wash
     val wash = washBook?.let { book ->
         remember(book, palette.bg0) { homeWashColors(book.coverIdentity().tone, isLightGround(palette.bg0)) }
     }
@@ -297,6 +299,7 @@ internal fun HomeScreenContent(
                             if (to in uiState.items.indices) intents.onMove(item.kind, to)
                         },
                         sized = sizeSheet,
+                        heroCardShown = { item -> (uiState.states[item.kind] as? WidgetState.Loaded)?.value.let { it is WidgetData.CurrentRead && it.points.isNotEmpty() } },
                     )
                 } else {
                     null

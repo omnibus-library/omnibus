@@ -246,6 +246,36 @@ class HomeEditModeTest {
         rule.onAllNodesWithTag(badgeTag(Clubs)).assertCountEquals(0)
         rule.onNodeWithTag(badgeTag(Requests)).assertExists()
         rule.onRoot().performTouchInput { up() }
+        rule.waitForIdle()
+
+        rule.onNodeWithTag(badgeTag(Clubs)).assertExists()
+    }
+
+    @Test
+    fun aTapOnTheVisibleDiscOfTheBadgeRemovesTheWidget() {
+        val removed = mutableListOf<WidgetKind>()
+        setHome(editing = true, intents = HomeIntents(onRemove = { removed += it }))
+
+        // The disc's centre is 4dp in from the widget's corner, inside the 48dp target.
+        rule.onNodeWithTag(badgeTag(Clubs)).performTouchInput { click(Offset(4.dp.toPx(), 4.dp.toPx())) }
+        rule.waitForIdle()
+
+        assertEquals(listOf(WidgetKind.Clubs), removed)
+    }
+
+    @Test
+    fun aTapJustUnderTheHeroCardInEditModeStillOpensItsSizes() {
+        val points = listOf(resumePoint(book("dune", "Dune")))
+        setHome(
+            editing = true,
+            items = listOf(HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo)),
+            states = mapOf(WidgetKind.CurrentRead to WidgetState.Loaded(WidgetData.CurrentRead(points))),
+        )
+
+        // The hero's cell is a little taller than its card; the dots in that gap are part of the widget.
+        rule.onNodeWithTag(widgetTag(WidgetKind.CurrentRead)).performTouchInput { click(Offset(width / 2f, height - 3.dp.toPx())) }
+
+        rule.onNodeWithTag(HomeSheetTags.SIZE_SHEET).assertIsDisplayed()
     }
 
     @Test

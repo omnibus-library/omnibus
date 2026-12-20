@@ -49,13 +49,13 @@ import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.feature.home.HomeArrangement
 import com.omnibus.omnibus.feature.home.HeroCardHeight
-import com.omnibus.omnibus.feature.home.HeroCardRadius
 import com.omnibus.omnibus.feature.home.cells
 import com.omnibus.omnibus.feature.home.isHero
 import com.omnibus.omnibus.feature.home.widgets.WidgetCardRadius
 import com.omnibus.omnibus.feature.home.widgets.title
 import com.omnibus.omnibus.feature.home.widgets.widgetTag
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
+import com.omnibus.omnibus.ui.theme.Radius
 import kotlin.math.roundToInt
 
 /** A widget picked up by a long press: [topLeft] is where its box is drawn, in pixels from the grid's corner. */
@@ -76,6 +76,8 @@ internal class GridEditing(
     val onMoveBy: (HomeItem, places: Int) -> Unit,
     /** The widget whose size sheet is open, which keeps an accent outline while the sheet covers the rest. */
     val sized: WidgetKind? = null,
+    /** Whether the hero is showing its card, which its outline wraps; a hero still loading or empty fills its whole cell. */
+    val heroCardShown: (HomeItem) -> Boolean = { true },
 )
 
 /** The test tag of a widget's − badge, by kind. */
@@ -126,8 +128,8 @@ internal fun HomeGrid(
         modifier = modifier.drawBehind {
             // Where the lifted widget will land if it is let go.
             val slot = lifted?.let { l -> cells.firstOrNull { it.item == l.item } } ?: return@drawBehind
-            val hero = slot.item.isHero()
-            val radius = CornerRadius((if (hero) HeroCardRadius else WidgetCardRadius).toPx())
+            val hero = slot.item.isHero() && editing?.heroCardShown?.invoke(slot.item) == true
+            val radius = CornerRadius((if (hero) Radius.lg else WidgetCardRadius).toPx())
             val topLeft = Offset(slot.left.toPx(), slot.top.toPx())
             val slotSize = Size(slot.width.toPx(), (if (hero) HeroCardHeight else slot.height).toPx())
             drawRoundRect(color = slotFill, topLeft = topLeft, size = slotSize, cornerRadius = radius)
@@ -193,16 +195,17 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
     val editing by rememberUpdatedState(grid)
     val cellTopLeft by rememberUpdatedState(topLeft)
     val palette = OmnibusTheme.palette
-    val hero = item.isHero()
-    val corners = RoundedCornerShape(if (hero) HeroCardRadius else WidgetCardRadius)
+    // The hero's outline wraps its card, not the dots under it, but only once it has a card to wrap.
+    val hero = item.isHero() && editing.heroCardShown(item)
+    val corners = RoundedCornerShape(if (hero) Radius.lg else WidgetCardRadius)
     val isLifted = editing.lifted?.item == item
     val isSized = editing.sized == item.kind
     val outline = if (isSized) palette.accent else palette.ink0.copy(alpha = 0.45f)
     val name = stringResource(item.kind.title())
     val removeLabel = stringResource(R.string.home_edit_remove, name)
-    // The hero's outline wraps its card, not the dots under it.
     Box(
-        (if (hero) Modifier.fillMaxWidth().height(HeroCardHeight) else Modifier.fillMaxSize())
+        Modifier
+            .fillMaxSize()
             .graphicsLayer {
                 if (isLifted) {
                     scaleX = LIFT_SCALE
@@ -211,10 +214,9 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
                     shape = corners
                     clip = false
                 }
-            }
-            .border(if (isSized) 2.dp else 1.5.dp, outline, corners),
+            },
     ) {
-        // A surface over the widget, so a tap opens its sizes instead of the widget's own action.
+        // A surface over the whole cell, so a tap opens its sizes instead of the widget's own action.
         Box(
             Modifier
                 .fillMaxSize()
@@ -231,22 +233,26 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
                     )
                 },
         )
+        Box((if (hero) Modifier.fillMaxWidth().height(HeroCardHeight) else Modifier.fillMaxSize()).border(if (isSized) 2.dp else 1.5.dp, outline, corners))
         if (!isLifted) {
-            // Centred on the circle, which sits just outside the widget's top left; the 48dp node is clipped by the widget's bounds, so
-            // the part of it a finger can reach is the part over the widget.
+            // A 48dp target at the widget's top left, inside its bounds where a finger can reach it, under the disc that is
+            // drawn over the corner.
             Box(
                 Modifier
                     .align(Alignment.TopStart)
-                    .offset(BadgeOffset - (BadgeTouchSize - BadgeSize) / 2, BadgeOffset - (BadgeTouchSize - BadgeSize) / 2)
                     .size(BadgeTouchSize)
                     .clickable(role = Role.Button) { editing.onRemove(item) }
                     .semantics { contentDescription = removeLabel }
                     .testTag(badgeTag(item)),
-                contentAlignment = Alignment.Center,
             ) {
                 // A bg3 disc inside a bg0 ring, so it reads on the widget and on the page.
                 Box(
-                    Modifier.size(BadgeSize).background(palette.bg0, CircleShape).padding(BadgeRing).background(palette.bg3, CircleShape),
+                    Modifier
+                        .offset(BadgeOffset, BadgeOffset)
+                        .size(BadgeSize)
+                        .background(palette.bg0, CircleShape)
+                        .padding(BadgeRing)
+                        .background(palette.bg3, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(Modifier.size(width = 10.dp, height = 2.dp).background(palette.ink0, CircleShape))
@@ -256,7 +262,7 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
     }
 }
 
-/** The − badge: a 22dp disc whose top left sits 7dp outside the widget's. */
+/** The − badge: a 22dp disc whose top left sits 7dp outside the widget's, with a 48dp target inside the widget. */
 private val BadgeSize = 22.dp
 private val BadgeRing = 2.dp
 private val BadgeOffset = (-7).dp
