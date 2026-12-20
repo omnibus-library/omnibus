@@ -302,13 +302,15 @@ private fun List<HomeItem>.movedTo(item: HomeItem, position: Int): List<HomeItem
 @Composable
 private fun AddOutline(onClick: () -> Unit) {
     val palette = OmnibusTheme.palette
+    // White reads on a dark page; a light page needs a darker line to be seen at all.
+    val dashes = if (OmnibusTheme.isDark) Color.White.copy(alpha = 0.7f) else palette.ink3
     val label = stringResource(R.string.home_edit_add)
     Box(
         Modifier
             .fillMaxSize()
             .drawBehind {
                 drawRoundRect(
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = dashes,
                     cornerRadius = CornerRadius(Radius.lg.toPx()),
                     style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
                 )

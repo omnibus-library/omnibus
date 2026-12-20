@@ -172,8 +172,8 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
         )
         Box(
             Modifier
-                .align(Alignment.TopStart)
-                .offset(6.dp, 6.dp)
+                .align(Alignment.TopEnd)
+                .offset((-6).dp, 6.dp)
                 .size(24.dp)
                 .background(palette.bg0, CircleShape)
                 .clickable(role = Role.Button) { editing.onRemove(item) }
