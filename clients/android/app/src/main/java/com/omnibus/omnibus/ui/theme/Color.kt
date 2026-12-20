@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Color
  * @property line2 Quieter hairlines and ghost plates.
  * @property ink1 Between [ink0] and [ink2], for secondary emphasis.
  * @property warn Offline and caution tint.
+ * @property bg3 The highest tonal step above [bg2], for blocks and tiles that sit on a raised card (DESIGN.md `bg-3`).
+ * @property accentSoft The quiet amber fill behind an accent-tinted state, such as a selected tile (DESIGN.md `accent-soft`).
  * @property seriesFill The tint inside an unfolded series' container in the Library grid.
  * @property ok Success tint, such as a ready request's status dot.
  * @property badText Error text and icons on [bg0] that must read at 4.5:1, such as the failed Sync here cell. Android-only:
@@ -42,6 +44,8 @@ data class OmnibusPalette(
     val line2: Color,
     val ink1: Color,
     val warn: Color,
+    val bg3: Color,
+    val accentSoft: Color,
     val seriesFill: Color,
     val ok: Color,
     val badText: Color,
@@ -63,6 +67,8 @@ data class OmnibusPalette(
             line2 = Oklch(0.30, 0.010, 70.0, alpha = 0.30).toColor(),
             ink1 = Oklch(0.82, 0.010, 75.0).toColor(),
             warn = Oklch(0.78, 0.13, 75.0).toColor(),
+            bg3 = Oklch(0.265, 0.011, 70.0).toColor(),
+            accentSoft = Oklch(0.30, 0.07, 65.0).toColor(),
             seriesFill = Color(0xFFF0A556).copy(alpha = 0.13f),
             ok = Oklch(0.78, 0.13, 150.0).toColor(),
             badText = Color(0xFFF97770),
@@ -83,6 +89,8 @@ data class OmnibusPalette(
             line2 = Oklch(0.40, 0.010, 70.0, alpha = 0.10).toColor(),
             ink1 = Oklch(0.36, 0.008, 70.0).toColor(),
             warn = Oklch(0.78, 0.13, 75.0).toColor(),
+            bg3 = Oklch(0.910, 0.008, 75.0).toColor(),
+            accentSoft = Oklch(0.91, 0.05, 70.0).toColor(),
             seriesFill = Color(0xFFF0A556).copy(alpha = 0.16f),
             ok = Oklch(0.48, 0.11, 150.0).toColor(),
             badText = Oklch(0.55, 0.18, 27.0).toColor(),
