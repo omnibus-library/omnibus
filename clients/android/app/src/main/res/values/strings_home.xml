@@ -190,8 +190,4 @@
         <item>+ what it does</item>
         <item>+ more room</item>
     </string-array>
-    <string name="home_edit_size_title">%1$s size</string>
-    <string name="home_edit_option_row">%1$s · %2$s</string>
-    <string name="home_option_scope">Scope</string>
-    <string name="home_option_figure">Figure</string>
 </resources>
