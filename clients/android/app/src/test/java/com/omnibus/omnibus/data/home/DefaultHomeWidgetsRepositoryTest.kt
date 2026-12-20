@@ -133,6 +133,19 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
             }
         }
 
+        context("when the widget is 3×1 and the list can't be read") {
+            it("still shows the counts, with no newest request") {
+                val summary = randomRequestSummary()
+                val requests = TestRequestsRepository().apply {
+                    answer("summary", RequestsResult.Success(summary))
+                    answer("list", RequestsResult.Failure(RequestsError.Unreachable))
+                }
+
+                sut(requests = requests).load(requestsItem(WidgetSize.ThreeByOne)) shouldBe
+                    WidgetResult.Success(WidgetData.Requests(summary, emptyList()))
+            }
+        }
+
         context("when the widget is 3×1") {
             it("also reads the requests, for the newest beside the pie") {
                 val summary = randomRequestSummary()
@@ -237,9 +250,23 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
             }
         }
 
-        context("when the widget is wider or taller") {
+        context("when the widget is one row of covers") {
+            it("asks only for the covers and the book count, since its caption names no audiobooks") {
+                val sizes = mapOf(WidgetSize.TwoByOne to 4, WidgetSize.ThreeByOne to 6)
+                sizes.forEach { (size, covers) ->
+                    val library = BooksByCategory(pageOf(1284, books), pageOf(312, emptyList()))
+
+                    sut(library = library).load(libraryItem(size)) shouldBe
+                        WidgetResult.Success(WidgetData.Library(total = 1284, audiobooks = null, books = books.take(covers)))
+
+                    library.queries.size shouldBe 1
+                }
+            }
+        }
+
+        context("when the widget is two rows") {
             it("adds the audiobook count and as many covers as its size shows") {
-                val sizes = mapOf(WidgetSize.TwoByOne to 4, WidgetSize.ThreeByOne to 6, WidgetSize.TwoByTwo to 8, WidgetSize.ThreeByTwo to 12)
+                val sizes = mapOf(WidgetSize.TwoByTwo to 8, WidgetSize.ThreeByTwo to 12)
                 sizes.forEach { (size, covers) ->
                     val library = BooksByCategory(pageOf(1284, books), pageOf(312, emptyList()))
 
@@ -252,7 +279,7 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
             it("reads both counts and the covers in the item's sort") {
                 val library = BooksByCategory(pageOf(1, books), pageOf(1, emptyList()))
 
-                sut(library = library).load(libraryItem(WidgetSize.TwoByOne, sort = "recently_interacted"))
+                sut(library = library).load(libraryItem(WidgetSize.TwoByTwo, sort = "recently_interacted"))
 
                 library.queries.map { it.sort to it.dir } shouldBe
                     listOf(LibrarySort.RecentlyInteracted to SortDirection.Desc, LibrarySort.RecentlyInteracted to SortDirection.Desc)
@@ -263,7 +290,7 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
         it("counts the books it was given when the server reports no total") {
             val library = BooksByCategory(pageOf(null, books.take(3)), pageOf(null, books.take(2)))
 
-            sut(library = library).load(libraryItem(WidgetSize.TwoByOne)) shouldBe
+            sut(library = library).load(libraryItem(WidgetSize.TwoByTwo)) shouldBe
                 WidgetResult.Success(WidgetData.Library(total = 3, audiobooks = 2, books = books.take(3)))
         }
 
@@ -271,7 +298,7 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
             val failing = BooksByCategory(pageOf(1, books), LibraryPageResult.Failure(LibraryError.Unreachable))
             val noServer = BooksByCategory(LibraryPageResult.NoServer, LibraryPageResult.NoServer)
 
-            listOf(sut(library = failing), sut(library = noServer)).map { it.load(libraryItem(WidgetSize.TwoByOne)) } shouldBe
+            listOf(sut(library = failing), sut(library = noServer)).map { it.load(libraryItem(WidgetSize.TwoByTwo)) } shouldBe
                 listOf(WidgetResult.Failure, WidgetResult.NoServer)
         }
     }
@@ -329,6 +356,19 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
                 WidgetResult.Success(WidgetData.Stats(week, allTime.activity, month))
         }
 
+        it("shows the stats without the month at 3×2 when only the month can't be read") {
+            val week = randomStatsSummary()
+            val allTime = randomStatsSummary()
+            val stats = TestStatsRepository().apply {
+                answer(StatsRange.Week, StatsResult.Success(week))
+                answer(StatsRange.Lifetime, StatsResult.Success(allTime))
+                answer(StatsRange.Month, StatsResult.Failure(StatsError.Unreachable))
+            }
+
+            sut(stats = stats).load(statsItem(StatsFigure.Streak, WidgetSize.ThreeByTwo)) shouldBe
+                WidgetResult.Success(WidgetData.Stats(week, allTime.activity, month = null))
+        }
+
         it("uses the figure's own answer as the month at 3×2 when the figure already asks for the month") {
             val month = randomStatsSummary()
             val stats = answering(StatsResult.Success(month), StatsResult.Success(randomStatsSummary()), StatsRange.Month)
@@ -345,6 +385,14 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
             sut(stats = stats).load(statsItem(StatsFigure.Streak, WidgetSize.OneByOne))
 
             stats.loads shouldBe listOf(StatsRange.Week)
+        }
+
+        it("says at 1×1 that its activity is the figure's range, not the reader's whole history") {
+            val week = randomStatsSummary()
+
+            val result = sut(stats = answering(StatsResult.Success(week))).load(statsItem(StatsFigure.Streak, WidgetSize.OneByOne))
+
+            result shouldBe WidgetResult.Success(WidgetData.Stats(week, week.activity, activityIsLifetime = false))
         }
 
         it("is the figure's summary, with the activity of the all-time answer") {

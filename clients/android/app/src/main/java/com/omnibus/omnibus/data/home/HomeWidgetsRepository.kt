@@ -49,13 +49,22 @@ sealed interface WidgetData {
     /**
      * The reader's stats for the range the widget's figure needs, the activity its bars draw, which comes from the
      * all-time answer because the server cuts the heatmap to the range, and, at 3×2, the month's own answer for its hours.
+     *
+     * @property activityIsLifetime False at 1×1, which asks only for the figure's range, so [activity] is that range's and
+     *   says nothing about whether the reader has read before.
+     * @property month Null below 3×2, and when only the month couldn't be read.
      */
-    data class Stats(val summary: StatsSummary, val activity: ReadingActivity, val month: StatsSummary? = null) : WidgetData
+    data class Stats(
+        val summary: StatsSummary,
+        val activity: ReadingActivity,
+        val month: StatsSummary? = null,
+        val activityIsLifetime: Boolean = true,
+    ) : WidgetData
 
     /**
      * The library's size, and the covers its widget shows in the widget's sort.
      *
-     * @property audiobooks How many of the books are audiobooks, or null when the widget is too small to say.
+     * @property audiobooks How many of the books are audiobooks, or null below 2×2, whose caption doesn't say.
      */
     data class Library(val total: Long, val audiobooks: Long?, val books: List<Book>) : WidgetData
 
@@ -140,13 +149,13 @@ class DefaultHomeWidgetsRepository @Inject constructor(
     }
 
     /**
-     * The library's size from an All query and, from 2×1, the audiobook count from an Audiobooks query, both in the widget's
+     * The library's size from an All query and, from 2×2, the audiobook count from an Audiobooks query, both in the widget's
      * sort, so the covers come from the All query's first page.
      */
     private suspend fun library(item: HomeItem): WidgetResult = coroutineScope {
         val sort = librarySortOf(item)
         val all = async { library.getBooksPageFlow(LibraryCategory.All.toQuery(sort.sort, sort.direction)).first() }
-        val audiobooks = if (item.size == WidgetSize.OneByOne) {
+        val audiobooks = if (item.size.rows == 1) {
             null
         } else {
             async { library.getBooksPageFlow(LibraryCategory.Audiobooks.toQuery(sort.sort, sort.direction)).first() }
@@ -199,11 +208,12 @@ class DefaultHomeWidgetsRepository @Inject constructor(
         val month = if (item.size == WidgetSize.ThreeByTwo && range != StatsRange.Month) async { statsRepository.load(StatsRange.Month) } else null
         val counted = figure.await()
         val drawn = chart?.await() ?: counted
-        val monthly = month?.await() ?: counted.takeIf { item.size == WidgetSize.ThreeByTwo }
+        // The month is a bonus at 3×2: without it the card shows what it has rather than failing.
+        val monthly = (month?.await() ?: counted.takeIf { item.size == WidgetSize.ThreeByTwo }) as? StatsResult.Success
         when {
-            counted is StatsResult.NoServer || drawn is StatsResult.NoServer || monthly is StatsResult.NoServer -> WidgetResult.NoServer
-            counted is StatsResult.Success && drawn is StatsResult.Success && (monthly == null || monthly is StatsResult.Success) ->
-                WidgetResult.Success(WidgetData.Stats(counted.summary, drawn.summary.activity, (monthly as? StatsResult.Success)?.summary))
+            counted is StatsResult.NoServer || drawn is StatsResult.NoServer -> WidgetResult.NoServer
+            counted is StatsResult.Success && drawn is StatsResult.Success ->
+                WidgetResult.Success(WidgetData.Stats(counted.summary, drawn.summary.activity, monthly?.summary, activityIsLifetime = chart != null))
             else -> WidgetResult.Failure
         }
     }
@@ -220,7 +230,8 @@ class DefaultHomeWidgetsRepository @Inject constructor(
         val counted = async { requestsRepository.summary(RequestScope.fromWire(item.optionValue())) }
         val listed = if (item.size.rows > 1 || item.size == WidgetSize.ThreeByOne) async { requestsRepository.list() } else null
         val summary = counted.await()
-        val listings = listed?.await() ?: RequestsResult.Success(emptyList())
+        // At 3×1 the newest request is an extra beside the pie, so a list that can't be read leaves it out.
+        val listings = listed?.await()?.takeIf { it is RequestsResult.Success || item.size.rows > 1 } ?: RequestsResult.Success(emptyList())
         when {
             summary is RequestsResult.NoServer || listings is RequestsResult.NoServer -> WidgetResult.NoServer
             summary is RequestsResult.Success && listings is RequestsResult.Success ->
