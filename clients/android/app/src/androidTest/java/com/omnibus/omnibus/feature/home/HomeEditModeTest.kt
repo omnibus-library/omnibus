@@ -7,23 +7,25 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTouchHeightIsEqualTo
-import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
@@ -38,6 +40,7 @@ import com.omnibus.omnibus.feature.home.widgets.widgetTag
 import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -188,6 +191,19 @@ class HomeEditModeTest {
     }
 
     @Test
+    fun theSizePagesBackControlIsOneButtonFromItsChevronToItsLabel() {
+        setHome(editing = true, addable = listOf(AddableWidget(WidgetKind.Series, WidgetSize.OneByOne)))
+        rule.onNodeWithTag(HomeTestTags.ADD).performClick()
+        rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).performClick()
+        rule.onNodeWithText(string(R.string.home_edit_add_back)).assertTouchTargetIsAtLeast48dp()
+
+        // The chevron is just left of the label, whichever way the two are put together.
+        rule.onNodeWithText(string(R.string.home_edit_add_back), useUnmergedTree = true).performTouchInput { click(Offset(-13.dp.toPx(), center.y)) }
+
+        rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).assertIsDisplayed()
+    }
+
+    @Test
     fun theEmptyOutlineAfterTheLastWidgetOpensTheSameSheet() {
         setHome(editing = true, addable = listOf(AddableWidget(WidgetKind.Series, WidgetSize.OneByOne)))
 
@@ -269,25 +285,57 @@ class HomeEditModeTest {
     }
 
     @Test
-    fun theFirstWidgetCannotMoveEarlierNorTheLastLater() {
-        val moved = mutableListOf<Pair<WidgetKind, Int>>()
-        setHome(editing = true, intents = HomeIntents(onMove = { kind, position -> moved += kind to position }))
+    fun theFirstWidgetOffersNoMoveEarlierAndTheLastNoMoveLater() {
+        setHome(editing = true)
 
-        invokeCustomAction(WidgetKind.Clubs, R.string.home_edit_move_earlier)
-        invokeCustomAction(WidgetKind.Shelves, R.string.home_edit_move_later)
-
-        assertEquals(emptyList<Pair<WidgetKind, Int>>(), moved)
+        assertEquals(listOf(string(R.string.home_edit_move_later)), customActionLabels(WidgetKind.Clubs))
+        assertEquals(
+            listOf(string(R.string.home_edit_move_earlier), string(R.string.home_edit_move_later)),
+            customActionLabels(WidgetKind.Requests),
+        )
+        assertEquals(listOf(string(R.string.home_edit_move_earlier)), customActionLabels(WidgetKind.Shelves))
     }
 
     @Test
     fun theControlsOnTheTopBarAndTheBadgeAreAtLeast48dpTall() {
         setHome(editing = false)
-        rule.onNodeWithTag(HomeTestTags.PENCIL).assertTouchHeightIsEqualTo(48.dp).assertTouchWidthIsEqualTo(48.dp)
+        rule.onNodeWithTag(HomeTestTags.PENCIL).assertTouchTargetIsAtLeast48dp()
 
         rule.onNodeWithTag(HomeTestTags.PENCIL).performClick()
 
-        rule.onNodeWithTag(HomeTestTags.ADD).assertTouchHeightIsEqualTo(48.dp).assertTouchWidthIsEqualTo(48.dp)
-        rule.onNodeWithTag(badgeTag(Clubs)).assertTouchHeightIsEqualTo(48.dp).assertTouchWidthIsEqualTo(48.dp)
+        rule.onNodeWithTag(HomeTestTags.ADD).assertTouchTargetIsAtLeast48dp()
+        rule.onNodeWithTag(badgeTag(Clubs)).assertTouchTargetIsAtLeast48dp()
+    }
+
+    @Test
+    fun aTapOnTheBadgesTouchTargetBeyondItsCircleRemovesTheWidgetInsteadOfOpeningItsSizes() {
+        val removed = mutableListOf<WidgetKind>()
+        setHome(editing = true, intents = HomeIntents(onRemove = { removed += it }))
+
+        // Past the 24dp circle, inside the 48dp target.
+        rule.onNodeWithTag(badgeTag(Clubs)).performTouchInput { click(center + Offset(16.dp.toPx(), 0f)) }
+        rule.waitForIdle()
+
+        assertEquals(listOf(WidgetKind.Clubs), removed)
+        rule.onAllNodesWithTag(HomeSheetTags.SIZE_SHEET).assertCountEquals(0)
+    }
+
+    @Test
+    fun enteringEditModeKeepsTheCurrentReadPageTheReaderSwipedTo() {
+        val pages = mutableListOf<Int>()
+        setHome(
+            editing = false,
+            items = listOf(HomeItem(WidgetKind.CurrentRead, WidgetSize.TwoByOne)),
+            states = mapOf(WidgetKind.CurrentRead to WidgetState.Loaded(WidgetData.CurrentRead(listOf(resumePoint(book("dune", "Dune")), resumePoint(book("emma", "Emma")))))),
+            intents = HomeIntents(onPageShown = { _, page -> pages += page }),
+        )
+        rule.onNodeWithTag(widgetTag(WidgetKind.CurrentRead)).performTouchInput { swipeLeft() }
+        rule.waitUntil { pages.lastOrNull() == 1 }
+
+        rule.onNodeWithTag(HomeTestTags.PENCIL).performClick()
+        rule.waitForIdle()
+
+        assertEquals(1, pages.last())
     }
 
     @Test
@@ -299,6 +347,7 @@ class HomeEditModeTest {
         rule.onNodeWithTag(HomeSheetTags.size(WidgetSize.TwoByOne)).assertIsSelected()
         rule.onNodeWithTag(HomeSheetTags.size(WidgetSize.ThreeByOne)).assertIsNotSelected()
         rule.onNodeWithTag(HomeSheetTags.size(WidgetSize.TwoByOne)).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+        rule.onNodeWithTag(HomeSheetTags.size(WidgetSize.TwoByOne)).onParent().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
     }
 
     @Test
@@ -310,6 +359,15 @@ class HomeEditModeTest {
         rule.pressBack()
 
         rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).assertIsDisplayed()
+    }
+
+    private fun customActionLabels(kind: WidgetKind): List<String> =
+        rule.onNodeWithTag(widgetTag(kind)).fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
+
+    private fun SemanticsNodeInteraction.assertTouchTargetIsAtLeast48dp() {
+        val bounds = fetchSemanticsNode().touchBoundsInRoot
+        val min = with(rule.density) { 48.dp.toPx() } - 1f
+        assertTrue("touch target is ${bounds.width} x ${bounds.height}px, under 48dp ($min px)", bounds.width >= min && bounds.height >= min)
     }
 
     private fun invokeCustomAction(kind: WidgetKind, label: Int) {

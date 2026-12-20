@@ -43,7 +43,7 @@ fun HomeLayout.move(kind: WidgetKind, toIndex: Int): HomeLayout {
 }
 
 /** This list with [item] at [position] among the others, which keep their order. A position past either end is clamped. */
-internal fun <T> List<T>.movedTo(item: T, position: Int): List<T> {
+internal fun List<HomeItem>.movedTo(item: HomeItem, position: Int): List<HomeItem> {
     val rest = this - item
     return rest.toMutableList().apply { add(position.coerceIn(0, rest.size), item) }
 }

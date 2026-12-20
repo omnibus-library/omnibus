@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
@@ -94,20 +93,24 @@ internal fun HomeGrid(
 ) {
     val cells = remember(arrangement) { arrangement.cells() }
     val height = remember(cells) { cells.maxOfOrNull { it.top + it.height } ?: 0.dp }
+    val editable = cells.map { it.item }.filter(isEditable)
     val palette = OmnibusTheme.palette
     val lifted = editing?.lifted
     Layout(
         content = {
             cells.forEach { cell ->
                 key(cell.item) {
+                    // The widget is drawn from one place whether or not it is being edited, so toggling edit mode keeps its state.
+                    val chrome = editing?.takeIf { isEditable(cell.item) }
+                    val place = editable.indexOf(cell.item)
+                    // In edit mode a screen reader meets one node per widget, which changes its size, not the widget's own.
+                    val semantics = when (chrome) {
+                        null -> Modifier
+                        else -> Modifier.editSemantics(cell.item, chrome, canMoveEarlier = place > 0, canMoveLater = place < editable.lastIndex)
+                    }
                     Box {
-                        if (editing != null && isEditable(cell.item)) {
-                            // In edit mode a screen reader meets one node per widget, which changes its size, not the widget's own.
-                            Box(Modifier.editSemantics(cell.item, editing)) { content(cell.item) }
-                            EditChrome(cell.item, with(LocalDensity.current) { Offset(cell.left.toPx(), cell.top.toPx()) }, editing)
-                        } else {
-                            content(cell.item)
-                        }
+                        Box(semantics.fillMaxSize()) { content(cell.item) }
+                        if (chrome != null) EditChrome(cell.item, with(LocalDensity.current) { Offset(cell.left.toPx(), cell.top.toPx()) }, chrome)
                     }
                 }
             }
@@ -142,12 +145,11 @@ internal fun HomeGrid(
 }
 
 /**
- * Replaces what a screen reader finds in a widget with one node: the widget's name, a click that opens its size sheet and
- * actions that move it a place earlier or later. It keeps the widget's test tag, so tests still find it.
+ * Replaces what a screen reader finds in a widget with one node: the widget's name, a click that opens its size sheet and,
+ * where the widget has somewhere to go, actions that move it a place earlier or later. It keeps the widget's test tag.
  */
 @Composable
-private fun Modifier.editSemantics(item: HomeItem, grid: GridEditing): Modifier {
-    val editing by rememberUpdatedState(grid)
+private fun Modifier.editSemantics(item: HomeItem, editing: GridEditing, canMoveEarlier: Boolean, canMoveLater: Boolean): Modifier {
     val name = stringResource(item.kind.title())
     val change = stringResource(R.string.home_edit_change_size)
     val earlier = stringResource(R.string.home_edit_move_earlier)
@@ -159,15 +161,15 @@ private fun Modifier.editSemantics(item: HomeItem, grid: GridEditing): Modifier 
             editing.onTap(item)
             true
         }
-        customActions = listOf(
+        customActions = listOfNotNull(
             CustomAccessibilityAction(earlier) {
                 editing.onMoveBy(item, -1)
                 true
-            },
+            }.takeIf { canMoveEarlier },
             CustomAccessibilityAction(later) {
                 editing.onMoveBy(item, 1)
                 true
-            },
+            }.takeIf { canMoveLater },
         )
     }
 }
@@ -219,7 +221,8 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
             Modifier
                 .align(Alignment.TopEnd)
                 .offset((-2).dp, 2.dp)
-                .minimumInteractiveComponentSize()
+                // The clickable node is 48dp itself: a touch target a neighbour overlaps is not widened for it.
+                .size(48.dp)
                 .clickable(role = Role.Button) { editing.onRemove(item) }
                 .semantics { contentDescription = removeLabel }
                 .testTag(badgeTag(item)),

@@ -396,9 +396,12 @@ private fun HomeTopBar(
                     .testTag(HomeTestTags.PENCIL),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(painterResource(R.drawable.ic_home_pencil), contentDescription = null, tint = palette.ink0, modifier = Modifier.size(22.dp))
-                if (hasNewKinds) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(8.dp).background(palette.accent, CircleShape))
+                // The glyph and the dot sit in the 40dp box they were drawn in; the touch target around it is 48dp.
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_home_pencil), contentDescription = null, tint = palette.ink0, modifier = Modifier.size(22.dp))
+                    if (hasNewKinds) {
+                        Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(8.dp).background(palette.accent, CircleShape))
+                    }
                 }
             }
         }

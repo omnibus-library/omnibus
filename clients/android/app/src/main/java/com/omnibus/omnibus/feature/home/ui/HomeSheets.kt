@@ -62,7 +62,6 @@ import com.omnibus.omnibus.feature.home.AddableWidget
 import com.omnibus.omnibus.feature.home.widgets.title
 import com.omnibus.omnibus.feature.library.ui.labelRes
 import com.omnibus.omnibus.feature.shell.RailBreakpoint
-import com.omnibus.omnibus.ui.components.TextLinkButton
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Radius
 import com.omnibus.omnibus.ui.theme.Spacing
@@ -332,9 +331,14 @@ internal fun HomeAddSheetContent(
                 }
             }
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // The chevron and the label are one button.
+            Row(
+                Modifier.minimumInteractiveComponentSize().clickable(role = Role.Button, onClick = onBack),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Icon(painterResource(R.drawable.ic_reader_chevron_left), contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
-                TextLinkButton(text = stringResource(R.string.home_edit_add_back), color = palette.accent, size = 15, onClick = onBack)
+                Text(stringResource(R.string.home_edit_add_back), style = uiTextStyle(15, FontWeight.Normal, palette.accent))
             }
             Text(stringResource(picked.title()), style = displayTextStyle(26, palette.ink0), modifier = Modifier.semantics { heading() })
             SizeChoices(picked, selected = size, onPick = onSize)

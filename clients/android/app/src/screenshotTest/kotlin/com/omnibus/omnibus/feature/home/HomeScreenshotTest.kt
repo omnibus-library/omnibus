@@ -137,6 +137,14 @@ fun HomeEditMode() {
     )
 }
 
+/** The pencil with its dot, which says widgets are waiting. */
+@PreviewTest
+@Preview(name = "Light", widthDp = 412, heightDp = 120)
+@Composable
+fun HomeNewWidgetsPencil() {
+    HomeShot(HomeUiState(items = startingSet, states = mapOf(WidgetKind.CurrentRead to currentRead), wash = wayOfKings, hasNewKinds = true))
+}
+
 /** Minutes today at 1×1 on a 360dp phone, with three digits: the number and its unit must stay on one line. */
 @PreviewTest
 @Preview(name = "Light", widthDp = 360, heightDp = 200)
