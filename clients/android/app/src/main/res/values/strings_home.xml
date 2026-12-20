@@ -10,6 +10,13 @@
     <string name="home_requests_scope_mine">Mine</string>
     <string name="home_requests_scope_everyone">Everyone</string>
 
+    <string name="home_clubs_empty">Join or start a club</string>
+    <string name="home_clubs_you">You</string>
+    <plurals name="home_clubs_members">
+        <item quantity="one">%d member</item>
+        <item quantity="other">%d members</item>
+    </plurals>
+
     <string name="home_widget_current_read">Current Read</string>
     <string name="home_widget_clubs">Clubs</string>
     <string name="home_widget_requests">Requests</string>

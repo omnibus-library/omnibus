@@ -13,4 +13,5 @@ internal data class HomeIntents(
     val onOpenRequests: () -> Unit = {},
     val onOpenRequest: (bookUuid: String) -> Unit = {},
     val onAddRequest: () -> Unit = {},
+    val onOpenClubs: () -> Unit = {},
 )

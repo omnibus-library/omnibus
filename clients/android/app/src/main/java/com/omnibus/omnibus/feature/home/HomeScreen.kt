@@ -72,6 +72,7 @@ private val WashHeight = 420.dp
  * @param onOpenLibrary Opens the Library tab.
  * @param onOpenRequests Opens the Requests list.
  * @param onOpenRequest Opens a book's request page, which also follows a request started from the Request a book sheet.
+ * @param onOpenClubs Opens the reader's clubs.
  */
 @Composable
 fun HomeScreen(
@@ -81,6 +82,7 @@ fun HomeScreen(
     onOpenLibrary: () -> Unit,
     onOpenRequests: () -> Unit,
     onOpenRequest: (bookUuid: String) -> Unit,
+    onOpenClubs: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
     addRequestViewModel: AddRequestViewModel = hiltViewModel(),
@@ -138,6 +140,7 @@ fun HomeScreen(
         onOpenLibrary = onOpenLibrary,
         onOpenRequests = onOpenRequests,
         onOpenRequest = onOpenRequest,
+        onOpenClubs = onOpenClubs,
         onAddRequest = {
             addRequestViewModel.updateQuery("")
             showsAddRequest = true

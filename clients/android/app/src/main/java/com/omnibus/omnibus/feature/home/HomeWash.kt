@@ -21,6 +21,7 @@ fun leadingWashBook(items: List<HomeItem>, states: Map<WidgetKind, WidgetState<W
     val data = (states[first.kind] as? WidgetState.Loaded)?.value
     return when (data) {
         is WidgetData.CurrentRead -> continuePointsOf(data.points).getOrNull(shownPage)?.book
+        is WidgetData.Clubs -> data.clubs.getOrNull(shownPage)?.currentBook
         else -> null
     }
 }

@@ -2,6 +2,9 @@ package com.omnibus.omnibus.feature.home
 
 import com.omnibus.omnibus.data.auth.TestAuthRepository
 import com.omnibus.omnibus.data.auth.randomCurrentUser
+import com.omnibus.omnibus.data.clubs.ClubsError
+import com.omnibus.omnibus.data.clubs.ClubsResult
+import com.omnibus.omnibus.data.clubs.TestClubsRepository
 import com.omnibus.omnibus.data.home.AvailabilityContext
 import com.omnibus.omnibus.data.home.DecodedLayout
 import com.omnibus.omnibus.data.home.HomeItem
@@ -72,7 +75,11 @@ class HomeViewModelTest : DescribeSpec({
         camera: TestDeviceCamera = TestDeviceCamera(),
         widgets: TestHomeWidgetsRepository = TestHomeWidgetsRepository(),
         availability: BookAvailability = TestBookAvailability(),
-    ) = HomeViewModel(store, auth, camera, widgets, availability, TestTimeSource())
+        clubs: TestClubsRepository = TestClubsRepository(),
+    ) = HomeViewModel(store, auth, camera, widgets, availability, TestTimeSource(), clubs)
+
+    // A first launch waits for what it can't tell, so a test of one says that clubs answered.
+    fun clubsKnown() = TestClubsRepository(ClubsResult.Success(emptyList()))
 
     describe("the widgets Home shows") {
 
@@ -81,14 +88,14 @@ class HomeViewModelTest : DescribeSpec({
             it("is the Starting Set in order, saved to the device") {
                 val store = TestHomePreferencesStore()
 
-                val vm = sut(store, authAs(bookRequests = true))
+                val vm = sut(store, authAs(bookRequests = true), clubs = clubsKnown())
 
                 vm.uiState.value.items shouldBe startingSet(ReadyForEverything).items
                 savedLayout(store) shouldBe startingSet(ReadyForEverything)
             }
 
             it("shows no reset notice") {
-                sut(auth = authAs(bookRequests = true)).uiState.value.resetNotice shouldBe false
+                sut(auth = authAs(bookRequests = true), clubs = clubsKnown()).uiState.value.resetNotice shouldBe false
             }
 
             context("when the server has book requests off") {
@@ -96,7 +103,7 @@ class HomeViewModelTest : DescribeSpec({
                 it("leaves Requests out of what is shown and what is saved") {
                     val store = TestHomePreferencesStore()
 
-                    val vm = sut(store, authAs(bookRequests = false))
+                    val vm = sut(store, authAs(bookRequests = false), clubs = clubsKnown())
 
                     vm.kinds() shouldNotContain WidgetKind.Requests
                     savedLayout(store).items.map { it.kind } shouldNotContain WidgetKind.Requests
@@ -107,7 +114,7 @@ class HomeViewModelTest : DescribeSpec({
                 it("waits for it, so a reader with book requests on gets Requests") {
                     val store = TestHomePreferencesStore()
                     val auth = TestAuthRepository()
-                    val vm = sut(store, auth)
+                    val vm = sut(store, auth, clubs = clubsKnown())
 
                     auth.currentUserState.value = randomCurrentUser().copy(bookRequests = true)
 
@@ -163,6 +170,54 @@ class HomeViewModelTest : DescribeSpec({
                 val vm = sut(store, authAs(bookRequests = true), TestDeviceCamera(hasCamera = false))
 
                 vm.kinds() shouldBe listOf(WidgetKind.Stats)
+            }
+        }
+    }
+
+    describe("clubs being turned off") {
+        val withClubs = TestHomePreferencesStore(encodeHomeLayout(layoutWith(WidgetKind.Stats, WidgetKind.Clubs, WidgetKind.Shelves)))
+
+        context("when the server says an admin turned clubs off") {
+            // Scenario: home-widgets › Clubs turned off
+            it("drops Clubs from what is shown but not from the saved layout") {
+                val vm = sut(withClubs, authAs(true), clubs = TestClubsRepository(ClubsResult.Disabled))
+
+                vm.kinds() shouldBe listOf(WidgetKind.Stats, WidgetKind.Shelves)
+                withClubs.saves shouldBe emptyList()
+            }
+
+            // Scenario: home-widgets › Clubs turned off
+            it("leaves Clubs out of a Starting Set saved for the first time") {
+                val store = TestHomePreferencesStore()
+
+                sut(store, authAs(true), clubs = TestClubsRepository(ClubsResult.Disabled))
+
+                savedLayout(store).items.map { it.kind } shouldNotContain WidgetKind.Clubs
+            }
+        }
+
+        context("when the clubs request fails for another reason") {
+            // Scenario: home-widgets › Unknown is not off
+            it("keeps Clubs, showing its error") {
+                val widgets = TestHomeWidgetsRepository().apply { results[WidgetKind.Clubs] = WidgetResult.Failure }
+
+                val vm = sut(withClubs, authAs(true), widgets = widgets, clubs = TestClubsRepository(ClubsResult.Failure(ClubsError.Unreachable)))
+
+                vm.kinds() shouldBe listOf(WidgetKind.Stats, WidgetKind.Clubs, WidgetKind.Shelves)
+                vm.uiState.value.states[WidgetKind.Clubs] shouldBe WidgetState.Failed
+            }
+        }
+
+        context("when clubs are turned back on") {
+            // Scenario: home-widgets › Clubs turned back on
+            it("shows Clubs again at its saved place the next time Home is shown") {
+                val clubs = TestClubsRepository(ClubsResult.Disabled)
+                val vm = sut(withClubs, authAs(true), clubs = clubs)
+
+                clubs.result = ClubsResult.Success(emptyList())
+                vm.shown()
+
+                vm.kinds() shouldBe listOf(WidgetKind.Stats, WidgetKind.Clubs, WidgetKind.Shelves)
             }
         }
     }
@@ -317,7 +372,7 @@ class HomeViewModelTest : DescribeSpec({
         it("is replaced by the Starting Set in the store") {
             val store = TestHomePreferencesStore(randomString())
 
-            val vm = sut(store, authAs(bookRequests = true))
+            val vm = sut(store, authAs(bookRequests = true), clubs = clubsKnown())
 
             vm.uiState.value.items shouldBe startingSet(ReadyForEverything).items
             savedLayout(store) shouldBe startingSet(ReadyForEverything)
@@ -325,7 +380,7 @@ class HomeViewModelTest : DescribeSpec({
 
         // Scenario: home-layout-editing › Corrupt layout
         it("raises the reset notice, which is gone once shown") {
-            val vm = sut(TestHomePreferencesStore(randomString()), authAs(bookRequests = true))
+            val vm = sut(TestHomePreferencesStore(randomString()), authAs(bookRequests = true), clubs = clubsKnown())
 
             val raised = vm.uiState.value.resetNotice
             vm.resetNoticeShown()
@@ -336,7 +391,7 @@ class HomeViewModelTest : DescribeSpec({
         // Scenario: home-layout-editing › Corrupt layout
         it("raises no notice for a second view model over the layout it saved") {
             val store = TestHomePreferencesStore(randomString())
-            sut(store, authAs(bookRequests = true))
+            sut(store, authAs(bookRequests = true), clubs = clubsKnown())
 
             sut(store, authAs(bookRequests = true)).uiState.value.resetNotice shouldBe false
         }

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.omnibus.omnibus.data.auth.AuthRepository
 import com.omnibus.omnibus.data.auth.CurrentUser
+import com.omnibus.omnibus.data.clubs.ClubsRepository
+import com.omnibus.omnibus.data.clubs.ClubsResult
 import com.omnibus.omnibus.data.home.AvailabilityContext
 import com.omnibus.omnibus.data.home.DecodedLayout
 import com.omnibus.omnibus.data.home.DeviceCamera
@@ -32,6 +34,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -89,6 +93,7 @@ class HomeViewModel @Inject constructor(
     private val widgets: HomeWidgetsRepository,
     private val bookAvailability: BookAvailability,
     private val timeSource: TimeSource,
+    private val clubs: ClubsRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -99,6 +104,9 @@ class HomeViewModel @Inject constructor(
     private val layout = MutableStateFlow<HomeLayout?>(null)
 
     private val user: Flow<CurrentUser?> = authRepository.currentUser.catch { emit(null) }
+
+    /** True only once the server has said an admin turned clubs off. A failed read leaves it as it was: unknown is not off. */
+    private val clubsDisabled = MutableStateFlow(false)
 
     private val loaders = mutableMapOf<LoaderKey, WidgetLoader<WidgetData>>()
 
@@ -114,6 +122,7 @@ class HomeViewModel @Inject constructor(
     /** Loads every widget again. The screen calls it each time Home is shown, so a book read since shows its new place. */
     fun shown() {
         loaders.values.forEach { it.retry() }
+        viewModelScope.launch { probeClubs() }
     }
 
     /** Loads [item]'s widget again after it failed. */
@@ -156,8 +165,8 @@ class HomeViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun follow() {
         // An unknown session hides Requests, as the You root hides its row, so it can't show for a reader who has it off.
-        val visible = combine(layout, user.map { availabilityFor(it) }) { saved, context ->
-            saved?.let { visibleItems(it, context) }.orEmpty()
+        val visible = combine(layout, user, clubsDisabled) { saved, signedIn, disabled ->
+            saved?.let { visibleItems(it, availabilityFor(signedIn, disabled)) }.orEmpty()
         }
         val withStates = visible.flatMapLatest { items -> statesOf(items).map { states -> items to states } }
         combine(withStates, shownPage) { (items, states), shown ->
@@ -182,20 +191,35 @@ class HomeViewModel @Inject constructor(
         val decoded = stored?.let { decodeHomeLayout(it, WidgetKind.entries.toSet()) }
         if (decoded is DecodedLayout.Loaded) {
             layout.value = decoded.layout
+            viewModelScope.launch { probeClubs() }
             return
         }
-        val first = startingSet(availabilityFor(awaitSession()))
+        val first = startingSet(awaitAvailability())
         layout.value = first
         store.saveLayout(encodeHomeLayout(first))
         if (decoded is DecodedLayout.Reset) _uiState.update { it.copy(resetNotice = true) }
     }
 
-    /** The Starting Set leaves out what is unavailable, so a first launch waits a moment for the session that says so. */
-    private suspend fun awaitSession(): CurrentUser? =
-        withTimeoutOrNull(FirstSaveWait) { user.filterNotNull().firstOrNull() }
+    /** Reads whether clubs are off, and remembers it. Only a 403 `clubs_disabled` turns them off, and only a success turns them back on. */
+    private suspend fun probeClubs(): Boolean {
+        val disabled = when (clubs.list()) {
+            ClubsResult.Disabled -> true
+            is ClubsResult.Success -> false
+            else -> clubsDisabled.value
+        }
+        clubsDisabled.value = disabled
+        return disabled
+    }
 
-    private fun availabilityFor(user: CurrentUser?) = AvailabilityContext(
-        clubsDisabled = false,
+    /** The Starting Set leaves out what is unavailable, so a first launch waits a moment for the session and clubs that say so. */
+    private suspend fun awaitAvailability(): AvailabilityContext = coroutineScope {
+        val session = async { withTimeoutOrNull(FirstSaveWait) { user.filterNotNull().firstOrNull() } }
+        val disabled = async { withTimeoutOrNull(FirstSaveWait) { probeClubs() } ?: false }
+        availabilityFor(session.await(), disabled.await())
+    }
+
+    private fun availabilityFor(user: CurrentUser?, clubsDisabled: Boolean) = AvailabilityContext(
+        clubsDisabled = clubsDisabled,
         bookRequests = user?.bookRequests == true,
         hasCamera = camera.hasCamera,
     )

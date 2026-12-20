@@ -163,6 +163,8 @@ private fun SignedInShellContent(
         settings = stringResource(R.string.book_detail_placeholder_settings),
     )
     val addBooksTitle = stringResource(R.string.shelf_detail_add_books)
+    // Clubs has no screen here yet, so Home's links to it open the stand-in the other unbuilt destinations use.
+    val clubsTitle = stringResource(R.string.home_widget_clubs)
     // [asking] is the entry's own key: the tab is resolved when the link is tapped, not when the entry composed.
     val openDestination: (BookDetailDestination, NavKey) -> Unit = { destination, asking ->
         destination.dispatch(
@@ -243,6 +245,7 @@ private fun SignedInShellContent(
                                     onOpenLibrary = { navigator.select(ShellTab.Library) },
                                     onOpenRequests = { navigator.navigateTo(RequestsRoute, ShellTab.Home) },
                                     onOpenRequest = { navigator.navigateTo(BookRequestRoute(it), ShellTab.Home) },
+                                    onOpenClubs = { navigator.navigateTo(BookDetailPlaceholderRoute(clubsTitle), ShellTab.Home) },
                                 )
                             }
                         }

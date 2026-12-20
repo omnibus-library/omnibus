@@ -1,5 +1,8 @@
 package com.omnibus.omnibus.data.home
 
+import com.omnibus.omnibus.data.clubs.Club
+import com.omnibus.omnibus.data.clubs.ClubsRepository
+import com.omnibus.omnibus.data.clubs.ClubsResult
 import com.omnibus.omnibus.data.library.LibraryRepository
 import com.omnibus.omnibus.data.library.RecentProgressResult
 import com.omnibus.omnibus.data.library.ResumePoint
@@ -23,6 +26,9 @@ sealed interface WidgetData {
 
     /** The request counts, and the newest requests of every reader when the widget is tall enough to list them. */
     data class Requests(val summary: RequestSummary, val listings: List<RequestListing>) : WidgetData
+
+    /** The reader's clubs, in the order of the clubs list. */
+    data class Clubs(val clubs: List<Club>) : WidgetData
 }
 
 /** The outcome of loading one widget. */
@@ -53,6 +59,7 @@ interface HomeWidgetsRepository {
 class DefaultHomeWidgetsRepository @Inject constructor(
     private val library: LibraryRepository,
     private val requests: RequestsRepository,
+    private val clubs: ClubsRepository,
 ) : HomeWidgetsRepository {
 
     private val cache = ConcurrentHashMap<CacheKey, WidgetData>()
@@ -63,6 +70,7 @@ class DefaultHomeWidgetsRepository @Inject constructor(
         val result = when (item.kind) {
             WidgetKind.CurrentRead -> currentRead()
             WidgetKind.Requests -> requests(item)
+            WidgetKind.Clubs -> clubs()
             // Kinds are added as their widgets land, and until then they never answer.
             else -> awaitCancellation()
         }
@@ -74,6 +82,13 @@ class DefaultHomeWidgetsRepository @Inject constructor(
         is RecentProgressResult.Success -> WidgetResult.Success(WidgetData.CurrentRead(result.points))
         is RecentProgressResult.Failure -> WidgetResult.Failure
         RecentProgressResult.NoServer -> WidgetResult.NoServer
+    }
+
+    /** Clubs being off is a failure here: a widget that is off is not shown, so nothing is left to say. */
+    private suspend fun clubs(): WidgetResult = when (val result = clubs.list()) {
+        is ClubsResult.Success -> WidgetResult.Success(WidgetData.Clubs(result.clubs))
+        ClubsResult.NoServer -> WidgetResult.NoServer
+        ClubsResult.Disabled, is ClubsResult.Failure -> WidgetResult.Failure
     }
 
     /** Counts the reader's own requests or everyone's, and lists the newest when the widget has two rows to show them in. */

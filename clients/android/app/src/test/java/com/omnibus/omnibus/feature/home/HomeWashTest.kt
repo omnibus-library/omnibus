@@ -1,9 +1,11 @@
 package com.omnibus.omnibus.feature.home
 
+import com.omnibus.omnibus.data.clubs.randomClub
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.data.library.randomBook
 import com.omnibus.omnibus.data.library.randomResumePoint
 import com.omnibus.omnibus.ui.theme.Oklch
 import io.kotest.core.spec.style.DescribeSpec
@@ -66,6 +68,20 @@ class HomeWashTest : DescribeSpec({
             it("is none") {
                 leadingWashBook(emptyList(), currentRead, shownPage = 0) shouldBe null
             }
+        }
+    }
+
+    describe("the book that leads Home when Clubs is first") {
+        val clubs = listOf(randomClub().copy(currentBook = randomBook()), randomClub().copy(currentBook = null))
+        val loaded = mapOf<WidgetKind, WidgetState<WidgetData>>(WidgetKind.Clubs to WidgetState.Loaded(WidgetData.Clubs(clubs)))
+
+        // Scenario: home-layout-editing › Move the hero down
+        it("is the current book of the club shown") {
+            leadingWashBook(listOf(item(WidgetKind.Clubs)), loaded, shownPage = 0) shouldBe clubs[0].currentBook
+        }
+
+        it("is none for a club between books") {
+            leadingWashBook(listOf(item(WidgetKind.Clubs)), loaded, shownPage = 1) shouldBe null
         }
     }
 

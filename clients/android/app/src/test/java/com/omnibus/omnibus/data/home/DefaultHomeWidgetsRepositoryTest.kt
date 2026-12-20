@@ -1,5 +1,9 @@
 package com.omnibus.omnibus.data.home
 
+import com.omnibus.omnibus.data.clubs.ClubsError
+import com.omnibus.omnibus.data.clubs.ClubsResult
+import com.omnibus.omnibus.data.clubs.TestClubsRepository
+import com.omnibus.omnibus.data.clubs.randomClub
 import com.omnibus.omnibus.data.library.LibraryError
 import com.omnibus.omnibus.data.library.RecentProgressResult
 import com.omnibus.omnibus.data.library.TestLibraryRepository
@@ -18,7 +22,8 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
     fun sut(
         library: TestLibraryRepository = TestLibraryRepository(),
         requests: TestRequestsRepository = TestRequestsRepository(),
-    ) = DefaultHomeWidgetsRepository(library, requests)
+        clubs: TestClubsRepository = TestClubsRepository(),
+    ) = DefaultHomeWidgetsRepository(library, requests, clubs)
 
     val currentRead = HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo)
 
@@ -134,6 +139,27 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
 
                 sut(requests = requests).load(requestsItem(WidgetSize.OneByOne)) shouldBe WidgetResult.NoServer
             }
+        }
+    }
+
+    describe("loading Clubs") {
+        val clubsItem = HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne)
+
+        it("is the reader's clubs, in the server's order") {
+            val clubs = listOf(randomClub(), randomClub())
+
+            sut(clubs = TestClubsRepository(ClubsResult.Success(clubs))).load(clubsItem) shouldBe
+                WidgetResult.Success(WidgetData.Clubs(clubs))
+        }
+
+        it("fails when clubs are off or the list can't be read") {
+            listOf(ClubsResult.Disabled, ClubsResult.Failure(ClubsError.Unreachable)).forEach { answer ->
+                sut(clubs = TestClubsRepository(answer)).load(clubsItem) shouldBe WidgetResult.Failure
+            }
+        }
+
+        it("reports no server when none is saved") {
+            sut(clubs = TestClubsRepository(ClubsResult.NoServer)).load(clubsItem) shouldBe WidgetResult.NoServer
         }
     }
 })
