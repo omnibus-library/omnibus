@@ -21,6 +21,7 @@ struct AccountView: View {
     @Environment(\.palette) private var palette
     private var clubs = ClubsAvailability.shared
 
+    @AppStorage(HomeLayoutStore.startOnLibraryKey) private var startOnLibrary = false
     @State private var showSignOutConfirm = false
     @State private var showDeleteAccount = false
     @State private var showAddBooks = false
@@ -110,11 +111,14 @@ struct AccountView: View {
         Masthead(title: "You")
             .spreadHeader()
 
+        sections
+
         identityCard
 
         appearance(app)
         reading
         UserSettingsSection()
+        testing
     }
 
     /// The library, the device and the session: what a spread puts on its trailing page.
@@ -184,6 +188,51 @@ struct AccountView: View {
     }
 
     // MARK: - Sections
+
+    /// Every part of the library, one tap away: Stats lives here now that it is off the bar.
+    private var sections: some View {
+        group("Browse the entire library") {
+            VStack(spacing: 0) {
+                let listed = YouSection.visible(clubsAvailable: clubs.isAvailable, bookRequests: app.user?.bookRequests == true)
+                ForEach(listed, id: \.self) { section in
+                    sectionRow(section, isFirst: section == listed.first)
+                        .accessibilityIdentifier("you-section-\(section.rawValue)")
+                }
+                RecordRule()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sectionRow(_ section: YouSection, isFirst: Bool) -> some View {
+        if let destination = section.destination {
+            linkRow(section.title, icon: section.icon, to: destination, isFirst: isFirst)
+        } else {
+            actionRow(section.title, icon: section.icon, isFirst: isFirst) {
+                Haptics.tap()
+                Presentation.shared.requestedTab = .library
+            }
+        }
+    }
+
+    /// A temporary switch while Home is tested: the old four tabs, Stats on the bar, Library first.
+    private var testing: some View {
+        group("Testing") {
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                Toggle(isOn: $startOnLibrary) {
+                    Text("Start on Library")
+                        .font(.ui(15))
+                        .foregroundStyle(palette.ink0Color)
+                }
+                .tint(palette.accentColor)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("you-start-on-library")
+                Text("Temporary: opens the app on Library and puts Stats back on the tab bar in place of Home.")
+                    .font(.ui(12))
+                    .foregroundStyle(palette.ink2Color)
+            }
+        }
+    }
 
     private func appearance(_ app: Bindable<AppState>) -> some View {
         group("Appearance") {
