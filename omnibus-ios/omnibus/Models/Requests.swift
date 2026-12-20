@@ -120,6 +120,27 @@ struct RequestListing: Codable, Hashable, Sendable {
     }
 }
 
+/// Whose requests `GET /api/requests/summary` counts.
+enum RequestScope: String, Codable, CaseIterable, Sendable {
+    case mine, everyone
+}
+
+/// How many requests are in each state; `cancelled` is the last 30 days only.
+struct RequestSummary: Codable, Equatable, Sendable {
+    var looking: Int64
+    var choose: Int64
+    var chosen: Int64
+    var onItsWay: Int64
+    var ready: Int64
+    var stuck: Int64
+    var cancelled: Int64
+
+    enum CodingKeys: String, CodingKey {
+        case looking, choose, chosen, ready, stuck, cancelled
+        case onItsWay = "on_its_way"
+    }
+}
+
 /// Body of `POST /api/books/{uuid}/requests`.
 struct StartRequest: Encodable, Sendable {
     var kind: RequestKind

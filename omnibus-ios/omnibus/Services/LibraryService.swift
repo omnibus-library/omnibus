@@ -384,6 +384,11 @@ enum LibraryService {
         }
     }
 
+    /// The series the reader is partway through, most recently read first.
+    static func seriesInProgress() async throws -> [SeriesInProgress] {
+        try await APIClient.shared.get("/api/series/in-progress")
+    }
+
     static func series(id: Int64) -> AsyncThrowingStream<CacheRead<SeriesDetail>, Error> {
         Cache.live(CacheKey.seriesDetail(id)) {
             try await APIClient.shared.get("/api/series/\(id)")
