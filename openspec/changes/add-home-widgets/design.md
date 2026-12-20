@@ -81,7 +81,7 @@ Rendering, Add a Widget and the Starting Set all pass through this filter. The s
 ### Widget states
 - Each widget owns a small loader that is cache-first: it shows the last good value immediately, then refreshes.
 - The cache is the client's existing response cache where one exists. Otherwise it is an in-memory copy for the session.
-- A failure with no cache shows "Couldn't load · Retry". Empty is decided per widget, from its data.
+- A failure with no cache shows "Couldn't load" with a Retry action. Empty is decided per widget, from its data.
 
 ### Editing
 - iOS draws the jiggle as a ±0.8° alternating rotation animation, and skips it under `accessibilityReduceMotion`. Android outlines only, which matches the Pixel launcher.

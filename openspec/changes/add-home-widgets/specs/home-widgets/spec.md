@@ -44,7 +44,7 @@ A reader with no saved layout on the device SHALL get the Starting Set: Current 
 - **THEN** the Starting Set has no Requests widget, and Add a Widget doesn't offer it
 
 ### Requirement: Current Read shows the books in progress
-Current Read SHALL show the reader's books in progress, the same books and order as the Continue Hero, one at a time. At every size, the reader SHALL be able to swipe between them, with page dots, and tapping a card SHALL resume its book. Each book's progress and resume button SHALL take its CoverIdentity tone. At 3×2 it SHALL be the Continue Hero, whose button reads Read or Play by format; the 2×2 card has a Resume button with a book or play icon by format.
+Current Read SHALL show the reader's books in progress, the same books and order as the Continue Hero, one at a time. At every size, the reader SHALL be able to swipe between them, with page dots. Each book's surfaces SHALL take its CoverIdentity tone, and its resume control SHALL read Read or Play by format. At 3×2 it SHALL be the Continue Hero.
 
 #### Scenario: Two books in progress
 - **WHEN** a reader is partway through two books
@@ -85,7 +85,7 @@ Requests SHALL have a scope option, Mine or Everyone, defaulting to Mine, chosen
 
 #### Scenario: Switch to Everyone
 - **WHEN** a reader picks Everyone in the Requests options
-- **THEN** the widget counts every reader's requests and reads "Everyone" at its top right
+- **THEN** the widget counts every reader's requests and reads "EVERYONE" at its top right
 
 ### Requirement: Wishlist shows the wanted books
 Wishlist SHALL show how many books the reader wants. The 1×1 SHALL show a fan of three wanted covers beside the count. Wider sizes SHALL show a row of wanted covers, marking each one now in the library as arrived.

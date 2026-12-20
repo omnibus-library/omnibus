@@ -123,11 +123,11 @@ Tapping a widget's header SHALL open that area's screen. Tapping one item inside
 - **THEN** that shelf opens
 
 ### Requirement: Each widget loads, fails and empties on its own
-Each widget SHALL load its own data. While a widget loads it SHALL show a skeleton of its own size. If loading fails, it SHALL show its last cached data, or "Couldn't load · Retry" inside the widget when it has none. With nothing to show, it SHALL show a one-line nudge that opens the matching screen. One widget's state SHALL never block another.
+Each widget SHALL load its own data. While a widget loads it SHALL show a skeleton of its own size. If loading fails, it SHALL show its last cached data, or "Couldn't load" with a Retry action inside the widget when it has none. With nothing to show, it SHALL show a one-line nudge that opens the matching screen. One widget's state SHALL never block another.
 
 #### Scenario: One widget fails
 - **WHEN** the stats request fails and the other widgets load
-- **THEN** Stats shows its cached figures or "Couldn't load · Retry", and the rest of Home is unaffected
+- **THEN** Stats shows its cached figures or "Couldn't load" with a Retry action, and the rest of Home is unaffected
 
 #### Scenario: Empty widget
 - **WHEN** a reader belongs to no club

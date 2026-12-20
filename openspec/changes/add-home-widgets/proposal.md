@@ -11,7 +11,7 @@ The iOS and Android apps open on Library, and everything else a reader cares abo
 - **The grid**: 3 columns that scroll vertically. Widgets pack densely in list order, and there is no free placement. From 600 points or dp up (an open Pixel Fold or iPhone Duo, a tablet), Home is cut into pages one screen tall and shows two side by side, like a book: pages 1 and 2, then 3 and 4 a page down. When the last page would sit alone, its rows are shared out between the two sides, so neither screen is left blank. Home is never more than six cells wide, so on a tablet the cells grow to fill each page. A phone turned sideways, too short for four rows a page, stays one scroll. The scroll runs free, with no snapping.
 - **The page wash**: when Home leads with one book, the top of the page takes that cover's CoverIdentity tone. That book is the hero's, or the club's when Clubs is first. The tone follows the theme's light or dark lightness rule. With no single book leading, there is no wash.
 - **Editing**:
-  - A pencil button turns on edit mode. Each widget gets a − badge and a white outline, and on iOS the widgets jiggle.
+  - A pencil button turns on edit mode. Each widget gets a − badge and an outline in the page's ink, and on iOS the widgets jiggle.
   - Tapping a widget opens a size picker with an Options row for that widget's settings (sort, scope, which figure).
   - + at the top, or an empty + outline after the last widget, opens Add a Widget: a sheet of the widgets not on Home, where picking one opens a second page to choose its size. A removed widget goes back to that list. A long-press drag reorders widgets.
 - **The layout lives on the device**, in UserDefaults on iOS and DataStore on Android. It is not synced, and editing works offline. The stored layout is versioned:
@@ -20,7 +20,7 @@ The iOS and Android apps open on Library, and everything else a reader cares abo
   - Widgets added by a later app version wait in Add a Widget, with a dot on the pencil.
 - **The Starting Set** is the default layout: Current Read 3×2, Clubs 2×1, Requests 1×1, Wishlist 1×1, Stats 2×1 and Shelves 3×1, less any widget that isn't available.
 - **Availability**: a widget whose feature is unavailable is offered nowhere, not on Home, in Add a Widget or in the Starting Set. That covers Clubs when an admin turned clubs off, Requests when the server has book requests off, and Scanner on a device without a camera. The widget returns to its saved place when the feature comes back.
-- **Each widget loads on its own**: a skeleton while loading, cached data or "Couldn't load · Retry" on failure, and a one-line nudge into the matching screen when it's empty.
+- **Each widget loads on its own**: a skeleton while loading, cached data or "Couldn't load" with a Retry action on failure, and a one-line nudge into the matching screen when it's empty.
 - **Clubs** shows the club, its current book, the member count and progress. It has no new-notes count.
 - **Requests** counts states through a new `GET /api/requests/summary?scope=mine|everyone`. Its Options row switches between Mine and Everyone, and Mine is the default.
 - **You gains a section list**: Library, Shelves, Series, Stats, Clubs, Wishlist and Requests (Clubs and Requests only while they're on). Home is the reader's shortcuts and You the way to everything, so they overlap on purpose, and removing a widget never strands a section. The rest of You, its settings included, doesn't change.
