@@ -75,7 +75,7 @@ private val RequestsScope = WidgetOption("scope", RequestScope.entries.map { it.
 private val StatsFigureOption = WidgetOption(
     key = "figure",
     values = StatsFigure.entries.map { it.key },
-    default = StatsFigure.Streak.key,
+    default = StatsFigure.MinutesToday.key,
 )
 
 /** The widget's setting, or null for a widget that has none. */

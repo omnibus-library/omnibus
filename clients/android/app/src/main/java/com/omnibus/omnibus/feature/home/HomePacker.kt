@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.data.home.HomeItem
+import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.feature.shell.RailBreakpoint
 import com.omnibus.omnibus.ui.theme.Spacing
@@ -114,28 +115,53 @@ private fun splitInTwo(page: HomePage): List<HomePage> {
 /** A widget's box on the grid, in dp from the grid's top leading corner. */
 internal data class GridCell(val item: HomeItem, val left: Dp, val top: Dp, val width: Dp, val height: Dp)
 
+/** Current Read at 3×2 is the hero: the Continue card, drawn as tall as its card and dots need, not as two rows. */
+internal fun HomeItem.isHero(): Boolean = kind == WidgetKind.CurrentRead && size == WidgetSize.ThreeByTwo
+
+/** The height of the hero's card, which is the Continue card's. */
+internal val HeroCardHeight = 176.dp
+
+/** The corner radius of the hero's card, which is the Continue card's. */
+internal val HeroCardRadius = 14.dp
+
+/** The height the hero takes: its card, the gap and the page dots. */
+private val HeroSlotHeight = 192.dp
+
+/** How much shorter than its rows the hero is, which every row below it moves up by. */
+private fun Dp.heroSaving(): Dp = (this * 2 + HomeGutter - HeroSlotHeight).coerceAtLeast(0.dp)
+
+/** Where each row of [placements] starts on a page of [cell]-square cells, with the rows below a hero moved up under it. */
+private fun rowTops(placements: List<Placement>, cell: Dp): (Int) -> Dp {
+    val saving = cell.heroSaving()
+    val belowHeroes = placements.filter { it.item.isHero() }.map { it.row + it.item.size.rows }
+    return { row -> (cell + HomeGutter) * row - saving * belowHeroes.count { it <= row } }
+}
+
 /** Every widget's box for this arrangement: one run of cells, or pages side by side with the leading pages down the leading half. */
 internal fun HomeArrangement.cells(): List<GridCell> = when (this) {
-    is HomeArrangement.Scroll -> placements.map { it.cellAt(cell, left = HomeMargin, top = 0.dp) }
+    is HomeArrangement.Scroll -> placements.map { it.cellAt(cell, left = HomeMargin, top = 0.dp, rowTops(placements, cell)) }
 
     is HomeArrangement.Spreads -> {
         val pageWidth = cell * HOME_COLUMNS + HomeGutter * (HOME_COLUMNS - 1) + HomeMargin * 2
+        val sideTops = mutableMapOf(0 to 0.dp, 1 to 0.dp)
         pages.flatMapIndexed { index, page ->
-            val left = pageWidth * (index % 2) + HomeMargin
-            val top = (cell + HomeGutter) * (rowsPerPage * (index / 2))
-            page.placements.map { it.cellAt(cell, left, top) }
+            val side = index % 2
+            val top = sideTops.getValue(side)
+            // A page is as tall as its rows, less what its hero gives back.
+            sideTops[side] = top + rowTops(page.placements, cell)(rowsPerPage)
+            page.placements.map { it.cellAt(cell, pageWidth * side + HomeMargin, top, rowTops(page.placements, cell)) }
         }
     }
 }
 
-private fun Placement.cellAt(cell: Dp, left: Dp, top: Dp): GridCell {
+private fun Placement.cellAt(cell: Dp, left: Dp, top: Dp, rowTop: (Int) -> Dp): GridCell {
     val size = item.size
     return GridCell(
         item = item,
         left = left + (cell + HomeGutter) * column,
-        top = top + (cell + HomeGutter) * row,
+        top = top + rowTop(row),
         width = cell * size.columns + HomeGutter * (size.columns - 1),
-        height = cell * size.rows + HomeGutter * (size.rows - 1),
+        height = if (item.isHero()) minOf(HeroSlotHeight, cell * size.rows + HomeGutter * (size.rows - 1)) else cell * size.rows + HomeGutter * (size.rows - 1),
     )
 }
 

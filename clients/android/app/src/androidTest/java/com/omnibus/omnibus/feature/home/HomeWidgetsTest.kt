@@ -120,7 +120,7 @@ class HomeWidgetsTest {
         var opened = 0
         show(HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne), WidgetData.Clubs(emptyList()), intents = HomeIntents(onOpenClubs = { opened++ }))
 
-        rule.onNodeWithText(string(R.string.home_clubs_empty)).assertIsDisplayed()
+        rule.onNodeWithText(string(R.string.home_clubs_empty), substring = true).assertIsDisplayed()
         rule.onNodeWithTag(nudgeTag(WidgetKind.Clubs)).performClick()
 
         assertEquals(1, opened)
@@ -231,7 +231,7 @@ class HomeWidgetsTest {
     }
 
     @Test
-    fun aWiderRequestsWidgetsPieSaysItsTotalAndTheGroupsItsLegendLeavesOut() {
+    fun aWiderRequestsWidgetNamesEveryGroupInItsLegendAndTheTotalOnItsPie() {
         val wording = requestWording(InstrumentationRegistry.getInstrumentation().targetContext.resources)
         show(
             HomeItem(WidgetKind.Requests, WidgetSize.TwoByOne),
@@ -239,7 +239,31 @@ class HomeWidgetsTest {
             viewer = RequestViewer(id = 1, canStart = true, canChoose = true),
         )
 
-        rule.onNodeWithContentDescription("17, ${wording.groupStuck} 4, ${wording.groupReady} 7").assertExists()
+        rule.onNodeWithContentDescription("17").assertExists()
+        listOf(wording.groupNeedsYou to 1, wording.groupOnItsWay to 2, wording.groupLooking to 3, wording.groupStuck to 4, wording.groupReady to 7).forEach { (group, count) ->
+            rule.onNodeWithText("$count ${group.lowercase()}").assertExists()
+        }
+    }
+
+    @Test
+    fun aThreeByOneRequestsWidgetShowsTheNewestRequestBesideItsPie() {
+        show(
+            HomeItem(WidgetKind.Requests, WidgetSize.ThreeByOne),
+            WidgetData.Requests(Counts, listOf(request(Dune))),
+            viewer = RequestViewer(id = 1, canStart = true, canChoose = false),
+        )
+
+        rule.onNodeWithText("Dune").assertIsDisplayed()
+    }
+
+    @Test
+    fun aLibraryWithNoBooksNudgesToOpenTheLibrary() {
+        var opened = 0
+        show(HomeItem(WidgetKind.Library, WidgetSize.TwoByOne), WidgetData.Library(0, null, emptyList()), intents = HomeIntents(onOpenLibrary = { opened++ }))
+
+        rule.onNodeWithTag(nudgeTag(WidgetKind.Library)).performClick()
+
+        assertEquals(1, opened)
     }
 
     @Test

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,10 +34,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnibus.omnibus.R
@@ -58,14 +62,15 @@ import com.omnibus.omnibus.ui.components.BookCover
 import com.omnibus.omnibus.ui.components.ReaderAvatar
 import com.omnibus.omnibus.ui.components.coverShadow
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
-import com.omnibus.omnibus.ui.theme.Spacing
+import com.omnibus.omnibus.ui.theme.displayTextStyle
+import com.omnibus.omnibus.ui.theme.monoTextStyle
 import com.omnibus.omnibus.ui.theme.uiTextStyle
 
 /** One member's bar on a club card. A null [percent] has no position to draw. */
 internal data class ClubBar(val userId: Long, val isViewer: Boolean, val percent: Int?)
 
 /**
- * What a club's card shows at a size. The member count comes with 2×1, the bars with 2×2, and the reader's own bar leads.
+ * What a club's card shows at a size. The member count and the member pictures come with 2×1, the bars with 2×2, and the reader's own bar leads.
  *
  * @property viewerPercent The reader's own place in the book, null when they have none.
  */
@@ -75,6 +80,7 @@ internal data class ClubCard(
     val book: Book?,
     val viewerPercent: Int?,
     val bars: List<ClubBar>,
+    val members: List<Long> = emptyList(),
 )
 
 internal fun clubCard(club: Club, viewerId: Long, size: WidgetSize): ClubCard = ClubCard(
@@ -87,6 +93,7 @@ internal fun clubCard(club: Club, viewerId: Long, size: WidgetSize): ClubCard = 
     } else {
         emptyList()
     },
+    members = club.progress.map { it.userId }.sortedByDescending { it == viewerId }.takeIf { size != WidgetSize.OneByOne }.orEmpty(),
 )
 
 /** The most member bars a 2×2 or 3×2 card draws. */
@@ -133,6 +140,13 @@ private fun ClubsPager(size: WidgetSize, clubs: List<Club>, viewerId: Long, inte
     }
 }
 
+/** The cover beside a club's name, by size: 34×51 at 2×1, 44×66 at 3×1, 56×84 from 2×2. */
+private fun coverWidth(size: WidgetSize): Dp = when (size) {
+    WidgetSize.TwoByOne -> 34.dp
+    WidgetSize.ThreeByOne -> 44.dp
+    else -> 56.dp
+}
+
 @Composable
 private fun ClubTile(card: ClubCard, size: WidgetSize, hasDots: Boolean, intents: HomeIntents) {
     val palette = OmnibusTheme.palette
@@ -140,89 +154,118 @@ private fun ClubTile(card: ClubCard, size: WidgetSize, hasDots: Boolean, intents
     val bar = remember(identity?.tone, palette.bg0) {
         identity?.let { continueCardColors(it.tone, isLightGround(palette.bg0)).rule } ?: palette.accent
     }
-    val bottom = if (hasDots) 18.dp else Spacing.md
-    if (size == WidgetSize.OneByOne) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .clickable(role = Role.Button, onClick = intents.onOpenClubs)
-                .padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = bottom),
-            verticalArrangement = Arrangement.SpaceBetween,
+    val bottom = if (hasDots) 18.dp else WidgetPadding
+    val padding = Modifier.padding(start = WidgetPadding, top = WidgetPadding, end = WidgetPadding, bottom = bottom)
+    val subtitle = clubSubtitle(card, size)
+    when (size) {
+        WidgetSize.OneByOne -> Column(
+            Modifier.fillMaxSize().clickable(role = Role.Button, onClick = intents.onOpenClubs).then(padding),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(card.name, style = uiTextStyle(13, FontWeight.Medium, palette.ink0), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = card.viewerPercent?.let { "$it%" }.orEmpty(),
-                    style = uiTextStyle(20, FontWeight.SemiBold, palette.ink0),
-                )
+            WidgetHeader(WidgetKind.Clubs, onClick = null)
+            Text(card.name, style = displayTextStyle(19, palette.ink0, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Bottom) {
+                card.viewerPercent?.let { Text(stringResource(R.string.home_clubs_you_percent, it), style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 1) }
+                Spacer(Modifier.height(4.dp))
                 MemberBar(card.viewerPercent, bar)
             }
         }
-        return
-    }
-    Column(
-        Modifier.fillMaxSize().padding(start = Spacing.md, top = Spacing.md, end = Spacing.md, bottom = bottom),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        WidgetHeader(
-            kind = WidgetKind.Clubs,
-            onClick = intents.onOpenClubs,
-            trailing = card.memberCount?.let { pluralStringResource(R.plurals.home_clubs_members, it.toInt(), it.toInt()) },
-        )
-        Row(Modifier.fillMaxWidth().height(if (size.rows > 1) 64.dp else 44.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            card.book?.let { book ->
-                BookCover(
-                    book.coverIdentity(),
-                    Modifier
-                        .fillMaxHeight()
-                        .coverShadow(3.dp)
-                        .clickable(role = Role.Button) { intents.onOpenBook(book.uuid) }
-                        .semantics { contentDescription = book.displayTitle },
-                    size = CoverSize.Sm,
+
+        WidgetSize.TwoByOne, WidgetSize.ThreeByOne -> Box(Modifier.fillMaxSize().then(padding)) {
+            val coverWidth = coverWidth(size)
+            Column(Modifier.fillMaxSize().padding(end = coverWidth + 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                WidgetHeader(WidgetKind.Clubs, onClick = intents.onOpenClubs)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = card.name,
+                    style = displayTextStyle(if (size == WidgetSize.ThreeByOne) 20 else 18, palette.ink0, FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Text(subtitle, style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.weight(1f))
+                AvatarRow(card.members)
             }
-            Text(
-                text = card.name,
-                style = uiTextStyle(if (size.rows > 1) 16 else 14, FontWeight.SemiBold, palette.ink0),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            ClubCover(card.book, coverWidth, Modifier.align(Alignment.TopEnd), intents)
         }
-        if (size.rows > 1) {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+
+        else -> Column(Modifier.fillMaxSize().then(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            WidgetHeader(WidgetKind.Clubs, onClick = intents.onOpenClubs)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ClubCover(card.book, coverWidth(size), Modifier, intents)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(card.name, style = displayTextStyle(22, palette.ink0, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(subtitle, style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 card.bars.take(MAX_BARS).forEach { MemberRow(it, bar) }
             }
         }
     }
 }
 
+/** The line under a club's name: its member count, and from 3×1 the book it is reading before it. */
+@Composable
+private fun clubSubtitle(card: ClubCard, size: WidgetSize): String {
+    val members = card.memberCount?.let { pluralStringResource(R.plurals.home_clubs_members, it.toInt(), it.toInt()) }
+    val book = card.book?.displayTitle.takeIf { size != WidgetSize.TwoByOne }
+    return listOfNotNull(book, members).joinToString(" · ")
+}
+
+@Composable
+private fun ClubCover(book: Book?, width: Dp, modifier: Modifier, intents: HomeIntents) {
+    book ?: return
+    BookCover(
+        book.coverIdentity(),
+        modifier
+            .width(width)
+            .coverShadow(3.dp)
+            .clickable(role = Role.Button) { intents.onOpenBook(book.uuid) }
+            .semantics { contentDescription = book.displayTitle },
+        size = CoverSize.Sm,
+    )
+}
+
+/** Up to four member pictures, each 20dp and overlapping the one before by 7dp, ringed in the card's colour. */
+@Composable
+private fun AvatarRow(members: List<Long>) {
+    val palette = OmnibusTheme.palette
+    Row(horizontalArrangement = Arrangement.spacedBy((-7).dp), modifier = Modifier.clearAndSetSemantics {}) {
+        members.take(MAX_AVATARS).forEach { userId ->
+            // The clubs list carries no names, so a picture is all an avatar has.
+            Box(Modifier.size(24.dp).background(palette.bg2, CircleShape), contentAlignment = Alignment.Center) {
+                ReaderAvatar(userId = userId, name = "", hasAvatar = true, size = 20.dp)
+            }
+        }
+    }
+}
+
+private const val MAX_AVATARS = 4
+
 @Composable
 private fun MemberRow(member: ClubBar, color: Color) {
     val palette = OmnibusTheme.palette
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(26.dp), contentAlignment = Alignment.CenterStart) {
-            if (member.isViewer) {
-                Text(stringResource(R.string.home_clubs_you), style = uiTextStyle(11, FontWeight.SemiBold, palette.ink0), maxLines = 1)
-            } else {
-                // The clubs list carries no names, so an avatar has only the reader's picture to show.
-                ReaderAvatar(userId = member.userId, name = "", hasAvatar = true, size = 18.dp)
-            }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        ReaderAvatar(userId = member.userId, name = "", hasAvatar = true, size = 18.dp)
+        Box(Modifier.width(24.dp)) {
+            // The clubs list carries no names, so only the reader's own row can say whose it is.
+            if (member.isViewer) Text(stringResource(R.string.home_clubs_you), style = uiTextStyle(12, FontWeight.SemiBold, palette.ink0), maxLines = 1)
         }
-        Box(Modifier.weight(1f)) { MemberBar(member.percent, if (member.isViewer) color else color.copy(alpha = 0.5f)) }
+        Box(Modifier.weight(1f)) { MemberBar(member.percent, color.copy(alpha = if (member.isViewer) 1f else 0.45f)) }
         Text(
             text = member.percent?.let { "$it%" }.orEmpty(),
-            style = uiTextStyle(11.sp, FontWeight.Normal, palette.ink2),
+            style = monoTextStyle(10.sp, palette.ink2),
             modifier = Modifier.width(30.dp),
             maxLines = 1,
         )
     }
 }
 
-/** A thin bar filled to [percent] of its width, empty when there is none. */
+/** A 4dp bar filled to [percent] of its width, empty when there is none. */
 @Composable
 private fun MemberBar(percent: Int?, color: Color) {
-    BoxWithConstraints(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(OmnibusTheme.palette.line)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(OmnibusTheme.palette.bg3)) {
         Box(Modifier.width(maxWidth * ((percent ?: 0).coerceIn(0, 100) / 100f)).fillMaxHeight().background(color))
     }
 }

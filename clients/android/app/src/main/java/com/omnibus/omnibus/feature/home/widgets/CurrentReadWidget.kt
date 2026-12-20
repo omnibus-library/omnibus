@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.home.widgets
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,27 +35,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.data.library.PositionConfidence
 import com.omnibus.omnibus.data.library.ProgressFormat
+import com.omnibus.omnibus.data.library.ResumePoint
 import com.omnibus.omnibus.feature.home.HomeIntents
 import com.omnibus.omnibus.feature.home.WidgetState
 import com.omnibus.omnibus.feature.home.map
 import com.omnibus.omnibus.feature.library.ContinueCard
 import com.omnibus.omnibus.feature.library.continueCardsOf
+import com.omnibus.omnibus.feature.library.continuePointsOf
 import com.omnibus.omnibus.feature.library.selectionAfterRefresh
 import com.omnibus.omnibus.feature.library.ui.ContinueCarousel
 import com.omnibus.omnibus.feature.library.ui.PageDots
@@ -66,13 +68,33 @@ import com.omnibus.omnibus.feature.library.ui.rememberContinueCarouselState
 import com.omnibus.omnibus.ui.components.BookCover
 import com.omnibus.omnibus.ui.components.coverShadow
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
-import com.omnibus.omnibus.ui.theme.Radius
 import com.omnibus.omnibus.ui.theme.displayTextStyle
+import com.omnibus.omnibus.ui.theme.monoLabelStyle
+import com.omnibus.omnibus.ui.theme.monoTextStyle
 import com.omnibus.omnibus.ui.theme.uiTextStyle
+import kotlin.math.roundToInt
+
+/** A card of Current Read, with the chapter it is in when the server resolved one. */
+internal data class HomeCard(val card: ContinueCard, val chapter: Chapter?)
+
+/** A chapter [number] of [total]. */
+internal data class Chapter(val number: Int, val total: Int)
+
+/** The chapter the server places [point] in, when it is sure. */
+internal fun chapterOf(point: ResumePoint): Chapter? {
+    val resolved = point.record.resolved ?: return null
+    val number = resolved.chapterOrdinal ?: return null
+    val total = resolved.chaptersTotal ?: return null
+    return Chapter(number, total).takeIf { resolved.confidence == PositionConfidence.High }
+}
+
+/** The cards Current Read shows for [points]: the Continue hero's, in its order, each with its chapter. */
+internal fun homeCardsOf(points: List<ResumePoint>, nowMillis: Long): List<HomeCard> =
+    continuePointsOf(points).zip(continueCardsOf(points, nowMillis)) { point, card -> HomeCard(card, chapterOf(point)) }
 
 /**
  * Current Read: the books in progress, one at a time, swiped between with page dots. At 3×2 it is the Library's Continue
- * carousel; smaller it is a compact card with the same swipe. Tapping a card resumes its book.
+ * carousel; smaller it is a card on the widget's own ground with the same swipe. Tapping a card resumes its book.
  */
 @Composable
 internal fun CurrentReadWidget(
@@ -82,20 +104,21 @@ internal fun CurrentReadWidget(
     modifier: Modifier = Modifier,
 ) {
     val cards = remember(state) {
-        state.map { data -> (data as? WidgetData.CurrentRead)?.let { continueCardsOf(it.points, System.currentTimeMillis()) }.orEmpty() }
+        state.map { data -> (data as? WidgetData.CurrentRead)?.let { homeCardsOf(it.points, System.currentTimeMillis()) }.orEmpty() }
     }
+    val hero = item.size == WidgetSize.ThreeByTwo
     WidgetFrame(
         kind = WidgetKind.CurrentRead,
         size = item.size,
         state = cards,
         onRetry = { intents.onRetry(item) },
         modifier = modifier,
-        nudge = WidgetNudge(R.string.home_current_read_empty, intents.onOpenLibrary),
+        nudge = WidgetNudge(R.string.home_current_read_empty, intents.onOpenLibrary, eyebrow = R.string.continue_eyebrow_reading),
         isEmpty = { it.isEmpty() },
-        ownCard = true,
+        ownCard = hero,
     ) { loaded ->
-        if (item.size == WidgetSize.ThreeByTwo) {
-            HeroCarousel(loaded, intents)
+        if (hero) {
+            HeroCarousel(loaded.map { it.card }, intents)
         } else {
             CompactCurrentRead(loaded, item.size, intents)
         }
@@ -110,7 +133,7 @@ private fun HeroCarousel(cards: List<ContinueCard>, intents: HomeIntents) {
     LaunchedEffect(selected, cards) {
         intents.onPageShown(WidgetKind.CurrentRead, cards.indexOfFirst { it.id == selected }.coerceAtLeast(0))
     }
-    Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.TopCenter) {
         ContinueCarousel(
             cards = cards,
             selectedId = selected,
@@ -126,62 +149,80 @@ private fun HeroCarousel(cards: List<ContinueCard>, intents: HomeIntents) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CompactCurrentRead(cards: List<ContinueCard>, size: WidgetSize, intents: HomeIntents) {
+private fun CompactCurrentRead(cards: List<HomeCard>, size: WidgetSize, intents: HomeIntents) {
     val pager = rememberPagerState { cards.size }
     val currentIntents by rememberUpdatedState(intents)
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.collect { currentIntents.onPageShown(WidgetKind.CurrentRead, it) }
     }
     Box(Modifier.fillMaxSize()) {
-        HorizontalPager(pager, Modifier.fillMaxSize()) { page -> CompactCard(cards[page], size, cards.size > 1, intents) }
+        HorizontalPager(pager, Modifier.fillMaxSize()) { page -> CompactCard(cards[page], size, intents) }
         if (cards.size > 1) {
-            PageDots(cards.size, pager.settledPage, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
+            // The dots sit in the card's own padding at the bottom, or at the top right of a 2×2.
+            val dots = if (size == WidgetSize.TwoByTwo) Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 14.dp) else Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp)
+            PageDots(cards.size, pager.settledPage, dots)
         }
     }
 }
 
 @Composable
-private fun CompactCard(card: ContinueCard, size: WidgetSize, hasDots: Boolean, intents: HomeIntents) {
+private fun CompactCard(home: HomeCard, size: WidgetSize, intents: HomeIntents) {
     val palette = OmnibusTheme.palette
+    val card = home.card
     val identity = remember(card.book) { card.book.coverIdentity() }
     val colors = remember(identity.tone, palette.bg0) { continueCardColors(identity.tone, isLightGround(palette.bg0)) }
     val listening = card.medium == ProgressFormat.Listening
     val resumeLabel = stringResource(if (listening) R.string.continue_play else R.string.continue_read)
-    Box(
+    val percent = card.fraction?.let { (it * 100).roundToInt() }
+    val chapter = home.chapter?.let { stringResource(R.string.home_current_read_chapter, it.number, it.total) }
+    val byline = listOfNotNull(card.book.authorDisplay, chapter.takeIf { size != WidgetSize.TwoByTwo }).joinToString(" · ")
+    Column(
         Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(Radius.lg))
-            .background(Brush.linearGradient(listOf(colors.baseStart, colors.baseEnd)))
             .clickable(onClickLabel = resumeLabel) { intents.onResume(card.id) }
-            .padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = if (hasDots) DotsClearance else 10.dp),
+            .padding(WidgetPadding),
     ) {
         when (size) {
             WidgetSize.OneByOne -> Column(
                 Modifier.fillMaxSize().semantics { contentDescription = card.book.displayTitle },
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                BookCover(identity, Modifier.weight(1f).align(Alignment.CenterHorizontally).coverShadow(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                    BookCover(identity, Modifier.width(42.dp).coverShadow(3.dp))
+                    percent?.let { Text("$it%", style = displayTextStyle(24, palette.ink0, FontWeight.SemiBold), maxLines = 1, softWrap = false) }
+                }
+                Text(card.book.displayTitle, style = uiTextStyle(12, FontWeight.SemiBold, palette.ink0), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.weight(1f))
                 ReadBar(card.fraction, colors.rule)
             }
 
-            WidgetSize.TwoByTwo -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                Row(Modifier.height(TallCoverHeight), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BookCover(identity, Modifier.fillMaxHeight().coverShadow(4.dp))
-                    TitleAndAuthor(card, titleSize = 18, Modifier.weight(1f))
+            WidgetSize.TwoByTwo -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BookCover(identity, Modifier.width(64.dp).coverShadow(4.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Eyebrow(listening, R.string.home_current_read_reading, R.string.home_current_read_listening)
+                        percent?.let { Text("$it%", style = displayTextStyle(30, palette.ink0, FontWeight.SemiBold), maxLines = 1, softWrap = false) }
+                        chapter?.let { Text(it, style = uiTextStyle(11, FontWeight.Normal, palette.ink2), maxLines = 1) }
+                    }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ReadBar(card.fraction, colors.rule)
-                    ResumePill(listening, resumeLabel)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(card.book.displayTitle, style = displayTextStyle(22, palette.ink0, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(card.book.authorDisplay, style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                ReadBar(card.fraction, colors.rule)
+                Spacer(Modifier.weight(1f))
+                ResumeButton(listening, colors.rule)
             }
 
             else -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BookCover(identity, Modifier.fillMaxHeight().coverShadow(4.dp))
+                BookCover(identity, Modifier.width(58.dp).coverShadow(4.dp))
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                    TitleAndAuthor(card, titleSize = if (size == WidgetSize.TwoByOne) 16 else 20)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ReadBar(card.fraction, colors.rule)
-                        if (size == WidgetSize.ThreeByOne) ResumePill(listening, resumeLabel)
+                    Eyebrow(listening, R.string.continue_eyebrow_reading, R.string.continue_eyebrow_listening)
+                    Text(card.book.displayTitle, style = displayTextStyle(22, palette.ink0, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(byline, style = uiTextStyle(12, FontWeight.Normal, palette.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { ReadBar(card.fraction, colors.rule) }
+                        percent?.let { Text("$it%", style = monoTextStyle(10.sp, palette.ink2), maxLines = 1) }
                     }
                 }
             }
@@ -189,56 +230,30 @@ private fun CompactCard(card: ContinueCard, size: WidgetSize, hasDots: Boolean, 
     }
 }
 
+/** The small mono line over a card's text, naming what the reader is doing. */
 @Composable
-private fun TitleAndAuthor(card: ContinueCard, titleSize: Int, modifier: Modifier = Modifier) {
-    val palette = OmnibusTheme.palette
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = card.book.displayTitle,
-            style = displayTextStyle(titleSize, palette.ink0),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = card.book.authorDisplay,
-            style = uiTextStyle(12, FontWeight.Normal, palette.ink2),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+private fun Eyebrow(listening: Boolean, @StringRes reading: Int, @StringRes listeningLabel: Int) {
+    Text(stringResource(if (listening) listeningLabel else reading).uppercase(), style = monoLabelStyle(10.sp, OmnibusTheme.palette.ink2), maxLines = 1)
 }
 
-/** Room under a compact card for the page dots. */
-private val DotsClearance = 18.dp
-
-/** The cover's height on a 2×2 card, which leaves the rest for the bar and the pill. */
-private val TallCoverHeight = 92.dp
-
-/** A thin bar of how far through the book the reader is, empty when there is no honest fraction. */
+/** A 4dp bar of how far through the book the reader is, empty when there is no honest fraction. */
 @Composable
 private fun ReadBar(fraction: Double?, color: Color) {
-    BoxWithConstraints(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(OmnibusTheme.palette.bg3)) {
         Box(Modifier.width(maxWidth * (fraction ?: 0.0).toFloat()).fillMaxHeight().background(color))
     }
 }
 
+/** The full-width 36dp button under a 2×2 card, filled with the book's tone and carrying a book or play icon. */
 @Composable
-private fun ResumePill(listening: Boolean, label: String) {
+private fun ResumeButton(listening: Boolean, fill: Color) {
     val palette = OmnibusTheme.palette
     Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(palette.accent)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().height(36.dp).clip(CircleShape).background(fill),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            painter = painterResource(if (listening) R.drawable.ic_play else R.drawable.ic_book),
-            contentDescription = null,
-            tint = palette.accentInk,
-            modifier = Modifier.size(10.dp),
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(text = label, style = uiTextStyle(12, FontWeight.SemiBold, palette.accentInk), maxLines = 1, softWrap = false)
+        Icon(painterResource(if (listening) R.drawable.ic_play else R.drawable.ic_book), contentDescription = null, tint = palette.accentInk, modifier = Modifier.size(14.dp))
+        Text(stringResource(R.string.home_current_read_resume), style = uiTextStyle(13, FontWeight.SemiBold, palette.accentInk), maxLines = 1)
     }
 }

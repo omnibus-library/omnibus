@@ -1,12 +1,14 @@
 package com.omnibus.omnibus.feature.home.widgets
 
 import com.omnibus.omnibus.data.requests.RequestScope
+import com.omnibus.omnibus.data.requests.RequestState
 import com.omnibus.omnibus.data.requests.RequestSummary
 import com.omnibus.omnibus.data.requests.RequestViewer
 import com.omnibus.omnibus.data.requests.randomRequestListing
 import com.omnibus.omnibus.data.requests.randomRequestViewer
 import com.omnibus.omnibus.feature.requests.RequestGroupKey
 import com.omnibus.omnibus.feature.requests.RequestTone
+import com.omnibus.omnibus.feature.requests.RequestWording
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 
@@ -95,6 +97,33 @@ class RequestsWidgetTest : DescribeSpec({
             it("stops at the limit") {
                 requestsListing(newestFirst, RequestScope.Everyone, mine.first, limit = 2).size shouldBe 2
             }
+        }
+    }
+
+    describe("where a listed request stands") {
+        val wording = RequestWording()
+        fun listed(state: RequestState, progress: Double? = null) = randomRequestListing().let {
+            it.copy(request = it.request.copy(state = state, progress = progress))
+        }
+
+        it("is the pick it waits on, for a reader who can choose") {
+            requestStatus(listed(RequestState.Choose), Chooser, wording) shouldBe "Choose a version"
+        }
+
+        it("is the word for its group when it waits on someone else's pick") {
+            requestStatus(listed(RequestState.Choose), NonChooser, wording) shouldBe "Looking"
+        }
+
+        it("is On its way with the percent while it downloads") {
+            requestStatus(listed(RequestState.OnItsWay, progress = 0.68), Chooser, wording) shouldBe "On its way · 68%"
+        }
+
+        it("is just On its way before the download reports") {
+            requestStatus(listed(RequestState.OnItsWay, progress = null), Chooser, wording) shouldBe "On its way"
+        }
+
+        it("is the word for any other group") {
+            requestStatus(listed(RequestState.Ready), Chooser, wording) shouldBe "Ready"
         }
     }
 

@@ -44,7 +44,7 @@ A reader with no saved layout on the device SHALL get the Starting Set: Current 
 - **THEN** the Starting Set has no Requests widget, and Add a Widget doesn't offer it
 
 ### Requirement: Current Read shows the books in progress
-Current Read SHALL show the reader's books in progress, the same books and order as the Continue Hero, one at a time. At every size, the reader SHALL be able to swipe between them, with page dots. Each book's surfaces SHALL take its CoverIdentity tone, and its resume control SHALL read Read or Play by format. At 3×2 it SHALL be the Continue Hero.
+Current Read SHALL show the reader's books in progress, the same books and order as the Continue Hero, one at a time. At every size, the reader SHALL be able to swipe between them, with page dots, and tapping a card SHALL resume its book. Each book's progress and resume button SHALL take its CoverIdentity tone. At 3×2 it SHALL be the Continue Hero, whose button reads Read or Play by format; the 2×2 card has a Resume button with a book or play icon by format.
 
 #### Scenario: Two books in progress
 - **WHEN** a reader is partway through two books
@@ -66,7 +66,7 @@ Clubs SHALL show one of the reader's clubs at a time, swiping between them in th
 - **THEN** it lists each member with a progress bar in the book's tone, the reader's own brightest
 
 ### Requirement: Requests counts requests by state
-Requests SHALL show a pie of request counts from the request summary, with the total in the middle, grouped and coloured as the Requests page groups them: Needs you (Choose) in the accent, On its way (with Chosen) and Looking in ink, Ready in ok, Stuck in bad. Cancelled SHALL be in neither the pie nor the total. From 2×2 it SHALL also list the newest requests. A Request a book button SHALL show only to readers who can start requests.
+Requests SHALL show a pie of request counts from the request summary, with the total in the middle, grouped and coloured as the Requests page groups them: Needs you (Choose) in the accent, On its way (with Chosen) and Looking in ink, Ready in ok, Stuck in bad. Cancelled SHALL be in neither the pie nor the total. From 3×1 it SHALL also show the newest request, and from 2×2 it SHALL list the newest requests. A Request a book button SHALL show only to readers who can start requests.
 
 #### Scenario: Reader who can't request
 - **WHEN** a reader without permission to start requests views Requests at 2×2
@@ -95,14 +95,14 @@ Wishlist SHALL show how many books the reader wants. The 1×1 SHALL show a fan o
 - **THEN** its cover in the Wishlist widget carries the arrived mark
 
 ### Requirement: Stats shows the figure the reader picks
-Stats SHALL show one headline figure, picked from the Options row: day streak, books this year, minutes today against the daily goal, hours this month, or sessions this week. Any size SHALL be able to show any figure. Sizes from 2×1 SHALL add the last week's reading as bars.
+Stats SHALL show one headline figure, picked from the Options row: minutes today against the daily goal, day streak, books this year, hours this month, or sessions this week. It SHALL show minutes today until the reader picks another. Any size SHALL be able to show any figure. Sizes from 2×1 SHALL add the last week's reading as bars.
 
 #### Scenario: Pick a figure
 - **WHEN** a reader picks Books this year for Stats
 - **THEN** the widget's headline is the number of books finished this year
 
 ### Requirement: Library shows the library in the reader's sort
-Library SHALL show the library's book and audiobook counts. From 2×1 it SHALL show covers in the widget's sort, which is one of the Library's own sorts (Title, Author, Series, Recently Interacted, Last Updated, Newest Added), picked from the Options row. The default SHALL be Newest Added. The current sort SHALL show at its top right.
+Library SHALL show the library's book count, and from 2×2 its audiobook count too. From 2×1 it SHALL show covers in the widget's sort, which is one of the Library's own sorts (Title, Author, Series, Recently Interacted, Last Updated, Newest Added), picked from the Options row. The default SHALL be Newest Added. The current sort SHALL show at its top right.
 
 #### Scenario: Sorted by Recently Interacted
 - **WHEN** a reader picks Recently Interacted for Library
@@ -123,7 +123,7 @@ Series SHALL show the reader's series in progress, next book first: the series n
 - **THEN** its control reads Start
 
 ### Requirement: Search and Scanner are shortcuts
-Search SHALL be a search field that opens the Search tab focused, with only the icon at 1×1. Scanner SHALL be a shortcut into the scanner, with one line saying what it does and a round scan button, and only the button at 1×1.
+Search SHALL be a search field that opens the Search tab focused, drawn at 1×1 as its icon over its name. Scanner SHALL be a shortcut into the scanner, with one line saying what it does and a round scan button, and at 1×1 its icon over its name.
 
 #### Scenario: Scanner tapped
 - **WHEN** a reader taps the Scanner widget

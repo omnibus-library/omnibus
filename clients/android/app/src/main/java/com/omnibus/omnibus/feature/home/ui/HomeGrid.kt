@@ -7,11 +7,13 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
@@ -23,7 +25,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -31,7 +32,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -46,12 +46,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.home.HomeItem
+import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.feature.home.HomeArrangement
+import com.omnibus.omnibus.feature.home.HeroCardHeight
+import com.omnibus.omnibus.feature.home.HeroCardRadius
 import com.omnibus.omnibus.feature.home.cells
+import com.omnibus.omnibus.feature.home.isHero
+import com.omnibus.omnibus.feature.home.widgets.WidgetCardRadius
 import com.omnibus.omnibus.feature.home.widgets.title
 import com.omnibus.omnibus.feature.home.widgets.widgetTag
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
-import com.omnibus.omnibus.ui.theme.Radius
 import kotlin.math.roundToInt
 
 /** A widget picked up by a long press: [topLeft] is where its box is drawn, in pixels from the grid's corner. */
@@ -70,6 +74,8 @@ internal class GridEditing(
     val onDrop: () -> Unit,
     /** Moves a widget one place earlier or later, for a reader who can't drag. */
     val onMoveBy: (HomeItem, places: Int) -> Unit,
+    /** The widget whose size sheet is open, which keeps an accent outline while the sheet covers the rest. */
+    val sized: WidgetKind? = null,
 )
 
 /** The test tag of a widget's − badge, by kind. */
@@ -95,6 +101,8 @@ internal fun HomeGrid(
     val height = remember(cells) { cells.maxOfOrNull { it.top + it.height } ?: 0.dp }
     val editable = cells.map { it.item }.filter(isEditable)
     val palette = OmnibusTheme.palette
+    val slotFill = palette.ink0.copy(alpha = 0.04f)
+    val slotDashes = palette.ink0.copy(alpha = 0.35f)
     val lifted = editing?.lifted
     Layout(
         content = {
@@ -118,12 +126,17 @@ internal fun HomeGrid(
         modifier = modifier.drawBehind {
             // Where the lifted widget will land if it is let go.
             val slot = lifted?.let { l -> cells.firstOrNull { it.item == l.item } } ?: return@drawBehind
+            val hero = slot.item.isHero()
+            val radius = CornerRadius((if (hero) HeroCardRadius else WidgetCardRadius).toPx())
+            val topLeft = Offset(slot.left.toPx(), slot.top.toPx())
+            val slotSize = Size(slot.width.toPx(), (if (hero) HeroCardHeight else slot.height).toPx())
+            drawRoundRect(color = slotFill, topLeft = topLeft, size = slotSize, cornerRadius = radius)
             drawRoundRect(
-                color = palette.ink3,
-                topLeft = Offset(slot.left.toPx(), slot.top.toPx()),
-                size = Size(slot.width.toPx(), slot.height.toPx()),
-                cornerRadius = CornerRadius(Radius.lg.toPx()),
-                style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
+                color = slotDashes,
+                topLeft = topLeft,
+                size = slotSize,
+                cornerRadius = radius,
+                style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
             )
         },
     ) { measurables, constraints ->
@@ -180,15 +193,16 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
     val editing by rememberUpdatedState(grid)
     val cellTopLeft by rememberUpdatedState(topLeft)
     val palette = OmnibusTheme.palette
-    val corners = RoundedCornerShape(Radius.lg)
-    // White reads on a dark page; a light page needs a darker line to be seen at all.
-    val outline = if (OmnibusTheme.isDark) Color.White.copy(alpha = 0.9f) else palette.ink3
+    val hero = item.isHero()
+    val corners = RoundedCornerShape(if (hero) HeroCardRadius else WidgetCardRadius)
     val isLifted = editing.lifted?.item == item
+    val isSized = editing.sized == item.kind
+    val outline = if (isSized) palette.accent else palette.ink0.copy(alpha = 0.45f)
     val name = stringResource(item.kind.title())
     val removeLabel = stringResource(R.string.home_edit_remove, name)
+    // The hero's outline wraps its card, not the dots under it.
     Box(
-        Modifier
-            .fillMaxSize()
+        (if (hero) Modifier.fillMaxWidth().height(HeroCardHeight) else Modifier.fillMaxSize())
             .graphicsLayer {
                 if (isLifted) {
                     scaleX = LIFT_SCALE
@@ -198,7 +212,7 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
                     clip = false
                 }
             }
-            .border(1.5.dp, outline, corners),
+            .border(if (isSized) 2.dp else 1.5.dp, outline, corners),
     ) {
         // A surface over the widget, so a tap opens its sizes instead of the widget's own action.
         Box(
@@ -217,22 +231,35 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
                     )
                 },
         )
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .offset((-2).dp, 2.dp)
-                // The clickable node is 48dp itself: a touch target a neighbour overlaps is not widened for it.
-                .size(48.dp)
-                .clickable(role = Role.Button) { editing.onRemove(item) }
-                .semantics { contentDescription = removeLabel }
-                .testTag(badgeTag(item)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.size(24.dp).background(palette.bg0, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_minus_circle), contentDescription = null, tint = palette.bad, modifier = Modifier.size(22.dp))
+        if (!isLifted) {
+            // Centred on the circle, which sits just outside the widget's top left; the 48dp node is clipped by the widget's bounds, so
+            // the part of it a finger can reach is the part over the widget.
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .offset(BadgeOffset - (BadgeTouchSize - BadgeSize) / 2, BadgeOffset - (BadgeTouchSize - BadgeSize) / 2)
+                    .size(BadgeTouchSize)
+                    .clickable(role = Role.Button) { editing.onRemove(item) }
+                    .semantics { contentDescription = removeLabel }
+                    .testTag(badgeTag(item)),
+                contentAlignment = Alignment.Center,
+            ) {
+                // A bg3 disc inside a bg0 ring, so it reads on the widget and on the page.
+                Box(
+                    Modifier.size(BadgeSize).background(palette.bg0, CircleShape).padding(BadgeRing).background(palette.bg3, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.size(width = 10.dp, height = 2.dp).background(palette.ink0, CircleShape))
+                }
             }
         }
     }
 }
+
+/** The − badge: a 22dp disc whose top left sits 7dp outside the widget's. */
+private val BadgeSize = 22.dp
+private val BadgeRing = 2.dp
+private val BadgeOffset = (-7).dp
+private val BadgeTouchSize = 48.dp
 
 private const val LIFT_SCALE = 1.04f

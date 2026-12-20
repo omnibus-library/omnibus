@@ -133,6 +133,20 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
             }
         }
 
+        context("when the widget is 3×1") {
+            it("also reads the requests, for the newest beside the pie") {
+                val summary = randomRequestSummary()
+                val listings = listOf(randomRequestListing())
+                val requests = TestRequestsRepository().apply {
+                    answer("summary", RequestsResult.Success(summary))
+                    answer("list", RequestsResult.Success(listings))
+                }
+
+                sut(requests = requests).load(requestsItem(WidgetSize.ThreeByOne)) shouldBe
+                    WidgetResult.Success(WidgetData.Requests(summary, listings))
+            }
+        }
+
         context("when the widget is tall enough to list requests") {
             it("also reads the newest requests") {
                 val summary = randomRequestSummary()
@@ -299,6 +313,30 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
 
                 stats.loads shouldContainExactlyInAnyOrder listOf(figure.range, StatsRange.Lifetime)
             }
+        }
+
+        it("also asks for the month at 3×2, whose hours it shows beside the figure") {
+            val week = randomStatsSummary()
+            val allTime = randomStatsSummary()
+            val month = randomStatsSummary()
+            val stats = TestStatsRepository().apply {
+                answer(StatsRange.Week, StatsResult.Success(week))
+                answer(StatsRange.Lifetime, StatsResult.Success(allTime))
+                answer(StatsRange.Month, StatsResult.Success(month))
+            }
+
+            sut(stats = stats).load(statsItem(StatsFigure.Streak, WidgetSize.ThreeByTwo)) shouldBe
+                WidgetResult.Success(WidgetData.Stats(week, allTime.activity, month))
+        }
+
+        it("uses the figure's own answer as the month at 3×2 when the figure already asks for the month") {
+            val month = randomStatsSummary()
+            val stats = answering(StatsResult.Success(month), StatsResult.Success(randomStatsSummary()), StatsRange.Month)
+
+            val result = sut(stats = stats).load(statsItem(StatsFigure.HoursThisMonth, WidgetSize.ThreeByTwo))
+
+            stats.loads shouldContainExactlyInAnyOrder listOf(StatsRange.Month, StatsRange.Lifetime)
+            ((result as WidgetResult.Success).data as WidgetData.Stats).month shouldBe month
         }
 
         it("asks for the figure's range alone at 1×1, which draws no bars") {

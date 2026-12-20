@@ -1,30 +1,31 @@
 package com.omnibus.omnibus.feature.home
 
-import androidx.compose.foundation.Image
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.omnibus.omnibus.feature.home.ui.GridEditing
 import com.omnibus.omnibus.feature.home.ui.HomeAddSheet
 import com.omnibus.omnibus.feature.home.ui.HomeSizeSheet
 import com.omnibus.omnibus.feature.home.ui.Lifted
-import com.omnibus.omnibus.ui.components.TextLinkButton
-import com.omnibus.omnibus.ui.theme.Radius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,7 +59,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.home.HomeItem
@@ -74,16 +74,28 @@ import com.omnibus.omnibus.feature.requests.requestedBooks
 import com.omnibus.omnibus.feature.library.ui.coverIdentity
 import com.omnibus.omnibus.feature.library.ui.isLightGround
 import com.omnibus.omnibus.feature.home.widgets.HomeWidget
+import com.omnibus.omnibus.feature.home.widgets.WidgetCardRadius
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Spacing
 import com.omnibus.omnibus.ui.theme.displayTextStyle
+import com.omnibus.omnibus.ui.theme.uiTextStyle
 import kotlinx.coroutines.launch
 
-/** The height of the row above the grid, which holds the wordmark and, later, the edit controls. */
-private val TopBarHeight = 48.dp
+/** The height of the row above the grid, which holds the title and the edit controls, and the gap under them. */
+private val TopBarHeight = 58.dp
+
+/** The space between the status bar and the title. */
+private val TopBarInset = 10.dp
 
 /** How far down Home the wash reaches before it has faded into the page. */
-private val WashHeight = 420.dp
+private val WashHeight = 440.dp
+
+/** The round buttons on the top bar. */
+private val TopBarButtonSize = 36.dp
+private val TopBarIconSize = 18.dp
+
+/** The room above the first row, so a badge on the top left of a widget on it isn't cut off by the scroll. */
+private val GridTopRoom = 8.dp
 
 /**
  * The Home tab: the reader's widgets on a grid, with a notice the one time their layout was reset.
@@ -217,14 +229,19 @@ internal fun HomeScreenContent(
         onNoticeShown()
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
-    val wash = uiState.wash?.let { book ->
-        remember(book, palette.bg0) { homeWashColors(book.coverIdentity().tone, isLightGround(palette.bg0)) }
-    }
-    val washPx = with(LocalDensity.current) { WashHeight.toPx() }
     var sizeSheet by rememberSaveable { mutableStateOf<WidgetKind?>(null) }
     var showsAddSheet by rememberSaveable { mutableStateOf(false) }
     var lifted by remember { mutableStateOf<Lifted?>(null) }
     var target by remember { mutableIntStateOf(-1) }
+    // While a widget is lifted the others repack around where it would land, and the wash follows the new first one.
+    val shown = remember(uiState.items, lifted?.item, target) {
+        lifted?.let { uiState.items.movedTo(it.item, target) } ?: uiState.items
+    }
+    val washBook = if (lifted != null) leadingWashBook(shown, uiState.states, 0) else uiState.wash
+    val wash = washBook?.let { book ->
+        remember(book, palette.bg0) { homeWashColors(book.coverIdentity().tone, isLightGround(palette.bg0)) }
+    }
+    val washPx = with(LocalDensity.current) { WashHeight.toPx() }
     // Leaving edit mode drops anything half-lifted and any sheet it opened.
     LaunchedEffect(uiState.editing) {
         if (!uiState.editing) {
@@ -249,10 +266,6 @@ internal fun HomeScreenContent(
                 modifier = Modifier.height(TopBarHeight),
             )
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                // While a widget is lifted the others repack around where it would land.
-                val shown = remember(uiState.items, lifted?.item, target) {
-                    lifted?.let { uiState.items.movedTo(it.item, target) } ?: uiState.items
-                }
                 val laidOut = if (uiState.editing) shown + AddSlot else shown
                 val arrangement = remember(maxWidth, maxHeight, laidOut) { homeArrangement(maxWidth, maxHeight, laidOut) }
                 val editing = if (uiState.editing) {
@@ -283,11 +296,13 @@ internal fun HomeScreenContent(
                             val to = uiState.items.indexOf(item) + places
                             if (to in uiState.items.indices) intents.onMove(item.kind, to)
                         },
+                        sized = sizeSheet,
                     )
                 } else {
                     null
                 }
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    Spacer(Modifier.height(GridTopRoom))
                     HomeGrid(arrangement, editing = editing, isEditable = { it != AddSlot }) { item ->
                         if (item == AddSlot) {
                             AddOutline(onClick = { showsAddSheet = true })
@@ -323,25 +338,26 @@ internal fun HomeScreenContent(
 @Composable
 private fun AddOutline(onClick: () -> Unit) {
     val palette = OmnibusTheme.palette
-    // White reads on a dark page; a light page needs a darker line to be seen at all.
-    val dashes = if (OmnibusTheme.isDark) Color.White.copy(alpha = 0.7f) else palette.ink3
     val label = stringResource(R.string.home_edit_add)
+    val shape = RoundedCornerShape(WidgetCardRadius)
     Box(
         Modifier
             .fillMaxSize()
+            .background(palette.ink0.copy(alpha = 0.03f), shape)
             .drawBehind {
                 drawRoundRect(
-                    color = dashes,
-                    cornerRadius = CornerRadius(Radius.lg.toPx()),
-                    style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
+                    color = palette.ink0.copy(alpha = 0.32f),
+                    cornerRadius = CornerRadius(WidgetCardRadius.toPx()),
+                    style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
                 )
             }
+            .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
             .testTag(HomeTestTags.ADD_SLOT),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(R.drawable.ic_reader_plus), contentDescription = null, tint = palette.ink2, modifier = Modifier.size(22.dp))
+        Icon(painterResource(R.drawable.ic_reader_plus), contentDescription = null, tint = palette.ink0, modifier = Modifier.size(28.dp))
     }
 }
 
@@ -356,55 +372,64 @@ private fun HomeTopBar(
 ) {
     val palette = OmnibusTheme.palette
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
+        modifier = modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, top = TopBarInset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Image rather than Icon, so the mark keeps its own colours and is never tinted.
-        Image(painterResource(R.drawable.omnibus_stoat), contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(7.dp))
         Text(
-            text = stringResource(R.string.app_name),
-            style = displayTextStyle(16, palette.ink2, FontWeight.Medium).copy(letterSpacing = 0.3.sp),
-            modifier = Modifier.weight(1f),
+            text = stringResource(R.string.home_title),
+            style = displayTextStyle(34, palette.ink0, FontWeight.SemiBold),
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
         if (editing) {
             val addLabel = stringResource(R.string.home_edit_add)
+            TopBarButton(addLabel, onAdd, HomeTestTags.ADD) {
+                Icon(painterResource(R.drawable.ic_reader_plus), contentDescription = null, tint = palette.ink1, modifier = Modifier.size(TopBarIconSize))
+            }
+            Spacer(Modifier.width(Spacing.sm))
             Box(
                 Modifier
                     .minimumInteractiveComponentSize()
-                    .clickable(role = Role.Button, onClick = onAdd)
-                    .semantics { contentDescription = addLabel }
-                    .testTag(HomeTestTags.ADD),
+                    .clickable(role = Role.Button, onClick = onDone)
+                    .testTag(HomeTestTags.DONE),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(painterResource(R.drawable.ic_reader_plus), contentDescription = null, tint = palette.ink0, modifier = Modifier.size(22.dp))
+                Box(Modifier.size(width = 72.dp, height = TopBarButtonSize).background(palette.accent, CircleShape), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.home_edit_done), style = uiTextStyle(14, FontWeight.SemiBold, palette.accentInk))
+                }
             }
-            TextLinkButton(
-                text = stringResource(R.string.home_edit_done),
-                color = palette.accent,
-                size = 15,
-                onClick = onDone,
-                modifier = Modifier.testTag(HomeTestTags.DONE),
-            )
         } else {
             val editLabel = stringResource(if (hasNewKinds) R.string.home_edit_new_widgets else R.string.home_edit)
-            Box(
-                Modifier
-                    .minimumInteractiveComponentSize()
-                    .clickable(role = Role.Button, onClick = onEdit)
-                    .semantics { contentDescription = editLabel }
-                    .testTag(HomeTestTags.PENCIL),
-                contentAlignment = Alignment.Center,
-            ) {
-                // The glyph and the dot sit in the 40dp box they were drawn in; the touch target around it is 48dp.
-                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_home_pencil), contentDescription = null, tint = palette.ink0, modifier = Modifier.size(22.dp))
-                    if (hasNewKinds) {
-                        Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(8.dp).background(palette.accent, CircleShape))
-                    }
+            TopBarButton(editLabel, onEdit, HomeTestTags.PENCIL) {
+                Icon(painterResource(R.drawable.ic_home_pencil), contentDescription = null, tint = palette.ink1, modifier = Modifier.size(TopBarIconSize))
+                if (hasNewKinds) {
+                    // A dot on the circle's top right, ringed in the page's colour so it reads over the wash.
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 3.dp, y = (-3).dp)
+                            .size(14.dp)
+                            .background(palette.bg0, CircleShape)
+                            .padding(2.dp)
+                            .background(palette.accent, CircleShape),
+                    )
                 }
             }
         }
+    }
+}
+
+/** A round button on the top bar: a 36dp bg2 circle holding [icon], with a 48dp touch target around it. */
+@Composable
+private fun TopBarButton(label: String, onClick: () -> Unit, tag: String, icon: @Composable BoxScope.() -> Unit) {
+    Box(
+        Modifier
+            .minimumInteractiveComponentSize()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(TopBarButtonSize).background(OmnibusTheme.palette.bg2, CircleShape), contentAlignment = Alignment.Center, content = icon)
     }
 }
 

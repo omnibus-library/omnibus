@@ -34,6 +34,12 @@ class ClubsWidgetTest : DescribeSpec({
                 card.bars shouldBe emptyList()
             }
         }
+
+        it("adds the members' pictures, the reader's own first") {
+            listOf(WidgetSize.TwoByOne, WidgetSize.ThreeByOne).forEach { size ->
+                clubCard(club, VIEWER, size).members shouldBe listOf(VIEWER, 2L, 3L)
+            }
+        }
     }
 
     describe("a club's card at 2×2 and 3×2") {

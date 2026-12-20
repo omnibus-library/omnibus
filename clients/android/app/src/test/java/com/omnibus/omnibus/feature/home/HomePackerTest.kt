@@ -334,4 +334,28 @@ class HomePackerTest : DescribeSpec({
             }
         }
     }
+
+    describe("the hero's cell") {
+        it("is as tall as its card and dots, and the next row starts under it") {
+            val cells = homeArrangement(width = 412.dp, height = 800.dp, items = StartingSet).shouldBeInstanceOf<HomeArrangement.Scroll>().cells()
+
+            cells[0].height shouldBe 192.dp
+            cells[1].top shouldBe 192.dp + HomeGutter
+        }
+
+        it("leaves a Current Read of any other size as tall as its rows") {
+            val cells = homeArrangement(width = 412.dp, height = 800.dp, items = listOf(item(WidgetKind.CurrentRead, TwoByTwo), item(WidgetKind.Clubs, OneByOne)))
+                .shouldBeInstanceOf<HomeArrangement.Scroll>().cells()
+
+            cells[0].height shouldBe 244.dp
+        }
+
+        it("moves up the rows under it on a page of two pages, as on one scroll") {
+            val spread = homeArrangement(width = 851.dp, height = 800.dp, items = StartingSet).shouldBeInstanceOf<HomeArrangement.Spreads>()
+            val cells = spread.cells()
+
+            cells.first { it.item.isHero() }.height shouldBe 192.dp
+            cells.first { it.item.kind == WidgetKind.Clubs }.top shouldBe 192.dp + HomeGutter
+        }
+    }
 })

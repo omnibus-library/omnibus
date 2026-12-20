@@ -47,10 +47,10 @@ sealed interface WidgetData {
     data class Clubs(val clubs: List<Club>) : WidgetData
 
     /**
-     * The reader's stats for the range the widget's figure needs, and the activity its bars draw, which comes from the
-     * all-time answer because the server cuts the heatmap to the range.
+     * The reader's stats for the range the widget's figure needs, the activity its bars draw, which comes from the
+     * all-time answer because the server cuts the heatmap to the range, and, at 3×2, the month's own answer for its hours.
      */
-    data class Stats(val summary: StatsSummary, val activity: ReadingActivity) : WidgetData
+    data class Stats(val summary: StatsSummary, val activity: ReadingActivity, val month: StatsSummary? = null) : WidgetData
 
     /**
      * The library's size, and the covers its widget shows in the widget's sort.
@@ -193,14 +193,17 @@ class DefaultHomeWidgetsRepository @Inject constructor(
      * heatmap to the range and a week starts on Monday. The two are asked together.
      */
     private suspend fun stats(item: HomeItem): WidgetResult = coroutineScope {
-        val figure = async { statsRepository.load(StatsFigure.fromKey(item.optionValue()).range) }
+        val range = StatsFigure.fromKey(item.optionValue()).range
+        val figure = async { statsRepository.load(range) }
         val chart = if (item.size == WidgetSize.OneByOne) null else async { statsRepository.load(StatsRange.Lifetime) }
+        val month = if (item.size == WidgetSize.ThreeByTwo && range != StatsRange.Month) async { statsRepository.load(StatsRange.Month) } else null
         val counted = figure.await()
         val drawn = chart?.await() ?: counted
+        val monthly = month?.await() ?: counted.takeIf { item.size == WidgetSize.ThreeByTwo }
         when {
-            counted is StatsResult.NoServer || drawn is StatsResult.NoServer -> WidgetResult.NoServer
-            counted is StatsResult.Success && drawn is StatsResult.Success ->
-                WidgetResult.Success(WidgetData.Stats(counted.summary, drawn.summary.activity))
+            counted is StatsResult.NoServer || drawn is StatsResult.NoServer || monthly is StatsResult.NoServer -> WidgetResult.NoServer
+            counted is StatsResult.Success && drawn is StatsResult.Success && (monthly == null || monthly is StatsResult.Success) ->
+                WidgetResult.Success(WidgetData.Stats(counted.summary, drawn.summary.activity, (monthly as? StatsResult.Success)?.summary))
             else -> WidgetResult.Failure
         }
     }
@@ -212,10 +215,10 @@ class DefaultHomeWidgetsRepository @Inject constructor(
         ClubsResult.Disabled, is ClubsResult.Failure -> WidgetResult.Failure
     }
 
-    /** Counts the reader's own requests or everyone's, and lists the newest when the widget has two rows to show them in. */
+    /** Counts the reader's own requests or everyone's, and lists the newest when the widget has room to show them: a line at 3×1, two at 2×2 and up. */
     private suspend fun requests(item: HomeItem): WidgetResult = coroutineScope {
         val counted = async { requestsRepository.summary(RequestScope.fromWire(item.optionValue())) }
-        val listed = if (item.size.rows > 1) async { requestsRepository.list() } else null
+        val listed = if (item.size.rows > 1 || item.size == WidgetSize.ThreeByOne) async { requestsRepository.list() } else null
         val summary = counted.await()
         val listings = listed?.await() ?: RequestsResult.Success(emptyList())
         when {

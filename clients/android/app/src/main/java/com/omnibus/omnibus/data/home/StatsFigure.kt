@@ -17,7 +17,7 @@ enum class StatsFigure(val key: String, val range: StatsRange) {
 
     companion object {
 
-        /** The figure stored as [raw], or the day streak when it is missing or unknown. */
-        fun fromKey(raw: String?): StatsFigure = entries.firstOrNull { it.key == raw } ?: Streak
+        /** The figure stored as [raw], or minutes today when it is missing or unknown. */
+        fun fromKey(raw: String?): StatsFigure = entries.firstOrNull { it.key == raw } ?: MinutesToday
     }
 }

@@ -11,7 +11,7 @@ import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
-import com.omnibus.omnibus.feature.home.widgets.SEARCH_LABEL_TAG
+import com.omnibus.omnibus.feature.home.widgets.SEARCH_PLACEHOLDER_TAG
 import com.omnibus.omnibus.feature.home.widgets.ScannerWidget
 import com.omnibus.omnibus.feature.home.widgets.SearchWidget
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
@@ -47,7 +47,7 @@ class HomeShortcutsTest {
     }
 
     @Test
-    fun scannerAtOneByOneIsOnlyItsButton() {
+    fun scannerAtOneByOneIsItsIconAndNameWithoutItsLine() {
         setScanner(WidgetSize.OneByOne)
 
         rule.onAllNodesWithText(string(R.string.home_scanner_line)).assertCountEquals(0)
@@ -72,17 +72,17 @@ class HomeShortcutsTest {
     }
 
     @Test
-    fun searchAtOneByOneIsOnlyItsIcon() {
+    fun searchAtOneByOneIsItsIconAndNameWithoutItsField() {
         setSearch(WidgetSize.OneByOne)
 
-        rule.onAllNodesWithTag(SEARCH_LABEL_TAG, useUnmergedTree = true).assertCountEquals(0)
+        rule.onAllNodesWithTag(SEARCH_PLACEHOLDER_TAG, useUnmergedTree = true).assertCountEquals(0)
         rule.onNodeWithContentDescription(string(R.string.search_field_label)).assertExists()
     }
 
     @Test
-    fun searchFromTwoByOneShowsItsLabelBesideTheIcon() {
+    fun searchFromTwoByOneShowsItsFieldWithItsPlaceholder() {
         setSearch(WidgetSize.TwoByOne)
 
-        rule.onAllNodesWithTag(SEARCH_LABEL_TAG, useUnmergedTree = true).assertCountEquals(1)
+        rule.onAllNodesWithTag(SEARCH_PLACEHOLDER_TAG, useUnmergedTree = true).assertCountEquals(1)
     }
 }

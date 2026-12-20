@@ -232,6 +232,23 @@ class HomeEditModeTest {
     }
 
     @Test
+    fun aLiftedWidgetLosesItsBadgeUntilItIsDropped() {
+        setHome(editing = true)
+        val from = rule.onNodeWithTag(widgetTag(WidgetKind.Clubs)).fetchSemanticsNode().boundsInRoot.center
+
+        rule.onRoot().performTouchInput {
+            down(Offset(from.x, from.y))
+            advanceEventTime(LONG_PRESS_MILLIS)
+            moveBy(Offset(1f, 1f))
+        }
+        rule.waitForIdle()
+
+        rule.onAllNodesWithTag(badgeTag(Clubs)).assertCountEquals(0)
+        rule.onNodeWithTag(badgeTag(Requests)).assertExists()
+        rule.onRoot().performTouchInput { up() }
+    }
+
+    @Test
     fun afterPickingASizeTheSizeSheetCanOpenAgain() {
         setHome(editing = true)
         rule.onNodeWithTag(widgetTag(WidgetKind.Clubs)).performClick()
