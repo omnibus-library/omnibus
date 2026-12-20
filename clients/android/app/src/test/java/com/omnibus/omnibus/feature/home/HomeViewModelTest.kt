@@ -394,6 +394,49 @@ class HomeViewModelTest : DescribeSpec({
         }
     }
 
+    describe("loading the widgets again when Home is shown") {
+        it("asks only for the widgets as they are now, not for sizes they had before an edit") {
+            val widgets = TestHomeWidgetsRepository().apply {
+                results[WidgetKind.Library] = WidgetResult.Success(WidgetData.Library(total = 1, audiobooks = null, books = emptyList()))
+            }
+            val layout = HomeLayout(listOf(HomeItem(WidgetKind.Library, WidgetSize.TwoByOne)), WidgetKind.entries.toSet(), emptyMap())
+            val vm = sut(TestHomePreferencesStore(encodeHomeLayout(layout)), authAs(true), widgets = widgets, clubs = clubsKnown())
+            vm.startEditing()
+            vm.resize(WidgetKind.Library, WidgetSize.ThreeByOne)
+            vm.resize(WidgetKind.Library, WidgetSize.TwoByTwo)
+            val before = widgets.loads.size
+
+            vm.shown()
+
+            widgets.loads.drop(before).map { it.size } shouldBe listOf(WidgetSize.TwoByTwo)
+        }
+    }
+
+    describe("the shortcut widgets") {
+        it("load nothing and have no state, since they have no feed") {
+            val widgets = TestHomePreferencesStore(encodeHomeLayout(layoutWith(WidgetKind.Search, WidgetKind.Scanner, WidgetKind.Stats)))
+            val repository = TestHomeWidgetsRepository()
+
+            val vm = sut(widgets, authAs(true), widgets = repository)
+
+            vm.kinds() shouldBe listOf(WidgetKind.Search, WidgetKind.Scanner, WidgetKind.Stats)
+            repository.loads.map { it.kind } shouldBe listOf(WidgetKind.Stats)
+            vm.uiState.value.states.keys shouldBe setOf(WidgetKind.Stats)
+        }
+    }
+
+    describe("a first launch with a widget left out") {
+        it("lists it as new once it becomes available") {
+            val auth = authAs(bookRequests = false)
+            val vm = sut(TestHomePreferencesStore(), auth, clubs = clubsKnown())
+            val before = vm.uiState.value.hasNewKinds
+
+            auth.currentUserState.value = randomCurrentUser().copy(bookRequests = true)
+
+            listOf(before, vm.uiState.value.hasNewKinds) shouldBe listOf(false, true)
+        }
+    }
+
     describe("the reader's request permissions") {
         it("are the signed-in reader's, so Request a book shows only to one who can start requests") {
             val user = randomCurrentUser()
@@ -414,7 +457,6 @@ class HomeViewModelTest : DescribeSpec({
         }
 
         context("when the widget has loaded") {
-            // Scenario: home-widgets › Two books in progress
             it("holds what loaded") {
                 val data = WidgetData.CurrentRead(listOf(randomResumePoint()))
                 val widgets = TestHomeWidgetsRepository().apply { results[WidgetKind.CurrentRead] = WidgetResult.Success(data) }
@@ -467,6 +509,16 @@ class HomeViewModelTest : DescribeSpec({
             val vm = sut(saved, authAs(true), widgets = loaded)
 
             vm.pageShown(WidgetKind.CurrentRead, page = 1)
+
+            vm.uiState.value.wash shouldBe points[1].book
+        }
+
+        it("keeps the first widget's page when a widget below it reports a page") {
+            val clubsBelow = TestHomePreferencesStore(encodeHomeLayout(layoutWith(WidgetKind.CurrentRead, WidgetKind.Clubs)))
+            val vm = sut(clubsBelow, authAs(true), widgets = loaded, clubs = clubsKnown())
+
+            vm.pageShown(WidgetKind.CurrentRead, page = 1)
+            vm.pageShown(WidgetKind.Clubs, page = 0)
 
             vm.uiState.value.wash shouldBe points[1].book
         }

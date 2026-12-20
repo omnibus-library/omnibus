@@ -84,17 +84,17 @@ internal fun StatsWidget(
     WidgetFrame(
         kind = WidgetKind.Stats,
         size = item.size,
-        state = state.map { (it as WidgetData.Stats).summary },
+        state = state.map { it as WidgetData.Stats },
         onRetry = { intents.onRetry(item) },
         modifier = modifier,
-    ) { summary -> StatsContent(item.size, summary, headline(figure, summary), intents) }
+    ) { data -> StatsContent(item.size, data, headline(figure, data.summary), intents) }
 }
 
 @Composable
-private fun StatsContent(size: WidgetSize, summary: StatsSummary, headline: Headline, intents: HomeIntents) {
+private fun StatsContent(size: WidgetSize, data: WidgetData.Stats, headline: Headline, intents: HomeIntents) {
     val palette = OmnibusTheme.palette
     val (value, caption) = headlineText(headline)
-    val bars = remember(summary) { weekBars(summary.activity, summary.asOfDay) }
+    val bars = remember(data) { weekBars(data.activity, data.summary.asOfDay) }
     Column(
         Modifier.fillMaxSize().clickable(role = Role.Button, onClick = intents.onOpenStats).padding(Spacing.md),
         verticalArrangement = Arrangement.SpaceBetween,

@@ -19,6 +19,8 @@ import com.omnibus.omnibus.data.requests.RequestsResult
 import com.omnibus.omnibus.data.series.SeriesInProgressResult
 import com.omnibus.omnibus.data.series.SeriesProgress
 import com.omnibus.omnibus.data.series.SeriesRepository
+import com.omnibus.omnibus.data.stats.ReadingActivity
+import com.omnibus.omnibus.data.stats.StatsRange
 import com.omnibus.omnibus.data.stats.StatsRepository
 import com.omnibus.omnibus.data.stats.StatsResult
 import com.omnibus.omnibus.data.stats.StatsSummary
@@ -44,8 +46,11 @@ sealed interface WidgetData {
     /** The reader's clubs, in the order of the clubs list. */
     data class Clubs(val clubs: List<Club>) : WidgetData
 
-    /** The reader's stats for the range the widget's figure needs. */
-    data class Stats(val summary: StatsSummary) : WidgetData
+    /**
+     * The reader's stats for the range the widget's figure needs, and the activity its bars draw, which comes from the
+     * all-time answer because the server cuts the heatmap to the range.
+     */
+    data class Stats(val summary: StatsSummary, val activity: ReadingActivity) : WidgetData
 
     /**
      * The library's size, and the covers its widget shows in the widget's sort.
@@ -62,9 +67,6 @@ sealed interface WidgetData {
 
     /** The series the reader is partway through, most recently read first. */
     data class Series(val series: List<SeriesProgress>) : WidgetData
-
-    /** What Search and Scanner hold: nothing, since a shortcut has no feed. */
-    data object Shortcut : WidgetData
 }
 
 /** How many covers a Library widget of [size] shows. A 1×1 shows only the library's size. */
@@ -124,7 +126,8 @@ class DefaultHomeWidgetsRepository @Inject constructor(
             WidgetKind.Shelves -> shelves()
             WidgetKind.Wishlist -> wishlist()
             WidgetKind.Series -> series()
-            WidgetKind.Search, WidgetKind.Scanner -> WidgetResult.Success(WidgetData.Shortcut)
+            // A shortcut has no feed, so nothing asks.
+            WidgetKind.Search, WidgetKind.Scanner -> WidgetResult.Failure
         }
         if (result is WidgetResult.Success) cache[CacheKey(item)] = result.data
         return result
@@ -185,11 +188,21 @@ class DefaultHomeWidgetsRepository @Inject constructor(
         is ShelfPreviewsResult.Failure -> WidgetResult.Failure
     }
 
-    /** One call for the widget: the figure's range, since the streak, the year's books, today's minutes and the week's days don't depend on it. */
-    private suspend fun stats(item: HomeItem): WidgetResult = when (val result = statsRepository.load(StatsFigure.fromKey(item.optionValue()).range)) {
-        is StatsResult.Success -> WidgetResult.Success(WidgetData.Stats(result.summary))
-        StatsResult.NoServer -> WidgetResult.NoServer
-        is StatsResult.Failure -> WidgetResult.Failure
+    /**
+     * The figure's range for the headline and, from 2×1, the all-time answer for the bars, since the server cuts the
+     * heatmap to the range and a week starts on Monday. The two are asked together.
+     */
+    private suspend fun stats(item: HomeItem): WidgetResult = coroutineScope {
+        val figure = async { statsRepository.load(StatsFigure.fromKey(item.optionValue()).range) }
+        val chart = if (item.size == WidgetSize.OneByOne) null else async { statsRepository.load(StatsRange.Lifetime) }
+        val counted = figure.await()
+        val drawn = chart?.await() ?: counted
+        when {
+            counted is StatsResult.NoServer || drawn is StatsResult.NoServer -> WidgetResult.NoServer
+            counted is StatsResult.Success && drawn is StatsResult.Success ->
+                WidgetResult.Success(WidgetData.Stats(counted.summary, drawn.summary.activity))
+            else -> WidgetResult.Failure
+        }
     }
 
     /** Clubs being off is a failure here: a widget that is off is not shown, so nothing is left to say. */

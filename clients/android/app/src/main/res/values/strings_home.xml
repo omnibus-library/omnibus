@@ -22,9 +22,9 @@
     <string name="home_stats_sessions">sessions this week</string>
     <string name="home_stats_hours_value">%1$.1f</string>
     <string name="home_stats_hours">hours this month</string>
-    <string name="home_stats_minutes_value">%1$dm</string>
+    <string name="home_stats_minutes_value">%1$d min</string>
     <string name="home_stats_minutes_today">today</string>
-    <string name="home_stats_minutes_today_goal">today · goal %1$dm</string>
+    <string name="home_stats_minutes_today_goal">today · goal %1$d min</string>
 
     <plurals name="home_library_books">
         <item quantity="one">%1$s book</item>

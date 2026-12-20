@@ -2,24 +2,13 @@ package com.omnibus.omnibus.feature.home.widgets
 
 import com.omnibus.omnibus.data.home.StatsFigure
 import com.omnibus.omnibus.data.stats.ReadingActivity
-import com.omnibus.omnibus.data.stats.StatsRange
 import com.omnibus.omnibus.data.stats.randomStatsSummary
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 
 class StatsWidgetTest : DescribeSpec({
 
-    describe("the range each figure loads") {
-        it("is the month for hours this month and the week for every other figure") {
-            StatsFigure.entries.associateWith { it.range } shouldBe mapOf(
-                StatsFigure.Streak to StatsRange.Week,
-                StatsFigure.BooksThisYear to StatsRange.Week,
-                StatsFigure.MinutesToday to StatsRange.Week,
-                StatsFigure.HoursThisMonth to StatsRange.Month,
-                StatsFigure.SessionsThisWeek to StatsRange.Week,
-            )
-        }
-
+    describe("the figure stored for a Stats widget") {
         it("reads an unknown stored figure as the day streak") {
             StatsFigure.fromKey("miles_walked") shouldBe StatsFigure.Streak
         }
@@ -27,8 +16,8 @@ class StatsWidgetTest : DescribeSpec({
 
     describe("the headline figure") {
 
+        // Scenario: home-widgets › Pick a figure
         it("is the books finished this year for Books this year") {
-            // Scenario: home-widgets › Pick a figure
             headline(StatsFigure.BooksThisYear, randomStatsSummary().copy(booksThisYear = 18)) shouldBe Headline.BooksThisYear(18)
         }
 

@@ -86,7 +86,7 @@ class YouViewModel @Inject constructor(
         }
         viewModelScope.launch { readClubs() }
         viewModelScope.launch {
-            home.startOnLibrary.catch { emit(false) }.collect { on -> _uiState.update { it.copy(startOnLibrary = on) } }
+            home.startOnLibrary.collect { on -> _uiState.update { it.copy(startOnLibrary = on) } }
         }
         // Separate from the session, so a library that can't be read leaves the Requests row alone.
         viewModelScope.launch {

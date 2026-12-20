@@ -20,6 +20,7 @@ import com.omnibus.omnibus.data.series.SeriesError
 import com.omnibus.omnibus.data.series.SeriesInProgressResult
 import com.omnibus.omnibus.data.series.SeriesProgress
 import com.omnibus.omnibus.data.series.TestSeriesRepository
+import com.omnibus.omnibus.data.stats.ReadingActivity
 import com.omnibus.omnibus.data.stats.StatsError
 import com.omnibus.omnibus.data.stats.StatsRange
 import com.omnibus.omnibus.data.stats.StatsResult
@@ -39,6 +40,8 @@ import com.omnibus.omnibus.data.requests.TestRequestsRepository
 import com.omnibus.omnibus.data.requests.randomRequestListing
 import com.omnibus.omnibus.data.requests.randomRequestSummary
 import io.kotest.core.spec.style.DescribeSpec
+import com.omnibus.omnibus.feature.home.widgets.weekBars
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 
 class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
@@ -57,7 +60,6 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
     describe("loading Current Read") {
 
         context("when the server answers with the books in progress") {
-            // Scenario: home-widgets › Two books in progress
             it("is those resume points, in the server's order") {
                 val points = listOf(randomResumePoint(), randomResumePoint())
                 val library = TestLibraryRepository().apply { defaultRecentProgress = RecentProgressResult.Success(points) }
@@ -281,31 +283,71 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
 
     describe("loading Stats") {
 
-        fun statsItem(figure: StatsFigure) = HomeItem(WidgetKind.Stats, WidgetSize.TwoByOne, mapOf("figure" to figure.key))
+        fun statsItem(figure: StatsFigure, size: WidgetSize = WidgetSize.TwoByOne) =
+            HomeItem(WidgetKind.Stats, size, mapOf("figure" to figure.key))
 
-        it("asks for the week for every figure but hours this month, and the month for that one") {
+        fun answering(week: StatsResult, allTime: StatsResult? = null, range: StatsRange = StatsRange.Week) = TestStatsRepository().apply {
+            answer(range, week)
+            allTime?.let { answer(StatsRange.Lifetime, it) }
+        }
+
+        it("asks for the figure's range, and from 2×1 for the all-time answer too") {
             StatsFigure.entries.forEach { figure ->
-                val stats = TestStatsRepository().apply { answer(figure.range, StatsResult.Success(randomStatsSummary())) }
+                val stats = answering(StatsResult.Success(randomStatsSummary()), StatsResult.Success(randomStatsSummary()), figure.range)
 
                 sut(stats = stats).load(statsItem(figure))
 
-                stats.loads shouldBe listOf(figure.range)
+                stats.loads shouldContainExactlyInAnyOrder listOf(figure.range, StatsRange.Lifetime)
             }
         }
 
-        it("is the summary the server answered") {
-            val summary = randomStatsSummary()
-            val stats = TestStatsRepository().apply { answer(StatsRange.Week, StatsResult.Success(summary)) }
+        it("asks for the figure's range alone at 1×1, which draws no bars") {
+            val stats = answering(StatsResult.Success(randomStatsSummary()))
 
-            sut(stats = stats).load(statsItem(StatsFigure.Streak)) shouldBe WidgetResult.Success(WidgetData.Stats(summary))
+            sut(stats = stats).load(statsItem(StatsFigure.Streak, WidgetSize.OneByOne))
+
+            stats.loads shouldBe listOf(StatsRange.Week)
         }
 
-        it("fails when the stats can't be read, and reports no server when none is saved") {
-            val failing = TestStatsRepository().apply { answer(StatsRange.Week, StatsResult.Failure(StatsError.Unreachable)) }
-            val noServer = TestStatsRepository().apply { answer(StatsRange.Week, StatsResult.NoServer) }
+        it("is the figure's summary, with the activity of the all-time answer") {
+            val week = randomStatsSummary()
+            val allTime = randomStatsSummary()
+            val stats = answering(StatsResult.Success(week), StatsResult.Success(allTime))
 
-            listOf(sut(stats = failing), sut(stats = noServer)).map { it.load(statsItem(StatsFigure.Streak)) } shouldBe
-                listOf(WidgetResult.Failure, WidgetResult.NoServer)
+            sut(stats = stats).load(statsItem(StatsFigure.Streak)) shouldBe WidgetResult.Success(WidgetData.Stats(week, allTime.activity))
+        }
+
+        context("when the week's answer holds only the days since Monday") {
+            it("draws the last seven days from the all-time answer, so last Friday's reading shows on a Wednesday") {
+                val wednesday = 20_000L
+                val friday = wednesday - 5
+                val week = randomStatsSummary().copy(
+                    asOfDay = wednesday,
+                    activity = ReadingActivity(wednesday, 600L, mapOf(wednesday to 60L)),
+                )
+                val allTime = randomStatsSummary().copy(
+                    asOfDay = wednesday,
+                    activity = ReadingActivity(wednesday, 600L, mapOf(wednesday to 60L, friday to 600L)),
+                )
+
+                val result = sut(stats = answering(StatsResult.Success(week), StatsResult.Success(allTime))).load(statsItem(StatsFigure.Streak))
+
+                val data = (result as WidgetResult.Success).data as WidgetData.Stats
+                weekBars(data.activity, data.summary.asOfDay) shouldBe listOf(0L, 600L, 0L, 0L, 0L, 0L, 60L)
+            }
+        }
+
+        it("fails when either answer fails, and reports no server when either says so") {
+            val ok = StatsResult.Success(randomStatsSummary())
+            val failing = StatsResult.Failure(StatsError.Unreachable)
+
+            listOf(
+                sut(stats = answering(failing, ok)),
+                sut(stats = answering(ok, failing)),
+                sut(stats = answering(StatsResult.NoServer, ok)),
+                sut(stats = answering(ok, StatsResult.NoServer)),
+            ).map { it.load(statsItem(StatsFigure.Streak)) } shouldBe
+                listOf(WidgetResult.Failure, WidgetResult.Failure, WidgetResult.NoServer, WidgetResult.NoServer)
         }
     }
 
@@ -344,14 +386,6 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
 
             listOf(sut(series = failing), sut(series = noServer)).map { it.load(seriesItem) } shouldBe
                 listOf(WidgetResult.Failure, WidgetResult.NoServer)
-        }
-    }
-
-    describe("loading Search and Scanner") {
-        it("is always ready, since a shortcut has nothing to load") {
-            listOf(WidgetKind.Search, WidgetKind.Scanner).forEach { kind ->
-                sut().load(HomeItem(kind, WidgetSize.TwoByOne)) shouldBe WidgetResult.Success(WidgetData.Shortcut)
-            }
         }
     }
 })

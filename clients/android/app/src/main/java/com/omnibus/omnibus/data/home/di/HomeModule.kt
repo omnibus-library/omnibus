@@ -3,8 +3,10 @@ package com.omnibus.omnibus.data.home.di
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.dataStoreFile
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import com.omnibus.omnibus.data.home.DefaultDeviceCamera
 import com.omnibus.omnibus.data.home.DefaultHomeWidgetsRepository
 import com.omnibus.omnibus.data.home.DeviceCamera
@@ -52,6 +54,8 @@ abstract class HomeModule {
             @IoDispatcher ioDispatcher: CoroutineDispatcher,
         ): DataStore<Preferences> =
             PreferenceDataStoreFactory.create(
+                // A damaged file reads as empty, so Home starts from its Starting Set instead of failing on every read.
+                corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
                 scope = CoroutineScope(SupervisorJob() + ioDispatcher),
                 produceFile = { context.dataStoreFile(DATASTORE_FILE_NAME) },
             )

@@ -3,6 +3,7 @@ package com.omnibus.omnibus.data.home
 import com.omnibus.omnibus.data.library.LibrarySort
 import com.omnibus.omnibus.data.library.LibrarySortPreference
 import com.omnibus.omnibus.data.library.SortDirection
+import com.omnibus.omnibus.data.requests.RequestScope
 
 /** The version stored with a layout. A stored layout with a newer version can't be read and resets. */
 const val HOME_LAYOUT_VERSION = 1
@@ -56,6 +57,10 @@ enum class WidgetKind(val key: String, val sizes: List<WidgetSize>) {
     }
 }
 
+/** Whether the widget reads a feed. Search and Scanner are shortcuts, so they never load. */
+val WidgetKind.hasFeed: Boolean
+    get() = this != WidgetKind.Search && this != WidgetKind.Scanner
+
 /**
  * The one setting a widget offers, picked from the Options row of its size sheet.
  *
@@ -65,7 +70,7 @@ enum class WidgetKind(val key: String, val sizes: List<WidgetSize>) {
  */
 data class WidgetOption(val key: String, val values: List<String>, val default: String)
 
-private val RequestsScope = WidgetOption("scope", listOf("mine", "everyone"), default = "mine")
+private val RequestsScope = WidgetOption("scope", RequestScope.entries.map { it.wire }, default = RequestScope.Mine.wire)
 
 private val StatsFigureOption = WidgetOption(
     key = "figure",

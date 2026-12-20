@@ -16,6 +16,7 @@ import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetResult
 import com.omnibus.omnibus.data.home.addable
+import com.omnibus.omnibus.data.home.hasFeed
 import com.omnibus.omnibus.data.home.available
 import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.data.home.decodeHomeLayout
@@ -40,6 +41,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -50,6 +52,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -120,20 +123,20 @@ class HomeViewModel @Inject constructor(
     /** The kinds the app offers that the saved layout has never met. */
     private val newKinds = MutableStateFlow<Set<WidgetKind>>(emptySet())
 
-    private val availability = MutableStateFlow(availabilityFor(null, clubsDisabled = false))
-
     private val user: Flow<CurrentUser?> = authRepository.currentUser.catch { emit(null) }
 
     /** True only once the server has said an admin turned clubs off. A failed read leaves it as it was: unknown is not off. */
     private val clubsDisabled = MutableStateFlow(false)
 
+    private val availability: StateFlow<AvailabilityContext> = combine(user, clubsDisabled) { signedIn, off -> availabilityFor(signedIn, off) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, availabilityFor(null, clubsDisabled = false))
+
     private val loaders = mutableMapOf<LoaderKey, WidgetLoader<WidgetData>>()
 
-    /** The page the first widget last said it settled on, with the widget that said it. */
-    private val shownPage = MutableStateFlow<Pair<WidgetKind, Int>?>(null)
+    /** The page each widget last said it settled on, so only the first widget's decides the wash. */
+    private val shownPage = MutableStateFlow<Map<WidgetKind, Int>>(emptyMap())
 
     init {
-        viewModelScope.launch { combine(user, clubsDisabled) { signedIn, off -> availabilityFor(signedIn, off) }.collect { availability.value = it } }
         viewModelScope.launch { follow() }
         viewModelScope.launch {
             combine(layout, availability, newKinds) { saved, context, fresh ->
@@ -147,7 +150,7 @@ class HomeViewModel @Inject constructor(
 
     /** Loads every widget again. The screen calls it each time Home is shown, so a book read since shows its new place. */
     fun shown() {
-        loaders.values.forEach { it.retry() }
+        _uiState.value.items.forEach { loaders[LoaderKey(it)]?.retry() }
         viewModelScope.launch { probeClubs() }
     }
 
@@ -158,7 +161,7 @@ class HomeViewModel @Inject constructor(
 
     /** Records that [kind], when it is the first widget, has settled on [page], so the wash follows its book. */
     fun pageShown(kind: WidgetKind, page: Int) {
-        shownPage.value = kind to page
+        shownPage.update { it + (kind to page) }
     }
 
     /**
@@ -243,16 +246,18 @@ class HomeViewModel @Inject constructor(
         val visible = combine(layout, availability) { saved, context -> saved?.let { visibleItems(it, context) }.orEmpty() }
         val withStates = visible.flatMapLatest { items -> statesOf(items).map { states -> items to states } }
         combine(withStates, shownPage) { (items, states), shown ->
-            val page = shown?.takeIf { it.first == items.firstOrNull()?.kind }?.second ?: 0
+            val page = shown[items.firstOrNull()?.kind] ?: 0
             Triple(items, states, leadingWashBook(items, states, page))
         }.collect { (items, states, wash) -> _uiState.update { it.copy(items = items, states = states, wash = wash) } }
     }
 
     private fun statesOf(items: List<HomeItem>): Flow<Map<WidgetKind, WidgetState<WidgetData>>> =
-        if (items.isEmpty()) {
-            flowOf(emptyMap())
-        } else {
-            combine(items.map { item -> loaderFor(item).state.map { item.kind to it } }) { it.toMap() }
+        items.filter { it.kind.hasFeed }.let { fed ->
+            if (fed.isEmpty()) {
+                flowOf(emptyMap())
+            } else {
+                combine(fed.map { item -> loaderFor(item).state.map { item.kind to it } }) { it.toMap() }
+            }
         }
 
     private fun loaderFor(item: HomeItem): WidgetLoader<WidgetData> = loaders.getOrPut(LoaderKey(item)) {
@@ -270,6 +275,7 @@ class HomeViewModel @Inject constructor(
             return
         }
         val first = startingSet(awaitAvailability())
+        newKinds.value = WidgetKind.entries.toSet() - first.seen - first.items.map { it.kind }.toSet()
         onDevice = first
         layout.value = first
         store.saveLayout(encodeHomeLayout(first))
