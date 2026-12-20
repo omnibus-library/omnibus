@@ -55,6 +55,27 @@
     <string name="home_scanner_button">Scan a barcode</string>
     <string name="home_shelves_empty">No shelves yet</string>
 
+    <string name="home_edit">Edit Home</string>
+    <string name="home_edit_new_widgets">New widgets are waiting</string>
+    <string name="home_edit_add">Add a widget</string>
+    <string name="home_edit_done">Done</string>
+    <string name="home_edit_remove">Remove %1$s</string>
+    <string name="home_edit_size_title">%1$s size</string>
+    <string name="home_edit_size_label">%1$d × %2$d</string>
+    <string name="home_edit_size_current">Current size</string>
+    <string name="home_edit_option_row">%1$s · %2$s</string>
+    <string name="home_option_scope">Scope</string>
+    <string name="home_option_sort">Sort</string>
+    <string name="home_option_figure">Figure</string>
+    <string name="home_edit_add_title">Add a Widget</string>
+    <string name="home_edit_add_back">‹ Widgets</string>
+    <string name="home_edit_add_to_home">Add to Home</string>
+    <string name="home_stats_figure_streak">Day streak</string>
+    <string name="home_stats_figure_books_this_year">Books this year</string>
+    <string name="home_stats_figure_minutes_today">Minutes today</string>
+    <string name="home_stats_figure_hours_this_month">Hours this month</string>
+    <string name="home_stats_figure_sessions_this_week">Sessions this week</string>
+
     <string name="home_widget_current_read">Current Read</string>
     <string name="home_widget_clubs">Clubs</string>
     <string name="home_widget_requests">Requests</string>

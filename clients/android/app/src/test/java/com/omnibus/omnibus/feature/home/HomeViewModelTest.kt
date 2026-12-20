@@ -222,6 +222,178 @@ class HomeViewModelTest : DescribeSpec({
         }
     }
 
+    describe("editing Home") {
+        fun editing(vararg kinds: WidgetKind, seen: Set<WidgetKind> = WidgetKind.entries.toSet()): Pair<HomeViewModel, TestHomePreferencesStore> {
+            val layout = layoutWith(*kinds).copy(seen = seen)
+            val store = TestHomePreferencesStore(encodeHomeLayout(layout))
+            return sut(store, authAs(true), clubs = clubsKnown()) to store
+        }
+
+        fun TestHomePreferencesStore.lastSaved(): HomeLayout =
+            decodeHomeLayout(saves.last(), WidgetKind.entries.toSet()).shouldBeInstanceOf<DecodedLayout.Loaded>().layout
+
+        it("starts not editing") {
+            editing(WidgetKind.Stats).first.uiState.value.editing shouldBe false
+        }
+
+        context("when a reader edits and taps Done") {
+            // Scenario: home-layout-editing › Offline edit
+            it("writes the layout once, with every edit in it") {
+                val (vm, store) = editing(WidgetKind.CurrentRead, WidgetKind.Stats, WidgetKind.Library)
+                vm.startEditing()
+
+                vm.resize(WidgetKind.Stats, WidgetSize.ThreeByOne)
+                vm.remove(WidgetKind.Library)
+                vm.done()
+
+                store.saves.size shouldBe 1
+                store.lastSaved().items.map { it.kind to it.size } shouldBe
+                    listOf(WidgetKind.CurrentRead to WidgetSize.OneByOne, WidgetKind.Stats to WidgetSize.ThreeByOne)
+                vm.uiState.value.editing shouldBe false
+            }
+
+            // Scenario: home-layout-editing › Offline edit
+            it("is what a second view model over the store shows") {
+                val (vm, store) = editing(WidgetKind.Stats, WidgetKind.Library)
+                vm.startEditing()
+                vm.remove(WidgetKind.Library)
+                vm.done()
+
+                sut(store, authAs(true), clubs = clubsKnown()).kinds() shouldBe listOf(WidgetKind.Stats)
+            }
+        }
+
+        context("while the reader is still editing") {
+            it("shows each edit at once but writes none of them") {
+                val (vm, store) = editing(WidgetKind.Stats, WidgetKind.Library)
+                vm.startEditing()
+
+                vm.remove(WidgetKind.Stats)
+
+                vm.kinds() shouldBe listOf(WidgetKind.Library)
+                store.saves shouldBe emptyList()
+            }
+        }
+
+        context("when a reader removes a widget") {
+            // Scenario: home-layout-editing › Remove and restore
+            it("lists it in Add a Widget, starting on the size it had") {
+                val twoWide = HomeLayout(listOf(HomeItem(WidgetKind.Stats, WidgetSize.TwoByOne)), WidgetKind.entries.toSet(), emptyMap())
+                val vm = sut(TestHomePreferencesStore(encodeHomeLayout(twoWide)), authAs(true), clubs = clubsKnown())
+                vm.startEditing()
+
+                vm.remove(WidgetKind.Stats)
+
+                vm.uiState.value.addable.first { it.kind == WidgetKind.Stats }.startSize shouldBe WidgetSize.TwoByOne
+                vm.add(WidgetKind.Stats, WidgetSize.TwoByOne)
+                vm.uiState.value.items shouldBe listOf(HomeItem(WidgetKind.Stats, WidgetSize.TwoByOne))
+            }
+        }
+
+        context("when a reader adds a widget that was never placed") {
+            // Scenario: home-layout-editing › Add from +
+            it("starts on its smallest size and goes last at the size picked") {
+                val (vm, _) = editing(WidgetKind.Stats)
+                vm.startEditing()
+
+                vm.uiState.value.addable.first { it.kind == WidgetKind.Series }.startSize shouldBe WidgetSize.OneByOne
+                vm.add(WidgetKind.Series, WidgetSize.TwoByOne)
+
+                vm.uiState.value.items.last() shouldBe HomeItem(WidgetKind.Series, WidgetSize.TwoByOne)
+                vm.uiState.value.addable.map { it.kind } shouldNotContain WidgetKind.Series
+            }
+        }
+
+        context("when book requests are off") {
+            // Scenario: home-widgets › Requests off
+            it("doesn't offer Requests in Add a Widget") {
+                val store = TestHomePreferencesStore(encodeHomeLayout(layoutWith(WidgetKind.Stats)))
+                val vm = sut(store, authAs(bookRequests = false), clubs = clubsKnown())
+
+                vm.uiState.value.addable.map { it.kind } shouldNotContain WidgetKind.Requests
+            }
+        }
+
+        context("when a reader moves a widget") {
+            // Scenario: home-layout-editing › Move the hero down
+            it("puts it where it was dropped, and the wash follows the new first widget") {
+                val points = listOf(randomResumePoint())
+                val widgets = TestHomeWidgetsRepository().apply {
+                    results[WidgetKind.CurrentRead] = WidgetResult.Success(WidgetData.CurrentRead(points))
+                }
+                val store = TestHomePreferencesStore(encodeHomeLayout(layoutWith(WidgetKind.CurrentRead, WidgetKind.Requests)))
+                val vm = sut(store, authAs(true), widgets = widgets, clubs = clubsKnown())
+                vm.startEditing()
+                val before = vm.uiState.value.wash
+
+                vm.move(WidgetKind.CurrentRead, toVisiblePosition = 1)
+
+                vm.kinds() shouldBe listOf(WidgetKind.Requests, WidgetKind.CurrentRead)
+                listOf(before, vm.uiState.value.wash) shouldBe listOf(points[0].book, null)
+            }
+
+            it("keeps a hidden widget in its own slot among the others") {
+                val store = TestHomePreferencesStore(
+                    encodeHomeLayout(layoutWith(WidgetKind.CurrentRead, WidgetKind.Clubs, WidgetKind.Requests, WidgetKind.Stats)),
+                )
+                val vm = sut(store, authAs(true), clubs = TestClubsRepository(ClubsResult.Disabled))
+                vm.startEditing()
+
+                vm.move(WidgetKind.CurrentRead, toVisiblePosition = 1)
+                vm.done()
+
+                vm.kinds() shouldBe listOf(WidgetKind.Requests, WidgetKind.CurrentRead, WidgetKind.Stats)
+                decodeHomeLayout(store.saves.single(), WidgetKind.entries.toSet()).shouldBeInstanceOf<DecodedLayout.Loaded>()
+                    .layout.items.map { it.kind } shouldBe
+                    listOf(WidgetKind.Clubs, WidgetKind.Requests, WidgetKind.CurrentRead, WidgetKind.Stats)
+            }
+        }
+
+        context("when an update added a widget the layout has never seen") {
+            // Scenario: home-layout-editing › New widget after an update
+            it("shows the pencil's dot until edit mode opens, and writes the kind as seen then") {
+                val (vm, store) = editing(WidgetKind.Stats, seen = setOf(WidgetKind.Stats))
+                val dotBefore = vm.uiState.value.hasNewKinds
+
+                vm.startEditing()
+
+                listOf(dotBefore, vm.uiState.value.hasNewKinds) shouldBe listOf(true, false)
+                store.lastSaved().seen shouldBe WidgetKind.entries.toSet()
+            }
+
+            it("leaves a new kind that is unavailable to be seen when it comes back") {
+                val store = TestHomePreferencesStore(encodeHomeLayout(layoutWith(WidgetKind.Stats).copy(seen = setOf(WidgetKind.Stats))))
+                val vm = sut(store, authAs(bookRequests = false), clubs = clubsKnown())
+
+                vm.startEditing()
+
+                store.lastSaved().seen shouldNotContain WidgetKind.Requests
+            }
+        }
+
+        context("when the new widget is one that is unavailable") {
+            it("shows no dot for it") {
+                val store = TestHomePreferencesStore(
+                    encodeHomeLayout(layoutWith(WidgetKind.Stats).copy(seen = WidgetKind.entries.toSet() - WidgetKind.Requests)),
+                )
+
+                sut(store, authAs(bookRequests = false), clubs = clubsKnown()).uiState.value.hasNewKinds shouldBe false
+            }
+        }
+
+        context("when the reader leaves while editing") {
+            it("ends edit mode the way Done does") {
+                val (vm, store) = editing(WidgetKind.Stats, WidgetKind.Library)
+                vm.startEditing()
+                vm.remove(WidgetKind.Library)
+
+                vm.done()
+
+                store.lastSaved().items.map { it.kind } shouldBe listOf(WidgetKind.Stats)
+            }
+        }
+    }
+
     describe("the reader's request permissions") {
         it("are the signed-in reader's, so Request a book shows only to one who can start requests") {
             val user = randomCurrentUser()

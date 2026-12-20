@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.home
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.data.home.HomeItem
@@ -108,4 +109,45 @@ private fun splitInTwo(page: HomePage): List<HomePage> {
         HomePage(leading, rows = boundary),
         HomePage(trailing.map { it.copy(row = it.row - boundary) }, rows = page.rows - boundary),
     )
+}
+
+/** A widget's box on the grid, in dp from the grid's top leading corner. */
+internal data class GridCell(val item: HomeItem, val left: Dp, val top: Dp, val width: Dp, val height: Dp)
+
+/** Every widget's box for this arrangement: one run of cells, or pages side by side with the leading pages down the leading half. */
+internal fun HomeArrangement.cells(): List<GridCell> = when (this) {
+    is HomeArrangement.Scroll -> placements.map { it.cellAt(cell, left = HomeMargin, top = 0.dp) }
+
+    is HomeArrangement.Spreads -> {
+        val pageWidth = cell * HOME_COLUMNS + HomeGutter * (HOME_COLUMNS - 1) + HomeMargin * 2
+        pages.flatMapIndexed { index, page ->
+            val left = pageWidth * (index % 2) + HomeMargin
+            val top = (cell + HomeGutter) * (rowsPerPage * (index / 2))
+            page.placements.map { it.cellAt(cell, left, top) }
+        }
+    }
+}
+
+private fun Placement.cellAt(cell: Dp, left: Dp, top: Dp): GridCell {
+    val size = item.size
+    return GridCell(
+        item = item,
+        left = left + (cell + HomeGutter) * column,
+        top = top + (cell + HomeGutter) * row,
+        width = cell * size.columns + HomeGutter * (size.columns - 1),
+        height = cell * size.rows + HomeGutter * (size.rows - 1),
+    )
+}
+
+/**
+ * The box of each of [items], in their order, so a position in the list is a position in the layout. [density] turns dp into
+ * pixels, and is 1 for dp.
+ */
+internal fun HomeArrangement.itemRects(items: List<HomeItem>, density: Float = 1f): List<Rect> {
+    val cells = cells()
+    return items.mapNotNull { item ->
+        cells.firstOrNull { it.item == item }?.let {
+            Rect(it.left.value * density, it.top.value * density, (it.left + it.width).value * density, (it.top + it.height).value * density)
+        }
+    }
 }

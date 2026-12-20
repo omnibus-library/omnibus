@@ -1,42 +1,116 @@
 package com.omnibus.omnibus.feature.home.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.home.HomeItem
-import com.omnibus.omnibus.feature.home.HOME_COLUMNS
 import com.omnibus.omnibus.feature.home.HomeArrangement
-import com.omnibus.omnibus.feature.home.HomeGutter
-import com.omnibus.omnibus.feature.home.HomeMargin
-import com.omnibus.omnibus.feature.home.Placement
+import com.omnibus.omnibus.feature.home.cells
+import com.omnibus.omnibus.feature.home.widgets.title
+import com.omnibus.omnibus.ui.theme.OmnibusTheme
+import com.omnibus.omnibus.ui.theme.Radius
+import kotlin.math.roundToInt
 
-/** A widget's box on the grid, measured from the grid's top leading corner. */
-private data class GridCell(val item: HomeItem, val left: Dp, val top: Dp, val width: Dp, val height: Dp)
+/** A widget picked up by a long press: [topLeft] is where its box is drawn, in pixels from the grid's corner. */
+internal data class Lifted(val item: HomeItem, val topLeft: Offset)
+
+/**
+ * What edit mode adds to the grid: an outline and a − badge on each widget, a tap that opens its size sheet and a long
+ * press that lifts it. Nothing moves or rotates, as on the Pixel launcher.
+ */
+internal class GridEditing(
+    val onTap: (HomeItem) -> Unit,
+    val onRemove: (HomeItem) -> Unit,
+    val lifted: Lifted?,
+    val onLift: (HomeItem, topLeft: Offset) -> Unit,
+    val onLiftMove: (delta: Offset) -> Unit,
+    val onDrop: () -> Unit,
+)
+
+/** The test tag of a widget's − badge, by kind. */
+internal fun badgeTag(item: HomeItem): String = "home-badge-${item.kind.key}"
 
 /**
  * Home's widgets laid out as [arrangement] says: one run of square cells, or pages side by side with the leading
  * pages stacked down the leading half and the trailing pages down the trailing half. It is as tall as its content and
  * holds no scroll of its own, so the caller scrolls it and both halves move together.
  *
+ * @param editing Set in edit mode. [HomeItem]s that [isEditable] says no to, such as the empty + slot, get no chrome.
  * @param content Draws one widget. The grid gives it exactly the size of its cells.
  */
 @Composable
 internal fun HomeGrid(
     arrangement: HomeArrangement,
     modifier: Modifier = Modifier,
+    editing: GridEditing? = null,
+    isEditable: (HomeItem) -> Boolean = { true },
     content: @Composable (HomeItem) -> Unit,
 ) {
     val cells = remember(arrangement) { arrangement.cells() }
     val height = remember(cells) { cells.maxOfOrNull { it.top + it.height } ?: 0.dp }
+    val palette = OmnibusTheme.palette
+    val lifted = editing?.lifted
     Layout(
-        content = { cells.forEach { cell -> key(cell.item.kind) { Box { content(cell.item) } } } },
-        modifier = modifier,
+        content = {
+            cells.forEach { cell ->
+                key(cell.item) {
+                    Box {
+                        content(cell.item)
+                        if (editing != null && isEditable(cell.item)) {
+                            EditChrome(cell.item, with(LocalDensity.current) { Offset(cell.left.toPx(), cell.top.toPx()) }, editing)
+                        }
+                    }
+                }
+            }
+        },
+        modifier = modifier.drawBehind {
+            // Where the lifted widget will land if it is let go.
+            val slot = lifted?.let { l -> cells.firstOrNull { it.item == l.item } } ?: return@drawBehind
+            drawRoundRect(
+                color = palette.ink3,
+                topLeft = Offset(slot.left.toPx(), slot.top.toPx()),
+                size = Size(slot.width.toPx(), slot.height.toPx()),
+                cornerRadius = CornerRadius(Radius.lg.toPx()),
+                style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
+            )
+        },
     ) { measurables, constraints ->
         val placeables = measurables.mapIndexed { index, measurable ->
             val cell = cells[index]
@@ -44,32 +118,72 @@ internal fun HomeGrid(
         }
         layout(constraints.maxWidth, height.roundToPx()) {
             placeables.forEachIndexed { index, placeable ->
-                placeable.place(cells[index].left.roundToPx(), cells[index].top.roundToPx())
+                val cell = cells[index]
+                if (cell.item == lifted?.item) {
+                    placeable.place(IntOffset(lifted.topLeft.x.roundToInt(), lifted.topLeft.y.roundToInt()), zIndex = 1f)
+                } else {
+                    placeable.place(cell.left.roundToPx(), cell.top.roundToPx())
+                }
             }
         }
     }
 }
 
-private fun HomeArrangement.cells(): List<GridCell> = when (this) {
-    is HomeArrangement.Scroll -> placements.map { it.cellAt(cell, left = HomeMargin, top = 0.dp) }
-
-    is HomeArrangement.Spreads -> {
-        val pageWidth = cell * HOME_COLUMNS + HomeGutter * (HOME_COLUMNS - 1) + HomeMargin * 2
-        pages.flatMapIndexed { index, page ->
-            val left = pageWidth * (index % 2) + HomeMargin
-            val top = (cell + HomeGutter) * (rowsPerPage * (index / 2))
-            page.placements.map { it.cellAt(cell, left, top) }
+@Composable
+private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
+    // The gesture coroutines outlive a recomposition, so they read the latest callbacks rather than the ones they started with.
+    val editing by rememberUpdatedState(grid)
+    val cellTopLeft by rememberUpdatedState(topLeft)
+    val palette = OmnibusTheme.palette
+    val corners = RoundedCornerShape(Radius.lg)
+    val isLifted = editing.lifted?.item == item
+    val name = stringResource(item.kind.title())
+    val removeLabel = stringResource(R.string.home_edit_remove, name)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                if (isLifted) {
+                    scaleX = LIFT_SCALE
+                    scaleY = LIFT_SCALE
+                    shadowElevation = 12.dp.toPx()
+                    shape = corners
+                    clip = false
+                }
+            }
+            .border(1.5.dp, Color.White.copy(alpha = 0.9f), corners),
+    ) {
+        // A surface over the widget, so a tap opens its sizes instead of the widget's own action.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(item) { detectTapGestures(onTap = { editing.onTap(item) }) }
+                .pointerInput(item) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { editing.onLift(item, cellTopLeft) },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            editing.onLiftMove(amount)
+                        },
+                        onDragEnd = editing.onDrop,
+                        onDragCancel = editing.onDrop,
+                    )
+                },
+        )
+        Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .offset(6.dp, 6.dp)
+                .size(24.dp)
+                .background(palette.bg0, CircleShape)
+                .clickable(role = Role.Button) { editing.onRemove(item) }
+                .semantics { contentDescription = removeLabel }
+                .testTag(badgeTag(item)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ic_minus_circle), contentDescription = null, tint = palette.bad, modifier = Modifier.size(22.dp))
         }
     }
 }
 
-private fun Placement.cellAt(cell: Dp, left: Dp, top: Dp): GridCell {
-    val size = item.size
-    return GridCell(
-        item = item,
-        left = left + (cell + HomeGutter) * column,
-        top = top + (cell + HomeGutter) * row,
-        width = cell * size.columns + HomeGutter * (size.columns - 1),
-        height = cell * size.rows + HomeGutter * (size.rows - 1),
-    )
-}
+private const val LIFT_SCALE = 1.04f

@@ -15,6 +15,8 @@ import com.omnibus.omnibus.data.home.HomeWidgetsRepository
 import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetResult
+import com.omnibus.omnibus.data.home.addable
+import com.omnibus.omnibus.data.home.available
 import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.data.home.decodeHomeLayout
 import com.omnibus.omnibus.data.home.encodeHomeLayout
@@ -62,6 +64,9 @@ private val FirstSaveWait = 3.seconds
  * @property states Where each shown widget's data stands, by kind.
  * @property viewer What the signed-in reader may do with requests, which the Requests widget offers by.
  * @property wash The book the top of Home takes its tone from, or null when no single book leads.
+ * @property editing Whether Home is in edit mode.
+ * @property hasNewKinds Whether an update added a widget this layout hasn't met, which the pencil's dot says.
+ * @property addable What Add a Widget lists, in order, each with the size its size page starts on.
  * @property resetNotice Whether Home was just reset to its starting layout and says so once.
  * @property opening Where a tap sent the reader, for the screen to open once and then clear.
  */
@@ -70,9 +75,15 @@ data class HomeUiState(
     val states: Map<WidgetKind, WidgetState<WidgetData>> = emptyMap(),
     val viewer: RequestViewer = NobodyViewer,
     val wash: Book? = null,
+    val editing: Boolean = false,
+    val hasNewKinds: Boolean = false,
+    val addable: List<AddableWidget> = emptyList(),
     val resetNotice: Boolean = false,
     val opening: HomeOpening? = null,
 )
+
+/** A widget Add a Widget lists, with the size its size page starts on. */
+data class AddableWidget(val kind: WidgetKind, val startSize: WidgetSize)
 
 /** A screen a tap on Home opens over it. */
 sealed interface HomeOpening {
@@ -103,6 +114,14 @@ class HomeViewModel @Inject constructor(
 
     private val layout = MutableStateFlow<HomeLayout?>(null)
 
+    /** The layout as the device holds it, so Done writes only when an edit changed something. */
+    private var onDevice: HomeLayout? = null
+
+    /** The kinds the app offers that the saved layout has never met. */
+    private val newKinds = MutableStateFlow<Set<WidgetKind>>(emptySet())
+
+    private val availability = MutableStateFlow(availabilityFor(null, clubsDisabled = false))
+
     private val user: Flow<CurrentUser?> = authRepository.currentUser.catch { emit(null) }
 
     /** True only once the server has said an admin turned clubs off. A failed read leaves it as it was: unknown is not off. */
@@ -114,7 +133,14 @@ class HomeViewModel @Inject constructor(
     private val shownPage = MutableStateFlow<Pair<WidgetKind, Int>?>(null)
 
     init {
+        viewModelScope.launch { combine(user, clubsDisabled) { signedIn, off -> availabilityFor(signedIn, off) }.collect { availability.value = it } }
         viewModelScope.launch { follow() }
+        viewModelScope.launch {
+            combine(layout, availability, newKinds) { saved, context, fresh ->
+                val listed = saved?.let { l -> addable(l, context).map { AddableWidget(it, l.addSizeStart(it)) } }.orEmpty()
+                listed to fresh.any { available(it, context) }
+            }.collect { (listed, dot) -> _uiState.update { it.copy(addable = listed, hasNewKinds = dot) } }
+        }
         viewModelScope.launch { user.collect { signedIn -> _uiState.update { it.copy(viewer = signedIn.toRequestViewer()) } } }
         viewModelScope.launch { load() }
     }
@@ -133,6 +159,55 @@ class HomeViewModel @Inject constructor(
     /** Records that [kind], when it is the first widget, has settled on [page], so the wash follows its book. */
     fun pageShown(kind: WidgetKind, page: Int) {
         shownPage.value = kind to page
+    }
+
+    /**
+     * Turns on edit mode. Any widget the layout has never met, and that is available, is written into the layout as seen
+     * at once, so the pencil's dot is gone from then on.
+     */
+    fun startEditing() {
+        val fresh = newKinds.value.filter { available(it, availability.value) }.toSet()
+        if (fresh.isNotEmpty()) {
+            newKinds.value -= fresh
+            layout.update { it?.markSeen(fresh) }
+            save()
+        }
+        _uiState.update { it.copy(editing = true) }
+    }
+
+    /** Ends edit mode and writes the layout, once, when an edit changed it. Back while editing ends it the same way. */
+    fun done() {
+        _uiState.update { it.copy(editing = false) }
+        save()
+    }
+
+    /** Takes [kind] off Home. It waits in Add a Widget. */
+    fun remove(kind: WidgetKind) = edit { it.remove(kind) }
+
+    /** Gives [kind] the size [size]. */
+    fun resize(kind: WidgetKind, size: WidgetSize) = edit { it.resize(kind, size) }
+
+    /** Sets [kind]'s option [key] to [value]. */
+    fun setOption(kind: WidgetKind, key: String, value: String) = edit { it.setOption(kind, key, value) }
+
+    /** Adds [kind] last at [size]. */
+    fun add(kind: WidgetKind, size: WidgetSize) = edit { it.add(kind, size) }
+
+    /** Moves [kind] to [toVisiblePosition] among the widgets shown. A widget that is hidden keeps its slot in the saved order. */
+    fun move(kind: WidgetKind, toVisiblePosition: Int) = edit { saved ->
+        val displaced = _uiState.value.items.getOrNull(toVisiblePosition)
+        saved.move(kind, displaced?.let { target -> saved.items.indexOfFirst { it.kind == target.kind } } ?: saved.items.size)
+    }
+
+    private fun edit(change: (HomeLayout) -> HomeLayout) {
+        layout.update { it?.let(change) }
+    }
+
+    private fun save() {
+        val current = layout.value ?: return
+        if (current == onDevice) return
+        onDevice = current
+        viewModelScope.launch { store.saveLayout(encodeHomeLayout(current)) }
     }
 
     /** Clears the reset notice once the screen has shown it. */
@@ -165,9 +240,7 @@ class HomeViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun follow() {
         // An unknown session hides Requests, as the You root hides its row, so it can't show for a reader who has it off.
-        val visible = combine(layout, user, clubsDisabled) { saved, signedIn, disabled ->
-            saved?.let { visibleItems(it, availabilityFor(signedIn, disabled)) }.orEmpty()
-        }
+        val visible = combine(layout, availability) { saved, context -> saved?.let { visibleItems(it, context) }.orEmpty() }
         val withStates = visible.flatMapLatest { items -> statesOf(items).map { states -> items to states } }
         combine(withStates, shownPage) { (items, states), shown ->
             val page = shown?.takeIf { it.first == items.firstOrNull()?.kind }?.second ?: 0
@@ -190,11 +263,14 @@ class HomeViewModel @Inject constructor(
         val stored = store.layout.first()
         val decoded = stored?.let { decodeHomeLayout(it, WidgetKind.entries.toSet()) }
         if (decoded is DecodedLayout.Loaded) {
+            onDevice = decoded.layout
+            newKinds.value = decoded.newKinds
             layout.value = decoded.layout
             viewModelScope.launch { probeClubs() }
             return
         }
         val first = startingSet(awaitAvailability())
+        onDevice = first
         layout.value = first
         store.saveLayout(encodeHomeLayout(first))
         if (decoded is DecodedLayout.Reset) _uiState.update { it.copy(resetNotice = true) }

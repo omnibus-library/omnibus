@@ -2,6 +2,7 @@ package com.omnibus.omnibus.feature.home
 
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetKind
+import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.data.library.LibrarySortPreference
 
 /**
@@ -13,6 +14,14 @@ internal data class HomeIntents(
     val onRetry: (HomeItem) -> Unit = {},
     val onPageShown: (WidgetKind, page: Int) -> Unit = { _, _ -> },
     val onAddRequest: () -> Unit = {},
+    val onStartEditing: () -> Unit = {},
+    val onDone: () -> Unit = {},
+    val onRemove: (WidgetKind) -> Unit = {},
+    val onResize: (WidgetKind, WidgetSize) -> Unit = { _, _ -> },
+    val onSetOption: (WidgetKind, key: String, value: String) -> Unit = { _, _, _ -> },
+    val onAdd: (WidgetKind, WidgetSize) -> Unit = { _, _ -> },
+    /** Moves a widget to a position among the widgets shown. */
+    val onMove: (WidgetKind, toVisiblePosition: Int) -> Unit = { _, _ -> },
     /** Opens the reader for a book, at the saved position. */
     val onOpenReader: (bookUuid: String) -> Unit = {},
     /** Opens the player for a book, at the given file or the saved one when it is null. */
