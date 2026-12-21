@@ -61,5 +61,19 @@ fun HomeLayout.markSeen(kinds: Set<WidgetKind>): HomeLayout = copy(seen = seen +
 fun dropIndex(rects: List<Rect>, point: Offset): Int =
     rects.indices.minByOrNull { distance(rects[it], point) } ?: 0
 
+/**
+ * The place in [shown] to move [lifted] to with the finger at [point], or null to leave it: the widget under the finger's, taken
+ * only when re-packing with that move puts [lifted] nearer the finger. Otherwise a wider neighbour slides back under the finger
+ * and the two swap on every touch update. [rectsFor] is the boxes of a list of widgets, in its order, as Home would lay it out.
+ */
+internal fun dropTarget(lifted: HomeItem, shown: List<HomeItem>, point: Offset, rectsFor: (List<HomeItem>) -> List<Rect>): Int? {
+    val current = shown.indexOf(lifted).takeIf { it >= 0 } ?: return null
+    val here = rectsFor(shown)
+    val target = dropIndex(here, point)
+    if (target == current) return null
+    val there = rectsFor(shown.movedTo(lifted, target))
+    return target.takeIf { distance(there[target], point) < distance(here[current], point) }
+}
+
 private fun distance(rect: Rect, point: Offset): Float =
     hypot(max(max(rect.left - point.x, point.x - rect.right), 0f), max(max(rect.top - point.y, point.y - rect.bottom), 0f))

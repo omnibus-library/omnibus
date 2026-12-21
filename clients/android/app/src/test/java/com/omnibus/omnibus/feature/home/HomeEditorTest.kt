@@ -179,4 +179,42 @@ class HomeEditorTest : DescribeSpec({
             }
         }
     }
+
+    describe("taking the widget under a lifted one") {
+        val requests = item(WidgetKind.Requests)
+        val clubs = item(WidgetKind.Clubs, WidgetSize.TwoByOne)
+
+        fun rectsFor(order: List<HomeItem>) = homeArrangement(width = 412.dp, height = 800.dp, items = order).itemRects(order)
+
+        context("when a 1x1 sits before a 2x1 on a 412dp phone") {
+            val clubsBox = rectsFor(listOf(requests, clubs))[1]
+            val cell = rectsFor(listOf(requests, clubs))[0].width
+
+            context("when the finger is in the left part of the 2x1") {
+                it("leaves the 1x1 where it is") {
+                    dropTarget(requests, listOf(requests, clubs), Offset(clubsBox.left + 10f, clubsBox.center.y), ::rectsFor) shouldBe null
+                }
+            }
+
+            context("when the finger is at the right end of the 2x1") {
+                it("moves the 1x1 to the 2x1's place") {
+                    dropTarget(requests, listOf(requests, clubs), Offset(clubsBox.right - 20f, clubsBox.center.y), ::rectsFor) shouldBe 1
+                }
+            }
+
+            context("when the finger is in the middle column, nearer its right edge") {
+                val finger = Offset(clubsBox.left + cell / 2 + 20f, clubsBox.center.y)
+
+                it("moves the 1x1 past the 2x1") {
+                    dropTarget(requests, listOf(requests, clubs), finger, ::rectsFor) shouldBe 1
+                }
+
+                context("when the 1x1 has already moved past the 2x1") {
+                    it("leaves it where it is, so the two don't swap back and forth") {
+                        dropTarget(requests, listOf(clubs, requests), finger, ::rectsFor) shouldBe null
+                    }
+                }
+            }
+        }
+    }
 })

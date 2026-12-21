@@ -283,10 +283,10 @@ internal fun HomeScreenContent(
                             lifted?.let { l ->
                                 val moved = l.copy(topLeft = l.topLeft + delta)
                                 lifted = moved
-                                val rects = arrangement.itemRects(shown, density)
-                                val rect = rects.getOrNull(shown.indexOf(l.item))
+                                val rectsFor = { order: List<HomeItem> -> homeArrangement(maxWidth, maxHeight, order + AddSlot).itemRects(order, density) }
+                                val rect = rectsFor(shown).getOrNull(shown.indexOf(l.item))
                                 val centre = rect?.let { Offset(moved.topLeft.x + it.width / 2, moved.topLeft.y + it.height / 2) } ?: moved.topLeft
-                                target = dropIndex(rects, centre)
+                                target = dropTarget(l.item, shown, centre, rectsFor) ?: target
                             }
                         },
                         onDrop = {
