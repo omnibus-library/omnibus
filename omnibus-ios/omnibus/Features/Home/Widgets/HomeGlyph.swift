@@ -76,9 +76,9 @@ struct HomeGlyph: View {
         }
     }
 
-    /// Rounds the corner at `corner` on the way to `toward`, from the current point.
-    private static func corner(_ p: inout Path, _ corner: (CGFloat, CGFloat), _ toward: (CGFloat, CGFloat), _ radius: CGFloat) {
-        p.addArc(tangent1End: point(corner), tangent2End: point(toward), radius: radius)
+    /// Rounds the corner at `vertex` on the way to `toward`, from the current point.
+    private static func corner(_ p: inout Path, _ vertex: (CGFloat, CGFloat), _ toward: (CGFloat, CGFloat), _ radius: CGFloat) {
+        p.addArc(tangent1End: point(vertex), tangent2End: point(toward), radius: radius)
     }
 
     /// An arc of the circle at `center`; angles are y-down degrees, so a falling angle turns anticlockwise on screen.
