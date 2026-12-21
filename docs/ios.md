@@ -464,8 +464,8 @@ pieces, and why they are shaped this way:
   Request a book sheet up once the list has loaded.
 
 DEBUG builds add `omnibus://debug/screen/home`, `home/edit` and `home/add`, and
-the `--uitest-home-fixtures`, `--uitest-home-corrupt` and `--uitest-book-requests`
-launch arguments `omnibusUITests/HomeUITests` runs against.
+the `--uitest-home-fixtures`, `--uitest-home-corrupt`, `--uitest-book-requests` and
+`--uitest-home-camera` (offers Scanner on a simulator, which has no camera) launch arguments `omnibusUITests/HomeUITests` runs against.
 
 ## iPhone Duo
 

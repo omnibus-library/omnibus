@@ -49,8 +49,17 @@ enum HomeContext {
         AvailabilityContext(
             clubsDisabled: !ClubsAvailability.shared.isAvailable,
             bookRequests: user?.bookRequests == true,
-            hasCamera: DataScannerViewController.isSupported
+            hasCamera: hasCamera
         )
+    }
+
+    @MainActor
+    private static var hasCamera: Bool {
+        #if DEBUG
+        return UITestHome.hasCamera(DataScannerViewController.isSupported)
+        #else
+        return DataScannerViewController.isSupported
+        #endif
     }
 }
 

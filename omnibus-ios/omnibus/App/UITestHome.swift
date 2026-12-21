@@ -2,8 +2,9 @@
 //  DEBUG-only launch arguments that let omnibusUITests drive Home with no
 //  server: `--uitest-home-fixtures` feeds the Starting Set's widgets fixed data
 //  (every other feed fails at once), `--uitest-home-corrupt` leaves an
-//  unreadable layout behind, and `--uitest-book-requests` turns book requests
-//  on for the shell's cached user. Pair them with `--uitest-reset --uitest-shell`.
+//  unreadable layout behind, `--uitest-book-requests` turns book requests on
+//  for the shell's cached user, and `--uitest-home-camera` offers Scanner on a
+//  simulator with no camera. Pair them with `--uitest-reset --uitest-shell`.
 
 #if DEBUG
 import Foundation
@@ -12,6 +13,7 @@ enum UITestHome {
     static let fixturesArgument = "--uitest-home-fixtures"
     static let corruptArgument = "--uitest-home-corrupt"
     static let bookRequestsArgument = "--uitest-book-requests"
+    static let cameraArgument = "--uitest-home-camera"
 
     private static var arguments: [String] { ProcessInfo.processInfo.arguments }
 
@@ -23,6 +25,9 @@ enum UITestHome {
         guard arguments.contains(corruptArgument) else { return }
         UserDefaults.standard.set("{", forKey: HomeLayoutStore.layoutKey)
     }
+
+    /// Whether Home may offer Scanner: the device's answer, or yes when the launch asked.
+    static func hasCamera(_ device: Bool) -> Bool { device || arguments.contains(cameraArgument) }
 
     /// The shell's cached user, with book requests on when the launch asked.
     static func shellUser(_ user: UserSummary) -> UserSummary {

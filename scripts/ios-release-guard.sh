@@ -43,6 +43,7 @@ markers=(
   "--uitest-home-fixtures"
   "--uitest-home-corrupt"
   "--uitest-book-requests"
+  "--uitest-home-camera"
   "--uitest-delete-account-succeeds"
   "--uitest-delete-account-password"
   "omnibus.debug.screen"

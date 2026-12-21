@@ -124,7 +124,8 @@ final class HomeUITests: XCTestCase {
             XCTWaiter().wait(for: [refocused], timeout: 2), .timedOut, "coming back to Search shouldn't take focus again")
     }
     func testTheScannerWidgetsGlyphOnlyScanButtonStaysAVoiceOverButton() throws {
-        let app = launch()
+        // The simulator has no camera, so the launch says it has one for Scanner to be offered.
+        let app = launch(["--uitest-home-camera"])
         addWidget("scanner", size: "2x1", in: app)
         XCTAssertTrue(
             app.buttons["Scan a barcode"].firstMatch.waitForExistence(timeout: 5),
