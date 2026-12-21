@@ -582,7 +582,7 @@ struct SeriesWidgetTests {
 
     @Test("the control opens the reader for an epub, even with an audiobook too")
     func theControlOpensTheReaderForAnEpub() {
-        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["epub", "m4b"])) == .reader)
+        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["epub", "m4b"]), reading: nil) == .reader)
     }
 
     @Test("the row keeps the next book's reading, which says where the control resumes")
@@ -597,19 +597,39 @@ struct SeriesWidgetTests {
     func theControlOpensThePlayerWhenThePlaceIsInTheAudiobook() {
         let book = seriesBook("x", index: nil, formats: ["epub", "m4b"])
         let place = SeriesBookReading(bookUUID: "x", status: "reading", percent: 40, format: .audio, bookFileID: 42)
-        #expect(seriesOpen(for: book, reading: place) == .player)
+        #expect(seriesOpen(for: book, reading: place) == .player(fileID: 42))
+    }
+
+    @Test("the control opens the book's page for an audio place on a book with no files")
+    func theBookPageForAnAudioPlaceOnABookWithNoFiles() {
+        let place = SeriesBookReading(bookUUID: "x", status: "reading", percent: 40, format: .audio, bookFileID: 42)
+        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: []), reading: place) == .bookDetail)
+    }
+
+    @Test("the control opens the reader for an ebook place on a PDF with an audiobook")
+    func theReaderForAnEbookPlaceOnAPdfWithAnAudiobook() {
+        let place = SeriesBookReading(bookUUID: "x", status: "reading", percent: 40, format: .epub, bookFileID: 7)
+        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["pdf", "m4b"]), reading: place) == .reader)
+    }
+
+    @Test("the player gets a file only for a place in the audiobook")
+    func thePlayerGetsAFileOnlyForAnAudioPlace() {
+        let audiobook = seriesBook("x", index: nil, formats: ["m4b"])
+        let ebookPlace = SeriesBookReading(bookUUID: "x", status: "reading", percent: 40, format: .epub, bookFileID: 7)
+        #expect(seriesOpen(for: audiobook, reading: ebookPlace) == .player(fileID: nil))
+        #expect(seriesOpen(for: audiobook, reading: nil) == .player(fileID: nil))
     }
 
     @Test("the control opens the player for an audiobook only, or one whose ebook the reader can't open")
     func thePlayerForAnAudiobookOnly() {
-        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["m4b"])) == .player)
-        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["pdf", "m4b"])) == .player)
+        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["m4b"]), reading: nil) == .player(fileID: nil))
+        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["pdf", "m4b"]), reading: nil) == .player(fileID: nil))
     }
 
     @Test("the control opens the book's page when neither the reader nor the player can")
     func theBookPageForNeither() {
-        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["cbz"])) == .bookDetail)
-        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: [])) == .bookDetail)
+        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["cbz"]), reading: nil) == .bookDetail)
+        #expect(seriesOpen(for: seriesBook("x", index: nil, formats: []), reading: nil) == .bookDetail)
     }
 
     @Test("one series up to 3x1 and two at 2x2 and 3x2")

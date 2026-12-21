@@ -10,9 +10,9 @@ enum SeriesControl: Equatable {
     case start, resume
 }
 
-/// Where the control sends the reader.
+/// Where the control sends the reader; the player gets a file only when the reader's place is in one.
 enum SeriesOpen: Equatable {
-    case reader, player, bookDetail
+    case reader, player(fileID: Int64?), bookDetail
 }
 
 /// One series as its row shows it.
@@ -23,11 +23,12 @@ struct SeriesRow: Equatable {
     var nextTitle: String
     /// One per book in reading order, true for a book the reader has finished.
     var segments: [Bool]
-    var control: SeriesControl
     var nextBook: Book?
     /// The reader's place in the next book, which says whether to resume in the reader or the player.
     var nextReading: SeriesBookReading?
     var books: [Book]
+
+    var control: SeriesControl { nextReading?.percent == nil ? .start : .resume }
 }
 
 func seriesRow(_ series: SeriesInProgress) -> SeriesRow {
@@ -39,16 +40,19 @@ func seriesRow(_ series: SeriesInProgress) -> SeriesRow {
         nextNumber: next?.seriesIndex?.nilIfBlank ?? String((index ?? -1) + 1),
         nextTitle: next?.displayTitle ?? "",
         segments: series.books.map { state($0.uuid)?.status == "finished" },
-        control: state(series.nextBookUUID)?.percent == nil ? .start : .resume,
         nextBook: next, nextReading: state(series.nextBookUUID), books: series.books)
 }
 
-/// The player when the reader's place is in the audiobook, as `resumeFromHome` decides; else the reader
-/// for an EPUB, else the player for an audiobook, else the book's page.
-func seriesOpen(for book: Book, reading: SeriesBookReading? = nil) -> SeriesOpen {
-    if let format = reading?.format, book.resumeFormat(for: format) == .audio { return .player }
+/// Where the reader's place says to resume, as `resumeFromHome` decides, when the book has a file for it;
+/// else the reader for an EPUB, else the player for an audiobook, else the book's page.
+func seriesOpen(for book: Book, reading: SeriesBookReading?) -> SeriesOpen {
+    switch reading?.format {
+    case .audio where book.hasAudiobook: return .player(fileID: reading?.bookFileID)
+    case .epub where book.hasEbook: return .reader
+    default: break
+    }
     if book.hasEpub { return .reader }
-    if book.hasAudiobook { return .player }
+    if book.hasAudiobook { return .player(fileID: nil) }
     return .bookDetail
 }
 
@@ -189,7 +193,7 @@ struct SeriesWidget: View {
         Haptics.tap()
         switch seriesOpen(for: book, reading: reading) {
         case .reader: Presentation.shared.openReader(book)
-        case .player: Presentation.shared.openPlayer(book, fileID: reading?.bookFileID)
+        case let .player(fileID): Presentation.shared.openPlayer(book, fileID: fileID)
         case .bookDetail: openDestination(.book(uuid: book.uuid))
         }
     }
