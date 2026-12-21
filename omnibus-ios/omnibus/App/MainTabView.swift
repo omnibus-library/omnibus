@@ -177,7 +177,7 @@ struct MainTabView: View {
         case .home:
             tabRoot(.home, HomeView(path: $paths.home, isSelected: selection == .home))
         case .library:
-            tabRoot(.library, LibraryView(addSheetPresented: $addSheetPresented, path: $paths.library))
+            tabRoot(.library, LibraryView(addSheetPresented: $addSheetPresented, path: $paths.library, isSelected: selection == .library))
         case .search:
             tabRoot(.search, SearchTab(path: $paths.search))
         case .stats:

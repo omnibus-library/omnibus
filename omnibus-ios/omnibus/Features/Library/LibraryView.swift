@@ -32,21 +32,24 @@ final class LibraryModel {
 
     /// Restored from `defaults` at init and written back on every change, so
     /// the menu's checkmark and the grid order survive a relaunch (#2347).
+    /// Each is saved on its own, so Home's widget sort on screen never overwrites the other.
     var sort: SortKey {
         didSet {
-            guard sort != oldValue, !isApplyingRequestedSort else { return }
-            persistSort()
+            guard sort != oldValue, !isSwappingSort else { return }
+            defaults.set(sort.rawValue, forKey: LibrarySortPreference.sortKey)
             Task { await reload() }
         }
     }
     var direction: SortDirection {
         didSet {
-            guard direction != oldValue, !isApplyingRequestedSort else { return }
-            persistSort()
+            guard direction != oldValue, !isSwappingSort else { return }
+            defaults.set(direction.rawValue, forKey: LibrarySortPreference.directionKey)
             Task { await reload() }
         }
     }
-    @ObservationIgnored private var isApplyingRequestedSort = false
+    @ObservationIgnored private var isSwappingSort = false
+    /// Whether Home's Library widget sort is on screen in place of the reader's saved one.
+    @ObservationIgnored private var isShowingRequestedSort = false
     private let defaults: UserDefaults
     /// The library filter, one list shared with every shelf page.
     let filterStore: LibraryFilterStore
@@ -60,17 +63,25 @@ final class LibraryModel {
         watchClauses()
     }
 
-    private func persistSort() {
-        LibrarySortPreference(sort: sort, direction: direction).save(to: defaults)
-    }
-
     /// Shows Home's Library widget sort for this visit, reloading once, without saving it as the reader's own.
     func applyRequestedSort(_ requested: LibrarySortPreference) {
-        guard requested.sort != sort || requested.direction != direction else { return }
-        isApplyingRequestedSort = true
-        sort = requested.sort
-        direction = requested.direction
-        isApplyingRequestedSort = false
+        isShowingRequestedSort = true
+        swapSort(to: requested)
+    }
+
+    /// The widget's sort lasts one visit: leaving the tab brings the reader's saved sort back.
+    func endRequestedSortVisit() {
+        guard isShowingRequestedSort else { return }
+        isShowingRequestedSort = false
+        swapSort(to: LibrarySortPreference.load(from: defaults))
+    }
+
+    private func swapSort(to pref: LibrarySortPreference) {
+        guard pref.sort != sort || pref.direction != direction else { return }
+        isSwappingSort = true
+        sort = pref.sort
+        direction = pref.direction
+        isSwappingSort = false
         Task { await reload() }
     }
 
@@ -359,10 +370,13 @@ struct LibraryView: View {
     @Binding var addSheetPresented: Bool
     /// Owned by `MainTabView` — see `isImmersiveDetail` there.
     @Binding var path: [Destination]
+    /// Whether the Library tab is the one showing, so a visit ends on the tab change, not when a book is pushed.
+    var isSelected: Bool
 
-    init(addSheetPresented: Binding<Bool>, path: Binding<[Destination]>) {
+    init(addSheetPresented: Binding<Bool>, path: Binding<[Destination]>, isSelected: Bool) {
         _addSheetPresented = addSheetPresented
         _path = path
+        self.isSelected = isSelected
     }
 
     @Environment(\.palette) private var palette
@@ -449,6 +463,9 @@ struct LibraryView: View {
             guard let requested else { return }
             presentation.requestedLibrarySort = nil
             model.applyRequestedSort(requested)
+        }
+        .onChange(of: isSelected) { _, selected in
+            if !selected { model.endRequestedSortVisit() }
         }
         // Background poll, mirroring the web client's sync tick. Tied to the
         // view's lifetime, so it pauses whenever the library isn't on screen.
