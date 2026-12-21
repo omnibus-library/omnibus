@@ -148,6 +148,11 @@ enum RequestsFlow {
 
     // MARK: - The Request a book sheet
 
+    /// Whether Request a book may open now: a reader who can start requests, online, once the list has loaded.
+    static func canAdd(viewer: RequestViewer?, isOnline: Bool, listings: [RequestListing]?) -> Bool {
+        viewer?.canStart == true && isOnline && listings != nil
+    }
+
     /// What a library book calls for on the Add sheet.
     enum AddAction: Equatable {
         /// Its request is going: open it.

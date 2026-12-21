@@ -400,6 +400,9 @@ final class Presentation {
     /// Whether Search should come up with its field ready to type in, set by Home's Search widget; taken by Search.
     var searchFocusRequested = false
 
+    /// Whether Requests should come up with the Request a book sheet, set by Home's Requests widget; taken by Requests.
+    var requestSheetRequested = false
+
     /// A book the reader or player was asked for and can't have. Presented as
     /// an alert rather than opened, so the answer arrives on the tap instead of
     /// as a spinner that never resolves.

@@ -81,6 +81,12 @@ struct RequestsWidget: View {
 
     private func open() { openDestination(.requests) }
 
+    /// Requests with the Request a book sheet up.
+    private func openRequestSheet() {
+        Presentation.shared.requestSheetRequested = true
+        open()
+    }
+
     @ViewBuilder
     private func content(_ data: RequestsData, slices: [PieSlice]) -> some View {
         let total = slices.reduce(0) { $0 + $1.count }
@@ -164,7 +170,7 @@ struct RequestsWidget: View {
     }
 
     private var requestButton: some View {
-        Button(action: open) {
+        Button(action: openRequestSheet) {
             Text("+ Request a book")
                 .font(.ui(12, weight: .semibold))
                 .foregroundStyle(palette.ink1Color)

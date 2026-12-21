@@ -170,6 +170,23 @@ struct RequestsFlowTests {
         }
     }
 
+    struct AddGate {
+        @Test func opensForAStarterWhoIsOnlineOnceTheListHasLoaded() {
+            #expect(RequestsFlow.canAdd(viewer: adaViewer, isOnline: true, listings: []))
+        }
+
+        @Test(arguments: [
+            (RequestViewer.nobody, true, [RequestListing]()),
+            (adaViewer, false, [RequestListing]()),
+            (adaViewer, true, nil),
+        ] as [(RequestViewer?, Bool, [RequestListing]?)])
+        func staysShutForANonStarterOfflineOrBeforeTheListLoads(
+            viewer: RequestViewer?, isOnline: Bool, listings: [RequestListing]?
+        ) {
+            #expect(!RequestsFlow.canAdd(viewer: viewer, isOnline: isOnline, listings: listings))
+        }
+    }
+
     struct AddSheet {
         @Test func namesEveryBookWithAnEbookRequestStillGoing() {
             let listings = [
