@@ -712,3 +712,32 @@ struct SeriesWidgetTests {
         #expect(WidgetSize.allCases.filter { showsSeriesControl(size: $0) } == [.threeByOne, .threeByTwo])
     }
 }
+
+@Suite("Home's glyphs")
+struct HomeGlyphTests {
+    @Test("each widget's header draws the comps' Omnibus glyph")
+    func eachHeaderDrawsTheCompsGlyph() {
+        let glyphs = Dictionary(uniqueKeysWithValues: HomeWidgetKind.allCases.map { ($0.rawValue, $0.glyph) })
+        #expect(glyphs == [
+            "current_read": .book, "clubs": .people, "requests": .download, "wishlist": .heart, "stats": .barChart,
+            "library": .book, "shelves": .shelf, "series": .stack, "search": .search, "scanner": .scan,
+        ])
+    }
+
+    @Test("a 1x1 Stats widget marks its figure with the comps' glyph")
+    func aOneByOneStatsMarksItsFigure() {
+        let glyphs = Dictionary(uniqueKeysWithValues: StatsFigure.allCases.map {
+            ($0.rawValue, statsFigureGlyph(figure: $0, size: .oneByOne))
+        })
+        #expect(glyphs == [
+            "streak": .sparkle, "books_this_year": .finished, "minutes_today": .barChart,
+            "hours_this_month": .barChart, "sessions_this_week": .note,
+        ])
+    }
+
+    @Test("a Stats widget larger than 1x1 has no figure glyph in its header")
+    func onlyAOneByOneStatsHasAFigureGlyph() {
+        let sizes = WidgetSize.allCases.filter { statsFigureGlyph(figure: .streak, size: $0) != nil }
+        #expect(sizes == [.oneByOne])
+    }
+}

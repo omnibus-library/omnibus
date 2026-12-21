@@ -27,6 +27,17 @@ enum StatsMonthBlock: Equatable {
     case hoursThisMonth(Double)
 }
 
+/// The glyph a 1x1 marks its figure with at the header's trailing edge; larger cards have room to say it in words.
+func statsFigureGlyph(figure: StatsFigure, size: WidgetSize) -> HomeGlyphShape? {
+    guard size == .oneByOne else { return nil }
+    switch figure {
+    case .streak: return .sparkle
+    case .booksThisYear: return .finished
+    case .minutesToday, .hoursThisMonth: return .barChart
+    case .sessionsThisWeek: return .note
+    }
+}
+
 func roundedToTenth(_ value: Double) -> Double { (value * 10).rounded() / 10 }
 
 /// The headline `figure` reads off `summary`, which was loaded for that figure's range.
@@ -134,7 +145,11 @@ struct StatsWidget: View {
     private var figure: StatsFigure { StatsFigure.from(item.optionValue) }
 
     var body: some View {
-        WidgetFrame(item: item, state: state, open: open, retry: retry) { data in
+        WidgetFrame(
+            item: item, state: state,
+            trailing: { _ in statsFigureGlyph(figure: figure, size: item.size).map(WidgetHeaderTrailing.glyph) },
+            open: open, retry: retry
+        ) { data in
             let text = statsText(
                 statsHeadline(figure: figure, summary: data.figure), size: item.size, asOf: data.figure.asOfDay)
             Button(action: open) { content(data, text: text) }

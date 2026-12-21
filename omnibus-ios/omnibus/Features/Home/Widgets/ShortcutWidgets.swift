@@ -17,11 +17,10 @@ struct SearchWidget: View {
         ) { _ in
             Button(action: open) {
                 if item.size == .oneByOne {
-                    ShortcutGlyph(symbol: "magnifyingglass", name: "Search")
+                    ShortcutGlyph(glyph: .search, name: "Search")
                 } else {
                     HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 15, weight: .semibold))
+                        HomeGlyph(.search, size: 18)
                             .foregroundStyle(palette.ink3Color)
                         Text("Books, authors, notes\u{2026}")
                             .font(.ui(14))
@@ -59,7 +58,7 @@ struct ScannerWidget: View {
             open: scan, retry: {}
         ) { _ in
             if item.size == .oneByOne {
-                Button(action: scan) { ShortcutGlyph(symbol: "barcode.viewfinder", name: "Scanner") }
+                Button(action: scan) { ShortcutGlyph(glyph: .scan, name: "Scanner") }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Scanner")
             } else {
@@ -70,8 +69,7 @@ struct ScannerWidget: View {
                         .lineLimit(3)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button(action: scan) {
-                        Image(systemName: "barcode.viewfinder")
-                            .font(.system(size: 24, weight: .regular))
+                        HomeGlyph(.scan, size: 24)
                             .foregroundStyle(palette.accentInkColor)
                             .frame(width: 48, height: 48)
                             .background(Circle().fill(palette.accentColor))
@@ -87,15 +85,14 @@ struct ScannerWidget: View {
 
 /// An accent icon over a name, a 1x1 shortcut's whole face.
 private struct ShortcutGlyph: View {
-    let symbol: String
+    let glyph: HomeGlyphShape
     let name: String
 
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(spacing: 6) {
-            Image(systemName: symbol)
-                .font(.system(size: 28, weight: .semibold))
+            HomeGlyph(glyph, size: 30)
                 .foregroundStyle(palette.accentColor)
             Text(name)
                 .font(.ui(13, weight: .semibold))

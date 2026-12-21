@@ -23,19 +23,18 @@ extension HomeWidgetKind {
         }
     }
 
-    /// The SF Symbol drawn in the widget's header.
-    var icon: String {
+    /// The glyph drawn in the widget's header.
+    var glyph: HomeGlyphShape {
         switch self {
-        case .currentRead: "book"
-        case .clubs: "person.2"
-        case .requests: "arrow.down.circle"
-        case .wishlist: "heart"
-        case .stats: "chart.bar"
-        case .library: "books.vertical"
-        case .shelves: "square.stack"
-        case .series: "square.stack.3d.up"
-        case .search: "magnifyingglass"
-        case .scanner: "barcode.viewfinder"
+        case .currentRead, .library: .book
+        case .clubs: .people
+        case .requests: .download
+        case .wishlist: .heart
+        case .stats: .barChart
+        case .shelves: .shelf
+        case .series: .stack
+        case .search: .search
+        case .scanner: .scan
         }
     }
 }
@@ -68,6 +67,8 @@ enum WidgetHeaderTrailing {
     case label(String)
     /// A quiet count, such as "14 books".
     case count(String)
+    /// An accent glyph, such as the figure a 1x1 Stats shows.
+    case glyph(HomeGlyphShape)
 }
 
 struct WidgetFrame<Value, Content: View>: View {
@@ -109,10 +110,8 @@ struct WidgetFrame<Value, Content: View>: View {
     private func header(trailing: WidgetHeaderTrailing?) -> some View {
         Button(action: open) {
             HStack(spacing: 6) {
-                Image(systemName: item.kind.icon)
-                    .font(.system(size: 14, weight: .semibold))
+                HomeGlyph(item.kind.glyph, size: 18)
                     .foregroundStyle(palette.accentColor)
-                    .frame(width: 18, height: 18)
                 Text(item.kind.title)
                     .font(.ui(13, weight: .semibold))
                     .foregroundStyle(palette.ink0Color)
@@ -148,6 +147,9 @@ struct WidgetFrame<Value, Content: View>: View {
                 .font(.ui(11))
                 .foregroundStyle(palette.ink2Color)
                 .lineLimit(1)
+        case let .glyph(shape):
+            HomeGlyph(shape, size: 16)
+                .foregroundStyle(palette.accentColor)
         case nil:
             EmptyView()
         }

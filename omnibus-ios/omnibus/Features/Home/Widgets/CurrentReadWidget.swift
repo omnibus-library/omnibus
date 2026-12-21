@@ -269,8 +269,7 @@ private struct CompactCard: View {
             if fraction != nil { bar }
             Button { resumeFromHome(point) } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: book.resumeFormat(for: point.record.format) == .audio ? "play.fill" : "book.fill")
-                        .font(.system(size: 12, weight: .bold))
+                    HomeGlyph(book.resumeFormat(for: point.record.format) == .audio ? .play : .book, size: 16)
                     Text(resumeLabel(for: point))
                         .font(.ui(13, weight: .semibold))
                 }

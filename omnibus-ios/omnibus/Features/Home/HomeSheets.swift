@@ -141,8 +141,7 @@ struct SizePicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                Image(systemName: kind.icon)
-                    .font(.system(size: 16, weight: .semibold))
+                HomeGlyph(kind.glyph, size: 16)
                     .foregroundStyle(palette.accentColor)
                 Text(kind.title)
                     .font(.display(22, weight: .semibold))
@@ -296,8 +295,7 @@ private struct WidgetPlate: View {
             .frame(width: width + 22 * scale, height: height + 22 * scale)
             .overlay {
                 VStack(spacing: 4) {
-                    Image(systemName: kind.icon)
-                        .font(.system(size: 18 * scale + 2, weight: .semibold))
+                    HomeGlyph(kind.glyph, size: 18 * scale + 2)
                         .foregroundStyle(palette.accentColor)
                     if size.columns > 1 {
                         Text(kind.title)

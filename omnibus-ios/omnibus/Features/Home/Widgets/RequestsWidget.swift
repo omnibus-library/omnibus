@@ -176,13 +176,16 @@ struct RequestsWidget: View {
 
     private var requestButton: some View {
         Button(action: openRequestSheet) {
-            Text("+ Request a book")
-                .font(.ui(12, weight: .semibold))
-                .foregroundStyle(palette.ink1Color)
-                .frame(maxWidth: .infinity, minHeight: 32)
-                .overlay(Capsule().strokeBorder(palette.lineColor, lineWidth: 1))
-                .padding(.vertical, 6)
-                .contentShape(Rectangle())
+            HStack(spacing: 6) {
+                HomeGlyph(.plus, size: 16)
+                Text("Request a book")
+                    .font(.ui(12, weight: .semibold))
+            }
+            .foregroundStyle(palette.ink1Color)
+            .frame(maxWidth: .infinity, minHeight: 32)
+            .overlay(Capsule().strokeBorder(palette.lineColor, lineWidth: 1))
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .padding(.vertical, -6)
