@@ -67,8 +67,6 @@ enum WidgetHeaderTrailing {
     case label(String)
     /// A quiet count, such as "14 books".
     case count(String)
-    /// An accent glyph, such as the figure a 1x1 Stats shows.
-    case glyph(HomeGlyphShape)
 }
 
 struct WidgetFrame<Value, Content: View>: View {
@@ -147,9 +145,6 @@ struct WidgetFrame<Value, Content: View>: View {
                 .font(.ui(11))
                 .foregroundStyle(palette.ink2Color)
                 .lineLimit(1)
-        case let .glyph(shape):
-            HomeGlyph(shape, size: 16)
-                .foregroundStyle(palette.accentColor)
         case nil:
             EmptyView()
         }

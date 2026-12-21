@@ -754,7 +754,7 @@ struct HomeGlyphTests {
     @Test("a 1x1 Stats widget marks its figure with the comps' glyph")
     func aOneByOneStatsMarksItsFigure() {
         let glyphs = Dictionary(uniqueKeysWithValues: StatsFigure.allCases.map {
-            ($0.rawValue, statsFigureGlyph(figure: $0, size: .oneByOne))
+            ($0.rawValue, statsFigureGlyph($0))
         })
         #expect(glyphs == [
             "streak": .sparkle, "books_this_year": .finished, "minutes_today": .barChart,
@@ -762,10 +762,10 @@ struct HomeGlyphTests {
         ])
     }
 
-    @Test("a Stats widget larger than 1x1 has no figure glyph in its header")
-    func onlyAOneByOneStatsHasAFigureGlyph() {
-        let sizes = WidgetSize.allCases.filter { statsFigureGlyph(figure: .streak, size: $0) != nil }
-        #expect(sizes == [.oneByOne])
+    @Test("the figure glyph shows only where the 1x1's content is at least 80pt wide")
+    func theFigureGlyphNeedsEightyPointsOfRoom() {
+        #expect(statsFigureGlyphFits(width: 80))
+        #expect(!statsFigureGlyphFits(width: 79.5))
     }
 }
 

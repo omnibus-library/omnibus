@@ -27,16 +27,18 @@ enum StatsMonthBlock: Equatable {
     case hoursThisMonth(Double)
 }
 
-/// The glyph a 1x1 marks its figure with at the header's trailing edge; larger cards have room to say it in words.
-func statsFigureGlyph(figure: StatsFigure, size: WidgetSize) -> HomeGlyphShape? {
-    guard size == .oneByOne else { return nil }
+/// The glyph a 1x1 marks its figure with, beside the big number; larger cards say it in words.
+func statsFigureGlyph(_ figure: StatsFigure) -> HomeGlyphShape {
     switch figure {
-    case .streak: return .sparkle
-    case .booksThisYear: return .finished
-    case .minutesToday, .hoursThisMonth: return .barChart
-    case .sessionsThisWeek: return .note
+    case .streak: .sparkle
+    case .booksThisYear: .finished
+    case .minutesToday, .hoursThisMonth: .barChart
+    case .sessionsThisWeek: .note
     }
 }
+
+/// Whether a 1x1's content is wide enough for the figure glyph beside its number.
+func statsFigureGlyphFits(width: CGFloat) -> Bool { width >= 80 }
 
 func roundedToTenth(_ value: Double) -> Double { (value * 10).rounded() / 10 }
 
@@ -145,11 +147,7 @@ struct StatsWidget: View {
     private var figure: StatsFigure { StatsFigure.from(item.optionValue) }
 
     var body: some View {
-        WidgetFrame(
-            item: item, state: state,
-            trailing: { _ in statsFigureGlyph(figure: figure, size: item.size).map(WidgetHeaderTrailing.glyph) },
-            open: open, retry: retry
-        ) { data in
+        WidgetFrame(item: item, state: state, open: open, retry: retry) { data in
             let text = statsText(
                 statsHeadline(figure: figure, summary: data.figure), size: item.size, asOf: data.figure.asOfDay)
             Button(action: open) { content(data, text: text) }
@@ -168,19 +166,29 @@ struct StatsWidget: View {
         let streak = summary.currentStreakDays > 0 && figure != .streak ? summary.currentStreakDays : nil
         switch item.size {
         case .oneByOne:
-            VStack(alignment: .leading, spacing: 1) {
-                Spacer(minLength: 0)
-                Text(text.value)
-                    .font(.display(30, weight: .semibold))
-                    .foregroundStyle(palette.ink0Color)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text(text.caption)
-                    .font(.ui(11))
-                    .foregroundStyle(palette.ink2Color)
-                    .lineLimit(2)
+            GeometryReader { space in
+                VStack(alignment: .leading, spacing: 1) {
+                    Spacer(minLength: 0)
+                    // The figure's glyph at the card's trailing edge, level with the number, where the card has room.
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(text.value)
+                            .font(.display(30, weight: .semibold))
+                            .foregroundStyle(palette.ink0Color)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if statsFigureGlyphFits(width: space.size.width) {
+                            HomeGlyph(statsFigureGlyph(figure), size: 16)
+                                .foregroundStyle(palette.accentColor)
+                        }
+                    }
+                    Text(text.caption)
+                        .font(.ui(11))
+                        .foregroundStyle(palette.ink2Color)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         case .twoByOne, .threeByOne:
             HStack(alignment: .bottom, spacing: 8) {
                 // The streak goes when the card runs short.
