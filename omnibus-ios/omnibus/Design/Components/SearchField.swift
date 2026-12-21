@@ -9,6 +9,15 @@
 
 import SwiftUI
 
+extension Binding where Value == Bool {
+    /// Whether the flag was set, clearing it so the request is taken once.
+    func take() -> Bool {
+        guard wrappedValue else { return false }
+        wrappedValue = false
+        return true
+    }
+}
+
 struct SearchField: View {
     @Binding var text: String
     var prompt: String
@@ -41,12 +50,16 @@ struct SearchField: View {
             }
         }
         .animation(Motion.snap, value: isActive)
-        .task(id: wantsFocus.wrappedValue) {
-            guard wantsFocus.wrappedValue else { return }
-            // Focus set in the same pass a screen appears in is dropped.
-            do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+        .onChange(of: wantsFocus.wrappedValue, initial: true) { _, _ in
+            if wantsFocus.take() { focusSoon() }
+        }
+    }
+
+    private func focusSoon() {
+        // Focus set in the same pass a screen appears in is dropped.
+        Task {
+            try? await Task.sleep(for: .milliseconds(150))
             focused = true
-            wantsFocus.wrappedValue = false
         }
     }
 
