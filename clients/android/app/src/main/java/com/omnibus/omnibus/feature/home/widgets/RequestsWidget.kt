@@ -180,14 +180,16 @@ private fun RequestsContent(item: HomeItem, data: WidgetData.Requests, viewer: R
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val pie = minOf(PieSmall, room).coerceAtLeast(PieMin)
+                    val newest = requestsListing(data.listings, scope, viewer, 1).firstOrNull().takeIf { size == WidgetSize.ThreeByOne }
                     Pie(slices, pie)
-                    if (size == WidgetSize.TwoByOne) {
-                        Legend(slices, columns = 2, Modifier.weight(1f))
-                    } else {
-                        // The legend is as wide as its words, and the newest request gives way to it only down to its own minimum.
-                        Legend(slices, columns = 2, Modifier.widthIn(max = (width - pie - Spacing.sm * 2 - NewestRequestMinWidth).coerceAtLeast(0.dp)))
-                        requestsListing(data.listings, scope, viewer, 1).firstOrNull()?.let { NewestRequest(it, viewer, Modifier.weight(1f)) }
+                    // Beside a newest request the legend is as wide as its words, which give way to it only down to its own minimum.
+                    val legend = when {
+                        size == WidgetSize.TwoByOne -> Modifier.weight(1f)
+                        newest == null -> Modifier.weight(1f, fill = false)
+                        else -> Modifier.widthIn(max = (width - pie - Spacing.sm * 2 - NewestRequestMinWidth).coerceAtLeast(0.dp))
                     }
+                    Legend(slices, columns = 2, legend)
+                    newest?.let { NewestRequest(it, viewer, Modifier.weight(1f)) }
                 }
 
                 WidgetSize.TwoByTwo, WidgetSize.ThreeByTwo -> TallRequests(slices, data, viewer, scope, intents, size, room)
