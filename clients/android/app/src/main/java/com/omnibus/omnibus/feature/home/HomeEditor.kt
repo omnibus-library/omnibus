@@ -64,11 +64,16 @@ fun dropIndex(rects: List<Rect>, point: Offset): Int =
 /**
  * The place in [shown] to move [lifted] to with the finger at [point], or null to leave it: the widget under the finger's, taken
  * only when re-packing with that move puts [lifted] nearer the finger. Otherwise a wider neighbour slides back under the finger
- * and the two swap on every touch update. [rectsFor] is the boxes of a list of widgets, in its order, as Home would lay it out.
+ * and the two swap on every touch update. [here] is the boxes of [shown] as laid out, and [rectsFor] those of another order.
  */
-internal fun dropTarget(lifted: HomeItem, shown: List<HomeItem>, point: Offset, rectsFor: (List<HomeItem>) -> List<Rect>): Int? {
+internal fun dropTarget(
+    lifted: HomeItem,
+    shown: List<HomeItem>,
+    point: Offset,
+    here: List<Rect>,
+    rectsFor: (List<HomeItem>) -> List<Rect>,
+): Int? {
     val current = shown.indexOf(lifted).takeIf { it >= 0 } ?: return null
-    val here = rectsFor(shown)
     val target = dropIndex(here, point)
     if (target == current) return null
     val there = rectsFor(shown.movedTo(lifted, target))
