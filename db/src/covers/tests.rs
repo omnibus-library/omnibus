@@ -487,6 +487,26 @@ async fn backfill_accents_fills_a_book_shown_only_by_an_override_cover() {
     assert_eq!(book_accent(&pool, id).await, Some(accent_of(&blue)));
 }
 
+#[tokio::test]
+async fn backfill_accents_recomputes_a_stale_color_under_an_override_cover() {
+    let _covers = CoversTempDir::new("backfill_accents_stale");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let red = solid_color_png(200, 60, 50, 64, 96);
+    let blue = solid_color_png(40, 80, 200, 64, 96);
+    let (id, uuid) = seed_book_with_cover(&pool, &red).await;
+    let user_id = seed_user(&pool, "admin").await;
+    write_override_cover(&uuid, "image/png", &blue).unwrap();
+    upsert_metadata_overrides(&pool, &uuid, &MetadataOverrides::default(), true, user_id)
+        .await
+        .unwrap();
+    // What an upload left before the color followed the cover: the scanned cover's.
+    set_accent(&pool, &uuid, Some(&accent_of(&red))).await;
+
+    backfill_accents(&pool).await.unwrap();
+
+    assert_eq!(book_accent(&pool, id).await, Some(accent_of(&blue)));
+}
+
 /// Encode a solid-colour raster of the given size, for the normalization
 /// tests below. WebP is decode-only in our `image` feature set, so a real
 /// WebP fixture has to come from bytes rather than an encoder — see

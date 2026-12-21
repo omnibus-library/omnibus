@@ -4,7 +4,7 @@
 //! `books.has_cover` tracks whether a file should exist; a missing file on
 //! disk is treated as "no cover" (404), not an error. `refresh_accent` keeps
 //! `books.accent_color` in step with whichever cover a book shows, and
-//! `backfill_accents` gives one to every book that shows a cover but has none.
+//! `backfill_accents` heals books whose color is missing or follows another cover.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -425,14 +425,16 @@ pub async fn refresh_accent(pool: &SqlitePool, book_id: i64) -> Result<(), Cover
     Ok(())
 }
 
-/// Give every book that shows a cover but has no color one from that cover. Library-wide
-/// rather than per scan root: fileless books sit under a pseudo-root no scan matches.
+/// Give every book that shows a cover but has no color one from that cover, and recompute
+/// the color of every book under an uploaded cover (an upload made before colors followed
+/// it left the scanned cover's). Library-wide rather than per scan root: fileless books sit
+/// under a pseudo-root no scan matches.
 pub(crate) async fn backfill_accents(pool: &SqlitePool) -> anyhow::Result<()> {
     let book_ids: Vec<i64> = sqlx::query_scalar(
         "SELECT b.id FROM books b
            LEFT JOIN metadata_overrides mo ON mo.book_uuid = b.uuid
-          WHERE b.accent_color IS NULL
-            AND (b.has_cover = 1 OR COALESCE(mo.has_cover_override, 0) = 1)",
+          WHERE COALESCE(mo.has_cover_override, 0) = 1
+             OR (b.accent_color IS NULL AND b.has_cover = 1)",
     )
     .fetch_all(pool)
     .await
