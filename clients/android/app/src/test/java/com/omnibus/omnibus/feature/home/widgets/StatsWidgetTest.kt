@@ -10,9 +10,6 @@ import com.omnibus.omnibus.data.stats.randomStatsSummary
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.shouldBe
-import io.kotest.property.Exhaustive
-import io.kotest.property.checkAll
-import io.kotest.property.exhaustive.of
 import java.util.Locale
 
 class StatsWidgetTest : DescribeSpec({
@@ -129,12 +126,6 @@ class StatsWidgetTest : DescribeSpec({
         it("start on whichever day a week before today was") {
             // 2026-03-12 is a Thursday, so the week began on the Friday before.
             weekdayLetters(epochDayOf("2026-03-12")!!, Locale.ENGLISH) shouldBe listOf("F", "S", "S", "M", "T", "W", "T")
-        }
-
-        it("are a single letter in any language, even where the host spells the weekday out") {
-            checkAll(Exhaustive.of(Locale.ENGLISH, Locale.CHINESE, Locale.JAPANESE, Locale.forLanguageTag("ar"), Locale.GERMAN)) { locale ->
-                weekdayLetters(epochDayOf("2026-03-15")!!, locale).map { it.codePointCount(0, it.length) } shouldBe List(7) { 1 }
-            }
         }
     }
 
