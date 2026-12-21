@@ -390,19 +390,22 @@ impl Worker {
         )
     }
 
-    /// `Task::BackfillCovers`: re-extract covers the indexer left blank.
+    /// `Task::BackfillCovers`: re-extract covers the indexer left blank, then give
+    /// every book showing a cover a color.
     async fn handle_backfill_covers(
         self: &Arc<Self>,
         library_path: String,
         id: TaskId,
     ) -> TaskOutcome {
-        anyhow_outcome(
-            "cover backfill",
+        let result = async {
             crate::indexer::backfill_covers(&self.pool, &library_path, |processed, total, item| {
                 self.report_item_progress(id, processed, total, item);
             })
-            .await,
-        )
+            .await?;
+            crate::covers::backfill_accents(&self.pool).await
+        }
+        .await;
+        anyhow_outcome("cover backfill", result)
     }
 
     /// `Task::BackfillThumbs`: warm the thumbnail cache for stale covers.
