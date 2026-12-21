@@ -434,15 +434,16 @@ pub(crate) async fn backfill_accents(pool: &SqlitePool) -> anyhow::Result<()> {
         "SELECT b.id FROM books b
            LEFT JOIN metadata_overrides mo ON mo.book_uuid = b.uuid
           WHERE COALESCE(mo.has_cover_override, 0) = 1
-             OR (b.accent_color IS NULL AND b.has_cover = 1)",
+             OR (b.accent_color IS NULL AND b.has_cover = 1)
+          ORDER BY b.id",
     )
     .fetch_all(pool)
     .await
     .context("list books missing an accent color")?;
     for book_id in book_ids {
-        refresh_accent(pool, book_id)
-            .await
-            .with_context(|| format!("refresh the accent color of book {book_id}"))?;
+        if let Err(e) = refresh_accent(pool, book_id).await {
+            tracing::warn!(book_id, error = %e, "accent backfill: refresh failed; skipping");
+        }
     }
     Ok(())
 }

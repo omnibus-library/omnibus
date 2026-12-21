@@ -488,6 +488,32 @@ async fn backfill_accents_fills_a_book_shown_only_by_an_override_cover() {
 }
 
 #[tokio::test]
+async fn backfill_accents_skips_a_book_it_cannot_update_and_fills_the_rest() {
+    let _covers = CoversTempDir::new("backfill_accents_skip");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let first_uuid = book_with_png_cover(&pool, "First", "A", Some((64, 96))).await;
+    let second_uuid = book_with_png_cover(&pool, "Second", "B", Some((64, 96))).await;
+    let first_id = set_accent(&pool, &first_uuid, None).await;
+    let second_id = set_accent(&pool, &second_uuid, None).await;
+    // The first book's color write fails, as a locked or corrupt row would.
+    sqlx::query(&format!(
+        "CREATE TRIGGER refuse_accent BEFORE UPDATE OF accent_color ON books
+           WHEN NEW.id = {first_id} BEGIN SELECT RAISE(ABORT, 'refused'); END"
+    ))
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    backfill_accents(&pool).await.unwrap();
+
+    assert_eq!(book_accent(&pool, first_id).await, None);
+    assert_eq!(
+        book_accent(&pool, second_id).await,
+        Some(accent_of(&solid_color_png(10, 10, 200, 64, 96)))
+    );
+}
+
+#[tokio::test]
 async fn backfill_accents_recomputes_a_stale_color_under_an_override_cover() {
     let _covers = CoversTempDir::new("backfill_accents_stale");
     let pool = init_db("sqlite::memory:").await.unwrap();
