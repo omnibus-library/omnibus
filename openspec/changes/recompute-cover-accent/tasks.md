@@ -9,7 +9,7 @@
 
 ## 2. Scans
 
-- [ ] 2.1 Keep an override's color in the ebook and audiobook sync updates, and verify with a sync test that a changed file under an active override keeps the override's accent
+- [x] 2.1 Keep an override's color in the ebook and audiobook sync updates, and verify with a sync test that a changed file under an active override keeps the override's accent
 - [ ] 2.2 Add `backfill_accents` after `backfill_covers` on the worker's cover backfill task, and verify with a backfill test that a book with `has_cover = 1` and a NULL accent gets one
 
 ## 3. Integration
