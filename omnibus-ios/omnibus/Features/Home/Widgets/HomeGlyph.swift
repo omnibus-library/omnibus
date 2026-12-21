@@ -16,7 +16,7 @@ struct HomeGlyph: View {
     let shape: HomeGlyphShape
     let size: CGFloat
 
-    init(_ shape: HomeGlyphShape, size: CGFloat = 18) {
+    init(_ shape: HomeGlyphShape, size: CGFloat) {
         self.shape = shape
         self.size = size
     }
