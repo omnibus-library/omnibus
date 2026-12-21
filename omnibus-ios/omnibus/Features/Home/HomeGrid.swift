@@ -233,6 +233,7 @@ struct HomeWidgetView: View {
 }
 
 /// Opens a book where its position was left, in the reader or the player by its format.
+@MainActor
 func resumeFromHome(_ point: ResumePoint) {
     let book = point.book
     if book.resumeFormat(for: point.record.format) == .audio {
