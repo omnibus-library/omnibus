@@ -1,8 +1,9 @@
 //  ShelvesWidget.swift
 //  The reader's shelves as small fans of covers over their names, favorites
 //  first. One shelf at 2x1, three at 3x1, two at 2x2 and four at 3x2; at 1x1 a
-//  stack of spines, one per shelf in its first book's tone, over how many there
-//  are. A shelf opens its page, the header the shelves.
+//  stack of up to six spines, each in its shelf's first book's tone or else the
+//  shelf's own, over how many there are. A shelf opens its page, the header the
+//  shelves.
 
 import SwiftUI
 
@@ -25,11 +26,20 @@ func shelvesPick(_ previews: [ShelfPreview], size: WidgetSize) -> [ShelfPreview]
     return Array((favorites + others).prefix(shelvesCount(size: size)))
 }
 
-/// A spine's tone for each of the first six shelves: its first cover's, else one from the shelf's name.
-func shelfSpineTones(_ previews: [ShelfPreview]) -> [OKLCH] {
-    previews.prefix(6).map { preview in
-        preview.covers.first.map { CoverIdentity($0).tone }
-            ?? CoverIdentity(uuid: "", title: preview.shelf.name, hasCover: false).tone
+/// One spine of the 1x1's stack: its shelf's tone, and its width and full height from the comp.
+struct ShelfSpine {
+    var tone: OKLCH
+    var width: CGFloat
+    var height: CGFloat
+}
+
+/// A spine for each of the first six shelves, each sized as the comp's and in its first cover's tone, else the shelf's own.
+func shelfSpines(_ previews: [ShelfPreview]) -> [ShelfSpine] {
+    let sizes: [(width: CGFloat, height: CGFloat)] = [(9, 40), (8, 36), (10, 42), (7, 38), (9, 41), (8, 37)]
+    return zip(previews, sizes).map { preview, size in
+        ShelfSpine(
+            tone: preview.covers.first.map { CoverIdentity($0).tone } ?? preview.shelf.tone,
+            width: size.width, height: size.height)
     }
 }
 
@@ -68,7 +78,7 @@ struct ShelvesWidget: View {
         case .oneByOne:
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 6) {
-                    spines(shelfSpineTones(shelves))
+                    spines(shelfSpines(shelves))
                     Text(countLine(shelves.count))
                         .font(.ui(12))
                         .foregroundStyle(palette.ink2Color)
@@ -92,16 +102,14 @@ struct ShelvesWidget: View {
         }
     }
 
-    /// The spines standing on one line, each as tall as the comps' up to 42pt, shorter where the card is.
-    private func spines(_ tones: [OKLCH]) -> some View {
-        let widths: [CGFloat] = [9, 8, 10, 7, 9, 8]
-        let heights: [CGFloat] = [40, 36, 42, 38, 41, 37]
-        return GeometryReader { space in
+    /// The spines standing on one line, as tall as the comp's up to 42pt, shorter where the card is.
+    private func spines(_ stack: [ShelfSpine]) -> some View {
+        GeometryReader { space in
             HStack(alignment: .bottom, spacing: 3) {
-                ForEach(Array(tones.enumerated()), id: \.offset) { index, tone in
+                ForEach(Array(stack.enumerated()), id: \.offset) { _, spine in
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(OKLCH(0.7, tone.c * 0.9, tone.h).color)
-                        .frame(width: widths[index], height: space.size.height * heights[index] / 42)
+                        .fill(OKLCH(0.7, spine.tone.c * 0.9, spine.tone.h).color)
+                        .frame(width: spine.width, height: space.size.height * spine.height / 42)
                 }
             }
             .frame(maxHeight: .infinity, alignment: .bottom)

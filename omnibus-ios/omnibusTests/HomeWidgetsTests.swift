@@ -596,8 +596,8 @@ struct ShelvesWidgetTests {
 
     @Test("the 1x1 draws a spine for each shelf, up to six")
     func theOneByOneDrawsASpinePerShelfUpToSix() {
-        #expect(shelfSpineTones((1...4).map { shelf(Int64($0), favorite: false) }).count == 4)
-        #expect(shelfSpineTones((1...8).map { shelf(Int64($0), favorite: false) }).count == 6)
+        #expect(shelfSpines((1...4).map { shelf(Int64($0), favorite: false) }).count == 4)
+        #expect(shelfSpines((1...8).map { shelf(Int64($0), favorite: false) }).count == 6)
     }
 
     @Test("each spine takes the tone of its shelf's first cover")
@@ -606,13 +606,25 @@ struct ShelvesWidgetTests {
         warm.covers = [accentedBook("w", accent: "oklch(0.6 0.12 40)"), accentedBook("x", accent: "oklch(0.6 0.12 300)")]
         var cool = shelf(2, favorite: false)
         cool.covers = [accentedBook("c", accent: "oklch(0.6 0.12 200)")]
-        #expect(shelfSpineTones([warm, cool]).map(\.h) == [40, 200])
+        #expect(shelfSpines([warm, cool]).map(\.tone.h) == [40, 200])
     }
 
     @Test("a shelf with no covers takes a tone from its name, so two empty shelves differ")
     func anEmptyShelfTakesAToneFromItsName() {
-        let hues = shelfSpineTones([shelf(1, favorite: false), shelf(2, favorite: false)]).map(\.h)
-        #expect(hues[0] != hues[1])
+        var comfort = shelf(1, favorite: false)
+        comfort.shelf.name = "Comfort reads"
+        var scifi = shelf(2, favorite: false)
+        scifi.shelf.name = "Sci-fi"
+        let hues = shelfSpines([comfort, scifi]).map(\.tone.h)
+        let apart = abs(hues[0] - hues[1])
+        #expect(min(apart, 360 - apart) >= 20)
+    }
+
+    @Test("a shelf with no covers but its own accent takes the accent's tone")
+    func anEmptyShelfWithAnAccentTakesTheAccent() {
+        var accented = shelf(1, favorite: false)
+        accented.shelf.accent = "oklch(0.6 0.12 140)"
+        #expect(shelfSpines([accented]).map(\.tone.h) == [140])
     }
 }
 
