@@ -419,7 +419,7 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
                 val result = sut(stats = answering(StatsResult.Success(week), StatsResult.Success(allTime))).load(statsItem(StatsFigure.Streak))
 
                 val data = (result as WidgetResult.Success).data as WidgetData.Stats
-                weekBars(data.activity, data.summary.asOfDay) shouldBe listOf(0L, 600L, 0L, 0L, 0L, 0L, 60L)
+                weekBars(data.activity, data.summary.asOfDay) shouldBe listOf(0L, 10L, 0L, 0L, 0L, 0L, 1L)
             }
         }
 

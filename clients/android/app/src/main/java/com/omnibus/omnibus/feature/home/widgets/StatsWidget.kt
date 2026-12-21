@@ -85,9 +85,11 @@ internal fun headline(figure: StatsFigure, summary: StatsSummary): Headline = wh
     StatsFigure.SessionsThisWeek -> Headline.Sessions(summary.sessions)
 }
 
-/** Seconds read and listened on each of the seven days ending on [today], oldest first. A day with none is zero. */
+/** Whole minutes read and listened on each of the seven days ending on [today], oldest first, as the headline counts them. A day with none is zero. */
 internal fun weekBars(activity: ReadingActivity, today: Long): List<Long> =
-    (today - WEEK_DAYS + 1..today).map { activity.secondsByDay[it] ?: 0L }
+    (today - WEEK_DAYS + 1..today).map { (activity.secondsByDay[it] ?: 0L) / SECONDS_PER_MINUTE }
+
+private const val SECONDS_PER_MINUTE = 60L
 
 private const val WEEK_DAYS = 7
 
@@ -293,12 +295,12 @@ private val GoalRingSize = 84.dp
 private fun DayBars(bars: List<Long>, today: Long, height: Dp) {
     val palette = OmnibusTheme.palette
     val letters = remember(today) { weekdayLetters(today) }
+    val heights = barHeights(bars, height)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-        val busiest = (bars.maxOrNull() ?: 0L).coerceAtLeast(1L)
-        bars.forEachIndexed { index, seconds ->
+        heights.forEachIndexed { index, barHeight ->
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Box(Modifier.size(width = 18.dp, height = height), contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.width(18.dp).height(barHeight(seconds, busiest, height)).clip(RoundedCornerShape(3.dp)).background(if (index == bars.lastIndex) palette.accent else palette.bg3))
+                    Box(Modifier.width(18.dp).height(barHeight).clip(RoundedCornerShape(3.dp)).background(if (index == heights.lastIndex) palette.accent else palette.bg3))
                 }
                 // One narrow letter on a device; a longer name from a host that has no narrow form is cut to the bar's width.
                 Text(
@@ -392,19 +394,22 @@ internal fun StatsFigure.glyph(): Int = when (this) {
     StatsFigure.SessionsThisWeek -> R.drawable.ic_tab_library
 }
 
-/** A bar's height: [seconds] against the [busiest] day, never less than a stub so an empty day still shows. */
-private fun barHeight(seconds: Long, busiest: Long, tallest: Dp): Dp = maxOf(StubBar, tallest * (seconds.toFloat() / busiest))
+/** Each bar's height: its [bars] value against the busiest day's, never less than a stub so an empty day still shows. */
+internal fun barHeights(bars: List<Long>, tallest: Dp): List<Dp> {
+    val busiest = (bars.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    return bars.map { maxOf(StubBar, tallest * (it.toFloat() / busiest)) }
+}
 
-private val StubBar = 4.dp
+internal val StubBar = 4.dp
 
 /** Seven bars, [barWidth] wide and [gap] apart, up to [height] tall: past days in bg3 and today in the accent. */
 @Composable
 private fun WeekBars(bars: List<Long>, barWidth: Dp, gap: Dp, height: Dp, modifier: Modifier = Modifier) {
     val palette = OmnibusTheme.palette
-    val busiest = (bars.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    val heights = barHeights(bars, height)
     Row(modifier.height(height), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom) {
-        bars.forEachIndexed { index, seconds ->
-            Box(Modifier.width(barWidth).height(barHeight(seconds, busiest, height)).clip(RoundedCornerShape(3.dp)).background(if (index == bars.lastIndex) palette.accent else palette.bg3))
+        heights.forEachIndexed { index, barHeight ->
+            Box(Modifier.width(barWidth).height(barHeight).clip(RoundedCornerShape(3.dp)).background(if (index == heights.lastIndex) palette.accent else palette.bg3))
         }
     }
 }

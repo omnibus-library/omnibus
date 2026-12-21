@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.home.widgets
 
+import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.data.home.StatsFigure
 import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
@@ -7,6 +8,7 @@ import com.omnibus.omnibus.data.stats.ReadingActivity
 import com.omnibus.omnibus.data.stats.epochDayOf
 import com.omnibus.omnibus.data.stats.randomStatsSummary
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.shouldBe
 import java.util.Locale
 
@@ -74,20 +76,42 @@ class StatsWidgetTest : DescribeSpec({
     describe("the week's bars") {
         val today = 20_000L
 
-        it("is seven days, oldest first, ending on the day the stats are as of") {
+        it("is seven days in whole minutes, oldest first, ending on the day the stats are as of") {
             val activity = ReadingActivity(
                 lastDay = today,
                 busiestDaySeconds = 0,
-                secondsByDay = mapOf(today to 60L, today - 6 to 600L, today - 2 to 120L),
+                secondsByDay = mapOf(today to 60L, today - 6 to 600L, today - 2 to 150L),
             )
 
-            weekBars(activity, today) shouldBe listOf(600L, 0L, 0L, 0L, 120L, 0L, 60L)
+            weekBars(activity, today) shouldBe listOf(10L, 0L, 0L, 0L, 2L, 0L, 1L)
         }
 
         it("leaves out days before the week and counts a day with no reading as zero") {
             val activity = ReadingActivity(today, 0, mapOf(today - 7 to 999L))
 
             weekBars(activity, today) shouldBe List(7) { 0L }
+        }
+    }
+
+    describe("the heights of the bars") {
+        val tallest = 300.dp
+
+        it("are all the stub when every day holds only a 12 second session, as the headline reads 0m") {
+            val today = 20_000L
+            val activity = ReadingActivity(today, 12, List(7) { today - it }.associateWith { 12L })
+
+            barHeights(weekBars(activity, today), tallest) shouldBe List(7) { StubBar }
+        }
+
+        it("scale each day against the busiest, so a day of 90 seconds against one of 30 minutes is a thirtieth of the tallest") {
+            val today = 20_000L
+            val activity = ReadingActivity(today, 1_800, mapOf(today to 1_800L, today - 1 to 90L))
+
+            val heights = barHeights(weekBars(activity, today), tallest)
+
+            heights.last() shouldBe tallest
+            heights[5].value shouldBe (10f plusOrMinus 0.01f)
+            heights.take(5) shouldBe List(5) { StubBar }
         }
     }
 
