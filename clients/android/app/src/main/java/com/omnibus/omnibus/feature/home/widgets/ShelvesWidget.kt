@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
@@ -144,16 +145,21 @@ private fun Spines(previews: List<ShelfPreview>, height: Dp) {
     val palette = OmnibusTheme.palette
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.clearAndSetSemantics {}) {
         previews.take(SPINES).forEachIndexed { index, preview ->
-            val tone = preview.coverUuids.firstOrNull()?.let { CoverIdentity(uuid = it, title = "", hasCover = true).tone }
-            val color = tone?.let { Oklch(0.7, it.c * 0.9, it.h).toColor() } ?: palette.ink3
             Box(
                 Modifier
                     .size(width = SPINE_WIDTHS[index % SPINE_WIDTHS.size], height = height * (SPINE_HEIGHTS[index % SPINE_HEIGHTS.size] / SPINES_HEIGHT))
                     .clip(RoundedCornerShape(2.dp))
-                    .background(color),
+                    .background(spineColor(preview, palette.ink3)),
             )
         }
     }
+}
+
+/** The colour of [preview]'s spine, or [fallback] when the shelf has no covers. */
+internal fun spineColor(preview: ShelfPreview, fallback: Color): Color {
+    // A preview holds only uuids, so a book's hue is seeded from its uuid where a cover's is from its title.
+    val tone = preview.coverUuids.firstOrNull()?.let { CoverIdentity(uuid = it, title = it, hasCover = true).tone }
+    return tone?.let { Oklch(0.7, it.c * 0.9, it.h).toColor() } ?: fallback
 }
 
 private const val SPINES = 6
