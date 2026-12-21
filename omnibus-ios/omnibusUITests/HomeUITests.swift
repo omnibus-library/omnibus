@@ -123,6 +123,14 @@ final class HomeUITests: XCTestCase {
         XCTAssertEqual(
             XCTWaiter().wait(for: [refocused], timeout: 2), .timedOut, "coming back to Search shouldn't take focus again")
     }
+    func testTheScannerWidgetsGlyphOnlyScanButtonStaysAVoiceOverButton() throws {
+        let app = launch()
+        addWidget("scanner", size: "2x1", in: app)
+        XCTAssertTrue(
+            app.buttons["Scan a barcode"].firstMatch.waitForExistence(timeout: 5),
+            "the Scan button carries no text, so its label must keep it a button")
+    }
+
     func testAHomeWidgetOpensTheTabItAsksForOnItsRoot() throws {
         let app = launch()
         addWidget("search", size: "3x1", in: app)

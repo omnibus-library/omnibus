@@ -76,7 +76,10 @@ struct ScannerWidget: View {
                             .frame(width: 48, height: 48)
                     }
                     .buttonStyle(PressableStyle())
+                    // Its only child is a hidden glyph, so the button is its own element, named and a button.
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Scan a barcode")
+                    .accessibilityAddTraits(.isButton)
                 }
             }
         }
