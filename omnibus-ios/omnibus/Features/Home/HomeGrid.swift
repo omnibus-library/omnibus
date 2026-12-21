@@ -229,10 +229,16 @@ struct HomeWidgetView: View {
 func resumeFromHome(_ point: ResumePoint) {
     let book = point.book
     if book.resumeFormat(for: point.record.format) == .audio {
-        Presentation.shared.openPlayer(book, fileID: point.record.bookFileID)
+        Presentation.shared.openPlayer(book, fileID: playerFileID(for: point))
     } else {
         Presentation.shared.openReader(book)
     }
+}
+
+/// The file the player opens `point`'s book on: the recorded one only for a place in the audiobook, since an
+/// ebook place names the ebook's file.
+func playerFileID(for point: ResumePoint) -> Int64? {
+    point.record.format == .audio ? point.record.bookFileID : nil
 }
 
 /// The long press that lifts a widget and then carries it. UIKit's recognizer claims the touch only once the

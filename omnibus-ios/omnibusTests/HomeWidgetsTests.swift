@@ -489,6 +489,20 @@ struct CurrentReadWidgetTests {
         #expect(resumeLabel(for: point("a", format: .audio, formats: ["epub"])) == "Read")
     }
 
+    @Test("the player gets the recorded file for a place in the audiobook")
+    func thePlayerGetsTheRecordedFileForAnAudioPlace() {
+        var audio = point("a", format: .audio, formats: ["m4b"])
+        audio.record.bookFileID = 7
+        #expect(playerFileID(for: audio) == 7)
+    }
+
+    @Test("the player gets no file for an ebook place on a book now only an audiobook")
+    func thePlayerGetsNoFileForAnEbookPlace() {
+        var ebook = point("a", format: .epub, formats: ["m4b"])
+        ebook.record.bookFileID = 7
+        #expect(playerFileID(for: ebook) == nil)
+    }
+
     @Test(
         "the dots take the top corner, and the foot of the 1x1, whose percent fills that corner",
         arguments: [
