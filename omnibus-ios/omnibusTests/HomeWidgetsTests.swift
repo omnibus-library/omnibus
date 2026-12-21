@@ -593,6 +593,33 @@ struct ShelvesWidgetTests {
         let shelves = [shelf(1, favorite: false), shelf(2, favorite: false)]
         #expect(shelvesPick(shelves, size: .threeByTwo).map(\.id) == [1, 2])
     }
+
+    @Test("the 1x1 draws a spine for each shelf, up to six")
+    func theOneByOneDrawsASpinePerShelfUpToSix() {
+        #expect(shelfSpineTones((1...4).map { shelf(Int64($0), favorite: false) }).count == 4)
+        #expect(shelfSpineTones((1...8).map { shelf(Int64($0), favorite: false) }).count == 6)
+    }
+
+    @Test("each spine takes the tone of its shelf's first cover")
+    func eachSpineTakesItsFirstCoversTone() {
+        var warm = shelf(1, favorite: false)
+        warm.covers = [accentedBook("w", accent: "oklch(0.6 0.12 40)"), accentedBook("x", accent: "oklch(0.6 0.12 300)")]
+        var cool = shelf(2, favorite: false)
+        cool.covers = [accentedBook("c", accent: "oklch(0.6 0.12 200)")]
+        #expect(shelfSpineTones([warm, cool]).map(\.h) == [40, 200])
+    }
+
+    @Test("a shelf with no covers takes a tone from its name, so two empty shelves differ")
+    func anEmptyShelfTakesAToneFromItsName() {
+        let hues = shelfSpineTones([shelf(1, favorite: false), shelf(2, favorite: false)]).map(\.h)
+        #expect(hues[0] != hues[1])
+    }
+}
+
+private func accentedBook(_ uuid: String, accent: String) -> Book {
+    var book = Book(id: 1, filename: "\(uuid).epub", title: "Book \(uuid)", uniqueIdentifier: uuid, formats: ["epub"])
+    book.accent = accent
+    return book
 }
 
 private func seriesBook(_ uuid: String, index: String?, title: String = "Book", formats: [String] = ["epub"]) -> Book {

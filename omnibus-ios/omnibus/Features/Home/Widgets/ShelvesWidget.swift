@@ -1,7 +1,8 @@
 //  ShelvesWidget.swift
 //  The reader's shelves as small fans of covers over their names, favorites
-//  first. One shelf at 2x1, three at 3x1, two at 2x2 and four at 3x2; at 1x1
-//  only how many there are. A shelf opens its page, the header the shelves.
+//  first. One shelf at 2x1, three at 3x1, two at 2x2 and four at 3x2; at 1x1 a
+//  stack of spines, one per shelf in its first book's tone, over how many there
+//  are. A shelf opens its page, the header the shelves.
 
 import SwiftUI
 
@@ -24,6 +25,14 @@ func shelvesPick(_ previews: [ShelfPreview], size: WidgetSize) -> [ShelfPreview]
     return Array((favorites + others).prefix(shelvesCount(size: size)))
 }
 
+/// A spine's tone for each of the first six shelves: its first cover's, else one from the shelf's name.
+func shelfSpineTones(_ previews: [ShelfPreview]) -> [OKLCH] {
+    previews.prefix(6).map { preview in
+        preview.covers.first.map { CoverIdentity($0).tone }
+            ?? CoverIdentity(uuid: "", title: preview.shelf.name, hasCover: false).tone
+    }
+}
+
 struct ShelvesWidget: View {
     let item: HomeItem
     let state: WidgetState<[ShelfPreview]>
@@ -36,8 +45,7 @@ struct ShelvesWidget: View {
         WidgetFrame(
             item: item, state: state,
             trailing: { shelves in
-                item.size == .oneByOne || shelves.isEmpty
-                    ? nil : .count("\(shelves.count) \(shelves.count == 1 ? "shelf" : "shelves")")
+                item.size == .oneByOne || shelves.isEmpty ? nil : .count(countLine(shelves.count))
             },
             open: open, retry: retry
         ) { shelves in
@@ -51,28 +59,27 @@ struct ShelvesWidget: View {
 
     private func open() { openDestination(.shelves) }
 
+    private func countLine(_ count: Int) -> String { "\(count) \(count == 1 ? "shelf" : "shelves")" }
+
     @ViewBuilder
     private func content(_ shelves: [ShelfPreview]) -> some View {
         let picked = shelvesPick(shelves, size: item.size)
         switch item.size {
         case .oneByOne:
             Button(action: open) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Spacer(minLength: 0)
-                    Text("\(shelves.count)")
-                        .font(.display(30, weight: .semibold))
-                        .foregroundStyle(palette.ink0Color)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    Text(shelves.count == 1 ? "shelf" : "shelves")
+                VStack(alignment: .leading, spacing: 6) {
+                    spines(shelfSpineTones(shelves))
+                    Text(countLine(shelves.count))
                         .font(.ui(12))
                         .foregroundStyle(palette.ink2Color)
+                        .lineLimit(1)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(shelves.count) shelves")
+            .accessibilityLabel(countLine(shelves.count))
         case .twoByOne, .threeByOne:
             tiles(picked, maxCoverWidth: 34)
         case .twoByTwo:
@@ -83,6 +90,24 @@ struct ShelvesWidget: View {
                 tiles(Array(picked.dropFirst(2)), maxCoverWidth: 32)
             }
         }
+    }
+
+    /// The spines standing on one line, each as tall as the comps' up to 42pt, shorter where the card is.
+    private func spines(_ tones: [OKLCH]) -> some View {
+        let widths: [CGFloat] = [9, 8, 10, 7, 9, 8]
+        let heights: [CGFloat] = [40, 36, 42, 38, 41, 37]
+        return GeometryReader { space in
+            HStack(alignment: .bottom, spacing: 3) {
+                ForEach(Array(tones.enumerated()), id: \.offset) { index, tone in
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(OKLCH(0.7, tone.c * 0.9, tone.h).color)
+                        .frame(width: widths[index], height: space.size.height * heights[index] / 42)
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+        .frame(maxHeight: 42)
+        .accessibilityHidden(true)
     }
 
     private func tiles(_ previews: [ShelfPreview], maxCoverWidth: CGFloat) -> some View {
