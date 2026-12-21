@@ -88,7 +88,8 @@ struct RequestsWidget: View {
 
     /// Requests with the Request a book sheet up, for a reader who can start one; Requests clears the ask for anyone else.
     private func openRequestSheet() {
-        Presentation.shared.openRequests(withSheet: open)
+        Presentation.shared.requestSheetRequested = true
+        open()
     }
 
     @ViewBuilder

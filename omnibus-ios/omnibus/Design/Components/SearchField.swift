@@ -9,15 +9,6 @@
 
 import SwiftUI
 
-extension Binding where Value == Bool {
-    /// Whether the flag was set, clearing it so the request is taken once.
-    func take() -> Bool {
-        guard wrappedValue else { return false }
-        wrappedValue = false
-        return true
-    }
-}
-
 struct SearchField: View {
     @Binding var text: String
     var prompt: String

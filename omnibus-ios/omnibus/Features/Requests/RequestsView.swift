@@ -50,7 +50,8 @@ struct RequestsView: View {
         .sheet(isPresented: $adding) { AddRequestSheet(model: model) }
         .task {
             await model.load()
-            takeSheetRequest()
+            // Taken even when it can't be met, so Home's ask never waits for a later visit.
+            if Bindable(Presentation.shared).requestSheetRequested.take(), canAdd { adding = true }
         }
         // Keyed on whether anything is moving, so a list that starts moving after a retry or refresh restarts the loop.
         .task(id: RequestsFlow.listPollInterval(model.listings) != nil) {
@@ -64,11 +65,6 @@ struct RequestsView: View {
 
     private var canAdd: Bool {
         RequestsFlow.canAdd(viewer: viewer, isOnline: Connectivity.shared.isOnline, listings: model.listings)
-    }
-
-    /// Home's Requests widget asks once; the ask is cleared even when the load failed, so it never waits for a later visit.
-    private func takeSheetRequest() {
-        if Presentation.shared.takeRequestSheet(canAdd: canAdd) { adding = true }
     }
 
     private var list: some View {

@@ -369,6 +369,15 @@ struct ReaderSession: Identifiable, Equatable {
     var id: String { book.uuid }
 }
 
+extension Binding where Value == Bool {
+    /// Whether a one-shot ask, such as Presentation's `searchFocusRequested`, was set, clearing it so it is taken once.
+    func take() -> Bool {
+        guard wrappedValue else { return false }
+        wrappedValue = false
+        return true
+    }
+}
+
 /// Global presentation state for the two full-screen surfaces. Kept out of
 /// `AppState` so a reader open doesn't invalidate every view observing auth.
 @Observable
@@ -402,18 +411,6 @@ final class Presentation {
 
     /// Whether Requests should come up with the Request a book sheet, set by Home's Requests widget; taken by Requests.
     var requestSheetRequested = false
-
-    /// Opens Requests with the sheet asked for first, so Requests finds the ask when it appears.
-    func openRequests(withSheet open: () -> Void) {
-        requestSheetRequested = true
-        open()
-    }
-
-    /// Whether Requests should put the sheet up now; the ask is cleared either way, so it never waits for a later visit.
-    func takeRequestSheet(canAdd: Bool) -> Bool {
-        defer { requestSheetRequested = false }
-        return requestSheetRequested && canAdd
-    }
 
     /// A book the reader or player was asked for and can't have. Presented as
     /// an alert rather than opened, so the answer arrives on the tap instead of
