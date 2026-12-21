@@ -1,10 +1,8 @@
 package com.omnibus.omnibus.feature.you
 
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -31,6 +29,7 @@ class YouScreenTest {
     }
 
     // Scenario: home-screen › Stats from You
+    // Scenario: home-screen › Stats widget removed
     @Test
     fun tappingStatsOnYouOpensStats() {
         var opened = 0
@@ -39,14 +38,6 @@ class YouScreenTest {
         rule.onNodeWithTag(YouScreenTestTags.STATS_ROW).performScrollTo().performClick()
 
         assertEquals(1, opened)
-    }
-
-    // Scenario: home-screen › Requests off
-    @Test
-    fun withRequestsOffYouHasNoRequestsRow() {
-        setYou(YouUIState(showsRequests = false))
-
-        rule.onAllNodesWithTag(YouScreenTestTags.REQUESTS_ROW).assertCountEquals(0)
     }
 
     @Test

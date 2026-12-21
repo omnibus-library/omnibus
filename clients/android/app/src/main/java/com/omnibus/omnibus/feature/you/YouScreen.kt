@@ -116,7 +116,7 @@ fun YouScreen(
 
 /**
  * The You root's layout, without the ViewModel. Internal so screenshot tests can render each state. The Requests row
- * waits for the session, so while it's unknown the root shows the masthead and the card only.
+ * waits for the session, so while it's unknown the root leaves it out.
  *
  * @param onOpenSwitcher Called when the account card is tapped.
  * @param onOpenStats Called when the Stats row is tapped.
