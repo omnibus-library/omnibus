@@ -217,7 +217,7 @@ pub(super) async fn invalidate_export_epub_cache_for(book_id: Option<i64>) {
 
 /// Recompute a book's color after a write that may have changed the cover it shows.
 /// Best-effort: the color is cosmetic and the write already landed, so a failure is logged.
-pub(super) async fn refresh_accent_for_uuid(pool: &SqlitePool, book_uuid: &str) {
+pub(crate) async fn refresh_accent_for_uuid(pool: &SqlitePool, book_uuid: &str) {
     let refreshed: anyhow::Result<()> = async {
         if let Some(book_id) = resolve_book_id_by_uuid_exec(pool, book_uuid).await? {
             crate::covers::refresh_accent(pool, book_id).await?;
