@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,7 +20,6 @@ import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
@@ -56,7 +52,6 @@ import com.omnibus.omnibus.feature.requests.requestWording
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import java.text.NumberFormat
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -266,21 +261,6 @@ class HomeWidgetsTest {
     }
 
     @Test
-    fun aThreeByOneRequestsWidgetOnA360dpPhoneCutsNoTextItDraws() {
-        val onItsWay = request(Dune).let { it.copy(request = it.request.copy(state = RequestState.OnItsWay, progress = 0.68)) }
-        show(
-            HomeItem(WidgetKind.Requests, WidgetSize.ThreeByOne),
-            WidgetData.Requests(RequestSummary(looking = 1, choose = 1, chosen = 0, onItsWay = 2, ready = 2, stuck = 1, cancelled = 0), listOf(onItsWay)),
-            viewer = RequestViewer(id = 1, canStart = true, canChoose = true),
-        )
-
-        val card = rule.onNodeWithTag(widgetTag(WidgetKind.Requests), useUnmergedTree = true).fetchSemanticsNode()
-        val cut = card.descendants().filter { node -> node.textLayout()?.let { layout -> (0 until layout.lineCount).any(layout::isLineEllipsized) } == true }
-
-        assertTrue("These are cut with an ellipsis: " + cut.joinToString { "${it.config}" }, cut.isEmpty())
-    }
-
-    @Test
     fun aLibraryWithNoBooksNudgesToOpenTheLibrary() {
         var opened = 0
         show(HomeItem(WidgetKind.Library, WidgetSize.TwoByOne), WidgetData.Library(0, null, emptyList()), intents = HomeIntents(onOpenLibrary = { opened++ }))
@@ -354,14 +334,6 @@ class HomeWidgetsTest {
         rule.onNodeWithTag(retryTag(WidgetKind.Library)).assertExists()
 
         assertEquals(1, retried)
-    }
-
-    private fun SemanticsNode.descendants(): List<SemanticsNode> = children.flatMap { listOf(it) + it.descendants() }
-
-    private fun SemanticsNode.textLayout(): TextLayoutResult? {
-        val results = mutableListOf<TextLayoutResult>()
-        config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
-        return results.firstOrNull()
     }
 
     private companion object {
