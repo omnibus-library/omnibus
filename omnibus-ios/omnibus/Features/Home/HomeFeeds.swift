@@ -135,12 +135,20 @@ func firstValue<T: Sendable>(of stream: HomeStream<T>) async throws -> T? {
 private actor HomeSession {
     static let shared = HomeSession()
     private var values: [String: any Sendable] = [:]
+    /// Bumped by `clear()`, so a fetch begun before it can't write its answer back.
+    private var generation = 0
 
-    func value(for key: String) -> (any Sendable)? { values[key] }
+    /// The last answer for `key`, with the generation it was read in.
+    func recall(_ key: String) -> (value: (any Sendable)?, generation: Int) { (values[key], generation) }
 
-    func remember(_ value: any Sendable, for key: String) { values[key] = value }
+    func remember(_ value: any Sendable, for key: String, from generation: Int) {
+        if generation == self.generation { values[key] = value }
+    }
 
-    func clear() { values = [:] }
+    func clear() {
+        values = [:]
+        generation += 1
+    }
 }
 
 /// A read the app doesn't cache: the last answer this session first, stale, then the fetch.
@@ -148,11 +156,12 @@ func homeRemembered<T: Sendable>(
     _ key: String, fetch: @escaping @Sendable () async throws -> T
 ) -> HomeStream<T> {
     homeStream { continuation in
-        if let last = await HomeSession.shared.value(for: key) as? T {
+        let recalled = await HomeSession.shared.recall(key)
+        if let last = recalled.value as? T {
             continuation.yield(CacheRead(value: last, isFresh: false))
         }
         let fresh = try await fetch()
-        await HomeSession.shared.remember(fresh, for: key)
+        await HomeSession.shared.remember(fresh, for: key, from: recalled.generation)
         continuation.yield(CacheRead(value: fresh, isFresh: true))
     }
 }

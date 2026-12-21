@@ -441,7 +441,8 @@ pieces, and why they are shaped this way:
 - **Each widget loads alone.** `WidgetLoader` shows the replica's value at once,
   replaces it as the server answers, and keeps it if the answer fails; the reads
   the replica doesn't hold keep their last answer in memory for the session,
-  which sign-out clears. `HomeModel` holds the working copy edits change and
+  which sign-out clears, and a fetch still in flight at sign-out doesn't write its
+  answer back. `HomeModel` holds the working copy edits change and
   writes it once, on Done.
 - **A widget fits its card.** Covers, fans, pies and bars take their size from what the card
   leaves, and a line that is only a nicety goes when the card runs short (`ViewThatFits`): a card
