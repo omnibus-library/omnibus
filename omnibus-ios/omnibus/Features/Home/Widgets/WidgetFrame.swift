@@ -85,7 +85,8 @@ struct WidgetFrame<Value, Content: View>: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        // The comps' spacing: 6pt under the header and 10pt at the foot, so a 402pt phone's cards hold every line.
+        VStack(alignment: .leading, spacing: 6) {
             switch state {
             case .loading:
                 WidgetSkeleton(size: item.size)
@@ -97,7 +98,9 @@ struct WidgetFrame<Value, Content: View>: View {
                 content(value)
             }
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(palette.bg2Color, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))

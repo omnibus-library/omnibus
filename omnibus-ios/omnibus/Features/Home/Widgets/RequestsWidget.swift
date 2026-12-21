@@ -87,7 +87,7 @@ struct RequestsWidget: View {
         switch item.size {
         case .oneByOne:
             HStack(spacing: 6) {
-                RequestPie(slices: slices, total: total, diameter: 50)
+                RequestPie(slices: slices, total: total, diameter: 62)
                 // As many groups as the card has room for, in the Requests page's order.
                 ViewThatFits(in: .vertical) {
                     ForEach((1...slices.count).reversed(), id: \.self) { shown in
@@ -244,7 +244,7 @@ private struct Legend: View {
     }
 
     private func column(_ slices: [PieSlice]) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 3 : 4) {
+        VStack(alignment: .leading, spacing: compact ? 0 : 4) {
             ForEach(slices, id: \.group) { slice in
                 HStack(spacing: 5) {
                     Circle().fill(slice.group.tone.color(in: palette)).frame(width: compact ? 6 : 7, height: compact ? 6 : 7)
@@ -254,6 +254,8 @@ private struct Legend: View {
                         .lineLimit(1)
                         .fixedSize()
                 }
+                // The comps' 12.5pt rows, which fit all five groups beside the ring on a 402pt phone.
+                .frame(height: compact ? 12.5 : nil)
             }
         }
     }
