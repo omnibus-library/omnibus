@@ -53,7 +53,8 @@ struct WishlistWidget: View {
     private func content(_ books: [WishlistBook]) -> some View {
         switch item.size {
         case .oneByOne:
-            HStack(spacing: 6) {
+            // 4pt from the fan's drawn edge to the count, as the comp has it, not from its frame.
+            HStack(spacing: 4 + CoverFan.trailingReach(covers: books.count, coverWidth: 24)) {
                 CoverFan(books: books.map(\.book), coverWidth: 24)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(books.count)")
@@ -68,7 +69,7 @@ struct WishlistWidget: View {
         case .twoByOne, .threeByOne:
             covers(books, count: item.size == .twoByOne ? 4 : 6, width: 38)
         case .twoByTwo, .threeByTwo:
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 13) {
                 Text(StatsFormat.counted(Int64(books.count), "book"))
                     .font(.ui(12))
                     .foregroundStyle(palette.ink1Color)

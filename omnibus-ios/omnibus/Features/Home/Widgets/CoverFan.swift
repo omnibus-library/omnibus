@@ -25,6 +25,16 @@ struct CoverFan: View {
         .frame(width: coverWidth * 1.7, height: coverWidth * 1.5 + 3)
         .accessibilityHidden(true)
     }
+
+    /// How far the drawn fan reaches past its frame's trailing edge, negative where it stops short of it:
+    /// a third cover's tilt carries its top corner out past the frame.
+    static func trailingReach(covers: Int, coverWidth: CGFloat) -> CGFloat {
+        let half = coverWidth * 0.85
+        guard covers >= 3 else { return coverWidth / 2 - half }
+        let side = coverWidth * 0.82
+        let tilt = 7.0 * Double.pi / 180
+        return coverWidth / 2 + side / 2 * CGFloat(cos(tilt)) + side * 1.5 * CGFloat(sin(tilt)) - half
+    }
 }
 
 /// A `CoverFan` as large as the space it is given, up to a front cover `maxCoverWidth` wide, centred in it.
