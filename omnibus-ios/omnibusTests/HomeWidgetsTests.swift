@@ -197,13 +197,24 @@ private func summary(
     return summary
 }
 
+/// The last value a feed yields before it ends or fails.
+private func lastValue<T: Sendable>(of stream: HomeStream<T>) async -> T? {
+    var last: T?
+    do { for try await read in stream { last = read.value } } catch {}
+    return last
+}
+
 /// A stats read per range: it yields each summary given, the replica's answers stale and the last one fresh, or nothing.
-private func fakeStatsRead(_ answers: [StatsRange: [StatsSummary]]) -> @Sendable (StatsRange) -> HomeStream<StatsSummary> {
+/// A range in `replicaOnly` yields every answer stale, as a cache read does when the server's matches the replica.
+private func fakeStatsRead(
+    _ answers: [StatsRange: [StatsSummary]], replicaOnly: Set<StatsRange> = []
+) -> @Sendable (StatsRange) -> HomeStream<StatsSummary> {
     { range in
         AsyncThrowingStream { continuation in
             let given = answers[range] ?? []
             for (index, answer) in given.enumerated() {
-                continuation.yield(CacheRead(value: answer, isFresh: index == given.count - 1))
+                let isFresh = index == given.count - 1 && !replicaOnly.contains(range)
+                continuation.yield(CacheRead(value: answer, isFresh: isFresh))
             }
             continuation.finish()
         }
@@ -330,7 +341,7 @@ struct StatsWidgetTests {
         standing.heatmap = zip(lastSeven, [100, 200, 300, 400, 500, 600, 700]).map { DayActivity(day: $0, seconds: $1) }
         let read = fakeStatsRead([.week: [week], .month: [summary(asOf: asOf)], .allTime: [standing]])
 
-        let data = try #require(await firstValue(of: statsFeed(.minutesToday, read: read)))
+        let data = try #require(await lastValue(of: statsFeed(.minutesToday, read: read)))
 
         #expect(statsBars(data) == [100, 200, 300, 400, 500, 600, 700])
     }
@@ -351,6 +362,57 @@ struct StatsWidgetTests {
         #expect(statsBars(data) == [0, 0, 0, 0, 0, 600, 1_800])
     }
 
+    @Test("the bars follow the server's all-time answer when the figure's answer matches its replica")
+    func theBarsFollowTheServersAllTimeAnswerWithoutTheFiguresFreshPass() async throws {
+        var stale = summary(asOf: "2026-07-15")
+        stale.heatmap = [DayActivity(day: "2026-07-14", seconds: 600)]
+        var server = summary(asOf: "2026-07-15")
+        server.heatmap = [DayActivity(day: "2026-07-14", seconds: 600), DayActivity(day: "2026-07-15", seconds: 1_800)]
+        let read = fakeStatsRead(
+            [
+                .week: [summary(minutesToday: 30, asOf: "2026-07-15")], .month: [summary(asOf: "2026-07-15")],
+                .allTime: [stale, server],
+            ],
+            replicaOnly: [.week])
+
+        let data = try #require(await lastValue(of: statsFeed(.minutesToday, read: read)))
+
+        #expect(statsBars(data) == [0, 0, 0, 0, 0, 600, 1_800])
+    }
+
+    @Test("the figure paints while the all-time and month reads are still out", .timeLimit(.minutes(1)))
+    func theFigurePaintsWhileTheOtherReadsAreStillOut() async throws {
+        let held = Gate()
+        let answered = fakeStatsRead([.week: [summary(sessions: 3)]])
+        let read: @Sendable (StatsRange) -> HomeStream<StatsSummary> = { range in
+            range == .week ? answered(range) : homeStream { _ in await held.wait() }
+        }
+
+        let data = try #require(await firstValue(of: statsFeed(.minutesToday, read: read)))
+        await held.open()
+
+        #expect(data.figure.sessions == 3)
+    }
+
+    @Test("the bars keep the all-time replica when the server's all-time read fails")
+    func theBarsKeepTheAllTimeReplicaWhenItsReadFails() async throws {
+        var day = summary(asOf: "2026-07-15")
+        day.heatmap = [DayActivity(day: "2026-07-14", seconds: 600)]
+        let replica = day
+        let answered = fakeStatsRead([.week: [summary(asOf: "2026-07-15")]])
+        let read: @Sendable (StatsRange) -> HomeStream<StatsSummary> = { range in
+            guard range == .allTime else { return answered(range) }
+            return AsyncThrowingStream { continuation in
+                continuation.yield(CacheRead(value: replica, isFresh: false))
+                continuation.finish(throwing: APIError.offline)
+            }
+        }
+
+        let data = try #require(await lastValue(of: statsFeed(.minutesToday, read: read)))
+
+        #expect(statsBars(data) == [0, 0, 0, 0, 0, 600, 0])
+    }
+
     @Test("the bars fall back to the figure's own days when the all-time read never lands")
     func theBarsFallBackToTheFiguresOwnDays() {
         var figure = summary(asOf: "2026-07-12")
@@ -367,7 +429,7 @@ struct StatsWidgetTests {
             .week: [summary(sessions: 3)], .month: [summary(sessions: 11)], .allTime: [summary(sessions: 99)],
         ])
 
-        let data = try #require(await firstValue(of: statsFeed(figure, read: read)))
+        let data = try #require(await lastValue(of: statsFeed(figure, read: read)))
 
         #expect(data.figure.sessions == sessions)
         #expect(data.month?.sessions == 11)

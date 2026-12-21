@@ -130,13 +130,6 @@ func firstValue<T: Sendable>(of stream: HomeStream<T>) async throws -> T? {
     return nil
 }
 
-/// The last value a read yields before it ends or fails: the server's answer when it lands, else the replica's.
-func lastValue<T: Sendable>(of stream: HomeStream<T>) async -> T? {
-    var last: T?
-    do { for try await read in stream { last = read.value } } catch {}
-    return last
-}
-
 // MARK: - Session memory
 
 private actor HomeSession {
@@ -219,24 +212,35 @@ private func liveRequests(_ scope: RequestScope) async throws -> RequestsData {
 }
 
 /// The figure's range, plus the all-time read the bars draw from and, for the month column, the month.
+/// Each is read on its own, so the figure never waits on the others and every newest answer shows as it lands.
 func statsFeed(
     _ figure: StatsFigure, read: @escaping @Sendable (StatsRange) -> HomeStream<StatsSummary>
 ) -> HomeStream<StatsData> {
     homeStream { continuation in
-        var others: [StatsRange: StatsSummary] = [:]
-        for try await first in read(figure.range) {
-            for range in [StatsRange.allTime, .month] where range != figure.range {
-                // The replica's answer is quick enough for the first paint; the server's is the one to keep.
-                if first.isFresh {
-                    others[range] = await lastValue(of: read(range)) ?? others[range]
-                } else if others[range] == nil {
-                    others[range] = try? await firstValue(of: read(range))
+        let ranges = [figure.range] + [StatsRange.allTime, .month].filter { $0 != figure.range }
+        let (answers, answer) = AsyncThrowingStream<(StatsRange, CacheRead<StatsSummary>), Error>.makeStream()
+        let reads = Task {
+            await withTaskGroup(of: Void.self) { group in
+                for range in ranges {
+                    group.addTask {
+                        do {
+                            for try await summary in read(range) { answer.yield((range, summary)) }
+                        } catch {
+                            // Only the figure's failure is the widget's; another read keeps what it answered.
+                            if range == figure.range { answer.finish(throwing: error) }
+                        }
+                    }
                 }
             }
-            let data = StatsData(
-                figure: first.value, standing: others[.allTime],
-                month: figure.range == .month ? first.value : others[.month])
-            continuation.yield(CacheRead(value: data, isFresh: first.isFresh))
+            answer.finish()
+        }
+        defer { reads.cancel() }
+        var latest: [StatsRange: CacheRead<StatsSummary>] = [:]
+        for try await (range, summary) in answers {
+            latest[range] = summary
+            guard let shown = latest[figure.range] else { continue }
+            let data = StatsData(figure: shown.value, standing: latest[.allTime]?.value, month: latest[.month]?.value)
+            continuation.yield(CacheRead(value: data, isFresh: shown.isFresh))
         }
     }
 }
