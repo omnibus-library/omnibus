@@ -433,15 +433,23 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
             }
         }
 
-        it("fails when the figure's answer fails, and reports no server when either says so") {
-            val ok = StatsResult.Success(randomStatsSummary())
+        context("when the figure's answer fails") {
+            it("fails") {
+                val failing = StatsResult.Failure(StatsError.Unreachable)
 
-            listOf(
-                sut(stats = answering(StatsResult.Failure(StatsError.Unreachable), ok)),
-                sut(stats = answering(StatsResult.NoServer, ok)),
-                sut(stats = answering(ok, StatsResult.NoServer)),
-            ).map { it.load(statsItem(StatsFigure.Streak)) } shouldBe
-                listOf(WidgetResult.Failure, WidgetResult.NoServer, WidgetResult.NoServer)
+                sut(stats = answering(failing, StatsResult.Success(randomStatsSummary()))).load(statsItem(StatsFigure.Streak)) shouldBe WidgetResult.Failure
+            }
+        }
+
+        context("when either answer says no server is saved") {
+            it("reports no server") {
+                val ok = StatsResult.Success(randomStatsSummary())
+
+                listOf(
+                    sut(stats = answering(StatsResult.NoServer, ok)),
+                    sut(stats = answering(ok, StatsResult.NoServer)),
+                ).map { it.load(statsItem(StatsFigure.Streak)) } shouldBe listOf(WidgetResult.NoServer, WidgetResult.NoServer)
+            }
         }
     }
 
