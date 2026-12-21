@@ -37,6 +37,7 @@ import com.omnibus.omnibus.data.library.ShelfPreview
 import com.omnibus.omnibus.feature.home.HomeIntents
 import com.omnibus.omnibus.feature.home.WidgetState
 import com.omnibus.omnibus.feature.home.map
+import com.omnibus.omnibus.feature.library.shelfPlateTone
 import com.omnibus.omnibus.ui.components.CoverIdentity
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Oklch
@@ -142,24 +143,22 @@ private fun fanFor(width: Dp): Dp = width / 1.6f
 /** A stack of up to six spines, one for each shelf, each in the tone of its first cover and no taller than [height]. */
 @Composable
 private fun Spines(previews: List<ShelfPreview>, height: Dp) {
-    val palette = OmnibusTheme.palette
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.clearAndSetSemantics {}) {
         previews.take(SPINES).forEachIndexed { index, preview ->
             Box(
                 Modifier
                     .size(width = SPINE_WIDTHS[index % SPINE_WIDTHS.size], height = height * (SPINE_HEIGHTS[index % SPINE_HEIGHTS.size] / SPINES_HEIGHT))
                     .clip(RoundedCornerShape(2.dp))
-                    .background(spineColor(preview, palette.ink3)),
+                    .background(spineColor(preview)),
             )
         }
     }
 }
 
-/** The colour of [preview]'s spine, or [fallback] when the shelf has no covers. */
-internal fun spineColor(preview: ShelfPreview, fallback: Color): Color {
-    // A preview holds only uuids, so a book's hue is seeded from its uuid where a cover's is from its title.
-    val tone = preview.coverUuids.firstOrNull()?.let { CoverIdentity(uuid = it, title = it, hasCover = true).tone }
-    return tone?.let { Oklch(0.7, it.c * 0.9, it.h).toColor() } ?: fallback
+/** The colour of [preview]'s spine: a hue from its first book, or the shelf's own tone when it has none. */
+internal fun spineColor(preview: ShelfPreview): Color {
+    val tone = preview.coverUuids.firstOrNull()?.let { Oklch(0.55, 0.09, CoverIdentity.titleHue(it)) } ?: shelfPlateTone(preview.shelf)
+    return Oklch(0.7, tone.c * 0.9, tone.h).toColor()
 }
 
 private const val SPINES = 6
