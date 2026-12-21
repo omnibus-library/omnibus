@@ -30,7 +30,7 @@ See proposal.md for the motivation and the four specs for the behaviour. The com
 **Goals:**
 - One layout model and one packing rule, implemented the same way on iOS and Android, so a layout means the same thing on a phone, a Fold and a Duo.
 - Every widget is a thin view over a feed that already exists. Only the request counts are new on the server.
-- Changing Home can never strand a section, cost a reader their data, or need the network.
+- Changing Home can never strand a screen (Stats stays on You, Library on its tab), cost a reader their data, or need the network.
 
 **Non-Goals:**
 - Syncing layouts between devices. A later change can lift the stored model to a `users` column, because the model is already plain JSON.

@@ -179,11 +179,17 @@ private fun RequestsContent(item: HomeItem, data: WidgetData.Requests, viewer: R
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Pie(slices, minOf(PieSmall, room).coerceAtLeast(PieMin))
-                    Legend(slices, columns = 2, Modifier.weight(1f, fill = size == WidgetSize.TwoByOne))
-                    if (size == WidgetSize.ThreeByOne) {
-                        requestsListing(data.listings, scope, viewer, 1).firstOrNull()?.let { NewestRequest(it, viewer, Modifier.weight(1f)) }
+                    val pie = minOf(PieSmall, room).coerceAtLeast(PieMin)
+                    val newest = requestsListing(data.listings, scope, viewer, 1).firstOrNull().takeIf { size == WidgetSize.ThreeByOne }
+                    Pie(slices, pie)
+                    // Beside a newest request the legend is as wide as its words, which give way to it only down to its own minimum.
+                    val legend = when {
+                        size == WidgetSize.TwoByOne -> Modifier.weight(1f)
+                        newest == null -> Modifier.weight(1f, fill = false)
+                        else -> Modifier.widthIn(max = (width - pie - Spacing.sm * 2 - NewestRequestMinWidth).coerceAtLeast(0.dp))
                     }
+                    Legend(slices, columns = 2, legend)
+                    newest?.let { NewestRequest(it, viewer, Modifier.weight(1f)) }
                 }
 
                 WidgetSize.TwoByTwo, WidgetSize.ThreeByTwo -> TallRequests(slices, data, viewer, scope, intents, size, room)
@@ -199,6 +205,9 @@ private val PieLarge = 80.dp
 private val KeyWidth = 22.dp
 private val ListRowHeight = 32.dp
 private val ButtonHeight = 32.dp
+
+/** The narrowest the 3×1's newest request goes: its rule and gap, and room for its title, its status and its bar. */
+private val NewestRequestMinWidth = 96.dp
 
 /**
  * From 2×2: the pie and its legend, then a rule, the newest requests and the button that starts one, each kept only while
@@ -393,7 +402,7 @@ private fun RequestButton(onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ic_reader_plus), contentDescription = null, tint = palette.ink1, modifier = Modifier.size(14.dp))
+        Icon(painterResource(R.drawable.ic_reader_plus), contentDescription = null, tint = palette.ink1, modifier = Modifier.size(16.dp))
         Text(stringResource(R.string.requests_list_add), style = uiTextStyle(12, FontWeight.Medium, palette.ink1), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -23,14 +23,13 @@ The iOS and Android apps open on Library, and everything else a reader cares abo
 - **Each widget loads on its own**: a skeleton while loading, cached data or "Couldn't load" with a Retry action on failure, and a one-line nudge into the matching screen when it's empty.
 - **Clubs** shows the club, its current book, the member count and progress. It has no new-notes count.
 - **Requests** counts states through a new `GET /api/requests/summary?scope=mine|everyone`. Its Options row switches between Mine and Everyone, and Mine is the default.
-- **You gains a section list**: Library, Shelves, Series, Stats, Clubs, Wishlist and Requests (Clubs and Requests only while they're on). Home is the reader's shortcuts and You the way to everything, so they overlap on purpose, and removing a widget never strands a section. The rest of You, its settings included, doesn't change.
+- **You gains a Stats row**: Stats leaves the tab bar, so You opens it, and removing the Stats widget never strands it. The rest of You, its settings included, doesn't change.
 - **A temporary "Start on Library" toggle** in Settings, stored on the device and off by default, brings back the old tab bar (Library, Search, Stats, You). It is a test-period escape hatch, and a later change removes it.
 - **Out of scope**:
   - the web client, at every width;
   - the iOS system widgets (WidgetKit's `ContinueWidget`);
   - the Highlights widget, which is drawn as a future feature;
   - the Authors widget, drawn in the catalog but left for a later change, since Android has no Authors screen and neither app has an author sort;
-  - Authors in You's section list, for the same reason;
   - a club new-notes or unread count;
   - an Android theme picker;
   - free placement or gaps in the grid;
@@ -40,7 +39,7 @@ The iOS and Android apps open on Library, and everything else a reader cares abo
 ## Capabilities
 
 ### New Capabilities
-- `home-screen`: Home as the first tab on iOS and Android, the grid and how it reflows by width and screen count, the page wash, what tapping a widget opens, each widget's loading, error and empty states, the You section list, and the temporary Start on Library toggle.
+- `home-screen`: Home as the first tab on iOS and Android, the grid and how it reflows by width and screen count, the page wash, what tapping a widget opens, each widget's loading, error and empty states, the Stats row on You, and the temporary Start on Library toggle.
 - `home-widgets`: the ten widgets, their sizes, what each shows at each size, their options, the Starting Set, and when a widget is available.
 - `home-layout-editing`: edit mode, resizing, removing, adding from Add a Widget, reordering, saving the layout on the device, and how a saved layout survives app updates and corruption.
 - `request-summary`: the REST endpoint that counts book requests by state for one reader or for everyone.
@@ -56,12 +55,12 @@ The iOS and Android apps open on Library, and everything else a reader cares abo
   - `App/MainTabView.swift` and `Design/Components/OmnibusTabBar.swift` (`AppTab` gains `home`);
   - a new `Features/Home/` with the grid, the widgets, edit mode, and layout storage;
   - `Features/Library/ContinueHero.swift`, which becomes the Current Read widget at 3×2;
-  - `AppTab` in `OmnibusTabBar.swift` becomes Home, Library, Search, You. `AccountView` gains the section list and, among its settings, the toggle. `Features/Settings/SettingsView.swift` is admin-only server settings and is unchanged.
+  - `AppTab` in `OmnibusTabBar.swift` becomes Home, Library, Search, You. `AccountView` gains a Stats row and, among its settings, the toggle. `Features/Settings/SettingsView.swift` is admin-only server settings and is unchanged.
 - **clients/android**:
   - `feature/shell/ShellTab.kt` (`Home` becomes `Start`), `OmnibusTabBar.kt` and `OmnibusNavigationRail.kt`;
   - a new `feature/home/` package and a `data/home/` DataStore;
   - `feature/library/ContinueCards.kt`;
-  - `ShellTab` becomes Home, Library, Search, You. `feature/you/YouScreen.kt` gains the section list and the toggle.
+  - `ShellTab` becomes Home, Library, Search, You. `feature/you/YouScreen.kt` gains a Stats row and the toggle.
 - **frontend-js**: untouched, apart from the regenerated API client.
 - **No migration**. Layouts never reach the server.
 - **Figma**: Feature Proposals › Home Widgets, Direction A2 (chosen), and the Widget Catalog. When the change ships, the chosen frames fold into Core and the new parts move into DS · Components.

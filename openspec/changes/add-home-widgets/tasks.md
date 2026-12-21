@@ -45,7 +45,7 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - add Series at 2×1 from +;
   - drag Current Read below Clubs;
   - an offline edit that survives a relaunch.
-- [x] 2.6 `AccountView` gets the section list (Library, Shelves, Series, Stats, Clubs, Wishlist, Requests, with availability applied) and, under a Testing heading among its settings, the "Start on Library" toggle. Nothing else on You changes. UI tests: Stats opens from You, and the toggle brings back Library, Search, Stats, You.
+- [x] 2.6 `AccountView` gets a Stats row, beside its Requests row, and, under a Testing heading among its settings, the "Start on Library" toggle. Nothing else on You changes. UI tests: Stats opens from You, and the toggle brings back Library, Search, Stats, You.
 - [x] 2.7 Snapshot or screenshot tests of Home's Starting Set in Atrium, Pure Black, Light and Sepia, checked against the A2 Themes row.
 
 ## 3. Android
@@ -57,7 +57,7 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - screenshot tests in `screenshotTest` for the Starting Set at 412dp and 851dp, in Atrium and Light.
 - [x] 3.4 The widgets under `feature/home/widgets/`, with the same states as 2.4. Current Read reuses `ContinueCards`' hero. Unit tests mirror 2.4.
 - [x] 3.5 Edit mode: − badges, outlines, no jiggle, the size bottom sheet with its Options row and no remove button, the empty + outline, the Add a Widget sheet with its size page, and long-press reordering. The layout is saved on Done. Device tests in `androidTest` mirror 2.5's flows.
-- [x] 3.6 `feature/you/YouScreen.kt` gets the section list and the "Start on Library" toggle, as in 2.6. Device tests (`YouScreenTest`) cover the list with clubs and requests off and the switch; unit tests (`ShellTabTest`, `ShellViewModelTest`) cover the toggle swapping the bar to Library, Search, Stats, You.
+- [x] 3.6 `feature/you/YouScreen.kt` gets a Stats row and the "Start on Library" toggle, as in 2.6. Device tests (`YouScreenTest`) cover the Stats row and the switch; unit tests (`ShellTabTest`, `ShellViewModelTest`) cover the toggle swapping the bar to Library, Search, Stats, You.
 
 ## 4. Design system and Figma
 

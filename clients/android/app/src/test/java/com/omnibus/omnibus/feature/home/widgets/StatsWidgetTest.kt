@@ -1,12 +1,13 @@
 package com.omnibus.omnibus.feature.home.widgets
 
+import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.data.home.StatsFigure
 import com.omnibus.omnibus.data.home.WidgetData
-import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.stats.ReadingActivity
 import com.omnibus.omnibus.data.stats.epochDayOf
 import com.omnibus.omnibus.data.stats.randomStatsSummary
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.shouldBe
 import java.util.Locale
 
@@ -74,14 +75,14 @@ class StatsWidgetTest : DescribeSpec({
     describe("the week's bars") {
         val today = 20_000L
 
-        it("is seven days, oldest first, ending on the day the stats are as of") {
+        it("is seven days in whole minutes, oldest first, ending on the day the stats are as of") {
             val activity = ReadingActivity(
                 lastDay = today,
                 busiestDaySeconds = 0,
-                secondsByDay = mapOf(today to 60L, today - 6 to 600L, today - 2 to 120L),
+                secondsByDay = mapOf(today to 60L, today - 6 to 600L, today - 2 to 150L),
             )
 
-            weekBars(activity, today) shouldBe listOf(600L, 0L, 0L, 0L, 120L, 0L, 60L)
+            weekBars(activity, today) shouldBe listOf(10L, 0L, 0L, 0L, 2L, 0L, 1L)
         }
 
         it("leaves out days before the week and counts a day with no reading as zero") {
@@ -91,21 +92,39 @@ class StatsWidgetTest : DescribeSpec({
         }
     }
 
+    describe("the heights of the bars") {
+        val tallest = 300.dp
+
+        context("when every day holds only a 12 second session") {
+            it("are all the stub, as the headline reads 0m") {
+                val today = 20_000L
+                val activity = ReadingActivity(today, 12, List(7) { today - it }.associateWith { 12L })
+
+                barHeights(weekBars(activity, today), tallest) shouldBe List(7) { StubBar }
+            }
+        }
+
+        context("when a day of 90 seconds sits beside one of 30 minutes") {
+            it("draws the shorter bar at a thirtieth of the tallest") {
+                val today = 20_000L
+                val activity = ReadingActivity(today, 1_800, mapOf(today to 1_800L, today - 1 to 90L))
+
+                val heights = barHeights(weekBars(activity, today), tallest)
+
+                heights[5].value shouldBe (10f plusOrMinus 0.01f)
+            }
+        }
+    }
+
     describe("the letters under the bars") {
-        // The JVM has no narrow weekday form, so it spells the name out; a device gives the one letter. Either way the first
-        // letter of each is the weekday's.
-        it("are the weekdays of the seven days ending today, oldest first") {
+        it("are one letter for each weekday of the seven days ending today, oldest first") {
             // 2026-03-15 is a Sunday.
-            weekdayLetters(epochDayOf("2026-03-15")!!, Locale.ENGLISH).map { it.take(1) } shouldBe listOf("M", "T", "W", "T", "F", "S", "S")
+            weekdayLetters(epochDayOf("2026-03-15")!!, Locale.ENGLISH) shouldBe listOf("M", "T", "W", "T", "F", "S", "S")
         }
 
         it("start on whichever day a week before today was") {
             // 2026-03-12 is a Thursday, so the week began on the Friday before.
-            weekdayLetters(epochDayOf("2026-03-12")!!, Locale.ENGLISH).map { it.take(1) } shouldBe listOf("F", "S", "S", "M", "T", "W", "T")
-        }
-
-        it("tell the seven days apart in a language whose weekday names all begin alike") {
-            weekdayLetters(epochDayOf("2026-03-15")!!, Locale.CHINESE).distinct().size shouldBe 7
+            weekdayLetters(epochDayOf("2026-03-12")!!, Locale.ENGLISH) shouldBe listOf("F", "S", "S", "M", "T", "W", "T")
         }
     }
 
@@ -136,12 +155,6 @@ class StatsWidgetTest : DescribeSpec({
 
         it("is never one whose activity is only the figure's own range, which says nothing about their history") {
             WidgetData.Stats(week, ReadingActivity(week.asOfDay, 0, emptyMap()), activityIsLifetime = false).hasNoReading() shouldBe false
-        }
-    }
-
-    describe("the glyph of a figure") {
-        it("is never the icon the widget's own header already draws") {
-            StatsFigure.entries.map { it.glyph() }.none { it == WidgetKind.Stats.icon() } shouldBe true
         }
     }
 

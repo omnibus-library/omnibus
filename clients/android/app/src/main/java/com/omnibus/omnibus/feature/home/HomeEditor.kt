@@ -61,5 +61,32 @@ fun HomeLayout.markSeen(kinds: Set<WidgetKind>): HomeLayout = copy(seen = seen +
 fun dropIndex(rects: List<Rect>, point: Offset): Int =
     rects.indices.minByOrNull { distance(rects[it], point) } ?: 0
 
+/**
+ * The place in [shown] to move [lifted] to with the finger at [point], or null to leave it: the widget under the finger's if
+ * re-packing with that move puts [lifted] nearer the finger, else the place whose re-pack puts it nearest, since first-fit can
+ * leave it where it was. A move that doesn't bring it nearer is refused, or a wider neighbour slides back under the finger and
+ * the two swap on every touch update. [here] is the boxes of [shown] as laid out, and [rectsFor] those of another order.
+ */
+internal fun dropTarget(
+    lifted: HomeItem,
+    shown: List<HomeItem>,
+    point: Offset,
+    here: List<Rect>,
+    rectsFor: (List<HomeItem>) -> List<Rect>,
+): Int? {
+    val current = shown.indexOf(lifted).takeIf { it >= 0 } ?: return null
+    val under = dropIndex(here, point)
+    if (under == current) return null
+    val reach = distance(here[current], point)
+    fun distanceAfter(target: Int) = distance(rectsFor(shown.movedTo(lifted, target))[target], point)
+    if (distanceAfter(under) < reach) return under
+    return shown.indices
+        .filter { it != current && it != under }
+        .map { it to distanceAfter(it) }
+        .filter { (_, after) -> after < reach }
+        .minByOrNull { (_, after) -> after }
+        ?.first
+}
+
 private fun distance(rect: Rect, point: Offset): Float =
     hypot(max(max(rect.left - point.x, point.x - rect.right), 0f), max(max(rect.top - point.y, point.y - rect.bottom), 0f))

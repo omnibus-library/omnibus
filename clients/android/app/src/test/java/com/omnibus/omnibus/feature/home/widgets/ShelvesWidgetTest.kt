@@ -3,12 +3,31 @@ package com.omnibus.omnibus.feature.home.widgets
 import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.data.library.ShelfPreview
 import com.omnibus.omnibus.data.library.randomShelfPreview
+import com.omnibus.omnibus.ui.theme.Oklch
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 
 private fun shelf(favorite: Boolean): ShelfPreview = randomShelfPreview().let { it.copy(shelf = it.shelf.copy(favorite = favorite)) }
 
 class ShelvesWidgetTest : DescribeSpec({
+
+    describe("the colour of a shelf's spine") {
+
+        it("is a different colour for each shelf whose first book is different") {
+            val firstBooks = listOf("0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8", "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f708192", "a1b2c3d4-e5f6-4789-a0b1-c2d3e4f50617", "f0e1d2c3-b4a5-4968-8776-65544332211f")
+
+            firstBooks.map { spineColor(randomShelfPreview().copy(coverUuids = listOf(it))) }.distinct() shouldHaveSize 4
+        }
+
+        context("when the shelf has no covers") {
+            it("is the shelf's own tone") {
+                val empty = randomShelfPreview().let { it.copy(shelf = it.shelf.copy(accent = "oklch(0.7 0.1 200)"), coverUuids = emptyList()) }
+
+                spineColor(empty) shouldBe Oklch(0.7, 0.09, 200.0).toColor()
+            }
+        }
+    }
 
     describe("the shelves a widget shows") {
 

@@ -117,10 +117,7 @@ private fun LibraryContent(size: WidgetSize, data: WidgetData.Library, sort: Lib
                 overflow = TextOverflow.Ellipsis,
             )
             val columns = if (size.columns == 2) 4 else 6
-            val rows = size.rows
-            val rowHeight = (room - air * (rows - 1)) / rows
-            val coverWidth = minOf(if (tall) 40.dp else 38.dp, rowHeight * 2 / 3, (width - CoverGap * (columns - 1)) / columns)
-            CoverGrid(data.books.take(libraryCoverCount(size)), columns, coverWidth, intents)
+            CoverGrid(data.books.take(libraryCoverCount(size)), columns, libraryCoverWidth(width, room, columns, size.rows), intents)
         }
     }
 }
@@ -129,12 +126,21 @@ private fun LibraryContent(size: WidgetSize, data: WidgetData.Library, sort: Lib
 private const val BIG_LIBRARY = 10_000L
 
 private val HeaderHeight = 18.dp
-private val CoverGap = 12.dp
+
+/** The space between covers, across and down. */
+private val CoverGap = 8.dp
+
+/** How wide 2:3 covers, [columns] across and [rows] down in a [width] by [room] space, can each be so that they fill it. */
+internal fun libraryCoverWidth(width: Dp, room: Dp, columns: Int, rows: Int): Dp {
+    val byWidth = (width - CoverGap * (columns - 1)) / columns
+    val byHeight = (room - CoverGap * (rows - 1)) / rows * 2 / 3
+    return minOf(byWidth, byHeight).coerceAtLeast(0.dp)
+}
 
 /** [books] in rows of [columns] covers [coverWidth] wide. */
 @Composable
 private fun CoverGrid(books: List<Book>, columns: Int, coverWidth: Dp, intents: HomeIntents) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Column(verticalArrangement = Arrangement.spacedBy(CoverGap)) {
         books.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(CoverGap)) {
                 row.forEach { book ->

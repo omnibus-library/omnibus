@@ -278,7 +278,7 @@ class HomePackerTest : DescribeSpec({
         context("when Home is wide but too short for four rows") {
             // Scenario: home-screen › Landscape phone
             it("is one scroll") {
-                homeArrangement(width = 700.dp, height = 360.dp, items = StartingSet)
+                homeArrangement(width = 851.dp, height = 360.dp, items = StartingSet)
                     .shouldBeInstanceOf<HomeArrangement.Scroll>()
             }
         }
@@ -319,10 +319,21 @@ class HomePackerTest : DescribeSpec({
             }
         }
 
-        context("when the width is either side of 600dp") {
-            it("is one scroll at 599dp and two pages at 600dp") {
-                homeArrangement(width = 599.dp, height = 800.dp, items = StartingSet).shouldBeInstanceOf<HomeArrangement.Scroll>()
-                homeArrangement(width = 600.dp, height = 800.dp, items = StartingSet).shouldBeInstanceOf<HomeArrangement.Spreads>()
+        context("when a page would be narrower than the narrowest phone") {
+            it("is one scroll at 640dp, where each page is 320dp") {
+                homeArrangement(width = 640.dp, height = 1000.dp, items = StartingSet).shouldBeInstanceOf<HomeArrangement.Scroll>()
+            }
+        }
+
+        context("when Home is 719dp wide, a hair under two 360dp pages") {
+            it("is one scroll") {
+                homeArrangement(width = 719.dp, height = 1000.dp, items = StartingSet).shouldBeInstanceOf<HomeArrangement.Scroll>()
+            }
+        }
+
+        context("when Home is 720dp wide, exactly two 360dp pages") {
+            it("is two pages side by side") {
+                homeArrangement(width = 720.dp, height = 1000.dp, items = StartingSet).shouldBeInstanceOf<HomeArrangement.Spreads>()
             }
         }
 

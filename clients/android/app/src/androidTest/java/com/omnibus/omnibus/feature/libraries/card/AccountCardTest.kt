@@ -74,7 +74,7 @@ class AccountCardTest {
         val uiState = mutableStateOf(YouUIState(showsRequests = true, library = home))
         rule.setContent {
             OmnibusTheme {
-                YouScreenContent(uiState.value, RequestWording(), onOpenSection = {})
+                YouScreenContent(uiState.value, RequestWording(), onOpenRequests = {})
             }
         }
 
@@ -91,6 +91,7 @@ class AccountCardTest {
         rule.onNodeWithText("You", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag(YouScreenTestTags.REQUESTS_ROW).assertExists()
 
+        // Scenario: home-screen › Requests off
         rule.runOnIdle { uiState.value = YouUIState(showsRequests = false, library = home) }
 
         rule.onNodeWithTag(AccountCardTestTags.CARD).assertExists()
@@ -107,7 +108,7 @@ class AccountCardTest {
                 YouScreenContent(
                     YouUIState(showsRequests = false, library = home),
                     RequestWording(),
-                    onOpenSection = {},
+                    onOpenRequests = {},
                     onOpenSwitcher = { opens++ },
                 )
             }

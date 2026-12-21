@@ -419,21 +419,37 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
                 val result = sut(stats = answering(StatsResult.Success(week), StatsResult.Success(allTime))).load(statsItem(StatsFigure.Streak))
 
                 val data = (result as WidgetResult.Success).data as WidgetData.Stats
-                weekBars(data.activity, data.summary.asOfDay) shouldBe listOf(0L, 600L, 0L, 0L, 0L, 0L, 60L)
+                weekBars(data.activity, data.summary.asOfDay) shouldBe listOf(0L, 10L, 0L, 0L, 0L, 0L, 1L)
             }
         }
 
-        it("fails when either answer fails, and reports no server when either says so") {
-            val ok = StatsResult.Success(randomStatsSummary())
-            val failing = StatsResult.Failure(StatsError.Unreachable)
+        context("when the all-time answer can't be read") {
+            it("draws the bars from the figure's own days instead of failing") {
+                val week = randomStatsSummary()
 
-            listOf(
-                sut(stats = answering(failing, ok)),
-                sut(stats = answering(ok, failing)),
-                sut(stats = answering(StatsResult.NoServer, ok)),
-                sut(stats = answering(ok, StatsResult.NoServer)),
-            ).map { it.load(statsItem(StatsFigure.Streak)) } shouldBe
-                listOf(WidgetResult.Failure, WidgetResult.Failure, WidgetResult.NoServer, WidgetResult.NoServer)
+                val result = sut(stats = answering(StatsResult.Success(week), StatsResult.Failure(StatsError.Unreachable))).load(statsItem(StatsFigure.Streak))
+
+                result shouldBe WidgetResult.Success(WidgetData.Stats(week, week.activity, activityIsLifetime = false))
+            }
+        }
+
+        context("when the figure's answer fails") {
+            it("fails") {
+                val failing = StatsResult.Failure(StatsError.Unreachable)
+
+                sut(stats = answering(failing, StatsResult.Success(randomStatsSummary()))).load(statsItem(StatsFigure.Streak)) shouldBe WidgetResult.Failure
+            }
+        }
+
+        context("when either answer says no server is saved") {
+            it("reports no server") {
+                val ok = StatsResult.Success(randomStatsSummary())
+
+                listOf(
+                    sut(stats = answering(StatsResult.NoServer, ok)),
+                    sut(stats = answering(ok, StatsResult.NoServer)),
+                ).map { it.load(statsItem(StatsFigure.Streak)) } shouldBe listOf(WidgetResult.NoServer, WidgetResult.NoServer)
+            }
         }
     }
 

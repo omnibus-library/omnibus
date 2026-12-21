@@ -67,7 +67,7 @@ internal fun SearchWidget(item: HomeItem, intents: HomeIntents, modifier: Modifi
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(R.drawable.ic_tab_search), contentDescription = null, tint = palette.ink2, modifier = Modifier.size(20.dp))
+                    Icon(painterResource(R.drawable.ic_tab_search), contentDescription = null, tint = palette.ink2, modifier = Modifier.size(18.dp))
                     Text(
                         text = stringResource(R.string.home_search_placeholder),
                         style = uiTextStyle(14, FontWeight.Normal, palette.ink2),
@@ -99,7 +99,7 @@ internal fun ScannerWidget(item: HomeItem, intents: HomeIntents, modifier: Modif
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(painterResource(R.drawable.ic_add_books_scan), contentDescription = null, tint = palette.accent, modifier = Modifier.size(ShortcutIconSize))
+                Icon(painterResource(R.drawable.ic_widget_scan), contentDescription = null, tint = palette.accent, modifier = Modifier.size(ShortcutIconSize))
                 Text(stringResource(R.string.home_widget_scanner), style = uiTextStyle(13, FontWeight.SemiBold, palette.ink0), modifier = Modifier.clearAndSetSemantics { testTag = SHORTCUT_NAME_TAG })
             }
             return@WidgetFrame
@@ -123,7 +123,7 @@ internal fun ScannerWidget(item: HomeItem, intents: HomeIntents, modifier: Modif
                         .semantics { contentDescription = button },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(painterResource(R.drawable.ic_add_books_scan), contentDescription = null, tint = palette.accentInk, modifier = Modifier.size(24.dp))
+                    Icon(painterResource(R.drawable.ic_widget_scan), contentDescription = null, tint = palette.accentInk, modifier = Modifier.size(24.dp))
                 }
             }
         }

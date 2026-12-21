@@ -34,11 +34,13 @@ import com.omnibus.omnibus.data.stats.ReadingActivity
 import com.omnibus.omnibus.data.wishlist.WantedBook
 import com.omnibus.omnibus.feature.stats.ui.shotOverall
 import com.omnibus.omnibus.screenshot.Shot
+import java.util.UUID
 
 // Fixed fixtures, not random: the screenshots must be stable. These are the comps' own books and numbers.
 private fun title(id: Long, name: String, author: String, formats: List<String> = listOf("epub"), series: String? = null, index: String? = null) = Book(
     id = id,
-    uniqueIdentifier = "book-$id",
+    // A real uuid, so the Shelves spines spread over hues as they do on real data.
+    uniqueIdentifier = UUID.nameUUIDFromBytes("book-$id".toByteArray()).toString(),
     filename = "$name.epub",
     title = name,
     creators = listOf(Creator(name = author, role = null, fileAs = null, id = null)),

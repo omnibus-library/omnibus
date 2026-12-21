@@ -285,7 +285,12 @@ private fun ResumeButton(listening: Boolean, label: String, fill: Color) {
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(if (listening) R.drawable.ic_play else R.drawable.ic_book), contentDescription = null, tint = palette.accentInk, modifier = Modifier.size(14.dp))
+        Icon(
+            painterResource(if (listening) R.drawable.ic_play else R.drawable.ic_category_ebooks),
+            contentDescription = null,
+            tint = palette.accentInk,
+            modifier = Modifier.size(if (listening) 14.dp else 16.dp),
+        )
         Text(label, style = uiTextStyle(13, FontWeight.SemiBold, palette.accentInk), maxLines = 1)
     }
 }

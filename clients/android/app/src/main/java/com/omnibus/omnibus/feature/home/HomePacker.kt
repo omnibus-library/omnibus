@@ -6,7 +6,6 @@ import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
-import com.omnibus.omnibus.feature.shell.RailBreakpoint
 import com.omnibus.omnibus.ui.theme.Spacing
 import kotlin.math.abs
 
@@ -21,6 +20,9 @@ val HomeMargin: Dp = Spacing.screen
 
 /** The fewest rows a page may hold before Home stays one scroll. */
 private const val MIN_ROWS_PER_PAGE = 4
+
+/** The narrowest phone the widgets are fitted to, which no page may be narrower than. */
+private val MIN_PAGE_WIDTH = 360.dp
 
 private val TALLEST_WIDGET = WidgetSize.entries.maxOf { it.rows }
 
@@ -65,13 +67,14 @@ fun paginate(items: List<HomeItem>, rowsPerPage: Int): List<HomePage> {
 
 /**
  * Arranges [items] for a window [width] by [height], which is the space Home itself has, beside any rail. Home is one scroll
- * under [RailBreakpoint] and when a page would hold fewer than four rows; otherwise it is two pages side by side.
+ * when a page would be narrower than the narrowest phone or would hold fewer than four rows; otherwise it is two pages side
+ * by side.
  */
 fun homeArrangement(width: Dp, height: Dp, items: List<HomeItem>): HomeArrangement {
     val pageWidth = width / 2
     val cell = cellSize(pageWidth)
     val rowsPerPage = ((height + HomeGutter) / (cell + HomeGutter)).toInt()
-    return if (width >= RailBreakpoint && rowsPerPage >= MIN_ROWS_PER_PAGE) {
+    return if (pageWidth >= MIN_PAGE_WIDTH && rowsPerPage >= MIN_ROWS_PER_PAGE) {
         HomeArrangement.Spreads(paginate(items, rowsPerPage), rowsPerPage, cell)
     } else {
         HomeArrangement.Scroll(pack(items), cellSize(width))
