@@ -389,14 +389,14 @@ internal fun weekdayLetters(today: Long, locale: Locale = Locale.getDefault()): 
 
 private fun dayNames(pattern: String, locale: Locale) = SimpleDateFormat(pattern, locale).apply { calendar = utcCalendar() }
 
-/** The glyph that marks a figure on the 1×1, none of which is the header's own icon. */
+/** The glyph that marks a figure on the 1×1, as the Stats figures comp draws them. */
 @DrawableRes
 internal fun StatsFigure.glyph(): Int = when (this) {
     StatsFigure.Streak -> R.drawable.ic_widget_sparkle
     StatsFigure.BooksThisYear -> R.drawable.ic_widget_finished
-    StatsFigure.MinutesToday -> R.drawable.ic_widget_clock
-    StatsFigure.HoursThisMonth -> R.drawable.ic_widget_note
-    StatsFigure.SessionsThisWeek -> R.drawable.ic_tab_library
+    StatsFigure.MinutesToday -> R.drawable.ic_widget_bars
+    StatsFigure.HoursThisMonth -> R.drawable.ic_widget_bars
+    StatsFigure.SessionsThisWeek -> R.drawable.ic_widget_note
 }
 
 /** Each bar's height: its [bars] value against the busiest day's, never less than a stub so an empty day still shows. */

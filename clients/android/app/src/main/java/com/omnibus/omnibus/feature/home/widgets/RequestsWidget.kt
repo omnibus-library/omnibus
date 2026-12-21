@@ -402,7 +402,7 @@ private fun RequestButton(onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ic_reader_plus), contentDescription = null, tint = palette.ink1, modifier = Modifier.size(14.dp))
+        Icon(painterResource(R.drawable.ic_reader_plus), contentDescription = null, tint = palette.ink1, modifier = Modifier.size(16.dp))
         Text(stringResource(R.string.requests_list_add), style = uiTextStyle(12, FontWeight.Medium, palette.ink1), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

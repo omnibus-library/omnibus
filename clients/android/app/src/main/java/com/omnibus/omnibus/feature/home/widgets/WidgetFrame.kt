@@ -111,16 +111,16 @@ internal fun WidgetKind.captions(): Int = when (this) {
 /** The icon a widget's header opens with, by kind. */
 @DrawableRes
 internal fun WidgetKind.icon(): Int = when (this) {
-    WidgetKind.CurrentRead -> R.drawable.ic_tab_library
+    WidgetKind.CurrentRead -> R.drawable.ic_category_ebooks
     WidgetKind.Clubs -> R.drawable.ic_widget_people
     WidgetKind.Requests -> R.drawable.ic_widget_download
     WidgetKind.Wishlist -> R.drawable.ic_widget_heart
     WidgetKind.Stats -> R.drawable.ic_widget_bars
-    WidgetKind.Library -> R.drawable.ic_tab_library
+    WidgetKind.Library -> R.drawable.ic_category_ebooks
     WidgetKind.Shelves -> R.drawable.ic_widget_shelf
     WidgetKind.Series -> R.drawable.ic_series_stack
     WidgetKind.Search -> R.drawable.ic_tab_search
-    WidgetKind.Scanner -> R.drawable.ic_add_books_scan
+    WidgetKind.Scanner -> R.drawable.ic_widget_scan
 }
 
 /** The corner radius of a widget's card. */
