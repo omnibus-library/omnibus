@@ -168,14 +168,9 @@ class HomeEditorTest : DescribeSpec({
                     item(WidgetKind.Shelves, WidgetSize.ThreeByTwo),
                     item(WidgetKind.Library, WidgetSize.ThreeByOne),
                 )
-                val spreads = homeArrangement(width = 851.dp, height = 560.dp, items = items)
-                val shelves = spreads.itemRects(items)[5]
+                fun rectsFor(order: List<HomeItem>) = homeArrangement(width = 851.dp, height = 560.dp, items = order).itemRects(order)
 
-                val target = dropIndex(spreads.itemRects(items), shelves.center)
-                val moved = layout(*items.toTypedArray()).move(WidgetKind.CurrentRead, target)
-
-                target shouldBe 5
-                moved.kinds().indexOf(WidgetKind.CurrentRead) shouldBe 5
+                dropTarget(items[0], items, rectsFor(items)[5].center, rectsFor(items), ::rectsFor) shouldBe 5
             }
         }
     }
