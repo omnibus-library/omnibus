@@ -197,11 +197,14 @@ private func summary(
     return summary
 }
 
-/// A stats read per range: each answers once with its summary, or with nothing when none is given.
-private func fakeStatsRead(_ answers: [StatsRange: StatsSummary]) -> @Sendable (StatsRange) -> HomeStream<StatsSummary> {
+/// A stats read per range: it yields each summary given, the replica's answers stale and the last one fresh, or nothing.
+private func fakeStatsRead(_ answers: [StatsRange: [StatsSummary]]) -> @Sendable (StatsRange) -> HomeStream<StatsSummary> {
     { range in
         AsyncThrowingStream { continuation in
-            if let answer = answers[range] { continuation.yield(CacheRead(value: answer, isFresh: true)) }
+            let given = answers[range] ?? []
+            for (index, answer) in given.enumerated() {
+                continuation.yield(CacheRead(value: answer, isFresh: index == given.count - 1))
+            }
             continuation.finish()
         }
     }
@@ -325,11 +328,27 @@ struct StatsWidgetTests {
         var standing = summary(asOf: asOf)
         standing.range = .allTime
         standing.heatmap = zip(lastSeven, [100, 200, 300, 400, 500, 600, 700]).map { DayActivity(day: $0, seconds: $1) }
-        let read = fakeStatsRead([.week: week, .month: summary(asOf: asOf), .allTime: standing])
+        let read = fakeStatsRead([.week: [week], .month: [summary(asOf: asOf)], .allTime: [standing]])
 
         let data = try #require(await firstValue(of: statsFeed(.minutesToday, read: read)))
 
         #expect(statsBars(data) == [100, 200, 300, 400, 500, 600, 700])
+    }
+
+    @Test("the bars follow the server's all-time answer over the replica's once it lands")
+    func theBarsFollowTheServersAnswerOverTheReplicas() async throws {
+        var replica = summary(asOf: "2026-07-14")
+        replica.heatmap = [DayActivity(day: "2026-07-14", seconds: 600)]
+        var server = summary(asOf: "2026-07-15")
+        server.heatmap = [DayActivity(day: "2026-07-14", seconds: 600), DayActivity(day: "2026-07-15", seconds: 1_800)]
+        let read = fakeStatsRead([
+            .week: [summary(asOf: "2026-07-14"), summary(asOf: "2026-07-15")],
+            .month: [summary(asOf: "2026-07-15")], .allTime: [replica, server],
+        ])
+
+        let data = try #require(await lastValue(of: statsFeed(.minutesToday, read: read)))
+
+        #expect(statsBars(data) == [0, 0, 0, 0, 0, 600, 1_800])
     }
 
     @Test("the bars fall back to the figure's own days when the all-time read never lands")
@@ -345,7 +364,7 @@ struct StatsWidgetTests {
     )
     func theFeedReadsTheFigureFromItsOwnRange(figure: StatsFigure, sessions: Int64) async throws {
         let read = fakeStatsRead([
-            .week: summary(sessions: 3), .month: summary(sessions: 11), .allTime: summary(sessions: 99),
+            .week: [summary(sessions: 3)], .month: [summary(sessions: 11)], .allTime: [summary(sessions: 99)],
         ])
 
         let data = try #require(await firstValue(of: statsFeed(figure, read: read)))

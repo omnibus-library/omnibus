@@ -130,6 +130,13 @@ func firstValue<T: Sendable>(of stream: HomeStream<T>) async throws -> T? {
     return nil
 }
 
+/// The last value a read yields before it ends or fails: the server's answer when it lands, else the replica's.
+func lastValue<T: Sendable>(of stream: HomeStream<T>) async -> T? {
+    var last: T?
+    do { for try await read in stream { last = read.value } } catch {}
+    return last
+}
+
 // MARK: - Session memory
 
 private actor HomeSession {
@@ -218,8 +225,13 @@ func statsFeed(
     homeStream { continuation in
         var others: [StatsRange: StatsSummary] = [:]
         for try await first in read(figure.range) {
-            for range in [StatsRange.allTime, .month] where range != figure.range && others[range] == nil {
-                others[range] = try? await firstValue(of: read(range))
+            for range in [StatsRange.allTime, .month] where range != figure.range {
+                // The replica's answer is quick enough for the first paint; the server's is the one to keep.
+                if first.isFresh {
+                    others[range] = await lastValue(of: read(range)) ?? others[range]
+                } else if others[range] == nil {
+                    others[range] = try? await firstValue(of: read(range))
+                }
             }
             let data = StatsData(
                 figure: first.value, standing: others[.allTime],
