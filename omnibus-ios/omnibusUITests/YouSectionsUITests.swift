@@ -45,7 +45,8 @@ final class YouSectionsUITests: XCTestCase {
         let toggle = app.switches["you-start-on-library"].firstMatch
         for _ in 0..<10 where !(toggle.exists && toggle.isHittable) { app.swipeUp() }
         XCTAssertTrue(toggle.exists && toggle.isHittable, "the switch should scroll into reach")
-        toggle.tap()
+        // The element spans the label too, and a tap on the label doesn't flip a SwiftUI toggle.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
 
         for label in ["Library", "Search", "Stats", "You"] {
             XCTAssertTrue(app.buttons[label].firstMatch.waitForExistence(timeout: 5), "the bar should hold \(label)")
