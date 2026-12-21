@@ -38,8 +38,9 @@ struct HomePage: Equatable {
 enum HomeArrangement: Equatable {
     /// One continuous scroll of square cells `cell` wide.
     case scroll(placements: [Placement], cell: CGFloat)
-    /// Pages shown two side by side: even indexes leading, odd indexes trailing, `rowsPerPage` rows tall.
-    case spreads(pages: [HomePage], rowsPerPage: Int, cell: CGFloat, pageWidth: CGFloat, hingeGap: CGFloat)
+    /// Pages shown two side by side: even indexes leading, odd indexes trailing, `rowsPerPage` rows tall,
+    /// either side of `hinge` where one divides the view.
+    case spreads(pages: [HomePage], rowsPerPage: Int, cell: CGFloat, pageWidth: CGFloat, hinge: ClosedRange<CGFloat>?)
 }
 
 /// A widget's box on the grid, from the grid's top leading corner.
@@ -150,16 +151,17 @@ private func splitInTwo(_ page: HomePage) -> [HomePage] {
 extension HomeArrangement {
     /// Arranges `items` for a view `size`, which is the space Home has. Home is one scroll when a page
     /// would be narrower than a phone or hold fewer than four rows; otherwise two pages side by side,
-    /// `hingeGap` apart where a fold divides the view, their cells growing with the page.
-    static func resolve(size: CGSize, hingeGap: CGFloat, items: [HomeItem]) -> HomeArrangement {
-        let pageWidth = (size.width - hingeGap) / 2
+    /// one each side of `hinge` where one divides the view, their cells growing with the page.
+    static func resolve(size: CGSize, hinge: ClosedRange<CGFloat>?, items: [HomeItem]) -> HomeArrangement {
+        // Beside a hinge both pages are as wide as the narrower side, the hinge standing in for their inner margins.
+        let pageWidth = hinge.map { min($0.lowerBound, size.width - $0.upperBound) + homeMargin } ?? size.width / 2
         let cell = cellSize(pageWidth: pageWidth)
         guard pageWidth >= homeMinPageWidth else { return scrolled(items, width: size.width) }
         let rowsPerPage = Int(((size.height + homeGutter) / (cell + homeGutter)).rounded(.down))
         guard rowsPerPage >= homeMinRowsPerPage else { return scrolled(items, width: size.width) }
         return .spreads(
             pages: paginate(items, rowsPerPage: rowsPerPage), rowsPerPage: rowsPerPage, cell: cell,
-            pageWidth: pageWidth, hingeGap: hingeGap)
+            pageWidth: pageWidth, hinge: hinge)
     }
 
     private static func scrolled(_ items: [HomeItem], width: CGFloat) -> HomeArrangement {
@@ -171,10 +173,10 @@ extension HomeArrangement {
         switch self {
         case let .scroll(_, cell):
             .scroll(placements: pack(items), cell: cell)
-        case let .spreads(_, rowsPerPage, cell, pageWidth, hingeGap):
+        case let .spreads(_, rowsPerPage, cell, pageWidth, hinge):
             .spreads(
                 pages: paginate(items, rowsPerPage: rowsPerPage), rowsPerPage: rowsPerPage, cell: cell,
-                pageWidth: pageWidth, hingeGap: hingeGap)
+                pageWidth: pageWidth, hinge: hinge)
         }
     }
 
@@ -185,7 +187,7 @@ extension HomeArrangement {
             return placements.map {
                 gridCell($0, cell: cell, left: homeMargin, top: 0, among: placements)
             }
-        case let .spreads(pages, rowsPerPage, cell, pageWidth, hingeGap):
+        case let .spreads(pages, rowsPerPage, cell, pageWidth, hinge):
             var sideTops: [CGFloat] = [0, 0]
             var boxes: [GridCell] = []
             for (index, page) in pages.enumerated() {
@@ -193,7 +195,7 @@ extension HomeArrangement {
                 let top = sideTops[side]
                 // A page is as tall as its rows, less what its hero gives back.
                 sideTops[side] = top + rowTop(rowsPerPage, among: page.placements, cell: cell)
-                let left = (pageWidth + hingeGap) * CGFloat(side) + homeMargin
+                let left = columnsStart(side, pageWidth: pageWidth, hinge: hinge)
                 boxes += page.placements.map {
                     gridCell($0, cell: cell, left: left, top: top, among: page.placements)
                 }
@@ -202,11 +204,28 @@ extension HomeArrangement {
         }
     }
 
+    /// Where the grid's first column starts and its last column ends across a view `width` wide, which the top bar lines up with.
+    func contentEdges(width: CGFloat) -> (leading: CGFloat, trailing: CGFloat) {
+        switch self {
+        case .scroll:
+            (homeMargin, width - homeMargin)
+        case let .spreads(_, _, _, pageWidth, hinge):
+            (columnsStart(0, pageWidth: pageWidth, hinge: hinge),
+             columnsStart(1, pageWidth: pageWidth, hinge: hinge) + pageWidth - homeMargin * 2)
+        }
+    }
+
     /// The box of each of `items`, in their order, so a position in the list is a position in the layout.
     func frames(for items: [HomeItem]) -> [CGRect] {
         let boxes = cells()
         return items.compactMap { item in boxes.first { $0.item.kind == item.kind }?.frame }
     }
+}
+
+/// Where a side's first column starts: the leading page's columns end at the hinge, the trailing page's start past it.
+private func columnsStart(_ side: Int, pageWidth: CGFloat, hinge: ClosedRange<CGFloat>?) -> CGFloat {
+    guard let hinge else { return pageWidth * CGFloat(side) + homeMargin }
+    return side == 0 ? hinge.lowerBound - (pageWidth - homeMargin * 2) : hinge.upperBound
 }
 
 /// How much shorter than its rows the hero is, which every row below it moves up by.

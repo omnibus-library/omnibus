@@ -432,8 +432,11 @@ pieces, and why they are shaped this way:
   Unknown is not off: clubs count as off only after the server says so.
 - **One packer, two arrangements.** `HomePacker` fits widgets first-fit onto
   three columns, then `HomeArrangement.resolve` chooses one scroll or two pages
-  from the room a window has (pages at least a 375pt phone wide, and four rows), with the hinge's width
-  between the pages. Current Read at 3x2 is the Library's Continue hero, drawn as
+  from the room a window has (pages at least a 375pt phone wide, and four rows). On the
+  Duo each page keeps to its own screen, both as wide as the narrower one, the hinge
+  standing in for their inner margins; Home reads the hinge even opened flat
+  (`GeometryProxy.hinge`, which counts the inactive region), so the pages don't move
+  as the phone folds. Current Read at 3x2 is the Library's Continue hero, drawn as
   tall as its card and dots, and the rows under it move up by what that saves.
 - **Each widget loads alone.** `WidgetLoader` shows the replica's value at once,
   replaces it as the server answers, and keeps it if the answer fails; the reads
@@ -464,7 +467,8 @@ The foldable has a compact outer display, a large inner one with a hinge down it
 middle, and a system that runs bars down the side of the screen in most poses. What
 the app needs to know of that is behind one seam, `Design/DuoLayout.swift`:
 `EnvironmentValues.sideBarEdge` (the edge the system runs its bars down, or nil) and
-`GeometryProxy.activeFold` (where a partly open hinge divides a view). Both wrap iOS
+`GeometryProxy.activeFold` (where a partly open hinge divides a view; `hinge` also
+finds it opened flat). Both wrap iOS
 27.1 SDK APIs behind `#if canImport(UIKit, _version: 9127.0.85)`, so an older SDK
 builds the app unchanged and every answer is "none".
 

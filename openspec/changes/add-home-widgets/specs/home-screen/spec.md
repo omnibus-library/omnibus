@@ -33,7 +33,7 @@ iOS and Android Settings SHALL have a "Start on Library" toggle, stored only on 
 - **THEN** their Android phone still opens on Home
 
 ### Requirement: Home scrolls, and wide screens show two pages side by side
-Home SHALL lay widgets on a grid of square cells, 3 columns wide, and SHALL scroll vertically. Home SHALL be a single scroll when a page would be narrower than the narrowest phone (375 points, 360dp), or when a page would hold fewer than four rows. Otherwise Home SHALL be cut into pages one screen tall, shown two side by side: odd pages leading, even pages trailing, scrolling together. No widget SHALL span the hinge or the gap between the two pages.
+Home SHALL lay widgets on a grid of square cells, 3 columns wide, and SHALL scroll vertically. Home SHALL be a single scroll when a page would be narrower than the narrowest phone (375 points, 360dp), or when a page would hold fewer than four rows. Otherwise Home SHALL be cut into pages one screen tall, shown two side by side: odd pages leading, even pages trailing, scrolling together. Where a hinge divides the screen, opened flat or partly, each page SHALL keep to the screen on its side. No widget SHALL span the hinge or the gap between the two pages.
 
 #### Scenario: Phone
 - **WHEN** Home is shown 402 points wide

@@ -70,12 +70,15 @@ private struct HomeContent: View {
     private static let toastSeconds = 5
 
     var body: some View {
-        PaneGeometryReader { pane, _ in
+        PaneGeometryReader { pane, proxy in
             let arrangement = HomeArrangement.resolve(
-                size: pane.size, hingeGap: hingeGap(in: pane), items: arranged)
+                size: pane.size, hinge: hinge(in: proxy, size: pane.size), items: arranged)
+            let edges = arrangement.contentEdges(width: pane.size.width)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     topBar
+                        .padding(.leading, edges.leading)
+                        .padding(.trailing, pane.size.width - edges.trailing)
                     HomeGrid(
                         model: model, arrangement: arrangement, width: pane.size.width, ghost: ghost,
                         sizing: $sizing, lifted: $lifted, addWidget: { addPresented = true },
@@ -135,10 +138,10 @@ private struct HomeContent: View {
     }
     #endif
 
-    /// The width of a vertical fold that divides Home, which the two pages sit either side of.
-    private func hingeGap(in pane: PaneGeometry) -> CGFloat {
-        guard let fold = pane.fold, fold.isVertical, fold.divides(CGRect(origin: .zero, size: pane.size)) else { return 0 }
-        return fold.frame.width
+    /// Where a vertical hinge divides Home, opened flat or partly, which the two pages keep either side of.
+    private func hinge(in proxy: GeometryProxy, size: CGSize) -> ClosedRange<CGFloat>? {
+        guard let fold = proxy.hinge, fold.isVertical, fold.divides(CGRect(origin: .zero, size: size)) else { return nil }
+        return fold.frame.minX...fold.frame.maxX
     }
 
     // MARK: Chrome
@@ -152,7 +155,6 @@ private struct HomeContent: View {
             Spacer(minLength: Spacing.sm)
             controls
         }
-        .padding(.horizontal, Spacing.screen)
         .padding(.top, 10)
         .padding(.bottom, 15)
     }

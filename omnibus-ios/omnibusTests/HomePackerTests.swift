@@ -30,9 +30,9 @@ private extension HomeArrangement {
         return (placements, cell)
     }
 
-    var spreads: (pages: [HomePage], rowsPerPage: Int, cell: CGFloat, pageWidth: CGFloat, hingeGap: CGFloat)? {
-        guard case let .spreads(pages, rowsPerPage, cell, pageWidth, hingeGap) = self else { return nil }
-        return (pages, rowsPerPage, cell, pageWidth, hingeGap)
+    var spreads: (pages: [HomePage], rowsPerPage: Int, cell: CGFloat, pageWidth: CGFloat, hinge: ClosedRange<CGFloat>?)? {
+        guard case let .spreads(pages, rowsPerPage, cell, pageWidth, hinge) = self else { return nil }
+        return (pages, rowsPerPage, cell, pageWidth, hinge)
     }
 }
 
@@ -239,7 +239,7 @@ struct HomeArrangementTests {
     @Test("402pt is one scroll with no page breaks")
     func at402ItIsOneScroll() throws {
         let arrangement = HomeArrangement.resolve(
-            size: CGSize(width: 402, height: 800), hingeGap: 0, items: startingSetItems)
+            size: CGSize(width: 402, height: 800), hinge: nil, items: startingSetItems)
         let scroll = try #require(arrangement.scroll)
         #expect(scroll.placements == pack(startingSetItems))
         #expect(near(scroll.cell, 112.667))
@@ -248,14 +248,14 @@ struct HomeArrangementTests {
     @Test("wide but too short for four rows is one scroll")
     func wideButShortIsOneScroll() {
         let arrangement = HomeArrangement.resolve(
-            size: CGSize(width: 851, height: 360), hingeGap: 0, items: startingSetItems)
+            size: CGSize(width: 851, height: 360), hinge: nil, items: startingSetItems)
         #expect(arrangement.scroll != nil)
     }
 
     @Test("851pt shows two pages, in order and at their sizes")
     func at851ItShowsTwoPagesInOrderAndSizes() throws {
         let spreads = try #require(
-            HomeArrangement.resolve(size: CGSize(width: 851, height: 800), hingeGap: 0, items: longLayout).spreads)
+            HomeArrangement.resolve(size: CGSize(width: 851, height: 800), hinge: nil, items: longLayout).spreads)
         #expect(spreads.pages.map(\.rows) == [6, 5])
         #expect(spreads.pages.flatMap(\.placements).map(\.item) == longLayout)
         #expect(spreads.rowsPerPage == 6)
@@ -264,38 +264,59 @@ struct HomeArrangementTests {
     @Test("1024pt grows the cells past the phone's")
     func at1024TheCellsGrow() throws {
         let spreads = try #require(
-            HomeArrangement.resolve(size: CGSize(width: 1024, height: 768), hingeGap: 0, items: longLayout).spreads)
+            HomeArrangement.resolve(size: CGSize(width: 1024, height: 768), hinge: nil, items: longLayout).spreads)
         #expect(spreads.cell > cellSize(pageWidth: 402))
         #expect(spreads.pages.flatMap(\.placements).allSatisfy { $0.column + $0.item.size.columns <= 3 })
     }
 
     @Test("749pt is one scroll and 750pt is two pages, each as wide as the narrowest phone")
     func itIsOneScrollAt749AndTwoPagesAt750() {
-        let narrow = HomeArrangement.resolve(size: CGSize(width: 749, height: 951), hingeGap: 0, items: startingSetItems)
-        let wide = HomeArrangement.resolve(size: CGSize(width: 750, height: 951), hingeGap: 0, items: startingSetItems)
+        let narrow = HomeArrangement.resolve(size: CGSize(width: 749, height: 951), hinge: nil, items: startingSetItems)
+        let wide = HomeArrangement.resolve(size: CGSize(width: 750, height: 951), hinge: nil, items: startingSetItems)
         #expect(narrow.scroll != nil)
         #expect(wide.spreads?.pageWidth == 375)
     }
 
     @Test("three rows a page is one scroll and four is two pages")
     func itIsOneScrollAtThreeRowsAndTwoPagesAtFour() {
-        let three = HomeArrangement.resolve(size: CGSize(width: 851, height: 500), hingeGap: 0, items: startingSetItems)
-        let four = HomeArrangement.resolve(size: CGSize(width: 851, height: 540), hingeGap: 0, items: startingSetItems)
+        let three = HomeArrangement.resolve(size: CGSize(width: 851, height: 500), hinge: nil, items: startingSetItems)
+        let four = HomeArrangement.resolve(size: CGSize(width: 851, height: 540), hinge: nil, items: startingSetItems)
         #expect(three.scroll != nil)
         #expect(four.spreads?.rowsPerPage == 4)
     }
 
-    @Test("a hinge gap splits the pages either side of it")
-    func aHingeGapSplitsThePagesEitherSideOfIt() throws {
+    @Test("a hinge keeps a page to each side, standing in for their inner margins")
+    func aHingeKeepsAPageToEachSide() throws {
         let arrangement = HomeArrangement.resolve(
-            size: CGSize(width: 800, height: 800), hingeGap: 40, items: startingSetItems)
+            size: CGSize(width: 800, height: 800), hinge: 380...420, items: startingSetItems)
         let spreads = try #require(arrangement.spreads)
-        #expect(spreads.pageWidth == 380)
-        #expect(spreads.hingeGap == 40)
+        #expect(spreads.pageWidth == 400)
         let frames = arrangement.frames(for: startingSetItems)
         // Current Read leads the leading page; Wishlist leads the trailing one, past the hinge.
         #expect(near(frames[0].minX, 20))
-        #expect(near(frames[3].minX, 20 + 380 + 40))
+        #expect(near(frames[0].maxX, 380))
+        #expect(near(frames[3].minX, 420))
+    }
+
+    /// An iPhone Duo opened flat, as the simulator measures it: Home 867 by 635 beside the side bar,
+    /// and the hinge 455.5 to 495.5 across it.
+    @Test("an open iPhone Duo puts three rows of the Starting Set on its leading screen and two on its trailing one")
+    func anOpenDuoSharesTheStartingSetOutThreeAndTwo() throws {
+        let arrangement = HomeArrangement.resolve(
+            size: CGSize(width: 867, height: 635), hinge: 455.5...495.5, items: startingSetItems)
+        let spreads = try #require(arrangement.spreads)
+        #expect(spreads.rowsPerPage == 5)
+        #expect(spreads.pages.map(kinds(of:)) == [
+            [.currentRead, .clubs, .requests],
+            [.wishlist, .stats, .shelves],
+        ])
+        let frames = arrangement.frames(for: startingSetItems)
+        #expect(frames.allSatisfy { $0.maxX < 455.51 || $0.minX > 495.49 })
+        #expect(near(frames[0].maxX, 455.5))
+        #expect(near(frames[3].minX, 495.5))
+        let edges = arrangement.contentEdges(width: 867)
+        #expect(near(edges.leading, frames[0].minX))
+        #expect(near(edges.trailing, 847))
     }
 }
 
@@ -305,7 +326,7 @@ struct HomeHeroSlotTests {
 
     @Test("the hero is as tall as its card and dots, and the next row starts under it")
     func theHeroIsAsTallAsItsCardAndDots() {
-        let frames = HomeArrangement.resolve(size: phone, hingeGap: 0, items: startingSetItems)
+        let frames = HomeArrangement.resolve(size: phone, hinge: nil, items: startingSetItems)
             .frames(for: startingSetItems)
         // 176pt card + 10pt gap + 5pt dots.
         #expect(near(frames[0].height, 191))
@@ -315,14 +336,14 @@ struct HomeHeroSlotTests {
     @Test("a Current Read of any other size is as tall as its rows")
     func anotherCurrentReadSizeIsAsTallAsItsRows() {
         let items = [item(.currentRead, .twoByTwo), item(.clubs, .oneByOne)]
-        let frames = HomeArrangement.resolve(size: phone, hingeGap: 0, items: items).frames(for: items)
+        let frames = HomeArrangement.resolve(size: phone, hinge: nil, items: items).frames(for: items)
         #expect(near(frames[0].height, 237.333))
     }
 
     @Test("the hero moves the rows under it up on two pages too")
     func theHeroMovesRowsUpOnTwoPagesToo() {
         let frames = HomeArrangement
-            .resolve(size: CGSize(width: 851, height: 800), hingeGap: 0, items: startingSetItems)
+            .resolve(size: CGSize(width: 851, height: 800), hinge: nil, items: startingSetItems)
             .frames(for: startingSetItems)
         #expect(near(frames[0].height, 191))
         #expect(near(frames[1].minY, 191 + 12))
