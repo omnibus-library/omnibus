@@ -37,6 +37,7 @@ import com.omnibus.omnibus.data.requests.RequestViewer
 import com.omnibus.omnibus.data.series.SeriesProgress
 import com.omnibus.omnibus.data.wishlist.WantedBook
 import com.omnibus.omnibus.feature.home.widgets.HomeWidget
+import com.omnibus.omnibus.feature.home.widgets.WidgetPadding
 import com.omnibus.omnibus.feature.home.widgets.widgetTag
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertTrue
@@ -56,6 +57,13 @@ private fun SemanticsNode.textLayout(): TextLayoutResult? {
 }
 
 private fun SemanticsNode.descendants(): List<SemanticsNode> = children.flatMap { listOf(it) + it.descendants() }
+
+/** Where the node was laid out, which a clipping parent doesn't cut down the way it does its bounds in the root. */
+private fun SemanticsNode.laidOut(): Rect = Rect(positionInRoot, size.toSize())
+
+/** [other] lies in this rectangle, give or take a pixel of rounding. */
+private fun Rect.contains(other: Rect): Boolean =
+    other.left >= left - 1f && other.top >= top - 1f && other.right <= right + 1f && other.bottom <= bottom + 1f
 
 /** Whether a line of the node's text is cut with an ellipsis, which still lays out inside its card. */
 private fun SemanticsNode.isEllipsized(): Boolean = textLayout()?.let { layout -> (0 until layout.lineCount).any(layout::isLineEllipsized) } == true
@@ -96,13 +104,6 @@ class HomeWidgetsFitTest(private val kind: WidgetKind, private val size: WidgetS
         val ellipsized = drawn.filter { kind == WidgetKind.Requests && it.isEllipsized() }
         assertTrue("$kind at $size cuts text with an ellipsis: " + ellipsized.joinToString { "${it.config}" }, ellipsized.isEmpty())
     }
-
-    /** Where the node was laid out, which a clipping parent doesn't cut down the way it does its bounds in the root. */
-    private fun SemanticsNode.laidOut(): Rect = Rect(positionInRoot, size.toSize())
-
-    /** [other] lies in this rectangle, give or take a pixel of rounding. */
-    private fun Rect.contains(other: Rect): Boolean =
-        other.left >= left - 1f && other.top >= top - 1f && other.right <= right + 1f && other.bottom <= bottom + 1f
 
     companion object {
         /** Every widget but the hero, which is the Library's Continue card and draws itself. */
@@ -187,4 +188,39 @@ class HomeRequestsKeyFitTest {
 
         assertTrue("These are cut with an ellipsis: " + ellipsized.joinToString { "${it.config}" }, ellipsized.isEmpty())
     }
+}
+
+/** Library's 2×2 and 3×2 fill their card with covers, so at a large font on a 412dp phone none may be pushed past the card's padding. */
+class HomeLibraryLargeFontFitTest {
+
+    @get:Rule
+    val rule = createComposeRule()
+
+    private fun assertCoversStayInTheCard(size: WidgetSize) {
+        rule.setContent {
+            OmnibusTheme {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.3f)) {
+                    val cell = cellSize(412.dp)
+                    Box(Modifier.width(cell * size.columns + HomeGutter * (size.columns - 1)).height(cell * size.rows + HomeGutter * (size.rows - 1))) {
+                        val data = WidgetData.Library(12_284, 312, List(12) { book("book-$it", "Book number $it") })
+                        HomeWidget(HomeItem(WidgetKind.Library, size), WidgetState.Loaded(data), Viewer, HomeIntents())
+                    }
+                }
+            }
+        }
+
+        val card = rule.onNodeWithTag(widgetTag(WidgetKind.Library), useUnmergedTree = true).fetchSemanticsNode()
+        val content = card.laidOut().deflate(with(rule.density) { WidgetPadding.toPx() })
+        val drawn = card.descendants()
+        val outside = drawn.filter { !content.contains(it.laidOut()) }
+
+        assertTrue("Library at $size has nothing in its card", drawn.isNotEmpty())
+        assertTrue("Library at $size lays out beyond its padded card $content: " + outside.joinToString { "${it.config} ${it.laidOut()}" }, outside.isEmpty())
+    }
+
+    @Test
+    fun theCoversOfATwoByTwoStayInsideItsPadding() = assertCoversStayInTheCard(WidgetSize.TwoByTwo)
+
+    @Test
+    fun theCoversOfAThreeByTwoStayInsideItsPadding() = assertCoversStayInTheCard(WidgetSize.ThreeByTwo)
 }
