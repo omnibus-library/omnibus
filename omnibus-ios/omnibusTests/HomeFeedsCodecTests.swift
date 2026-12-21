@@ -51,7 +51,8 @@ struct HomeFeedsCodecTests {
                       {"id":2,"filename":"b.epub","title":"Caliban's War","unique_identifier":"u-2",
                        "series_index":"2"}],
              "reading":[{"book_uuid":"u-1","status":"finished","percent":100},
-                        {"book_uuid":"u-2","status":"reading","percent":40,"last_read_at":1790000000}],
+                        {"book_uuid":"u-2","status":"reading","percent":40,"format":"audio","book_file_id":42,
+                         "last_read_at":1790000000}],
              "next_book_uuid":"u-2","last_read_at":1790000000}
             """
         )
@@ -60,7 +61,7 @@ struct HomeFeedsCodecTests {
         #expect(series.books.map(\.uuid) == ["u-1", "u-2"])
         #expect(series.reading == [
             SeriesBookReading(bookUUID: "u-1", status: "finished", percent: 100),
-            SeriesBookReading(bookUUID: "u-2", status: "reading", percent: 40),
+            SeriesBookReading(bookUUID: "u-2", status: "reading", percent: 40, format: .audio, bookFileID: 42),
         ])
         #expect(series.nextBookUUID == "u-2")
         #expect(series.lastReadAt == 1_790_000_000)

@@ -536,6 +536,21 @@ struct SeriesWidgetTests {
         #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["epub", "m4b"])) == .reader)
     }
 
+    @Test("the row keeps the next book's reading, which says where the control resumes")
+    func theRowKeepsTheNextBooksReading() {
+        let place = SeriesBookReading(bookUUID: "b", status: "reading", percent: 40, format: .audio, bookFileID: 42)
+        var series = inProgress([one, two], next: "b", read: ["a"])
+        series.reading.append(place)
+        #expect(seriesRow(series).nextReading == place)
+    }
+
+    @Test("the control opens the player when the reader's place is in the audiobook, even with an epub too")
+    func theControlOpensThePlayerWhenThePlaceIsInTheAudiobook() {
+        let book = seriesBook("x", index: nil, formats: ["epub", "m4b"])
+        let place = SeriesBookReading(bookUUID: "x", status: "reading", percent: 40, format: .audio, bookFileID: 42)
+        #expect(seriesOpen(for: book, reading: place) == .player)
+    }
+
     @Test("the control opens the player for an audiobook only, or one whose ebook the reader can't open")
     func thePlayerForAnAudiobookOnly() {
         #expect(seriesOpen(for: seriesBook("x", index: nil, formats: ["m4b"])) == .player)

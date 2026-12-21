@@ -326,10 +326,15 @@ struct SeriesBookReading: Codable, Hashable, Sendable {
     /// `unread`, `reading` or `finished`.
     var status: String
     var percent: Double?
+    /// The format of the latest position, so a resume opens the same reader or player.
+    var format: ProgressFormat? = nil
+    /// The audio file of the latest position.
+    var bookFileID: Int64? = nil
 
     enum CodingKeys: String, CodingKey {
-        case status, percent
+        case status, percent, format
         case bookUUID = "book_uuid"
+        case bookFileID = "book_file_id"
     }
 }
 

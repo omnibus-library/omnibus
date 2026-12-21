@@ -25,6 +25,8 @@ struct SeriesRow: Equatable {
     var segments: [Bool]
     var control: SeriesControl
     var nextBook: Book?
+    /// The reader's place in the next book, which says whether to resume in the reader or the player.
+    var nextReading: SeriesBookReading?
     var books: [Book]
 }
 
@@ -38,11 +40,13 @@ func seriesRow(_ series: SeriesInProgress) -> SeriesRow {
         nextTitle: next?.displayTitle ?? "",
         segments: series.books.map { state($0.uuid)?.status == "finished" },
         control: state(series.nextBookUUID)?.percent == nil ? .start : .resume,
-        nextBook: next, books: series.books)
+        nextBook: next, nextReading: state(series.nextBookUUID), books: series.books)
 }
 
-/// The reader for an EPUB, else the player for an audiobook, else the book's page.
-func seriesOpen(for book: Book) -> SeriesOpen {
+/// The player when the reader's place is in the audiobook, as `resumeFromHome` decides; else the reader
+/// for an EPUB, else the player for an audiobook, else the book's page.
+func seriesOpen(for book: Book, reading: SeriesBookReading? = nil) -> SeriesOpen {
+    if let format = reading?.format, book.resumeFormat(for: format) == .audio { return .player }
     if book.hasEpub { return .reader }
     if book.hasAudiobook { return .player }
     return .bookDetail
@@ -129,7 +133,7 @@ struct SeriesWidget: View {
             .buttonStyle(.plain)
             .accessibilityLabel("\(row.name), up next book \(row.nextNumber)")
             if showsSeriesControl(size: item.size), let next = row.nextBook {
-                controlButton(row.control, next: next, tint: fill(row))
+                controlButton(row.control, next: next, reading: row.nextReading, tint: fill(row))
             }
         }
     }
@@ -164,8 +168,10 @@ struct SeriesWidget: View {
         .accessibilityHidden(true)
     }
 
-    private func controlButton(_ control: SeriesControl, next: Book, tint: Color) -> some View {
-        Button { start(next) } label: {
+    private func controlButton(
+        _ control: SeriesControl, next: Book, reading: SeriesBookReading?, tint: Color
+    ) -> some View {
+        Button { start(next, reading: reading) } label: {
             Text(control == .resume ? "Resume" : "Start")
                 .font(.ui(13, weight: .semibold))
                 .foregroundStyle(OKLCH(0.18, 0.02, CoverIdentity(next).tone.h).color)
@@ -179,11 +185,11 @@ struct SeriesWidget: View {
         .accessibilityLabel("\(control == .resume ? "Resume" : "Start") \(next.displayTitle)")
     }
 
-    private func start(_ book: Book) {
+    private func start(_ book: Book, reading: SeriesBookReading?) {
         Haptics.tap()
-        switch seriesOpen(for: book) {
+        switch seriesOpen(for: book, reading: reading) {
         case .reader: Presentation.shared.openReader(book)
-        case .player: Presentation.shared.openPlayer(book)
+        case .player: Presentation.shared.openPlayer(book, fileID: reading?.bookFileID)
         case .bookDetail: openDestination(.book(uuid: book.uuid))
         }
     }
