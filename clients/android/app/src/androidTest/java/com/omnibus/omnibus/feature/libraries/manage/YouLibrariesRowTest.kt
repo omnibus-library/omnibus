@@ -28,7 +28,7 @@ class YouLibrariesRowTest {
                 YouScreenContent(
                     uiState = YouUIState(showsRequests = showsRequests, library = null),
                     wording = RequestWording(),
-                    onOpenSection = {},
+                    onOpenRequests = {},
                     onOpenManageLibraries = onOpenManageLibraries,
                 )
             }

@@ -65,13 +65,7 @@
     <string name="home_stats_figure_hours_this_month">Hours this month</string>
     <string name="home_stats_figure_sessions_this_week">Sessions this week</string>
 
-    <string name="you_browse_heading">Browse the entire library</string>
-    <string name="you_section_library">Library</string>
-    <string name="you_section_shelves">Shelves</string>
-    <string name="you_section_series">Series</string>
-    <string name="you_section_stats">Stats</string>
-    <string name="you_section_clubs">Clubs</string>
-    <string name="you_section_wishlist">Wishlist</string>
+    <string name="you_stats_row">Stats</string>
     <string name="you_testing_heading">Testing</string>
     <string name="you_start_on_library">Start on Library</string>
 

@@ -74,7 +74,6 @@ import com.omnibus.omnibus.feature.shell.StatsRoot
 import com.omnibus.omnibus.feature.shell.YouRoot
 import com.omnibus.omnibus.feature.stats.ui.StatsScreen
 import com.omnibus.omnibus.feature.you.YouScreen
-import com.omnibus.omnibus.feature.you.YouSection
 import com.omnibus.omnibus.ui.components.OmnibusTabBarItem
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import kotlinx.serialization.Serializable
@@ -433,17 +432,8 @@ private fun SignedInShellContent(
                         entry<YouRoot> {
                             ShellPaddedEntry {
                                 YouScreen(
-                                    onOpenSection = { section ->
-                                        when (section) {
-                                            YouSection.Library -> navigator.select(ShellTab.Library)
-                                            YouSection.Shelves -> navigator.navigateTo(ShelvesRoute, ShellTab.You)
-                                            YouSection.Stats -> navigator.navigateTo(StatsRoot, ShellTab.You)
-                                            YouSection.Requests -> navigator.navigateTo(RequestsRoute, ShellTab.You)
-                                            YouSection.Series -> navigator.navigateTo(BookDetailPlaceholderRoute(seriesTitle), ShellTab.You)
-                                            YouSection.Clubs -> navigator.navigateTo(BookDetailPlaceholderRoute(clubsTitle), ShellTab.You)
-                                            YouSection.Wishlist -> navigator.navigateTo(BookDetailPlaceholderRoute(wishlistTitle), ShellTab.You)
-                                        }
-                                    },
+                                    onOpenRequests = { navigator.navigateTo(RequestsRoute, ShellTab.You) },
+                                    onOpenStats = { navigator.navigateTo(StatsRoot, ShellTab.You) },
                                     onOpenManageLibraries = { navigator.navigateTo(ManageLibrariesRoute, ShellTab.You) },
                                     onSwitchTo = onSwitchLibrary,
                                     onAddLibrary = onAddLibrary,

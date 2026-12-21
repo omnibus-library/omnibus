@@ -4,8 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.omnibus.omnibus.data.auth.AuthRepository
 import com.omnibus.omnibus.data.auth.CurrentUser
-import com.omnibus.omnibus.data.clubs.ClubsRepository
-import com.omnibus.omnibus.data.clubs.ClubsResult
 import com.omnibus.omnibus.data.home.local.HomePreferencesStore
 import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
@@ -23,44 +21,28 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A section of the app You lists under "Browse the entire library", in the order it lists them. */
-enum class YouSection { Library, Shelves, Series, Stats, Clubs, Wishlist, Requests }
-
 /**
- * What the You root shows: the account card, the sections and the Start on Library setting.
+ * What the You root shows: the account card, the Requests row and the Start on Library setting.
  *
  * @property showsRequests Whether the Requests row is shown: the server has book requests on for the reader. Null while
  * the session isn't known yet, so the screen shows no row.
  * @property needsYou How many books wait on the reader to pick a version. Zero shows no pill.
  * @property library The active library for the account card, or null when there is none or it can't be read.
- * @property clubsDisabled True only once the server has said an admin turned clubs off. Unknown is not off.
  * @property startOnLibrary Whether the shell starts on Library, with the old tabs.
  */
 data class YouUIState(
     val showsRequests: Boolean? = null,
     val needsYou: Int = 0,
     val library: Library? = null,
-    val clubsDisabled: Boolean = false,
     val startOnLibrary: Boolean = false,
-) {
-    /** The sections to list: all of them, less Clubs when clubs are off and Requests unless the server has them on. */
-    val sections: List<YouSection>
-        get() = YouSection.entries.filter {
-            when (it) {
-                YouSection.Clubs -> !clubsDisabled
-                YouSection.Requests -> showsRequests == true
-                else -> true
-            }
-        }
-}
+)
 
-/** Owns the You root's account card, its sections, the Requests "N needs you" pill and the Start on Library setting. */
+/** Owns the You root's account card, Requests row, its "N needs you" pill and the Start on Library setting. */
 @HiltViewModel
 class YouViewModel @Inject constructor(
     private val requests: RequestsRepository,
     authRepository: AuthRepository,
     libraries: LibrariesRepository,
-    private val clubs: ClubsRepository,
     private val home: HomePreferencesStore,
 ) : ViewModel() {
 
@@ -84,7 +66,6 @@ class YouViewModel @Inject constructor(
                 if (isShown) recount()
             }
         }
-        viewModelScope.launch { readClubs() }
         viewModelScope.launch {
             home.startOnLibrary.collect { on -> _uiState.update { it.copy(startOnLibrary = on) } }
         }
@@ -104,21 +85,11 @@ class YouViewModel @Inject constructor(
     fun shown() {
         isShown = true
         recount()
-        viewModelScope.launch { readClubs() }
     }
 
     /** Turns Start on Library on or off, on this device only. */
     fun setStartOnLibrary(on: Boolean) {
         viewModelScope.launch { home.saveStartOnLibrary(on) }
-    }
-
-    /** Only a 403 `clubs_disabled` hides Clubs, and only a success shows it again; a failure leaves it as it was. */
-    private suspend fun readClubs() {
-        when (clubs.list()) {
-            ClubsResult.Disabled -> _uiState.update { it.copy(clubsDisabled = true) }
-            is ClubsResult.Success -> _uiState.update { it.copy(clubsDisabled = false) }
-            else -> Unit
-        }
     }
 
     private fun recount() {

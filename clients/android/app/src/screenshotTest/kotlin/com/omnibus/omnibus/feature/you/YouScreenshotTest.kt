@@ -21,7 +21,7 @@ private val home = Library(
 
 @Composable
 private fun YouShot(state: YouUIState) {
-    Shot { YouScreenContent(state, RequestWording(), onOpenSection = {}) }
+    Shot { YouScreenContent(state, RequestWording(), onOpenRequests = {}) }
 }
 
 @PreviewTest
@@ -46,15 +46,6 @@ fun YouRequestsWithoutPill() {
 @Composable
 fun YouCardOnly() {
     YouShot(YouUIState(showsRequests = false, library = home.copy(username = null)))
-}
-
-/** Clubs and Requests both off, and Start on Library on: the list is the five sections that are always there. */
-@PreviewTest
-@Preview(name = "Light", widthDp = 411, heightDp = 891)
-@Preview(name = "Dark", widthDp = 411, heightDp = 891, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-fun YouClubsAndRequestsOff() {
-    YouShot(YouUIState(showsRequests = false, clubsDisabled = true, startOnLibrary = true, library = home))
 }
 
 /** A wide window: the card and the row lay out at their natural width. */
