@@ -456,10 +456,12 @@ pieces, and why they are shaped this way:
   back and forth.
 - **Where a tap goes** is a table on `HomeWidgetView`: a header opens the screen
   its widget summarises, and Library and Search hand the tab a sort or a focus
-  request through `Presentation`. A tab asked for this way opens on its root, not
-  on whatever it had pushed. The Requests widget's + Request a book button
-  pushes Requests the same way, with the Request a book sheet up once the list
-  has loaded and only for a reader who can start requests.
+  request through `Presentation`. The sort lasts for that visit: leaving the
+  Library brings back the reader's own, and a sort they change meanwhile saves
+  only that field. A tab asked for this way opens on its root, not on whatever it
+  had pushed. The Requests widget's + Request a book button, and its empty state
+  for a reader who can start requests, push Requests the same way, with the
+  Request a book sheet up once the list has loaded.
 
 DEBUG builds add `omnibus://debug/screen/home`, `home/edit` and `home/add`, and
 the `--uitest-home-fixtures`, `--uitest-home-corrupt` and `--uitest-book-requests`
