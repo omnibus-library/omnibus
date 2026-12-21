@@ -34,18 +34,19 @@ final class LibraryModel {
     /// the menu's checkmark and the grid order survive a relaunch (#2347).
     var sort: SortKey {
         didSet {
-            guard sort != oldValue else { return }
+            guard sort != oldValue, !isApplyingRequestedSort else { return }
             persistSort()
             Task { await reload() }
         }
     }
     var direction: SortDirection {
         didSet {
-            guard direction != oldValue else { return }
+            guard direction != oldValue, !isApplyingRequestedSort else { return }
             persistSort()
             Task { await reload() }
         }
     }
+    @ObservationIgnored private var isApplyingRequestedSort = false
     private let defaults: UserDefaults
     /// The library filter, one list shared with every shelf page.
     let filterStore: LibraryFilterStore
@@ -62,6 +63,17 @@ final class LibraryModel {
     private func persistSort() {
         LibrarySortPreference(sort: sort, direction: direction).save(to: defaults)
     }
+
+    /// Shows Home's Library widget sort for this visit, reloading once, without saving it as the reader's own.
+    func applyRequestedSort(_ requested: LibrarySortPreference) {
+        guard requested.sort != sort || requested.direction != direction else { return }
+        isApplyingRequestedSort = true
+        sort = requested.sort
+        direction = requested.direction
+        isApplyingRequestedSort = false
+        Task { await reload() }
+    }
+
     var formatFilter: Set<String> = [] {
         didSet { if formatFilter != oldValue { Task { await reload() } } }
     }
@@ -436,8 +448,7 @@ struct LibraryView: View {
         .onChange(of: presentation.requestedLibrarySort, initial: true) { _, requested in
             guard let requested else { return }
             presentation.requestedLibrarySort = nil
-            model.sort = requested.sort
-            model.direction = requested.direction
+            model.applyRequestedSort(requested)
         }
         // Background poll, mirroring the web client's sync tick. Tied to the
         // view's lifetime, so it pauses whenever the library isn't on screen.
