@@ -456,7 +456,8 @@ pieces, and why they are shaped this way:
   back and forth.
 - **Where a tap goes** is a table on `HomeWidgetView`: a header opens the screen
   its widget summarises, and Library and Search hand the tab a sort or a focus
-  request through `Presentation`.
+  request through `Presentation`. A tab asked for this way opens on its root, not
+  on whatever it had pushed.
 
 DEBUG builds add `omnibus://debug/screen/home`, `home/edit` and `home/add`, and
 the `--uitest-home-fixtures`, `--uitest-home-corrupt` and `--uitest-book-requests`

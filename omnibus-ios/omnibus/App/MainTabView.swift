@@ -290,6 +290,7 @@ struct MainTabView: View {
         .onChange(of: Presentation.shared.requestedTab) { _, tab in
             guard let tab else { return }
             Presentation.shared.requestedTab = nil
+            paths[tab] = []
             selection = tab
         }
         #if DEBUG

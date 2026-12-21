@@ -123,4 +123,23 @@ final class HomeUITests: XCTestCase {
         XCTAssertEqual(
             XCTWaiter().wait(for: [refocused], timeout: 2), .timedOut, "coming back to Search shouldn't take focus again")
     }
+    func testAHomeWidgetOpensTheTabItAsksForOnItsRoot() throws {
+        let app = launch()
+        addWidget("search", size: "3x1", in: app)
+
+        app.buttons["Search"].firstMatch.tap()
+        let shelves = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shelves'")).firstMatch
+        XCTAssertTrue(shelves.waitForExistence(timeout: 10), "Search should browse to Shelves")
+        shelves.tap()
+        let pushed = app.navigationBars["Shelves"]
+        XCTAssertTrue(pushed.waitForExistence(timeout: 10), "Shelves should be pushed on Search")
+
+        app.buttons["Home"].firstMatch.tap()
+        let widget = element("home-widget-search", in: app)
+        for _ in 0..<10 where !(widget.exists && widget.isHittable) { app.swipeUp() }
+        widget.tap()
+
+        XCTAssertTrue(element("search-query", in: app).waitForExistence(timeout: 10), "Search should open on its root")
+        XCTAssertFalse(pushed.exists, "what Search had pushed should be gone")
+    }
 }
