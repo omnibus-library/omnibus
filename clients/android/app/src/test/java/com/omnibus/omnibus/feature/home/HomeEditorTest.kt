@@ -188,32 +188,58 @@ class HomeEditorTest : DescribeSpec({
 
         fun dropOf(lifted: HomeItem, order: List<HomeItem>, finger: Offset) = dropTarget(lifted, order, finger, rectsFor(order), ::rectsFor)
 
-        context("when a 1x1 sits before a 2x1 on a 412dp phone") {
-            val clubsBox = rectsFor(listOf(requests, clubs))[1]
-            val cell = rectsFor(listOf(requests, clubs))[0].width
+        context("when the phone is 412dp wide") {
+            context("when a 1x1 sits before a 2x1") {
+                val clubsBox = rectsFor(listOf(requests, clubs))[1]
+                val cell = rectsFor(listOf(requests, clubs))[0].width
 
-            context("when the finger is in the left part of the 2x1") {
-                it("leaves the 1x1 where it is") {
-                    dropOf(requests, listOf(requests, clubs), Offset(clubsBox.left + 10f, clubsBox.center.y)) shouldBe null
+                context("when the finger is in the left part of the 2x1") {
+                    it("leaves the 1x1 where it is") {
+                        dropOf(requests, listOf(requests, clubs), Offset(clubsBox.left + 10f, clubsBox.center.y)) shouldBe null
+                    }
+                }
+
+                context("when the finger is at the right end of the 2x1") {
+                    it("moves the 1x1 to the 2x1's place") {
+                        dropOf(requests, listOf(requests, clubs), Offset(clubsBox.right - 20f, clubsBox.center.y)) shouldBe 1
+                    }
+                }
+
+                context("when the finger is in the middle column, nearer its right edge") {
+                    val finger = Offset(clubsBox.left + cell / 2 + 20f, clubsBox.center.y)
+
+                    it("moves the 1x1 past the 2x1") {
+                        dropOf(requests, listOf(requests, clubs), finger) shouldBe 1
+                    }
+
+                    context("when the 1x1 has already moved past the 2x1") {
+                        it("leaves it where it is, so the two don't swap back and forth") {
+                            dropOf(requests, listOf(clubs, requests), finger) shouldBe null
+                        }
+                    }
                 }
             }
 
-            context("when the finger is at the right end of the 2x1") {
-                it("moves the 1x1 to the 2x1's place") {
-                    dropOf(requests, listOf(requests, clubs), Offset(clubsBox.right - 20f, clubsBox.center.y)) shouldBe 1
+            context("when a 3x1 sits after three 1x1s") {
+                val wishlist = item(WidgetKind.Wishlist)
+                val stats = item(WidgetKind.Stats)
+                val shelves = item(WidgetKind.Shelves, WidgetSize.ThreeByOne)
+                val order = listOf(requests, wishlist, stats, shelves)
+
+                context("when the finger is over the second 1x1") {
+                    it("moves the 3x1 up to the first place, though taking the second's would leave it on its own row") {
+                        dropOf(shelves, order, rectsFor(order)[1].center) shouldBe 0
+                    }
                 }
             }
 
-            context("when the finger is in the middle column, nearer its right edge") {
-                val finger = Offset(clubsBox.left + cell / 2 + 20f, clubsBox.center.y)
+            context("when a 2x1 sits before a 1x1 and a 3x1") {
+                val shelves = item(WidgetKind.Shelves, WidgetSize.ThreeByOne)
+                val order = listOf(clubs, requests, shelves)
 
-                it("moves the 1x1 past the 2x1") {
-                    dropOf(requests, listOf(requests, clubs), finger) shouldBe 1
-                }
-
-                context("when the 1x1 has already moved past the 2x1") {
-                    it("leaves it where it is, so the two don't swap back and forth") {
-                        dropOf(requests, listOf(clubs, requests), finger) shouldBe null
+                context("when the 2x1 is dropped on the centre of the 3x1") {
+                    it("leaves the 2x1 where it is, since after the 3x1 it would fill the same cells beside the 1x1") {
+                        dropOf(clubs, order, rectsFor(order)[2].center) shouldBe null
                     }
                 }
             }
