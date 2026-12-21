@@ -54,7 +54,7 @@ struct WishlistWidget: View {
         switch item.size {
         case .oneByOne:
             // 4pt from the fan's drawn edge to the count, as the comp has it, not from its frame.
-            HStack(spacing: 4 + CoverFan.trailingReach(covers: books.count, coverWidth: 24)) {
+            HStack(spacing: 4 + coverFanTrailingReach(covers: books.count, coverWidth: 24)) {
                 CoverFan(books: books.map(\.book), coverWidth: 24)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(books.count)")

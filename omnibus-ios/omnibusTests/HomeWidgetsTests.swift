@@ -773,12 +773,12 @@ struct HomeGlyphTests {
 struct CoverFanTests {
     @Test("a full fan's tilted right cover reaches about 5pt past its frame at a 24pt front cover")
     func aFullFansRightCoverReachesPastItsFrame() {
-        #expect(abs(CoverFan.trailingReach(covers: 3, coverWidth: 24) - 4.96) < 0.05)
+        #expect(abs(coverFanTrailingReach(covers: 3, coverWidth: 24) - 4.96) < 0.05)
     }
 
     @Test("a fan of one or two ends at its front cover, inside its frame")
     func aShortFanEndsAtItsFrontCover() {
-        #expect(abs(CoverFan.trailingReach(covers: 1, coverWidth: 24) + 8.4) < 0.01)
-        #expect(abs(CoverFan.trailingReach(covers: 2, coverWidth: 24) + 8.4) < 0.01)
+        #expect(abs(coverFanTrailingReach(covers: 1, coverWidth: 24) + 8.4) < 0.01)
+        #expect(abs(coverFanTrailingReach(covers: 2, coverWidth: 24) + 8.4) < 0.01)
     }
 }
