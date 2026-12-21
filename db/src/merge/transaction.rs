@@ -74,8 +74,15 @@ pub async fn merge_books(
 
     tx.commit().await?;
 
-    run_post_commit_side_effects(pool, source_uuid, target_uuid, adopt_cover, released_images)
-        .await;
+    run_post_commit_side_effects(
+        pool,
+        source_uuid,
+        target_uuid,
+        target_id,
+        adopt_cover,
+        released_images,
+    )
+    .await;
 
     Ok(MergeOutcome {
         merge_log_id,
@@ -125,12 +132,13 @@ async fn rewire_merged_uuid_refs(
     Ok(())
 }
 
-/// Best-effort post-commit fixups: cover adopt, target FTS rebuild and the sweep of
-/// `released_images`; failures are logged, not propagated.
+/// Best-effort post-commit fixups: cover adopt and its color, target FTS rebuild and the
+/// sweep of `released_images`; failures are logged, not propagated.
 async fn run_post_commit_side_effects(
     pool: &SqlitePool,
     source_uuid: &str,
     target_uuid: &str,
+    target_id: i64,
     adopt_cover: bool,
     released_images: HashSet<String>,
 ) {
@@ -145,6 +153,9 @@ async fn run_post_commit_side_effects(
             }
         })
         .await;
+        if let Err(e) = crate::covers::refresh_accent(pool, target_id).await {
+            tracing::warn!(error = %e, uuid = %target_uuid, "merge: cover accent refresh failed");
+        }
     }
     if let Err(e) =
         crate::metadata_overrides::rebuild_fts_for_books_batch(pool, &[target_uuid.to_owned()])
