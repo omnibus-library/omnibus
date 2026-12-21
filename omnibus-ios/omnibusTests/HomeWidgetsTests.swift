@@ -190,6 +190,16 @@ private func summary(
     return summary
 }
 
+/// A stats read per range: each answers once with its summary, or with nothing when none is given.
+private func fakeStatsRead(_ answers: [StatsRange: StatsSummary]) -> @Sendable (StatsRange) -> HomeStream<StatsSummary> {
+    { range in
+        AsyncThrowingStream { continuation in
+            if let answer = answers[range] { continuation.yield(CacheRead(value: answer, isFresh: true)) }
+            continuation.finish()
+        }
+    }
+}
+
 @Suite("The Stats widget")
 struct StatsWidgetTests {
     @Test("an unknown or missing stored figure is minutes today")
@@ -263,7 +273,7 @@ struct StatsWidgetTests {
     func theMonthColumnNeverRepeatsTheHeadline() {
         let week = summary(booksThisYear: 31)
         let month = summary(readingSeconds: 151_100)
-        let data = StatsData(figure: week, week: week, month: month)
+        let data = StatsData(figure: week, standing: week, month: month)
         #expect(statsMonthColumn(figure: .minutesToday, data: data) == [.booksThisYear(31), .hoursThisMonth(42.0)])
         #expect(statsMonthColumn(figure: .booksThisYear, data: data) == [.hoursThisMonth(42.0)])
         #expect(statsMonthColumn(figure: .hoursThisMonth, data: data) == [.booksThisYear(31)])
@@ -287,6 +297,54 @@ struct StatsWidgetTests {
     @Test("the week crosses a month's end")
     func theWeekCrossesAMonthEnd() {
         #expect(weekBars([DayActivity(day: "2026-06-30", seconds: 5)], asOf: "2026-07-02") == [0, 0, 0, 0, 5, 0, 0])
+    }
+
+    @Test(
+        "the bars cover the last seven days on any weekday, not just the days since Monday",
+        arguments: [
+            (
+                "2026-07-13", ["2026-07-13"],
+                ["2026-07-07", "2026-07-08", "2026-07-09", "2026-07-10", "2026-07-11", "2026-07-12", "2026-07-13"]
+            ),
+            (
+                "2026-07-15", ["2026-07-13", "2026-07-14", "2026-07-15"],
+                ["2026-07-09", "2026-07-10", "2026-07-11", "2026-07-12", "2026-07-13", "2026-07-14", "2026-07-15"]
+            ),
+        ]
+    )
+    func theBarsCoverTheLastSevenDaysOnAnyWeekday(asOf: String, sinceMonday: [String], lastSeven: [String]) async throws {
+        var week = summary(asOf: asOf)
+        week.heatmap = sinceMonday.map { DayActivity(day: $0, seconds: 5) }
+        var standing = summary(asOf: asOf)
+        standing.range = .allTime
+        standing.heatmap = zip(lastSeven, [100, 200, 300, 400, 500, 600, 700]).map { DayActivity(day: $0, seconds: $1) }
+        let read = fakeStatsRead([.week: week, .month: summary(asOf: asOf), .allTime: standing])
+
+        let data = try #require(await firstValue(of: statsFeed(.minutesToday, read: read)))
+
+        #expect(statsBars(data) == [100, 200, 300, 400, 500, 600, 700])
+    }
+
+    @Test("the bars fall back to the figure's own days when the all-time read never lands")
+    func theBarsFallBackToTheFiguresOwnDays() {
+        var figure = summary(asOf: "2026-07-12")
+        figure.heatmap = [DayActivity(day: "2026-07-12", seconds: 60), DayActivity(day: "2026-07-10", seconds: 120)]
+        #expect(statsBars(StatsData(figure: figure)) == [0, 0, 0, 0, 120, 0, 60])
+    }
+
+    @Test(
+        "the figure reads its own range and the month column reads the month",
+        arguments: [(StatsFigure.minutesToday, Int64(3)), (StatsFigure.hoursThisMonth, Int64(11))]
+    )
+    func theFeedReadsTheFigureFromItsOwnRange(figure: StatsFigure, sessions: Int64) async throws {
+        let read = fakeStatsRead([
+            .week: summary(sessions: 3), .month: summary(sessions: 11), .allTime: summary(sessions: 99),
+        ])
+
+        let data = try #require(await firstValue(of: statsFeed(figure, read: read)))
+
+        #expect(data.figure.sessions == sessions)
+        #expect(data.month?.sessions == 11)
     }
 
     @Test("the letters under the bars are the weekdays of the seven days ending as of, oldest first")

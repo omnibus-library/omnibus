@@ -25,8 +25,8 @@ struct RequestsData: Sendable {
 struct StatsData: Sendable {
     /// The range the widget's figure needs.
     var figure: StatsSummary
-    /// The week the bars draw, which is `figure` itself unless the figure asks for more.
-    var week: StatsSummary?
+    /// All time: its heatmap holds every day, where a Week or Month summary's starts at the window.
+    var standing: StatsSummary?
     /// The month the 3x2's month column reads hours from.
     var month: StatsSummary?
 }
@@ -125,7 +125,7 @@ private func mapReads<A: Sendable, B: Sendable>(
 }
 
 /// The first value a read yields, or nil when it ends without one.
-private func firstValue<T: Sendable>(of stream: HomeStream<T>) async throws -> T? {
+func firstValue<T: Sendable>(of stream: HomeStream<T>) async throws -> T? {
     for try await read in stream { return read.value }
     return nil
 }
@@ -176,7 +176,7 @@ extension HomeFeeds {
         wishlist: {
             homeRemembered("wishlist") { try await UserDataService.wishlists(scope: .you) }
         },
-        stats: { figure in liveStats(figure) },
+        stats: { statsFeed($0) { UserDataService.stats(range: $0) } },
         library: { sort, direction in liveLibrary(sort: sort, direction: direction) },
         shelves: { UserDataService.shelfPreviews() },
         series: { homeRemembered("series") { try await LibraryService.seriesInProgress() } }
@@ -202,17 +202,20 @@ private func liveRequests(_ scope: RequestScope) async throws -> RequestsData {
     return try await RequestsData(summary: summary, listings: listings)
 }
 
-private func liveStats(_ figure: StatsFigure) -> HomeStream<StatsData> {
+/// The figure's range, plus the all-time read the bars draw from and, for the month column, the month.
+func statsFeed(
+    _ figure: StatsFigure, read: @escaping @Sendable (StatsRange) -> HomeStream<StatsSummary>
+) -> HomeStream<StatsData> {
     homeStream { continuation in
         var others: [StatsRange: StatsSummary] = [:]
-        for try await read in UserDataService.stats(range: figure.range) {
-            for range in [StatsRange.week, .month] where range != figure.range && others[range] == nil {
-                others[range] = try? await firstValue(of: UserDataService.stats(range: range))
+        for try await first in read(figure.range) {
+            for range in [StatsRange.allTime, .month] where range != figure.range && others[range] == nil {
+                others[range] = try? await firstValue(of: read(range))
             }
             let data = StatsData(
-                figure: read.value, week: figure.range == .week ? read.value : others[.week],
-                month: figure.range == .month ? read.value : others[.month])
-            continuation.yield(CacheRead(value: data, isFresh: read.isFresh))
+                figure: first.value, standing: others[.allTime],
+                month: figure.range == .month ? first.value : others[.month])
+            continuation.yield(CacheRead(value: data, isFresh: first.isFresh))
         }
     }
 }

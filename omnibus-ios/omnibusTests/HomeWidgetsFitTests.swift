@@ -44,7 +44,7 @@ private let stats: StatsData = {
     week.heatmap = (6...12).map { DayActivity(day: "2026-07-\(String(format: "%02d", $0))", seconds: 600 * Int64($0)) }
     week.dailyGoals.minutes = DailyGoal(kind: "minutes", target: 45, current: 32, day: "2026-07-12")
     week.dailyGoals.minutesToday = 32
-    return StatsData(figure: week, week: week, month: week)
+    return StatsData(figure: week, standing: week, month: week)
 }()
 
 @MainActor

@@ -73,6 +73,11 @@ func weekBars(_ days: [DayActivity], asOf: String) -> [Int64] {
     return week.map { seconds[$0] ?? 0 }
 }
 
+/// The week's bars off the all-time heatmap, since a Week summary's starts at Monday; the figure's own days stand in until it lands.
+func statsBars(_ data: StatsData) -> [Int64] {
+    weekBars((data.standing ?? data.figure).heatmap, asOf: data.figure.asOfDay)
+}
+
 /// The narrow weekday of each of the seven days ending on `day`, oldest first.
 func weekdayLetters(endingAt day: String) -> [String] {
     let week = weekDays(endingAt: day)
@@ -144,7 +149,7 @@ struct StatsWidget: View {
     @ViewBuilder
     private func content(_ data: StatsData, text: StatsText) -> some View {
         let summary = data.figure
-        let bars = weekBars((data.week ?? summary).heatmap, asOf: summary.asOfDay)
+        let bars = statsBars(data)
         let streak = summary.currentStreakDays > 0 && figure != .streak ? summary.currentStreakDays : nil
         switch item.size {
         case .oneByOne:
