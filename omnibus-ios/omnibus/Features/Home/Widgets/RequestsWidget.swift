@@ -41,6 +41,11 @@ func requestsScope(of item: HomeItem) -> RequestScope {
     item.optionValue.flatMap(RequestScope.init(rawValue:)) ?? .mine
 }
 
+/// What an empty widget says: an offer to request a book for a reader who can start one, else that there are none.
+func requestsNudge(canStart: Bool) -> String {
+    canStart ? "Request a book" : "No requests yet"
+}
+
 /// Where a listed request stands in a few words.
 func requestStatus(_ listing: RequestListing, viewer: RequestViewer) -> String {
     let group = RequestsFlow.groupKey(of: listing.request, viewer: viewer)
@@ -72,7 +77,9 @@ struct RequestsWidget: View {
         ) { data in
             let slices = requestsPie(data.summary, viewer: viewer)
             if slices.isEmpty {
-                WidgetNudge(text: "Request a book", open: open)
+                WidgetNudge(text: requestsNudge(canStart: viewer.canStart)) {
+                    if viewer.canStart { openRequestSheet() } else { open() }
+                }
             } else {
                 content(data, slices: slices)
             }

@@ -60,6 +60,12 @@ struct RequestsWidgetTests {
         #expect(requestsPie(counts(choose: 2), viewer: chooser) == [PieSlice(group: .needsYou, count: 2)])
     }
 
+    @Test("a reader who can start requests is offered one, and one who can't is told there are none")
+    func theEmptyStateOffersARequestOnlyToAStarter() {
+        #expect(requestsNudge(canStart: true) == "Request a book")
+        #expect(requestsNudge(canStart: false) == "No requests yet")
+    }
+
     private let others = [listing("o1", id: 1, userID: 2), listing("o2", id: 2, userID: 2)]
     private let mine = [
         listing("m1", id: 3, userID: 1), listing("m2", id: 4, userID: 1), listing("m3", id: 5, userID: 1),
