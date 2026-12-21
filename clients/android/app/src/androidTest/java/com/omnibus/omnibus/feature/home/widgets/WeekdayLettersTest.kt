@@ -8,10 +8,21 @@ import org.junit.Test
 /** The letters under Stats' bars on a device, whose platform has a narrow name for each weekday that the JVM lacks. */
 class WeekdayLettersTest {
 
-    @Test
-    fun aLanguageWhoseWeekdayNamesAllBeginAlikeStillGetsSevenDistinctLetters() {
-        val letters = weekdayLetters(epochDayOf("2026-03-15")!!, Locale.CHINESE)
+    private fun assertSevenDistinctNames(languageTag: String) {
+        val letters = weekdayLetters(epochDayOf("2026-03-15")!!, Locale.forLanguageTag(languageTag))
 
-        assertEquals(7, letters.distinct().size)
+        assertEquals("$languageTag reads $letters", 7, letters.distinct().size)
     }
+
+    @Test
+    fun aLanguageWhoseWeekdayNamesAllBeginAlikeStillGetsSevenDistinctLetters() = assertSevenDistinctNames("zh")
+
+    @Test
+    fun vietnameseKeepsItsTwoCharacterNarrowNamesWhole() = assertSevenDistinctNames("vi")
+
+    @Test
+    fun thaiKeepsItsMultiLetterNarrowNamesWhole() = assertSevenDistinctNames("th")
+
+    @Test
+    fun hindiKeepsItsNarrowNamesWhole() = assertSevenDistinctNames("hi")
 }

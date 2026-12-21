@@ -377,9 +377,15 @@ internal fun yearOf(epochDay: Long): Int = calendarAt(epochDay).get(Calendar.YEA
 /** The name of the month [epochDay] falls in, in [locale]. */
 internal fun monthNameOf(epochDay: Long, locale: Locale = Locale.getDefault()): String = dayNames("MMMM", locale).format(calendarAt(epochDay).time)
 
-/** One letter for each weekday of the seven days ending on [today], oldest first: the narrow name, or a host's spelled-out one cut to its first letter. */
-internal fun weekdayLetters(today: Long, locale: Locale = Locale.getDefault()): List<String> =
-    (today - 6..today).map { dayNames("EEEEE", locale).format(calendarAt(it).time).take(1) }
+/** The narrow weekday name of each of the seven days ending on [today], oldest first; a host with no narrow form gets the full name's first letter. */
+internal fun weekdayLetters(today: Long, locale: Locale = Locale.getDefault()): List<String> {
+    val narrow = dayNames("EEEEE", locale)
+    val full = dayNames("EEEE", locale)
+    return (today - 6..today).map { day ->
+        val date = calendarAt(day).time
+        narrow.format(date).let { name -> if (name == full.format(date)) name.take(1) else name }
+    }
+}
 
 private fun dayNames(pattern: String, locale: Locale) = SimpleDateFormat(pattern, locale).apply { calendar = utcCalendar() }
 
