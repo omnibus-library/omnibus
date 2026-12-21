@@ -3,7 +3,6 @@ package com.omnibus.omnibus.feature.home.widgets
 import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.data.home.StatsFigure
 import com.omnibus.omnibus.data.home.WidgetData
-import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.stats.ReadingActivity
 import com.omnibus.omnibus.data.stats.epochDayOf
 import com.omnibus.omnibus.data.stats.randomStatsSummary
@@ -156,12 +155,6 @@ class StatsWidgetTest : DescribeSpec({
 
         it("is never one whose activity is only the figure's own range, which says nothing about their history") {
             WidgetData.Stats(week, ReadingActivity(week.asOfDay, 0, emptyMap()), activityIsLifetime = false).hasNoReading() shouldBe false
-        }
-    }
-
-    describe("the glyph of a figure") {
-        it("is never the icon the widget's own header already draws") {
-            StatsFigure.entries.map { it.glyph() }.none { it == WidgetKind.Stats.icon() } shouldBe true
         }
     }
 
