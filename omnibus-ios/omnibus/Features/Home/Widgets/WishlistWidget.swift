@@ -42,6 +42,9 @@ struct WishlistWidget: View {
         }
     }
 
+    /// The 1x1 fan's front cover width.
+    private static let fanWidth: CGFloat = 24
+
     private func open() { openDestination(.wishlists) }
 
     private func label(_ books: [WishlistBook]) -> String {
@@ -53,17 +56,20 @@ struct WishlistWidget: View {
     private func content(_ books: [WishlistBook]) -> some View {
         switch item.size {
         case .oneByOne:
-            // 4pt from the fan's drawn edge to the count, as the comp has it, not from its frame.
-            HStack(spacing: 4 + CoverFan.trailingReach(covers: books.count, coverWidth: 24)) {
-                CoverFan(books: books.map(\.book), coverWidth: 24)
+            // 4pt from the fan's drawn edge to the count, as the comp has it, not from its frame; the number
+            // level with the fan's top and "books" with its bottom.
+            HStack(alignment: .top, spacing: 4 + CoverFan.trailingReach(covers: books.count, coverWidth: Self.fanWidth)) {
+                CoverFan(books: books.map(\.book), coverWidth: Self.fanWidth)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(books.count)")
                         .font(.display(26, weight: .semibold))
                         .foregroundStyle(palette.ink0Color)
+                    Spacer(minLength: 0)
                     Text(books.count == 1 ? "book" : "books")
                         .font(.ui(10))
                         .foregroundStyle(palette.ink2Color)
                 }
+                .frame(height: CoverFan.height(coverWidth: Self.fanWidth))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         case .twoByOne, .threeByOne:
