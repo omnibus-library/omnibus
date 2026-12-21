@@ -115,9 +115,13 @@ struct WidgetFrame<Value, Content: View>: View {
                     .foregroundStyle(palette.ink0Color)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Spacer(minLength: 4)
-                trailingView(trailing)
+                // Only with something to push right: the spacer and its gap cost a 1x1's name its last letters.
+                if trailing != nil {
+                    Spacer(minLength: 4)
+                    trailingView(trailing)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             // The target is 44pt tall; the layout only keeps the 18pt of the row.
             .padding(.vertical, 13)
             .contentShape(Rectangle())
