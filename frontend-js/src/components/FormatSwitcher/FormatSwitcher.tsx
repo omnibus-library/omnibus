@@ -48,7 +48,8 @@ function rowKinds(formats: readonly string[]): Kind[] {
   );
 }
 
-function humanSize(bytes: number): string {
+/** A file's size as the Files tab shows it: binary units, whole KB. */
+export function humanSize(bytes: number): string {
   if (bytes >= 1_073_741_824) return `${(bytes / 1_073_741_824).toFixed(1)} GB`;
   if (bytes >= 1_048_576) return `${(bytes / 1_048_576).toFixed(1)} MB`;
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;

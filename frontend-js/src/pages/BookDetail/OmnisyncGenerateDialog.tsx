@@ -8,8 +8,8 @@ import {
 } from "../../api";
 import { Button } from "../../components/Button/Button";
 import { ConfirmModal } from "../../components/ConfirmModal/ConfirmModal";
+import { humanSize } from "../../components/FormatSwitcher/FormatSwitcher";
 import { BusyLabel, Loading } from "../../components/Loading/Loading";
-import { fileSize } from "../../format";
 import {
   audioChoiceMeta,
   audioChoiceName,
@@ -121,7 +121,7 @@ function ChoiceGroups({
               name={`${name}-ebook`}
               checked={ebookChoice?.book_file_id === e.book_file_id}
               label={e.label}
-              meta={fileSize(e.size_bytes)}
+              meta={e.size_bytes > 0 ? humanSize(e.size_bytes) : null}
               onPick={() => setEbook(e.book_file_id)}
             />
           ))}

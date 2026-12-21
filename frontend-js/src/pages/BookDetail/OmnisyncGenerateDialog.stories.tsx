@@ -93,8 +93,8 @@ export const ListsTheFilesWithSizesDurationsAndTheCost: Story = {
     const ebooks = await dialog.findByRole("group", { name: "Ebook" });
     await waitFor(() =>
       expect(rows(ebooks)).toEqual([
-        ["Book.epub", "312.0 KB"],
-        ["Book (2nd ed).epub", "340.0 KB"],
+        ["Book.epub", "305 KB"],
+        ["Book (2nd ed).epub", "332 KB"],
       ]),
     );
     await expect(
