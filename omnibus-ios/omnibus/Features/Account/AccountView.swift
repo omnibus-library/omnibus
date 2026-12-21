@@ -106,31 +106,29 @@ struct AccountView: View {
     }
 
     /// The account and how it reads: what a spread puts on its leading page.
+    /// Each section is erased: held as one type, the page outgrew a debug build's main-thread stack on a device.
     @ViewBuilder
     private func personal(_ app: Bindable<AppState>) -> some View {
-        Masthead(title: "You")
-            .spreadHeader()
-
-        sections
-
-        identityCard
-
-        appearance(app)
-        reading
-        UserSettingsSection()
-        testing
+        AnyView(Masthead(title: "You").spreadHeader())
+        AnyView(sections)
+        AnyView(identityCard)
+        AnyView(appearance(app))
+        AnyView(reading)
+        AnyView(UserSettingsSection())
+        AnyView(testing)
     }
 
     /// The library, the device and the session: what a spread puts on its trailing page.
+    /// Erased section by section, as `personal` is.
     @ViewBuilder
     private var housekeeping: some View {
-        library
-        offline
-        sendToKindle
-        hiddenFormatsSection
-        session
-        deleteAccount
-        colophon
+        AnyView(library)
+        AnyView(offline)
+        AnyView(sendToKindle)
+        AnyView(hiddenFormatsSection)
+        AnyView(session)
+        AnyView(deleteAccount)
+        AnyView(colophon)
     }
 
     /// One scrolling page of the screen.
