@@ -26,6 +26,33 @@ final class HomeUITests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    /// Adds `kind` at `size` through the pencil, then scrolls Home until the widget can be tapped.
+    private func addWidget(_ kind: String, size: String, in app: XCUIApplication) {
+        let pencil = app.buttons["home-edit"].firstMatch
+        XCTAssertTrue(pencil.waitForExistence(timeout: 20), "the pencil should be on Home")
+        pencil.tap()
+        let add = app.buttons["home-add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "editing should offer +")
+        add.tap()
+        let row = app.buttons["home-add-row-\(kind)"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "\(kind) should be offered")
+        row.tap()
+        let option = app.buttons["home-add-size-\(size)"].firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 5), "the size page should open")
+        option.tap()
+        app.buttons["home-add-confirm"].firstMatch.tap()
+        app.buttons["home-done"].firstMatch.tap()
+
+        let widget = element("home-widget-\(kind)", in: app)
+        for _ in 0..<10 where !(widget.exists && widget.isHittable) { app.swipeUp() }
+        XCTAssertTrue(widget.exists && widget.isHittable, "\(kind) should scroll into reach")
+    }
+
+    /// Read off the field itself: it stays true when a hardware keyboard hides the software one.
+    private func hasKeyboardFocus(_ field: XCUIElement) -> Bool {
+        field.value(forKey: "hasKeyboardFocus") as? Bool ?? false
+    }
+
     func testAFreshInstallLandsOnHomeShowingTheStartingSet() throws {
         let app = launch()
         let home = app.buttons["Home"].firstMatch
@@ -76,5 +103,24 @@ final class HomeUITests: XCTestCase {
         }
         XCTAssertEqual(edges, edges.sorted(), "the tabs should run Home, Library, Search, You")
         XCTAssertFalse(app.buttons["Stats"].exists, "Stats leaves the bar")
+    }
+    func testTheSearchWidgetFocusesTheFieldOnceNotWheneverSearchReappears() throws {
+        let app = launch()
+        addWidget("search", size: "3x1", in: app)
+        element("home-widget-search", in: app).tap()
+
+        let field = app.textFields["search-query"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "the widget should open Search")
+        let focused = NSPredicate { _, _ in self.hasKeyboardFocus(field) }
+        expectation(for: focused, evaluatedWith: nil)
+        waitForExpectations(timeout: 5)
+
+        app.buttons["Cancel"].firstMatch.tap()
+        app.buttons["Library"].firstMatch.tap()
+        app.buttons["Search"].firstMatch.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Search should come back")
+        let refocused = XCTNSPredicateExpectation(predicate: focused, object: nil)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [refocused], timeout: 2), .timedOut, "coming back to Search shouldn't take focus again")
     }
 }
