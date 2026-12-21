@@ -5,20 +5,15 @@ use omnibus_shared::MetadataOverrides;
 
 use super::*;
 use crate::books::list_books;
-use crate::ebook::extract_accent;
 use crate::metadata_overrides::{
     delete_override_cover, upsert_metadata_overrides, write_override_cover,
 };
 use crate::pool::init_db;
 use crate::sync::replace_books;
 use crate::test_support::{
-    book_accent, indexed, seed_book_with_cover, seed_user, solid_color_png, CoversTempDir,
+    accent_of, book_accent, indexed, seed_book_with_cover, seed_user, solid_color_png,
+    CoversTempDir,
 };
-
-/// The color a cover is expected to give a book; panics on a cover with none.
-fn accent_of(png: &[u8]) -> String {
-    extract_accent(png).expect("fixture cover has a color")
-}
 
 #[tokio::test]
 async fn get_last_modified_epoch_falls_back_to_now_when_column_null() {

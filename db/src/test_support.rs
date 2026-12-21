@@ -1039,6 +1039,11 @@ pub async fn seed_book_with_cover(pool: &SqlitePool, png: &[u8]) -> (i64, String
     (id, uuid)
 }
 
+/// The accent color a book showing cover `png` is expected to get; panics on a cover with none.
+pub fn accent_of(png: &[u8]) -> String {
+    crate::ebook::extract_accent(png).expect("fixture cover has a color")
+}
+
 /// The accent color a client reads for book `id`.
 pub async fn book_accent(pool: &SqlitePool, id: i64) -> Option<String> {
     crate::books::get_book(pool, id)

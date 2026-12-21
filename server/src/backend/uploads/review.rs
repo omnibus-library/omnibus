@@ -246,24 +246,16 @@ pub(super) async fn restore_overrides(
     prior: Option<(MetadataOverrides, bool)>,
     prior_cover: Option<(String, Vec<u8>)>,
 ) {
-    let result = match &prior {
-        Some((ov, had_cover)) => {
-            db::upsert_metadata_overrides(&state.pool, uuid, ov, *had_cover, user_id).await
-        }
-        None => db::delete_metadata_overrides(&state.pool, uuid).await,
-    };
-    if let Err(e) = result {
-        tracing::error!(uuid, error = %e, "upload rollback: could not restore the override row");
-    }
-    let had_cover = prior.is_some_and(|(_, had_cover)| had_cover);
-    let uuid = uuid.to_string();
+    // The file goes back before the row: the row write recomputes the book's color from it.
+    let had_cover = prior.as_ref().is_some_and(|(_, had_cover)| *had_cover);
+    let file_uuid = uuid.to_string();
     let cover_restore = tokio::task::spawn_blocking(move || match (had_cover, prior_cover) {
         (true, Some((mime, bytes))) => {
-            db::write_override_cover(&uuid, &mime, &bytes).map_err(|e| e.to_string())
+            db::write_override_cover(&file_uuid, &mime, &bytes).map_err(|e| e.to_string())
         }
         (true, None) => Ok(()),
         (false, _) => {
-            db::delete_override_cover(&uuid);
+            db::delete_override_cover(&file_uuid);
             Ok(())
         }
     })
@@ -274,6 +266,16 @@ pub(super) async fn restore_overrides(
             tracing::error!(error = %e, "upload rollback: could not restore the override cover")
         }
         Err(e) => tracing::warn!(error = %e, "upload rollback: override cover restore join failed"),
+    }
+
+    let result = match &prior {
+        Some((ov, had_cover)) => {
+            db::upsert_metadata_overrides(&state.pool, uuid, ov, *had_cover, user_id).await
+        }
+        None => db::delete_metadata_overrides(&state.pool, uuid).await,
+    };
+    if let Err(e) = result {
+        tracing::error!(uuid, error = %e, "upload rollback: could not restore the override row");
     }
 }
 

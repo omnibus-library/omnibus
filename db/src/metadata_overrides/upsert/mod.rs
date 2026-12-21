@@ -215,6 +215,21 @@ pub(super) async fn invalidate_export_epub_cache_for(book_id: Option<i64>) {
     }
 }
 
+/// Recompute a book's color after a write that may have changed the cover it shows.
+/// Best-effort: the color is cosmetic and the write already landed, so a failure is logged.
+pub(super) async fn refresh_accent_for_uuid(pool: &SqlitePool, book_uuid: &str) {
+    let refreshed: anyhow::Result<()> = async {
+        if let Some(book_id) = resolve_book_id_by_uuid_exec(pool, book_uuid).await? {
+            crate::covers::refresh_accent(pool, book_id).await?;
+        }
+        Ok(())
+    }
+    .await;
+    if let Err(e) = refreshed {
+        tracing::warn!(book_uuid, error = %e, "accent refresh after a cover change failed");
+    }
+}
+
 /// Normalized effective (title, author) match keys for a set of overrides,
 /// mirroring how the sync writers derive `books.(title_norm, author_norm)`:
 /// `normalize_title` of the override title, `normalize_author` of the first
@@ -291,8 +306,8 @@ pub(crate) async fn backfill_override_norm_columns(
 /// Upsert user metadata overrides for a book identified by its stable UUID,
 /// JSON-serialized into `metadata_overrides`. The row write and the series-link
 /// and tag-row materializations share one `BEGIN IMMEDIATE` transaction, so a
-/// failure rolls back the override row. The `books_fts` rebuild runs
-/// best-effort after commit: a stale FTS row is recoverable.
+/// failure rolls back the override row. The `books_fts` rebuild and the book's
+/// accent refresh run best-effort after commit: a stale FTS row or color is recoverable.
 pub async fn upsert_metadata_overrides(
     pool: &SqlitePool,
     book_uuid: &str,
@@ -313,6 +328,7 @@ pub async fn upsert_metadata_overrides(
     if let Err(e) = rebuild_fts_for_book(pool, book_uuid).await {
         tracing::warn!(book_uuid, error = %e, "books_fts rebuild after override upsert failed");
     }
+    refresh_accent_for_uuid(pool, book_uuid).await;
     Ok(())
 }
 
@@ -408,6 +424,7 @@ pub async fn delete_metadata_overrides(
     // it orphaned on disk (#1395).
     invalidate_export_epub_cache_for(book_id).await;
     invalidate_composition_cache();
+    refresh_accent_for_uuid(pool, book_uuid).await;
     Ok(())
 }
 
