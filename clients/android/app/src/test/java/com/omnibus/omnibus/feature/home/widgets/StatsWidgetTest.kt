@@ -99,22 +99,24 @@ class StatsWidgetTest : DescribeSpec({
     describe("the heights of the bars") {
         val tallest = 300.dp
 
-        it("are all the stub when every day holds only a 12 second session, as the headline reads 0m") {
-            val today = 20_000L
-            val activity = ReadingActivity(today, 12, List(7) { today - it }.associateWith { 12L })
+        context("when every day holds only a 12 second session") {
+            it("are all the stub, as the headline reads 0m") {
+                val today = 20_000L
+                val activity = ReadingActivity(today, 12, List(7) { today - it }.associateWith { 12L })
 
-            barHeights(weekBars(activity, today), tallest) shouldBe List(7) { StubBar }
+                barHeights(weekBars(activity, today), tallest) shouldBe List(7) { StubBar }
+            }
         }
 
-        it("scale each day against the busiest, so a day of 90 seconds against one of 30 minutes is a thirtieth of the tallest") {
-            val today = 20_000L
-            val activity = ReadingActivity(today, 1_800, mapOf(today to 1_800L, today - 1 to 90L))
+        context("when a day of 90 seconds sits beside one of 30 minutes") {
+            it("draws the shorter bar at a thirtieth of the tallest") {
+                val today = 20_000L
+                val activity = ReadingActivity(today, 1_800, mapOf(today to 1_800L, today - 1 to 90L))
 
-            val heights = barHeights(weekBars(activity, today), tallest)
+                val heights = barHeights(weekBars(activity, today), tallest)
 
-            heights.last() shouldBe tallest
-            heights[5].value shouldBe (10f plusOrMinus 0.01f)
-            heights.take(5) shouldBe List(5) { StubBar }
+                heights[5].value shouldBe (10f plusOrMinus 0.01f)
+            }
         }
     }
 

@@ -325,9 +325,14 @@ class HomePackerTest : DescribeSpec({
             }
         }
 
-        context("when the width is either side of two 360dp pages") {
-            it("is one scroll at 719dp and two pages at 720dp") {
+        context("when Home is 719dp wide, a hair under two 360dp pages") {
+            it("is one scroll") {
                 homeArrangement(width = 719.dp, height = 1000.dp, items = StartingSet).shouldBeInstanceOf<HomeArrangement.Scroll>()
+            }
+        }
+
+        context("when Home is 720dp wide, exactly two 360dp pages") {
+            it("is two pages side by side") {
                 homeArrangement(width = 720.dp, height = 1000.dp, items = StartingSet).shouldBeInstanceOf<HomeArrangement.Spreads>()
             }
         }
