@@ -427,13 +427,6 @@ struct CurrentReadWidgetTests {
         #expect(resumeLabel(for: point("a", format: .audio, formats: ["epub"])) == "Read")
     }
 
-    @Test("two books are paged with dots at every compact size, the 1x1 included")
-    func twoBooksAreDottedAtEveryCompactSize() {
-        for size in [WidgetSize.oneByOne, .twoByOne, .threeByOne, .twoByTwo] {
-            #expect(currentReadDots(count: 2, size: size) != nil, "\(size.rawValue) should show dots")
-        }
-    }
-
     @Test(
         "the dots take the top corner, and the foot of the 1x1, whose percent fills that corner",
         arguments: [

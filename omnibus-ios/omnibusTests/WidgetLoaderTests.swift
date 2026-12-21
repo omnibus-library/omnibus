@@ -150,31 +150,6 @@ struct WidgetLoaderTests {
     }
 }
 
-/// Holds a fetch until the test opens it, and says once the fetch has begun.
-private actor FetchGate {
-    private var hasBegun = false
-    private var isOpen = false
-    private var waitingToBegin: CheckedContinuation<Void, Never>?
-    private var waitingToOpen: CheckedContinuation<Void, Never>?
-
-    func hold() async {
-        hasBegun = true
-        waitingToBegin?.resume()
-        waitingToBegin = nil
-        if !isOpen { await withCheckedContinuation { waitingToOpen = $0 } }
-    }
-
-    func begun() async {
-        if !hasBegun { await withCheckedContinuation { waitingToBegin = $0 } }
-    }
-
-    func open() {
-        isOpen = true
-        waitingToOpen?.resume()
-        waitingToOpen = nil
-    }
-}
-
 // Serialized: `forgetSession()` clears every key, and the revisit tests read the memory between two collects.
 @Suite("The last value an uncached feed keeps", .serialized)
 struct HomeRememberedTests {
@@ -221,13 +196,13 @@ struct HomeRememberedTests {
     @Test("a fetch still in flight at sign-out leaves nothing for the next reader")
     func aFetchInFlightAtSignOutLeavesNothingForTheNextReader() async {
         let key = "test:\(UUID().uuidString)"
-        let gate = FetchGate()
+        let started = Gate(), release = Gate()
         let inFlight = Task {
-            await collect(homeRemembered(key) { await gate.hold(); return "A" })
+            await collect(homeRemembered(key) { await started.open(); await release.wait(); return "A" })
         }
-        await gate.begun()
+        await started.wait()
         await HomeFeeds.forgetSession()
-        await gate.open()
+        await release.open()
 
         #expect(await inFlight.value.values == ["A"])
         let next = await collect(homeRemembered(key) { () async throws -> String in throw FakeFailure() })
