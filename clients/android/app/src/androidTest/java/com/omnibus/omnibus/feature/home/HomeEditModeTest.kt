@@ -140,7 +140,7 @@ class HomeEditModeTest {
     fun theSizeSheetOffersOnlyTheSizesAKindAllows() {
         setHome(editing = true, items = listOf(HomeItem(WidgetKind.Scanner, WidgetSize.OneByOne)))
 
-        rule.onNodeWithTag(widgetTag(WidgetKind.Scanner)).performClick()
+        rule.onNodeWithTag(widgetTag(WidgetKind.Scanner)).tapBeyondTheBadge()
 
         listOf(WidgetSize.OneByOne, WidgetSize.TwoByOne, WidgetSize.ThreeByOne).forEach { rule.onNodeWithTag(HomeSheetTags.size(it)).assertExists() }
         listOf(WidgetSize.TwoByTwo, WidgetSize.ThreeByTwo).forEach { rule.onAllNodesWithTag(HomeSheetTags.size(it)).assertCountEquals(0) }
@@ -319,7 +319,7 @@ class HomeEditModeTest {
             intents = HomeIntents(onOpenRequests = { openedRequests++ }),
         )
 
-        rule.onNodeWithTag(widgetTag(WidgetKind.Requests)).performClick()
+        rule.onNodeWithTag(widgetTag(WidgetKind.Requests)).tapBeyondTheBadge()
 
         rule.onNodeWithTag(HomeSheetTags.SIZE_SHEET).assertIsDisplayed()
         assertEquals(0, openedRequests)
@@ -454,6 +454,9 @@ class HomeEditModeTest {
 
         rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).assertIsDisplayed()
     }
+
+    /** Taps the widget's lower right, which no screen puts under the − badge: its 48dp target covers the middle of a 1×1 on a 320dp window. */
+    private fun SemanticsNodeInteraction.tapBeyondTheBadge() = performTouchInput { click(Offset(width * 0.75f, height * 0.75f)) }
 
     private fun customActionLabels(kind: WidgetKind): List<String> =
         rule.onNodeWithTag(widgetTag(kind)).fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
