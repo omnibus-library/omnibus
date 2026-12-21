@@ -14,6 +14,12 @@ func resumeLabel(for point: ResumePoint) -> String {
 /// Only the 3x1 has the room to name the chapter beside the author.
 func showsChapter(size: WidgetSize) -> Bool { size == .threeByOne }
 
+/// Where Current Read's page dots sit, or nil with one book: the top corner, or the foot of the 1x1, whose percent fills that corner.
+func currentReadDots(count: Int, size: WidgetSize) -> Alignment? {
+    guard count > 1 else { return nil }
+    return size == .oneByOne ? .bottom : .topTrailing
+}
+
 /// Where the reader is in the book: the chapter when the server is sure, else the audiobook's part.
 func placeLabel(of point: ResumePoint) -> String? {
     switch point.structuralPosition {
@@ -94,13 +100,15 @@ private struct CompactCards: View {
         .scrollPosition(id: $selected)
         .scrollIndicators(.hidden)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .topTrailing) { dots }
+        .overlay(alignment: dotsAlignment ?? .topTrailing) { dots }
         .onChange(of: selected) { _, id in pageShown(points.firstIndex { $0.id == id } ?? 0) }
     }
 
+    private var dotsAlignment: Alignment? { currentReadDots(count: points.count, size: size) }
+
     @ViewBuilder
     private var dots: some View {
-        if points.count > 1, size != .oneByOne {
+        if let alignment = dotsAlignment {
             HStack(spacing: 4) {
                 ForEach(points) { point in
                     Circle()
@@ -109,6 +117,8 @@ private struct CompactCards: View {
                 }
             }
             .padding(.top, 2)
+            // Centred in the card's 10pt foot padding, under the bar.
+            .offset(y: alignment == .bottom ? 7.5 : 0)
             .accessibilityHidden(true)
         }
     }

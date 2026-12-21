@@ -4,6 +4,7 @@
 //  from. Mirrors the Android client's widget tests.
 
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import omnibus
@@ -405,6 +406,29 @@ struct CurrentReadWidgetTests {
         #expect(resumeLabel(for: point("a", format: .audio)) == "Play")
         // A format the book doesn't carry resumes in the one it does.
         #expect(resumeLabel(for: point("a", format: .audio, formats: ["epub"])) == "Read")
+    }
+
+    @Test("two books are paged with dots at every compact size, the 1x1 included")
+    func twoBooksAreDottedAtEveryCompactSize() {
+        for size in [WidgetSize.oneByOne, .twoByOne, .threeByOne, .twoByTwo] {
+            #expect(currentReadDots(count: 2, size: size) != nil, "\(size.rawValue) should show dots")
+        }
+    }
+
+    @Test(
+        "the dots take the top corner, and the foot of the 1x1, whose percent fills that corner",
+        arguments: [
+            (WidgetSize.oneByOne, Alignment.bottom), (.twoByOne, .topTrailing), (.threeByOne, .topTrailing),
+            (.twoByTwo, .topTrailing),
+        ] as [(WidgetSize, Alignment)]
+    )
+    func theDotsSitWhereTheSizeHasRoom(size: WidgetSize, expected: Alignment) {
+        #expect(currentReadDots(count: 2, size: size) == expected)
+    }
+
+    @Test("a single book has no dots")
+    func aSingleBookHasNoDots() {
+        #expect(currentReadDots(count: 1, size: .twoByOne) == nil)
     }
 
     @Test("the chapter shows only at 3x1")
