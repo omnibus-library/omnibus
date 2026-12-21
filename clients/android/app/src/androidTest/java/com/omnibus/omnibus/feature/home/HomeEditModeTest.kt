@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -48,8 +49,22 @@ private val Clubs = HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne)
 private val Requests = HomeItem(WidgetKind.Requests, WidgetSize.OneByOne)
 private val Shelves = HomeItem(WidgetKind.Shelves, WidgetSize.ThreeByOne)
 
+/** Seven 3×2s, far taller than any phone's window, so Home has somewhere to scroll. */
+private val Overflowing = listOf(
+    WidgetKind.Clubs,
+    WidgetKind.Requests,
+    WidgetKind.Wishlist,
+    WidgetKind.Stats,
+    WidgetKind.Library,
+    WidgetKind.Shelves,
+    WidgetKind.Series,
+).map { HomeItem(it, WidgetSize.ThreeByTwo) }
+
 /** Longer than the system's long-press timeout, so the press lifts the widget. */
 private const val LONG_PRESS_MILLIS = 700L
+
+/** Well inside the system's long-press timeout, so the touch is a swipe and never lifts the widget. */
+private const val SWIPE_MILLIS = 150L
 
 /** Home's edit mode: its controls, the size and Add sheets, and the long-press drag. */
 class HomeEditModeTest {
@@ -276,6 +291,38 @@ class HomeEditModeTest {
         rule.onNodeWithTag(widgetTag(WidgetKind.CurrentRead)).performTouchInput { click(Offset(width / 2f, height - 3.dp.toPx())) }
 
         rule.onNodeWithTag(HomeSheetTags.SIZE_SHEET).assertIsDisplayed()
+    }
+
+    @Test
+    fun aQuickSwipeThatStartsOnAWidgetInEditModeScrollsHome() {
+        setHome(editing = true, items = Overflowing)
+        val widget = rule.onNodeWithTag(widgetTag(WidgetKind.Clubs))
+        val before = widget.fetchSemanticsNode().boundsInRoot
+        val travel = rule.onRoot().fetchSemanticsNode().size.height / 4f
+
+        rule.onRoot().performTouchInput {
+            swipe(start = before.center, end = before.center - Offset(0f, travel), durationMillis = SWIPE_MILLIS)
+        }
+        rule.waitForIdle()
+
+        assertTrue("Home did not scroll: the widget is still at ${before.top}px", widget.fetchSemanticsNode().boundsInRoot.top < before.top)
+    }
+
+    @Test
+    fun aTapOnALoadedWidgetInEditModeOpensItsSizesNotItsOwnAction() {
+        var openedRequests = 0
+        val loaded = WidgetState.Loaded(WidgetData.Requests(RequestSummary(1, 0, 0, 0, 0, 0, 0), emptyList()))
+        setHome(
+            editing = true,
+            items = listOf(Requests),
+            states = mapOf(WidgetKind.Requests to loaded),
+            intents = HomeIntents(onOpenRequests = { openedRequests++ }),
+        )
+
+        rule.onNodeWithTag(widgetTag(WidgetKind.Requests)).performClick()
+
+        rule.onNodeWithTag(HomeSheetTags.SIZE_SHEET).assertIsDisplayed()
+        assertEquals(0, openedRequests)
     }
 
     @Test
