@@ -110,7 +110,6 @@ struct AccountView: View {
     @ViewBuilder
     private func personal(_ app: Bindable<AppState>) -> some View {
         AnyView(Masthead(title: "You").spreadHeader())
-        AnyView(sections)
         AnyView(identityCard)
         AnyView(appearance(app))
         AnyView(reading)
@@ -187,32 +186,6 @@ struct AccountView: View {
 
     // MARK: - Sections
 
-    /// Every part of the library, one tap away: Stats lives here now that it is off the bar.
-    private var sections: some View {
-        group("Browse the entire library") {
-            VStack(spacing: 0) {
-                let listed = YouSection.visible(clubsAvailable: clubs.isAvailable, bookRequests: app.user?.bookRequests == true)
-                ForEach(listed, id: \.self) { section in
-                    sectionRow(section, isFirst: section == listed.first)
-                        .accessibilityIdentifier("you-section-\(section.rawValue)")
-                }
-                RecordRule()
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func sectionRow(_ section: YouSection, isFirst: Bool) -> some View {
-        if let destination = section.destination {
-            linkRow(section.title, icon: section.icon, to: destination, isFirst: isFirst)
-        } else {
-            actionRow(section.title, icon: section.icon, isFirst: isFirst) {
-                Haptics.tap()
-                Presentation.shared.requestedTab = .library
-            }
-        }
-    }
-
     /// A temporary switch while Home is tested: the old four tabs, Stats on the bar, Library first.
     private var testing: some View {
         group("Testing") {
@@ -273,6 +246,7 @@ struct AccountView: View {
                 }
                 linkRow("Shelves", icon: "square.stack", to: .shelves)
                 linkRow("Wishlists", icon: "heart", to: .wishlists)
+                linkRow("Stats", icon: "chart.bar", to: .stats).accessibilityIdentifier("you-stats")
                 // In You rather than on the tab bar while clubs are in beta; gone while an admin has them off.
                 if clubs.isAvailable {
                     linkRow("Clubs", icon: "quote.bubble", to: .clubs).accessibilityIdentifier("you-clubs")

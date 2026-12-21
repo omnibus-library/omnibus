@@ -161,7 +161,7 @@ force quit.
 ## Shell
 
 Four tabs, one job each — **Home · Library · Search · You**. Stats lives in
-You's list of sections (and in Home's Stats widget); a temporary **Start on
+Home's Stats widget and in You's Library list; a temporary **Start on
 Library** switch under You's Testing heading brings back the old bar, with
 Library first and Stats in place of Home.
 

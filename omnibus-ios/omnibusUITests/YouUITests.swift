@@ -1,11 +1,11 @@
-//  YouSectionsUITests.swift
-//  You's list of sections, which keeps Stats one tap away now that Home took its
-//  place on the tab bar, and the temporary Start on Library switch that puts the
-//  old bar back. Hermetic: launched into the signed-in shell, offline.
+//  YouUITests.swift
+//  You's Stats row, which keeps Stats one tap away while Home holds its place on
+//  the tab bar, and the temporary Start on Library switch that puts the old bar
+//  back. Hermetic: launched into the signed-in shell, offline.
 
 import XCTest
 
-final class YouSectionsUITests: XCTestCase {
+final class YouUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -29,8 +29,9 @@ final class YouSectionsUITests: XCTestCase {
         let app = launch()
         openYou(app)
 
-        let stats = app.buttons["you-section-stats"].firstMatch
-        XCTAssertTrue(stats.waitForExistence(timeout: 10), "You should list Stats")
+        let stats = app.buttons["you-stats"].firstMatch
+        for _ in 0..<10 where !(stats.exists && stats.isHittable) { app.swipeUp() }
+        XCTAssertTrue(stats.exists && stats.isHittable, "You should list Stats")
         stats.tap()
 
         XCTAssertTrue(stats.waitForNonExistence(timeout: 10), "the row should push Stats over You")
