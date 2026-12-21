@@ -231,9 +231,10 @@ class HomeEditModeTest {
     @Test
     fun aLongPressDragOntoAnotherWidgetMovesItThere() {
         val moved = mutableListOf<Pair<WidgetKind, Int>>()
-        setHome(editing = true, intents = HomeIntents(onMove = { kind, position -> moved += kind to position }))
-        val from = rule.onNodeWithTag(widgetTag(WidgetKind.Clubs)).fetchSemanticsNode().boundsInRoot.center
-        val to = rule.onNodeWithTag(widgetTag(WidgetKind.Shelves)).fetchSemanticsNode().boundsInRoot.center
+        val hero = HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo)
+        setHome(editing = true, items = listOf(hero, Clubs), intents = HomeIntents(onMove = { kind, position -> moved += kind to position }))
+        val from = rule.onNodeWithTag(widgetTag(WidgetKind.CurrentRead)).fetchSemanticsNode().boundsInRoot.center
+        val to = rule.onNodeWithTag(widgetTag(WidgetKind.Clubs)).fetchSemanticsNode().boundsInRoot.center
 
         rule.onRoot().performTouchInput {
             down(Offset(from.x, from.y))
@@ -243,7 +244,7 @@ class HomeEditModeTest {
         }
         rule.waitUntil { moved.isNotEmpty() }
 
-        assertEquals(listOf(WidgetKind.Clubs to 2), moved)
+        assertEquals(listOf(WidgetKind.CurrentRead to 1), moved)
     }
 
     @Test
