@@ -5,12 +5,20 @@ use omnibus_shared::MetadataOverrides;
 
 use super::*;
 use crate::books::list_books;
+use crate::ebook::extract_accent;
 use crate::metadata_overrides::{
     delete_override_cover, upsert_metadata_overrides, write_override_cover,
 };
 use crate::pool::init_db;
 use crate::sync::replace_books;
-use crate::test_support::{indexed, CoversTempDir};
+use crate::test_support::{
+    book_accent, indexed, seed_book_with_cover, seed_user, solid_color_png, CoversTempDir,
+};
+
+/// The color a cover is expected to give a book; panics on a cover with none.
+fn accent_of(png: &[u8]) -> String {
+    extract_accent(png).expect("fixture cover has a color")
+}
 
 #[tokio::test]
 async fn get_last_modified_epoch_falls_back_to_now_when_column_null() {
@@ -363,6 +371,69 @@ async fn get_last_modified_epoch_propagates_db_error_when_pool_is_closed() {
     let pool = init_db("sqlite::memory:").await.unwrap();
     pool.close().await;
     let err = get_last_modified_epoch(&pool, 1).await.unwrap_err();
+    assert!(matches!(err, CoversError::Db(_)));
+}
+
+#[tokio::test]
+async fn refresh_accent_writes_the_color_of_the_scanned_cover() {
+    let _covers = CoversTempDir::new("refresh_scanned");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let red = solid_color_png(200, 60, 50, 64, 96);
+    let (id, _) = seed_book_with_cover(&pool, &red).await;
+    assert_eq!(book_accent(&pool, id).await, None);
+
+    refresh_accent(&pool, id).await.unwrap();
+
+    assert_eq!(book_accent(&pool, id).await, Some(accent_of(&red)));
+}
+
+#[tokio::test]
+async fn refresh_accent_prefers_the_override_cover_when_one_is_flagged() {
+    let _covers = CoversTempDir::new("refresh_override");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let red = solid_color_png(200, 60, 50, 64, 96);
+    let blue = solid_color_png(40, 80, 200, 64, 96);
+    let (id, uuid) = seed_book_with_cover(&pool, &red).await;
+    let user_id = seed_user(&pool, "admin").await;
+    write_override_cover(&uuid, "image/png", &blue).unwrap();
+    upsert_metadata_overrides(&pool, &uuid, &MetadataOverrides::default(), true, user_id)
+        .await
+        .unwrap();
+
+    refresh_accent(&pool, id).await.unwrap();
+
+    assert_eq!(book_accent(&pool, id).await, Some(accent_of(&blue)));
+    assert_ne!(accent_of(&blue), accent_of(&red));
+}
+
+#[tokio::test]
+async fn refresh_accent_writes_null_when_the_book_has_no_cover() {
+    let _covers = CoversTempDir::new("refresh_no_cover");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    replace_books(
+        &pool,
+        "/lib",
+        vec![indexed("a.epub", Some("A"), &["A"], &[], None, None)],
+    )
+    .await
+    .unwrap();
+    let id = list_books(&pool, "/lib").await.unwrap()[0].id;
+    sqlx::query("UPDATE books SET accent_color = 'oklch(0.600 0.150 30.0)' WHERE id = ?")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    refresh_accent(&pool, id).await.unwrap();
+
+    assert_eq!(book_accent(&pool, id).await, None);
+}
+
+#[tokio::test]
+async fn refresh_accent_propagates_db_error_when_pool_is_closed() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    pool.close().await;
+    let err = refresh_accent(&pool, 1).await.unwrap_err();
     assert!(matches!(err, CoversError::Db(_)));
 }
 

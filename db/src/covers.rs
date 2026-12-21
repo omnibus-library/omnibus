@@ -2,7 +2,8 @@
 //! `<OMNIBUS_COVERS_DIR>/<uuid>.<ext>` so a backup of the SQLite DB stays
 //! small and covers can be regenerated independently by reindexing.
 //! `books.has_cover` tracks whether a file should exist; a missing file on
-//! disk is treated as "no cover" (404), not an error.
+//! disk is treated as "no cover" (404), not an error. `refresh_accent` keeps
+//! `books.accent_color` in step with whichever cover a book shows.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -395,6 +396,31 @@ pub async fn get_cover(
         }
     };
     Ok(result)
+}
+
+/// Recompute `books.accent_color` from the cover the book shows now (NULL when it
+/// has none, or none with color). Reads the bytes through [`get_cover`] so the color
+/// can't disagree with the served cover; leaves `last_modified` alone.
+pub async fn refresh_accent(pool: &SqlitePool, book_id: i64) -> Result<(), CoversError> {
+    let cover = get_cover(pool, book_id).await?;
+    let extracted = tokio::task::spawn_blocking(move || {
+        cover.and_then(|(_, bytes)| crate::ebook::extract_accent(&bytes))
+    })
+    .await;
+    // A panic in the decoder must not wipe a good color, so leave the column as it was.
+    let accent = match extracted {
+        Ok(accent) => accent,
+        Err(join_err) => {
+            tracing::warn!(book_id, error = %join_err, "accent extraction task failed");
+            return Ok(());
+        }
+    };
+    sqlx::query("UPDATE books SET accent_color = ? WHERE id = ?")
+        .bind(crate::helpers::sanitize_accent_color(accent.as_deref()))
+        .bind(book_id)
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 /// Return `books.last_modified` (INTEGER unix-seconds since migration 0038) for
