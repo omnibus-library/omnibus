@@ -440,6 +440,10 @@ pieces, and why they are shaped this way:
   the replica doesn't hold keep their last answer in memory for the session,
   which sign-out clears. `HomeModel` holds the working copy edits change and
   writes it once, on Done.
+- **A widget fits its card.** Covers, fans, pies and bars take their size from what the card
+  leaves, and a line that is only a nicety goes when the card runs short (`ViewThatFits`): a card
+  taller than its cell spills over the cells around it. `HomeWidgetsFitTests` lays every widget
+  out at every size in the cells of the narrowest page Home draws (`homeMinPageWidth`, 375pt).
 - **Where a tap goes** is a table on `HomeWidgetView`: a header opens the screen
   its widget summarises, and Library and Search hand the tab a sort or a focus
   request through `Presentation`.

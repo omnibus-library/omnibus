@@ -85,24 +85,27 @@ struct LibraryWidget: View {
                     .foregroundStyle(palette.ink2Color)
                     .lineLimit(1)
                 covers(data.books)
-                Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
-    /// The newest covers in rows of four (two columns) or six (three).
+    /// The newest covers in rows of four (two columns) or six (three), as large as the card lets every row be.
     private func covers(_ books: [Book]) -> some View {
         let shown = Array(books.prefix(libraryCoverCount(size: item.size)))
         let perRow = item.size.columns == 2 ? 4 : 6
         let rows = stride(from: 0, to: shown.count, by: perRow).map { Array(shown[$0..<min($0 + perRow, shown.count)]) }
-        let width: CGFloat = item.size.rows > 1 ? 40 : 38
-        return VStack(alignment: .leading, spacing: 10) {
-            ForEach(rows.indices, id: \.self) { row in
-                HStack(spacing: item.size.rows > 1 ? 10 : 12) {
-                    ForEach(rows[row]) { book in
-                        BookCover(identity: CoverIdentity(book), size: .sm, cornerRadius: 3)
-                            .frame(width: width)
+        let gap: CGFloat = 8
+        return GeometryReader { space in
+            let byWidth = (space.size.width - gap * CGFloat(perRow - 1)) / CGFloat(perRow)
+            let byHeight = (space.size.height - gap * CGFloat(max(rows.count - 1, 0))) / CGFloat(max(rows.count, 1)) * 2 / 3
+            VStack(alignment: .leading, spacing: gap) {
+                ForEach(rows.indices, id: \.self) { row in
+                    HStack(spacing: gap) {
+                        ForEach(rows[row]) { book in
+                            BookCover(identity: CoverIdentity(book), size: .sm, cornerRadius: 3)
+                                .frame(width: max(0, min(byWidth, byHeight)))
+                        }
                     }
                 }
             }

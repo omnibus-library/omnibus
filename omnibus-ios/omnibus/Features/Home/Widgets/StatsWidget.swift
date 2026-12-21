@@ -163,19 +163,12 @@ struct StatsWidget: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         case .twoByOne, .threeByOne:
             HStack(alignment: .bottom, spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Spacer(minLength: 0)
-                    Text(text.value)
-                        .font(.display(26, weight: .semibold))
-                        .foregroundStyle(palette.ink0Color)
-                        .lineLimit(1)
-                    Text(text.caption)
-                        .font(.ui(11))
-                        .foregroundStyle(palette.ink2Color)
-                        .lineLimit(1)
-                    if let streak { streakLine(streak) }
+                // The streak goes when the card runs short.
+                ViewThatFits(in: .vertical) {
+                    stripLines(text, streak: streak)
+                    stripLines(text, streak: nil)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 weekBarsView(bars, wide: item.size == .threeByOne)
             }
         case .twoByTwo:
@@ -190,6 +183,20 @@ struct StatsWidget: View {
         }
     }
 
+    private func stripLines(_ text: StatsText, streak: Int64?) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(text.value)
+                .font(.display(26, weight: .semibold))
+                .foregroundStyle(palette.ink0Color)
+                .lineLimit(1)
+            Text(text.caption)
+                .font(.ui(11))
+                .foregroundStyle(palette.ink2Color)
+                .lineLimit(1)
+            if let streak { streakLine(streak) }
+        }
+    }
+
     private func streakLine(_ days: Int64) -> some View {
         Text("\(days)-day streak")
             .font(.ui(11, weight: .semibold))
@@ -197,19 +204,23 @@ struct StatsWidget: View {
             .lineLimit(1)
     }
 
-    /// Seven bars up to 54pt tall: past days in bg3 and today in the accent.
+    /// Seven bars up to 54pt tall, or as tall as the card leaves: past days in bg3 and today in the accent.
     private func weekBarsView(_ bars: [Int64], wide: Bool) -> some View {
         let gap: CGFloat = wide ? 8 : 4
         let barWidth: CGFloat = wide ? 12 : 8
         let busiest = max(bars.max() ?? 0, 1)
-        return HStack(alignment: .bottom, spacing: gap) {
-            ForEach(Array(bars.enumerated()), id: \.offset) { index, seconds in
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(index == bars.count - 1 ? palette.accentColor : palette.bg3Color)
-                    .frame(width: barWidth, height: max(4, 54 * CGFloat(seconds) / CGFloat(busiest)))
+        return GeometryReader { space in
+            HStack(alignment: .bottom, spacing: gap) {
+                ForEach(Array(bars.enumerated()), id: \.offset) { index, seconds in
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(index == bars.count - 1 ? palette.accentColor : palette.bg3Color)
+                        .frame(width: barWidth, height: max(4, space.size.height * CGFloat(seconds) / CGFloat(busiest)))
+                }
             }
+            .frame(maxHeight: .infinity, alignment: .bottom)
         }
-        .frame(height: 54, alignment: .bottom)
+        .frame(width: barWidth * CGFloat(bars.count) + gap * CGFloat(max(bars.count - 1, 0)))
+        .frame(maxHeight: 54)
         .accessibilityHidden(true)
     }
 

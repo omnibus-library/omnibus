@@ -26,3 +26,19 @@ struct CoverFan: View {
         .accessibilityHidden(true)
     }
 }
+
+/// A `CoverFan` as large as the space it is given, up to a front cover `maxCoverWidth` wide, centred in it.
+struct FittedCoverFan: View {
+    let books: [Book]
+    let maxCoverWidth: CGFloat
+
+    var body: some View {
+        GeometryReader { space in
+            CoverFan(
+                books: books,
+                coverWidth: max(0, min(maxCoverWidth, space.size.width / 1.7, (space.size.height - 3) / 1.5)))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(maxWidth: maxCoverWidth * 1.7, maxHeight: maxCoverWidth * 1.5 + 3)
+    }
+}

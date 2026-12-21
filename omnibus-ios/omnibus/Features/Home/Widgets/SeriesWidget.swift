@@ -85,7 +85,7 @@ struct SeriesWidget: View {
         if item.size == .oneByOne, let row = rows.first {
             Button { openDestination(.series(id: row.id)) } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    CoverFan(books: row.books, coverWidth: 26)
+                    FittedCoverFan(books: row.books, maxCoverWidth: 26)
                     Text("\(row.name) \u{b7} \(row.segments.filter { $0 }.count) of \(row.segments.count)")
                         .font(.ui(10.5))
                         .foregroundStyle(palette.ink1Color)
@@ -115,22 +115,12 @@ struct SeriesWidget: View {
         HStack(spacing: 10) {
             Button { openDestination(.series(id: row.id)) } label: {
                 HStack(spacing: 10) {
-                    CoverFan(books: row.books, coverWidth: 32)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(row.name)
-                            .font(.display(20, weight: .semibold))
-                            .foregroundStyle(palette.ink0Color)
-                            .lineLimit(1)
-                        Text("Up next \u{b7} Book \(row.nextNumber)\(row.nextTitle.isEmpty ? "" : " \u{b7} \(row.nextTitle)")")
-                            .font(.ui(11))
-                            .foregroundStyle(palette.ink2Color)
-                            .lineLimit(1)
-                        segments(row)
-                        if item.size.rows > 1 {
-                            Text("\(row.segments.filter { $0 }.count) of \(row.segments.count) read")
-                                .font(.ui(10))
-                                .foregroundStyle(palette.ink2Color)
-                        }
+                    FittedCoverFan(books: row.books, maxCoverWidth: 32)
+                    // The segments go first when the card runs short, then the line naming the next book.
+                    ViewThatFits(in: .vertical) {
+                        rowLines(row, upNext: true, segments: true)
+                        rowLines(row, upNext: true, segments: false)
+                        rowLines(row, upNext: false, segments: false)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -140,6 +130,27 @@ struct SeriesWidget: View {
             .accessibilityLabel("\(row.name), up next book \(row.nextNumber)")
             if showsSeriesControl(size: item.size), let next = row.nextBook {
                 controlButton(row.control, next: next, tint: fill(row))
+            }
+        }
+    }
+
+    private func rowLines(_ row: SeriesRow, upNext: Bool, segments showsSegments: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(row.name)
+                .font(.display(20, weight: .semibold))
+                .foregroundStyle(palette.ink0Color)
+                .lineLimit(1)
+            if upNext {
+                Text("Up next \u{b7} Book \(row.nextNumber)\(row.nextTitle.isEmpty ? "" : " \u{b7} \(row.nextTitle)")")
+                    .font(.ui(11))
+                    .foregroundStyle(palette.ink2Color)
+                    .lineLimit(1)
+            }
+            if showsSegments { segments(row) }
+            if item.size.rows > 1 {
+                Text("\(row.segments.filter { $0 }.count) of \(row.segments.count) read")
+                    .font(.ui(10))
+                    .foregroundStyle(palette.ink2Color)
             }
         }
     }

@@ -88,19 +88,24 @@ struct RequestsWidget: View {
         case .oneByOne:
             HStack(spacing: 6) {
                 RequestPie(slices: slices, total: total, diameter: 50)
-                Legend(slices: slices, compact: true)
+                // As many groups as the card has room for, in the Requests page's order.
+                ViewThatFits(in: .vertical) {
+                    ForEach((1...slices.count).reversed(), id: \.self) { shown in
+                        Legend(slices: Array(slices.prefix(shown)), compact: true)
+                    }
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         case .twoByOne:
             HStack(spacing: 10) {
                 RequestPie(slices: slices, total: total, diameter: 62)
-                Legend(slices: slices, columns: 2)
+                wideLegend(slices)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         case .threeByOne:
             HStack(spacing: 10) {
                 RequestPie(slices: slices, total: total, diameter: 62)
-                Legend(slices: slices, columns: 2)
+                wideLegend(slices)
                 newest(data, count: 1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -116,6 +121,14 @@ struct RequestsWidget: View {
                 if viewer.canStart { requestButton }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    /// The key in two columns, named where the card is wide enough and counts alone where it isn't.
+    private func wideLegend(_ slices: [PieSlice]) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Legend(slices: slices, columns: 2)
+            Legend(slices: slices, columns: 2, compact: true)
         }
     }
 
@@ -165,7 +178,7 @@ struct RequestsWidget: View {
     }
 }
 
-/// A ring of the request counts, the total in the middle.
+/// A ring of the request counts, the total in the middle, up to `diameter` across and smaller where the card is.
 private struct RequestPie: View {
     let slices: [PieSlice]
     let total: Int64
@@ -207,7 +220,8 @@ private struct RequestPie: View {
                 .foregroundStyle(palette.ink0Color)
         }
         .padding(thickness / 2)
-        .frame(width: diameter, height: diameter)
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: diameter, maxHeight: diameter)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(total) requests")
     }

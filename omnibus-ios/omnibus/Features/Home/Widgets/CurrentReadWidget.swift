@@ -188,36 +188,46 @@ private struct CompactCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    /// The cover shrinks to the card, and the label above the title goes when the card runs short.
     private var strip: some View {
         HStack(alignment: .center, spacing: 12) {
-            cover.frame(width: 54)
-            VStack(alignment: .leading, spacing: 3) {
+            cover.frame(maxWidth: 54)
+            ViewThatFits(in: .vertical) {
+                stripLines(labelled: true)
+                stripLines(labelled: false)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private func stripLines(labelled: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if labelled {
                 Text("CONTINUE READING")
                     .font(.monoUI(10))
                     .tracking(0.6)
                     .foregroundStyle(palette.ink2Color)
                     .lineLimit(1)
-                Text(book.displayTitle)
-                    .font(.display(22, weight: .semibold))
-                    .foregroundStyle(palette.ink0Color)
-                    .lineLimit(1)
-                Text(byline)
-                    .font(.ui(12))
-                    .foregroundStyle(palette.ink2Color)
-                    .lineLimit(1)
-                if fraction != nil {
-                    HStack(spacing: 8) {
-                        bar
-                        if let percent {
-                            Text(percent)
-                                .font(.monoUI(10))
-                                .foregroundStyle(palette.ink2Color)
-                        }
+            }
+            Text(book.displayTitle)
+                .font(.display(22, weight: .semibold))
+                .foregroundStyle(palette.ink0Color)
+                .lineLimit(1)
+            Text(byline)
+                .font(.ui(12))
+                .foregroundStyle(palette.ink2Color)
+                .lineLimit(1)
+            if fraction != nil {
+                HStack(spacing: 8) {
+                    bar
+                    if let percent {
+                        Text(percent)
+                            .font(.monoUI(10))
+                            .foregroundStyle(palette.ink2Color)
                     }
                 }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
     private var tall: some View {

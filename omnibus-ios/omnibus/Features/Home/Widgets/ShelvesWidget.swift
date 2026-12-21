@@ -62,6 +62,8 @@ struct ShelvesWidget: View {
                     Text("\(shelves.count)")
                         .font(.display(30, weight: .semibold))
                         .foregroundStyle(palette.ink0Color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                     Text(shelves.count == 1 ? "shelf" : "shelves")
                         .font(.ui(12))
                         .foregroundStyle(palette.ink2Color)
@@ -71,38 +73,60 @@ struct ShelvesWidget: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(shelves.count) shelves")
-        case .twoByOne, .threeByOne, .twoByTwo:
-            HStack(alignment: .top, spacing: 8) {
-                ForEach(picked) { tile($0, coverWidth: item.size.rows > 1 ? 40 : 34) }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        case .twoByOne, .threeByOne:
+            tiles(picked, maxCoverWidth: 34)
+        case .twoByTwo:
+            tiles(picked, maxCoverWidth: 40)
         case .threeByTwo:
             VStack(spacing: 8) {
-                HStack(alignment: .top, spacing: 8) { ForEach(picked.prefix(2)) { tile($0, coverWidth: 32) } }
-                HStack(alignment: .top, spacing: 8) { ForEach(picked.dropFirst(2)) { tile($0, coverWidth: 32) } }
+                tiles(Array(picked.prefix(2)), maxCoverWidth: 32)
+                tiles(Array(picked.dropFirst(2)), maxCoverWidth: 32)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }
 
-    private func tile(_ preview: ShelfPreview, coverWidth: CGFloat) -> some View {
+    private func tiles(_ previews: [ShelfPreview], maxCoverWidth: CGFloat) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            ForEach(previews) { tile($0, maxCoverWidth: maxCoverWidth) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// A fan of the shelf's covers as large as its tile leaves room for, over its name and count:
+    /// the count under the name in a tall card, beside it in a one-row one.
+    private func tile(_ preview: ShelfPreview, maxCoverWidth: CGFloat) -> some View {
         Button { openDestination(.shelf(id: preview.shelf.id)) } label: {
             VStack(spacing: 3) {
-                CoverFan(books: preview.covers, coverWidth: coverWidth)
-                Text(preview.shelf.name)
-                    .font(.ui(10.5, weight: .semibold))
-                    .foregroundStyle(palette.ink0Color)
-                    .lineLimit(1)
-                Text(StatsFormat.counted(preview.shelf.bookCount, "book"))
-                    .font(.ui(10.5))
-                    .foregroundStyle(palette.ink2Color)
-                    .lineLimit(1)
+                FittedCoverFan(books: preview.covers, maxCoverWidth: maxCoverWidth)
+                if item.size.rows > 1 {
+                    name(preview)
+                    Text(StatsFormat.counted(preview.shelf.bookCount, "book"))
+                        .font(.ui(10.5))
+                        .foregroundStyle(palette.ink2Color)
+                        .lineLimit(1)
+                } else {
+                    HStack(spacing: 0) {
+                        name(preview)
+                        Text(" \u{b7} \(preview.shelf.bookCount)")
+                            .font(.ui(10.5))
+                            .foregroundStyle(palette.ink2Color)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(preview.shelf.name), \(StatsFormat.counted(preview.shelf.bookCount, "book"))")
+    }
+
+    private func name(_ preview: ShelfPreview) -> some View {
+        Text(preview.shelf.name)
+            .font(.ui(10.5, weight: .semibold))
+            .foregroundStyle(palette.ink0Color)
+            .lineLimit(1)
     }
 }

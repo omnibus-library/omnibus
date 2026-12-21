@@ -133,9 +133,17 @@ private struct ClubCardView: View {
         }
     }
 
+    /// The bar goes first when the card runs short: the line above it says the same.
     private var oneByOne: some View {
+        ViewThatFits(in: .vertical) {
+            oneByOneLines(withBar: true)
+            oneByOneLines(withBar: false)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+    }
+
+    private func oneByOneLines(withBar: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Spacer(minLength: 0)
             Text(card.name)
                 .font(.display(19, weight: .semibold))
                 .foregroundStyle(palette.ink0Color)
@@ -144,35 +152,46 @@ private struct ClubCardView: View {
                 .font(.ui(12))
                 .foregroundStyle(palette.ink2Color)
                 .lineLimit(1)
-            ProgressBar(fraction: Double(card.viewerPercent ?? 0) / 100, tint: tone, height: 4)
-                .frame(height: 4)
-                .padding(.top, 3)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-    }
-
-    private func strip(coverWidth: CGFloat, nameSize: CGFloat, line: String?) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Spacer(minLength: 0)
-                Text(card.name)
-                    .font(.display(nameSize, weight: .semibold))
-                    .foregroundStyle(palette.ink0Color)
-                    .lineLimit(1)
-                if let line {
-                    Text(line)
-                        .font(.ui(12))
-                        .foregroundStyle(palette.ink2Color)
-                        .lineLimit(1)
-                }
-                avatars
+            if withBar {
+                ProgressBar(fraction: Double(card.viewerPercent ?? 0) / 100, tint: tone, height: 4)
+                    .frame(height: 4)
                     .padding(.top, 3)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }
+    }
+
+    /// The avatars go first when the card runs short, then the line under the name; the cover shrinks to the card.
+    private func strip(coverWidth: CGFloat, nameSize: CGFloat, line: String?) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            ViewThatFits(in: .vertical) {
+                stripLines(nameSize: nameSize, line: line, avatars: true)
+                stripLines(nameSize: nameSize, line: line, avatars: false)
+                stripLines(nameSize: nameSize, line: nil, avatars: false)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             if let book = card.book {
                 BookCover(identity: CoverIdentity(book), size: .sm, cornerRadius: 3)
-                    .frame(width: coverWidth)
+                    .frame(maxWidth: coverWidth)
                     .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private func stripLines(nameSize: CGFloat, line: String?, avatars showsAvatars: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(card.name)
+                .font(.display(nameSize, weight: .semibold))
+                .foregroundStyle(palette.ink0Color)
+                .lineLimit(1)
+            if let line {
+                Text(line)
+                    .font(.ui(12))
+                    .foregroundStyle(palette.ink2Color)
+                    .lineLimit(1)
+            }
+            if showsAvatars {
+                avatars
+                    .padding(.top, 3)
             }
         }
     }
