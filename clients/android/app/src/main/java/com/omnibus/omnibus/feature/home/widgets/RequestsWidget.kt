@@ -179,9 +179,13 @@ private fun RequestsContent(item: HomeItem, data: WidgetData.Requests, viewer: R
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Pie(slices, minOf(PieSmall, room).coerceAtLeast(PieMin))
-                    Legend(slices, columns = 2, Modifier.weight(1f, fill = size == WidgetSize.TwoByOne))
-                    if (size == WidgetSize.ThreeByOne) {
+                    val pie = minOf(PieSmall, room).coerceAtLeast(PieMin)
+                    Pie(slices, pie)
+                    if (size == WidgetSize.TwoByOne) {
+                        Legend(slices, columns = 2, Modifier.weight(1f))
+                    } else {
+                        // The legend is as wide as its words, and the newest request gives way to it only down to its own minimum.
+                        Legend(slices, columns = 2, Modifier.widthIn(max = (width - pie - Spacing.sm * 2 - NewestRequestMinWidth).coerceAtLeast(0.dp)))
                         requestsListing(data.listings, scope, viewer, 1).firstOrNull()?.let { NewestRequest(it, viewer, Modifier.weight(1f)) }
                     }
                 }
@@ -199,6 +203,9 @@ private val PieLarge = 80.dp
 private val KeyWidth = 22.dp
 private val ListRowHeight = 32.dp
 private val ButtonHeight = 32.dp
+
+/** The narrowest the 3×1's newest request goes: its rule and gap, and room for its title, its status and its bar. */
+private val NewestRequestMinWidth = 96.dp
 
 /**
  * From 2×2: the pie and its legend, then a rule, the newest requests and the button that starts one, each kept only while
