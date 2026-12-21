@@ -166,6 +166,18 @@ extension HomeArrangement {
         .scroll(placements: pack(items), cell: cellSize(pageWidth: width))
     }
 
+    /// The same scroll or pages at the same cell size, with `items` packed in place of the ones it holds.
+    func rearranged(_ items: [HomeItem]) -> HomeArrangement {
+        switch self {
+        case let .scroll(_, cell):
+            .scroll(placements: pack(items), cell: cell)
+        case let .spreads(_, rowsPerPage, cell, pageWidth, hingeGap):
+            .spreads(
+                pages: paginate(items, rowsPerPage: rowsPerPage), rowsPerPage: rowsPerPage, cell: cell,
+                pageWidth: pageWidth, hingeGap: hingeGap)
+        }
+    }
+
     /// Every widget's box: one run of cells, or pages side by side with the leading pages down the leading half.
     func cells() -> [GridCell] {
         switch self {

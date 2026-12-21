@@ -127,6 +127,29 @@ final class HomeEditUITests: XCTestCase {
         waitForExpectations(timeout: 5)
     }
 
+    func testHoldingAWidgetStillLiftsItWithoutOpeningItsSizes() throws {
+        let app = launch()
+        startEditing(app)
+
+        element("home-widget-clubs", in: app).press(forDuration: 1.0)
+
+        XCTAssertFalse(
+            app.buttons["home-size-1x1"].firstMatch.waitForExistence(timeout: 2), "a long press lifts, it doesn't tap")
+    }
+
+    func testASwipeOnAWidgetScrollsHomeWhileEditing() throws {
+        let app = launch()
+        startEditing(app)
+
+        let shelves = element("home-widget-shelves", in: app)
+        let before = shelves.frame.minY
+        element("home-widget-stats", in: app).swipeUp()
+
+        let scrolled = NSPredicate { _, _ in shelves.frame.minY < before - 20 }
+        expectation(for: scrolled, evaluatedWith: app)
+        waitForExpectations(timeout: 5)
+    }
+
     func testAnOfflineEditSurvivesARelaunch() throws {
         let app = launch()
         startEditing(app)

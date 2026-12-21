@@ -6,6 +6,7 @@
 //  value, so a UI test can read where each one sits and how big it is.
 
 import SwiftUI
+import UIKit
 
 struct HomeGrid: View {
     let model: HomeModel
@@ -62,9 +63,10 @@ struct HomeGrid: View {
                 .shadow(color: .black.opacity(isLifted ? 0.4 : 0), radius: 14, y: 8)
                 .contentShape(Rectangle())
                 .gesture(
-                    reorderGesture(for: cell).exclusively(before: TapGesture().onEnded { if editing { sizing = kind } }),
-                    including: editing ? .gesture : .subviews
-                )
+                    LiftGesture(
+                        isEnabled: editing, space: Self.space, lift: { lift(cell) }, carry: { carry(kind, to: $0) },
+                        drop: { lifted = nil }))
+                .gesture(TapGesture().onEnded { sizing = kind }, including: editing ? .all : .subviews)
                 .accessibilityElement(children: editing ? .ignore : .contain)
                 .accessibilityIdentifier("home-widget-\(kind.rawValue)")
                 .accessibilityValue(cell.item.size.rawValue)
@@ -128,30 +130,20 @@ struct HomeGrid: View {
 
     // MARK: Lifting and dropping
 
-    /// A long press lifts the widget; dragging then carries it, the grid repacking as it passes over the others.
-    private func reorderGesture(for cell: GridCell) -> some Gesture {
-        let kind = cell.item.kind
-        return LongPressGesture(minimumDuration: 0.4)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space)))
-            .onChanged { value in
-                guard case let .second(pressed, drag) = value, pressed else { return }
-                if lifted == nil {
-                    lifted = kind
-                    finger = CGPoint(x: cell.frame.midX, y: cell.frame.midY)
-                    Haptics.tap()
-                }
-                if let drag {
-                    finger = drag.location
-                    moveTo(kind, point: drag.location)
-                }
-            }
-            .onEnded { _ in lifted = nil }
+    /// A long press lifts the widget where it sits; dragging then carries it, the grid repacking as it passes others.
+    private func lift(_ cell: GridCell) {
+        lifted = cell.item.kind
+        finger = CGPoint(x: cell.frame.midX, y: cell.frame.midY)
+        Haptics.tap()
+    }
+
+    private func carry(_ kind: HomeWidgetKind, to point: CGPoint) {
+        finger = point
+        moveTo(kind, point: point)
     }
 
     private func moveTo(_ kind: HomeWidgetKind, point: CGPoint) {
-        let shown = model.shownItems
-        let target = dropIndex(frames: arrangement.frames(for: shown), point: point)
-        guard shown.indices.contains(target), shown[target].kind != kind else { return }
+        guard let target = dropTarget(of: kind, in: model.shownItems, at: point, arrangement: arrangement) else { return }
         Haptics.select()
         model.move(kind, toVisiblePosition: target)
     }
@@ -240,5 +232,36 @@ func resumeFromHome(_ point: ResumePoint) {
         Presentation.shared.openPlayer(book, fileID: point.record.bookFileID)
     } else {
         Presentation.shared.openReader(book)
+    }
+}
+
+/// The long press that lifts a widget and then carries it. UIKit's recognizer claims the touch only once the
+/// finger is held still, so a swipe that starts on a widget scrolls and a quick tap goes to the size picker;
+/// SwiftUI's long press sequenced before a drag held every touch it began on.
+private struct LiftGesture: UIGestureRecognizerRepresentable {
+    let isEnabled: Bool
+    /// The coordinate space the carried position is reported in.
+    let space: String
+    let lift: () -> Void
+    let carry: (CGPoint) -> Void
+    let drop: () -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let recognizer = UILongPressGestureRecognizer()
+        recognizer.minimumPressDuration = 0.4
+        return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        recognizer.isEnabled = isEnabled
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began: lift()
+        case .changed: carry(context.converter.location(in: .named(space)))
+        case .ended, .cancelled, .failed: drop()
+        default: break
+        }
     }
 }

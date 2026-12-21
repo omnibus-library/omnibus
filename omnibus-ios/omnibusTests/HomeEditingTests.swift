@@ -163,6 +163,25 @@ struct HomeDropTests {
         #expect(dropIndex(frames: [], point: CGPoint(x: 5, y: 5)) == 0)
     }
 
+    @Test("a 1x1 held over the 2x1 it slid past stays put")
+    func aOneByOneHeldOverTheTwoByOneItSlidPastStaysPut() {
+        let items = [item(.requests), item(.clubs, .twoByOne)]
+        let phone = HomeArrangement.resolve(size: CGSize(width: 402, height: 800), hingeGap: 0, items: items)
+        // The middle column: Clubs' leading half now, and Clubs' trailing half once Requests moved past it.
+        let middle = phone.frames(for: items)[1].minX + 56
+
+        #expect(dropTarget(of: .requests, in: items, at: CGPoint(x: middle, y: 50), arrangement: phone) == nil)
+    }
+
+    @Test("a widget moves to the place that puts it under the finger")
+    func aWidgetMovesToThePlaceThatPutsItUnderTheFinger() {
+        let items = [item(.requests), item(.clubs, .twoByOne)]
+        let phone = HomeArrangement.resolve(size: CGSize(width: 402, height: 800), hingeGap: 0, items: items)
+        let trailing = phone.frames(for: items)[1].maxX - 20
+
+        #expect(dropTarget(of: .requests, in: items, at: CGPoint(x: trailing, y: 50), arrangement: phone) == 1)
+    }
+
     @Test("a widget dropped on the other page moves later in the order")
     func aDropOnTheOtherPageMovesTheWidgetLater() {
         let items = [

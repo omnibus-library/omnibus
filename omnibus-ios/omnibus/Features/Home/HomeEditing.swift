@@ -79,6 +79,22 @@ func dropIndex(frames: [CGRect], point: CGPoint) -> Int {
     return best.index
 }
 
+/// The position in `items` to move `dragged` to with the finger at `point`, or nil to leave it: the
+/// widget under the finger's, taken only when the repacked grid puts `dragged` nearer the finger than
+/// it is now. Without that, a move that slides the other widget back under the finger swaps them back.
+func dropTarget(of dragged: HomeWidgetKind, in items: [HomeItem], at point: CGPoint, arrangement: HomeArrangement) -> Int? {
+    guard let current = items.firstIndex(where: { $0.kind == dragged }) else { return nil }
+    let target = dropIndex(frames: arrangement.frames(for: items), point: point)
+    guard target != current, items.indices.contains(target) else { return nil }
+    var moved = items
+    moved.insert(moved.remove(at: current), at: target)
+    guard let here = arrangement.frames(for: [items[current]]).first,
+        let there = arrangement.rearranged(moved).frames(for: [items[current]]).first,
+        distance(from: point, to: there) < distance(from: point, to: here)
+    else { return nil }
+    return target
+}
+
 private func distance(from point: CGPoint, to frame: CGRect) -> CGFloat {
     let dx = max(frame.minX - point.x, point.x - frame.maxX, 0)
     let dy = max(frame.minY - point.y, point.y - frame.maxY, 0)

@@ -444,6 +444,12 @@ pieces, and why they are shaped this way:
   leaves, and a line that is only a nicety goes when the card runs short (`ViewThatFits`): a card
   taller than its cell spills over the cells around it. `HomeWidgetsFitTests` lays every widget
   out at every size in the cells of the narrowest page Home draws (`homeMinPageWidth`, 375pt).
+- **Edit mode's gestures share the touch.** A widget is lifted by UIKit's long press
+  (`LiftGesture`), which claims a touch only once the finger is held still, so a swipe that starts
+  on a widget scrolls and a quick tap opens its sizes; SwiftUI's long press sequenced before a drag
+  held every touch. A lifted widget moves only to a place that puts it nearer the finger
+  (`dropTarget`); otherwise a repack that slides its neighbour back under the finger swaps the two
+  back and forth.
 - **Where a tap goes** is a table on `HomeWidgetView`: a header opens the screen
   its widget summarises, and Library and Search hand the tab a sort or a focus
   request through `Presentation`.
