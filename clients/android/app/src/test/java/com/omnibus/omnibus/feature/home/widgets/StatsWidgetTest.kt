@@ -10,6 +10,9 @@ import com.omnibus.omnibus.data.stats.randomStatsSummary
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.shouldBe
+import io.kotest.property.Exhaustive
+import io.kotest.property.checkAll
+import io.kotest.property.exhaustive.of
 import java.util.Locale
 
 class StatsWidgetTest : DescribeSpec({
@@ -116,20 +119,20 @@ class StatsWidgetTest : DescribeSpec({
     }
 
     describe("the letters under the bars") {
-        // The JVM has no narrow weekday form, so it spells the name out; a device gives the one letter. Either way the first
-        // letter of each is the weekday's.
-        it("are the weekdays of the seven days ending today, oldest first") {
+        it("are one letter for each weekday of the seven days ending today, oldest first") {
             // 2026-03-15 is a Sunday.
-            weekdayLetters(epochDayOf("2026-03-15")!!, Locale.ENGLISH).map { it.take(1) } shouldBe listOf("M", "T", "W", "T", "F", "S", "S")
+            weekdayLetters(epochDayOf("2026-03-15")!!, Locale.ENGLISH) shouldBe listOf("M", "T", "W", "T", "F", "S", "S")
         }
 
         it("start on whichever day a week before today was") {
             // 2026-03-12 is a Thursday, so the week began on the Friday before.
-            weekdayLetters(epochDayOf("2026-03-12")!!, Locale.ENGLISH).map { it.take(1) } shouldBe listOf("F", "S", "S", "M", "T", "W", "T")
+            weekdayLetters(epochDayOf("2026-03-12")!!, Locale.ENGLISH) shouldBe listOf("F", "S", "S", "M", "T", "W", "T")
         }
 
-        it("tell the seven days apart in a language whose weekday names all begin alike") {
-            weekdayLetters(epochDayOf("2026-03-15")!!, Locale.CHINESE).distinct().size shouldBe 7
+        it("are a single letter in any language, even where the host spells the weekday out") {
+            checkAll(Exhaustive.of(Locale.ENGLISH, Locale.CHINESE, Locale.JAPANESE, Locale.forLanguageTag("ar"), Locale.GERMAN)) { locale ->
+                weekdayLetters(epochDayOf("2026-03-15")!!, locale).map { it.codePointCount(0, it.length) } shouldBe List(7) { 1 }
+            }
         }
     }
 

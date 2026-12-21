@@ -302,7 +302,6 @@ private fun DayBars(bars: List<Long>, today: Long, height: Dp) {
                 Box(Modifier.size(width = 18.dp, height = height), contentAlignment = Alignment.BottomCenter) {
                     Box(Modifier.width(18.dp).height(barHeight).clip(RoundedCornerShape(3.dp)).background(if (index == heights.lastIndex) palette.accent else palette.bg3))
                 }
-                // One narrow letter on a device; a longer name from a host that has no narrow form is cut to the bar's width.
                 Text(
                     text = letters[index],
                     style = monoTextStyle(9, palette.ink2),
@@ -378,9 +377,9 @@ internal fun yearOf(epochDay: Long): Int = calendarAt(epochDay).get(Calendar.YEA
 /** The name of the month [epochDay] falls in, in [locale]. */
 internal fun monthNameOf(epochDay: Long, locale: Locale = Locale.getDefault()): String = dayNames("MMMM", locale).format(calendarAt(epochDay).time)
 
-/** The narrow weekday name of each of the seven days ending on [today], oldest first. */
+/** One letter for each weekday of the seven days ending on [today], oldest first: the narrow name, or a host's spelled-out one cut to its first letter. */
 internal fun weekdayLetters(today: Long, locale: Locale = Locale.getDefault()): List<String> =
-    (today - 6..today).map { dayNames("EEEEE", locale).format(calendarAt(it).time) }
+    (today - 6..today).map { dayNames("EEEEE", locale).format(calendarAt(it).time).take(1) }
 
 private fun dayNames(pattern: String, locale: Locale) = SimpleDateFormat(pattern, locale).apply { calendar = utcCalendar() }
 
