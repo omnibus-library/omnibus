@@ -80,9 +80,9 @@ class AccountCardTest {
 
         val masthead = rule.onNodeWithText("You", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val card = rule.onNodeWithTag(AccountCardTestTags.CARD).getUnclippedBoundsInRoot()
-        val requests = rule.onNodeWithTag(YouScreenTestTags.REQUESTS_ROW).getUnclippedBoundsInRoot()
+        val libraries = rule.onNodeWithTag(YouScreenTestTags.LIBRARIES_ROW).getUnclippedBoundsInRoot()
         assertTrue("The masthead should sit above the card", masthead.bottom <= card.top)
-        assertTrue("The card should sit above the Requests row", card.bottom <= requests.top)
+        assertTrue("The card should sit above the Libraries row", card.bottom <= libraries.top)
         rule.onNodeWithText("Saving you a shelf").assertDoesNotExist()
 
         rule.runOnIdle { uiState.value = YouUIState(showsRequests = true, library = null) }
