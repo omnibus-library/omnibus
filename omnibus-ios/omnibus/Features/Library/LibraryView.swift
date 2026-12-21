@@ -36,20 +36,18 @@ final class LibraryModel {
     var sort: SortKey {
         didSet {
             guard sort != oldValue, !isSwappingSort else { return }
-            defaults.set(sort.rawValue, forKey: LibrarySortPreference.sortKey)
+            LibrarySortPreference.save(sort, to: defaults)
             Task { await reload() }
         }
     }
     var direction: SortDirection {
         didSet {
             guard direction != oldValue, !isSwappingSort else { return }
-            defaults.set(direction.rawValue, forKey: LibrarySortPreference.directionKey)
+            LibrarySortPreference.save(direction, to: defaults)
             Task { await reload() }
         }
     }
     @ObservationIgnored private var isSwappingSort = false
-    /// Whether Home's Library widget sort is on screen in place of the reader's saved one.
-    @ObservationIgnored private var isShowingRequestedSort = false
     private let defaults: UserDefaults
     /// The library filter, one list shared with every shelf page.
     let filterStore: LibraryFilterStore
@@ -65,24 +63,18 @@ final class LibraryModel {
 
     /// Shows Home's Library widget sort for this visit, reloading once, without saving it as the reader's own.
     func applyRequestedSort(_ requested: LibrarySortPreference) {
-        isShowingRequestedSort = true
-        swapSort(to: requested)
-    }
-
-    /// The widget's sort lasts one visit: leaving the tab brings the reader's saved sort back.
-    func endRequestedSortVisit() {
-        guard isShowingRequestedSort else { return }
-        isShowingRequestedSort = false
-        swapSort(to: LibrarySortPreference.load(from: defaults))
-    }
-
-    private func swapSort(to pref: LibrarySortPreference) {
-        guard pref.sort != sort || pref.direction != direction else { return }
+        guard requested.sort != sort || requested.direction != direction else { return }
         isSwappingSort = true
-        sort = pref.sort
-        direction = pref.direction
+        sort = requested.sort
+        direction = requested.direction
         isSwappingSort = false
         Task { await reload() }
+    }
+
+    /// The widget's sort lasts one visit: leaving the tab brings the reader's saved sort back. Every change the reader
+    /// makes saves at once, so with no widget sort on screen the saved one is already showing and this does nothing.
+    func endRequestedSortVisit() {
+        applyRequestedSort(LibrarySortPreference.load(from: defaults))
     }
 
     var formatFilter: Set<String> = [] {
