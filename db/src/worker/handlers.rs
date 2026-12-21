@@ -671,7 +671,7 @@ impl Worker {
     }
 
     /// Reindex an audiobook library, then (on success) post the follow-up
-    /// chapter-backfill task. The same resource key means the backfill waits
+    /// chapter-backfill task and run the accent backfill. The same resource key means the backfill waits
     /// until this task fully finishes (including `run`'s terminal-state write),
     /// but the post itself is instant.
     async fn handle_scan_audiobooks(
@@ -690,6 +690,10 @@ impl Worker {
             Ok(stats) => {
                 let warning = stats.ghost_warning();
                 self.post(Task::BackfillChapters { library_path });
+                // An install with only audiobook libraries never posts `BackfillCovers`.
+                if let Err(e) = crate::covers::backfill_accents(&self.pool).await {
+                    tracing::warn!(error = %e, "accent backfill after audiobook scan failed");
+                }
                 TaskOutcome::Ok(warning.map(TaskSuccessDetail::GhostFiles))
             }
             Err(e) => sanitized_err("audiobook scan", e),
