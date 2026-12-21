@@ -26,7 +26,7 @@ final class DeleteAccountUITests: XCTestCase {
     /// Swipes the You tab up until the row with `identifier` can be tapped.
     private func reveal(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         let row = app.buttons[identifier].firstMatch
-        for _ in 0..<16 where !(row.exists && row.isHittable) { app.swipeUp() }
+        for _ in 0..<10 where !(row.exists && row.isHittable) { app.swipeUp() }
         XCTAssertTrue(row.exists && row.isHittable, "\(identifier) should scroll into reach")
         return row
     }
@@ -64,7 +64,7 @@ final class DeleteAccountUITests: XCTestCase {
         // Nothing was wiped: the identity the shell was seeded with is still on the header.
         let name = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'uitest'")).firstMatch
-        for _ in 0..<16 where !name.exists { app.swipeDown() }
+        for _ in 0..<10 where !name.exists { app.swipeDown() }
         XCTAssertTrue(name.exists, "the reader should still be signed in as uitest")
     }
 

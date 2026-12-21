@@ -21,7 +21,7 @@ final class ClubsOfflineUITests: XCTestCase {
         XCTAssertTrue(you.waitForExistence(timeout: 20), "the shell should show a You tab")
         you.tap()
         let row = app.buttons["you-clubs"].firstMatch
-        for _ in 0..<10 where !(row.exists && row.isHittable) { app.swipeUp() }
+        for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
         XCTAssertTrue(row.exists, "You should list Clubs")
         row.tap()
 
