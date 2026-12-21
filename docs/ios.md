@@ -432,7 +432,7 @@ pieces, and why they are shaped this way:
   Unknown is not off: clubs count as off only after the server says so.
 - **One packer, two arrangements.** `HomePacker` fits widgets first-fit onto
   three columns, then `HomeArrangement.resolve` chooses one scroll or two pages
-  from the room a window has (600pt wide and four rows), with the hinge's width
+  from the room a window has (pages at least a 375pt phone wide, and four rows), with the hinge's width
   between the pages. Current Read at 3x2 is the Library's Continue hero, drawn as
   tall as its card and dots, and the rows under it move up by what that saves.
 - **Each widget loads alone.** `WidgetLoader` shows the replica's value at once,

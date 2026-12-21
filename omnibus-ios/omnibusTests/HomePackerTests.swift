@@ -248,7 +248,7 @@ struct HomeArrangementTests {
     @Test("wide but too short for four rows is one scroll")
     func wideButShortIsOneScroll() {
         let arrangement = HomeArrangement.resolve(
-            size: CGSize(width: 700, height: 360), hingeGap: 0, items: startingSetItems)
+            size: CGSize(width: 851, height: 360), hingeGap: 0, items: startingSetItems)
         #expect(arrangement.scroll != nil)
     }
 
@@ -269,12 +269,12 @@ struct HomeArrangementTests {
         #expect(spreads.pages.flatMap(\.placements).allSatisfy { $0.column + $0.item.size.columns <= 3 })
     }
 
-    @Test("599pt is one scroll and 600pt is two pages")
-    func itIsOneScrollAt599AndTwoPagesAt600() {
-        let narrow = HomeArrangement.resolve(size: CGSize(width: 599, height: 800), hingeGap: 0, items: startingSetItems)
-        let wide = HomeArrangement.resolve(size: CGSize(width: 600, height: 800), hingeGap: 0, items: startingSetItems)
+    @Test("749pt is one scroll and 750pt is two pages, each as wide as the narrowest phone")
+    func itIsOneScrollAt749AndTwoPagesAt750() {
+        let narrow = HomeArrangement.resolve(size: CGSize(width: 749, height: 951), hingeGap: 0, items: startingSetItems)
+        let wide = HomeArrangement.resolve(size: CGSize(width: 750, height: 951), hingeGap: 0, items: startingSetItems)
         #expect(narrow.scroll != nil)
-        #expect(wide.spreads != nil)
+        #expect(wide.spreads?.pageWidth == 375)
     }
 
     @Test("three rows a page is one scroll and four is two pages")

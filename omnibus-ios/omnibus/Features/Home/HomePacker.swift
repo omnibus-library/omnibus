@@ -12,8 +12,8 @@ let homeColumns = 3
 let homeGutter: CGFloat = Spacing.md
 let homeMargin: CGFloat = Spacing.screen
 
-/// The window width from which Home may show two pages.
-private let homeSpreadBreakpoint: CGFloat = 600
+/// The narrowest page Home shows two of: the narrowest iPhone's width, which every widget is laid out to fit.
+let homeMinPageWidth: CGFloat = 375
 /// The fewest rows a page may hold before Home stays one scroll.
 private let homeMinRowsPerPage = 4
 private let tallestWidgetRows = WidgetSize.allCases.map(\.rows).max() ?? 1
@@ -148,13 +148,13 @@ private func splitInTwo(_ page: HomePage) -> [HomePage] {
 // MARK: - Arranging
 
 extension HomeArrangement {
-    /// Arranges `items` for a view `size`, which is the space Home has. Home is one scroll under
-    /// 600pt and when a page would hold fewer than four rows; otherwise two pages side by side,
+    /// Arranges `items` for a view `size`, which is the space Home has. Home is one scroll when a page
+    /// would be narrower than a phone or hold fewer than four rows; otherwise two pages side by side,
     /// `hingeGap` apart where a fold divides the view, their cells growing with the page.
     static func resolve(size: CGSize, hingeGap: CGFloat, items: [HomeItem]) -> HomeArrangement {
         let pageWidth = (size.width - hingeGap) / 2
         let cell = cellSize(pageWidth: pageWidth)
-        guard size.width >= homeSpreadBreakpoint, cell > 0 else { return scrolled(items, width: size.width) }
+        guard pageWidth >= homeMinPageWidth else { return scrolled(items, width: size.width) }
         let rowsPerPage = Int(((size.height + homeGutter) / (cell + homeGutter)).rounded(.down))
         guard rowsPerPage >= homeMinRowsPerPage else { return scrolled(items, width: size.width) }
         return .spreads(

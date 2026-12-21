@@ -56,7 +56,7 @@ Availability isn't part of decoding. It is a filter applied when rendering (see 
 
 ### Packing
 - `pack(items, columns) -> [Placement]` is a first-fit dense packer: each item takes the first row-major position where its `w×h` fits, so a later 1×1 backfills a gap an earlier 2×1 left. It's the same rule as iOS's home screen, and the A2 comps were drawn with it.
-- There are always 3 columns. Below 600pt/dp, or when a page would hold fewer than four rows (a phone in landscape), Home is one scroll: `pack(items, columns: 3)` with no page breaks.
+- There are always 3 columns. When a page would be narrower than the narrowest phone (375pt, 360dp), or would hold fewer than four rows (a phone in landscape), Home is one scroll: `pack(items, columns: 3)` with no page breaks.
 - Otherwise Home shows pages: `paginate(items, rowsPerPage)` packs the same way, but with a barrier every `rowsPerPage` rows. A widget that would cross it starts the next page, and later, smaller widgets still backfill the gap. If the page count comes out odd, the last page is split at the row boundary nearest its middle that no widget crosses, the extra row going to the leading side; a one-row last page stays whole.
 - Odd pages stack on the leading side and even pages on the trailing side, in two columns that scroll together, so an open phone shows pages 1 and 2 and a page down shows 3 and 4. The scroll runs free; it doesn't snap to page breaks.
 - Home is never wider than two pages (six cells). On one continuous screen (a Fold, a tablet) the cells grow to fill each page: `(pageWidth - margins - 2 × gutter) / 3`.
