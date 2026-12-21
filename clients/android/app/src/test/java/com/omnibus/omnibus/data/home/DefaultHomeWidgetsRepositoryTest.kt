@@ -423,17 +423,25 @@ class DefaultHomeWidgetsRepositoryTest : DescribeSpec({
             }
         }
 
-        it("fails when either answer fails, and reports no server when either says so") {
+        context("when the all-time answer can't be read") {
+            it("draws the bars from the figure's own days instead of failing") {
+                val week = randomStatsSummary()
+
+                val result = sut(stats = answering(StatsResult.Success(week), StatsResult.Failure(StatsError.Unreachable))).load(statsItem(StatsFigure.Streak))
+
+                result shouldBe WidgetResult.Success(WidgetData.Stats(week, week.activity, activityIsLifetime = false))
+            }
+        }
+
+        it("fails when the figure's answer fails, and reports no server when either says so") {
             val ok = StatsResult.Success(randomStatsSummary())
-            val failing = StatsResult.Failure(StatsError.Unreachable)
 
             listOf(
-                sut(stats = answering(failing, ok)),
-                sut(stats = answering(ok, failing)),
+                sut(stats = answering(StatsResult.Failure(StatsError.Unreachable), ok)),
                 sut(stats = answering(StatsResult.NoServer, ok)),
                 sut(stats = answering(ok, StatsResult.NoServer)),
             ).map { it.load(statsItem(StatsFigure.Streak)) } shouldBe
-                listOf(WidgetResult.Failure, WidgetResult.Failure, WidgetResult.NoServer, WidgetResult.NoServer)
+                listOf(WidgetResult.Failure, WidgetResult.NoServer, WidgetResult.NoServer)
         }
     }
 

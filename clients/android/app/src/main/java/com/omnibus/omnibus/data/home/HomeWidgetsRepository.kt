@@ -50,8 +50,8 @@ sealed interface WidgetData {
      * The reader's stats for the range the widget's figure needs, the activity its bars draw, which comes from the
      * all-time answer because the server cuts the heatmap to the range, and, at 3×2, the month's own answer for its hours.
      *
-     * @property activityIsLifetime False at 1×1, which asks only for the figure's range, so [activity] is that range's and
-     *   says nothing about whether the reader has read before.
+     * @property activityIsLifetime False at 1×1, which asks only for the figure's range, and when the all-time answer
+     *   couldn't be read, so [activity] is that range's and says nothing about whether the reader has read before.
      * @property month Null below 3×2, and when only the month couldn't be read.
      */
     data class Stats(
@@ -199,7 +199,8 @@ class DefaultHomeWidgetsRepository @Inject constructor(
 
     /**
      * The figure's range for the headline and, from 2×1, the all-time answer for the bars, since the server cuts the
-     * heatmap to the range and a week starts on Monday. The two are asked together.
+     * heatmap to the range and a week starts on Monday. The two are asked together. Only the figure's failure fails the
+     * widget: the bars fall back to the figure's own days when the all-time answer can't be read.
      */
     private suspend fun stats(item: HomeItem): WidgetResult = coroutineScope {
         val range = StatsFigure.fromKey(item.optionValue()).range
@@ -207,13 +208,14 @@ class DefaultHomeWidgetsRepository @Inject constructor(
         val chart = if (item.size == WidgetSize.OneByOne) null else async { statsRepository.load(StatsRange.Lifetime) }
         val month = if (item.size == WidgetSize.ThreeByTwo && range != StatsRange.Month) async { statsRepository.load(StatsRange.Month) } else null
         val counted = figure.await()
-        val drawn = chart?.await() ?: counted
-        // The month is a bonus at 3×2: without it the card shows what it has rather than failing.
+        val allTime = chart?.await()
+        // The month and the all-time answer are bonuses: without them the card shows what it has rather than failing.
         val monthly = (month?.await() ?: counted.takeIf { item.size == WidgetSize.ThreeByTwo }) as? StatsResult.Success
+        val lifetime = allTime as? StatsResult.Success
         when {
-            counted is StatsResult.NoServer || drawn is StatsResult.NoServer -> WidgetResult.NoServer
-            counted is StatsResult.Success && drawn is StatsResult.Success ->
-                WidgetResult.Success(WidgetData.Stats(counted.summary, drawn.summary.activity, monthly?.summary, activityIsLifetime = chart != null))
+            counted is StatsResult.NoServer || allTime is StatsResult.NoServer -> WidgetResult.NoServer
+            counted is StatsResult.Success ->
+                WidgetResult.Success(WidgetData.Stats(counted.summary, (lifetime ?: counted).summary.activity, monthly?.summary, activityIsLifetime = lifetime != null))
             else -> WidgetResult.Failure
         }
     }
