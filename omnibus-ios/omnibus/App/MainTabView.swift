@@ -403,6 +403,18 @@ final class Presentation {
     /// Whether Requests should come up with the Request a book sheet, set by Home's Requests widget; taken by Requests.
     var requestSheetRequested = false
 
+    /// Opens Requests with the sheet asked for first, so Requests finds the ask when it appears.
+    func openRequests(withSheet open: () -> Void) {
+        requestSheetRequested = true
+        open()
+    }
+
+    /// Whether Requests should put the sheet up now; the ask is cleared either way, so it never waits for a later visit.
+    func takeRequestSheet(canAdd: Bool) -> Bool {
+        defer { requestSheetRequested = false }
+        return requestSheetRequested && canAdd
+    }
+
     /// A book the reader or player was asked for and can't have. Presented as
     /// an alert rather than opened, so the answer arrives on the tap instead of
     /// as a spinner that never resolves.

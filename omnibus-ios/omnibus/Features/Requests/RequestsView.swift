@@ -68,9 +68,7 @@ struct RequestsView: View {
 
     /// Home's Requests widget asks once; the ask is cleared even when the load failed, so it never waits for a later visit.
     private func takeSheetRequest() {
-        guard Presentation.shared.requestSheetRequested else { return }
-        Presentation.shared.requestSheetRequested = false
-        adding = canAdd
+        if Presentation.shared.takeRequestSheet(canAdd: canAdd) { adding = true }
     }
 
     private var list: some View {

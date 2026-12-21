@@ -77,9 +77,7 @@ struct RequestsWidget: View {
         ) { data in
             let slices = requestsPie(data.summary, viewer: viewer)
             if slices.isEmpty {
-                WidgetNudge(text: requestsNudge(canStart: viewer.canStart)) {
-                    if viewer.canStart { openRequestSheet() } else { open() }
-                }
+                WidgetNudge(text: requestsNudge(canStart: viewer.canStart), open: openRequestSheet)
             } else {
                 content(data, slices: slices)
             }
@@ -88,10 +86,9 @@ struct RequestsWidget: View {
 
     private func open() { openDestination(.requests) }
 
-    /// Requests with the Request a book sheet up.
+    /// Requests with the Request a book sheet up, for a reader who can start one; Requests clears the ask for anyone else.
     private func openRequestSheet() {
-        Presentation.shared.requestSheetRequested = true
-        open()
+        Presentation.shared.openRequests(withSheet: open)
     }
 
     @ViewBuilder
