@@ -6,8 +6,8 @@ on:
   # No workflow-level `paths:` filter: this workflow must run on EVERY PR so
   # its `e2e-required` gate always reports a status (a required check keyed on
   # a path-filtered workflow never resolves on a PR that doesn't match, which
-  # blocks the merge forever). Path gating moved into the `changes` job below;
-  # `server`/`playwright` skip when nothing E2E-relevant changed, and the gate
+  # blocks the merge forever). Path gating lives in the `changes` job below;
+  # the `playwright` shards skip when nothing E2E-relevant changed, and the gate
   # treats skipped as pass. `workflow_dispatch` stays the force-run escape
   # hatch for a PR that touches none of the E2E paths.
   pull_request:
@@ -19,10 +19,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Detect whether this PR touches anything that can change the server, the
-  # React client or the test suite. On push / workflow_dispatch the real jobs
-  # run unconditionally, so this output is only consulted for pull_request
-  # events. Keep the filter list in sync with the server cache key below.
+  # Whether this PR touches anything that can change the server, the React client
+  # or the test suite; only pull_request events consult it. Keep the filter in sync
+  # with the server cache key below.
   changes:
     name: detect changes
     runs-on: ubuntu-latest
@@ -60,92 +59,13 @@ jobs:
               - "flake.nix"
               - "scripts/fetch-fixtures.sh"
               - ".github/workflows/e2e.yml"
-  # Compile the release `omnibus` binary once and stash it in the GHA cache.
-  # Cache key covers every input that can change it: the lockfile, per-crate
-  # manifests, the crates it builds from, the KOReader plugin and share-page image
-  # it embeds, the flake (toolchain pin), and this workflow file. Keep the filter above in sync.
-  server:
-    name: build server
-    needs: changes
-    if: ${{ needs.changes.outputs.e2e == 'true' || github.event_name != 'pull_request' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
-    env:
-      CARGO_TARGET_DIR: ./target
-    outputs:
-      cache-key: ${{ steps.server-key.outputs.key }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Compute server cache key
-        id: server-key
-        run: |
-          key="server-bin-${{ runner.os }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'flake.lock', 'flake.nix', 'shared/**', 'server/**', 'db/**', 'mcp/**', 'koreader/**', 'frontend-js/src/assets/omnibus-stoat.png', '.github/workflows/e2e.yml') }}"
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-
-      # Split restore + save so the save happens as a normal step right after
-      # the build, BEFORE `Swatinem/rust-cache`'s post-step cleans `target/`.
-      # If we used `actions/cache@v4` (combined), its post-step would run
-      # AFTER rust-cache's cleanup — GHA runs post-steps in reverse
-      # declaration order — and find an empty path. (We learned that the
-      # hard way; see https://github.com/omnibus-library/omnibus/pull/319.)
-      - name: Restore server cache
-        id: server-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: target/release/omnibus
-          key: ${{ steps.server-key.outputs.key }}
-
-      - name: Install Nix
-        if: steps.server-cache.outputs.cache-hit != 'true'
-        uses: DeterminateSystems/nix-installer-action@v23
-        # Pinned: v3.25.0 breaks cache-nix-action's store-DB merge (#3307).
-        with:
-          source-tag: v3.24.5
-
-      - name: Cache Nix store
-        if: steps.server-cache.outputs.cache-hit != 'true'
-        uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-e2e-${{ runner.os }}-${{ hashFiles('flake.lock', 'flake.nix') }}
-          restore-prefixes-first-match: nix-e2e-${{ runner.os }}-
-          purge: true
-          purge-prefixes: nix-e2e-${{ runner.os }}-
-          purge-last-accessed: 604800
-          purge-primary-key: never
-          gc-max-store-size-linux: 5G
-
-      # Own bucket: rust.yml's `omnibus` holds check/debug artefacts a `--release`
-      # build can't reuse. Saved from `main` only, so PR builds stay off the budget.
-      # `key` folds in the flake: rust-cache hashes the runner's rustc, not Nix's.
-      - name: Cache cargo registry and target
-        if: steps.server-cache.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: ". -> target"
-          shared-key: omnibus-release
-          key: ${{ hashFiles('flake.lock', 'flake.nix') }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Build server
-        if: steps.server-cache.outputs.cache-hit != 'true'
-        run: nix develop --command cargo build --release --locked -p omnibus
-
-      # Explicit save (not the combined cache action's post-step) so it runs
-      # while `target/release/omnibus` still exists. See the restore step
-      # above for the rust-cache cleanup race we're dodging.
-      - name: Save server cache
-        if: steps.server-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: target/release/omnibus
-          key: ${{ steps.server-key.outputs.key }}
-
+  # A shard that misses the server binary builds it itself from the `omnibus-release`
+  # cargo bucket, so its Nix, pnpm and React setup overlaps the build instead of
+  # queueing behind it.
   playwright:
     name: playwright (shard ${{ matrix.shard }}/${{ strategy.job-total }})
-    needs: server
+    needs: changes
+    if: ${{ needs.changes.outputs.e2e == 'true' || github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -155,11 +75,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     env:
       CI: "1"
       CARGO_TARGET_DIR: ./target
-      TOTAL_SHARDS: "2"
+      TOTAL_SHARDS: "4"
     steps:
       - uses: actions/checkout@v7
 
@@ -208,21 +128,25 @@ jobs:
           restore-keys: |
             playwright-node-modules-${{ runner.os }}-
 
-      # Re-use the binary produced by the `server` job — a hit on the run that
-      # built it. NOT guaranteed forever: GHA evicts cache entries (LRU once
-      # the repo passes its 10 GB budget), so re-running a failed shard hours
-      # later can find the entry gone. Fall back to building it here instead,
-      # so "Re-run failed jobs" still works on a flake.
+      # Covers every input that can change the binary: the lockfile, manifests, the
+      # crates it builds from, the KOReader plugin and share-page image it embeds, the
+      # flake (toolchain pin), this workflow. Keep the `changes` filter above in sync.
+      - name: Compute server cache key
+        id: server-key
+        run: |
+          key="server-bin-${{ runner.os }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'flake.lock', 'flake.nix', 'shared/**', 'server/**', 'db/**', 'mcp/**', 'koreader/**', 'frontend-js/src/assets/omnibus-stoat.png', '.github/workflows/e2e.yml') }}"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
       - name: Restore server cache
         id: server-cache
         uses: actions/cache/restore@v6
         with:
           path: target/release/omnibus
-          key: ${{ needs.server.outputs.cache-key }}
+          key: ${{ steps.server-key.outputs.key }}
 
-      # Restore-only (`save-if: false`): the fallback wants a warm cargo cache,
-      # but this job must not save one — and its post-step cleanup would race
-      # the explicit save below.
+      # Own bucket: rust.yml's `omnibus` holds check/debug artefacts a `--release`
+      # build can't reuse. Saved from `main` only, so PR builds stay off the budget.
+      # `key` folds in the flake: rust-cache hashes the runner's rustc, not Nix's.
       - name: Cache cargo registry and target
         if: steps.server-cache.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@v2
@@ -230,22 +154,22 @@ jobs:
           workspaces: ". -> target"
           shared-key: omnibus-release
           key: ${{ hashFiles('flake.lock', 'flake.nix') }}
-          save-if: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Rebuild server (cache entry evicted)
+      - name: Build server
         if: steps.server-cache.outputs.cache-hit != 'true'
         run: nix develop --command cargo build --release --locked -p omnibus
 
-      # Re-seed the evicted entry so the sibling shard (and any later re-run)
-      # hits it. Both shards can race to save the same key; the loser's
-      # "already exists" must not fail the shard.
+      # Explicit save: `Swatinem/rust-cache`'s post-step cleans `target/` before a combined
+      # cache action's post-step could save it (#319). The shards race to save one key;
+      # a loser's "already exists" must not fail it.
       - name: Save server cache
         if: steps.server-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: target/release/omnibus
-          key: ${{ needs.server.outputs.cache-key }}
+          key: ${{ steps.server-key.outputs.key }}
 
       - name: Install Playwright npm deps
         run: nix develop .#e2e --command bash -c 'set -euo pipefail; cd ui_tests/playwright && pnpm install --frozen-lockfile'
@@ -322,15 +246,12 @@ jobs:
           path: server.log
           retention-days: 7
 
-  # The required status check for this workflow. Always runs (no paths filter +
-  # `if: always()`), so branch protection gets a resolved status on every PR —
-  # green when server + playwright passed or were skipped, red when either
-  # failed. Mark ONLY `🔒 Playwright Required` as
-  # required in branch protection; do not require `build server` / the `playwright`
-  # shards (they skip on non-E2E PRs and would hang the merge).
+  # `if: always()` gives branch protection a resolved status on every PR (green when
+  # the shards passed or were skipped). Mark ONLY `🔒 Playwright Required` as required:
+  # the shards skip on non-E2E PRs and would hang the merge.
   playwright-required:
     name: 🔒 Playwright Required
-    needs: [changes, server, playwright]
+    needs: [changes, playwright]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions:
