@@ -126,6 +126,22 @@ final class HomeModel {
         for loader in running { await loader.finished() }
     }
 
+    /// Loads `kind`'s widget for Add a Widget's size page, with its default option, and returns once the load has ended.
+    func preview(_ kind: HomeWidgetKind) async {
+        guard kind.hasFeed else { return }
+        // Not named `loader`, which would shadow the method.
+        let previewed = loader(for: HomeItem(kind: kind, size: kind.sizes[0]))
+        previewed.run()
+        await previewed.finished()
+    }
+
+    /// Lets go of `kind`'s preview, unless it is now on Home, whose widget keeps the load.
+    func endPreview(_ kind: HomeWidgetKind) {
+        guard !layout.items.contains(where: { $0.kind == kind }) else { return }
+        // shortcut: a read in flight finishes into the dropped loader; add a cancel to WidgetLoader if previews ever load something heavy
+        loaders = loaders.filter { $0.key.kind != kind }
+    }
+
     /// Where `item`'s widget stands; loading until it has been asked for.
     func state(for item: HomeItem) -> WidgetState<WidgetData> {
         loaders[loaderKey(for: item)]?.state ?? .loading

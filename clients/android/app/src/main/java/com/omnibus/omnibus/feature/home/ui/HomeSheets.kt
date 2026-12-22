@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +33,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -63,17 +68,20 @@ import androidx.compose.ui.window.Dialog
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.StatsFigure
+import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.data.home.option
 import com.omnibus.omnibus.data.home.optionValue
 import com.omnibus.omnibus.data.library.LibrarySort
-import com.omnibus.omnibus.data.requests.NobodyViewer
 import com.omnibus.omnibus.data.requests.RequestScope
+import com.omnibus.omnibus.data.requests.RequestViewer
 import com.omnibus.omnibus.feature.home.AddableWidget
+import com.omnibus.omnibus.feature.home.HeroSlotHeight
 import com.omnibus.omnibus.feature.home.HomeGutter
 import com.omnibus.omnibus.feature.home.HomeIntents
 import com.omnibus.omnibus.feature.home.WidgetState
+import com.omnibus.omnibus.feature.home.isHero
 import com.omnibus.omnibus.feature.home.widgets.HomeWidget
 import com.omnibus.omnibus.feature.home.widgets.captions
 import com.omnibus.omnibus.feature.home.widgets.description
@@ -96,6 +104,7 @@ internal object HomeSheetTags {
     const val ADD_SHEET = "home-add-sheet"
     const val OPTIONS_ROW = "home-options-row"
     const val ADD_TO_HOME = "home-add-to-home"
+    const val PREVIEW = "home-add-preview"
     fun size(size: WidgetSize) = "home-size-${size.key}"
     fun addable(kind: WidgetKind) = "home-addable-${kind.key}"
 }
@@ -339,15 +348,26 @@ internal fun optionLabel(kind: WidgetKind, value: String): String = stringResour
 /**
  * Add a Widget: one sheet with two pages. The first lists [addable]; picking one opens the size page, which starts on its
  * start size and has "‹ Widgets" back and "Add to Home". It is never a sheet on a sheet.
+ *
+ * The size page draws the picked widget from [states]. It asks [onPreview] for that widget's data at each size it shows,
+ * and calls [onEndPreview] when the page goes, whether by back, by closing the sheet or by ending edit mode.
  */
 @Composable
 internal fun HomeAddSheet(
     addable: List<AddableWidget>,
+    states: Map<WidgetKind, WidgetState<WidgetData>>,
+    viewer: RequestViewer,
+    onPreview: (WidgetKind, WidgetSize) -> Unit,
+    onEndPreview: (WidgetKind) -> Unit,
     onAdd: (WidgetKind, WidgetSize) -> Unit,
     onClose: () -> Unit,
 ) {
     var picked by rememberSaveable { mutableStateOf<WidgetKind?>(null) }
     var size by rememberSaveable { mutableStateOf<WidgetSize?>(null) }
+    picked?.let { kind ->
+        DisposableEffect(kind) { onDispose { onEndPreview(kind) } }
+        size?.let { chosen -> LaunchedEffect(kind, chosen) { onPreview(kind, chosen) } }
+    }
     HomeSheet(onClose, HomeSheetTags.ADD_SHEET, OmnibusTheme.palette.bg1) { hideThen ->
         // Back from the size page returns to the list, instead of discarding the whole sheet.
         BackHandler(enabled = picked != null) { picked = null }
@@ -355,6 +375,8 @@ internal fun HomeAddSheet(
             addable = addable,
             picked = picked,
             size = size,
+            preview = picked?.let { states[it] } ?: WidgetState.Loading,
+            viewer = viewer,
             onPick = { widget ->
                 picked = widget.kind
                 size = widget.startSize
@@ -368,13 +390,15 @@ internal fun HomeAddSheet(
 
 /**
  * The Add a Widget sheet's two pages, without the sheet around them: the list of [addable] while nothing is [picked], and
- * the size page for [picked] once something is.
+ * the size page for [picked] once something is, which draws it at [size] from [preview].
  */
 @Composable
 internal fun HomeAddSheetContent(
     addable: List<AddableWidget>,
     picked: WidgetKind?,
     size: WidgetSize?,
+    preview: WidgetState<WidgetData>,
+    viewer: RequestViewer,
     onPick: (AddableWidget) -> Unit,
     onSize: (WidgetSize) -> Unit,
     onBack: () -> Unit,
@@ -392,7 +416,7 @@ internal fun HomeAddSheetContent(
                 AddRow(widget, onPick)
             }
         } else {
-            SizePage(picked, size, onSize, onBack, onAdd)
+            SizePage(picked, size, preview, viewer, onSize, onBack, onAdd)
         }
     }
 }
@@ -440,7 +464,15 @@ private fun MiniPreview(kind: WidgetKind) {
 
 /** Add a Widget's second page: the widget at the size picked, the size tiles on a plate, and Add to Home. */
 @Composable
-private fun SizePage(kind: WidgetKind, size: WidgetSize?, onSize: (WidgetSize) -> Unit, onBack: () -> Unit, onAdd: (WidgetKind, WidgetSize) -> Unit) {
+private fun SizePage(
+    kind: WidgetKind,
+    size: WidgetSize?,
+    preview: WidgetState<WidgetData>,
+    viewer: RequestViewer,
+    onSize: (WidgetSize) -> Unit,
+    onBack: () -> Unit,
+    onAdd: (WidgetKind, WidgetSize) -> Unit,
+) {
     val palette = OmnibusTheme.palette
     // The chevron and the label are one button.
     Row(
@@ -455,7 +487,7 @@ private fun SizePage(kind: WidgetKind, size: WidgetSize?, onSize: (WidgetSize) -
         Text(stringResource(kind.title()), style = displayTextStyle(26, palette.ink0, FontWeight.SemiBold), modifier = Modifier.semantics { heading() })
         Text(stringResource(kind.description()), style = uiTextStyle(12, FontWeight.Normal, palette.ink2))
     }
-    size?.let { LivePreview(kind, it) }
+    size?.let { LivePreview(kind, it, preview, viewer) }
     Column(
         Modifier.fillMaxWidth().background(palette.ink0.copy(alpha = 0.04f), RoundedCornerShape(20.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -479,17 +511,21 @@ private fun SizePage(kind: WidgetKind, size: WidgetSize?, onSize: (WidgetSize) -
     }
 }
 
-/** The widget as it will sit on Home at [size], in a 360×236 area, shrunk only as far as it takes to fit. */
+/** The widget as it will sit on Home at [size], drawn from [state], in an area up to 360 wide and 236 tall, shrunk only as far as it takes to fit. It takes no touch or focus. */
 @Composable
-private fun LivePreview(kind: WidgetKind, size: WidgetSize) {
+private fun LivePreview(kind: WidgetKind, size: WidgetSize, state: WidgetState<WidgetData>, viewer: RequestViewer) {
+    val item = HomeItem(kind, size)
     val cell = PreviewCell
     val width = cell * size.columns + HomeGutter * (size.columns - 1)
-    val height = cell * size.rows + HomeGutter * (size.rows - 1)
-    val scale = minOf(1f, PreviewArea.width / width, PreviewArea.height / height)
-    Box(Modifier.fillMaxWidth().height(PreviewArea.height), contentAlignment = Alignment.Center) {
-        Box(Modifier.requiredSize(width, height).scale(scale).clearAndSetSemantics {}) {
-            HomeWidget(HomeItem(kind, size), WidgetState.Loading, NobodyViewer, HomeIntents())
+    val rowsHeight = cell * size.rows + HomeGutter * (size.rows - 1)
+    val height = if (item.isHero()) minOf(HeroSlotHeight, rowsHeight) else rowsHeight
+    BoxWithConstraints(Modifier.fillMaxWidth().height(PreviewArea.height).testTag(HomeSheetTags.PREVIEW), contentAlignment = Alignment.Center) {
+        val scale = minOf(1f, minOf(maxWidth, PreviewArea.width) / width, PreviewArea.height / height)
+        Box(Modifier.requiredSize(width, height).scale(scale).focusProperties { canFocus = false }.clearAndSetSemantics {}) {
+            HomeWidget(item, state, viewer, HomeIntents())
         }
+        // On top, so no touch reaches the widget; it consumes nothing, so a drag from here still scrolls the sheet.
+        Box(Modifier.matchParentSize().pointerInput(Unit) {})
     }
 }
 

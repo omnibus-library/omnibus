@@ -115,7 +115,7 @@ private val WeekActivity = shotOverall().let { overall ->
 
 private val StatsSummary = shotOverall(WeekActivity).copy(minutesToday = 34, minutesGoal = 45, currentRunDays = 12, booksThisYear = 31)
 
-private val Data: Map<WidgetKind, WidgetState<WidgetData>> = mapOf(
+internal val Data: Map<WidgetKind, WidgetState<WidgetData>> = mapOf(
     WidgetKind.CurrentRead to WidgetState.Loaded(WidgetData.CurrentRead(listOf(resume(Kings, 62.0, 31), resume(Dune, 8.0, null)))),
     WidgetKind.Clubs to WidgetState.Loaded(
         WidgetData.Clubs(listOf(Club(1, "Hollow Oak Readers", 4, Wool, listOf(ClubMember(1, 62), ClubMember(2, 48), ClubMember(3, 31), ClubMember(4, 12))))),

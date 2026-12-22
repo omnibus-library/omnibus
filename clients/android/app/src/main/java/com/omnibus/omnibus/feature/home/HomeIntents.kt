@@ -20,6 +20,10 @@ internal data class HomeIntents(
     val onResize: (WidgetKind, WidgetSize) -> Unit = { _, _ -> },
     val onSetOption: (WidgetKind, key: String, value: String) -> Unit = { _, _, _ -> },
     val onAdd: (WidgetKind, WidgetSize) -> Unit = { _, _ -> },
+    /** Loads a widget that isn't on Home, at a size, for Add a Widget's size page to draw. */
+    val onPreview: (WidgetKind, WidgetSize) -> Unit = { _, _ -> },
+    /** Lets go of that preview once the size page closes. */
+    val onEndPreview: (WidgetKind) -> Unit = {},
     /** Moves a widget onto the cells at a column and a row. */
     val onMove: (WidgetKind, column: Int, row: Int) -> Unit = { _, _, _ -> },
     /** Opens the reader for a book, at the saved position. */

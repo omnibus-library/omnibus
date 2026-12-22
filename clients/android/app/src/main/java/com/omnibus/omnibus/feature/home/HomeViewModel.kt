@@ -65,7 +65,7 @@ private val FirstSaveWait = 3.seconds
  * What Home shows.
  *
  * @property placements The widgets to draw, each at its cell and in reading order, with every unavailable one left out.
- * @property states Where each shown widget's data stands, by kind.
+ * @property states Where each shown widget's data stands, by kind, and the widget Add a Widget is previewing.
  * @property viewer What the signed-in reader may do with requests, which the Requests widget offers by.
  * @property wash The book the top of Home takes its tone from, or null when no single book leads.
  * @property editing Whether Home is in edit mode.
@@ -138,6 +138,12 @@ class HomeViewModel @Inject constructor(
 
     private val loaders = mutableMapOf<LoaderKey, WidgetLoader<WidgetData>>()
 
+    /** The widget Add a Widget's size page is drawing, which isn't on Home, so its data loads while the page is open. */
+    private val previewed = MutableStateFlow<HomeItem?>(null)
+
+    /** What the open size page has previewed, whose loaders are as fresh as that page left them, so showing them again loads nothing. */
+    private val previewKeys = mutableSetOf<LoaderKey>()
+
     /** The page each widget last said it settled on, so only the first widget's decides the wash. */
     private val shownPage = MutableStateFlow<Map<WidgetKind, Int>>(emptyMap())
 
@@ -204,6 +210,24 @@ class HomeViewModel @Inject constructor(
     /** Moves [kind] onto the cells at [column] and [row], when they are empty. A widget that is hidden keeps its saved cell. */
     fun move(kind: WidgetKind, column: Int, row: Int) = edit { it.move(kind, column, row, availability.value) }
 
+    /** Loads [kind] at [size], with its default options, for Add a Widget's size page, and shows it in [HomeUiState.states] until [endPreview]. */
+    fun preview(kind: WidgetKind, size: WidgetSize) {
+        val item = HomeItem(kind, size)
+        val key = LoaderKey(item)
+        // A new loader loads once from its own init, so only one a widget removed earlier left behind is asked again.
+        if (previewKeys.add(key)) loaders[key]?.retry()
+        previewed.value = item
+    }
+
+    /** Stops showing [kind]'s preview and drops its loaders, unless [kind] is now on Home, whose widget keeps them. */
+    fun endPreview(kind: WidgetKind) {
+        val onHome = layout.value?.items.orEmpty().map { LoaderKey(it) }.toSet()
+        // shortcut: a read in flight finishes into the dropped loader; add a cancel to WidgetLoader if previews ever load something heavy
+        loaders.keys.removeAll { it.kind == kind && it !in onHome }
+        previewKeys.removeAll { it.kind == kind }
+        previewed.update { if (it?.kind == kind) null else it }
+    }
+
     private fun edit(change: (HomeLayout) -> HomeLayout) {
         layout.update { it?.let(change) }
     }
@@ -246,8 +270,9 @@ class HomeViewModel @Inject constructor(
     private suspend fun follow() {
         // An unknown session hides Requests, as the You root hides its row, so it can't show for a reader who has it off.
         val visible = combine(layout, availability) { saved, context -> saved?.let { visiblePlacements(it, context) }.orEmpty() }
-        val withStates = visible.flatMapLatest { placements ->
-            statesOf(placements.map { it.item }).map { states -> placements to states }
+        val withStates = combine(visible, previewed) { placements, preview -> placements to preview }.flatMapLatest { (placements, preview) ->
+            // The preview comes first, so a widget on Home keeps its own entry for its kind.
+            statesOf(listOfNotNull(preview) + placements.map { it.item }).map { states -> placements to states }
         }
         combine(withStates, shownPage) { (placements, states), shown ->
             val items = placements.map { it.item }

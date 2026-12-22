@@ -136,7 +136,7 @@ internal fun HomeItem.isHero(): Boolean = kind == WidgetKind.CurrentRead && size
 internal val HeroCardHeight = 176.dp
 
 /** The height the hero takes: its card, the gap and the page dots. */
-private val HeroSlotHeight = 192.dp
+internal val HeroSlotHeight = 192.dp
 
 /** How much shorter than its rows the hero is, which every row below it moves up by. */
 private fun Dp.heroSaving(): Dp = (this * 2 + HomeGutter - HeroSlotHeight).coerceAtLeast(0.dp)

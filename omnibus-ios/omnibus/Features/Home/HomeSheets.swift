@@ -250,7 +250,7 @@ struct AddWidgetSheet: View {
     private func row(_ addable: AddableWidget) -> some View {
         NavigationLink(value: addable.kind) {
             HStack(spacing: 12) {
-                WidgetPlate(kind: addable.kind, size: .oneByOne, scale: 0.8)
+                WidgetPlate(kind: addable.kind)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(addable.kind.title)
                         .font(.ui(15, weight: .semibold))
@@ -277,32 +277,19 @@ struct AddWidgetSheet: View {
     }
 }
 
-/// A widget drawn schematically at a size: its plate with its icon and name, for the sheet's previews.
+/// A widget's plate with its icon, the small tile on each of Add a Widget's list rows.
 private struct WidgetPlate: View {
     let kind: HomeWidgetKind
-    let size: WidgetSize
-    var scale: CGFloat = 1
 
     @Environment(\.palette) private var palette
 
-    private var cell: CGFloat { 34 * scale }
-    private var width: CGFloat { cell * CGFloat(size.columns) + 6 * scale * CGFloat(size.columns - 1) }
-    private var height: CGFloat { cell * CGFloat(size.rows) + 6 * scale * CGFloat(size.rows - 1) }
-
     var body: some View {
-        RoundedRectangle(cornerRadius: 12 * scale + 4, style: .continuous)
+        RoundedRectangle(cornerRadius: 13.6, style: .continuous)
             .fill(palette.bg2Color)
-            .frame(width: width + 22 * scale, height: height + 22 * scale)
+            .frame(width: 44.8, height: 44.8)
             .overlay {
-                VStack(spacing: 4) {
-                    HomeGlyph(kind.glyph, size: 18 * scale + 2)
-                        .foregroundStyle(palette.accentColor)
-                    if size.columns > 1 {
-                        Text(kind.title)
-                            .font(.ui(11, weight: .semibold))
-                            .foregroundStyle(palette.ink0Color)
-                    }
-                }
+                HomeGlyph(kind.glyph, size: 16.4)
+                    .foregroundStyle(palette.accentColor)
             }
             .accessibilityHidden(true)
     }
@@ -329,8 +316,7 @@ private struct AddSizePage: View {
                 Text(widgetDescription(of: kind))
                     .font(.ui(13))
                     .foregroundStyle(palette.ink2Color)
-                WidgetPlate(kind: kind, size: size)
-                    .frame(maxWidth: .infinity, minHeight: 150)
+                LivePreview(model: model, kind: kind, size: size)
                 VStack(alignment: .leading, spacing: 10) {
                     Text("\(kind.title) \u{b7} size".uppercased())
                         .font(.monoUI(10))
@@ -370,5 +356,45 @@ private struct AddSizePage: View {
         }
         .background(palette.bg1Color)
         .navigationBarTitleDisplayMode(.inline)
+        .task { await model.preview(kind) }
+        .onDisappear { model.endPreview(kind) }
+    }
+}
+
+/// The widget as it will sit on Home at `size`, drawn from the reader's own data in an area up to 360 wide and
+/// 236 tall and shrunk only as far as it takes to fit. It is for looking at: no touch reaches it and VoiceOver skips it.
+private struct LivePreview: View {
+    let model: HomeModel
+    let kind: HomeWidgetKind
+    let size: WidgetSize
+
+    /// The side of a cell on a phone.
+    private static let cell: CGFloat = 116
+    private static let area = CGSize(width: 360, height: 236)
+
+    private var item: HomeItem { HomeItem(kind: kind, size: size) }
+    private var width: CGFloat { Self.cell * CGFloat(size.columns) + homeGutter * CGFloat(size.columns - 1) }
+    /// Home clamps the hero to its slot, so the preview does too.
+    private var height: CGFloat {
+        let rows = Self.cell * CGFloat(size.rows) + homeGutter * CGFloat(size.rows - 1)
+        return item.isHero ? min(heroSlotHeight, rows) : rows
+    }
+    /// How far the widget shrinks to fit the width the page has, up to the area's own.
+    private func scale(fitting available: CGFloat) -> CGFloat {
+        min(1, min(available, Self.area.width) / width, Self.area.height / height)
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let fitted = scale(fitting: geometry.size.width)
+            HomeWidgetView(model: model, item: item, openScanner: {})
+                .frame(width: width, height: height)
+                .scaleEffect(fitted)
+                .frame(width: width * fitted, height: height * fitted)
+                .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+        .frame(height: Self.area.height)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

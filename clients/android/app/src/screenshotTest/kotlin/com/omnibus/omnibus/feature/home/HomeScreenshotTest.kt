@@ -18,6 +18,7 @@ import com.omnibus.omnibus.data.library.Creator
 import com.omnibus.omnibus.data.library.ProgressFormat
 import com.omnibus.omnibus.data.library.ProgressRecord
 import com.omnibus.omnibus.data.library.ResumePoint
+import com.omnibus.omnibus.data.requests.NobodyViewer
 import com.omnibus.omnibus.feature.home.ui.HomeAddSheetContent
 import com.omnibus.omnibus.feature.home.ui.HomeSizeSheetContent
 import com.omnibus.omnibus.feature.stats.ui.shotOverall
@@ -216,6 +217,8 @@ fun HomeAddSheetSizePage() {
             addable = listOf(AddableWidget(WidgetKind.Series, WidgetSize.OneByOne)),
             picked = WidgetKind.Series,
             size = WidgetSize.TwoByOne,
+            preview = Data.getValue(WidgetKind.Series),
+            viewer = NobodyViewer,
             onPick = {},
             onSize = {},
             onBack = {},
@@ -235,6 +238,8 @@ fun HomeAddSheetList() {
             addable = listOf(WidgetKind.Library, WidgetKind.Series, WidgetKind.Search, WidgetKind.Scanner).map { AddableWidget(it, WidgetSize.OneByOne) },
             picked = null,
             size = null,
+            preview = WidgetState.Loading,
+            viewer = NobodyViewer,
             onPick = {},
             onSize = {},
             onBack = {},

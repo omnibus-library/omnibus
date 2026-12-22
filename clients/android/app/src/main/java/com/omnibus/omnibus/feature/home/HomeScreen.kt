@@ -171,6 +171,8 @@ internal fun HomeScreen(
         onResize = viewModel::resize,
         onSetOption = viewModel::setOption,
         onAdd = viewModel::add,
+        onPreview = viewModel::preview,
+        onEndPreview = viewModel::endPreview,
         onMove = viewModel::move,
         onAddRequest = {
             addRequestViewModel.updateQuery("")
@@ -331,6 +333,10 @@ internal fun HomeScreenContent(
     if (showsAddSheet) {
         HomeAddSheet(
             addable = uiState.addable,
+            states = uiState.states,
+            viewer = uiState.viewer,
+            onPreview = intents.onPreview,
+            onEndPreview = intents.onEndPreview,
             onAdd = { kind, size -> intents.onAdd(kind, size) },
             onClose = { showsAddSheet = false },
         )

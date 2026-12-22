@@ -460,6 +460,87 @@ struct HomeModelLoadingTests {
 }
 
 @MainActor
+@Suite("Previewing a widget on Add a Widget")
+struct HomeModelPreviewTests {
+    @Test("a preview loads a kind that is not on Home by its default option")
+    func aPreviewLoadsAKindNotOnHomeByItsDefaultOption() async {
+        let defaults = scratchDefaults()
+        save([.clubs], in: defaults)
+        let log = FeedLog()
+        let home = model(defaults, feeds: feeds(log: log))
+
+        await home.preview(.stats)
+
+        #expect(log.calls == ["stats:minutes_today"])
+        #expect(home.state(for: HomeItem(kind: .stats, size: .oneByOne)).isFailed)
+    }
+
+    @Test("a preview loads a widget removed earlier this session again")
+    func aPreviewLoadsAWidgetRemovedEarlierThisSessionAgain() async {
+        let defaults = scratchDefaults()
+        save([.currentRead], in: defaults)
+        let log = FeedLog()
+        let home = model(defaults, feeds: feeds(log: log, currentRead: [point("a")]))
+        await home.refresh()
+        home.remove(.currentRead)
+
+        await home.preview(.currentRead)
+
+        #expect(log.calls == ["current_read", "current_read"])
+    }
+
+    @Test("a preview shows at whichever size the page picks")
+    func aPreviewShowsAtWhicheverSizeThePagePicks() async {
+        let defaults = scratchDefaults()
+        save([.clubs], in: defaults)
+        let home = model(defaults, feeds: feeds(currentRead: [point("a")]))
+
+        await home.preview(.currentRead)
+
+        #expect(home.state(for: HomeItem(kind: .currentRead, size: .oneByOne)).isLoaded)
+        #expect(home.state(for: HomeItem(kind: .currentRead, size: .twoByOne)).isLoaded)
+    }
+
+    @Test("ending a preview that was not added lets go of it")
+    func endingAPreviewThatWasNotAddedLetsGoOfIt() async {
+        let defaults = scratchDefaults()
+        save([.clubs], in: defaults)
+        let home = model(defaults, feeds: feeds(currentRead: [point("a")]))
+        await home.preview(.currentRead)
+
+        home.endPreview(.currentRead)
+
+        #expect(home.state(for: HomeItem(kind: .currentRead, size: .oneByOne)).isLoading)
+    }
+
+    @Test("ending a preview after adding keeps the widget loaded")
+    func endingAPreviewAfterAddingKeepsTheWidgetLoaded() async {
+        let defaults = scratchDefaults()
+        save([.clubs], in: defaults)
+        let home = model(defaults, feeds: feeds(currentRead: [point("a")]))
+        await home.preview(.currentRead)
+        home.add(.currentRead, size: .twoByOne)
+
+        home.endPreview(.currentRead)
+
+        #expect(home.state(for: HomeItem(kind: .currentRead, size: .twoByOne)).isLoaded)
+    }
+
+    @Test("ending a preview leaves Home's widgets loaded")
+    func endingAPreviewLeavesHomesWidgetsLoaded() async {
+        let defaults = scratchDefaults()
+        save([.currentRead], in: defaults)
+        let home = model(defaults, feeds: feeds(currentRead: [point("a")]))
+        await home.refresh()
+        await home.preview(.clubs)
+
+        home.endPreview(.clubs)
+
+        #expect(home.state(for: HomeItem(kind: .currentRead, size: .oneByOne)).isLoaded)
+    }
+}
+
+@MainActor
 @Suite("The wash at the top of Home")
 struct HomeWashTests {
     private let points = [point("a"), point("b")]

@@ -25,6 +25,8 @@ import com.omnibus.omnibus.data.library.randomBook
 import com.omnibus.omnibus.data.library.randomResumePoint
 import com.omnibus.omnibus.data.library.withRecord
 import com.omnibus.omnibus.data.requests.toRequestViewer
+import com.omnibus.omnibus.data.stats.randomReadingActivity
+import com.omnibus.omnibus.data.stats.randomStatsSummary
 import com.omnibus.omnibus.feature.library.ResumeTarget
 import com.omnibus.omnibus.feature.library.cardId
 import com.omnibus.omnibus.testing.TestTimeSource
@@ -579,6 +581,135 @@ class HomeViewModelTest : DescribeSpec({
                 vm.shown()
 
                 widgets.loads.count { it.kind == WidgetKind.CurrentRead } shouldBe 2
+            }
+        }
+    }
+
+    describe("the size page's preview") {
+        val stats = WidgetData.Stats(randomStatsSummary(), randomReadingActivity())
+        val library = WidgetData.Library(total = 3, audiobooks = null, books = emptyList())
+
+        fun previewing(layout: HomeLayout = layoutWith(WidgetKind.Stats)): Pair<HomeViewModel, TestHomeWidgetsRepository> {
+            val widgets = TestHomeWidgetsRepository().apply {
+                results[WidgetKind.Stats] = WidgetResult.Success(stats)
+                results[WidgetKind.Library] = WidgetResult.Success(library)
+            }
+            return sut(TestHomePreferencesStore(encodeHomeLayout(layout)), authAs(true), widgets = widgets) to widgets
+        }
+
+        context("when the size page opens on a widget not on Home") {
+            // Scenario: home-layout-editing › Preview on the size page
+            it("loads it at the size picked with its default options") {
+                val (vm, widgets) = previewing()
+
+                vm.preview(WidgetKind.Library, WidgetSize.TwoByOne)
+
+                widgets.loads.last() shouldBe HomeItem(WidgetKind.Library, WidgetSize.TwoByOne)
+            }
+
+            // Scenario: home-layout-editing › Preview on the size page
+            it("shows what loaded beside Home's widgets") {
+                val (vm, _) = previewing()
+
+                vm.preview(WidgetKind.Library, WidgetSize.TwoByOne)
+
+                val states = vm.uiState.value.states
+                listOf(states[WidgetKind.Library], states[WidgetKind.Stats]) shouldBe
+                    listOf(WidgetState.Loaded(library), WidgetState.Loaded(stats))
+            }
+
+        }
+
+        context("when a widget removed earlier this session is previewed") {
+            it("loads it again") {
+                val (vm, widgets) = previewing(layoutWith(WidgetKind.Library))
+                vm.remove(WidgetKind.Library)
+
+                vm.preview(WidgetKind.Library, WidgetSize.OneByOne)
+
+                widgets.loads.count { it.kind == WidgetKind.Library } shouldBe 2
+            }
+        }
+
+        context("when what it loads can't be read") {
+            it("shows it as failed beside Home's widgets") {
+                val (vm, widgets) = previewing()
+                widgets.results[WidgetKind.Library] = WidgetResult.Failure
+
+                vm.preview(WidgetKind.Library, WidgetSize.OneByOne)
+
+                val states = vm.uiState.value.states
+                listOf(states[WidgetKind.Library], states[WidgetKind.Stats]) shouldBe
+                    listOf(WidgetState.Failed, WidgetState.Loaded(stats))
+            }
+        }
+
+        context("when the reader picks another size") {
+            it("loads it at that size") {
+                val (vm, widgets) = previewing()
+
+                vm.preview(WidgetKind.Library, WidgetSize.OneByOne)
+                vm.preview(WidgetKind.Library, WidgetSize.TwoByOne)
+
+                widgets.loads.filter { it.kind == WidgetKind.Library }.map { it.size } shouldBe
+                    listOf(WidgetSize.OneByOne, WidgetSize.TwoByOne)
+            }
+
+            it("does not load a size again that it already showed") {
+                val (vm, widgets) = previewing()
+
+                vm.preview(WidgetKind.Library, WidgetSize.OneByOne)
+                vm.preview(WidgetKind.Library, WidgetSize.TwoByOne)
+                vm.preview(WidgetKind.Library, WidgetSize.OneByOne)
+
+                widgets.loads.count { it.kind == WidgetKind.Library } shouldBe 2
+            }
+        }
+
+        context("when the page closes without adding it") {
+            it("takes it out of the widgets' states") {
+                val (vm, _) = previewing()
+                vm.preview(WidgetKind.Library, WidgetSize.OneByOne)
+
+                vm.endPreview(WidgetKind.Library)
+
+                vm.uiState.value.states[WidgetKind.Library] shouldBe null
+            }
+
+            it("lets go of its loader, so opening it again starts from loading") {
+                val (vm, widgets) = previewing()
+                vm.preview(WidgetKind.Library, WidgetSize.OneByOne)
+                vm.endPreview(WidgetKind.Library)
+                widgets.results.remove(WidgetKind.Library)
+
+                vm.preview(WidgetKind.Library, WidgetSize.OneByOne)
+
+                vm.uiState.value.states[WidgetKind.Library] shouldBe WidgetState.Loading
+            }
+
+            it("leaves Home's widgets as they were") {
+                val (vm, widgets) = previewing()
+                vm.preview(WidgetKind.Library, WidgetSize.OneByOne)
+
+                vm.endPreview(WidgetKind.Library)
+
+                vm.uiState.value.states[WidgetKind.Stats] shouldBe WidgetState.Loaded(stats)
+                widgets.loads.count { it.kind == WidgetKind.Stats } shouldBe 1
+            }
+        }
+
+        context("when the reader adds it") {
+            context("when the page closes") {
+                it("keeps the loaded widget without loading it again") {
+                    val (vm, widgets) = previewing()
+                    vm.preview(WidgetKind.Library, WidgetSize.TwoByOne)
+                    vm.add(WidgetKind.Library, WidgetSize.TwoByOne)
+
+                    vm.endPreview(WidgetKind.Library)
+
+                    vm.uiState.value.states[WidgetKind.Library] shouldBe WidgetState.Loaded(library)
+                    widgets.loads.count { it.kind == WidgetKind.Library } shouldBe 1
+                }
             }
         }
     }

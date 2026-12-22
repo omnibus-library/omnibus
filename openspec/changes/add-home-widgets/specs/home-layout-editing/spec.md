@@ -44,11 +44,15 @@ Tapping a widget's − badge SHALL remove it from Home and leave its cells empty
 - **THEN** its cells are empty and no other widget moves
 
 ### Requirement: + adds a widget at the size the reader picks
-In edit mode, the + button and an empty outline with a + after the last widget SHALL both open Add a Widget, a sheet of the widgets not on Home. Picking one SHALL open a second page of the sheet to choose its size, starting on its last size, or its smallest if it has never been placed. Adding it SHALL put it at the first gap it fits, scanning rows from the top and columns from the leading edge, and below the last row when no gap fits.
+In edit mode, the + button and an empty outline with a + after the last widget SHALL both open Add a Widget, a sheet of the widgets not on Home. Picking one SHALL open a second page of the sheet to choose its size, starting on its last size, or its smallest if it has never been placed. Adding it SHALL put it at the first gap it fits, scanning rows from the top and columns from the leading edge, and below the last row when no gap fits. The size page SHALL show the widget as Home draws it, with the reader's own data, at the size picked: its skeleton while that data loads, and its empty or error state as Home shows them.
 
 #### Scenario: Add from +
 - **WHEN** a reader taps +, picks Series, chooses 2×1 and taps Add
 - **THEN** Series is added at 2×1 in the first gap it fits, or below the last widget when none does
+
+#### Scenario: Preview on the size page
+- **WHEN** a reader picks Series in Add a Widget and taps 2×1 on its size page
+- **THEN** the page shows the Series widget at 2×1 with the reader's own series, and its skeleton until they have loaded
 
 ### Requirement: A long-press drag moves a widget onto empty cells
 In edit mode, a long-press on a widget SHALL pick it up, and nothing else SHALL move while it is held. Its target SHALL be the cell whose top leading corner is nearest the held widget's top leading corner, among the cells where the widget's width fits the 3 columns. Dropping the widget SHALL move it, and no other widget, to the target when every cell it would cover is on the target's page and is empty or the widget's own, and the cells it left SHALL stay empty. The cell under the + outline counts as empty. Otherwise there SHALL be no target: no slot is shown, and letting go SHALL put the widget back where it was.
