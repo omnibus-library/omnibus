@@ -87,7 +87,7 @@ func dropTarget(of dragged: HomeWidgetKind, in items: [HomeItem], at point: CGPo
     guard let current = items.firstIndex(where: { $0.kind == dragged }) else { return nil }
     let under = dropIndex(frames: arrangement.frames(for: items), point: point)
     guard under != current, items.indices.contains(under),
-        let here = arrangement.frames(for: [items[current]]).first
+        let here = arrangement.rearranged(items).frames(for: [items[current]]).first
     else { return nil }
     let reach = distance(from: point, to: here)
 

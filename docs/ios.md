@@ -452,9 +452,8 @@ pieces, and why they are shaped this way:
   (`LiftGesture`), which claims a touch only once the finger is held still, so a swipe that starts
   on a widget scrolls and a quick tap opens its sizes; SwiftUI's long press sequenced before a drag
   held every touch. A lifted widget moves only to a place that puts it nearer the finger
-  (`dropTarget`): the one under the finger, else the nearest of the others, since first-fit can
-  leave it where it was; otherwise a repack that slides its neighbour back under the finger swaps
-  the two back and forth.
+  (`dropTarget`); otherwise a repack that slides its neighbour back under the finger swaps the two
+  back and forth.
 - **Where a tap goes** is a table on `HomeWidgetView`: a header opens the screen
   its widget summarises, and Library and Search hand the tab a sort or a focus
   request through `Presentation`. The sort lasts for that visit: leaving the
