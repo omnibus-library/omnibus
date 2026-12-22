@@ -20,9 +20,10 @@ import kotlin.math.hypot
 // The edits Home's edit mode makes. Each is pure and returns a new layout, and one that can't apply returns the layout as it was.
 
 /** Takes [kind] off Home and remembers the size it had, so Add a Widget starts on it. Its cells stay empty and nothing else moves. */
-fun HomeLayout.remove(kind: WidgetKind): HomeLayout {
+fun HomeLayout.remove(kind: WidgetKind, context: AvailabilityContext): HomeLayout {
     val gone = placements.firstOrNull { it.item.kind == kind } ?: return this
-    return copy(placements = placements - gone, lastSizes = lastSizes + (kind to gone.item.size))
+    val shown = visiblePlacements(this, context).filter { it.item.kind != kind }
+    return copy(placements = placements - gone, lastSizes = lastSizes + (kind to gone.item.size)).storing(shown)
 }
 
 /** Gives [kind] the size [size], where it sits, when its kind allows [size] and every cell it would cover is empty or its own. */

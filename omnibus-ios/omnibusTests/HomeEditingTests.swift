@@ -52,7 +52,7 @@ struct HomeRemoveTests {
     @Test("takes it off Home and remembers the size it had")
     func removeTakesItOffAndRemembersItsSize() {
         let before = layout(item(.clubs, .twoByOne), item(.stats, .twoByOne), item(.shelves))
-        let after = before.remove(.stats)
+        let after = before.remove(.stats, context: allAvailable)
         #expect(kinds(after) == [.clubs, .shelves])
         #expect(after.lastSizes == [.stats: .twoByOne])
     }
@@ -60,13 +60,30 @@ struct HomeRemoveTests {
     @Test("leaves its cells empty and moves nothing else")
     func removeLeavesItsCellsEmptyAndMovesNothingElse() {
         let before = homeLayout(of: gapsPlacements)
-        #expect(before.remove(.stats).placements == without(.stats, in: before))
+        #expect(before.remove(.stats, context: allAvailable).placements == without(.stats, in: before))
+    }
+
+    @Test("doesn't move a widget shown at its first gap into the cells that were freed")
+    func removeDoesNotMoveAWidgetShownAtItsFirstGapIntoTheFreedCells() {
+        let before = homeLayout(of: [
+            at(.requests, .oneByOne, 0, 0), at(.shelves, .threeByOne, 0, 1), at(.clubs, .twoByOne, 0, 0),
+        ])
+        let after = before.remove(.requests, context: allAvailable)
+        #expect(visiblePlacements(after, context: allAvailable) == [
+            at(.clubs, .twoByOne, 1, 0), at(.shelves, .threeByOne, 0, 1),
+        ])
+    }
+
+    @Test("takes a hidden widget off Home too, leaving the others as they were saved")
+    func removeTakesAHiddenWidgetOffToo() {
+        let before = homeLayout(of: gapsPlacements + [at(.clubs, .twoByOne, 0, 3)])
+        #expect(before.remove(.clubs, context: clubsOff).items == gapsPlacements.map(\.item))
     }
 
     @Test("leaves the layout alone for a widget that isn't on it")
     func removeLeavesTheLayoutForAWidgetNotOnIt() {
         let before = layout(item(.clubs))
-        #expect(before.remove(.stats) == before)
+        #expect(before.remove(.stats, context: allAvailable) == before)
     }
 }
 

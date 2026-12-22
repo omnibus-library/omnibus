@@ -293,6 +293,10 @@ internal fun HomeScreenContent(
                             lifted = null
                             target = null
                         },
+                        onCancelLift = {
+                            lifted = null
+                            target = null
+                        },
                         moveTarget = { item, later -> nearestFit(placements, item.kind, later) },
                         onMoveTo = { to -> intents.onMove(to.item.kind, to.column, to.row) },
                         sized = sizeSheet,

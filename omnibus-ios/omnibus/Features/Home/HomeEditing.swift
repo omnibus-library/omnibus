@@ -9,12 +9,13 @@ import CoreGraphics
 extension HomeLayout {
     /// Takes `kind` off Home and remembers the size it had, so Add a Widget starts on it. Its cells
     /// stay empty and nothing else moves.
-    func remove(_ kind: HomeWidgetKind) -> HomeLayout {
+    func remove(_ kind: HomeWidgetKind, context: AvailabilityContext) -> HomeLayout {
         guard let gone = placements.first(where: { $0.item.kind == kind }) else { return self }
+        let shown = visiblePlacements(self, context: context).filter { $0.item.kind != kind }
         var edited = self
         edited.placements.removeAll { $0.item.kind == kind }
         edited.lastSizes[kind] = gone.item.size
-        return edited
+        return edited.storing(shown)
     }
 
     /// Gives `kind` the size `size`, where it sits, when its kind allows `size` and every cell it

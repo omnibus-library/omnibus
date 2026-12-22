@@ -127,18 +127,54 @@ class HomeLayoutTest : DescribeSpec({
                 result.upgraded shouldBe false
             }
 
-            it("drops an item whose column or row is missing, a string or not a whole number, and loads the rest") {
+            it("drops an item whose column or row is missing, a string, a boolean, not a whole number or off the grid, and loads the rest") {
                 checkAll(
                     Exhaustive.of(
                         """{"kind":"clubs","size":"2x1","column":"1","row":0}""",
                         """{"kind":"clubs","size":"2x1","column":0,"row":1.5}""",
                         """{"kind":"clubs","size":"2x1","column":0}""",
+                        """{"kind":"clubs","size":"2x1","column":0,"row":true}""",
+                        """{"kind":"clubs","size":"2x1","column":0,"row":100000}""",
+                        """{"kind":"clubs","size":"2x1","column":3,"row":0}""",
+                        """{"kind":"clubs","size":"2x1","column":0,"row":-1}""",
                     ),
                 ) { bad ->
                     val json = storedWithCells("""$bad,{"kind":"stats","size":"1x1","column":1,"row":2}""")
 
                     loaded(json).layout.placements shouldBe listOf(Placement(HomeItem(WidgetKind.Stats, WidgetSize.OneByOne), column = 1, row = 2))
                 }
+            }
+
+            it("reads a column or row written with a fraction of zero as that whole number") {
+                val json = storedWithCells("""{"kind":"stats","size":"1x1","column":1.0,"row":2.0}""")
+
+                loaded(json).layout.placements shouldBe listOf(Placement(HomeItem(WidgetKind.Stats, WidgetSize.OneByOne), column = 1, row = 2))
+            }
+
+            it("drops an item naming an unknown kind and loads the rest") {
+                val json = storedWithCells("""{"kind":"authors","size":"1x1","column":0,"row":0},{"kind":"clubs","size":"2x1","column":0,"row":0}""")
+
+                loaded(json).layout.items shouldBe listOf(HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne))
+            }
+
+            it("drops an item with a size its kind doesn't allow and loads the rest") {
+                checkAll(
+                    Exhaustive.of(
+                        """{"kind":"scanner","size":"2x2","column":0,"row":0}""",
+                        """{"kind":"search","size":"3x2","column":0,"row":0}""",
+                        """{"kind":"clubs","size":"4x4","column":0,"row":0}""",
+                    ),
+                ) { bad ->
+                    val json = storedWithCells("""$bad,{"kind":"stats","size":"1x1","column":1,"row":0}""")
+
+                    loaded(json).layout.items shouldBe listOf(HomeItem(WidgetKind.Stats, WidgetSize.OneByOne))
+                }
+            }
+
+            it("keeps the first of a kind listed twice and drops the second") {
+                val json = storedWithCells("""{"kind":"clubs","size":"2x1","column":0,"row":0},{"kind":"clubs","size":"3x1","column":0,"row":1}""")
+
+                loaded(json).layout.placements shouldBe listOf(Placement(HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne), column = 0, row = 0))
             }
 
             // Scenario: home-layout-editing › An entry in a taken cell

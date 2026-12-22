@@ -161,17 +161,58 @@ struct HomeLayoutDecodeTests {
     }
 
     @Test(
-        "drops an item whose column or row is missing, a string or not a whole number, and loads the rest",
+        "drops an item whose column or row is missing, a string, a boolean, not a whole number or off the grid, and loads the rest",
         arguments: [
             #"{"kind":"clubs","size":"2x1","column":"1","row":0}"#,
             #"{"kind":"clubs","size":"2x1","column":0,"row":1.5}"#,
             #"{"kind":"clubs","size":"2x1","column":0}"#,
+            #"{"kind":"clubs","size":"2x1","column":0,"row":true}"#,
+            #"{"kind":"clubs","size":"2x1","column":0,"row":100000}"#,
+            #"{"kind":"clubs","size":"2x1","column":3,"row":0}"#,
+            #"{"kind":"clubs","size":"2x1","column":0,"row":-1}"#,
         ]
     )
     func anItemWithoutAWholeColumnAndRowIsDropped(bad: String) throws {
         let json = storedWithCells(#"\#(bad),{"kind":"stats","size":"1x1","column":1,"row":2}"#)
         let placements = try loaded(json).layout.placements
         #expect(cells(placements) == ["stats 1x1 (1,2)"])
+    }
+
+    @Test("reads a column or row written with a fraction of zero as that whole number")
+    func aWholeValuedFloatReadsAsTheWholeNumber() throws {
+        let json = storedWithCells(#"{"kind":"stats","size":"1x1","column":1.0,"row":2.0}"#)
+        let placements = try loaded(json).layout.placements
+        #expect(cells(placements) == ["stats 1x1 (1,2)"])
+    }
+
+    @Test("drops an item naming an unknown kind and loads the rest")
+    func aUnknownKindIsDroppedFromACellLayout() throws {
+        let json = storedWithCells(
+            #"{"kind":"authors","size":"1x1","column":0,"row":0},{"kind":"clubs","size":"2x1","column":0,"row":0}"#)
+        let items = try loaded(json).layout.items
+        #expect(items == [HomeItem(kind: .clubs, size: .twoByOne)])
+    }
+
+    @Test(
+        "drops an item with a size its kind doesn't allow and loads the rest",
+        arguments: [
+            #"{"kind":"scanner","size":"2x2","column":0,"row":0}"#,
+            #"{"kind":"search","size":"3x2","column":0,"row":0}"#,
+            #"{"kind":"clubs","size":"4x4","column":0,"row":0}"#,
+        ]
+    )
+    func aDisallowedSizeIsDroppedFromACellLayout(bad: String) throws {
+        let json = storedWithCells(#"\#(bad),{"kind":"stats","size":"1x1","column":1,"row":0}"#)
+        let items = try loaded(json).layout.items
+        #expect(items == [HomeItem(kind: .stats, size: .oneByOne)])
+    }
+
+    @Test("keeps the first of a kind listed twice and drops the second")
+    func aDuplicateKindKeepsTheFirstInACellLayout() throws {
+        let json = storedWithCells(
+            #"{"kind":"clubs","size":"2x1","column":0,"row":0},{"kind":"clubs","size":"3x1","column":0,"row":1}"#)
+        let placements = try loaded(json).layout.placements
+        #expect(cells(placements) == ["clubs 2x1 (0,0)"])
     }
 
     @Test("keeps an item whose cells overlap another's or run past the 3 columns")

@@ -51,10 +51,10 @@ See proposal.md for the motivation and the four specs for the behaviour. The com
 ### Decoding
 Decoding runs in three steps, and each step is a pure function with its own tests:
 1. **Parse.** If the JSON doesn't parse, or `version` is missing or newer than the app knows (2), the result is `.reset`: save the Starting Set and show the toast once.
-2. **Clean.** Drop items with an unknown kind, a size the kind doesn't allow, a duplicate kind, or (from version 2) a column or row that is missing, a string or not a whole number. This is silent. An item whose cells overlap another's, or run past the 3 columns, is kept: Home shows it at its first gap, and the next edit stores that. Dropping or resetting for one bad entry would cost the reader the rest of their layout.
+2. **Clean.** Drop items with an unknown kind, a size the kind doesn't allow, a duplicate kind, or (from version 2) a column outside 0 to 2 or a row outside 0 to 1000, or one that is missing, a string, a boolean or not a whole number (a whole number written as `1.0` counts). This is silent. An item whose cells overlap another's, or run past the 3 columns, is kept: Home shows it at its first gap, and the next edit stores that. Dropping or resetting for one bad entry would cost the reader the rest of their layout.
 3. **Reconcile.** Kinds the app offers that aren't in `seen` wait in Add a Widget and set the pencil-dot flag. They're added to `seen` once edit mode opens.
 
-A version 1 layout (an ordered list, no cells) is placed once, each item at the first cell where it fits in its order, hidden kinds included, so it shows as it did before. The result is flagged `upgraded`, and loading writes it back as version 2.
+A version 1 layout (an ordered list, no cells) is placed once, each item at the first cell where it fits in its order, hidden kinds included, so it shows as it did in one scroll. A widget hidden at the upgrade keeps its cells and comes back to them. The result is flagged `upgraded`, and loading writes it back as version 2.
 
 Availability isn't part of decoding. It is a filter applied when rendering (see below), so a widget whose feature comes back is still in the saved layout.
 

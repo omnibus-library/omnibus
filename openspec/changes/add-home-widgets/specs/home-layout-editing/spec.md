@@ -107,13 +107,14 @@ The layout SHALL be stored on the device only: a list of widgets, each with its 
 - **THEN** that phone shows its own layout, the Starting Set if it has none
 
 ### Requirement: A saved layout survives app updates
-The stored layout SHALL carry a schema version. On load, an entry naming an unknown widget, or a size its widget doesn't allow, SHALL be dropped without a message. A widget the app offers that the stored layout has never seen SHALL start in Add a Widget, and the pencil SHALL carry a dot until edit mode is next opened. 
+The stored layout SHALL carry a schema version. On load, an entry naming an unknown widget, or a size its widget doesn't allow, SHALL be dropped without a message. A widget the app offers that the stored layout has never seen SHALL start in Add a Widget, and the pencil SHALL carry a dot until edit mode is next opened.
+
 #### Scenario: New widget after an update
 - **WHEN** an update adds a widget the stored layout has never seen
 - **THEN** Home looks unchanged, the new widget waits in Add a Widget, and the pencil shows a dot until the reader opens edit mode
 
 ### Requirement: A saved layout holds each widget's cell
-On load, an entry with a missing, non-numeric or fractional column or row SHALL be dropped without a message. An entry whose cells overlap another's, or run past the 3 columns, SHALL be kept, and Home SHALL show it at the first cell where it fits. A layout saved before cells were stored (an ordered list) SHALL be placed once, each widget at the first cell where it fits in its order, and saved back with its cells, so Home shows it as it did before.
+On load, an entry whose column isn't a whole number from 0 to 2, or whose row isn't a whole number from 0 to 1000, SHALL be dropped without a message. A whole number written with a fraction, such as 1.0, counts as that number, and a string or a true or false does not. An entry whose cells overlap another's, or run past the 3 columns, SHALL be kept, and Home SHALL show it at the first cell where it fits. A layout saved before cells were stored (an ordered list) SHALL be placed once, each widget at the first cell where it fits in its order, and saved back with its cells, so Home shows it as it did in one scroll. A widget hidden at the upgrade SHALL keep its cells and come back to them.
 
 #### Scenario: An ordered layout from before
 - **WHEN** a reader opens Home with a layout saved as an ordered list: Clubs 2×1, Shelves 3×1, Wishlist 1×1

@@ -7,11 +7,14 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import kotlin.math.abs
+import kotlin.math.floor
 
 /** The layout as the JSON the device stores. */
 fun encodeHomeLayout(layout: HomeLayout): String = buildJsonObject {
@@ -53,7 +56,7 @@ private fun parse(json: String): Pair<JsonObject, Int>? {
     } catch (_: SerializationException) {
         null
     } ?: return null
-    val version = (root["version"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull ?: return null
+    val version = root["version"].whole() ?: return null
     return if (version in 1..HOME_LAYOUT_VERSION && root["items"] is JsonArray) root to version else null
 }
 
@@ -74,7 +77,9 @@ private fun clean(root: JsonObject, version: Int): HomeLayout {
 private fun placementOf(element: JsonElement): Placement? {
     val item = itemOf(element) ?: return null
     val entry = element as JsonObject
-    return Placement(item, column = entry["column"].whole() ?: return null, row = entry["row"].whole() ?: return null)
+    val column = entry["column"].whole()?.takeIf { it in 0 until HOME_COLUMNS } ?: return null
+    val row = entry["row"].whole()?.takeIf { it in 0..HOME_MAX_ROW } ?: return null
+    return Placement(item, column, row)
 }
 
 private fun itemOf(element: JsonElement): HomeItem? {
@@ -94,5 +99,8 @@ private fun lastSizesOf(element: JsonElement?): Map<WidgetKind, WidgetSize> =
 
 private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-/** The number when it is a JSON number holding a whole value, which a string or a fraction is not. */
-private fun JsonElement?.whole(): Int? = (this as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
+/** The number when it is a JSON number holding a whole value, which `1.0` is and a string, a boolean or `1.5` is not. */
+private fun JsonElement?.whole(): Int? {
+    val number = (this as? JsonPrimitive)?.takeUnless { it.isString || it.booleanOrNull != null } ?: return null
+    return number.doubleOrNull?.takeIf { it == floor(it) && abs(it) <= Int.MAX_VALUE }?.toInt()
+}

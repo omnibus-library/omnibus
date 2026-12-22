@@ -97,7 +97,7 @@ final class HomeModel {
     }
 
     func remove(_ kind: HomeWidgetKind) {
-        layout = layout.remove(kind)
+        layout = layout.remove(kind, context: context)
     }
 
     func resize(_ kind: HomeWidgetKind, to size: WidgetSize) {

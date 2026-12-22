@@ -126,10 +126,12 @@ final class HomeEditUITests: XCTestCase {
         let start = shelves.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.8, thenDragTo: start.withOffset(CGVector(dx: 0, dy: pitch)))
 
-        let moved = NSPredicate { _, _ in abs(shelves.frame.minY - (before + pitch)) < 2 }
+        // Widgets jiggle in edit mode, so frames are compared to within a few points, not exactly.
+        let moved = NSPredicate { _, _ in abs(shelves.frame.minY - (before + pitch)) < 6 }
         expectation(for: moved, evaluatedWith: app)
         waitForExpectations(timeout: 5)
-        XCTAssertEqual(stats.frame, statsBefore, "no other widget should move to fill the row Shelves left")
+        XCTAssertEqual(stats.frame.minX, statsBefore.minX, accuracy: 6, "no other widget should move to fill the row Shelves left")
+        XCTAssertEqual(stats.frame.minY, statsBefore.minY, accuracy: 6, "no other widget should move to fill the row Shelves left")
     }
 
     func testHoldingAWidgetStillLiftsItWithoutOpeningItsSizes() throws {

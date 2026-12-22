@@ -50,7 +50,7 @@ class HomeEditorTest : DescribeSpec({
         it("takes it off Home and remembers the size it had") {
             val before = layout(item(WidgetKind.Clubs, WidgetSize.TwoByOne), item(WidgetKind.Stats, WidgetSize.TwoByOne), item(WidgetKind.Shelves))
 
-            val after = before.remove(WidgetKind.Stats)
+            val after = before.remove(WidgetKind.Stats, AllAvailable)
 
             after.kinds() shouldBe listOf(WidgetKind.Clubs, WidgetKind.Shelves)
             after.lastSizes shouldBe mapOf(WidgetKind.Stats to WidgetSize.TwoByOne)
@@ -60,15 +60,39 @@ class HomeEditorTest : DescribeSpec({
         it("leaves its cells empty and moves nothing else") {
             val before = homeLayoutOf(GapsPlacements)
 
-            val after = before.remove(WidgetKind.Stats)
+            val after = before.remove(WidgetKind.Stats, AllAvailable)
 
             after.placements shouldBe before.without(WidgetKind.Stats)
+        }
+
+        // Scenario: home-layout-editing › Removing leaves a gap
+        it("doesn't move a widget shown at its first gap into the cells that were freed") {
+            val before = homeLayoutOf(
+                listOf(
+                    at(WidgetKind.Requests, WidgetSize.OneByOne, 0, 0),
+                    at(WidgetKind.Shelves, WidgetSize.ThreeByOne, 0, 1),
+                    at(WidgetKind.Clubs, WidgetSize.TwoByOne, 0, 0),
+                ),
+            )
+
+            val after = before.remove(WidgetKind.Requests, AllAvailable)
+
+            visiblePlacements(after, AllAvailable) shouldBe
+                listOf(at(WidgetKind.Clubs, WidgetSize.TwoByOne, 1, 0), at(WidgetKind.Shelves, WidgetSize.ThreeByOne, 0, 1))
+        }
+
+        it("takes a hidden widget off Home too, leaving the others as they were saved") {
+            val before = homeLayoutOf(GapsPlacements + at(WidgetKind.Clubs, WidgetSize.TwoByOne, 0, 3))
+
+            val after = before.remove(WidgetKind.Clubs, ClubsOff)
+
+            after.kinds() shouldBe GapsPlacements.map { it.item.kind }
         }
 
         it("leaves the layout alone for a widget that isn't on it") {
             val before = layout(item(WidgetKind.Clubs))
 
-            before.remove(WidgetKind.Stats) shouldBe before
+            before.remove(WidgetKind.Stats, AllAvailable) shouldBe before
         }
     }
 

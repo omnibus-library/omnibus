@@ -81,7 +81,10 @@ internal class GridEditing(
     val target: Placement?,
     val onLift: (HomeItem, topLeft: Offset) -> Unit,
     val onLiftMove: (delta: Offset) -> Unit,
+    /** Lets go of the lifted widget, which moves it onto [target] when there is one. */
     val onDrop: () -> Unit,
+    /** Puts the lifted widget back, as when the system takes the gesture away. Nothing moves. */
+    val onCancelLift: () -> Unit,
     /** The cell a widget moves to when a reader who can't drag asks for it earlier or [later], or null when there is none. */
     val moveTarget: (HomeItem, later: Boolean) -> Placement?,
     /** Moves a widget onto [Placement]'s cells. */
@@ -255,7 +258,7 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
                             editing.onLiftMove(amount)
                         },
                         onDragEnd = editing.onDrop,
-                        onDragCancel = editing.onDrop,
+                        onDragCancel = editing.onCancelLift,
                     )
                 },
         )

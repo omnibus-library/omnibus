@@ -190,7 +190,7 @@ class HomeViewModel @Inject constructor(
     }
 
     /** Takes [kind] off Home. It waits in Add a Widget. */
-    fun remove(kind: WidgetKind) = edit { it.remove(kind) }
+    fun remove(kind: WidgetKind) = edit { it.remove(kind, availability.value) }
 
     /** Gives [kind] the size [size] where it sits, when it fits there. */
     fun resize(kind: WidgetKind, size: WidgetSize) = edit { it.resize(kind, size, availability.value) }

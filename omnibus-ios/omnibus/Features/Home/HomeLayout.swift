@@ -9,6 +9,9 @@ import Foundation
 /// The version stored with a layout; a saved layout with a newer one can't be read and resets.
 let homeLayoutVersion = 2
 
+/// The lowest row a stored widget may sit at, so a damaged layout can't ask for a grid too tall to draw.
+let homeMaxRow = 1000
+
 /// A widget's footprint on Home's three-column grid.
 enum WidgetSize: String, CaseIterable, Sendable {
     case oneByOne = "1x1"
@@ -187,7 +190,7 @@ func decodeHomeLayout(_ json: String, offered: Set<HomeWidgetKind>) -> DecodedLa
 
 private func parseHomeLayout(_ json: String) -> (object: [String: Any], items: [Any], version: Int)? {
     guard let root = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any],
-        let version = root["version"] as? Int, (1...homeLayoutVersion).contains(version),
+        let version = wholeNumber(root["version"]), (1...homeLayoutVersion).contains(version),
         let items = root["items"] as? [Any]
     else { return nil }
     return (root, items, version)
@@ -216,9 +219,18 @@ private func cleanHomeLayout(_ root: [String: Any], items raw: [Any], version: I
 
 private func storedPlacement(from entry: Any) -> Placement? {
     guard let item = homeItem(from: entry), let object = entry as? [String: Any],
-        let column = object["column"] as? Int, let row = object["row"] as? Int
+        let column = wholeNumber(object["column"]), (0..<homeColumns).contains(column),
+        let row = wholeNumber(object["row"]), (0...homeMaxRow).contains(row)
     else { return nil }
     return Placement(item: item, column: column, row: row)
+}
+
+/// The number when it is a JSON number holding a whole value, which `1.0` is and a string, a boolean or `1.5` is not.
+private func wholeNumber(_ value: Any?) -> Int? {
+    guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+    let double = number.doubleValue
+    guard double == double.rounded(), abs(double) <= Double(Int32.max) else { return nil }
+    return Int(double)
 }
 
 private func homeItem(from entry: Any) -> HomeItem? {

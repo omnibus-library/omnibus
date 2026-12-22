@@ -11,6 +11,9 @@ const val HOME_LAYOUT_VERSION = 2
 /** Home's grid is always this many cells wide. */
 const val HOME_COLUMNS = 3
 
+/** The lowest row a stored widget may sit at, so a damaged layout can't ask for a grid too tall to draw. */
+const val HOME_MAX_ROW = 1000
+
 /**
  * A widget's footprint on Home's grid.
  *

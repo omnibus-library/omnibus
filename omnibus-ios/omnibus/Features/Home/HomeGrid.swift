@@ -33,13 +33,12 @@ struct HomeGrid: View {
 
     var body: some View {
         let cells = arrangement.cells()
-        // Edit mode shows every run of empty cells as a dashed slot; outside it a gap is plain background.
-        let gaps = model.isEditing ? arrangement.gapFrames(lifted: lifted, target: target) : []
+        let gaps = model.isEditing ? arrangement.gapFrames(lifted: lifted, target: target).map(GapSlot.init) : []
         ZStack(alignment: .topLeading) {
-            ForEach(Array(gaps.enumerated()), id: \.offset) { entry in
+            ForEach(gaps) { gap in
                 slot(radius: Radius.xl, lineWidth: 1.5, opacity: 0.35)
-                    .frame(width: entry.element.width, height: entry.element.height)
-                    .offset(x: entry.element.minX, y: entry.element.minY)
+                    .frame(width: gap.frame.width, height: gap.frame.height)
+                    .offset(x: gap.frame.minX, y: gap.frame.minY)
             }
             if let target, let box = arrangement.frame(of: target) {
                 dropSlot(for: target.item, frame: box)
@@ -54,7 +53,7 @@ struct HomeGrid: View {
         }
         .frame(width: width, height: arrangement.contentHeight(), alignment: .topLeading)
         .coordinateSpace(name: Self.space)
-        .animation(Motion.snap, value: cells)
+        .animation(reduceMotion ? nil : Motion.snap, value: cells)
     }
 
     // MARK: A widget
@@ -78,7 +77,7 @@ struct HomeGrid: View {
                 .gesture(
                     LiftGesture(
                         isEnabled: editing, space: Self.space, lift: { lift(cell) },
-                        carry: { carry(kind, to: $0, size: cell.frame.size) }, drop: { drop() }))
+                        carry: { carry(kind, to: $0, size: cell.frame.size) }, drop: { drop(commit: $0) }))
                 .gesture(TapGesture().onEnded { sizing = kind }, including: editing ? .all : .subviews)
                 .accessibilityElement(children: editing ? .ignore : .contain)
                 .accessibilityIdentifier("home-widget-\(kind.rawValue)")
@@ -163,9 +162,10 @@ struct HomeGrid: View {
         target = next
     }
 
-    /// Letting go over a target moves that widget there, and over none puts it back.
-    private func drop() {
-        if let lifted, let target { model.move(lifted, toColumn: target.column, row: target.row) }
+    /// Letting go over a target moves that widget there, and over none puts it back. A gesture the system
+    /// cancelled or failed puts it back too, so it never moves.
+    private func drop(commit: Bool) {
+        if commit, let lifted, let target { model.move(lifted, toColumn: target.column, row: target.row) }
         lifted = nil
         target = nil
     }
@@ -213,6 +213,12 @@ struct HomeGrid: View {
         .accessibilityLabel("Add a widget")
         .accessibilityIdentifier("home-add-outline")
     }
+}
+
+/// A gap in the grid, named by where it starts so a slot that stays put keeps its identity when the others change.
+private struct GapSlot: Identifiable {
+    let frame: CGRect
+    var id: String { "\(Int(frame.minX)),\(Int(frame.minY))" }
 }
 
 /// A slight, alternating wobble while Home is being arranged, still for a reader who asked for less motion.
@@ -293,7 +299,8 @@ private struct LiftGesture: UIGestureRecognizerRepresentable {
     let space: String
     let lift: () -> Void
     let carry: (CGPoint) -> Void
-    let drop: () -> Void
+    /// Called with whether the touch ended, which commits the drop, rather than being cancelled or failing.
+    let drop: (Bool) -> Void
 
     func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
         let recognizer = UILongPressGestureRecognizer()
@@ -309,7 +316,8 @@ private struct LiftGesture: UIGestureRecognizerRepresentable {
         switch recognizer.state {
         case .began: lift()
         case .changed: carry(context.converter.location(in: .named(space)))
-        case .ended, .cancelled, .failed: drop()
+        case .ended: drop(true)
+        case .cancelled, .failed: drop(false)
         default: break
         }
     }
