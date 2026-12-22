@@ -472,6 +472,21 @@ struct HomeModelPreviewTests {
         await home.preview(.stats)
 
         #expect(log.calls == ["stats:minutes_today"])
+        #expect(home.state(for: HomeItem(kind: .stats, size: .oneByOne)).isFailed)
+    }
+
+    @Test("a preview loads a widget removed earlier this session again")
+    func aPreviewLoadsAWidgetRemovedEarlierThisSessionAgain() async {
+        let defaults = scratchDefaults()
+        save([.currentRead], in: defaults)
+        let log = FeedLog()
+        let home = model(defaults, feeds: feeds(log: log, currentRead: [point("a")]))
+        await home.refresh()
+        home.remove(.currentRead)
+
+        await home.preview(.currentRead)
+
+        #expect(log.calls == ["current_read", "current_read"])
     }
 
     @Test("a preview shows at whichever size the page picks")
