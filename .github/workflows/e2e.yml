@@ -117,15 +117,16 @@ jobs:
           purge-primary-key: never
           gc-max-store-size-linux: 5G
 
-      # Same `shared-key` as rust.yml so a warm `cargo` target dir from the
-      # Rust workflow primes the build here (and vice versa). Without this
-      # they live in separate cache buckets.
+      # Its own bucket: rust.yml's `omnibus` holds check/dev artefacts a
+      # `--release` build can't reuse, so every miss recompiled all 383 crates.
+      # Saved from `main` only, so PR builds can't churn the repo's cache budget.
       - name: Cache cargo registry and target
         if: steps.server-cache.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
-          shared-key: omnibus
+          shared-key: omnibus-release
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build server
         if: steps.server-cache.outputs.cache-hit != 'true'
@@ -226,7 +227,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
-          shared-key: omnibus
+          shared-key: omnibus-release
           save-if: false
 
       - name: Rebuild server (cache entry evicted)
