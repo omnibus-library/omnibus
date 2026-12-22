@@ -93,6 +93,6 @@ The three a dev or test loop touches:
 
 - `OMNIBUS_DEV_SEED_USER=user:password` — the admin a debug build creates at boot (a release build ignores it), and the login `ui-validate`, `mock-kobo`, `mock-requests` and Playwright's `globalSetup` sign in with, so Playwright needs it in its own env too.
 - `OMNIBUS_DEV_DISABLE_RATE_LIMITS=1` — turns the per-IP limiters off in debug builds (the per-account lockout stays); read once at boot.
-- `EBOOK_LIBRARY_PATH` / `AUDIOBOOK_LIBRARY_PATH` — rewrite the settings row's library paths on **every** boot, so set both or neither; a restart undoes any path a spec's `seedLibrary` or the Settings page saved.
+- `EBOOK_LIBRARY_PATH` / `AUDIOBOOK_LIBRARY_PATH` — rewrite the settings row's library paths on **every** boot, so set both or neither; a restart undoes any path `globalSetup` (every `playwright test` run), a spec's `seedLibrary` or the Settings page saved.
 
 Before setting, adding or changing any other variable, read [docs/environment.md](../../docs/environment.md): what each one does that its name doesn't say — whether Settings or the env wins, the security-sensitive ones, the storage paths a deployment must make absolute.
