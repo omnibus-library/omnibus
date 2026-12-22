@@ -15,7 +15,7 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
 
 ## 2. iOS
 
-- [ ] 2.1 `Features/Home/HomeLayout.swift`: the model, its JSON coding, and the three-step decode (parse, clean, reconcile), plus `StartingSet` and `available(kind:context:)`. Tests in `omnibusTests/HomeLayoutTests.swift`:
+- [x] 2.1 `Features/Home/HomeLayout.swift`: the model, its JSON coding, and the three-step decode (parse, clean, reconcile), plus `StartingSet` and `available(kind:context:)`. Tests in `omnibusTests/HomeLayoutTests.swift`:
   - an unparseable layout resets;
   - a newer `version` resets;
   - an unknown kind is dropped silently;
@@ -24,7 +24,7 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - an unseen kind waits in Add a Widget and sets the pencil dot;
   - an unavailable kind is filtered when rendering but kept in storage;
   - the Starting Set without clubs and without requests.
-- [ ] 2.2 `Features/Home/HomePacker.swift`: `pack(items:columns:)` and `paginate(items:rowsPerPage:)`. Tests in `omnibusTests/HomePackerTests.swift`:
+- [x] 2.2 `Features/Home/HomePacker.swift`: `pack(items:columns:)` and `paginate(items:rowsPerPage:)`. Tests in `omnibusTests/HomePackerTests.swift`:
   - the shared table: Starting Set, Club First, Requests First, All Small and Big Picture at 3 columns;
   - a later 1×1 backfilling a gap;
   - the Starting Set on one lone page, split 3 rows and 2;
@@ -33,20 +33,20 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - a one-row last page left whole;
   - one scroll under 600pt, and under four rows a page (a landscape phone);
   - the cell size growing to fill a tablet's page.
-- [ ] 2.3 `Features/Home/HomeView.swift`: the grid as one scroll, or two pages side by side scrolling together from 600pt, the page wash (`ContinueHero`'s `washTone` rule), the pencil with its dot, and the reset toast. Then `AppTab` in `OmnibusTabBar.swift` becomes Home, Library, Search, You (Stats leaves the bar), and `MainTabView` starts on Home. A UI test in `omnibusUITests`: a fresh install lands on Home showing the Starting Set.
-- [ ] 2.4 The widgets, one view per kind under `Features/Home/Widgets/`, each with its own cache-first loader, skeleton, error and empty states. Current Read at 3×2 reuses `ContinueHero`, and swipes with page dots at every size. Unit tests:
+- [x] 2.3 `Features/Home/HomeView.swift`: the grid as one scroll, or two pages side by side scrolling together from 600pt, the page wash (`ContinueHero`'s `washTone` rule), the pencil with its dot, and the reset toast. Then `AppTab` in `OmnibusTabBar.swift` becomes Home, Library, Search, You (Stats leaves the bar), and `MainTabView` starts on Home. A UI test in `omnibusUITests`: a fresh install lands on Home showing the Starting Set.
+- [x] 2.4 The widgets, one view per kind under `Features/Home/Widgets/`, each with its own cache-first loader, skeleton, error and empty states. Current Read at 3×2 reuses `ContinueHero`, and swipes with page dots at every size. Unit tests:
   - the Requests fold (Chosen into On its way, Cancelled out of the pie and the total, slices in the Requests page's groups and tones);
   - the Shelves pick (favorites, then recently updated, the count per size);
   - the Stats figure → `StatsRange` mapping;
   - the Library sort passed on to the Library screen.
-- [ ] 2.5 Edit mode: − badges, outlines, a jiggle that respects reduced motion, the size picker popover with its Options row, the empty + outline, the Add a Widget sheet with its size page, and long-press reordering. The layout is saved on Done. UI tests:
+- [x] 2.5 Edit mode: − badges, outlines, a jiggle that respects reduced motion, the size picker popover with its Options row, the empty + outline, the Add a Widget sheet with its size page, and long-press reordering. The layout is saved on Done. UI tests:
   - resize Clubs to 3×1;
   - remove Stats and add it back from +, the size page starting on 2×1;
   - add Series at 2×1 from +;
   - drag Current Read below Clubs;
   - an offline edit that survives a relaunch.
-- [ ] 2.6 `AccountView` gets a Stats row, beside its Requests row, and, under a Testing heading among its settings, the "Start on Library" toggle. Nothing else on You changes. UI tests: Stats opens from You, and the toggle brings back Library, Search, Stats, You.
-- [ ] 2.7 Snapshot or screenshot tests of Home's Starting Set in Atrium, Pure Black, Light and Sepia, checked against the A2 Themes row.
+- [x] 2.6 `AccountView` gets a Stats row, beside its Requests row, and, under a Testing heading among its settings, the "Start on Library" toggle. Nothing else on You changes. UI tests: Stats opens from You, and the toggle brings back Library, Search, Stats, You.
+- [x] 2.7 Snapshot or screenshot tests of Home's Starting Set in Atrium, Pure Black, Light and Sepia, checked against the A2 Themes row.
 
 ## 3. Android
 

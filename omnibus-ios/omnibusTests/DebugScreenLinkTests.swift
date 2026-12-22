@@ -66,11 +66,20 @@ struct DebugScreenLinkTests {
     }
 
     @Test func anUnknownTabOrWordOrAMissingArgumentNamesNoRoute() {
-        #expect(route("omnibus://debug/screen/home") == nil)
         #expect(route("omnibus://debug/screen/library/nowhere") == nil)
         #expect(route("omnibus://debug/screen/library/shelf") == nil)
         #expect(route("omnibus://debug/screen/library/shelf/abc") == nil)
         #expect(route("omnibus://debug/screen") == nil)
+    }
+
+    @Test func homeOpensHomeAndMayNameEditOrAdd() {
+        #expect(route("omnibus://debug/screen/home") == ScreenRoute(tab: .home, path: []))
+        #expect(route("omnibus://debug/screen/home/edit") == ScreenRoute(tab: .home, path: [], homeMode: .edit))
+        #expect(route("omnibus://debug/screen/home/add") == ScreenRoute(tab: .home, path: [], homeMode: .add))
+    }
+
+    @Test func anUnknownHomeModeNamesNoRoute() {
+        #expect(route("omnibus://debug/screen/home/nowhere") == nil)
     }
 
     @Test func onlyDebugScreenURLsAreScreenLinks() {

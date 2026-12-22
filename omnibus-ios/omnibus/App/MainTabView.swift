@@ -1,5 +1,5 @@
 //  MainTabView.swift
-//  The signed-in shell: four native tabs, one NavigationStack each (so every
+//  The signed-in shell: native tabs, one NavigationStack each (so every
 //  push gets interactive swipe-back for free). On a compact iPhone the system
 //  tab bar is hidden and replaced by `OmnibusTabBar` in a bottom safe-area
 //  inset, with the audiobook mini player stacked directly above it; where the
@@ -14,6 +14,8 @@ enum Destination: Hashable {
     case author(id: Int64)
     case series(id: Int64)
     case seriesIndex
+    /// Stats as a pushed page, for when it is off the tab bar.
+    case stats
     case shelves
     case shelf(id: Int64)
     case wishlists
@@ -80,7 +82,7 @@ extension [Destination] {
     }
 }
 
-/// The four tabs' navigation stacks, held together so the tab → stack mapping
+/// The tabs' navigation stacks, held together so the tab → stack mapping
 /// is one nameable thing rather than a `switch` buried in a view.
 ///
 /// Worth a type of its own because a transposed case in the subscript type
@@ -88,6 +90,7 @@ extension [Destination] {
 /// go missing on one and linger on another. `tabPathsSubscriptReadsEachTabsOwnStack`
 /// is what actually pins it.
 struct TabPaths: Equatable {
+    var home: [Destination] = []
     var library: [Destination] = []
     var search: [Destination] = []
     var stats: [Destination] = []
@@ -96,6 +99,7 @@ struct TabPaths: Equatable {
     subscript(tab: AppTab) -> [Destination] {
         get {
             switch tab {
+            case .home: home
             case .library: library
             case .search: search
             case .stats: stats
@@ -104,6 +108,7 @@ struct TabPaths: Equatable {
         }
         set {
             switch tab {
+            case .home: home = newValue
             case .library: library = newValue
             case .search: search = newValue
             case .stats: stats = newValue
@@ -118,7 +123,9 @@ struct MainTabView: View {
     @Environment(AudioPlayer.self) private var player
     @Environment(\.palette) private var palette
 
-    @State private var selection: AppTab = .library
+    @AppStorage(HomeLayoutStore.startOnLibraryKey) private var startOnLibrary = false
+    @State private var selection: AppTab =
+        UserDefaults.standard.bool(forKey: HomeLayoutStore.startOnLibraryKey) ? .library : .home
     private var clubs = ClubsAvailability.shared
     private var connectivity = Connectivity.shared
     @State private var addSheetPresented = false
@@ -139,6 +146,9 @@ struct MainTabView: View {
     private var isImmersiveDetail: Bool {
         paths[selection].hidesTabBar
     }
+
+    /// The tabs the bar holds, which the temporary "Start on Library" toggle changes.
+    private var bar: [AppTab] { AppTab.bar(startOnLibrary: startOnLibrary) }
 
     @Environment(\.sideBarEdge) private var sideBarEdge
     /// Where the system puts its tab bar, as a tab's content reports it.
@@ -161,6 +171,22 @@ struct MainTabView: View {
             .environment(\.openDestination) { if paths[tab].last != $0 { paths[tab].append($0) } }
     }
 
+    @ViewBuilder
+    private func content(of tab: AppTab) -> some View {
+        switch tab {
+        case .home:
+            tabRoot(.home, HomeView(path: $paths.home, isSelected: selection == .home))
+        case .library:
+            tabRoot(.library, LibraryView(addSheetPresented: $addSheetPresented, path: $paths.library, isSelected: selection == .library))
+        case .search:
+            tabRoot(.search, SearchTab(path: $paths.search))
+        case .stats:
+            tabRoot(.stats, StatsView(path: $paths.stats))
+        case .you:
+            tabRoot(.you, AccountView(path: $paths.you))
+        }
+    }
+
     /// The selection the system bar drives, which reports a tap on the open tab as a reselect.
     private var tabSelection: Binding<AppTab> {
         Binding(
@@ -174,17 +200,10 @@ struct MainTabView: View {
     var body: some View {
         // Titled and iconed for the system's own bar, for where it takes over.
         TabView(selection: tabSelection) {
-            Tab(AppTab.library.label, systemImage: AppTab.library.icon, value: AppTab.library) {
-                tabRoot(.library, LibraryView(addSheetPresented: $addSheetPresented, path: $paths.library))
-            }
-            Tab(AppTab.search.label, systemImage: AppTab.search.icon, value: AppTab.search) {
-                tabRoot(.search, SearchTab(path: $paths.search))
-            }
-            Tab(AppTab.stats.label, systemImage: AppTab.stats.icon, value: AppTab.stats) {
-                tabRoot(.stats, StatsView(path: $paths.stats))
-            }
-            Tab(AppTab.you.label, systemImage: AppTab.you.icon, value: AppTab.you) {
-                tabRoot(.you, AccountView(path: $paths.you))
+            ForEach(bar, id: \.self) { tab in
+                Tab(tab.label, systemImage: tab.icon, value: tab) {
+                    content(of: tab)
+                }
             }
         }
         // `TabView` keeps tab state and lazy loading; only its chrome is
@@ -210,7 +229,7 @@ struct MainTabView: View {
                         MiniPlayerBar()
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    OmnibusTabBar(selection: $selection) { tab in
+                    OmnibusTabBar(tabs: bar, selection: $selection) { tab in
                         reselect.fire(tab)
                     }
                 }
@@ -265,9 +284,13 @@ struct MainTabView: View {
                 if let first = paths[tab].firstIndex(where: \.isClubScreen) { paths[tab].removeSubrange(first...) }
             }
         }
+        .onChange(of: startOnLibrary) { _, _ in
+            if !bar.contains(selection) { selection = bar.first ?? .library }
+        }
         .onChange(of: Presentation.shared.requestedTab) { _, tab in
             guard let tab else { return }
             Presentation.shared.requestedTab = nil
+            paths[tab] = []
             selection = tab
         }
         #if DEBUG
@@ -275,8 +298,9 @@ struct MainTabView: View {
         .onChange(of: DebugScreenLink.shared.pending, initial: true) { _, route in
             guard let route else { return }
             DebugScreenLink.shared.pending = nil
-            selection = route.tab
-            paths[route.tab] = route.path
+            let placed = route.placed(onBar: bar)
+            selection = placed.tab
+            paths[placed.tab] = placed.path
         }
         #endif
     }
@@ -345,6 +369,15 @@ struct ReaderSession: Identifiable, Equatable {
     var id: String { book.uuid }
 }
 
+extension Binding where Value == Bool {
+    /// Whether a one-shot ask, such as Presentation's `searchFocusRequested`, was set, clearing it so it is taken once.
+    func take() -> Bool {
+        guard wrappedValue else { return false }
+        wrappedValue = false
+        return true
+    }
+}
+
 /// Global presentation state for the two full-screen surfaces. Kept out of
 /// `AppState` so a reader open doesn't invalidate every view observing auth.
 @Observable
@@ -369,6 +402,15 @@ final class Presentation {
     /// A tab something behind a sheet needs the reader on. Taken and cleared by
     /// the tab view, the only thing that knows which tab is up.
     var requestedTab: AppTab?
+
+    /// A sort the Library should open in, set by Home's Library widget; taken and cleared by the Library.
+    var requestedLibrarySort: LibrarySortPreference?
+
+    /// Whether Search should come up with its field ready to type in, set by Home's Search widget; taken by Search.
+    var searchFocusRequested = false
+
+    /// Whether Requests should come up with the Request a book sheet, set by Home's Requests widget; taken by Requests.
+    var requestSheetRequested = false
 
     /// A book the reader or player was asked for and can't have. Presented as
     /// an alert rather than opened, so the answer arrives on the tap instead of
@@ -433,6 +475,8 @@ struct DestinationRouter: ViewModifier {
                 SeriesDetailView(id: id)
             case .seriesIndex:
                 SeriesIndexView()
+            case .stats:
+                StatsView(path: .constant([]), stacked: false)
             case .shelves:
                 ShelvesView()
             case let .shelf(id):

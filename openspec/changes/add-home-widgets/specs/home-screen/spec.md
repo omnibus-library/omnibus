@@ -33,19 +33,23 @@ iOS and Android Settings SHALL have a "Start on Library" toggle, stored only on 
 - **THEN** their Android phone still opens on Home
 
 ### Requirement: Home scrolls, and wide screens show two pages side by side
-Home SHALL lay widgets on a grid of square cells, 3 columns wide, and SHALL scroll vertically. Home SHALL be a single scroll below 600 points or dp of width, or when a page would hold fewer than four rows. Otherwise Home SHALL be cut into pages one screen tall, shown two side by side: odd pages leading, even pages trailing, scrolling together. No widget SHALL span the hinge or the gap between the two pages.
+Home SHALL lay widgets on a grid of square cells, 3 columns wide, and SHALL scroll vertically. Home SHALL be a single scroll when a page would be narrower than the narrowest phone (375 points, 360dp), or when a page would hold fewer than four rows. Otherwise Home SHALL be cut into pages one screen tall, shown two side by side: odd pages leading, even pages trailing, scrolling together. Where a hinge divides the screen, opened flat or partly, each page SHALL keep to the screen on its side. No widget SHALL span the hinge or the gap between the two pages.
 
 #### Scenario: Phone
 - **WHEN** Home is shown 402 points wide
 - **THEN** it is one 3-column scroll with no page breaks
 
 #### Scenario: Landscape phone
-- **WHEN** an iPhone is turned sideways, wider than 600 points but too short for four rows
+- **WHEN** an iPhone is turned sideways, wide enough for two pages but too short for four rows
 - **THEN** Home stays one 3-column scroll
 
 #### Scenario: Opening the phone
 - **WHEN** a reader opens an iPhone Duo flat and their layout runs longer than two screens
 - **THEN** the leading screen shows page 1 and the trailing screen shows page 2
+
+#### Scenario: Holding the open phone upright
+- **WHEN** a reader turns an open iPhone Duo upright, so Home is 669 points wide
+- **THEN** Home is one 3-column scroll, since each of two pages would be narrower than a phone
 
 #### Scenario: Scrolling a page down
 - **WHEN** the reader then scrolls down one page

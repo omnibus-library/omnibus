@@ -320,6 +320,65 @@ struct SeriesDetail: Codable, Sendable {
     }
 }
 
+/// Your state on one book of a series: its status and how far in you are.
+struct SeriesBookReading: Codable, Hashable, Sendable {
+    var bookUUID: String
+    /// `unread`, `reading` or `finished`.
+    var status: String
+    var percent: Double?
+    /// The format of the latest position, so a resume opens the same reader or player.
+    var format: ProgressFormat? = nil
+    /// The audio file of the latest position.
+    var bookFileID: Int64? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case status, percent, format
+        case bookUUID = "book_uuid"
+        case bookFileID = "book_file_id"
+    }
+}
+
+/// A series the reader is partway through (`GET /api/series/in-progress`):
+/// its books in reading order, their state, and the book to open next.
+struct SeriesInProgress: Codable, Sendable, Identifiable {
+    var id: Int64
+    var name: String
+    var books: [Book]
+    var reading: [SeriesBookReading]
+    var nextBookUUID: String
+    var lastReadAt: Int64?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, books, reading
+        case nextBookUUID = "next_book_uuid"
+        case lastReadAt = "last_read_at"
+    }
+
+    init(
+        id: Int64, name: String, books: [Book], reading: [SeriesBookReading] = [], nextBookUUID: String,
+        lastReadAt: Int64? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.books = books
+        self.reading = reading
+        self.nextBookUUID = nextBookUUID
+        self.lastReadAt = lastReadAt
+    }
+
+    /// `reading` is omitted for a series with nothing opened, so it can't be
+    /// required the way a synthesized decoder would.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int64.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        books = try c.decodeIfPresent([Book].self, forKey: .books) ?? []
+        reading = try c.decodeIfPresent([SeriesBookReading].self, forKey: .reading) ?? []
+        nextBookUUID = try c.decode(String.self, forKey: .nextBookUUID)
+        lastReadAt = try c.decodeIfPresent(Int64.self, forKey: .lastReadAt)
+    }
+}
+
 struct TagWeight: Codable, Hashable, Sendable, Identifiable {
     var name: String
     var count: Int
@@ -1954,6 +2013,9 @@ struct StatsSummary: Codable, Sendable {
     var busiestWeekSeconds: Int64 = 0
     var booksFinished: Int64 = 0
     var booksActive: Int64 = 0
+    /// Books finished this calendar year, whether or not a yearly goal is set;
+    /// `nil` from a server that doesn't send it.
+    var booksThisYear: Int64?
     var asOfDay: String = ""
     var heatmap: [DayActivity] = []
     var topAuthors: [RankedEntity] = []
@@ -2034,6 +2096,7 @@ struct StatsSummary: Codable, Sendable {
         case busiestWeekSeconds = "busiest_week_seconds"
         case booksFinished = "books_finished"
         case booksActive = "books_active"
+        case booksThisYear = "books_this_year"
         case asOfDay = "as_of_day"
         case topAuthors = "top_authors"
         case topTags = "top_tags"
@@ -2084,6 +2147,7 @@ struct StatsSummary: Codable, Sendable {
         busiestWeekSeconds = try c.decodeIfPresent(Int64.self, forKey: .busiestWeekSeconds) ?? 0
         booksFinished = try c.decodeIfPresent(Int64.self, forKey: .booksFinished) ?? 0
         booksActive = try c.decodeIfPresent(Int64.self, forKey: .booksActive) ?? 0
+        booksThisYear = try c.decodeIfPresent(Int64.self, forKey: .booksThisYear)
         asOfDay = try c.decodeIfPresent(String.self, forKey: .asOfDay) ?? ""
         heatmap = try c.decodeIfPresent([DayActivity].self, forKey: .heatmap) ?? []
         topAuthors = try c.decodeIfPresent([RankedEntity].self, forKey: .topAuthors) ?? []
@@ -2246,6 +2310,9 @@ struct DailyGoal: Codable, Hashable, Sendable {
 struct DailyGoals: Codable, Sendable {
     var pages: DailyGoal?
     var minutes: DailyGoal?
+    /// Minutes read and listened today, goal or not; `nil` when the server
+    /// couldn't measure it, never in place of zero.
+    var minutesToday: Int64?
     /// Seconds recorded today by sessions carrying no capture-time offset,
     /// which the minutes goal therefore could not place on a local day. Always
     /// `0` when no minutes goal is set — there is nothing to disclose against.
@@ -2253,6 +2320,7 @@ struct DailyGoals: Codable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case pages, minutes
+        case minutesToday = "minutes_today"
         case unzonedSeconds = "unzoned_seconds"
     }
 
@@ -2266,6 +2334,7 @@ struct DailyGoals: Codable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         pages = try c.decodeIfPresent(DailyGoal.self, forKey: .pages)
         minutes = try c.decodeIfPresent(DailyGoal.self, forKey: .minutes)
+        minutesToday = try c.decodeIfPresent(Int64.self, forKey: .minutesToday)
         unzonedSeconds = try c.decodeIfPresent(Int64.self, forKey: .unzonedSeconds) ?? 0
     }
 

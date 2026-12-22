@@ -56,13 +56,14 @@ Availability isn't part of decoding. It is a filter applied when rendering (see 
 
 ### Packing
 - `pack(items, columns) -> [Placement]` is a first-fit dense packer: each item takes the first row-major position where its `w×h` fits, so a later 1×1 backfills a gap an earlier 2×1 left. It's the same rule as iOS's home screen, and the A2 comps were drawn with it.
-- There are always 3 columns. Below 600pt/dp, or when a page would hold fewer than four rows (a phone in landscape), Home is one scroll: `pack(items, columns: 3)` with no page breaks.
+- There are always 3 columns. When a page would be narrower than the narrowest phone (375pt, 360dp), or would hold fewer than four rows (a phone in landscape), Home is one scroll: `pack(items, columns: 3)` with no page breaks.
 - Otherwise Home shows pages: `paginate(items, rowsPerPage)` packs the same way, but with a barrier every `rowsPerPage` rows. A widget that would cross it starts the next page, and later, smaller widgets still backfill the gap. If the page count comes out odd, the last page is split at the row boundary nearest its middle that no widget crosses, the extra row going to the leading side; a one-row last page stays whole.
 - Odd pages stack on the leading side and even pages on the trailing side, in two columns that scroll together, so an open phone shows pages 1 and 2 and a page down shows 3 and 4. The scroll runs free; it doesn't snap to page breaks.
 - Home is never wider than two pages (six cells). On one continuous screen (a Fold, a tablet) the cells grow to fill each page: `(pageWidth - margins - 2 × gutter) / 3`.
 - `rowsPerPage` is the number of rows that fit the height Home has on screen. Each page is half the window wide, or one screen of a two-screen device. It's worked out when laying out and never stored, so the same layout opens the same way on any device.
 - **Why pages, not 6 columns:** the leading screen of an open phone matches the closed phone, and a long Home reads like a book. **Why split a lone last page:** a short Home, the Starting Set included, would otherwise open with the trailing screen blank.
-- Cell size and gutters come from the comps: 112pt cells with 12pt gutters on a 402pt phone, 101pt cells on each screen of the iPhone Duo. Wider pages use the formula above.
+- Cell size and gutters come from the comps: 112pt cells with 12pt gutters on a 402pt phone. Wider pages use the formula above.
+- On the iPhone Duo, opened flat or partly, each page keeps to its own screen, either side of the hinge, and both are as wide as the narrower screen (the one beside the side bar), the hinge region standing in for their inner margins. iOS reports the hinge's region even when the phone is flat, as an inactive region, so the pages don't move as it folds. That's 109pt cells on the simulator's Duo (the comps' screens gave 101pt), which leaves room for five rows a page.
 - The packer is pure, so both platforms test it with the same table of layouts, including those in the A2 row (Starting Set, Club First, Requests First, All Small, Big Picture) and the two iPhone Duo rows (a short Home and a long one).
 
 ### Availability
@@ -86,7 +87,7 @@ Rendering, Add a Widget and the Starting Set all pass through this filter. The s
 ### Editing
 - iOS draws the jiggle as a ±0.8° alternating rotation animation, and skips it under `accessibilityReduceMotion`. Android outlines only, which matches the Pixel launcher.
 - The size picker is a popover on iOS and a `ModalBottomSheet` on Android. Its Options row opens a menu of the kind's options, the same pattern the catalog's `Library / Sort`, `Stats / Figures` and `Requests / Scope` frames show.
-- Reordering uses each platform's drag: iOS `onDrag`/`onDrop` with a live repack, and Android `detectDragGesturesAfterLongPress` over the packed placements.
+- Reordering uses a long press then a drag on both platforms, over the packed placements with a live repack: iOS `LongPressGesture` sequenced before `DragGesture`, and Android `detectDragGesturesAfterLongPress`.
 - The layout is written only on Done.
 
 ### The request summary

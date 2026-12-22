@@ -416,13 +416,65 @@ two page-death paths each clear only their own half of that — `prepareForReboo
 drops `isReady` and leaves the view, `teardown` drops the view and leaves
 `isReady` — so the gate is `hasLivePage`, which asks both, never one alone.
 
+## Home
+
+The first tab is a page of widgets the reader arranges (`Features/Home/`). The
+pieces, and why they are shaped this way:
+
+- **The layout is local configuration.** `HomeLayout` is saved as JSON in
+  UserDefaults and never queued: under rule 08 it is configuration, not content,
+  so it does not touch the outbox and is not synced between devices. It reads
+  back in three steps (parse, clean, reconcile), so one bad item drops itself
+  and a layout from a newer app resets to the Starting Set with a toast.
+- **Availability is a render filter, never an edit.** A kind whose feature is off
+  (clubs, book requests, a camera) is left out of what is drawn and offered, but
+  stays in the saved layout, so it returns at its place when the feature does.
+  Unknown is not off: clubs count as off only after the server says so.
+- **One packer, two arrangements.** `HomePacker` fits widgets first-fit onto
+  three columns, then `HomeArrangement.resolve` chooses one scroll or two pages
+  from the room a window has (pages at least a 375pt phone wide, and four rows). On the
+  Duo each page keeps to its own screen, both as wide as the narrower one, the hinge
+  standing in for their inner margins; Home reads the hinge even opened flat
+  (`GeometryProxy.hinge`, which counts the inactive region), so the pages don't move
+  as the phone folds. Current Read at 3x2 is the Library's Continue hero, drawn as
+  tall as its card and dots, and the rows under it move up by what that saves.
+- **Each widget loads alone.** `WidgetLoader` shows the replica's value at once,
+  replaces it as the server answers, and keeps it if the answer fails; the reads
+  the replica doesn't hold keep their last answer in memory for the session,
+  which sign-out clears, and a fetch still in flight at sign-out doesn't write its
+  answer back. `HomeModel` holds the working copy edits change and
+  writes it once, on Done.
+- **A widget fits its card.** Covers, fans, pies and bars take their size from what the card
+  leaves, and a line that is only a nicety goes when the card runs short (`ViewThatFits`): a card
+  taller than its cell spills over the cells around it. `HomeWidgetsFitTests` lays every widget
+  out at every size in the cells of the narrowest page Home draws (`homeMinPageWidth`, 375pt).
+- **Edit mode's gestures share the touch.** A widget is lifted by UIKit's long press
+  (`LiftGesture`), which claims a touch only once the finger is held still, so a swipe that starts
+  on a widget scrolls and a quick tap opens its sizes; SwiftUI's long press sequenced before a drag
+  held every touch. A lifted widget moves only to a place that puts it nearer the finger
+  (`dropTarget`); otherwise a repack that slides its neighbour back under the finger swaps the two
+  back and forth.
+- **Where a tap goes** is a table on `HomeWidgetView`: a header opens the screen
+  its widget summarises, and Library and Search hand the tab a sort or a focus
+  request through `Presentation`. The sort lasts for that visit: leaving the
+  Library brings back the reader's own, and a sort they change meanwhile saves
+  only that field. A tab asked for this way opens on its root, not on whatever it
+  had pushed. The Requests widget's + Request a book button, and its empty state
+  for a reader who can start requests, push Requests the same way, with the
+  Request a book sheet up once the list has loaded.
+
+DEBUG builds add `omnibus://debug/screen/home`, `home/edit` and `home/add`, and
+the `--uitest-home-fixtures`, `--uitest-home-corrupt`, `--uitest-book-requests` and
+`--uitest-home-camera` (offers Scanner on a simulator, which has no camera) launch arguments `omnibusUITests/HomeUITests` runs against.
+
 ## iPhone Duo
 
 The foldable has a compact outer display, a large inner one with a hinge down its
 middle, and a system that runs bars down the side of the screen in most poses. What
 the app needs to know of that is behind one seam, `Design/DuoLayout.swift`:
 `EnvironmentValues.sideBarEdge` (the edge the system runs its bars down, or nil) and
-`GeometryProxy.activeFold` (where a partly open hinge divides a view). Both wrap iOS
+`GeometryProxy.activeFold` (where a partly open hinge divides a view; `hinge` also
+finds it opened flat). Both wrap iOS
 27.1 SDK APIs behind `#if canImport(UIKit, _version: 9127.0.85)`, so an older SDK
 builds the app unchanged and every answer is "none".
 
