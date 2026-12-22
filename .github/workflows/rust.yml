@@ -102,10 +102,8 @@ jobs:
   # Cache buckets (Swatinem/rust-cache `shared-key`; GHA keys are write-once
   # per lockfile, so the first variant in a bucket populates it and the rest
   # restore it):
-  #   - `omnibus`          — native host closure, shared with koreader.yml's
-  #                          debug build. e2e.yml's `--release` build keeps its
-  #                          own `omnibus-release`: release artefacts can't
-  #                          reuse these, and vice versa.
+  #   - `omnibus`          — native check/debug closure, shared with koreader.yml
+  #                          (e2e.yml's `--release` build has `omnibus-release`)
   #   - `omnibus-coverage` — the `test` matrix's instrumented native closure.
   #                          `-C instrument-coverage` rustflags make these
   #                          artifacts unusable by the plain `omnibus` bucket, so

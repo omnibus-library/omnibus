@@ -62,8 +62,8 @@ jobs:
               - ".github/workflows/e2e.yml"
   # Compile the release `omnibus` binary once and stash it in the GHA cache.
   # Cache key covers every input that can change it: the lockfile, per-crate
-  # manifests, the crates it builds from, the KOReader plugin it embeds, the
-  # flake (toolchain pin), and this workflow file. Keep the filter above in sync.
+  # manifests, the crates it builds from, the KOReader plugin and share-page image
+  # it embeds, the flake (toolchain pin), and this workflow file. Keep the filter above in sync.
   server:
     name: build server
     needs: changes
@@ -82,7 +82,7 @@ jobs:
       - name: Compute server cache key
         id: server-key
         run: |
-          key="server-bin-${{ runner.os }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'flake.lock', 'flake.nix', 'shared/**', 'server/**', 'db/**', 'mcp/**', 'koreader/**', '.github/workflows/e2e.yml') }}"
+          key="server-bin-${{ runner.os }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'flake.lock', 'flake.nix', 'shared/**', 'server/**', 'db/**', 'mcp/**', 'koreader/**', 'frontend-js/src/assets/omnibus-stoat.png', '.github/workflows/e2e.yml') }}"
           echo "key=$key" >> "$GITHUB_OUTPUT"
 
       # Split restore + save so the save happens as a normal step right after
@@ -117,15 +117,16 @@ jobs:
           purge-primary-key: never
           gc-max-store-size-linux: 5G
 
-      # Its own bucket: rust.yml's `omnibus` holds check/dev artefacts a
-      # `--release` build can't reuse, so every miss recompiled all 383 crates.
-      # Saved from `main` only, so PR builds can't churn the repo's cache budget.
+      # Own bucket: rust.yml's `omnibus` holds check/debug artefacts a `--release`
+      # build can't reuse. Saved from `main` only, so PR builds stay off the budget.
+      # `key` folds in the flake: rust-cache hashes the runner's rustc, not Nix's.
       - name: Cache cargo registry and target
         if: steps.server-cache.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
           shared-key: omnibus-release
+          key: ${{ hashFiles('flake.lock', 'flake.nix') }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build server
@@ -228,6 +229,7 @@ jobs:
         with:
           workspaces: ". -> target"
           shared-key: omnibus-release
+          key: ${{ hashFiles('flake.lock', 'flake.nix') }}
           save-if: false
 
       - name: Rebuild server (cache entry evicted)

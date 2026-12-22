@@ -109,8 +109,8 @@ jobs:
           purge-primary-key: never
           gc-max-store-size-linux: 5G
 
-      # Same `shared-key` as rust.yml so a warm `cargo` target dir primes this
-      # lane's debug `cargo build`.
+      # Same `shared-key` as rust.yml: its registry and build-script outputs
+      # carry over to this lane's debug `cargo build`.
       - name: Cache cargo registry and target
         uses: Swatinem/rust-cache@v2
         with:

@@ -107,10 +107,9 @@ jobs:
           build-args: |
             OMNIBUS_VERSION=${{ inputs.tag || github.ref_name }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-          # Scope the layer cache per arch so the two legs don't clobber each
-          # other's cache entries. `mode=min` keeps only the final image's layers:
-          # `COPY . .` invalidates the builder stage every release, and the ~3.8 GB
-          # of never-reused builder layers `mode=max` saved evicted e2e.yml's binary.
+          # Scope the layer cache per arch so the two legs don't clobber each other.
+          # `mode=min` keeps only the final image's layers: `COPY . .` remakes the
+          # builder stage every release, so its gigabytes would only evict other caches.
           cache-from: type=gha,scope=${{ env.PLATFORM_PAIR }}
           cache-to: type=gha,mode=min,scope=${{ env.PLATFORM_PAIR }}
 
