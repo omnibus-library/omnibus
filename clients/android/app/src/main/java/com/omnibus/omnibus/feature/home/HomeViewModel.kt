@@ -225,7 +225,6 @@ class HomeViewModel @Inject constructor(
         // shortcut: a read in flight finishes into the dropped loader; add a cancel to WidgetLoader if previews ever load something heavy
         loaders.keys.removeAll { it.kind == kind && it !in onHome }
         previewKeys.removeAll { it.kind == kind }
-        // Cleared after the drop, so the re-read it triggers makes again any loader dropped by mistake.
         previewed.update { if (it?.kind == kind) null else it }
     }
 

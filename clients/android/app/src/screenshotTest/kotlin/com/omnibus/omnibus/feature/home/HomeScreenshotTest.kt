@@ -19,7 +19,6 @@ import com.omnibus.omnibus.data.library.ProgressFormat
 import com.omnibus.omnibus.data.library.ProgressRecord
 import com.omnibus.omnibus.data.library.ResumePoint
 import com.omnibus.omnibus.data.requests.NobodyViewer
-import com.omnibus.omnibus.data.series.SeriesProgress
 import com.omnibus.omnibus.feature.home.ui.HomeAddSheetContent
 import com.omnibus.omnibus.feature.home.ui.HomeSizeSheetContent
 import com.omnibus.omnibus.feature.stats.ui.shotOverall
@@ -71,21 +70,8 @@ private fun point(book: Book, percent: Double) = ResumePoint(
 private val wayOfKings = book(1, "The Way of Kings", "Brandon Sanderson")
 private val dune = book(2, "Dune", "Frank Herbert")
 
-private val oathbringer = book(3, "Oathbringer", "Brandon Sanderson")
-private val mistborn = book(4, "Mistborn", "Brandon Sanderson")
-private val wellOfAscension = book(5, "The Well of Ascension", "Brandon Sanderson")
-
 private val currentRead = WidgetState.Loaded(
     WidgetData.CurrentRead(listOf(point(wayOfKings, 42.0), point(dune, 8.0))),
-)
-
-private val series = WidgetState.Loaded(
-    WidgetData.Series(
-        listOf(
-            SeriesProgress(1, "Stormlight Archive", listOf(wayOfKings, oathbringer), setOf(wayOfKings.uuid), setOf(wayOfKings.uuid), oathbringer.uuid),
-            SeriesProgress(2, "Mistborn", listOf(mistborn, wellOfAscension), emptySet(), setOf(mistborn.uuid), mistborn.uuid),
-        ),
-    ),
 )
 
 private val startingSet = listOf(
@@ -231,7 +217,7 @@ fun HomeAddSheetSizePage() {
             addable = listOf(AddableWidget(WidgetKind.Series, WidgetSize.OneByOne)),
             picked = WidgetKind.Series,
             size = WidgetSize.TwoByOne,
-            preview = series,
+            preview = Data.getValue(WidgetKind.Series),
             viewer = NobodyViewer,
             onPick = {},
             onSize = {},
