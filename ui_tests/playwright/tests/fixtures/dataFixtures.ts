@@ -293,7 +293,7 @@ export const test = base.extend<DataFixtures>({
   // Library paths are server-wide, so saving a test's own repoints every reader
   // of the shared library until they are put back. The lock keeps two saving
   // tests from taking each other's scratch paths for the original.
-  scratchLibrary: async ({ settingsRequests }, use) => {
+  scratchLibrary: async ({ request, settingsRequests }, use) => {
     await withLock(LIBRARY_LOCK, async () => {
       const before = await settingsRequests.getSettings();
       await expect(before, "read the library settings").toBeOK();
@@ -304,6 +304,8 @@ export const test = base.extend<DataFixtures>({
       });
       const restored = await settingsRequests.postSettings(original);
       await expect(restored, "restore the library settings").toBeOK();
+      // The next spec's seed sees the library back only once the restore's rescan ends.
+      await waitForWorkerIdle(request);
     });
   },
 
