@@ -85,5 +85,5 @@ Groups 2 and 3 shipped Home with first-fit packing. This group lets a reader lea
 
 ## 7. Live preview on Add a Widget
 
-- [ ] 7.1 The size page draws the real widget with the reader's data at the size picked, on both clients. The kind it shows loads while the page is open (`HomeModel.preview` and `endPreview`, `HomeViewModel.preview` and `endPreview`) and is let go when the page closes, unless it was added. Tests: `HomeModelTests` and `HomeViewModelTest` for the load, following the size (Android), letting go, and keeping it once added; `HomeEditModeTest` for the preview's data and the page's preview calls.
+- [x] 7.1 The size page draws the real widget with the reader's data at the size picked, on both clients. The kind it shows loads while the page is open (`HomeModel.preview` and `endPreview`, `HomeViewModel.preview` and `endPreview`) and is let go when the page closes, unless it was added. Tests: `HomeModelTests` and `HomeViewModelTest` for the load, following the size (Android), letting go, and keeping it once added; `HomeEditModeTest` for the preview's data and the page's preview calls.
 - [ ] 7.2 Redraw the Add · Size frames on the Home Widgets A2 page from the shipped build (omnibus-figma).

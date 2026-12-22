@@ -277,7 +277,7 @@ struct AddWidgetSheet: View {
     }
 }
 
-/// A widget drawn schematically at a size: its plate with its icon and name, for the sheet's previews.
+/// A widget drawn schematically: its plate with its icon and name, for Add a Widget's list rows.
 private struct WidgetPlate: View {
     let kind: HomeWidgetKind
     let size: WidgetSize
@@ -329,8 +329,7 @@ private struct AddSizePage: View {
                 Text(widgetDescription(of: kind))
                     .font(.ui(13))
                     .foregroundStyle(palette.ink2Color)
-                WidgetPlate(kind: kind, size: size)
-                    .frame(maxWidth: .infinity, minHeight: 150)
+                LivePreview(model: model, kind: kind, size: size)
                 VStack(alignment: .leading, spacing: 10) {
                     Text("\(kind.title) \u{b7} size".uppercased())
                         .font(.monoUI(10))
@@ -370,5 +369,34 @@ private struct AddSizePage: View {
         }
         .background(palette.bg1Color)
         .navigationBarTitleDisplayMode(.inline)
+        .task { await model.preview(kind) }
+        .onDisappear { model.endPreview(kind) }
+    }
+}
+
+/// The widget as it will sit on Home at `size`, drawn from the reader's own data in a 360×236 area and shrunk
+/// only as far as it takes to fit. It is for looking at: no touch reaches it and VoiceOver skips it.
+private struct LivePreview: View {
+    let model: HomeModel
+    let kind: HomeWidgetKind
+    let size: WidgetSize
+
+    /// The side of a cell on a phone.
+    private static let cell: CGFloat = 116
+    private static let area = CGSize(width: 360, height: 236)
+
+    private var width: CGFloat { Self.cell * CGFloat(size.columns) + homeGutter * CGFloat(size.columns - 1) }
+    private var height: CGFloat { Self.cell * CGFloat(size.rows) + homeGutter * CGFloat(size.rows - 1) }
+    private var scale: CGFloat { min(1, Self.area.width / width, Self.area.height / height) }
+
+    var body: some View {
+        HomeWidgetView(model: model, item: HomeItem(kind: kind, size: size), openScanner: {})
+            .frame(width: width, height: height)
+            .scaleEffect(scale)
+            .frame(width: width * scale, height: height * scale)
+            .frame(maxWidth: .infinity)
+            .frame(height: Self.area.height)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
