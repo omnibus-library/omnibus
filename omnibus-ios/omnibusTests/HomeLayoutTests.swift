@@ -236,29 +236,64 @@ struct HomeWidgetKindTests {
 
 @Suite("What Home shows")
 struct HomeAvailabilityTests {
-    private let clubsInTheMiddle = stored(
-        #"{"kind":"stats","size":"2x1"},{"kind":"clubs","size":"3x1"},{"kind":"shelves","size":"3x1"}"#
-    )
+    private let clubsInTheMiddle = homeLayout(
+        of: [
+            Placement(item: HomeItem(kind: .stats, size: .twoByOne), column: 0, row: 0),
+            Placement(item: HomeItem(kind: .clubs, size: .threeByOne), column: 0, row: 1),
+            Placement(item: HomeItem(kind: .shelves, size: .threeByOne), column: 0, row: 2),
+        ])
 
-    @Test("clubs off hides Clubs while the saved layout keeps it")
-    func clubsOffHidesClubsButKeepsItSaved() throws {
-        let saved = try loaded(clubsInTheMiddle).layout
-        let shown = visibleItems(saved, context: context(clubsDisabled: true))
-        #expect(shown.map(\.kind) == [.stats, .shelves])
-        #expect(saved.items[1] == HomeItem(kind: .clubs, size: .threeByOne))
+    private func at(_ kind: HomeWidgetKind, _ size: WidgetSize, _ column: Int, _ row: Int) -> Placement {
+        Placement(item: HomeItem(kind: kind, size: size), column: column, row: row)
     }
 
-    @Test("clubs back shows Clubs at its saved size and place")
-    func clubsBackShowsItAtItsSavedSizeAndPlace() throws {
-        let saved = try loaded(clubsInTheMiddle).layout
-        #expect(visibleItems(saved, context: allAvailable)[1] == HomeItem(kind: .clubs, size: .threeByOne))
+    @Test("shows each widget at its saved cell, in reading order")
+    func eachWidgetShowsAtItsSavedCellInReadingOrder() {
+        let savedBackwards = homeLayout(of: gapsPlacements.reversed())
+        #expect(visiblePlacements(savedBackwards, context: allAvailable) == gapsPlacements)
+    }
+
+    @Test("shows a widget whose cells an earlier-listed one took at its first gap")
+    func aWidgetWhoseCellsAnEarlierOneTookShowsAtItsFirstGap() {
+        let taken = homeLayout(of: [at(.stats, .oneByOne, 0, 0), at(.library, .oneByOne, 0, 0)])
+        #expect(visiblePlacements(taken, context: allAvailable) == [
+            at(.stats, .oneByOne, 0, 0), at(.library, .oneByOne, 1, 0),
+        ])
+    }
+
+    @Test("shows a widget saved past the 3 columns at its first gap")
+    func aWidgetSavedPastTheThreeColumnsShowsAtItsFirstGap() {
+        let past = homeLayout(of: [at(.clubs, .twoByOne, 2, 0), at(.stats, .oneByOne, 0, 0)])
+        #expect(visiblePlacements(past, context: allAvailable) == [
+            at(.stats, .oneByOne, 0, 0), at(.clubs, .twoByOne, 1, 0),
+        ])
+    }
+
+    @Test("leaves a hidden widget's cells empty, while the saved layout keeps it at its size and cell")
+    func clubsOffLeavesItsCellsEmptyButKeepsItSaved() {
+        let shown = visiblePlacements(clubsInTheMiddle, context: context(clubsDisabled: true))
+        #expect(shown == [at(.stats, .twoByOne, 0, 0), at(.shelves, .threeByOne, 0, 2)])
+        #expect(clubsInTheMiddle.placements[1] == at(.clubs, .threeByOne, 0, 1))
+    }
+
+    @Test("shows Clubs again at its saved size and cell once they are back")
+    func clubsBackShowsItAtItsSavedSizeAndCell() {
+        #expect(visiblePlacements(clubsInTheMiddle, context: allAvailable)[1] == at(.clubs, .threeByOne, 0, 1))
+    }
+
+    @Test("shows Clubs at its first gap when another widget took its cells while it was off")
+    func clubsBackShowsAtItsFirstGapWhenAnotherTookItsCells() {
+        let taken = homeLayout(of: [at(.stats, .oneByOne, 0, 0), at(.clubs, .twoByOne, 0, 0)])
+        #expect(visiblePlacements(taken, context: allAvailable) == [
+            at(.stats, .oneByOne, 0, 0), at(.clubs, .twoByOne, 1, 0),
+        ])
     }
 
     @Test("requests off hides Requests and no camera hides Scanner")
     func requestsOffAndNoCameraHideTheirWidgets() throws {
         let saved = try loaded(stored(#"{"kind":"requests","size":"1x1"},{"kind":"scanner","size":"1x1"}"#)).layout
-        #expect(visibleItems(saved, context: context(bookRequests: false)).map(\.kind) == [.scanner])
-        #expect(visibleItems(saved, context: context(hasCamera: false)).map(\.kind) == [.requests])
+        #expect(visiblePlacements(saved, context: context(bookRequests: false)).map(\.item.kind) == [.scanner])
+        #expect(visiblePlacements(saved, context: context(hasCamera: false)).map(\.item.kind) == [.requests])
     }
 
     @Test("Add a Widget offers no unavailable kind")

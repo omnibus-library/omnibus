@@ -44,8 +44,11 @@ final class HomeModel {
 
     // MARK: What is shown
 
-    /// The widgets to draw, in layout order, with every unavailable one left out.
-    var shownItems: [HomeItem] { visibleItems(layout, context: context) }
+    /// The widgets to draw, each at its cell and in reading order, with every unavailable one left out.
+    var shownPlacements: [Placement] { visiblePlacements(layout, context: context) }
+
+    /// The widgets to draw, in reading order, without their cells.
+    var shownItems: [HomeItem] { shownPlacements.map(\.item) }
 
     /// What Add a Widget lists, each with the size its size page starts on.
     var addableWidgets: [AddableWidget] {
@@ -98,7 +101,7 @@ final class HomeModel {
     }
 
     func resize(_ kind: HomeWidgetKind, to size: WidgetSize) {
-        layout = layout.resize(kind, to: size)
+        layout = layout.resize(kind, to: size, context: context)
     }
 
     func setOption(_ kind: HomeWidgetKind, key: String, value: String) {
@@ -106,15 +109,12 @@ final class HomeModel {
     }
 
     func add(_ kind: HomeWidgetKind, size: WidgetSize) {
-        layout = layout.add(kind, size: size)
+        layout = layout.add(kind, size: size, context: context)
     }
 
-    /// Moves `kind` to a position among the widgets shown. A hidden widget keeps its slot in the saved order.
-    func move(_ kind: HomeWidgetKind, toVisiblePosition position: Int) {
-        let shown = shownItems
-        let displaced = shown.indices.contains(position) ? shown[position].kind : nil
-        let stored = displaced.flatMap { target in layout.items.firstIndex { $0.kind == target } }
-        layout = layout.move(kind, to: stored ?? layout.items.count)
+    /// Moves `kind` onto the cells at `column` and `row`, when they are empty. A hidden widget keeps its saved cell.
+    func move(_ kind: HomeWidgetKind, toColumn column: Int, row: Int) {
+        layout = layout.move(kind, toColumn: column, row: row, context: context)
     }
 
     // MARK: Loading

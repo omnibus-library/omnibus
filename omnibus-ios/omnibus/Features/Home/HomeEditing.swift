@@ -1,28 +1,31 @@
 //  HomeEditing.swift
 //  The edits Home's edit mode makes to a layout, and where a dragged widget
 //  lands. Each edit is pure and returns a new layout; one that can't apply
-//  returns the layout as it was.
+//  returns the layout as it was. A widget keeps its cell until an edit moves it,
+//  and a drop is taken only onto empty cells the widget fits, so nothing reflows.
 
 import CoreGraphics
 
 extension HomeLayout {
-    // Until Home places widgets by cell, an edit that changes the order or a size packs the new order again.
-
-    /// Takes `kind` off Home and remembers the size it had, so Add a Widget starts on it.
+    /// Takes `kind` off Home and remembers the size it had, so Add a Widget starts on it. Its cells
+    /// stay empty and nothing else moves.
     func remove(_ kind: HomeWidgetKind) -> HomeLayout {
-        guard let item = items.first(where: { $0.kind == kind }) else { return self }
+        guard let gone = placements.first(where: { $0.item.kind == kind }) else { return self }
         var edited = self
-        edited.placements = pack(items.filter { $0.kind != kind })
-        edited.lastSizes[kind] = item.size
+        edited.placements.removeAll { $0.item.kind == kind }
+        edited.lastSizes[kind] = gone.item.size
         return edited
     }
 
-    /// Gives `kind` the size `size`, which its kind must allow.
-    func resize(_ kind: HomeWidgetKind, to size: WidgetSize) -> HomeLayout {
-        guard kind.sizes.contains(size), items.contains(where: { $0.kind == kind }) else { return self }
-        var edited = updating(kind) { $0.size = size }
-        edited.placements = pack(edited.items)
-        return edited
+    /// Gives `kind` the size `size`, where it sits, when its kind allows `size` and every cell it
+    /// would cover is empty or its own.
+    func resize(_ kind: HomeWidgetKind, to size: WidgetSize, context: AvailabilityContext) -> HomeLayout {
+        let shown = visiblePlacements(self, context: context)
+        guard kind.sizes.contains(size), let current = shown.first(where: { $0.item.kind == kind }) else { return self }
+        var resized = current
+        resized.item.size = size
+        guard fits(resized, among: shown) else { return self }
+        return storing(shown.map { $0.item.kind == kind ? resized : $0 })
     }
 
     /// Stores `value` under `key` for `kind`, when that is a setting its kind offers and a value it takes.
@@ -31,26 +34,25 @@ extension HomeLayout {
         return updating(kind) { $0.options[key] = value }
     }
 
-    /// Adds `kind` last at `size`, marking it seen. Does nothing when it is already on Home or its
-    /// kind doesn't allow `size`.
-    func add(_ kind: HomeWidgetKind, size: WidgetSize) -> HomeLayout {
-        guard !items.contains(where: { $0.kind == kind }), kind.sizes.contains(size) else { return self }
+    /// Adds `kind` at `size` in the first gap it fits among the widgets shown, or below the last row,
+    /// marking it seen. Does nothing when it is already on Home or its kind doesn't allow `size`.
+    func add(_ kind: HomeWidgetKind, size: WidgetSize, context: AvailabilityContext) -> HomeLayout {
+        guard !placements.contains(where: { $0.item.kind == kind }), kind.sizes.contains(size) else { return self }
+        let shown = visiblePlacements(self, context: context)
         var edited = self
-        edited.placements = pack(items + [HomeItem(kind: kind, size: size)])
         edited.seen.insert(kind)
         edited.lastSizes[kind] = nil
-        return edited
+        return edited.storing(shown + [firstGap(for: HomeItem(kind: kind, size: size), among: shown)])
     }
 
-    /// Puts `kind` at `index` of the stored order, which counts hidden widgets too, so one keeps its
-    /// slot through a reorder. An index past either end is clamped.
-    func move(_ kind: HomeWidgetKind, to index: Int) -> HomeLayout {
-        guard let item = items.first(where: { $0.kind == kind }) else { return self }
-        var order = items.filter { $0.kind != kind }
-        order.insert(item, at: min(max(index, 0), order.count))
-        var edited = self
-        edited.placements = pack(order)
-        return edited
+    /// Puts `kind`, and no other widget, on the cells at `column` and `row`, when every one is on the
+    /// grid and empty or its own.
+    func move(_ kind: HomeWidgetKind, toColumn column: Int, row: Int, context: AvailabilityContext) -> HomeLayout {
+        let shown = visiblePlacements(self, context: context)
+        guard let current = shown.first(where: { $0.item.kind == kind }) else { return self }
+        let moved = Placement(item: current.item, column: column, row: row)
+        guard fits(moved, among: shown) else { return self }
+        return storing(shown.map { $0.item.kind == kind ? moved : $0 })
     }
 
     /// The size Add a Widget starts `kind` on: the one it was removed at, else its smallest.
@@ -65,6 +67,16 @@ extension HomeLayout {
         return edited
     }
 
+    /// This layout with `shown` first, in reading order at the cells they show at, then every other
+    /// widget as it was saved. The saved layout is then what the screen shows, and a widget that comes
+    /// back from hidden never displaces one the reader placed.
+    private func storing(_ shown: [Placement]) -> HomeLayout {
+        let kinds = Set(shown.map(\.item.kind))
+        var edited = self
+        edited.placements = inReadingOrder(shown) + placements.filter { !kinds.contains($0.item.kind) }
+        return edited
+    }
+
     private func updating(_ kind: HomeWidgetKind, _ change: (inout HomeItem) -> Void) -> HomeLayout {
         guard let index = placements.firstIndex(where: { $0.item.kind == kind }) else { return self }
         var edited = self
@@ -73,49 +85,63 @@ extension HomeLayout {
     }
 }
 
-/// Where a widget dropped at `point` lands: the index of the widget under it, or of the nearest one
-/// when it is in a gap. `frames` are the shown widgets' boxes in layout order.
-func dropIndex(frames: [CGRect], point: CGPoint) -> Int {
-    var best = (index: 0, distance: CGFloat.greatestFiniteMagnitude)
-    for (index, frame) in frames.enumerated() {
-        let reach = distance(from: point, to: frame)
-        if reach < best.distance { best = (index, reach) }
+/// The nearest cell before (or, with `later`, after) `kind`'s own, in reading order, where it fits
+/// among `placements`, its own cells counting as empty, or nil when there is none. Rows run from 0 to
+/// the last row plus the empty rows edit mode adds.
+func nearestFit(_ placements: [Placement], kind: HomeWidgetKind, later: Bool) -> Placement? {
+    guard let own = placements.first(where: { $0.item.kind == kind }) else { return nil }
+    let rows = usedRows(placements) + homeEditRows
+    var cells: [Placement] = []
+    for row in 0...(rows - own.item.size.rows) {
+        for column in 0...(homeColumns - own.item.size.columns) {
+            cells.append(Placement(item: own.item, column: column, row: row))
+        }
     }
-    return best.index
+    if later {
+        return cells.first { $0.isAfter(own) && fits($0, among: placements) }
+    }
+    return cells.last { $0.isBefore(own) && fits($0, among: placements) }
 }
 
-/// The position in `items` to move `dragged` to with the finger at `point`, or nil to leave it: the
-/// widget under the finger's, if repacking there puts `dragged` nearer the finger than it is now, else
-/// the position whose repack puts it nearest, since first-fit can leave it where it was. A move that
-/// doesn't bring it nearer is refused, or a wider neighbour slides back under the finger and the two swap.
-func dropTarget(of dragged: HomeWidgetKind, in items: [HomeItem], at point: CGPoint, arrangement: HomeArrangement) -> Int? {
-    guard let current = items.firstIndex(where: { $0.kind == dragged }) else { return nil }
-    let under = dropIndex(frames: arrangement.frames(for: items), point: point)
-    guard under != current, items.indices.contains(under),
-        let here = arrangement.rearranged(items).frames(for: [items[current]]).first
-    else { return nil }
-    let reach = distance(from: point, to: here)
-
-    func distanceAfter(_ target: Int) -> CGFloat? {
-        var moved = items
-        moved.insert(moved.remove(at: current), at: target)
-        guard let there = arrangement.rearranged(moved).frames(for: [items[current]]).first else { return nil }
-        return distance(from: point, to: there)
+extension Placement {
+    fileprivate func isBefore(_ other: Placement) -> Bool {
+        row < other.row || (row == other.row && column < other.column)
     }
 
-    if let after = distanceAfter(under), after < reach { return under }
-    var best: Int?
-    var bestDistance = reach
-    for target in items.indices where target != current && target != under {
-        guard let after = distanceAfter(target), after < bestDistance else { continue }
-        best = target
-        bestDistance = after
+    fileprivate func isAfter(_ other: Placement) -> Bool {
+        row > other.row || (row == other.row && column > other.column)
     }
-    return best
 }
 
-private func distance(from point: CGPoint, to frame: CGRect) -> CGFloat {
-    let dx = max(frame.minX - point.x, point.x - frame.maxX, 0)
-    let dy = max(frame.minY - point.y, point.y - frame.maxY, 0)
-    return (dx * dx + dy * dy).squareRoot()
+/// Where the widget `kind` lands if it is let go with its top left at `topLeft`, in points from the
+/// grid's corner, or nil when it would land nowhere. The target is the cell whose top left is nearest,
+/// among the cells where the widget's columns fit, and it is taken only when every cell the widget
+/// would cover is on that cell's page and is empty or the widget's own. `ghost` is the kind standing
+/// in for the + outline, which takes no cells.
+func dropTarget(
+    of kind: HomeWidgetKind, topLeft: CGPoint, arrangement: HomeArrangement, ignoring ghost: HomeWidgetKind?
+) -> Placement? {
+    guard let lifted = arrangement.cells().first(where: { $0.item.kind == kind })?.item else { return nil }
+    let slots = arrangement.slots()
+    var nearest: GridSlot?
+    var reach = CGFloat.greatestFiniteMagnitude
+    for slot in slots where slot.column <= homeColumns - lifted.size.columns {
+        let dx = slot.frame.minX - topLeft.x
+        let dy = slot.frame.minY - topLeft.y
+        let distance = (dx * dx + dy * dy).squareRoot()
+        if distance < reach {
+            nearest = slot
+            reach = distance
+        }
+    }
+    guard let anchor = nearest else { return nil }
+    let taken = arrangement.covered(ignoring: [kind] + (ghost.map { [$0] } ?? []))
+    let exists = Set(slots.map { GridCellKey(page: $0.page, row: $0.row, column: $0.column) })
+    for dr in 0..<lifted.size.rows {
+        for dc in 0..<lifted.size.columns {
+            let key = GridCellKey(page: anchor.page, row: anchor.row + dr, column: anchor.column + dc)
+            if !exists.contains(key) || taken.contains(key) { return nil }
+        }
+    }
+    return Placement(item: lifted, column: anchor.column, row: anchor.row)
 }

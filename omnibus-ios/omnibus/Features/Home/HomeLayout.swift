@@ -254,9 +254,18 @@ func available(_ kind: HomeWidgetKind, context: AvailabilityContext) -> Bool {
     }
 }
 
-/// The items Home shows: the layout's items whose feature is available, in layout order.
-func visibleItems(_ layout: HomeLayout, context: AvailabilityContext) -> [HomeItem] {
-    layout.items.filter { available($0.kind, context: context) }
+/// What Home shows: the layout's widgets whose feature is available, in reading order. Each keeps its
+/// saved cell when it fits among those already kept, taken in saved order, so a hidden widget's cells
+/// stay empty. The rest, a widget whose cells another took or that was saved outside the grid, go in
+/// the same order to their first gap.
+func visiblePlacements(_ layout: HomeLayout, context: AvailabilityContext) -> [Placement] {
+    var kept: [Placement] = []
+    var displaced: [HomeItem] = []
+    for placement in layout.placements where available(placement.item.kind, context: context) {
+        if fits(placement, among: kept) { kept.append(placement) } else { displaced.append(placement.item) }
+    }
+    for item in displaced { kept.append(firstGap(for: item, among: kept)) }
+    return inReadingOrder(kept)
 }
 
 /// The kinds Add a Widget lists: every available kind not on the layout, in `HomeWidgetKind` order.

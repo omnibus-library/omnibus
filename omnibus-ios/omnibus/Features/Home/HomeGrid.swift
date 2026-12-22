@@ -1,9 +1,10 @@
 //  HomeGrid.swift
 //  Draws Home's widgets where the arrangement puts them, and in edit mode what
 //  goes with them: an outline, a remove badge, a jiggle, the size picker over a
-//  tapped widget, and a long press that lifts one to drag it to a new place.
-//  Every widget carries `home-widget-<kind>` and its size as its accessibility
-//  value, so a UI test can read where each one sits and how big it is.
+//  tapped widget, and a long press that lifts one and drags it onto empty cells.
+//  Nothing reflows while a widget is held; the cells it would take show as a
+//  dashed slot. Every widget carries `home-widget-<kind>` and its size as its
+//  accessibility value, so a UI test can read where each one sits and how big it is.
 
 import SwiftUI
 import UIKit
@@ -25,12 +26,17 @@ struct HomeGrid: View {
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var finger: CGPoint = .zero
+    /// Where the lifted widget lands if it is let go, or nil when it lands nowhere.
+    @State private var target: Placement?
 
     private static let space = "home-grid"
 
     var body: some View {
         let cells = arrangement.cells()
         ZStack(alignment: .topLeading) {
+            if let target, let slot = arrangement.frame(of: target) {
+                dropSlot(for: target.item, frame: slot)
+            }
             ForEach(cells, id: \.item.kind) { cell in
                 if cell.item.kind == ghost {
                     outline(cell)
@@ -39,7 +45,7 @@ struct HomeGrid: View {
                 }
             }
         }
-        .frame(width: width, height: cells.map(\.frame.maxY).max() ?? 0, alignment: .topLeading)
+        .frame(width: width, height: arrangement.contentHeight(), alignment: .topLeading)
         .coordinateSpace(name: Self.space)
         .animation(Motion.snap, value: cells)
     }
@@ -64,8 +70,8 @@ struct HomeGrid: View {
                 .contentShape(Rectangle())
                 .gesture(
                     LiftGesture(
-                        isEnabled: editing, space: Self.space, lift: { lift(cell) }, carry: { carry(kind, to: $0) },
-                        drop: { lifted = nil }))
+                        isEnabled: editing, space: Self.space, lift: { lift(cell) },
+                        carry: { carry(kind, to: $0, size: cell.frame.size) }, drop: { drop() }))
                 .gesture(TapGesture().onEnded { sizing = kind }, including: editing ? .all : .subviews)
                 .accessibilityElement(children: editing ? .ignore : .contain)
                 .accessibilityIdentifier("home-widget-\(kind.rawValue)")
@@ -117,38 +123,62 @@ struct HomeGrid: View {
         .accessibilityIdentifier("home-remove-\(item.kind.rawValue)")
     }
 
-    /// What VoiceOver can do to a widget in edit mode, in place of the long press and drag.
+    /// What VoiceOver can do to a widget in edit mode, in place of the long press and drag. Move earlier
+    /// and Move later are offered only where an empty cell before or after the widget fits it.
     @ViewBuilder
     private func actions(for kind: HomeWidgetKind) -> some View {
-        let shown = model.shownItems.map(\.kind)
-        let position = shown.firstIndex(of: kind) ?? 0
+        let shown = model.shownPlacements
+        let earlier = nearestFit(shown, kind: kind, later: false)
+        let later = nearestFit(shown, kind: kind, later: true)
         Button("Change size") { sizing = kind }
         Button("Remove") { model.remove(kind) }
-        if position > 0 { Button("Move earlier") { model.move(kind, toVisiblePosition: position - 1) } }
-        if position < shown.count - 1 { Button("Move later") { model.move(kind, toVisiblePosition: position + 1) } }
+        if let earlier { Button("Move earlier") { model.move(kind, toColumn: earlier.column, row: earlier.row) } }
+        if let later { Button("Move later") { model.move(kind, toColumn: later.column, row: later.row) } }
     }
 
     // MARK: Lifting and dropping
 
-    /// A long press lifts the widget where it sits; dragging then carries it, the grid repacking as it passes others.
+    /// A long press lifts the widget where it sits; dragging then carries it. Nothing else moves while it
+    /// is held, and the cells it would take show as a slot.
     private func lift(_ cell: GridCell) {
         lifted = cell.item.kind
         finger = CGPoint(x: cell.frame.midX, y: cell.frame.midY)
+        target = dropTarget(of: cell.item.kind, topLeft: cell.frame.origin, arrangement: arrangement, ignoring: ghost)
         Haptics.tap()
     }
 
-    private func carry(_ kind: HomeWidgetKind, to point: CGPoint) {
+    /// The widget is drawn centred on the finger, so its top left is the finger less half its size.
+    private func carry(_ kind: HomeWidgetKind, to point: CGPoint, size: CGSize) {
         finger = point
-        moveTo(kind, point: point)
+        let topLeft = CGPoint(x: point.x - size.width / 2, y: point.y - size.height / 2)
+        let next = dropTarget(of: kind, topLeft: topLeft, arrangement: arrangement, ignoring: ghost)
+        if let next, next != target { Haptics.select() }
+        target = next
     }
 
-    private func moveTo(_ kind: HomeWidgetKind, point: CGPoint) {
-        guard let target = dropTarget(of: kind, in: model.shownItems, at: point, arrangement: arrangement) else { return }
-        Haptics.select()
-        model.move(kind, toVisiblePosition: target)
+    /// Letting go over a target moves that widget there, and over none puts it back.
+    private func drop() {
+        if let lifted, let target { model.move(lifted, toColumn: target.column, row: target.row) }
+        lifted = nil
+        target = nil
     }
 
-    // MARK: The empty slot
+    // MARK: The empty slots
+
+    /// Where the lifted widget lands: the dashed Drop Slot, behind the widgets, no touch and nothing for VoiceOver.
+    private func dropSlot(for item: HomeItem, frame: CGRect) -> some View {
+        let radius = item.isHero ? Radius.lg : Radius.xl
+        return RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(palette.ink0Color.opacity(0.04))
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(palette.ink0Color.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+            )
+            .frame(width: frame.width, height: item.isHero ? ContinueHeroLayout.cardHeight : frame.height)
+            .offset(x: frame.minX, y: frame.minY)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 
     private func outline(_ cell: GridCell) -> some View {
         Button(action: addWidget) {
