@@ -250,7 +250,7 @@ struct AddWidgetSheet: View {
     private func row(_ addable: AddableWidget) -> some View {
         NavigationLink(value: addable.kind) {
             HStack(spacing: 12) {
-                WidgetPlate(kind: addable.kind, size: .oneByOne, scale: 0.8)
+                WidgetPlate(kind: addable.kind)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(addable.kind.title)
                         .font(.ui(15, weight: .semibold))
@@ -277,32 +277,19 @@ struct AddWidgetSheet: View {
     }
 }
 
-/// A widget drawn schematically: its plate with its icon and name, for Add a Widget's list rows.
+/// A widget's plate with its icon, the small tile on each of Add a Widget's list rows.
 private struct WidgetPlate: View {
     let kind: HomeWidgetKind
-    let size: WidgetSize
-    var scale: CGFloat = 1
 
     @Environment(\.palette) private var palette
 
-    private var cell: CGFloat { 34 * scale }
-    private var width: CGFloat { cell * CGFloat(size.columns) + 6 * scale * CGFloat(size.columns - 1) }
-    private var height: CGFloat { cell * CGFloat(size.rows) + 6 * scale * CGFloat(size.rows - 1) }
-
     var body: some View {
-        RoundedRectangle(cornerRadius: 12 * scale + 4, style: .continuous)
+        RoundedRectangle(cornerRadius: 13.6, style: .continuous)
             .fill(palette.bg2Color)
-            .frame(width: width + 22 * scale, height: height + 22 * scale)
+            .frame(width: 44.8, height: 44.8)
             .overlay {
-                VStack(spacing: 4) {
-                    HomeGlyph(kind.glyph, size: 18 * scale + 2)
-                        .foregroundStyle(palette.accentColor)
-                    if size.columns > 1 {
-                        Text(kind.title)
-                            .font(.ui(11, weight: .semibold))
-                            .foregroundStyle(palette.ink0Color)
-                    }
-                }
+                HomeGlyph(kind.glyph, size: 16.4)
+                    .foregroundStyle(palette.accentColor)
             }
             .accessibilityHidden(true)
     }
