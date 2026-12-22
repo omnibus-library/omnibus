@@ -628,6 +628,28 @@ class DefaultLibraryRepositoryTest : DescribeSpec({
             }
         }
 
+        it("reads favorite, defaulting to false") {
+            withMockServer { server ->
+                server.enqueue(
+                    reply(
+                        200,
+                        """
+                        [
+                            {"id":1,"owner_user_id":7,"kind":"manual","favorite":true},
+                            {"id":2,"owner_user_id":7,"kind":"manual","favorite":false},
+                            {"id":3,"owner_user_id":7,"kind":"manual"}
+                        ]
+                        """,
+                    ),
+                )
+
+                val previews = sut(server).getShelfPreviewsFlow().single()
+                    .shouldBeTypeOf<ShelfPreviewsResult.Success>().previews
+
+                previews.map { it.shelf.favorite } shouldBe listOf(true, false, false)
+            }
+        }
+
         context("when the shelf list fails") {
             it("TC-15: gives the failure") {
                 withMockServer { server ->

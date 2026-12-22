@@ -123,23 +123,27 @@ Tapping a widget's header SHALL open that area's screen. Tapping one item inside
 - **THEN** that shelf opens
 
 ### Requirement: Each widget loads, fails and empties on its own
-Each widget SHALL load its own data. While a widget loads it SHALL show a skeleton of its own size. If loading fails, it SHALL show its last cached data, or "Couldn't load · Retry" inside the widget when it has none. With nothing to show, it SHALL show a one-line nudge that opens the matching screen. One widget's state SHALL never block another.
+Each widget SHALL load its own data. While a widget loads it SHALL show a skeleton of its own size. If loading fails, it SHALL show its last cached data, or "Couldn't load" with a Retry action inside the widget when it has none. With nothing to show, it SHALL show a one-line nudge that opens the matching screen. One widget's state SHALL never block another.
 
 #### Scenario: One widget fails
 - **WHEN** the stats request fails and the other widgets load
-- **THEN** Stats shows its cached figures or "Couldn't load · Retry", and the rest of Home is unaffected
+- **THEN** Stats shows its cached figures or "Couldn't load" with a Retry action, and the rest of Home is unaffected
 
 #### Scenario: Empty widget
 - **WHEN** a reader belongs to no club
 - **THEN** the Clubs widget shows a nudge to join or start a club, and tapping it opens clubs
 
-### Requirement: You lists every section
-On iOS and Android, You SHALL be the way to everything in the app, and SHALL overlap Home on purpose. It SHALL have a "Browse the entire library" list of Library, Shelves, Series, Stats, Clubs, Wishlist and Requests, in that order, each opening its screen. Clubs SHALL be left out when an admin has turned clubs off, and Requests when the server has book requests off. Everything else on You, its settings included, SHALL stay as it was before this change.
+### Requirement: Stats stays reachable from You
+On iOS and Android, You SHALL have a Stats row that opens Stats, since Stats leaves the tab bar. Everything else on You, its settings included, SHALL stay as it was before this change, apart from the Start on Library toggle.
+
+#### Scenario: Stats widget removed
+- **WHEN** a reader removes the Stats widget from Home
+- **THEN** they can still open You and tap Stats
 
 #### Scenario: Library removed from Home
 - **WHEN** a reader removes the Library widget from Home
-- **THEN** Library is still reachable from You, and from its tab
+- **THEN** Library is still reachable from its tab
 
 #### Scenario: Requests off
 - **WHEN** the server has book requests off
-- **THEN** You has no Requests row
+- **THEN** You has no Requests row, as before

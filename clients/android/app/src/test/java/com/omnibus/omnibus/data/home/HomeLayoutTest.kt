@@ -1,0 +1,267 @@
+package com.omnibus.omnibus.data.home
+
+import com.omnibus.omnibus.testing.seeded
+import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import io.kotest.property.Exhaustive
+import io.kotest.property.arbitrary.arbitrary
+import io.kotest.property.checkAll
+import io.kotest.property.exhaustive.enum
+import io.kotest.property.exhaustive.of
+
+class HomeLayoutTest : DescribeSpec({
+
+    val everyKind = WidgetKind.entries.toSet()
+    val everyKey = WidgetKind.entries.joinToString(",") { "\"${it.key}\"" }
+    val allAvailable = AvailabilityContext(clubsDisabled = false, bookRequests = true, hasCamera = true)
+
+    fun stored(items: String, seen: String = everyKey, version: String = "\"version\":1") =
+        """{$version,"items":[$items],"seen":[$seen],"last_sizes":{}}"""
+
+    fun loaded(json: String, offered: Set<WidgetKind> = everyKind): DecodedLayout.Loaded =
+        decodeHomeLayout(json, offered).shouldBeInstanceOf<DecodedLayout.Loaded>()
+
+    describe("decoding a stored layout") {
+
+        context("when the stored text can't be read") {
+            // Scenario: home-layout-editing › Corrupt layout
+            it("resets for text that isn't a layout object") {
+                checkAll(Exhaustive.of("", "{", "not json", "[]", "null", "\"clubs\"", """{"version":1}""")) { text ->
+                    decodeHomeLayout(text, everyKind) shouldBe DecodedLayout.Reset
+                }
+            }
+        }
+
+        context("when the version is missing or newer than the app knows") {
+            it("resets for a missing version, one above the current, or one that isn't a number") {
+                checkAll(
+                    Exhaustive.of(
+                        """{"items":[],"seen":[]}""",
+                        """{"version":${HOME_LAYOUT_VERSION + 1},"items":[],"seen":[]}""",
+                        """{"version":"1","items":[],"seen":[]}""",
+                    ),
+                ) { text -> decodeHomeLayout(text, everyKind) shouldBe DecodedLayout.Reset }
+            }
+        }
+
+        context("when an item names an unknown kind") {
+            it("drops it and loads the rest") {
+                val json = stored("""{"kind":"authors","size":"1x1"},{"kind":"clubs","size":"2x1"}""")
+
+                loaded(json).layout.items shouldBe listOf(HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne))
+            }
+        }
+
+        context("when an item has a size its kind doesn't allow") {
+            it("drops it and loads the rest") {
+                checkAll(Exhaustive.of("""{"kind":"scanner","size":"2x2"}""", """{"kind":"search","size":"3x2"}""", """{"kind":"clubs","size":"4x4"}""")) { bad ->
+                    val json = stored("""$bad,{"kind":"stats","size":"1x1"}""")
+
+                    loaded(json).layout.items shouldBe listOf(HomeItem(WidgetKind.Stats, WidgetSize.OneByOne))
+                }
+            }
+        }
+
+        context("when a kind is listed twice") {
+            it("keeps the first and drops the second") {
+                val json = stored("""{"kind":"clubs","size":"2x1"},{"kind":"clubs","size":"3x1"}""")
+
+                loaded(json).layout.items shouldBe listOf(HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne))
+            }
+        }
+
+        context("when an item holds an option value its kind doesn't know") {
+            it("keeps the item and reads the option's default") {
+                val json = stored("""{"kind":"requests","size":"2x1","options":{"scope":"household"}}""")
+
+                val item = loaded(json).layout.items.single()
+
+                item.kind shouldBe WidgetKind.Requests
+                item.optionValue() shouldBe "mine"
+            }
+        }
+
+        context("when every item was removed") {
+            it("loads an empty layout rather than resetting") {
+                loaded(stored(items = "")).layout.items shouldBe emptyList()
+            }
+        }
+
+        context("when a kind is offered that the layout has never seen") {
+            // Scenario: home-layout-editing › New widget after an update
+            it("leaves the layout as it was and returns the kind as new") {
+                val json = stored("""{"kind":"clubs","size":"2x1"}""", seen = """"clubs"""")
+
+                val result = loaded(json, offered = setOf(WidgetKind.Clubs, WidgetKind.Series))
+
+                result.layout.items shouldBe listOf(HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne))
+                result.newKinds shouldBe setOf(WidgetKind.Series)
+            }
+
+            // Scenario: home-layout-editing › New widget after an update
+            it("offers the new kind in Add a Widget") {
+                val json = stored("""{"kind":"clubs","size":"2x1"}""", seen = """"clubs"""")
+
+                val layout = loaded(json).layout
+
+                addable(layout, allAvailable) shouldContain WidgetKind.Series
+            }
+        }
+
+        context("when a kind the layout has never seen isn't offered") {
+            it("returns no new kind") {
+                val json = stored("""{"kind":"clubs","size":"2x1"}""", seen = """"clubs"""")
+
+                loaded(json, offered = setOf(WidgetKind.Clubs)).newKinds shouldBe emptySet()
+            }
+        }
+    }
+
+    describe("encoding a layout") {
+        it("decodes back to the same layout for any layout") {
+            checkAll(seeded(), arbitrary { randomHomeLayout() }) { layout ->
+                loaded(encodeHomeLayout(layout)).layout shouldBe layout
+            }
+        }
+    }
+
+    describe("a widget's setting") {
+        it("reads Stats as minutes today until another figure is stored") {
+            HomeItem(WidgetKind.Stats, WidgetSize.TwoByOne).optionValue() shouldBe "minutes_today"
+        }
+    }
+
+    describe("the sizes a kind allows") {
+        // Scenario: home-widgets › Size picker for Scanner
+        it("is 1×1, 2×1 and 3×1 for Search and Scanner") {
+            checkAll(Exhaustive.of(WidgetKind.Search, WidgetKind.Scanner)) { kind ->
+                kind.sizes shouldBe listOf(WidgetSize.OneByOne, WidgetSize.TwoByOne, WidgetSize.ThreeByOne)
+            }
+        }
+
+        it("is all five for every other kind") {
+            checkAll(Exhaustive.enum<WidgetKind>()) { kind ->
+                if (kind != WidgetKind.Search && kind != WidgetKind.Scanner) kind.sizes shouldBe WidgetSize.entries
+            }
+        }
+    }
+
+    describe("what Home shows") {
+
+        context("when clubs are turned off") {
+            val clubsInTheMiddle = stored(
+                """{"kind":"stats","size":"2x1"},{"kind":"clubs","size":"3x1"},{"kind":"shelves","size":"3x1"}""",
+            )
+
+            // Scenario: home-widgets › Clubs turned off
+            it("hides Clubs while the saved layout keeps it at its size and place") {
+                val layout = loaded(clubsInTheMiddle).layout
+
+                visibleItems(layout, allAvailable.copy(clubsDisabled = true)).map { it.kind } shouldBe
+                    listOf(WidgetKind.Stats, WidgetKind.Shelves)
+                layout.items[1] shouldBe HomeItem(WidgetKind.Clubs, WidgetSize.ThreeByOne)
+            }
+
+            // Scenario: home-widgets › Clubs turned back on
+            it("shows Clubs again at its saved size and place once they are back") {
+                val layout = loaded(clubsInTheMiddle).layout
+
+                visibleItems(layout, allAvailable)[1] shouldBe HomeItem(WidgetKind.Clubs, WidgetSize.ThreeByOne)
+            }
+
+            it("doesn't offer Clubs in Add a Widget") {
+                val layout = loaded(stored(items = "")).layout
+
+                addable(layout, allAvailable.copy(clubsDisabled = true)) shouldNotContain WidgetKind.Clubs
+            }
+        }
+
+        context("when the device has no camera") {
+            val scannerOnHome = stored("""{"kind":"scanner","size":"1x1"}""")
+            val noCamera = allAvailable.copy(hasCamera = false)
+
+            it("hides Scanner from Home") {
+                visibleItems(loaded(scannerOnHome).layout, noCamera) shouldBe emptyList()
+            }
+
+            it("doesn't offer Scanner in Add a Widget") {
+                addable(loaded(stored(items = "")).layout, noCamera) shouldNotContain WidgetKind.Scanner
+            }
+        }
+    }
+
+    describe("Add a Widget") {
+        // Scenario: home-widgets › No duplicates
+        it("never lists a kind already on Home") {
+            checkAll(seeded(), arbitrary { randomHomeLayout() }, arbitrary { randomAvailabilityContext() }) { layout, context ->
+                addable(layout, context).filter { kind -> layout.items.any { it.kind == kind } } shouldBe emptyList()
+            }
+        }
+
+        it("lists every available kind that isn't on Home, removed ones included") {
+            checkAll(seeded(), arbitrary { randomHomeLayout() }, arbitrary { randomAvailabilityContext() }) { layout, context ->
+                val listed = addable(layout, context).toSet()
+                val placed = layout.items.map { it.kind }.toSet()
+
+                (listed + placed).containsAll(WidgetKind.entries.filter { available(it, context) }) shouldBe true
+            }
+        }
+    }
+
+    describe("the Starting Set") {
+
+        context("when everything is available") {
+            // Scenario: home-widgets › First launch
+            it("is Current Read 3×2, Clubs 2×1, Requests 1×1, Wishlist 1×1, Stats 2×1 and Shelves 3×1") {
+                startingSet(allAvailable).items shouldBe listOf(
+                    HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo),
+                    HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne),
+                    HomeItem(WidgetKind.Requests, WidgetSize.OneByOne),
+                    HomeItem(WidgetKind.Wishlist, WidgetSize.OneByOne),
+                    HomeItem(WidgetKind.Stats, WidgetSize.TwoByOne),
+                    HomeItem(WidgetKind.Shelves, WidgetSize.ThreeByOne),
+                )
+            }
+
+            // Scenario: home-widgets › First launch
+            it("leaves Library, Series, Search and Scanner waiting in Add a Widget, with no new kind") {
+                val layout = startingSet(allAvailable)
+
+                addable(layout, allAvailable) shouldBe
+                    listOf(WidgetKind.Library, WidgetKind.Series, WidgetKind.Search, WidgetKind.Scanner)
+                loaded(encodeHomeLayout(layout)).newKinds shouldBe emptySet()
+            }
+        }
+
+        context("when book requests are off") {
+            val noRequests = allAvailable.copy(bookRequests = false)
+
+            // Scenario: home-widgets › Requests off
+            it("has no Requests widget") {
+                visibleItems(startingSet(noRequests), noRequests).map { it.kind } shouldNotContain WidgetKind.Requests
+                startingSet(noRequests).items.map { it.kind } shouldNotContain WidgetKind.Requests
+            }
+
+            // Scenario: home-widgets › Requests off
+            it("doesn't offer Requests in Add a Widget") {
+                addable(startingSet(noRequests), noRequests) shouldNotContain WidgetKind.Requests
+            }
+
+            it("waits in Add a Widget as a new kind once book requests come on") {
+                val saved = encodeHomeLayout(startingSet(noRequests))
+
+                loaded(saved).newKinds shouldBe setOf(WidgetKind.Requests)
+                addable(loaded(saved).layout, allAvailable) shouldContain WidgetKind.Requests
+            }
+        }
+
+        context("when clubs are off") {
+            it("has no Clubs widget") {
+                startingSet(allAvailable.copy(clubsDisabled = true)).items.map { it.kind } shouldNotContain WidgetKind.Clubs
+            }
+        }
+    }
+})

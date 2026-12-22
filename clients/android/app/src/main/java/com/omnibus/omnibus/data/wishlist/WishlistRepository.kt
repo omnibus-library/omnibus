@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.data.wishlist
 
+import com.omnibus.omnibus.data.library.Book
 import kotlinx.coroutines.flow.Flow
 
 /** How a book came onto the wishlist, as the server records it. */
@@ -12,6 +13,24 @@ enum class WishlistSource { Scan, Detail, Manual, Search }
  * @property source How the book was added. Null for a token this app does not know.
  */
 data class WishlistEntry(val id: Long, val addedAtMillis: Long?, val source: WishlistSource?)
+
+/**
+ * A book on the reader's wishlist.
+ *
+ * @property arrived Whether the library now holds the book, in any format.
+ */
+data class WantedBook(val book: Book, val arrived: Boolean)
+
+/** The outcome of [WishlistRepository.wanted]. */
+sealed interface WishlistListResult {
+    /** The reader's wishlist, in the server's order. */
+    data class Success(val books: List<WantedBook>) : WishlistListResult
+
+    /** No server is saved, so no request was made. */
+    data object NoServer : WishlistListResult
+
+    data class Failed(val error: WishlistError) : WishlistListResult
+}
 
 /** What the app knows about one book's wishlist entry. */
 sealed interface WishlistState {
@@ -41,6 +60,9 @@ interface WishlistRepository {
      * fetch, so the first emission is [WishlistState.Unknown] and a blank uuid fails without a request.
      */
     fun getWishlistFlow(bookUuid: String): Flow<WishlistState>
+
+    /** The books on the reader's wishlist, each marked arrived once the library holds it. One request, never cached. */
+    suspend fun wanted(): WishlistListResult
 
     /**
      * The state [bookUuid] holds right now, read without starting a fetch. It is [WishlistState.Unknown] when nothing is

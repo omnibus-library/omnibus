@@ -73,7 +73,7 @@ internal fun MutableList<NavKey>.closeSwitching(route: SwitchingRoute) {
 }
 
 /**
- * Ends an Opening stage: the shell replaces the whole stack, so the reader lands on the Library tab with no history.
+ * Ends an Opening stage: the shell replaces the whole stack, so the reader lands on the shell's first tab (Home, or the Library while Start on Library is on) with no history.
  * A switch to a signed-out library ([reSignInLibraryId] non-null) lands on its re-sign-in screen instead (#372).
  */
 internal fun MutableList<NavKey>.finishOpening(reSignInLibraryId: String? = null) {

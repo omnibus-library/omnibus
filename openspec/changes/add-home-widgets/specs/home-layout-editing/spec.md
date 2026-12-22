@@ -7,18 +7,18 @@ How a reader changes their Home in the iOS and Android apps, and how the layout 
 ## ADDED Requirements
 
 ### Requirement: The pencil turns on edit mode
-Home SHALL have a pencil button that turns on edit mode, which replaces it with + and Done. In edit mode every widget SHALL show a − badge and a white outline. On iOS the widgets SHALL also jiggle, except the one whose size picker is open. Android SHALL not jiggle. With reduced motion on, iOS SHALL not jiggle either.
+Home SHALL have a pencil button that turns on edit mode, which replaces it with + and Done. In edit mode every widget SHALL show a − badge on its top left and an outline in the page's ink colour. On iOS the widgets SHALL also jiggle, except the one whose size picker is open. Android SHALL not jiggle. With reduced motion on, iOS SHALL not jiggle either.
 
 #### Scenario: Enter edit mode on iOS
 - **WHEN** a reader taps the pencil on iOS
-- **THEN** every widget shows a − badge and a white outline and jiggles, and the pencil becomes + and Done
+- **THEN** every widget shows a − badge and an outline in the page's ink and jiggles, and the pencil becomes + and Done
 
 #### Scenario: Reduced motion
 - **WHEN** the device has reduced motion on
 - **THEN** edit mode shows the badges and outlines without the jiggle
 
 ### Requirement: Tapping a widget in edit mode opens its size picker
-In edit mode, tapping a widget SHALL open its size picker: one choice per size the widget allows, each previewed with what that size adds, the current size marked. A widget with settings SHALL have an Options row under the sizes, showing the current setting and opening a menu of the others. On iOS the picker SHALL be a popover and on Android a bottom sheet. It SHALL NOT offer removal.
+In edit mode, tapping a widget SHALL open its size picker: one choice per size the widget allows, each previewed with what that size adds, the current size marked. A widget with settings SHALL have an Options row under the sizes, showing the current setting and opening a menu of its values, the current one marked. On iOS the picker SHALL be a popover and on Android a bottom sheet. It SHALL NOT offer removal.
 
 #### Scenario: Resize
 - **WHEN** a reader picks 3×1 for Clubs
@@ -26,7 +26,7 @@ In edit mode, tapping a widget SHALL open its size picker: one choice per size t
 
 #### Scenario: Options
 - **WHEN** a reader taps "Sort · Newest Added ›" in the Library picker and picks Title
-- **THEN** the Library widget shows its covers by Title and reads "Title" at its top right
+- **THEN** the Library widget shows its covers by Title and reads "TITLE" at its top right
 
 ### Requirement: Removed widgets go back to Add a Widget
 Tapping a widget's − badge SHALL remove it from Home. Add a Widget SHALL list every available widget that isn't on Home, the removed one included. Edit mode SHALL have no tray of removed widgets.

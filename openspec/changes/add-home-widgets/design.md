@@ -30,7 +30,7 @@ See proposal.md for the motivation and the four specs for the behaviour. The com
 **Goals:**
 - One layout model and one packing rule, implemented the same way on iOS and Android, so a layout means the same thing on a phone, a Fold and a Duo.
 - Every widget is a thin view over a feed that already exists. Only the request counts are new on the server.
-- Changing Home can never strand a section, cost a reader their data, or need the network.
+- Changing Home can never strand a screen (Stats stays on You, Library on its tab), cost a reader their data, or need the network.
 
 **Non-Goals:**
 - Syncing layouts between devices. A later change can lift the stored model to a `users` column, because the model is already plain JSON.
@@ -81,7 +81,7 @@ Rendering, Add a Widget and the Starting Set all pass through this filter. The s
 ### Widget states
 - Each widget owns a small loader that is cache-first: it shows the last good value immediately, then refreshes.
 - The cache is the client's existing response cache where one exists. Otherwise it is an in-memory copy for the session.
-- A failure with no cache shows "Couldn't load · Retry". Empty is decided per widget, from its data.
+- A failure with no cache shows "Couldn't load" with a Retry action. Empty is decided per widget, from its data.
 
 ### Editing
 - iOS draws the jiggle as a ±0.8° alternating rotation animation, and skips it under `accessibilityReduceMotion`. Android outlines only, which matches the Pixel launcher.

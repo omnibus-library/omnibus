@@ -278,4 +278,44 @@ class SearchScreenTest {
 
         assertEquals(listOf<SearchOpen>(SearchOpen.Route(SearchSeeAllRoute(SearchSectionKind.Books, "wood"))), opened)
     }
+
+    @Test
+    fun theFieldTakesFocusWhenAsked() {
+        var focused = 0
+        rule.setContent {
+            OmnibusTheme {
+                SearchScreenContent(
+                    uiState = SearchUIState(),
+                    onQueryChange = {},
+                    onClear = {},
+                    onRetry = {},
+                    onNoticeShown = {},
+                    onOpen = {},
+                    focusField = true,
+                    onFieldFocused = { focused++ },
+                )
+            }
+        }
+
+        rule.onNodeWithContentDescription(string(R.string.search_field_label)).assertIsFocused()
+        assertEquals(1, focused)
+    }
+
+    @Test
+    fun theFieldTakesNoFocusUnlessAsked() {
+        rule.setContent {
+            OmnibusTheme {
+                SearchScreenContent(
+                    uiState = SearchUIState(),
+                    onQueryChange = {},
+                    onClear = {},
+                    onRetry = {},
+                    onNoticeShown = {},
+                    onOpen = {},
+                )
+            }
+        }
+
+        rule.onNodeWithContentDescription(string(R.string.search_field_label)).assertIsNotFocused()
+    }
 }
