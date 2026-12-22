@@ -3,13 +3,9 @@ name: E2E
 on:
   push:
     branches: [main]
-  # No workflow-level `paths:` filter: this workflow must run on EVERY PR so
-  # its `e2e-required` gate always reports a status (a required check keyed on
-  # a path-filtered workflow never resolves on a PR that doesn't match, which
-  # blocks the merge forever). Path gating lives in the `changes` job below;
-  # the `playwright` shards skip when nothing E2E-relevant changed, and the gate
-  # treats skipped as pass. `workflow_dispatch` stays the force-run escape
-  # hatch for a PR that touches none of the E2E paths.
+  # No workflow-level `paths:` filter: the required `🔒 Playwright Required` gate must report
+  # on every PR (a path-filtered workflow never resolves). The `changes` job gates the
+  # shards instead; `workflow_dispatch` force-runs.
   pull_request:
     types: [opened, synchronize, reopened]
   workflow_dispatch:
@@ -59,9 +55,8 @@ jobs:
               - "flake.nix"
               - "scripts/fetch-fixtures.sh"
               - ".github/workflows/e2e.yml"
-  # A shard that misses the server binary builds it itself from the `omnibus-release`
-  # cargo bucket, so its Nix, pnpm and React setup overlaps the build instead of
-  # queueing behind it.
+  # A shard that misses the server binary builds it in the background while its pnpm and
+  # React setup run, instead of waiting on a separate build job.
   playwright:
     name: playwright (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: changes
@@ -79,9 +74,15 @@ jobs:
     env:
       CI: "1"
       CARGO_TARGET_DIR: ./target
-      TOTAL_SHARDS: "4"
     steps:
       - uses: actions/checkout@v7
+
+      # Every input of the binary (`koreader/` and the stoat png are embedded); keep the `changes` filter above in sync.
+      - name: Compute server cache key
+        id: server-key
+        run: |
+          key="server-bin-${{ runner.os }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'flake.lock', 'flake.nix', 'shared/**', 'server/**', 'db/**', 'mcp/**', 'koreader/**', 'frontend-js/src/assets/omnibus-stoat.png', '.github/workflows/e2e.yml') }}"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
 
       # Public-domain fixtures aren't in git — they're the fixtures-vN
       # release asset. Cache them so shards/pushes don't re-download 156 MB;
@@ -128,15 +129,6 @@ jobs:
           restore-keys: |
             playwright-node-modules-${{ runner.os }}-
 
-      # Covers every input that can change the binary: the lockfile, manifests, the
-      # crates it builds from, the KOReader plugin and share-page image it embeds, the
-      # flake (toolchain pin), this workflow. Keep the `changes` filter above in sync.
-      - name: Compute server cache key
-        id: server-key
-        run: |
-          key="server-bin-${{ runner.os }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'flake.lock', 'flake.nix', 'shared/**', 'server/**', 'db/**', 'mcp/**', 'koreader/**', 'frontend-js/src/assets/omnibus-stoat.png', '.github/workflows/e2e.yml') }}"
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-
       - name: Restore server cache
         id: server-cache
         uses: actions/cache/restore@v6
@@ -154,22 +146,16 @@ jobs:
           workspaces: ". -> target"
           shared-key: omnibus-release
           key: ${{ hashFiles('flake.lock', 'flake.nix') }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # Shard 1 alone saves the bucket, even when its tests fail: the compile is what it caches.
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 1 }}
+          cache-on-failure: true
 
-      - name: Build server
+      # Status file, not `wait`: the build outlives this step's shell.
+      - name: Start server build
         if: steps.server-cache.outputs.cache-hit != 'true'
-        run: nix develop --command cargo build --release --locked -p omnibus
-
-      # Explicit save: `Swatinem/rust-cache`'s post-step cleans `target/` before a combined
-      # cache action's post-step could save it (#319). The shards race to save one key;
-      # a loser's "already exists" must not fail it.
-      - name: Save server cache
-        if: steps.server-cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          path: target/release/omnibus
-          key: ${{ steps.server-key.outputs.key }}
+        run: |
+          nohup bash -c "nix develop .#e2e --command cargo build --release --locked -p omnibus >server-build.log 2>&1; echo \$? >server-build.status" >/dev/null 2>&1 &
+          disown
 
       - name: Install Playwright npm deps
         run: nix develop .#e2e --command bash -c 'set -euo pipefail; cd ui_tests/playwright && pnpm install --frozen-lockfile'
@@ -187,6 +173,25 @@ jobs:
       # OMNIBUS_VERSION is the build's version line, which the user menu spec reads.
       - name: Build React client
         run: nix develop .#e2e --command bash -c 'set -euo pipefail; cd frontend-js && pnpm install --frozen-lockfile && pnpm run generate && OMNIBUS_VERSION=v0.0.0 pnpm run build'
+
+      - name: Wait for server build
+        if: steps.server-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 30
+        run: |
+          while [ ! -s server-build.status ]; do sleep 5; done
+          cat server-build.log
+          exit "$(cat server-build.status)"
+
+      # Explicit save: `Swatinem/rust-cache`'s post-step cleans `target/` before a combined
+      # cache action's post-step could save it (#319). The shards race to save one key;
+      # a loser's "already exists" must not fail it.
+      - name: Save server cache
+        if: steps.server-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: target/release/omnibus
+          key: ${{ steps.server-key.outputs.key }}
 
       # Backgrounded with `nohup ... &` + `disown` so the server survives the
       # step's shell exit and the next step can poll it. It serves the React
@@ -211,7 +216,7 @@ jobs:
           nix develop .#e2e --command bash -c '
             set -euo pipefail
             cd ui_tests/playwright
-            PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000 pnpm exec playwright test --shard=${{ matrix.shard }}/${{ env.TOTAL_SHARDS }} --reporter=list,blob,junit
+            PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000 pnpm exec playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=list,blob,junit
           '
 
       # Test results → Codecov Test Analytics. `!cancelled()` so a shard's
