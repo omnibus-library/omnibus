@@ -80,19 +80,33 @@ func dropIndex(frames: [CGRect], point: CGPoint) -> Int {
 }
 
 /// The position in `items` to move `dragged` to with the finger at `point`, or nil to leave it: the
-/// widget under the finger's, taken only when the repacked grid puts `dragged` nearer the finger than
-/// it is now. Without that, a move that slides the other widget back under the finger swaps them back.
+/// widget under the finger's, if repacking there puts `dragged` nearer the finger than it is now, else
+/// the position whose repack puts it nearest, since first-fit can leave it where it was. A move that
+/// doesn't bring it nearer is refused, or a wider neighbour slides back under the finger and the two swap.
 func dropTarget(of dragged: HomeWidgetKind, in items: [HomeItem], at point: CGPoint, arrangement: HomeArrangement) -> Int? {
     guard let current = items.firstIndex(where: { $0.kind == dragged }) else { return nil }
-    let target = dropIndex(frames: arrangement.frames(for: items), point: point)
-    guard target != current, items.indices.contains(target) else { return nil }
-    var moved = items
-    moved.insert(moved.remove(at: current), at: target)
-    guard let here = arrangement.frames(for: [items[current]]).first,
-        let there = arrangement.rearranged(moved).frames(for: [items[current]]).first,
-        distance(from: point, to: there) < distance(from: point, to: here)
+    let under = dropIndex(frames: arrangement.frames(for: items), point: point)
+    guard under != current, items.indices.contains(under),
+        let here = arrangement.frames(for: [items[current]]).first
     else { return nil }
-    return target
+    let reach = distance(from: point, to: here)
+
+    func distanceAfter(_ target: Int) -> CGFloat? {
+        var moved = items
+        moved.insert(moved.remove(at: current), at: target)
+        guard let there = arrangement.rearranged(moved).frames(for: [items[current]]).first else { return nil }
+        return distance(from: point, to: there)
+    }
+
+    if let after = distanceAfter(under), after < reach { return under }
+    var best: Int?
+    var bestDistance = reach
+    for target in items.indices where target != current && target != under {
+        guard let after = distanceAfter(target), after < bestDistance else { continue }
+        best = target
+        bestDistance = after
+    }
+    return best
 }
 
 private func distance(from point: CGPoint, to frame: CGRect) -> CGFloat {

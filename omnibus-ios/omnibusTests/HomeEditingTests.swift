@@ -197,4 +197,41 @@ struct HomeDropTests {
         #expect(target == 5)
         #expect(kinds(moved).firstIndex(of: .currentRead) == 5)
     }
+
+    @Test("a 3x1 after three 1x1s moves to the first place when the finger is over the second")
+    func aThreeByOneMovesToTheFirstPlaceThoughTheSecondsWouldLeaveItOnItsOwnRow() {
+        let items = [item(.requests), item(.wishlist), item(.stats), item(.shelves, .threeByOne)]
+        let phone = onPhone(items)
+        let second = phone.frames(for: items)[1]
+
+        #expect(
+            dropTarget(of: .shelves, in: items, at: CGPoint(x: second.midX, y: second.midY), arrangement: phone) == 0)
+    }
+
+    @Test("a 2x1 dropped on the centre of the 3x1 after it stays put")
+    func aTwoByOneDroppedOnAThreeByOneItWouldFillTheSameCellsBesideStaysPut() {
+        let items = [item(.clubs, .twoByOne), item(.requests), item(.shelves, .threeByOne)]
+        let phone = onPhone(items)
+        let shelves = phone.frames(for: items)[2]
+
+        #expect(
+            dropTarget(of: .clubs, in: items, at: CGPoint(x: shelves.midX, y: shelves.midY), arrangement: phone) == nil)
+    }
+
+    @Test("a widget that has taken the first place is not moved again by the same drag")
+    func aWidgetMovedToTheFirstPlaceIsNotMovedAgainAtTheSamePoint() throws {
+        let items = [item(.requests), item(.wishlist), item(.stats), item(.shelves, .threeByOne)]
+        let phone = onPhone(items)
+        let second = phone.frames(for: items)[1]
+        let point = CGPoint(x: second.midX, y: second.midY)
+        let target = try #require(dropTarget(of: .shelves, in: items, at: point, arrangement: phone))
+
+        let moved = HomeLayout(items: items, seen: [], lastSizes: [:]).move(.shelves, to: target).items
+
+        #expect(dropTarget(of: .shelves, in: moved, at: point, arrangement: phone.rearranged(moved)) == nil)
+    }
+
+    private func onPhone(_ items: [HomeItem]) -> HomeArrangement {
+        HomeArrangement.resolve(size: CGSize(width: 402, height: 800), hinge: nil, items: items)
+    }
 }
