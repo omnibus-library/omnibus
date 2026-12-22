@@ -41,11 +41,14 @@ data class HomePage(val placements: List<Placement>, val rows: Int, val firstRow
 /** How Home lays its widgets out for a window. */
 sealed interface HomeArrangement {
 
+    /** The side of a square cell. */
+    val cell: Dp
+
     /** One continuous scroll of square cells [cell] wide, [rows] rows tall, empty ones included. */
-    data class Scroll(val placements: List<Placement>, val rows: Int, val cell: Dp) : HomeArrangement
+    data class Scroll(val placements: List<Placement>, val rows: Int, override val cell: Dp) : HomeArrangement
 
     /** Pages shown two side by side: even indexes leading, odd indexes trailing, [rowsPerPage] rows tall. */
-    data class Spreads(val pages: List<HomePage>, val rowsPerPage: Int, val cell: Dp) : HomeArrangement
+    data class Spreads(val pages: List<HomePage>, val rowsPerPage: Int, override val cell: Dp) : HomeArrangement
 }
 
 /** The side of a square cell on a page [pageWidth] wide. */
@@ -148,11 +151,6 @@ private fun rowTops(placements: List<Placement>, cell: Dp): (Int) -> Dp {
 /** A page as it sits on screen: its rows from [firstRow], its widgets in the page's own rows, and where its top leading corner is. */
 private class PageFrame(val page: Int, val firstRow: Int, val rows: Int, val placements: List<Placement>, val left: Dp, val top: Dp)
 
-private fun HomeArrangement.cellDp(): Dp = when (this) {
-    is HomeArrangement.Scroll -> cell
-    is HomeArrangement.Spreads -> cell
-}
-
 /** Every page of this arrangement: one run of cells, or pages side by side with the leading pages down the leading half. */
 private fun HomeArrangement.frames(): List<PageFrame> = when (this) {
     is HomeArrangement.Scroll -> listOf(PageFrame(page = 0, firstRow = 0, rows = rows, placements = placements, left = HomeMargin, top = 0.dp))
@@ -172,7 +170,6 @@ private fun HomeArrangement.frames(): List<PageFrame> = when (this) {
 
 /** Every widget's box for this arrangement. */
 internal fun HomeArrangement.cells(): List<GridCell> {
-    val cell = cellDp()
     return frames().flatMap { frame ->
         val rowTop = rowTops(frame.placements, cell)
         frame.placements.map { it.cellAt(cell, frame.left, frame.top, rowTop) }
@@ -181,7 +178,6 @@ internal fun HomeArrangement.cells(): List<GridCell> {
 
 /** How tall the grid is: as tall as its last row, empty rows included. */
 internal fun HomeArrangement.contentHeight(): Dp {
-    val cell = cellDp()
     return frames().maxOfOrNull { frame ->
         if (frame.rows == 0) 0.dp else frame.top + rowTops(frame.placements, cell)(frame.rows) - HomeGutter
     } ?: 0.dp
@@ -189,7 +185,6 @@ internal fun HomeArrangement.contentHeight(): Dp {
 
 /** Every cell of every row this arrangement shows, widgets' or not, in reading order within each page. */
 internal fun HomeArrangement.slots(): List<GridSlot> {
-    val cell = cellDp()
     return frames().flatMap { frame ->
         val rowTop = rowTops(frame.placements, cell)
         (0 until frame.rows).flatMap { row ->
@@ -208,7 +203,6 @@ internal fun HomeArrangement.slots(): List<GridSlot> {
  * is not a cell, so it never shows.
  */
 internal fun HomeArrangement.gapBoxes(lifted: HomeItem? = null, target: Placement? = null): List<DpRect> {
-    val cell = cellDp()
     return frames().flatMap { frame ->
         val rowTop = rowTops(frame.placements, cell)
         val taken = frame.placements.filter { it.item != lifted }.flatMap { it.coveredCells() }.toMutableSet()
@@ -224,7 +218,8 @@ internal fun HomeArrangement.gapBoxes(lifted: HomeItem? = null, target: Placemen
     }
 }
 
-private fun Placement.coveredCells(): List<Pair<Int, Int>> =
+/** The cells this placement covers, as (row, column). */
+internal fun Placement.coveredCells(): List<Pair<Int, Int>> =
     (0 until item.size.rows).flatMap { dr -> (0 until item.size.columns).map { dc -> (row + dr) to (column + dc) } }
 
 /** The runs of columns in [row] that [taken] leaves empty, each as its first column and how many columns it spans. */
@@ -245,7 +240,6 @@ private fun emptyRuns(row: Int, taken: Set<Pair<Int, Int>>): List<Pair<Int, Int>
 
 /** The box [target] would take, or null when its rows aren't all on one page of this arrangement. */
 internal fun HomeArrangement.boxOf(target: Placement): DpRect? {
-    val cell = cellDp()
     val frame = frames().firstOrNull {
         target.row >= it.firstRow && target.row + target.item.size.rows <= it.firstRow + it.rows
     } ?: return null
@@ -257,11 +251,7 @@ internal fun HomeArrangement.boxOf(target: Placement): DpRect? {
 internal fun HomeArrangement.covered(ignoring: Collection<HomeItem?>): Set<Triple<Int, Int, Int>> =
     frames().flatMap { frame ->
         frame.placements.filter { it.item !in ignoring }.flatMap { placement ->
-            (0 until placement.item.size.rows).flatMap { dr ->
-                (0 until placement.item.size.columns).map { dc ->
-                    Triple(frame.page, frame.firstRow + placement.row + dr, placement.column + dc)
-                }
-            }
+            placement.coveredCells().map { (row, column) -> Triple(frame.page, frame.firstRow + row, column) }
         }
     }.toSet()
 

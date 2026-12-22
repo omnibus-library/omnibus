@@ -26,10 +26,10 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - the Starting Set without clubs and without requests.
 - [x] 2.2 `Features/Home/HomePacker.swift`: `pack(items:columns:)` and `paginate(items:rowsPerPage:)`. Tests in `omnibusTests/HomePackerTests.swift`:
   - the shared table: Starting Set, Club First, Requests First, All Small and Big Picture at 3 columns;
-  - a later 1×1 backfilling a gap;
+  - a later 1×1 backfilling a gap (kept for the upgrade of an ordered layout; superseded by 6.1);
   - the Starting Set on one lone page, split 3 rows and 2;
   - the long iPhone Duo layout: pages 1 and 2 full, and a last page split into Series, then Scanner;
-  - a 3×2 pushed past a page break, with a later 1×1 filling the row it left;
+  - a 3×2 pushed past a page break, with a later 1×1 filling the row it left (superseded by 6.2 and 6.3: the row stays empty);
   - a one-row last page left whole;
   - one scroll under 600pt, and under four rows a page (a landscape phone);
   - the cell size growing to fill a tablet's page.
@@ -40,10 +40,10 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
   - the Stats figure → `StatsRange` mapping;
   - the Library sort passed on to the Library screen.
 - [x] 2.5 Edit mode: − badges, outlines, a jiggle that respects reduced motion, the size picker popover with its Options row, the empty + outline, the Add a Widget sheet with its size page, and long-press reordering. The layout is saved on Done. UI tests:
-  - resize Clubs to 3×1;
+  - resize Clubs to 3×1 (superseded by 6.3: resize Shelves to 3×2, since a size that doesn't fit is refused);
   - remove Stats and add it back from +, the size page starting on 2×1;
   - add Series at 2×1 from +;
-  - drag Current Read below Clubs;
+  - drag Current Read below Clubs (superseded by 6.3: drag Shelves down a row, leaving its row empty);
   - an offline edit that survives a relaunch.
 - [x] 2.6 `AccountView` gets a Stats row, beside its Requests row, and, under a Testing heading among its settings, the "Start on Library" toggle. Nothing else on You changes. UI tests: Stats opens from You, and the toggle brings back Library, Search, Stats, You.
 - [x] 2.7 Snapshot or screenshot tests of Home's Starting Set in Atrium, Pure Black, Light and Sepia, checked against the A2 Themes row.
@@ -75,9 +75,10 @@ Groups 2 and 3 shipped Home with first-fit packing. This group lets a reader lea
 - [x] 6.1 Save each widget's cell on iOS and Android: the layout becomes version 2, with a column and a row on each item, and an ordered (version 1) layout is placed once, in its order, and saved back on load. Tests (`HomeLayoutTests` and `HomeLayoutTest`, twin cases):
   - a version 1 layout is read first-fit in its order and marked upgraded;
   - a version 2 layout's cells are read as saved;
-  - an item with a missing, string or fractional column or row is dropped;
+  - an item whose column or row is missing, a string, a boolean, fractional or off the grid is dropped, and `1.0` reads as 1;
   - an item whose cells overlap another's or run past the 3 columns is kept;
   - the Starting Set's cells, and the layout surviving the store.
 - [x] 6.2 Android: widgets stay where they're put. `visiblePlacements`, first gap, paging by layout rows (`firstRow`), edits by cell (add, remove, resize, move, `nearestFit`), the drop target, and the screen and view model wired to them. Unit tests in `HomeLayoutTest`, `HomePackerTest`, `HomeEditorTest` and `HomeViewModelTest`, and device tests in `HomeEditModeTest`.
 - [x] 6.3 iOS: the twin of 6.2, with the same cases under the same names in `HomeLayoutTests`, `HomePackerTests`, `HomeEditingTests` and `HomeModelTests`, and `HomeEditUITests` rewritten where it encoded the old drag and resize.
 - [x] 6.4 Edit mode draws each run of empty cells as one dashed slot and the drop target in a stronger look, on both clients. Unit tests for the slots (`HomePackerTest` and `HomePackerTests`), and Android screenshot tests for Home with gaps, editing and not.
+- [ ] 6.5 Fold Gaps · iOS and Gaps · Android into Core, and add the Gap and Drop Slot parts to DS · Components, once this ships (omnibus-figma: Folding shipped work in).

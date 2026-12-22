@@ -17,7 +17,6 @@ class HomeLayoutTest : DescribeSpec({
 
     val everyKind = WidgetKind.entries.toSet()
     val everyKey = WidgetKind.entries.joinToString(",") { "\"${it.key}\"" }
-    val allAvailable = AvailabilityContext(clubsDisabled = false, bookRequests = true, hasCamera = true)
 
     // The default is an ordered list with no cells, which every older layout on a device is.
     fun stored(items: String, seen: String = everyKey, version: String = "\"version\":1") =
@@ -27,8 +26,6 @@ class HomeLayoutTest : DescribeSpec({
 
     fun loaded(json: String, offered: Set<WidgetKind> = everyKind): DecodedLayout.Loaded =
         decodeHomeLayout(json, offered).shouldBeInstanceOf<DecodedLayout.Loaded>()
-
-    fun at(kind: WidgetKind, size: WidgetSize, column: Int, row: Int) = Placement(HomeItem(kind, size), column, row)
 
     describe("decoding a stored layout") {
 
@@ -209,7 +206,7 @@ class HomeLayoutTest : DescribeSpec({
 
                 val layout = loaded(json).layout
 
-                addable(layout, allAvailable) shouldContain WidgetKind.Series
+                addable(layout, AllAvailable) shouldContain WidgetKind.Series
             }
         }
 
@@ -226,6 +223,12 @@ class HomeLayoutTest : DescribeSpec({
         it("decodes back to the same layout for any layout") {
             checkAll(seeded(), arbitrary { randomHomeLayout() }) { layout ->
                 loaded(encodeHomeLayout(layout)).layout shouldBe layout
+            }
+        }
+
+        it("decodes a widget back at the same cell for any cell on the grid") {
+            checkAll(seeded(), arbitrary { randomPlacement() }) { placement ->
+                loaded(encodeHomeLayout(homeLayoutOf(listOf(placement)))).layout.placements shouldBe listOf(placement)
             }
         }
 
@@ -270,7 +273,7 @@ class HomeLayoutTest : DescribeSpec({
             it("shows each widget at its saved cell, in reading order") {
                 val savedBackwards = homeLayoutOf(GapsPlacements.reversed())
 
-                visiblePlacements(savedBackwards, allAvailable) shouldBe GapsPlacements
+                visiblePlacements(savedBackwards, AllAvailable) shouldBe GapsPlacements
             }
 
             // Scenario: home-screen › A widget comes back to a filled cell
@@ -279,8 +282,18 @@ class HomeLayoutTest : DescribeSpec({
                     listOf(at(WidgetKind.Stats, WidgetSize.OneByOne, 0, 0), at(WidgetKind.Library, WidgetSize.OneByOne, 0, 0)),
                 )
 
-                visiblePlacements(layout, allAvailable) shouldBe
+                visiblePlacements(layout, AllAvailable) shouldBe
                     listOf(at(WidgetKind.Stats, WidgetSize.OneByOne, 0, 0), at(WidgetKind.Library, WidgetSize.OneByOne, 1, 0))
+            }
+
+            // Scenario: home-screen › A gap stays empty
+            it("leaves the cell beside a 2×1 empty when a later 1×1 sits under it") {
+                val layout = homeLayoutOf(
+                    listOf(at(WidgetKind.Clubs, WidgetSize.TwoByOne, 0, 0), at(WidgetKind.Wishlist, WidgetSize.OneByOne, 0, 1)),
+                )
+
+                visiblePlacements(layout, AllAvailable) shouldBe
+                    listOf(at(WidgetKind.Clubs, WidgetSize.TwoByOne, 0, 0), at(WidgetKind.Wishlist, WidgetSize.OneByOne, 0, 1))
             }
 
             it("shows a widget saved past the 3 columns at its first gap") {
@@ -288,7 +301,7 @@ class HomeLayoutTest : DescribeSpec({
                     listOf(at(WidgetKind.Clubs, WidgetSize.TwoByOne, 2, 0), at(WidgetKind.Stats, WidgetSize.OneByOne, 0, 0)),
                 )
 
-                visiblePlacements(layout, allAvailable) shouldBe
+                visiblePlacements(layout, AllAvailable) shouldBe
                     listOf(at(WidgetKind.Stats, WidgetSize.OneByOne, 0, 0), at(WidgetKind.Clubs, WidgetSize.TwoByOne, 1, 0))
             }
         }
@@ -301,11 +314,11 @@ class HomeLayoutTest : DescribeSpec({
                     at(WidgetKind.Shelves, WidgetSize.ThreeByOne, 0, 2),
                 ),
             )
-            val clubsOff = allAvailable.copy(clubsDisabled = true)
+            val ClubsOff = AllAvailable.copy(clubsDisabled = true)
 
             // Scenario: home-widgets › Clubs turned off
             it("leaves a hidden widget's cells empty, while the saved layout keeps it at its size and cell") {
-                visiblePlacements(clubsInTheMiddle, clubsOff) shouldBe listOf(
+                visiblePlacements(clubsInTheMiddle, ClubsOff) shouldBe listOf(
                     at(WidgetKind.Stats, WidgetSize.TwoByOne, 0, 0),
                     at(WidgetKind.Shelves, WidgetSize.ThreeByOne, 0, 2),
                 )
@@ -314,7 +327,7 @@ class HomeLayoutTest : DescribeSpec({
 
             // Scenario: home-widgets › Clubs turned back on
             it("shows Clubs again at its saved size and cell once they are back") {
-                visiblePlacements(clubsInTheMiddle, allAvailable)[1] shouldBe at(WidgetKind.Clubs, WidgetSize.ThreeByOne, 0, 1)
+                visiblePlacements(clubsInTheMiddle, AllAvailable)[1] shouldBe at(WidgetKind.Clubs, WidgetSize.ThreeByOne, 0, 1)
             }
 
             // Scenario: home-widgets › Clubs turned back on
@@ -323,20 +336,20 @@ class HomeLayoutTest : DescribeSpec({
                     listOf(at(WidgetKind.Stats, WidgetSize.OneByOne, 0, 0), at(WidgetKind.Clubs, WidgetSize.TwoByOne, 0, 0)),
                 )
 
-                visiblePlacements(taken, allAvailable) shouldBe
+                visiblePlacements(taken, AllAvailable) shouldBe
                     listOf(at(WidgetKind.Stats, WidgetSize.OneByOne, 0, 0), at(WidgetKind.Clubs, WidgetSize.TwoByOne, 1, 0))
             }
 
             it("doesn't offer Clubs in Add a Widget") {
                 val layout = loaded(stored(items = "")).layout
 
-                addable(layout, allAvailable.copy(clubsDisabled = true)) shouldNotContain WidgetKind.Clubs
+                addable(layout, AllAvailable.copy(clubsDisabled = true)) shouldNotContain WidgetKind.Clubs
             }
         }
 
         context("when the device has no camera") {
             val scannerOnHome = stored("""{"kind":"scanner","size":"1x1"}""")
-            val noCamera = allAvailable.copy(hasCamera = false)
+            val noCamera = AllAvailable.copy(hasCamera = false)
 
             it("hides Scanner from Home") {
                 visiblePlacements(loaded(scannerOnHome).layout, noCamera) shouldBe emptyList()
@@ -371,7 +384,7 @@ class HomeLayoutTest : DescribeSpec({
         context("when everything is available") {
             // Scenario: home-widgets › First launch
             it("is Current Read 3×2, Clubs 2×1, Requests 1×1, Wishlist 1×1, Stats 2×1 and Shelves 3×1") {
-                startingSet(allAvailable).items shouldBe listOf(
+                startingSet(AllAvailable).items shouldBe listOf(
                     HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo),
                     HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne),
                     HomeItem(WidgetKind.Requests, WidgetSize.OneByOne),
@@ -383,7 +396,7 @@ class HomeLayoutTest : DescribeSpec({
 
             // Scenario: home-widgets › First launch
             it("sits at the cells the A2 comp draws it at") {
-                startingSet(allAvailable).placements.map { Triple(it.item.kind, it.column, it.row) } shouldBe listOf(
+                startingSet(AllAvailable).placements.map { Triple(it.item.kind, it.column, it.row) } shouldBe listOf(
                     Triple(WidgetKind.CurrentRead, 0, 0),
                     Triple(WidgetKind.Clubs, 0, 2),
                     Triple(WidgetKind.Requests, 2, 2),
@@ -395,16 +408,16 @@ class HomeLayoutTest : DescribeSpec({
 
             // Scenario: home-widgets › First launch
             it("leaves Library, Series, Search and Scanner waiting in Add a Widget, with no new kind") {
-                val layout = startingSet(allAvailable)
+                val layout = startingSet(AllAvailable)
 
-                addable(layout, allAvailable) shouldBe
+                addable(layout, AllAvailable) shouldBe
                     listOf(WidgetKind.Library, WidgetKind.Series, WidgetKind.Search, WidgetKind.Scanner)
                 loaded(encodeHomeLayout(layout)).newKinds shouldBe emptySet()
             }
         }
 
         context("when book requests are off") {
-            val noRequests = allAvailable.copy(bookRequests = false)
+            val noRequests = AllAvailable.copy(bookRequests = false)
 
             // Scenario: home-widgets › Requests off
             it("has no Requests widget") {
@@ -421,17 +434,17 @@ class HomeLayoutTest : DescribeSpec({
                 val saved = encodeHomeLayout(startingSet(noRequests))
 
                 loaded(saved).newKinds shouldBe setOf(WidgetKind.Requests)
-                addable(loaded(saved).layout, allAvailable) shouldContain WidgetKind.Requests
+                addable(loaded(saved).layout, AllAvailable) shouldContain WidgetKind.Requests
             }
         }
 
         context("when clubs are off") {
             it("has no Clubs widget") {
-                startingSet(allAvailable.copy(clubsDisabled = true)).items.map { it.kind } shouldNotContain WidgetKind.Clubs
+                startingSet(AllAvailable.copy(clubsDisabled = true)).items.map { it.kind } shouldNotContain WidgetKind.Clubs
             }
 
             it("packs the widgets that are left, so no cell is held back for Clubs") {
-                startingSet(allAvailable.copy(clubsDisabled = true)).placements.map { Triple(it.item.kind, it.column, it.row) } shouldBe listOf(
+                startingSet(AllAvailable.copy(clubsDisabled = true)).placements.map { Triple(it.item.kind, it.column, it.row) } shouldBe listOf(
                     Triple(WidgetKind.CurrentRead, 0, 0),
                     Triple(WidgetKind.Requests, 0, 2),
                     Triple(WidgetKind.Wishlist, 1, 2),

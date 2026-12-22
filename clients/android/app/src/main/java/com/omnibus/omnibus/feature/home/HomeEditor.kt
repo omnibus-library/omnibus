@@ -108,10 +108,9 @@ internal fun HomeArrangement.dropTarget(lifted: HomeItem, topLeft: Offset, densi
         .minByOrNull { distance(it.box, topLeft, density) } ?: return null
     val taken = covered(ignoring = listOf(lifted, ignoring))
     val exists = slots.map { Triple(it.page, it.row, it.column) }.toSet()
-    val cells = (0 until lifted.size.rows).flatMap { dr ->
-        (0 until lifted.size.columns).map { dc -> Triple(nearest.page, nearest.row + dr, nearest.column + dc) }
-    }
-    return Placement(lifted, nearest.column, nearest.row).takeIf { cells.all { it in exists && it !in taken } }
+    val landing = Placement(lifted, nearest.column, nearest.row)
+    val cells = landing.coveredCells().map { (row, column) -> Triple(nearest.page, row, column) }
+    return landing.takeIf { cells.all { it in exists && it !in taken } }
 }
 
 private fun distance(box: DpRect, point: Offset, density: Float): Float =

@@ -138,11 +138,8 @@ func dropTarget(
     guard let anchor = nearest else { return nil }
     let taken = arrangement.covered(ignoring: [kind] + (ghost.map { [$0] } ?? []))
     let exists = Set(slots.map { GridCellKey(page: $0.page, row: $0.row, column: $0.column) })
-    for dr in 0..<lifted.size.rows {
-        for dc in 0..<lifted.size.columns {
-            let key = GridCellKey(page: anchor.page, row: anchor.row + dr, column: anchor.column + dc)
-            if !exists.contains(key) || taken.contains(key) { return nil }
-        }
-    }
-    return Placement(item: lifted, column: anchor.column, row: anchor.row)
+    let landing = Placement(item: lifted, column: anchor.column, row: anchor.row)
+    let cells = cellKeys(of: landing, page: anchor.page, firstRow: 0)
+    guard cells.allSatisfy({ exists.contains($0) && !taken.contains($0) }) else { return nil }
+    return landing
 }

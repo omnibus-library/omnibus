@@ -233,7 +233,6 @@ internal fun HomeScreenContent(
     var sizeSheet by rememberSaveable { mutableStateOf<WidgetKind?>(null) }
     var showsAddSheet by rememberSaveable { mutableStateOf(false) }
     var lifted by remember { mutableStateOf<Lifted?>(null) }
-    // Where the lifted widget lands if it is let go, or null when it lands nowhere. Nothing else moves while it is held.
     var target by remember { mutableStateOf<Placement?>(null) }
     val wash = uiState.wash?.let { book ->
         remember(book, palette.bg0) { homeWashColors(book.coverIdentity().tone, isLightGround(palette.bg0)) }
@@ -265,7 +264,6 @@ internal fun HomeScreenContent(
             )
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val placements = uiState.placements
-                // Edit mode puts the + outline after the last widget and leaves empty rows under it to drop a widget into.
                 val laidOut = if (uiState.editing) placements + placeAfter(AddSlot, placements) else placements
                 val rows = usedRows(placements) + if (uiState.editing) HOME_EDIT_ROWS else 0
                 val arrangement = remember(maxWidth, maxHeight, laidOut, rows) { homeArrangement(maxWidth, maxHeight, laidOut, rows) }

@@ -5,7 +5,7 @@ import com.omnibus.omnibus.data.auth.randomCurrentUser
 import com.omnibus.omnibus.data.clubs.ClubsError
 import com.omnibus.omnibus.data.clubs.ClubsResult
 import com.omnibus.omnibus.data.clubs.TestClubsRepository
-import com.omnibus.omnibus.data.home.AvailabilityContext
+import com.omnibus.omnibus.data.home.AllAvailable
 import com.omnibus.omnibus.data.home.DecodedLayout
 import com.omnibus.omnibus.data.home.GapsBeforePlacements
 import com.omnibus.omnibus.data.home.GapsPlacements
@@ -54,8 +54,6 @@ private fun authAs(bookRequests: Boolean) = TestAuthRepository().apply {
     currentUserState.value = randomCurrentUser().copy(bookRequests = bookRequests)
 }
 
-private val ReadyForEverything = AvailabilityContext(clubsDisabled = false, bookRequests = true, hasCamera = true)
-
 private fun HomeViewModel.kinds(): List<WidgetKind> = uiState.value.items.map { it.kind }
 
 private fun savedLayout(store: TestHomePreferencesStore): HomeLayout =
@@ -96,8 +94,8 @@ class HomeViewModelTest : DescribeSpec({
 
                 val vm = sut(store, authAs(bookRequests = true), clubs = clubsKnown())
 
-                vm.uiState.value.items shouldBe startingSet(ReadyForEverything).items
-                savedLayout(store) shouldBe startingSet(ReadyForEverything)
+                vm.uiState.value.items shouldBe startingSet(AllAvailable).items
+                savedLayout(store) shouldBe startingSet(AllAvailable)
             }
 
             it("shows no reset notice") {
@@ -124,7 +122,7 @@ class HomeViewModelTest : DescribeSpec({
 
                     auth.currentUserState.value = randomCurrentUser().copy(bookRequests = true)
 
-                    vm.kinds() shouldBe startingSet(ReadyForEverything).items.map { it.kind }
+                    vm.kinds() shouldBe startingSet(AllAvailable).items.map { it.kind }
                 }
 
                 it("gives up after a few seconds and starts without Requests") {
@@ -691,8 +689,8 @@ class HomeViewModelTest : DescribeSpec({
 
             val vm = sut(store, authAs(bookRequests = true), clubs = clubsKnown())
 
-            vm.uiState.value.items shouldBe startingSet(ReadyForEverything).items
-            savedLayout(store) shouldBe startingSet(ReadyForEverything)
+            vm.uiState.value.items shouldBe startingSet(AllAvailable).items
+            savedLayout(store) shouldBe startingSet(AllAvailable)
         }
 
         // Scenario: home-layout-editing › Corrupt layout

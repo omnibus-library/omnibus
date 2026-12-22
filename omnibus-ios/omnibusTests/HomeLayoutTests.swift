@@ -10,7 +10,6 @@ import Testing
 
 private let everyKind = Set(HomeWidgetKind.allCases)
 private let everyKey = HomeWidgetKind.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ",")
-private let allAvailable = AvailabilityContext(clubsDisabled: false, bookRequests: true, hasCamera: true)
 
 private struct NotLoaded: Error {}
 
@@ -284,14 +283,18 @@ struct HomeAvailabilityTests {
             Placement(item: HomeItem(kind: .shelves, size: .threeByOne), column: 0, row: 2),
         ])
 
-    private func at(_ kind: HomeWidgetKind, _ size: WidgetSize, _ column: Int, _ row: Int) -> Placement {
-        Placement(item: HomeItem(kind: kind, size: size), column: column, row: row)
-    }
-
     @Test("shows each widget at its saved cell, in reading order")
     func eachWidgetShowsAtItsSavedCellInReadingOrder() {
         let savedBackwards = homeLayout(of: gapsPlacements.reversed())
         #expect(visiblePlacements(savedBackwards, context: allAvailable) == gapsPlacements)
+    }
+
+    @Test("leaves the cell beside a 2x1 empty when a later 1x1 sits under it")
+    func aGapStaysEmpty() {
+        let layout = homeLayout(of: [at(.clubs, .twoByOne, 0, 0), at(.wishlist, .oneByOne, 0, 1)])
+        #expect(visiblePlacements(layout, context: allAvailable) == [
+            at(.clubs, .twoByOne, 0, 0), at(.wishlist, .oneByOne, 0, 1),
+        ])
     }
 
     @Test("shows a widget whose cells an earlier-listed one took at its first gap")

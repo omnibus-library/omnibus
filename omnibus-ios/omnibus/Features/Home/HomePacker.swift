@@ -172,10 +172,6 @@ func paginate(_ placements: [Placement], rowsPerPage requested: Int, rows: Int) 
     return Array(pages.dropLast()) + splitInTwo(last)
 }
 
-/// Cuts `placements` into pages over the rows they use.
-func paginate(_ placements: [Placement], rowsPerPage requested: Int) -> [HomePage] {
-    paginate(placements, rowsPerPage: requested, rows: usedRows(placements))
-}
 
 /// Splits `page` at the row boundary nearest its middle that no widget crosses, or keeps it whole when there is none.
 private func splitInTwo(_ page: HomePage) -> [HomePage] {
@@ -216,10 +212,6 @@ extension HomeArrangement {
             pageWidth: pageWidth, hinge: hinge)
     }
 
-    /// Arranges `placements` over the rows they use.
-    static func resolve(size: CGSize, hinge: ClosedRange<CGFloat>?, placements: [Placement]) -> HomeArrangement {
-        resolve(size: size, hinge: hinge, placements: placements, rows: usedRows(placements))
-    }
 
     private static func scrolled(_ placements: [Placement], rows: Int, width: CGFloat) -> HomeArrangement {
         .scroll(placements: placements, rows: rows, cell: cellSize(pageWidth: width))
@@ -364,7 +356,7 @@ extension HomeArrangement {
 }
 
 /// The cells `placement` covers, its rows counted from the page's own top and shifted down by `firstRow`.
-private func cellKeys(of placement: Placement, page: Int, firstRow: Int) -> [GridCellKey] {
+func cellKeys(of placement: Placement, page: Int, firstRow: Int) -> [GridCellKey] {
     var keys: [GridCellKey] = []
     for dr in 0..<placement.item.size.rows {
         for dc in 0..<placement.item.size.columns {

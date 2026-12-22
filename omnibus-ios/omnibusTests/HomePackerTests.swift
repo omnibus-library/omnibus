@@ -13,10 +13,6 @@ private func item(_ kind: HomeWidgetKind, _ size: WidgetSize) -> HomeItem {
     HomeItem(kind: kind, size: size)
 }
 
-private func at(_ kind: HomeWidgetKind, _ size: WidgetSize, row: Int, column: Int) -> Placement {
-    Placement(item: item(kind, size), column: column, row: row)
-}
-
 private func near(_ actual: CGFloat, _ expected: CGFloat) -> Bool {
     abs(actual - expected) < 0.01
 }
@@ -39,15 +35,15 @@ private func layoutRows(_ pages: [HomePage]) -> [Placement] {
 }
 
 private extension HomeArrangement {
-    var scroll: (placements: [Placement], rows: Int, cell: CGFloat)? {
-        guard case let .scroll(placements, rows, cell) = self else { return nil }
-        return (placements, rows, cell)
+    /// Arranges `placements` over the rows they use, as Home does outside edit mode.
+    static func resolve(size: CGSize, hinge: ClosedRange<CGFloat>?, placements: [Placement]) -> HomeArrangement {
+        resolve(size: size, hinge: hinge, placements: placements, rows: usedRows(placements))
     }
+}
 
-    var spreads: (pages: [HomePage], rowsPerPage: Int, cell: CGFloat, pageWidth: CGFloat, hinge: ClosedRange<CGFloat>?)? {
-        guard case let .spreads(pages, rowsPerPage, cell, pageWidth, hinge) = self else { return nil }
-        return (pages, rowsPerPage, cell, pageWidth, hinge)
-    }
+/// Cuts `placements` into pages over the rows they use.
+private func paginate(_ placements: [Placement], rowsPerPage: Int) -> [HomePage] {
+    paginate(placements, rowsPerPage: rowsPerPage, rows: usedRows(placements))
 }
 
 private let startingSetItems = [
@@ -96,12 +92,12 @@ private let comps: [PackedLayout] = [
     PackedLayout(
         name: "the Starting Set", items: startingSetItems,
         placements: [
-            at(.currentRead, .threeByTwo, row: 0, column: 0),
-            at(.clubs, .twoByOne, row: 2, column: 0),
-            at(.requests, .oneByOne, row: 2, column: 2),
-            at(.wishlist, .oneByOne, row: 3, column: 0),
-            at(.stats, .twoByOne, row: 3, column: 1),
-            at(.shelves, .threeByOne, row: 4, column: 0),
+            at(.currentRead, .threeByTwo, 0, 0),
+            at(.clubs, .twoByOne, 0, 2),
+            at(.requests, .oneByOne, 2, 2),
+            at(.wishlist, .oneByOne, 0, 3),
+            at(.stats, .twoByOne, 1, 3),
+            at(.shelves, .threeByOne, 0, 4),
         ]),
     PackedLayout(
         name: "Club First",
@@ -110,12 +106,12 @@ private let comps: [PackedLayout] = [
             item(.wishlist, .oneByOne), item(.stats, .twoByOne), item(.shelves, .threeByOne),
         ],
         placements: [
-            at(.clubs, .twoByOne, row: 0, column: 0),
-            at(.currentRead, .threeByTwo, row: 1, column: 0),
-            at(.requests, .oneByOne, row: 0, column: 2),
-            at(.wishlist, .oneByOne, row: 3, column: 0),
-            at(.stats, .twoByOne, row: 3, column: 1),
-            at(.shelves, .threeByOne, row: 4, column: 0),
+            at(.clubs, .twoByOne, 0, 0),
+            at(.currentRead, .threeByTwo, 0, 1),
+            at(.requests, .oneByOne, 2, 0),
+            at(.wishlist, .oneByOne, 0, 3),
+            at(.stats, .twoByOne, 1, 3),
+            at(.shelves, .threeByOne, 0, 4),
         ]),
     PackedLayout(
         name: "Requests First",
@@ -124,31 +120,31 @@ private let comps: [PackedLayout] = [
             item(.wishlist, .oneByOne), item(.stats, .twoByOne), item(.shelves, .threeByOne),
         ],
         placements: [
-            at(.requests, .oneByOne, row: 0, column: 0),
-            at(.currentRead, .threeByTwo, row: 1, column: 0),
-            at(.clubs, .twoByOne, row: 0, column: 1),
-            at(.wishlist, .oneByOne, row: 3, column: 0),
-            at(.stats, .twoByOne, row: 3, column: 1),
-            at(.shelves, .threeByOne, row: 4, column: 0),
+            at(.requests, .oneByOne, 0, 0),
+            at(.currentRead, .threeByTwo, 0, 1),
+            at(.clubs, .twoByOne, 1, 0),
+            at(.wishlist, .oneByOne, 0, 3),
+            at(.stats, .twoByOne, 1, 3),
+            at(.shelves, .threeByOne, 0, 4),
         ]),
     PackedLayout(
         name: "All Small",
         items: HomeWidgetKind.allCases.map { item($0, .oneByOne) },
         placements: HomeWidgetKind.allCases.enumerated().map { index, kind in
-            at(kind, .oneByOne, row: index / 3, column: index % 3)
+            at(kind, .oneByOne, index % 3, index / 3)
         }),
     PackedLayout(
         name: "Big Picture", items: bigPicture,
         placements: [
-            at(.currentRead, .threeByTwo, row: 0, column: 0),
-            at(.library, .twoByTwo, row: 2, column: 0),
-            at(.requests, .oneByOne, row: 2, column: 2),
-            at(.wishlist, .oneByOne, row: 3, column: 2),
-            at(.stats, .threeByOne, row: 4, column: 0),
-            at(.series, .threeByTwo, row: 5, column: 0),
-            at(.shelves, .twoByTwo, row: 7, column: 0),
-            at(.search, .oneByOne, row: 7, column: 2),
-            at(.scanner, .oneByOne, row: 8, column: 2),
+            at(.currentRead, .threeByTwo, 0, 0),
+            at(.library, .twoByTwo, 0, 2),
+            at(.requests, .oneByOne, 2, 2),
+            at(.wishlist, .oneByOne, 2, 3),
+            at(.stats, .threeByOne, 0, 4),
+            at(.series, .threeByTwo, 0, 5),
+            at(.shelves, .twoByTwo, 0, 7),
+            at(.search, .oneByOne, 2, 7),
+            at(.scanner, .oneByOne, 2, 8),
         ]),
 ]
 
@@ -167,9 +163,9 @@ struct HomePackingTests {
     func aLater1x1BackfillsBesideA2x1() {
         let items = [item(.clubs, .twoByOne), item(.shelves, .threeByOne), item(.wishlist, .oneByOne)]
         #expect(pack(items) == [
-            at(.clubs, .twoByOne, row: 0, column: 0),
-            at(.shelves, .threeByOne, row: 1, column: 0),
-            at(.wishlist, .oneByOne, row: 0, column: 2),
+            at(.clubs, .twoByOne, 0, 0),
+            at(.shelves, .threeByOne, 0, 1),
+            at(.wishlist, .oneByOne, 2, 0),
         ])
     }
 }
@@ -185,9 +181,9 @@ struct HomePaginationTests {
         ])
         #expect(pages.map(\.rows) == [3, 2])
         #expect(pages[1].placements == [
-            at(.wishlist, .oneByOne, row: 0, column: 0),
-            at(.stats, .twoByOne, row: 0, column: 1),
-            at(.shelves, .threeByOne, row: 1, column: 0),
+            at(.wishlist, .oneByOne, 0, 0),
+            at(.stats, .twoByOne, 1, 0),
+            at(.shelves, .threeByOne, 0, 1),
         ])
     }
 
@@ -195,8 +191,8 @@ struct HomePaginationTests {
     func aLongLayoutFillsPagesOneAndTwoThenSplitsSeriesAndScanner() {
         let pages = paginate(pack(longLayout), rowsPerPage: 4)
         #expect(pages.map(\.rows) == [4, 4, 2, 1])
-        #expect(pages[2].placements == [at(.series, .threeByTwo, row: 0, column: 0)])
-        #expect(pages[3].placements == [at(.scanner, .oneByOne, row: 0, column: 0)])
+        #expect(pages[2].placements == [at(.series, .threeByTwo, 0, 0)])
+        #expect(pages[3].placements == [at(.scanner, .oneByOne, 0, 0)])
     }
 
     @Test("pages are listed in order, the leading screen holding the odd ones")
@@ -215,8 +211,8 @@ struct HomePaginationTests {
         #expect(pages[0].rows == 3)
         #expect(pages[1].firstRow == 3)
         #expect(pages[1].placements == [
-            at(.library, .threeByTwo, row: 0, column: 0),
-            at(.wishlist, .oneByOne, row: 2, column: 0),
+            at(.library, .threeByTwo, 0, 0),
+            at(.wishlist, .oneByOne, 0, 2),
         ])
     }
 
@@ -231,11 +227,11 @@ struct HomePaginationTests {
 
     @Test("an empty row takes a row of its page")
     func anEmptyRowTakesARowOfItsPage() {
-        let placements = [at(.stats, .twoByOne, row: 0, column: 0), at(.currentRead, .threeByTwo, row: 2, column: 0)]
+        let placements = [at(.stats, .twoByOne, 0, 0), at(.currentRead, .threeByTwo, 0, 2)]
         let pages = paginate(placements, rowsPerPage: 4)
         #expect(pages.map(\.rows) == [2, 2])
         #expect(pages.map(\.firstRow) == [0, 2])
-        #expect(pages[1].placements == [at(.currentRead, .threeByTwo, row: 0, column: 0)])
+        #expect(pages[1].placements == [at(.currentRead, .threeByTwo, 0, 0)])
     }
 
     @Test("rows edit mode adds take rows of the last page")
@@ -554,7 +550,7 @@ struct HomeOutlineTests {
     @Test("is beside the last widget when its row has room")
     func isBesideTheLastWidgetWhenItsRowHasRoom() {
         #expect(
-            placeAfter(outline, in: [at(.clubs, .twoByOne, row: 0, column: 0)])
+            placeAfter(outline, in: [at(.clubs, .twoByOne, 0, 0)])
                 == Placement(item: outline, column: 2, row: 0))
     }
 

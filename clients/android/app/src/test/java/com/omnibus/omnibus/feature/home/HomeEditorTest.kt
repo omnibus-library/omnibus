@@ -2,7 +2,8 @@ package com.omnibus.omnibus.feature.home
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
-import com.omnibus.omnibus.data.home.AvailabilityContext
+import com.omnibus.omnibus.data.home.AllAvailable
+import com.omnibus.omnibus.data.home.ClubsOff
 import com.omnibus.omnibus.data.home.GapsBeforePlacements
 import com.omnibus.omnibus.data.home.GapsPlacements
 import com.omnibus.omnibus.data.home.HomeItem
@@ -11,6 +12,7 @@ import com.omnibus.omnibus.data.home.Placement
 import com.omnibus.omnibus.data.home.StepsPlacements
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.data.home.at
 import com.omnibus.omnibus.data.home.homeLayoutOf
 import com.omnibus.omnibus.data.home.pack
 import com.omnibus.omnibus.data.home.startingSet
@@ -20,13 +22,8 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 
-private val AllAvailable = AvailabilityContext(clubsDisabled = false, bookRequests = true, hasCamera = true)
-private val ClubsOff = AllAvailable.copy(clubsDisabled = true)
-
 private fun item(kind: WidgetKind, size: WidgetSize = WidgetSize.OneByOne, options: Map<String, String> = emptyMap()) =
     HomeItem(kind, size, options)
-
-private fun at(kind: WidgetKind, size: WidgetSize, column: Int, row: Int) = Placement(item(kind, size), column, row)
 
 private fun layout(vararg items: HomeItem, seen: Set<WidgetKind> = emptySet(), lastSizes: Map<WidgetKind, WidgetSize> = emptyMap()) =
     HomeLayout(pack(items.toList()), seen, lastSizes)
@@ -191,6 +188,15 @@ class HomeEditorTest : DescribeSpec({
 
             after.placements.first { it.item.kind == WidgetKind.Library } shouldBe at(WidgetKind.Library, WidgetSize.OneByOne, 1, 0)
             after.placements.first { it.item.kind == WidgetKind.Clubs } shouldBe at(WidgetKind.Clubs, WidgetSize.TwoByOne, 1, 0)
+        }
+
+        // Scenario: home-layout-editing › Remove and restore
+        it("puts a removed widget back in its old cells while nothing else covers them") {
+            val removed = homeLayoutOf(GapsPlacements).remove(WidgetKind.Stats, AllAvailable)
+
+            val restored = removed.add(WidgetKind.Stats, WidgetSize.TwoByOne, AllAvailable)
+
+            restored.placements.first { it.item.kind == WidgetKind.Stats } shouldBe at(WidgetKind.Stats, WidgetSize.TwoByOne, 0, 1)
         }
 
         // Scenario: home-widgets › No duplicates
@@ -375,10 +381,9 @@ class HomeEditorTest : DescribeSpec({
             }
 
             it("takes the + outline's cell") {
-                val outline = item(WidgetKind.Scanner, WidgetSize.OneByOne, mapOf("slot" to "add"))
-                val grid = phone(GapsPlacements, extra = listOf(placeAfter(outline, GapsPlacements)))
+                val grid = phone(GapsPlacements, extra = listOf(placeAfter(AddSlot, GapsPlacements)))
 
-                grid.dropTarget(library, grid.topLeftOf(column = 0, row = 6), ignoring = outline) shouldBe Placement(library, column = 0, row = 6)
+                grid.dropTarget(library, grid.topLeftOf(column = 0, row = 6), ignoring = AddSlot) shouldBe Placement(library, column = 0, row = 6)
             }
 
             it("scales the widget's corner by the density, as a drag reports it in pixels") {

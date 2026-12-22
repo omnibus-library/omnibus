@@ -123,7 +123,6 @@ internal fun HomeGrid(
     val landing = remember(arrangement, editing?.target) {
         editing?.target?.let { target -> arrangement.boxOf(target)?.let { box -> target to box } }
     }
-    // Edit mode shows every run of empty cells as a dashed slot, and the cells the lifted widget would take as a stronger one.
     val gaps = remember(arrangement, lifted?.item, editing?.target) {
         if (editing == null) emptyList() else arrangement.gapBoxes(lifted?.item, editing.target)
     }
@@ -198,6 +197,8 @@ private fun Modifier.editSemantics(item: HomeItem, editing: GridEditing): Modifi
     val change = stringResource(R.string.home_edit_change_size)
     val earlier = stringResource(R.string.home_edit_move_earlier)
     val later = stringResource(R.string.home_edit_move_later)
+    val cellBefore = editing.moveTarget(item, false)
+    val cellAfter = editing.moveTarget(item, true)
     return clearAndSetSemantics {
         testTag = widgetTag(item.kind)
         contentDescription = name
@@ -206,14 +207,18 @@ private fun Modifier.editSemantics(item: HomeItem, editing: GridEditing): Modifi
             true
         }
         customActions = listOfNotNull(
-            CustomAccessibilityAction(earlier) {
-                editing.moveTarget(item, false)?.let(editing.onMoveTo)
-                true
-            }.takeIf { editing.moveTarget(item, false) != null },
-            CustomAccessibilityAction(later) {
-                editing.moveTarget(item, true)?.let(editing.onMoveTo)
-                true
-            }.takeIf { editing.moveTarget(item, true) != null },
+            cellBefore?.let { to ->
+                CustomAccessibilityAction(earlier) {
+                    editing.onMoveTo(to)
+                    true
+                }
+            },
+            cellAfter?.let { to ->
+                CustomAccessibilityAction(later) {
+                    editing.onMoveTo(to)
+                    true
+                }
+            },
         )
     }
 }

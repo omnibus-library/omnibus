@@ -8,9 +8,7 @@ import Testing
 
 @testable import omnibus
 
-private let allAvailable = AvailabilityContext(clubsDisabled: false, bookRequests: true, hasCamera: true)
 private let requestsOff = AvailabilityContext(clubsDisabled: false, bookRequests: false, hasCamera: true)
-private let clubsOff = AvailabilityContext(clubsDisabled: true, bookRequests: true, hasCamera: true)
 
 private func scratchDefaults() -> UserDefaults {
     let name = "omnibus.tests.homeModel.\(UUID().uuidString)"

@@ -7,17 +7,10 @@ import Testing
 
 @testable import omnibus
 
-private let allAvailable = AvailabilityContext(clubsDisabled: false, bookRequests: true, hasCamera: true)
-private let clubsOff = AvailabilityContext(clubsDisabled: true, bookRequests: true, hasCamera: true)
-
 private func item(
     _ kind: HomeWidgetKind, _ size: WidgetSize = .oneByOne, options: [String: String] = [:]
 ) -> HomeItem {
     HomeItem(kind: kind, size: size, options: options)
-}
-
-private func at(_ kind: HomeWidgetKind, _ size: WidgetSize, _ column: Int, _ row: Int) -> Placement {
-    Placement(item: item(kind, size), column: column, row: row)
 }
 
 private func layout(
@@ -180,6 +173,14 @@ struct HomeAddTests {
         let clubs = try #require(after.placements.first { $0.item.kind == .clubs })
         #expect(library == at(.library, .oneByOne, 1, 0))
         #expect(clubs == at(.clubs, .twoByOne, 1, 0))
+    }
+
+    @Test("puts a removed widget back in its old cells while nothing else covers them")
+    func addPutsARemovedWidgetBackInItsOldCells() throws {
+        let removed = homeLayout(of: gapsPlacements).remove(.stats, context: allAvailable)
+        let restored = removed.add(.stats, size: .twoByOne, context: allAvailable)
+        let stats = try #require(restored.placements.first { $0.item.kind == .stats })
+        #expect(stats == at(.stats, .twoByOne, 0, 1))
     }
 
     @Test("ignores a widget that is already on Home")
@@ -375,11 +376,11 @@ struct HomeDropTests {
     @Test("on the other page is that page's cells, counted in layout rows")
     func aDropOnTheOtherPageIsThatPagesCellsInLayoutRows() throws {
         let grid = pages()
-        let spreads = try #require(grid.spreadPages)
+        let spreads = try #require(grid.spreads)
         let corner = try topLeft(of: 0, 6, in: grid)
         #expect(
             dropTarget(of: .clubs, topLeft: corner, arrangement: grid, ignoring: nil)
-                == Placement(item: item(.clubs, .twoByTwo), column: 0, row: spreads[1].firstRow + 2))
+                == Placement(item: item(.clubs, .twoByTwo), column: 0, row: spreads.pages[1].firstRow + 2))
     }
 
     /// Two pages of four rows: three full rows, a gap row, then a 2x2 that starts the second page.
@@ -389,12 +390,5 @@ struct HomeDropTests {
         return HomeArrangement.resolve(
             size: CGSize(width: 851, height: 560), hinge: nil, placements: placements,
             rows: usedRows(placements) + homeEditRows)
-    }
-}
-
-private extension HomeArrangement {
-    var spreadPages: [HomePage]? {
-        guard case let .spreads(pages, _, _, _, _) = self else { return nil }
-        return pages
     }
 }

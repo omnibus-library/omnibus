@@ -9,6 +9,7 @@ import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.Placement
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.data.home.at
 import com.omnibus.omnibus.data.home.pack
 import com.omnibus.omnibus.data.home.randomHomeItem
 import com.omnibus.omnibus.testing.randomInt
@@ -26,8 +27,6 @@ import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.of
 
 private fun item(kind: WidgetKind, size: WidgetSize) = HomeItem(kind, size)
-
-private fun at(kind: WidgetKind, size: WidgetSize, row: Int, column: Int) = Placement(item(kind, size), column, row)
 
 private val OneByOne = WidgetSize.OneByOne
 private val TwoByOne = WidgetSize.TwoByOne
@@ -485,22 +484,20 @@ class HomePackerTest : DescribeSpec({
     }
 
     describe("where the + outline sits") {
-        val outline = item(WidgetKind.Scanner, OneByOne)
-
         it("is beside the last widget when its row has room") {
-            placeAfter(outline, listOf(at(WidgetKind.Clubs, TwoByOne, row = 0, column = 0))) shouldBe Placement(outline, column = 2, row = 0)
+            placeAfter(AddSlot, listOf(at(WidgetKind.Clubs, TwoByOne, row = 0, column = 0))) shouldBe Placement(AddSlot, column = 2, row = 0)
         }
 
         it("is at the start of the next row when the last widget's row is full") {
-            placeAfter(outline, pack(StartingSet)) shouldBe Placement(outline, column = 0, row = 5)
+            placeAfter(AddSlot, pack(StartingSet)) shouldBe Placement(AddSlot, column = 0, row = 5)
         }
 
         it("is under a last widget that is two rows tall, which covers its row to the last column") {
-            placeAfter(outline, GapsPlacements) shouldBe Placement(outline, column = 0, row = 6)
+            placeAfter(AddSlot, GapsPlacements) shouldBe Placement(AddSlot, column = 0, row = 6)
         }
 
         it("is the first cell on an empty Home") {
-            placeAfter(outline, emptyList()) shouldBe Placement(outline, column = 0, row = 0)
+            placeAfter(AddSlot, emptyList()) shouldBe Placement(AddSlot, column = 0, row = 0)
         }
     }
 
@@ -534,8 +531,7 @@ class HomePackerTest : DescribeSpec({
 
         // Scenario: home-layout-editing › Room below the last widget
         it("the + outline's cell is not a slot") {
-            val outline = item(WidgetKind.Scanner, OneByOne)
-            val scroll = phone(GapsPlacements + placeAfter(outline, GapsPlacements), 8)
+            val scroll = phone(GapsPlacements + placeAfter(AddSlot, GapsPlacements), 8)
 
             val inTheOutlinesRow = scroll.gapBoxes().filter { box -> box.top == scroll.slotsBox(0, 0, 6).top }
 
