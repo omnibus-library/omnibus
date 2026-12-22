@@ -7,25 +7,28 @@ import com.omnibus.omnibus.data.home.HomeLayout
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.data.home.option
+import com.omnibus.omnibus.data.home.pack
 import kotlin.math.hypot
 import kotlin.math.max
 
 // The edits Home's edit mode makes. Each is pure and returns a new layout, and one that can't apply returns the layout as it was.
+// Until Home places widgets by cell, an edit that changes the order or a size packs the new order again.
 
 /** Takes [kind] off Home and remembers the size it had, so Add a Widget starts on it. */
 fun HomeLayout.remove(kind: WidgetKind): HomeLayout {
     val item = items.firstOrNull { it.kind == kind } ?: return this
-    return copy(items = items - item, lastSizes = lastSizes + (kind to item.size))
+    return copy(placements = pack(items - item), lastSizes = lastSizes + (kind to item.size))
 }
 
 /** Gives [kind] the size [size], which its kind must allow. */
 fun HomeLayout.resize(kind: WidgetKind, size: WidgetSize): HomeLayout =
-    if (size !in kind.sizes || items.none { it.kind == kind }) this else copy(items = items.map { if (it.kind == kind) it.copy(size = size) else it })
+    if (size !in kind.sizes || items.none { it.kind == kind }) this else copy(placements = pack(items.map { if (it.kind == kind) it.copy(size = size) else it }))
 
 /** Stores [value] under [key] for [kind], when that is a setting its kind offers and a value it takes. */
 fun HomeLayout.setOption(kind: WidgetKind, key: String, value: String): HomeLayout {
     val option = kind.option?.takeIf { it.key == key && value in it.values } ?: return this
-    return copy(items = items.map { if (it.kind == kind) it.copy(options = it.options + (option.key to value)) else it })
+    val withOption = { item: HomeItem -> item.copy(options = item.options + (option.key to value)) }
+    return copy(placements = placements.map { if (it.item.kind == kind) it.copy(item = withOption(it.item)) else it })
 }
 
 /** Adds [kind] last at [size], marking it seen. Does nothing when it is already on Home or its kind doesn't allow [size]. */
@@ -33,13 +36,13 @@ fun HomeLayout.add(kind: WidgetKind, size: WidgetSize): HomeLayout =
     if (items.any { it.kind == kind } || size !in kind.sizes) {
         this
     } else {
-        copy(items = items + HomeItem(kind, size), seen = seen + kind, lastSizes = lastSizes - kind)
+        copy(placements = pack(items + HomeItem(kind, size)), seen = seen + kind, lastSizes = lastSizes - kind)
     }
 
 /** Puts [kind] at [toIndex] of the stored order, which counts hidden widgets too, so one keeps its slot through a reorder. */
 fun HomeLayout.move(kind: WidgetKind, toIndex: Int): HomeLayout {
     val item = items.firstOrNull { it.kind == kind } ?: return this
-    return copy(items = items.movedTo(item, toIndex))
+    return copy(placements = pack(items.movedTo(item, toIndex)))
 }
 
 /** This list with [item] at [position] among the others, which keep their order. A position past either end is clamped. */

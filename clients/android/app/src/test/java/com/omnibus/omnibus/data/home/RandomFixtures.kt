@@ -17,12 +17,12 @@ fun randomHomeItem(kind: WidgetKind = randomWidgetKind()): HomeItem {
     )
 }
 
-/** A layout holding each of a random subset of kinds once, every placed kind seen, plus some removed kinds' last sizes. */
+/** A layout holding each of a random subset of kinds once, packed onto the grid, every placed kind seen, plus some removed kinds' last sizes. */
 fun randomHomeLayout(): HomeLayout {
     val placed = WidgetKind.entries.filter { randomBoolean() }.shuffled(TEST_RANDOM)
     val seen = placed.toSet() + WidgetKind.entries.filter { randomBoolean() }
     return HomeLayout(
-        items = placed.map { randomHomeItem(it) },
+        placements = pack(placed.map { randomHomeItem(it) }),
         seen = seen,
         lastSizes = (seen - placed.toSet()).filter { randomBoolean() }.associateWith { randomOf(it.sizes) },
     )

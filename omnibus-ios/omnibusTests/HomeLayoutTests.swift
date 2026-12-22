@@ -14,17 +14,26 @@ private let allAvailable = AvailabilityContext(clubsDisabled: false, bookRequest
 
 private struct NotLoaded: Error {}
 
+/// The default is an ordered list with no cells, which every older layout on a device is.
 private func stored(_ items: String, seen: String? = nil, version: String = "\"version\":1") -> String {
     #"{\#(version),"items":[\#(items)],"seen":[\#(seen ?? everyKey)],"last_sizes":{}}"#
 }
 
+private func storedWithCells(_ items: String) -> String {
+    stored(items, version: "\"version\":2")
+}
+
 private func loaded(
     _ json: String, offered: Set<HomeWidgetKind> = everyKind
-) throws -> (layout: HomeLayout, newKinds: Set<HomeWidgetKind>) {
-    guard case let .loaded(layout, newKinds) = decodeHomeLayout(json, offered: offered) else {
+) throws -> (layout: HomeLayout, newKinds: Set<HomeWidgetKind>, upgraded: Bool) {
+    guard case let .loaded(layout, newKinds, upgraded) = decodeHomeLayout(json, offered: offered) else {
         throw NotLoaded()
     }
-    return (layout, newKinds)
+    return (layout, newKinds, upgraded)
+}
+
+private func cells(_ placements: [Placement]) -> [String] {
+    placements.map { "\($0.item.kind.rawValue) \($0.item.size.rawValue) (\($0.column),\($0.row))" }
 }
 
 private func scratchDefaults() -> UserDefaults {
@@ -43,7 +52,7 @@ private func context(
 private func layout(_ items: [HomeItem], seen: Set<HomeWidgetKind> = [], lastSizes: [HomeWidgetKind: WidgetSize] = [:])
     -> HomeLayout
 {
-    HomeLayout(items: items, seen: seen, lastSizes: lastSizes)
+    HomeLayout(placements: pack(items), seen: seen, lastSizes: lastSizes)
 }
 
 private let everyKindSmall = layout(
@@ -54,10 +63,13 @@ private let everyKindSmall = layout(
     lastSizes: [.clubs: .threeByTwo, .stats: .twoByOne]
 )
 
+private let gapsLayout = homeLayout(of: gapsPlacements)
+
 private let layoutsToRoundTrip: [HomeLayout] = [
     layout([]),
     startingSet(context: allAvailable),
     everyKindSmall,
+    gapsLayout,
 ]
 
 private let contexts: [AvailabilityContext] = [
@@ -129,6 +141,48 @@ struct HomeLayoutDecodeTests {
         #expect(try loaded(stored("")).layout.items.isEmpty)
     }
 
+    @Test("reads a version 1 layout first-fit in its order and marks it upgraded")
+    func aVersionOneLayoutIsPlacedFirstFitAndMarkedUpgraded() throws {
+        let json = stored(#"{"kind":"clubs","size":"2x1"},{"kind":"shelves","size":"3x1"},{"kind":"wishlist","size":"1x1"}"#)
+        let result = try loaded(json)
+        #expect(cells(result.layout.placements) == ["clubs 2x1 (0,0)", "shelves 3x1 (0,1)", "wishlist 1x1 (2,0)"])
+        #expect(result.upgraded)
+    }
+
+    @Test("reads a version 2 layout's cells as saved and does not mark it upgraded")
+    func aVersionTwoLayoutKeepsItsCells() throws {
+        let json = storedWithCells(
+            #"{"kind":"shelves","size":"3x1","column":0,"row":0},{"kind":"stats","size":"2x1","column":0,"row":1},"#
+                + #"{"kind":"library","size":"1x1","column":0,"row":2},{"kind":"requests","size":"1x1","column":2,"row":2},"#
+                + #"{"kind":"current_read","size":"3x2","column":0,"row":4}"#)
+        let result = try loaded(json)
+        #expect(result.layout.placements == gapsPlacements)
+        #expect(!result.upgraded)
+    }
+
+    @Test(
+        "drops an item whose column or row is missing, a string or not a whole number, and loads the rest",
+        arguments: [
+            #"{"kind":"clubs","size":"2x1","column":"1","row":0}"#,
+            #"{"kind":"clubs","size":"2x1","column":0,"row":1.5}"#,
+            #"{"kind":"clubs","size":"2x1","column":0}"#,
+        ]
+    )
+    func anItemWithoutAWholeColumnAndRowIsDropped(bad: String) throws {
+        let json = storedWithCells(#"\#(bad),{"kind":"stats","size":"1x1","column":1,"row":2}"#)
+        let placements = try loaded(json).layout.placements
+        #expect(cells(placements) == ["stats 1x1 (1,2)"])
+    }
+
+    @Test("keeps an item whose cells overlap another's or run past the 3 columns")
+    func anItemInATakenOrOutOfGridCellIsKept() throws {
+        let json = storedWithCells(
+            #"{"kind":"clubs","size":"2x1","column":2,"row":0},"#
+                + #"{"kind":"stats","size":"1x1","column":0,"row":0},{"kind":"library","size":"1x1","column":0,"row":0}"#)
+        let placements = try loaded(json).layout.placements
+        #expect(cells(placements) == ["clubs 2x1 (2,0)", "stats 1x1 (0,0)", "library 1x1 (0,0)"])
+    }
+
     @Test("an offered kind the layout never met waits in Add a Widget as new")
     func anUnseenOfferedKindWaitsInAddAWidgetAsNew() throws {
         let json = stored(#"{"kind":"clubs","size":"2x1"}"#, seen: #""clubs""#)
@@ -147,6 +201,14 @@ struct HomeLayoutDecodeTests {
     @Test("encoding then decoding gives the same layout back", arguments: layoutsToRoundTrip)
     func encodingRoundTripsEveryLayout(original: HomeLayout) throws {
         #expect(try loaded(encodeHomeLayout(original)).layout == original)
+    }
+
+    @Test("encoding writes version 2 with each item's column and row")
+    func encodingWritesVersionTwoWithCells() {
+        let json = encodeHomeLayout(gapsLayout)
+        #expect(json.contains(#""version":2"#))
+        #expect(json.contains(#""column":2"#))
+        #expect(json.contains(#""row":4"#))
     }
 }
 
@@ -235,6 +297,14 @@ struct HomeStartingSetTests {
         ])
     }
 
+    @Test("sits at the cells the A2 comp draws it at")
+    func theStartingSetSitsAtTheA2Cells() {
+        #expect(cells(startingSet(context: allAvailable).placements) == [
+            "current_read 3x2 (0,0)", "clubs 2x1 (0,2)", "requests 1x1 (2,2)",
+            "wishlist 1x1 (0,3)", "stats 2x1 (1,3)", "shelves 3x1 (0,4)",
+        ])
+    }
+
     @Test("leaves Library, Series, Search and Scanner waiting with no new kind")
     func theStartingSetLeavesLibrarySeriesSearchScannerWaitingWithNoNewKind() throws {
         let set = startingSet(context: allAvailable)
@@ -257,6 +327,15 @@ struct HomeStartingSetTests {
     func theStartingSetWithoutClubs() {
         let set = startingSet(context: context(clubsDisabled: true))
         #expect(!set.items.map(\.kind).contains(.clubs))
+    }
+
+    @Test("packs the widgets that are left, so no cell is held back for Clubs")
+    func theStartingSetWithoutClubsIsPacked() {
+        let set = startingSet(context: context(clubsDisabled: true))
+        #expect(cells(set.placements) == [
+            "current_read 3x2 (0,0)", "requests 1x1 (0,2)", "wishlist 1x1 (1,2)",
+            "stats 2x1 (0,3)", "shelves 3x1 (0,4)",
+        ])
     }
 
     @Test("a kind left out of it is new once it is available")
@@ -320,7 +399,7 @@ struct HomeLayoutStoreTests {
     @Test("a saved layout is read and nothing is written")
     func aSavedLayoutIsReadAndNothingIsWritten() {
         let defaults = scratchDefaults()
-        let text = stored(#"{"kind":"clubs","size":"3x1"}"#, seen: #""clubs""#)
+        let text = encodeHomeLayout(layout([HomeItem(kind: .clubs, size: .threeByOne)], seen: [.clubs]))
         defaults.set(text, forKey: HomeLayoutStore.layoutKey)
         let result = HomeLayoutStore(defaults: defaults).load(context: allAvailable)
         #expect(result.layout.items == [HomeItem(kind: .clubs, size: .threeByOne)])
@@ -329,12 +408,27 @@ struct HomeLayoutStoreTests {
         #expect(defaults.string(forKey: HomeLayoutStore.layoutKey) == text)
     }
 
-    @Test("saving then loading gives the layout back")
-    func aSavedLayoutRoundTripsThroughTheStore() {
+    @Test("a version 1 layout is written back as version 2 with its cells")
+    func aVersionOneLayoutIsWrittenBackAsVersionTwo() throws {
+        let defaults = scratchDefaults()
+        let text = stored(
+            #"{"kind":"clubs","size":"2x1"},{"kind":"shelves","size":"3x1"},{"kind":"wishlist","size":"1x1"}"#,
+            seen: #""clubs""#)
+        defaults.set(text, forKey: HomeLayoutStore.layoutKey)
+        let result = HomeLayoutStore(defaults: defaults).load(context: allAvailable)
+        #expect(cells(result.layout.placements) == ["clubs 2x1 (0,0)", "shelves 3x1 (0,1)", "wishlist 1x1 (2,0)"])
+        #expect(!result.didReset)
+        let written = try #require(defaults.string(forKey: HomeLayoutStore.layoutKey))
+        #expect(written == encodeHomeLayout(result.layout))
+        #expect(written.contains(#""version":2"#))
+    }
+
+    @Test("saving then loading gives the layout back", arguments: [everyKindSmall, gapsLayout])
+    func aSavedLayoutRoundTripsThroughTheStore(saved: HomeLayout) {
         let defaults = scratchDefaults()
         let store = HomeLayoutStore(defaults: defaults)
-        store.save(everyKindSmall)
-        #expect(store.load(context: allAvailable).layout == everyKindSmall)
+        store.save(saved)
+        #expect(store.load(context: allAvailable).layout == saved)
     }
 
     @Test("an unreadable layout is replaced by the Starting Set and noticed once")

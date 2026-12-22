@@ -5,6 +5,7 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.property.Exhaustive
 import io.kotest.property.arbitrary.arbitrary
@@ -18,8 +19,11 @@ class HomeLayoutTest : DescribeSpec({
     val everyKey = WidgetKind.entries.joinToString(",") { "\"${it.key}\"" }
     val allAvailable = AvailabilityContext(clubsDisabled = false, bookRequests = true, hasCamera = true)
 
+    // The default is an ordered list with no cells, which every older layout on a device is.
     fun stored(items: String, seen: String = everyKey, version: String = "\"version\":1") =
         """{$version,"items":[$items],"seen":[$seen],"last_sizes":{}}"""
+
+    fun storedWithCells(items: String) = stored(items, version = "\"version\":2")
 
     fun loaded(json: String, offered: Set<WidgetKind> = everyKind): DecodedLayout.Loaded =
         decodeHomeLayout(json, offered).shouldBeInstanceOf<DecodedLayout.Loaded>()
@@ -90,6 +94,66 @@ class HomeLayoutTest : DescribeSpec({
             }
         }
 
+        context("when the layout is an ordered list with no cells") {
+            // Scenario: home-layout-editing › An ordered layout from before
+            it("reads a version 1 layout first-fit in its order and marks it upgraded") {
+                val json = stored("""{"kind":"clubs","size":"2x1"},{"kind":"shelves","size":"3x1"},{"kind":"wishlist","size":"1x1"}""")
+
+                val result = loaded(json)
+
+                result.layout.placements shouldBe listOf(
+                    Placement(HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne), column = 0, row = 0),
+                    Placement(HomeItem(WidgetKind.Shelves, WidgetSize.ThreeByOne), column = 0, row = 1),
+                    Placement(HomeItem(WidgetKind.Wishlist, WidgetSize.OneByOne), column = 2, row = 0),
+                )
+                result.upgraded shouldBe true
+            }
+        }
+
+        context("when the layout carries each item's cell") {
+            // Scenario: home-screen › Blank spaces
+            it("reads a version 2 layout's cells as saved and does not mark it upgraded") {
+                val json = storedWithCells(
+                    """{"kind":"shelves","size":"3x1","column":0,"row":0},{"kind":"stats","size":"2x1","column":0,"row":1},""" +
+                        """{"kind":"library","size":"1x1","column":0,"row":2},{"kind":"requests","size":"1x1","column":2,"row":2},""" +
+                        """{"kind":"current_read","size":"3x2","column":0,"row":4}""",
+                )
+
+                val result = loaded(json)
+
+                result.layout.placements shouldBe GapsPlacements
+                result.upgraded shouldBe false
+            }
+
+            it("drops an item whose column or row is missing, a string or not a whole number, and loads the rest") {
+                checkAll(
+                    Exhaustive.of(
+                        """{"kind":"clubs","size":"2x1","column":"1","row":0}""",
+                        """{"kind":"clubs","size":"2x1","column":0,"row":1.5}""",
+                        """{"kind":"clubs","size":"2x1","column":0}""",
+                    ),
+                ) { bad ->
+                    val json = storedWithCells("""$bad,{"kind":"stats","size":"1x1","column":1,"row":2}""")
+
+                    loaded(json).layout.placements shouldBe listOf(Placement(HomeItem(WidgetKind.Stats, WidgetSize.OneByOne), column = 1, row = 2))
+                }
+            }
+
+            // Scenario: home-layout-editing › An entry in a taken cell
+            it("keeps an item whose cells overlap another's or run past the 3 columns") {
+                val json = storedWithCells(
+                    """{"kind":"clubs","size":"2x1","column":2,"row":0},""" +
+                        """{"kind":"stats","size":"1x1","column":0,"row":0},{"kind":"library","size":"1x1","column":0,"row":0}""",
+                )
+
+                loaded(json).layout.placements shouldBe listOf(
+                    Placement(HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne), column = 2, row = 0),
+                    Placement(HomeItem(WidgetKind.Stats, WidgetSize.OneByOne), column = 0, row = 0),
+                    Placement(HomeItem(WidgetKind.Library, WidgetSize.OneByOne), column = 0, row = 0),
+                )
+            }
+        }
+
         context("when a kind is offered that the layout has never seen") {
             // Scenario: home-layout-editing › New widget after an update
             it("leaves the layout as it was and returns the kind as new") {
@@ -125,6 +189,18 @@ class HomeLayoutTest : DescribeSpec({
             checkAll(seeded(), arbitrary { randomHomeLayout() }) { layout ->
                 loaded(encodeHomeLayout(layout)).layout shouldBe layout
             }
+        }
+
+        // Scenario: home-screen › Blank spaces
+        it("keeps a layout's empty cells, as the version it writes with each item's column and row") {
+            val gaps = homeLayoutOf(GapsPlacements)
+
+            val json = encodeHomeLayout(gaps)
+
+            loaded(json).layout shouldBe gaps
+            json shouldContain """"version":2"""
+            json shouldContain """"kind":"requests""""
+            json shouldContain """"column":2,"row":2"""
         }
     }
 
@@ -227,6 +303,18 @@ class HomeLayoutTest : DescribeSpec({
             }
 
             // Scenario: home-widgets › First launch
+            it("sits at the cells the A2 comp draws it at") {
+                startingSet(allAvailable).placements.map { Triple(it.item.kind, it.column, it.row) } shouldBe listOf(
+                    Triple(WidgetKind.CurrentRead, 0, 0),
+                    Triple(WidgetKind.Clubs, 0, 2),
+                    Triple(WidgetKind.Requests, 2, 2),
+                    Triple(WidgetKind.Wishlist, 0, 3),
+                    Triple(WidgetKind.Stats, 1, 3),
+                    Triple(WidgetKind.Shelves, 0, 4),
+                )
+            }
+
+            // Scenario: home-widgets › First launch
             it("leaves Library, Series, Search and Scanner waiting in Add a Widget, with no new kind") {
                 val layout = startingSet(allAvailable)
 
@@ -261,6 +349,16 @@ class HomeLayoutTest : DescribeSpec({
         context("when clubs are off") {
             it("has no Clubs widget") {
                 startingSet(allAvailable.copy(clubsDisabled = true)).items.map { it.kind } shouldNotContain WidgetKind.Clubs
+            }
+
+            it("packs the widgets that are left, so no cell is held back for Clubs") {
+                startingSet(allAvailable.copy(clubsDisabled = true)).placements.map { Triple(it.item.kind, it.column, it.row) } shouldBe listOf(
+                    Triple(WidgetKind.CurrentRead, 0, 0),
+                    Triple(WidgetKind.Requests, 0, 2),
+                    Triple(WidgetKind.Wishlist, 1, 2),
+                    Triple(WidgetKind.Stats, 0, 3),
+                    Triple(WidgetKind.Shelves, 0, 4),
+                )
             }
         }
     }

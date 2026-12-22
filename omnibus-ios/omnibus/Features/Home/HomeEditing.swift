@@ -6,19 +6,23 @@
 import CoreGraphics
 
 extension HomeLayout {
+    // Until Home places widgets by cell, an edit that changes the order or a size packs the new order again.
+
     /// Takes `kind` off Home and remembers the size it had, so Add a Widget starts on it.
     func remove(_ kind: HomeWidgetKind) -> HomeLayout {
         guard let item = items.first(where: { $0.kind == kind }) else { return self }
         var edited = self
-        edited.items.removeAll { $0.kind == kind }
+        edited.placements = pack(items.filter { $0.kind != kind })
         edited.lastSizes[kind] = item.size
         return edited
     }
 
     /// Gives `kind` the size `size`, which its kind must allow.
     func resize(_ kind: HomeWidgetKind, to size: WidgetSize) -> HomeLayout {
-        guard kind.sizes.contains(size) else { return self }
-        return updating(kind) { $0.size = size }
+        guard kind.sizes.contains(size), items.contains(where: { $0.kind == kind }) else { return self }
+        var edited = updating(kind) { $0.size = size }
+        edited.placements = pack(edited.items)
+        return edited
     }
 
     /// Stores `value` under `key` for `kind`, when that is a setting its kind offers and a value it takes.
@@ -32,7 +36,7 @@ extension HomeLayout {
     func add(_ kind: HomeWidgetKind, size: WidgetSize) -> HomeLayout {
         guard !items.contains(where: { $0.kind == kind }), kind.sizes.contains(size) else { return self }
         var edited = self
-        edited.items.append(HomeItem(kind: kind, size: size))
+        edited.placements = pack(items + [HomeItem(kind: kind, size: size)])
         edited.seen.insert(kind)
         edited.lastSizes[kind] = nil
         return edited
@@ -42,9 +46,10 @@ extension HomeLayout {
     /// slot through a reorder. An index past either end is clamped.
     func move(_ kind: HomeWidgetKind, to index: Int) -> HomeLayout {
         guard let item = items.first(where: { $0.kind == kind }) else { return self }
+        var order = items.filter { $0.kind != kind }
+        order.insert(item, at: min(max(index, 0), order.count))
         var edited = self
-        edited.items.removeAll { $0.kind == kind }
-        edited.items.insert(item, at: min(max(index, 0), edited.items.count))
+        edited.placements = pack(order)
         return edited
     }
 
@@ -61,9 +66,9 @@ extension HomeLayout {
     }
 
     private func updating(_ kind: HomeWidgetKind, _ change: (inout HomeItem) -> Void) -> HomeLayout {
-        guard let index = items.firstIndex(where: { $0.kind == kind }) else { return self }
+        guard let index = placements.firstIndex(where: { $0.item.kind == kind }) else { return self }
         var edited = self
-        change(&edited.items[index])
+        change(&edited.placements[index].item)
         return edited
     }
 }

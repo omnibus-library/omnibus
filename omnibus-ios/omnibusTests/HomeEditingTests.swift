@@ -16,7 +16,7 @@ private func item(
 private func layout(
     _ items: HomeItem..., seen: Set<HomeWidgetKind> = [], lastSizes: [HomeWidgetKind: WidgetSize] = [:]
 ) -> HomeLayout {
-    HomeLayout(items: items, seen: seen, lastSizes: lastSizes)
+    HomeLayout(placements: pack(items), seen: seen, lastSizes: lastSizes)
 }
 
 private func kinds(_ layout: HomeLayout) -> [HomeWidgetKind] {
@@ -192,7 +192,7 @@ struct HomeDropTests {
         let shelves = spreads.frames(for: items)[5]
 
         let target = dropIndex(frames: spreads.frames(for: items), point: CGPoint(x: shelves.midX, y: shelves.midY))
-        let moved = HomeLayout(items: items, seen: [], lastSizes: [:]).move(.currentRead, to: target)
+        let moved = HomeLayout(placements: pack(items), seen: [], lastSizes: [:]).move(.currentRead, to: target)
 
         #expect(target == 5)
         #expect(kinds(moved).firstIndex(of: .currentRead) == 5)
@@ -226,7 +226,7 @@ struct HomeDropTests {
         let point = CGPoint(x: second.midX, y: second.midY)
         let target = try #require(dropTarget(of: .shelves, in: items, at: point, arrangement: phone))
 
-        let moved = HomeLayout(items: items, seen: [], lastSizes: [:]).move(.shelves, to: target).items
+        let moved = HomeLayout(placements: pack(items), seen: [], lastSizes: [:]).move(.shelves, to: target).items
 
         #expect(dropTarget(of: .shelves, in: moved, at: point, arrangement: phone.rearranged(moved)) == nil)
     }

@@ -271,6 +271,8 @@ class HomeViewModel @Inject constructor(
             onDevice = decoded.layout
             newKinds.value = decoded.newKinds
             layout.value = decoded.layout
+            // A layout saved before cells were stored is written back once, with the cells it was placed at.
+            if (decoded.upgraded) store.saveLayout(encodeHomeLayout(decoded.layout))
             viewModelScope.launch { probeClubs() }
             return
         }

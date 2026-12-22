@@ -3,14 +3,14 @@ package com.omnibus.omnibus.feature.home
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.omnibus.omnibus.data.home.HOME_COLUMNS
 import com.omnibus.omnibus.data.home.HomeItem
+import com.omnibus.omnibus.data.home.Placement
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.data.home.pack
 import com.omnibus.omnibus.ui.theme.Spacing
 import kotlin.math.abs
-
-/** Home's grid is always this many cells wide. */
-const val HOME_COLUMNS = 3
 
 /** The space between cells. */
 val HomeGutter: Dp = 12.dp
@@ -26,8 +26,6 @@ private val MIN_PAGE_WIDTH = 360.dp
 
 private val TALLEST_WIDGET = WidgetSize.entries.maxOf { it.rows }
 
-/** A widget at a cell of the grid. [row] and [column] are zero-based. */
-data class Placement(val item: HomeItem, val column: Int, val row: Int)
 
 /** One screen's worth of widgets, with [rows] the page is tall. Rows are counted from the page's own top. */
 data class HomePage(val placements: List<Placement>, val rows: Int)
@@ -45,8 +43,6 @@ sealed interface HomeArrangement {
 /** The side of a square cell on a page [pageWidth] wide. */
 fun cellSize(pageWidth: Dp): Dp = (pageWidth - HomeMargin * 2 - HomeGutter * 2) / HOME_COLUMNS
 
-/** Places each of [items], in order, at the first free position that fits it, scanning rows top to bottom. */
-fun pack(items: List<HomeItem>): List<Placement> = packInto(items, rowsPerPage = null)
 
 /**
  * Places [items] as [pack] does, but with a barrier every [rowsPerPage] rows: a widget that would cross it starts the next

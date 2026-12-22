@@ -26,7 +26,7 @@ private func save(
     in defaults: UserDefaults
 ) -> HomeLayout {
     let layout = HomeLayout(
-        items: kinds.map { HomeItem(kind: $0, size: size) }, seen: seen, lastSizes: [:])
+        placements: pack(kinds.map { HomeItem(kind: $0, size: size) }), seen: seen, lastSizes: [:])
     HomeLayoutStore(defaults: defaults).save(layout)
     return layout
 }

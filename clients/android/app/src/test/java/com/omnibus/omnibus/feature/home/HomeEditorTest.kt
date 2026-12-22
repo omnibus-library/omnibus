@@ -7,6 +7,7 @@ import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.HomeLayout
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.data.home.pack
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 
@@ -14,7 +15,7 @@ private fun item(kind: WidgetKind, size: WidgetSize = WidgetSize.OneByOne, optio
     HomeItem(kind, size, options)
 
 private fun layout(vararg items: HomeItem, seen: Set<WidgetKind> = emptySet(), lastSizes: Map<WidgetKind, WidgetSize> = emptyMap()) =
-    HomeLayout(items.toList(), seen, lastSizes)
+    HomeLayout(pack(items.toList()), seen, lastSizes)
 
 private fun HomeLayout.kinds() = items.map { it.kind }
 

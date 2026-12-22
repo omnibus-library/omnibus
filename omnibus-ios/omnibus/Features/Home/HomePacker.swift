@@ -22,7 +22,7 @@ private let tallestWidgetRows = WidgetSize.allCases.map(\.rows).max() ?? 1
 let heroSlotHeight = ContinueHeroLayout.slotHeight
 
 /// A widget at a cell of the grid; `row` and `column` are zero-based.
-struct Placement: Equatable {
+struct Placement: Equatable, Sendable {
     var item: HomeItem
     var column: Int
     var row: Int
@@ -66,9 +66,42 @@ private struct GridSpot: Hashable {
     var column: Int
 }
 
-/// Places each of `items`, in order, at the first free position that fits it, scanning rows top to bottom.
+extension Placement {
+    fileprivate func overlaps(_ other: Placement) -> Bool {
+        column < other.column + other.item.size.columns && other.column < column + item.size.columns
+            && row < other.row + other.item.size.rows && other.row < row + item.size.rows
+    }
+
+    fileprivate func isClear(of others: [Placement]) -> Bool {
+        column >= 0 && row >= 0 && column + item.size.columns <= homeColumns
+            && !others.contains(where: { overlaps($0) })
+    }
+}
+
+/// Whether `candidate` fits among `placements`: inside the 3 columns, at row 0 or below, and clear of
+/// every other kind. Its own kind's placement doesn't count.
+func fits(_ candidate: Placement, among placements: [Placement]) -> Bool {
+    candidate.isClear(of: placements.filter { $0.item.kind != candidate.item.kind })
+}
+
+/// The first cell in reading order where `item` fits among `placements`, else column 0 of the row
+/// under the last row.
+func firstGap(for item: HomeItem, among placements: [Placement]) -> Placement {
+    let rows = usedRows(placements)
+    for row in 0..<rows {
+        for column in 0...(homeColumns - item.size.columns) {
+            let candidate = Placement(item: item, column: column, row: row)
+            if candidate.isClear(of: placements) { return candidate }
+        }
+    }
+    return Placement(item: item, column: 0, row: rows)
+}
+
+/// Places each of `items`, in order, at its first gap among those before it.
 func pack(_ items: [HomeItem]) -> [Placement] {
-    packInto(items, rowsPerPage: nil)
+    var placed: [Placement] = []
+    for item in items { placed.append(firstGap(for: item, among: placed)) }
+    return placed
 }
 
 /// Places `items` as `pack` does, with a barrier every `rowsPerPage` rows: a widget that would cross
@@ -122,7 +155,8 @@ private func spots(from spot: GridSpot, size: WidgetSize) -> [GridSpot] {
     }
 }
 
-private func usedRows(_ placements: [Placement]) -> Int {
+/// The rows `placements` cover, counted from row 0.
+func usedRows(_ placements: [Placement]) -> Int {
     placements.map { $0.row + $0.item.size.rows }.max() ?? 0
 }
 
