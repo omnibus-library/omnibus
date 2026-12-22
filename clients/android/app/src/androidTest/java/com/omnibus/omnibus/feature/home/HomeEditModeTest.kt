@@ -237,15 +237,14 @@ class HomeEditModeTest {
     fun aLongPressDragOntoEmptyCellsMovesItThere() {
         val moved = mutableListOf<Triple<WidgetKind, Int, Int>>()
         setHome(editing = true, intents = HomeIntents(onMove = { kind, column, row -> moved += Triple(kind, column, row) }))
-        val from = rule.onNodeWithTag(widgetTag(WidgetKind.Requests)).fetchSemanticsNode().boundsInRoot.center
+        val from = pressPointOf(WidgetKind.Requests)
         // The + outline sits in the first empty row under the last widget, so its cell is where Requests is let go.
-        val outline = rule.onNodeWithTag(HomeTestTags.ADD_SLOT).fetchSemanticsNode().boundsInRoot
-        val shift = outline.topLeft - rule.onNodeWithTag(widgetTag(WidgetKind.Requests)).fetchSemanticsNode().boundsInRoot.topLeft
+        val shift = rule.onNodeWithTag(HomeTestTags.ADD_SLOT).fetchSemanticsNode().boundsInRoot.topLeft - boundsOf(WidgetKind.Requests).topLeft
 
         rule.onRoot().performTouchInput {
-            down(Offset(from.x, from.y))
+            down(from)
             advanceEventTime(LONG_PRESS_MILLIS)
-            moveTo(Offset(from.x + shift.x, from.y + shift.y))
+            moveTo(from + shift)
             up()
         }
         rule.waitUntil { moved.isNotEmpty() }
@@ -258,16 +257,18 @@ class HomeEditModeTest {
     fun aDropOverAnotherWidgetReportsNoMove() {
         val moved = mutableListOf<Triple<WidgetKind, Int, Int>>()
         setHome(editing = true, intents = HomeIntents(onMove = { kind, column, row -> moved += Triple(kind, column, row) }))
-        val from = rule.onNodeWithTag(widgetTag(WidgetKind.Requests)).fetchSemanticsNode().boundsInRoot.center
-        val shift = rule.onNodeWithTag(widgetTag(WidgetKind.Clubs)).fetchSemanticsNode().boundsInRoot.topLeft -
-            rule.onNodeWithTag(widgetTag(WidgetKind.Requests)).fetchSemanticsNode().boundsInRoot.topLeft
+        val from = pressPointOf(WidgetKind.Requests)
+        val shift = boundsOf(WidgetKind.Clubs).topLeft - boundsOf(WidgetKind.Requests).topLeft
 
         rule.onRoot().performTouchInput {
-            down(Offset(from.x, from.y))
+            down(from)
             advanceEventTime(LONG_PRESS_MILLIS)
-            moveTo(Offset(from.x + shift.x, from.y + shift.y))
-            up()
+            moveTo(from + shift)
         }
+        rule.waitForIdle()
+        // A lifted widget gives up its badge, so without one the press never became a drag and nothing was refused.
+        rule.onAllNodesWithTag(badgeTag(Requests)).assertCountEquals(0)
+        rule.onRoot().performTouchInput { up() }
         rule.waitForIdle()
 
         assertEquals(emptyList<Triple<WidgetKind, Int, Int>>(), moved)
@@ -483,6 +484,11 @@ class HomeEditModeTest {
 
         rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).assertIsDisplayed()
     }
+
+    private fun boundsOf(kind: WidgetKind) = rule.onNodeWithTag(widgetTag(kind)).fetchSemanticsNode().boundsInRoot
+
+    /** A point in the widget's lower right, clear of its − badge, whose 48dp target covers the middle of a 1×1 on a 320dp window. */
+    private fun pressPointOf(kind: WidgetKind): Offset = boundsOf(kind).let { Offset(it.left + it.width * 0.75f, it.top + it.height * 0.75f) }
 
     /** Taps the widget's lower right, which no screen puts under the − badge: its 48dp target covers the middle of a 1×1 on a 320dp window. */
     private fun SemanticsNodeInteraction.tapBeyondTheBadge() = performTouchInput { click(Offset(width * 0.75f, height * 0.75f)) }
