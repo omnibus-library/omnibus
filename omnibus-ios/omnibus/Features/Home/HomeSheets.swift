@@ -374,8 +374,8 @@ private struct AddSizePage: View {
     }
 }
 
-/// The widget as it will sit on Home at `size`, drawn from the reader's own data in a 360×236 area and shrunk
-/// only as far as it takes to fit. It is for looking at: no touch reaches it and VoiceOver skips it.
+/// The widget as it will sit on Home at `size`, drawn from the reader's own data in an area up to 360 wide and
+/// 236 tall and shrunk only as far as it takes to fit. It is for looking at: no touch reaches it and VoiceOver skips it.
 private struct LivePreview: View {
     let model: HomeModel
     let kind: HomeWidgetKind
@@ -387,16 +387,22 @@ private struct LivePreview: View {
 
     private var width: CGFloat { Self.cell * CGFloat(size.columns) + homeGutter * CGFloat(size.columns - 1) }
     private var height: CGFloat { Self.cell * CGFloat(size.rows) + homeGutter * CGFloat(size.rows - 1) }
-    private var scale: CGFloat { min(1, Self.area.width / width, Self.area.height / height) }
+    /// How far the widget shrinks to fit the width the page has, up to the area's own.
+    private func scale(fitting available: CGFloat) -> CGFloat {
+        min(1, min(available, Self.area.width) / width, Self.area.height / height)
+    }
 
     var body: some View {
-        HomeWidgetView(model: model, item: HomeItem(kind: kind, size: size), openScanner: {})
-            .frame(width: width, height: height)
-            .scaleEffect(scale)
-            .frame(width: width * scale, height: height * scale)
-            .frame(maxWidth: .infinity)
-            .frame(height: Self.area.height)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        GeometryReader { geometry in
+            let fitted = scale(fitting: geometry.size.width)
+            HomeWidgetView(model: model, item: HomeItem(kind: kind, size: size), openScanner: {})
+                .frame(width: width, height: height)
+                .scaleEffect(fitted)
+                .frame(width: width * fitted, height: height * fitted)
+                .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+        .frame(height: Self.area.height)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

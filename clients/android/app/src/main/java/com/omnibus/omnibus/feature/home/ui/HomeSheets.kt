@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -506,14 +507,14 @@ private fun SizePage(
     }
 }
 
-/** The widget as it will sit on Home at [size], drawn from [state], in a 360×236 area, shrunk only as far as it takes to fit. It does nothing when tapped. */
+/** The widget as it will sit on Home at [size], drawn from [state], in an area up to 360 wide and 236 tall, shrunk only as far as it takes to fit. It does nothing when tapped. */
 @Composable
 private fun LivePreview(kind: WidgetKind, size: WidgetSize, state: WidgetState<WidgetData>, viewer: RequestViewer) {
     val cell = PreviewCell
     val width = cell * size.columns + HomeGutter * (size.columns - 1)
     val height = cell * size.rows + HomeGutter * (size.rows - 1)
-    val scale = minOf(1f, PreviewArea.width / width, PreviewArea.height / height)
-    Box(Modifier.fillMaxWidth().height(PreviewArea.height).testTag(HomeSheetTags.PREVIEW), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(PreviewArea.height).testTag(HomeSheetTags.PREVIEW), contentAlignment = Alignment.Center) {
+        val scale = minOf(1f, minOf(maxWidth, PreviewArea.width) / width, PreviewArea.height / height)
         Box(Modifier.requiredSize(width, height).scale(scale).clearAndSetSemantics {}) {
             HomeWidget(HomeItem(kind, size), state, viewer, HomeIntents())
         }

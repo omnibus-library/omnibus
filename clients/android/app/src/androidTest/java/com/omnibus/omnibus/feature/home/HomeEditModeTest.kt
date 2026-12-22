@@ -21,6 +21,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -538,6 +539,21 @@ class HomeEditModeTest {
         rule.waitForIdle()
 
         assertEquals(listOf(WidgetKind.Series), ended)
+    }
+
+    @Test
+    fun theSizePagesPreviewStaysInsideTheWidthThePageHas() {
+        setHome(editing = true, addable = listOf(AddableWidget(WidgetKind.Series, WidgetSize.ThreeByOne)))
+
+        rule.onNodeWithTag(HomeTestTags.ADD).performClick()
+        rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).performClick()
+
+        val area = rule.onNodeWithTag(HomeSheetTags.PREVIEW).fetchSemanticsNode().boundsInRoot
+        val widget = rule.onNodeWithTag(HomeSheetTags.PREVIEW, useUnmergedTree = true).onChildren().onFirst().fetchSemanticsNode()
+        // boundsInRoot is clipped to the area, so the scaled widget's edges come from its position and its scale.
+        val scale = widget.boundsInRoot.height / widget.size.height
+        val right = widget.positionInRoot.x + widget.size.width * scale
+        assertTrue("the preview runs from ${widget.positionInRoot.x} to $right, outside its area $area", widget.positionInRoot.x >= area.left - 1f && right <= area.right + 1f)
     }
 
     private fun boundsOf(kind: WidgetKind) = rule.onNodeWithTag(widgetTag(kind)).fetchSemanticsNode().boundsInRoot
