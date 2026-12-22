@@ -716,24 +716,21 @@ pub(crate) async fn backfill_covers(
     for (book_id, uuid, title, path) in candidates {
         processed = processed.saturating_add(1);
         on_progress(processed, total, &title);
-        if let Some(accent) = extract_one_cover(book_id, &uuid, path).await {
-            sqlx::query(
-                "UPDATE books SET has_cover = 1, accent_color = COALESCE(accent_color, ?) \
-                 WHERE id = ?",
-            )
-            .bind(accent)
-            .bind(book_id)
-            .execute(pool)
-            .await?;
+        if extract_one_cover(book_id, &uuid, path).await {
+            sqlx::query("UPDATE books SET has_cover = 1 WHERE id = ?")
+                .bind(book_id)
+                .execute(pool)
+                .await?;
         }
     }
     Ok(())
 }
 
-/// Extract and store one book's cover, returning its accent color (`None`
-/// when no cover was found, or when the write failed). Decode + zip read are
-/// CPU/IO-bound, so both run on the blocking pool.
-async fn extract_one_cover(book_id: i64, uuid: &str, path: PathBuf) -> Option<Option<String>> {
+/// Extract and store one book's cover, returning whether it was stored (`false` when no
+/// cover was found, or the write failed). The color is left to `backfill_accents`, which
+/// reads whichever cover the book shows. Decode + zip read are CPU/IO-bound, so both run
+/// on the blocking pool.
+async fn extract_one_cover(book_id: i64, uuid: &str, path: PathBuf) -> bool {
     let uuid = uuid.to_string();
     let stored = tokio::task::spawn_blocking(move || {
         let (mime, bytes) = if crate::pdf::is_pdf_path(&path) {
@@ -741,9 +738,8 @@ async fn extract_one_cover(book_id: i64, uuid: &str, path: PathBuf) -> Option<Op
         } else {
             ebook::extract_cover(&path)?
         };
-        let accent = ebook::extract_accent(&bytes);
         match covers::write_cover_file(&uuid, &mime, &bytes) {
-            Ok(()) => Some(accent),
+            Ok(()) => Some(()),
             Err(e) => {
                 tracing::warn!(error = %e, "cover backfill: write failed; skipping");
                 None
@@ -752,14 +748,15 @@ async fn extract_one_cover(book_id: i64, uuid: &str, path: PathBuf) -> Option<Op
     })
     .await;
     match stored {
-        Ok(accent) => {
+        Ok(stored) => {
+            let stored = stored.is_some();
             // Thumbnails cached against the old (absent) cover would keep
             // serving the placeholder; the sibling `BackfillThumbs` task,
             // posted after this one, re-encodes what this invalidates.
-            if accent.is_some() {
+            if stored {
                 thumbs::invalidate_thumbs(book_id);
             }
-            accent
+            stored
         }
         Err(join_err) => {
             tracing::warn!(
@@ -768,7 +765,7 @@ async fn extract_one_cover(book_id: i64, uuid: &str, path: PathBuf) -> Option<Op
                 is_panic = join_err.is_panic(),
                 "cover backfill: extraction task failed; skipping"
             );
-            None
+            false
         }
     }
 }

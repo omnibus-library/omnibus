@@ -73,7 +73,7 @@ class BookDetailsTest {
     @Test
     fun thirteenFilesShowFourUntilViewAllIsPressed() {
         show(listOf(DetailItem(DetailRow.Files, files(13))))
-        val toggle = rule.onNodeWithTag(tags.toggle(DetailRow.Files), useUnmergedTree = true)
+        val toggle = rule.onNodeWithTag(tags.toggle(DetailRow.Files))
 
         shownLines().assertCountEquals(4)
         toggle.assertTextEquals("View all 13 files")

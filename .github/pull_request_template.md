@@ -22,8 +22,9 @@ PR should trigger; labels override the default:
 - [ ] **No release** — add the `no release` label to skip cutting a release.
 
 If both `minor version` and `patch version` are applied, `minor version` wins.
-Unlabeled PRs that only touch docs (`*.md`, `docs/`) or CI (`.github/`) skip the
-release automatically.
+Unlabeled PRs that only touch docs (`*.md`, `docs/`), CI (`.github/`) or the
+Android client (`clients/android/`, which releases on its own) skip the release
+automatically.
 
 ## Notes
 - 
