@@ -12,6 +12,7 @@ import com.omnibus.omnibus.data.home.DeviceCamera
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.HomeLayout
 import com.omnibus.omnibus.data.home.HomeWidgetsRepository
+import com.omnibus.omnibus.data.home.Placement
 import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetResult
@@ -23,7 +24,7 @@ import com.omnibus.omnibus.data.home.decodeHomeLayout
 import com.omnibus.omnibus.data.home.encodeHomeLayout
 import com.omnibus.omnibus.data.home.local.HomePreferencesStore
 import com.omnibus.omnibus.data.home.startingSet
-import com.omnibus.omnibus.data.home.visibleItems
+import com.omnibus.omnibus.data.home.visiblePlacements
 import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.data.library.BookAvailability
 import com.omnibus.omnibus.data.library.ProgressFormat
@@ -63,7 +64,7 @@ private val FirstSaveWait = 3.seconds
 /**
  * What Home shows.
  *
- * @property items The widgets to draw, in layout order, with every unavailable one left out.
+ * @property placements The widgets to draw, each at its cell and in reading order, with every unavailable one left out.
  * @property states Where each shown widget's data stands, by kind.
  * @property viewer What the signed-in reader may do with requests, which the Requests widget offers by.
  * @property wash The book the top of Home takes its tone from, or null when no single book leads.
@@ -74,7 +75,7 @@ private val FirstSaveWait = 3.seconds
  * @property opening Where a tap sent the reader, for the screen to open once and then clear.
  */
 data class HomeUiState(
-    val items: List<HomeItem> = emptyList(),
+    val placements: List<Placement> = emptyList(),
     val states: Map<WidgetKind, WidgetState<WidgetData>> = emptyMap(),
     val viewer: RequestViewer = NobodyViewer,
     val wash: Book? = null,
@@ -83,7 +84,11 @@ data class HomeUiState(
     val addable: List<AddableWidget> = emptyList(),
     val resetNotice: Boolean = false,
     val opening: HomeOpening? = null,
-)
+) {
+
+    /** The widgets to draw, in reading order, without their cells. */
+    val items: List<HomeItem> get() = placements.map { it.item }
+}
 
 /** A widget Add a Widget lists, with the size its size page starts on. */
 data class AddableWidget(val kind: WidgetKind, val startSize: WidgetSize)
@@ -187,20 +192,17 @@ class HomeViewModel @Inject constructor(
     /** Takes [kind] off Home. It waits in Add a Widget. */
     fun remove(kind: WidgetKind) = edit { it.remove(kind) }
 
-    /** Gives [kind] the size [size]. */
-    fun resize(kind: WidgetKind, size: WidgetSize) = edit { it.resize(kind, size) }
+    /** Gives [kind] the size [size] where it sits, when it fits there. */
+    fun resize(kind: WidgetKind, size: WidgetSize) = edit { it.resize(kind, size, availability.value) }
 
     /** Sets [kind]'s option [key] to [value]. */
     fun setOption(kind: WidgetKind, key: String, value: String) = edit { it.setOption(kind, key, value) }
 
-    /** Adds [kind] last at [size]. */
-    fun add(kind: WidgetKind, size: WidgetSize) = edit { it.add(kind, size) }
+    /** Adds [kind] at [size] in the first gap it fits, or below the last row. */
+    fun add(kind: WidgetKind, size: WidgetSize) = edit { it.add(kind, size, availability.value) }
 
-    /** Moves [kind] to [toVisiblePosition] among the widgets shown. A widget that is hidden keeps its slot in the saved order. */
-    fun move(kind: WidgetKind, toVisiblePosition: Int) = edit { saved ->
-        val displaced = _uiState.value.items.getOrNull(toVisiblePosition)
-        saved.move(kind, displaced?.let { target -> saved.items.indexOfFirst { it.kind == target.kind } } ?: saved.items.size)
-    }
+    /** Moves [kind] onto the cells at [column] and [row], when they are empty. A widget that is hidden keeps its saved cell. */
+    fun move(kind: WidgetKind, column: Int, row: Int) = edit { it.move(kind, column, row, availability.value) }
 
     private fun edit(change: (HomeLayout) -> HomeLayout) {
         layout.update { it?.let(change) }
@@ -243,12 +245,15 @@ class HomeViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun follow() {
         // An unknown session hides Requests, as the You root hides its row, so it can't show for a reader who has it off.
-        val visible = combine(layout, availability) { saved, context -> saved?.let { visibleItems(it, context) }.orEmpty() }
-        val withStates = visible.flatMapLatest { items -> statesOf(items).map { states -> items to states } }
-        combine(withStates, shownPage) { (items, states), shown ->
+        val visible = combine(layout, availability) { saved, context -> saved?.let { visiblePlacements(it, context) }.orEmpty() }
+        val withStates = visible.flatMapLatest { placements ->
+            statesOf(placements.map { it.item }).map { states -> placements to states }
+        }
+        combine(withStates, shownPage) { (placements, states), shown ->
+            val items = placements.map { it.item }
             val page = shown[items.firstOrNull()?.kind] ?: 0
-            Triple(items, states, leadingWashBook(items, states, page))
-        }.collect { (items, states, wash) -> _uiState.update { it.copy(items = items, states = states, wash = wash) } }
+            Triple(placements, states, leadingWashBook(items, states, page))
+        }.collect { (placements, states, wash) -> _uiState.update { it.copy(placements = placements, states = states, wash = wash) } }
     }
 
     private fun statesOf(items: List<HomeItem>): Flow<Map<WidgetKind, WidgetState<WidgetData>>> =

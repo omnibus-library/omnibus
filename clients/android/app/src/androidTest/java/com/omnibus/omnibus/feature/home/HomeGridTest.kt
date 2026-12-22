@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.width
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.data.home.pack
 import com.omnibus.omnibus.feature.home.ui.HomeGrid
 import com.omnibus.omnibus.feature.stats.ui.boundsOf
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
@@ -55,7 +56,7 @@ class HomeGridTest {
             OmnibusTheme {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val cell = cellSize(maxWidth / 2)
-                    val arrangement = HomeArrangement.Spreads(paginate(Items, ROWS_PER_PAGE), ROWS_PER_PAGE, cell)
+                    val arrangement = HomeArrangement.Spreads(paginate(pack(Items), ROWS_PER_PAGE), ROWS_PER_PAGE, cell)
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         HomeGrid(arrangement) { item -> Box(Modifier.fillMaxSize().testTag(tag(item.kind))) }
                     }

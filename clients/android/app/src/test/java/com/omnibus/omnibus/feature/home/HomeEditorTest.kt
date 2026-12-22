@@ -1,23 +1,47 @@
 package com.omnibus.omnibus.feature.home
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
+import com.omnibus.omnibus.data.home.AvailabilityContext
+import com.omnibus.omnibus.data.home.GapsBeforePlacements
+import com.omnibus.omnibus.data.home.GapsPlacements
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.HomeLayout
+import com.omnibus.omnibus.data.home.Placement
+import com.omnibus.omnibus.data.home.StepsPlacements
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.data.home.homeLayoutOf
 import com.omnibus.omnibus.data.home.pack
+import com.omnibus.omnibus.data.home.startingSet
+import com.omnibus.omnibus.data.home.usedRows
+import com.omnibus.omnibus.data.home.visiblePlacements
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+
+private val AllAvailable = AvailabilityContext(clubsDisabled = false, bookRequests = true, hasCamera = true)
+private val ClubsOff = AllAvailable.copy(clubsDisabled = true)
 
 private fun item(kind: WidgetKind, size: WidgetSize = WidgetSize.OneByOne, options: Map<String, String> = emptyMap()) =
     HomeItem(kind, size, options)
+
+private fun at(kind: WidgetKind, size: WidgetSize, column: Int, row: Int) = Placement(item(kind, size), column, row)
 
 private fun layout(vararg items: HomeItem, seen: Set<WidgetKind> = emptySet(), lastSizes: Map<WidgetKind, WidgetSize> = emptyMap()) =
     HomeLayout(pack(items.toList()), seen, lastSizes)
 
 private fun HomeLayout.kinds() = items.map { it.kind }
+
+private fun HomeLayout.without(kind: WidgetKind) = placements.filter { it.item.kind != kind }
+
+/** [placements] on a phone with the rows edit mode adds, which is what a drag runs over. */
+private fun phone(placements: List<Placement>, extra: List<Placement> = emptyList()) =
+    homeArrangement(width = 412.dp, height = 800.dp, placements = placements + extra, rows = usedRows(placements) + HOME_EDIT_ROWS)
+
+/** Where the cell at [column] and [row] starts, in the pixels a drag reports, so a test names a cell instead of a pixel. */
+private fun HomeArrangement.topLeftOf(column: Int, row: Int): Offset =
+    slots().first { it.column == column && it.row == row }.box.let { Offset(it.left.value, it.top.value) }
 
 class HomeEditorTest : DescribeSpec({
 
@@ -32,6 +56,15 @@ class HomeEditorTest : DescribeSpec({
             after.lastSizes shouldBe mapOf(WidgetKind.Stats to WidgetSize.TwoByOne)
         }
 
+        // Scenario: home-layout-editing › Removing leaves a gap
+        it("leaves its cells empty and moves nothing else") {
+            val before = homeLayoutOf(GapsPlacements)
+
+            val after = before.remove(WidgetKind.Stats)
+
+            after.placements shouldBe before.without(WidgetKind.Stats)
+        }
+
         it("leaves the layout alone for a widget that isn't on it") {
             val before = layout(item(WidgetKind.Clubs))
 
@@ -41,21 +74,42 @@ class HomeEditorTest : DescribeSpec({
 
     describe("resizing a widget") {
         // Scenario: home-layout-editing › Resize
-        it("changes its size and keeps its place and options") {
+        it("keeps its cell when the new size fits") {
+            val before = startingSet(AllAvailable)
+
+            val after = before.resize(WidgetKind.Shelves, WidgetSize.ThreeByTwo, AllAvailable)
+
+            after.placements shouldBe before.placements.map { if (it.item.kind == WidgetKind.Shelves) it.copy(item = item(WidgetKind.Shelves, WidgetSize.ThreeByTwo)) else it }
+        }
+
+        it("keeps its options") {
             val before = layout(
                 item(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo),
                 item(WidgetKind.Library, WidgetSize.TwoByOne, mapOf("sort" to "title")),
             )
 
-            val after = before.resize(WidgetKind.Library, WidgetSize.ThreeByOne)
+            val after = before.resize(WidgetKind.Library, WidgetSize.ThreeByOne, AllAvailable)
 
             after.items shouldBe listOf(item(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo), item(WidgetKind.Library, WidgetSize.ThreeByOne, mapOf("sort" to "title")))
+        }
+
+        // Scenario: home-layout-editing › A size that doesn't fit
+        it("is refused when it would cover another widget") {
+            val before = startingSet(AllAvailable)
+
+            before.resize(WidgetKind.Clubs, WidgetSize.ThreeByOne, AllAvailable) shouldBe before
+        }
+
+        it("is refused when it would run past the 3 columns") {
+            val before = startingSet(AllAvailable)
+
+            before.resize(WidgetKind.Requests, WidgetSize.TwoByOne, AllAvailable) shouldBe before
         }
 
         it("ignores a size the widget doesn't allow") {
             val before = layout(item(WidgetKind.Scanner, WidgetSize.OneByOne))
 
-            before.resize(WidgetKind.Scanner, WidgetSize.TwoByTwo) shouldBe before
+            before.resize(WidgetKind.Scanner, WidgetSize.TwoByTwo, AllAvailable) shouldBe before
         }
     }
 
@@ -78,27 +132,54 @@ class HomeEditorTest : DescribeSpec({
 
     describe("adding a widget") {
         // Scenario: home-layout-editing › Add from +
-        it("puts it last at the size picked, marks it seen and forgets its last size") {
-            val before = layout(item(WidgetKind.Clubs), seen = setOf(WidgetKind.Clubs), lastSizes = mapOf(WidgetKind.Series to WidgetSize.ThreeByOne))
+        it("puts it in the first gap it fits, marks it seen and forgets its last size") {
+            val before = homeLayoutOf(
+                listOf(at(WidgetKind.Clubs, WidgetSize.OneByOne, 0, 0)),
+                seen = setOf(WidgetKind.Clubs),
+                lastSizes = mapOf(WidgetKind.Series to WidgetSize.ThreeByOne),
+            )
 
-            val after = before.add(WidgetKind.Series, WidgetSize.TwoByOne)
+            val after = before.add(WidgetKind.Series, WidgetSize.TwoByOne, AllAvailable)
 
-            after.items shouldBe listOf(item(WidgetKind.Clubs), item(WidgetKind.Series, WidgetSize.TwoByOne))
+            after.placements shouldBe listOf(at(WidgetKind.Clubs, WidgetSize.OneByOne, 0, 0), at(WidgetKind.Series, WidgetSize.TwoByOne, 1, 0))
             after.seen shouldBe setOf(WidgetKind.Clubs, WidgetKind.Series)
             after.lastSizes shouldBe emptyMap()
+        }
+
+        // Scenario: home-layout-editing › Add from +
+        it("puts it in the first empty cell it fits, in reading order") {
+            val after = homeLayoutOf(GapsPlacements).add(WidgetKind.Clubs, WidgetSize.OneByOne, AllAvailable)
+
+            after.placements.first { it.item.kind == WidgetKind.Clubs } shouldBe at(WidgetKind.Clubs, WidgetSize.OneByOne, 2, 1)
+        }
+
+        // Scenario: home-layout-editing › Add from +
+        it("puts it below the last row when no gap fits") {
+            val after = homeLayoutOf(GapsPlacements).add(WidgetKind.Series, WidgetSize.ThreeByTwo, AllAvailable)
+
+            after.placements.first { it.item.kind == WidgetKind.Series } shouldBe at(WidgetKind.Series, WidgetSize.ThreeByTwo, 0, 6)
+        }
+
+        it("counts a hidden widget's saved cells as empty") {
+            val before = homeLayoutOf(listOf(at(WidgetKind.Stats, WidgetSize.OneByOne, 0, 0), at(WidgetKind.Clubs, WidgetSize.TwoByOne, 1, 0)))
+
+            val after = before.add(WidgetKind.Library, WidgetSize.OneByOne, ClubsOff)
+
+            after.placements.first { it.item.kind == WidgetKind.Library } shouldBe at(WidgetKind.Library, WidgetSize.OneByOne, 1, 0)
+            after.placements.first { it.item.kind == WidgetKind.Clubs } shouldBe at(WidgetKind.Clubs, WidgetSize.TwoByOne, 1, 0)
         }
 
         // Scenario: home-widgets › No duplicates
         it("ignores a widget that is already on Home") {
             val before = layout(item(WidgetKind.Clubs))
 
-            before.add(WidgetKind.Clubs, WidgetSize.TwoByOne) shouldBe before
+            before.add(WidgetKind.Clubs, WidgetSize.TwoByOne, AllAvailable) shouldBe before
         }
 
         it("ignores a size the widget doesn't allow") {
             val before = layout(item(WidgetKind.Clubs))
 
-            before.add(WidgetKind.Search, WidgetSize.ThreeByTwo) shouldBe before
+            before.add(WidgetKind.Search, WidgetSize.ThreeByTwo, AllAvailable) shouldBe before
         }
     }
 
@@ -115,22 +196,81 @@ class HomeEditorTest : DescribeSpec({
     }
 
     describe("moving a widget") {
-        val clubs = item(WidgetKind.Clubs)
-        val stats = item(WidgetKind.Stats)
-        val hero = item(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo)
+        // Scenario: home-layout-editing › Move into a gap
+        it("puts only that widget on the cells given") {
+            val before = homeLayoutOf(GapsPlacements)
+
+            before.move(WidgetKind.Library, column = 1, row = 2, AllAvailable).placements shouldBe GapsBeforePlacements
+        }
+
+        // Scenario: home-layout-editing › A drop over another widget
+        it("onto another widget is refused") {
+            val before = homeLayoutOf(GapsPlacements)
+
+            before.move(WidgetKind.Library, column = 2, row = 2, AllAvailable) shouldBe before
+        }
+
+        it("may take cells the widget already covers") {
+            val before = homeLayoutOf(GapsPlacements)
+
+            before.move(WidgetKind.Stats, column = 1, row = 1, AllAvailable).placements.first { it.item.kind == WidgetKind.Stats } shouldBe
+                at(WidgetKind.Stats, WidgetSize.TwoByOne, 1, 1)
+        }
 
         // Scenario: home-layout-editing › Move the hero down
-        it("puts it at the index, so the widgets around it keep their order") {
-            layout(hero, clubs, stats).move(WidgetKind.CurrentRead, toIndex = 1).items shouldBe listOf(clubs, hero, stats)
+        it("puts a widget on the empty rows below the last one, leaving the rows it left empty") {
+            val before = homeLayoutOf(GapsPlacements)
+
+            val after = before.move(WidgetKind.CurrentRead, column = 0, row = 6, AllAvailable)
+
+            after.placements shouldBe GapsPlacements.map { if (it.item.kind == WidgetKind.CurrentRead) it.copy(row = 6) else it }
         }
 
-        it("moves a widget up as well as down") {
-            layout(hero, clubs, stats).move(WidgetKind.Stats, toIndex = 0).items shouldBe listOf(stats, hero, clubs)
+        it("keeps a hidden widget at its saved cell") {
+            val before = homeLayoutOf(
+                listOf(
+                    at(WidgetKind.Stats, WidgetSize.OneByOne, 0, 0),
+                    at(WidgetKind.Clubs, WidgetSize.TwoByOne, 1, 0),
+                    at(WidgetKind.Requests, WidgetSize.OneByOne, 0, 1),
+                ),
+            )
+
+            val after = before.move(WidgetKind.Requests, column = 2, row = 1, ClubsOff)
+
+            after.placements.first { it.item.kind == WidgetKind.Clubs } shouldBe at(WidgetKind.Clubs, WidgetSize.TwoByOne, 1, 0)
         }
 
-        it("clamps an index past either end") {
-            layout(hero, clubs, stats).move(WidgetKind.CurrentRead, toIndex = 99).items shouldBe listOf(clubs, stats, hero)
-            layout(hero, clubs, stats).move(WidgetKind.Stats, toIndex = -4).items shouldBe listOf(stats, hero, clubs)
+        it("ignores a widget that isn't on Home") {
+            val before = homeLayoutOf(GapsPlacements)
+
+            before.move(WidgetKind.Series, column = 0, row = 3, AllAvailable) shouldBe before
+        }
+    }
+
+    describe("saving an edit") {
+        it("stores each shown widget at the cell it is shown at, shown widgets first") {
+            val before = homeLayoutOf(
+                listOf(at(WidgetKind.Stats, WidgetSize.OneByOne, 0, 0), at(WidgetKind.Library, WidgetSize.OneByOne, 0, 0)),
+            )
+
+            val after = before.add(WidgetKind.Series, WidgetSize.OneByOne, AllAvailable)
+
+            after.placements shouldBe listOf(
+                at(WidgetKind.Stats, WidgetSize.OneByOne, 0, 0),
+                at(WidgetKind.Library, WidgetSize.OneByOne, 1, 0),
+                at(WidgetKind.Series, WidgetSize.OneByOne, 2, 0),
+            )
+        }
+
+        // Scenario: home-screen › A widget comes back to a filled cell
+        it("puts a widget that comes back from hidden behind the ones the reader arranged") {
+            val before = homeLayoutOf(listOf(at(WidgetKind.Stats, WidgetSize.OneByOne, 0, 0), at(WidgetKind.Clubs, WidgetSize.OneByOne, 1, 0)))
+
+            val after = before.move(WidgetKind.Stats, column = 1, row = 0, ClubsOff)
+
+            after.placements shouldBe listOf(at(WidgetKind.Stats, WidgetSize.OneByOne, 1, 0), at(WidgetKind.Clubs, WidgetSize.OneByOne, 1, 0))
+            visiblePlacements(after, AllAvailable) shouldBe
+                listOf(at(WidgetKind.Clubs, WidgetSize.OneByOne, 0, 0), at(WidgetKind.Stats, WidgetSize.OneByOne, 1, 0))
         }
     }
 
@@ -140,104 +280,112 @@ class HomeEditorTest : DescribeSpec({
         }
     }
 
-    describe("where a drag lands") {
-        val rects = listOf(Rect(0f, 0f, 100f, 100f), Rect(112f, 0f, 212f, 100f), Rect(0f, 112f, 212f, 212f))
+    describe("the cell a widget moves to without dragging") {
+        fun steps(kind: WidgetKind, later: Boolean) = nearestFit(StepsPlacements, kind, later)
 
-        it("is the widget under the finger") {
-            dropIndex(rects, Offset(150f, 50f)) shouldBe 1
-            dropIndex(rects, Offset(10f, 150f)) shouldBe 2
+        // Scenario: home-layout-editing › Move without dragging
+        it("is the next cell it fits for Move later, its own cells counting as empty") {
+            steps(WidgetKind.Clubs, later = true) shouldBe at(WidgetKind.Clubs, WidgetSize.TwoByOne, 1, 0)
         }
 
-        it("is the nearest widget when the finger is in a gap") {
-            dropIndex(rects, Offset(106f, 50f)) shouldBe 0
-            dropIndex(rects, Offset(108f, 50f)) shouldBe 1
+        // Scenario: home-layout-editing › Move without dragging
+        it("is the nearest cell before it that it fits for Move earlier") {
+            steps(WidgetKind.Requests, later = false) shouldBe at(WidgetKind.Requests, WidgetSize.OneByOne, 0, 1)
         }
 
-        it("is the first slot when there are no widgets") {
-            dropIndex(emptyList(), Offset(5f, 5f)) shouldBe 0
+        // Scenario: home-layout-editing › Move without dragging
+        it("is none for Move earlier when nothing fits before it") {
+            steps(WidgetKind.Clubs, later = false).shouldBeNull()
+            steps(WidgetKind.Shelves, later = false).shouldBeNull()
         }
 
-        context("when Home shows two pages side by side") {
-            // Scenario: home-layout-editing › Drag across to the other screen
-            it("moves a widget dropped on the other page later in the order") {
-                val items = listOf(
-                    item(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo),
-                    item(WidgetKind.Clubs, WidgetSize.TwoByOne),
-                    item(WidgetKind.Requests),
-                    item(WidgetKind.Wishlist),
-                    item(WidgetKind.Stats, WidgetSize.TwoByOne),
-                    item(WidgetKind.Shelves, WidgetSize.ThreeByTwo),
-                    item(WidgetKind.Library, WidgetSize.ThreeByOne),
-                )
-                fun rectsFor(order: List<HomeItem>) = homeArrangement(width = 851.dp, height = 560.dp, items = order).itemRects(order)
+        // Scenario: home-layout-editing › Move without dragging
+        it("reaches the empty rows under the last widget for Move later") {
+            steps(WidgetKind.Shelves, later = true) shouldBe at(WidgetKind.Shelves, WidgetSize.ThreeByOne, 0, 3)
+        }
 
-                dropTarget(items[0], items, rectsFor(items)[5].center, rectsFor(items), ::rectsFor) shouldBe 5
-            }
+
+        it("is none for a widget that isn't on Home") {
+            steps(WidgetKind.Series, later = true).shouldBeNull()
         }
     }
 
-    describe("taking the widget under a lifted one") {
-        val requests = item(WidgetKind.Requests)
-        val clubs = item(WidgetKind.Clubs, WidgetSize.TwoByOne)
+    describe("where a lifted widget lands") {
+        val library = item(WidgetKind.Library)
 
-        fun rectsFor(order: List<HomeItem>) = homeArrangement(width = 412.dp, height = 800.dp, items = order).itemRects(order)
+        context("when Home is one scroll on a 412dp phone") {
+            // Scenario: home-layout-editing › Move into a gap
+            it("is the empty cell nearest the widget's top left") {
+                val grid = phone(GapsBeforePlacements)
+                val nearTheEmptyCell = grid.topLeftOf(column = 0, row = 2) + Offset(6f, 6f)
 
-        fun dropOf(lifted: HomeItem, order: List<HomeItem>, finger: Offset) = dropTarget(lifted, order, finger, rectsFor(order), ::rectsFor)
-
-        context("when the phone is 412dp wide") {
-            context("when a 1x1 sits before a 2x1") {
-                val clubsBox = rectsFor(listOf(requests, clubs))[1]
-                val cell = rectsFor(listOf(requests, clubs))[0].width
-
-                context("when the finger is in the left part of the 2x1") {
-                    it("leaves the 1x1 where it is") {
-                        dropOf(requests, listOf(requests, clubs), Offset(clubsBox.left + 10f, clubsBox.center.y)) shouldBe null
-                    }
-                }
-
-                context("when the finger is at the right end of the 2x1") {
-                    it("moves the 1x1 to the 2x1's place") {
-                        dropOf(requests, listOf(requests, clubs), Offset(clubsBox.right - 20f, clubsBox.center.y)) shouldBe 1
-                    }
-                }
-
-                context("when the finger is in the middle column, nearer its right edge") {
-                    val finger = Offset(clubsBox.left + cell / 2 + 20f, clubsBox.center.y)
-
-                    it("moves the 1x1 past the 2x1") {
-                        dropOf(requests, listOf(requests, clubs), finger) shouldBe 1
-                    }
-
-                    context("when the 1x1 has already moved past the 2x1") {
-                        it("leaves it where it is, so the two don't swap back and forth") {
-                            dropOf(requests, listOf(clubs, requests), finger) shouldBe null
-                        }
-                    }
-                }
+                grid.dropTarget(library, nearTheEmptyCell) shouldBe Placement(library, column = 0, row = 2)
             }
 
-            context("when a 3x1 sits after three 1x1s") {
-                val wishlist = item(WidgetKind.Wishlist)
-                val stats = item(WidgetKind.Stats)
-                val shelves = item(WidgetKind.Shelves, WidgetSize.ThreeByOne)
-                val order = listOf(requests, wishlist, stats, shelves)
+            // Scenario: home-layout-editing › A drop over another widget
+            it("is none over another widget") {
+                val grid = phone(GapsPlacements)
 
-                context("when the finger is over the second 1x1") {
-                    it("moves the 3x1 up to the first place, though taking the second's would leave it on its own row") {
-                        dropOf(shelves, order, rectsFor(order)[1].center) shouldBe 0
-                    }
-                }
+                grid.dropTarget(library, grid.topLeftOf(column = 2, row = 2)).shouldBeNull()
             }
 
-            context("when a 2x1 sits before a 1x1 and a 3x1") {
-                val shelves = item(WidgetKind.Shelves, WidgetSize.ThreeByOne)
-                val order = listOf(clubs, requests, shelves)
+            it("may cover the widget's own cells") {
+                val stats = item(WidgetKind.Stats, WidgetSize.TwoByOne)
+                val grid = phone(GapsPlacements)
 
-                context("when the 2x1 is dropped on the centre of the 3x1") {
-                    it("leaves the 2x1 where it is, since after the 3x1 it would fill the same cells beside the 1x1") {
-                        dropOf(clubs, order, rectsFor(order)[2].center) shouldBe null
-                    }
-                }
+                grid.dropTarget(stats, grid.topLeftOf(column = 1, row = 1)) shouldBe Placement(stats, column = 1, row = 1)
+            }
+
+            it("keeps a wide widget inside the 3 columns") {
+                val stats = item(WidgetKind.Stats, WidgetSize.TwoByOne)
+                val grid = phone(GapsPlacements)
+
+                grid.dropTarget(stats, grid.topLeftOf(column = 2, row = 3)) shouldBe Placement(stats, column = 1, row = 3)
+            }
+
+            it("is none when the widget would run past the last row") {
+                val hero = item(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo)
+                val grid = phone(GapsPlacements)
+
+                grid.dropTarget(hero, grid.topLeftOf(column = 0, row = 7)).shouldBeNull()
+            }
+
+            it("takes the + outline's cell") {
+                val outline = item(WidgetKind.Scanner, WidgetSize.OneByOne, mapOf("slot" to "add"))
+                val grid = phone(GapsPlacements, extra = listOf(placeAfter(outline, GapsPlacements)))
+
+                grid.dropTarget(library, grid.topLeftOf(column = 0, row = 6), ignoring = outline) shouldBe Placement(library, column = 0, row = 6)
+            }
+
+            it("scales the widget's corner by the density, as a drag reports it in pixels") {
+                val grid = phone(GapsBeforePlacements)
+                val cell = grid.topLeftOf(column = 0, row = 2)
+
+                grid.dropTarget(library, Offset(cell.x * 2f + 3f, cell.y * 2f + 3f), density = 2f) shouldBe Placement(library, column = 0, row = 2)
+            }
+        }
+
+        context("when Home shows two pages of four rows") {
+            val clubs = item(WidgetKind.Clubs, WidgetSize.TwoByTwo)
+            val fullPage = pack(listOf(item(WidgetKind.Shelves, WidgetSize.ThreeByOne), item(WidgetKind.Stats, WidgetSize.ThreeByOne), item(WidgetKind.Wishlist, WidgetSize.ThreeByOne)))
+            val placements = fullPage + Placement(clubs, column = 0, row = 4)
+            fun pages() = homeArrangement(width = 851.dp, height = 560.dp, placements = placements, rows = usedRows(placements) + HOME_EDIT_ROWS)
+                .let { it as HomeArrangement.Spreads }
+
+            // Scenario: home-layout-editing › A drop across a page cut
+            it("is none across a page cut") {
+                val grid = pages()
+
+                grid.dropTarget(clubs, grid.topLeftOf(column = 0, row = 3)).shouldBeNull()
+            }
+
+            // Scenario: home-layout-editing › Drag across to the other screen
+            it("on the other page is that page's cells, counted in layout rows") {
+                val grid = pages()
+
+                val target = grid.dropTarget(clubs, grid.topLeftOf(column = 0, row = 6))
+
+                target shouldBe Placement(clubs, column = 0, row = grid.pages[1].firstRow + 2)
             }
         }
     }

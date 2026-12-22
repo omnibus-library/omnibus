@@ -31,9 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.home.HomeItem
+import com.omnibus.omnibus.data.home.Placement
 import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.data.home.pack
 import com.omnibus.omnibus.data.requests.RequestSummary
 import com.omnibus.omnibus.feature.home.ui.HomeSheetTags
 import com.omnibus.omnibus.feature.home.ui.badgeTag
@@ -48,6 +50,9 @@ import org.junit.Test
 private val Clubs = HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne)
 private val Requests = HomeItem(WidgetKind.Requests, WidgetSize.OneByOne)
 private val Shelves = HomeItem(WidgetKind.Shelves, WidgetSize.ThreeByOne)
+
+/** Clubs at (0,0), Requests at (1,1) and Shelves at (0,2): each has an empty cell on one side, and not always the other. */
+private val Steps = listOf(Placement(Clubs, column = 0, row = 0), Placement(Requests, column = 1, row = 1), Placement(Shelves, column = 0, row = 2))
 
 /** Seven 3×2s, far taller than any phone's window, so Home has somewhere to scroll. */
 private val Overflowing = listOf(
@@ -78,12 +83,12 @@ class HomeEditModeTest {
 
     private fun setHome(
         editing: Boolean,
-        items: List<HomeItem> = listOf(Clubs, Requests, Shelves),
+        placements: List<Placement> = pack(listOf(Clubs, Requests, Shelves)),
         addable: List<AddableWidget> = emptyList(),
         intents: HomeIntents = HomeIntents(),
         states: Map<WidgetKind, WidgetState<WidgetData>> = emptyMap(),
     ) {
-        state.value = HomeUiState(items = items, editing = editing, addable = addable, states = states)
+        state.value = HomeUiState(placements = placements, editing = editing, addable = addable, states = states)
         rule.setContent {
             OmnibusTheme {
                 HomeScreenContent(
@@ -138,7 +143,7 @@ class HomeEditModeTest {
     // Scenario: home-widgets › Size picker for Scanner
     @Test
     fun theSizeSheetOffersOnlyTheSizesAKindAllows() {
-        setHome(editing = true, items = listOf(HomeItem(WidgetKind.Scanner, WidgetSize.OneByOne)))
+        setHome(editing = true, placements = pack(listOf(HomeItem(WidgetKind.Scanner, WidgetSize.OneByOne))))
 
         rule.onNodeWithTag(widgetTag(WidgetKind.Scanner)).tapBeyondTheBadge()
 
@@ -162,7 +167,7 @@ class HomeEditModeTest {
         val set = mutableListOf<Triple<WidgetKind, String, String>>()
         setHome(
             editing = true,
-            items = listOf(HomeItem(WidgetKind.Library, WidgetSize.TwoByOne)),
+            placements = pack(listOf(HomeItem(WidgetKind.Library, WidgetSize.TwoByOne))),
             intents = HomeIntents(onSetOption = { kind, key, value -> set += Triple(kind, key, value) }),
         )
 
@@ -227,24 +232,45 @@ class HomeEditModeTest {
         rule.onNodeWithTag(HomeSheetTags.ADD_SHEET).assertIsDisplayed()
     }
 
-    // Scenario: home-layout-editing › Move the hero down
+    // Scenario: home-layout-editing › Move into a gap
     @Test
-    fun aLongPressDragOntoAnotherWidgetMovesItThere() {
-        val moved = mutableListOf<Pair<WidgetKind, Int>>()
-        val hero = HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo)
-        setHome(editing = true, items = listOf(hero, Clubs), intents = HomeIntents(onMove = { kind, position -> moved += kind to position }))
-        val from = rule.onNodeWithTag(widgetTag(WidgetKind.CurrentRead)).fetchSemanticsNode().boundsInRoot.center
-        val to = rule.onNodeWithTag(widgetTag(WidgetKind.Clubs)).fetchSemanticsNode().boundsInRoot.center
+    fun aLongPressDragOntoEmptyCellsMovesItThere() {
+        val moved = mutableListOf<Triple<WidgetKind, Int, Int>>()
+        setHome(editing = true, intents = HomeIntents(onMove = { kind, column, row -> moved += Triple(kind, column, row) }))
+        val from = rule.onNodeWithTag(widgetTag(WidgetKind.Requests)).fetchSemanticsNode().boundsInRoot.center
+        // The + outline sits in the first empty row under the last widget, so its cell is where Requests is let go.
+        val outline = rule.onNodeWithTag(HomeTestTags.ADD_SLOT).fetchSemanticsNode().boundsInRoot
+        val shift = outline.topLeft - rule.onNodeWithTag(widgetTag(WidgetKind.Requests)).fetchSemanticsNode().boundsInRoot.topLeft
 
         rule.onRoot().performTouchInput {
             down(Offset(from.x, from.y))
             advanceEventTime(LONG_PRESS_MILLIS)
-            moveTo(Offset(to.x, to.y))
+            moveTo(Offset(from.x + shift.x, from.y + shift.y))
             up()
         }
         rule.waitUntil { moved.isNotEmpty() }
 
-        assertEquals(listOf(WidgetKind.CurrentRead to 1), moved)
+        assertEquals(listOf(Triple(WidgetKind.Requests, 0, 2)), moved)
+    }
+
+    // Scenario: home-layout-editing › A drop over another widget
+    @Test
+    fun aDropOverAnotherWidgetReportsNoMove() {
+        val moved = mutableListOf<Triple<WidgetKind, Int, Int>>()
+        setHome(editing = true, intents = HomeIntents(onMove = { kind, column, row -> moved += Triple(kind, column, row) }))
+        val from = rule.onNodeWithTag(widgetTag(WidgetKind.Requests)).fetchSemanticsNode().boundsInRoot.center
+        val shift = rule.onNodeWithTag(widgetTag(WidgetKind.Clubs)).fetchSemanticsNode().boundsInRoot.topLeft -
+            rule.onNodeWithTag(widgetTag(WidgetKind.Requests)).fetchSemanticsNode().boundsInRoot.topLeft
+
+        rule.onRoot().performTouchInput {
+            down(Offset(from.x, from.y))
+            advanceEventTime(LONG_PRESS_MILLIS)
+            moveTo(Offset(from.x + shift.x, from.y + shift.y))
+            up()
+        }
+        rule.waitForIdle()
+
+        assertEquals(emptyList<Triple<WidgetKind, Int, Int>>(), moved)
     }
 
     @Test
@@ -284,7 +310,7 @@ class HomeEditModeTest {
         val points = listOf(resumePoint(book("dune", "Dune")))
         setHome(
             editing = true,
-            items = listOf(HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo)),
+            placements = pack(listOf(HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo))),
             states = mapOf(WidgetKind.CurrentRead to WidgetState.Loaded(WidgetData.CurrentRead(points))),
         )
 
@@ -296,7 +322,7 @@ class HomeEditModeTest {
 
     @Test
     fun aQuickSwipeThatStartsOnAWidgetInEditModeScrollsHome() {
-        setHome(editing = true, items = Overflowing)
+        setHome(editing = true, placements = pack(Overflowing))
         val widget = rule.onNodeWithTag(widgetTag(WidgetKind.Clubs))
         val before = widget.fetchSemanticsNode().boundsInRoot
         val travel = rule.onRoot().fetchSemanticsNode().size.height / 4f
@@ -315,7 +341,7 @@ class HomeEditModeTest {
         val loaded = WidgetState.Loaded(WidgetData.Requests(RequestSummary(1, 0, 0, 0, 0, 0, 0), emptyList()))
         setHome(
             editing = true,
-            items = listOf(Requests),
+            placements = pack(listOf(Requests)),
             states = mapOf(WidgetKind.Requests to loaded),
             intents = HomeIntents(onOpenRequests = { openedRequests++ }),
         )
@@ -357,7 +383,7 @@ class HomeEditModeTest {
         val loaded = WidgetState.Loaded(WidgetData.Requests(RequestSummary(1, 0, 0, 0, 0, 0, 0), emptyList()))
         setHome(
             editing = true,
-            items = listOf(Requests),
+            placements = pack(listOf(Requests)),
             states = mapOf(WidgetKind.Requests to loaded),
             intents = HomeIntents(onOpenRequests = { openedRequests++ }),
         )
@@ -368,27 +394,29 @@ class HomeEditModeTest {
         assertEquals(0, openedRequests)
     }
 
+    // Scenario: home-layout-editing › Move without dragging
     @Test
     fun inEditModeAWidgetCanBeMovedLaterAndEarlierWithoutDragging() {
-        val moved = mutableListOf<Pair<WidgetKind, Int>>()
-        setHome(editing = true, intents = HomeIntents(onMove = { kind, position -> moved += kind to position }))
+        val moved = mutableListOf<Triple<WidgetKind, Int, Int>>()
+        setHome(editing = true, placements = Steps, intents = HomeIntents(onMove = { kind, column, row -> moved += Triple(kind, column, row) }))
 
         invokeCustomAction(WidgetKind.Requests, R.string.home_edit_move_later)
         invokeCustomAction(WidgetKind.Requests, R.string.home_edit_move_earlier)
 
-        assertEquals(listOf(WidgetKind.Requests to 2, WidgetKind.Requests to 0), moved)
+        assertEquals(listOf(Triple(WidgetKind.Requests, 2, 1), Triple(WidgetKind.Requests, 0, 1)), moved)
     }
 
+    // Scenario: home-layout-editing › Move without dragging
     @Test
-    fun theFirstWidgetOffersNoMoveEarlierAndTheLastNoMoveLater() {
-        setHome(editing = true)
+    fun aWidgetOffersMoveEarlierOrLaterOnlyWhereItFits() {
+        setHome(editing = true, placements = Steps)
 
         assertEquals(listOf(string(R.string.home_edit_move_later)), customActionLabels(WidgetKind.Clubs))
         assertEquals(
             listOf(string(R.string.home_edit_move_earlier), string(R.string.home_edit_move_later)),
             customActionLabels(WidgetKind.Requests),
         )
-        assertEquals(listOf(string(R.string.home_edit_move_earlier)), customActionLabels(WidgetKind.Shelves))
+        assertEquals(listOf(string(R.string.home_edit_move_later)), customActionLabels(WidgetKind.Shelves))
     }
 
     @Test
@@ -420,7 +448,7 @@ class HomeEditModeTest {
         val pages = mutableListOf<Int>()
         setHome(
             editing = false,
-            items = listOf(HomeItem(WidgetKind.CurrentRead, WidgetSize.TwoByOne)),
+            placements = pack(listOf(HomeItem(WidgetKind.CurrentRead, WidgetSize.TwoByOne))),
             states = mapOf(WidgetKind.CurrentRead to WidgetState.Loaded(WidgetData.CurrentRead(listOf(resumePoint(book("dune", "Dune")), resumePoint(book("emma", "Emma")))))),
             intents = HomeIntents(onPageShown = { _, page -> pages += page }),
         )

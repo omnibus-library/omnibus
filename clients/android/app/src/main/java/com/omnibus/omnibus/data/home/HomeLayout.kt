@@ -163,9 +163,23 @@ fun available(kind: WidgetKind, context: AvailabilityContext): Boolean = when (k
     else -> true
 }
 
-/** The items Home shows: [layout]'s items whose feature is available, in layout order. */
-fun visibleItems(layout: HomeLayout, context: AvailabilityContext): List<HomeItem> =
-    layout.items.filter { available(it.kind, context) }
+/**
+ * What Home shows: [layout]'s widgets whose feature is available, in reading order. Each keeps its saved cell when it fits
+ * among those already kept, taken in saved order, so a hidden widget's cells stay empty. The rest, a widget whose cells
+ * another took or that was saved outside the grid, go in the same order to their first gap.
+ */
+fun visiblePlacements(layout: HomeLayout, context: AvailabilityContext): List<Placement> {
+    val kept = mutableListOf<Placement>()
+    val displaced = mutableListOf<HomeItem>()
+    for (placement in layout.placements.filter { available(it.item.kind, context) }) {
+        if (fits(kept, placement)) kept += placement else displaced += placement.item
+    }
+    for (item in displaced) kept += firstGap(kept, item)
+    return kept.inReadingOrder()
+}
+
+/** These placements row first, then column. */
+fun List<Placement>.inReadingOrder(): List<Placement> = sortedWith(compareBy({ it.row }, { it.column }))
 
 /** The rows [placements] cover, counted from row 0. */
 fun usedRows(placements: List<Placement>): Int = placements.maxOfOrNull { it.row + it.item.size.rows } ?: 0
