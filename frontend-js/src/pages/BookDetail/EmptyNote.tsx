@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import stoat from "../../assets/omnibus-stoat.png";
+import stoat from "../../assets/omnibus-stoat.svg";
 
 type EmptyNoteProps = {
   /** The heading's level: a whole tab's note is an h2, a column's an h3. */

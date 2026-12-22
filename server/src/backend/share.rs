@@ -269,7 +269,7 @@ pub fn share_router(state: AppState) -> Router {
     let limiter = RateLimiter::with_policy(SHARE_RATE_LIMIT_WINDOW, SHARE_RATE_LIMIT_MAX)
         .with_limits(state.rate_limits());
     Router::new()
-        .route("/share/stoat.png", get(stoat))
+        .route("/share/stoat.svg", get(stoat))
         .route("/share/reviews/{token}", get(review_page))
         .route("/share/reviews/{token}/cover", get(review_cover))
         .route("/share/reviews/{token}/images/{name}", get(review_image))
@@ -281,21 +281,21 @@ pub fn share_router(state: AppState) -> Router {
 }
 
 /// Omnibus's mark, the one file the web client's sign-in pages show too.
-const STOAT_PNG: &[u8] = include_bytes!(concat!(
+const STOAT_SVG: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../frontend-js/src/assets/omnibus-stoat.png"
+    "/../frontend-js/src/assets/omnibus-stoat.svg"
 ));
 
-/// `GET /share/stoat.png`: the stoat that signs the pages off. Not gated: it is the
+/// `GET /share/stoat.svg`: the stoat that signs the pages off. Not gated: it is the
 /// brand mark, the same for every link and for none.
 async fn stoat() -> Response {
     (
         [
-            (header::CONTENT_TYPE, "image/png"),
+            (header::CONTENT_TYPE, "image/svg+xml"),
             (header::CACHE_CONTROL, "public, max-age=86400"),
             (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         ],
-        STOAT_PNG,
+        STOAT_SVG,
     )
         .into_response()
 }

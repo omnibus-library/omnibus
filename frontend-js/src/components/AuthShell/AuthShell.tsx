@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import brandMark from "../../assets/omnibus-stoat.png";
+import brandMark from "../../assets/omnibus-stoat.svg";
 import "./AuthShell.css";
 
 const SPINES = [
