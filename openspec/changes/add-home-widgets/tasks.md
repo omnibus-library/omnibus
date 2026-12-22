@@ -82,3 +82,8 @@ Groups 2 and 3 shipped Home with first-fit packing. This group lets a reader lea
 - [x] 6.3 iOS: the twin of 6.2, with the same cases under the same names in `HomeLayoutTests`, `HomePackerTests`, `HomeEditingTests` and `HomeModelTests`, and `HomeEditUITests` rewritten where it encoded the old drag and resize.
 - [x] 6.4 Edit mode draws each run of empty cells as one dashed slot and the drop target in a stronger look, on both clients. Unit tests for the slots (`HomePackerTest` and `HomePackerTests`), and Android screenshot tests for Home with gaps, editing and not.
 - [ ] 6.5 Fold Gaps · iOS and Gaps · Android into Core, and add the Gap and Drop Slot parts to DS · Components, once this ships (omnibus-figma: Folding shipped work in).
+
+## 7. Live preview on Add a Widget
+
+- [ ] 7.1 The size page draws the real widget with the reader's data at the size picked, on both clients. The kind it shows loads while the page is open (`HomeModel.preview` and `endPreview`, `HomeViewModel.preview` and `endPreview`) and is let go when the page closes, unless it was added. Tests: `HomeModelTests` and `HomeViewModelTest` for the load, following the size (Android), letting go, and keeping it once added; `HomeEditModeTest` for the preview's data and the page's preview calls.
+- [ ] 7.2 Redraw the Add · Size frames on the Home Widgets A2 page from the shipped build (omnibus-figma).
