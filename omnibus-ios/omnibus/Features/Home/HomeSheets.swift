@@ -385,8 +385,13 @@ private struct LivePreview: View {
     private static let cell: CGFloat = 116
     private static let area = CGSize(width: 360, height: 236)
 
+    private var item: HomeItem { HomeItem(kind: kind, size: size) }
     private var width: CGFloat { Self.cell * CGFloat(size.columns) + homeGutter * CGFloat(size.columns - 1) }
-    private var height: CGFloat { Self.cell * CGFloat(size.rows) + homeGutter * CGFloat(size.rows - 1) }
+    /// Home clamps the hero to its slot, so the preview does too.
+    private var height: CGFloat {
+        let rows = Self.cell * CGFloat(size.rows) + homeGutter * CGFloat(size.rows - 1)
+        return item.isHero ? min(heroSlotHeight, rows) : rows
+    }
     /// How far the widget shrinks to fit the width the page has, up to the area's own.
     private func scale(fitting available: CGFloat) -> CGFloat {
         min(1, min(available, Self.area.width) / width, Self.area.height / height)
@@ -395,7 +400,7 @@ private struct LivePreview: View {
     var body: some View {
         GeometryReader { geometry in
             let fitted = scale(fitting: geometry.size.width)
-            HomeWidgetView(model: model, item: HomeItem(kind: kind, size: size), openScanner: {})
+            HomeWidgetView(model: model, item: item, openScanner: {})
                 .frame(width: width, height: height)
                 .scaleEffect(fitted)
                 .frame(width: width * fitted, height: height * fitted)

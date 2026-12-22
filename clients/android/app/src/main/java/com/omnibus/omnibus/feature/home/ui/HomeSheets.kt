@@ -75,9 +75,11 @@ import com.omnibus.omnibus.data.library.LibrarySort
 import com.omnibus.omnibus.data.requests.RequestScope
 import com.omnibus.omnibus.data.requests.RequestViewer
 import com.omnibus.omnibus.feature.home.AddableWidget
+import com.omnibus.omnibus.feature.home.HeroSlotHeight
 import com.omnibus.omnibus.feature.home.HomeGutter
 import com.omnibus.omnibus.feature.home.HomeIntents
 import com.omnibus.omnibus.feature.home.WidgetState
+import com.omnibus.omnibus.feature.home.isHero
 import com.omnibus.omnibus.feature.home.widgets.HomeWidget
 import com.omnibus.omnibus.feature.home.widgets.captions
 import com.omnibus.omnibus.feature.home.widgets.description
@@ -510,13 +512,15 @@ private fun SizePage(
 /** The widget as it will sit on Home at [size], drawn from [state], in an area up to 360 wide and 236 tall, shrunk only as far as it takes to fit. It does nothing when tapped. */
 @Composable
 private fun LivePreview(kind: WidgetKind, size: WidgetSize, state: WidgetState<WidgetData>, viewer: RequestViewer) {
+    val item = HomeItem(kind, size)
     val cell = PreviewCell
     val width = cell * size.columns + HomeGutter * (size.columns - 1)
-    val height = cell * size.rows + HomeGutter * (size.rows - 1)
+    val rowsHeight = cell * size.rows + HomeGutter * (size.rows - 1)
+    val height = if (item.isHero()) minOf(HeroSlotHeight, rowsHeight) else rowsHeight
     BoxWithConstraints(Modifier.fillMaxWidth().height(PreviewArea.height).testTag(HomeSheetTags.PREVIEW), contentAlignment = Alignment.Center) {
         val scale = minOf(1f, minOf(maxWidth, PreviewArea.width) / width, PreviewArea.height / height)
         Box(Modifier.requiredSize(width, height).scale(scale).clearAndSetSemantics {}) {
-            HomeWidget(HomeItem(kind, size), state, viewer, HomeIntents())
+            HomeWidget(item, state, viewer, HomeIntents())
         }
     }
 }
