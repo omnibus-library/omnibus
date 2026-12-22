@@ -638,6 +638,16 @@ class HomeViewModelTest : DescribeSpec({
                 widgets.loads.filter { it.kind == WidgetKind.Library }.map { it.size } shouldBe
                     listOf(WidgetSize.OneByOne, WidgetSize.TwoByOne)
             }
+
+            it("does not load a size again that it already showed") {
+                val (vm, widgets) = previewing()
+
+                vm.preview(WidgetKind.Library, WidgetSize.OneByOne)
+                vm.preview(WidgetKind.Library, WidgetSize.TwoByOne)
+                vm.preview(WidgetKind.Library, WidgetSize.OneByOne)
+
+                widgets.loads.count { it.kind == WidgetKind.Library } shouldBe 2
+            }
         }
 
         context("when the page closes without adding it") {

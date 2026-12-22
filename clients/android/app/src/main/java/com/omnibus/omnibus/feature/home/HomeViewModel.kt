@@ -141,6 +141,9 @@ class HomeViewModel @Inject constructor(
     /** The widget Add a Widget's size page is drawing, which isn't on Home, so its data loads while the page is open. */
     private val previewed = MutableStateFlow<HomeItem?>(null)
 
+    /** What the open size page has previewed, whose loaders are as fresh as that page left them, so showing them again loads nothing. */
+    private val previewKeys = mutableSetOf<LoaderKey>()
+
     /** The page each widget last said it settled on, so only the first widget's decides the wash. */
     private val shownPage = MutableStateFlow<Map<WidgetKind, Int>>(emptyMap())
 
@@ -210,8 +213,9 @@ class HomeViewModel @Inject constructor(
     /** Loads [kind] at [size], with its default options, for Add a Widget's size page, and shows it in [HomeUiState.states] until [endPreview]. */
     fun preview(kind: WidgetKind, size: WidgetSize) {
         val item = HomeItem(kind, size)
+        val key = LoaderKey(item)
         // A new loader loads once from its own init, so only one a widget removed earlier left behind is asked again.
-        loaders[LoaderKey(item)]?.retry()
+        if (previewKeys.add(key)) loaders[key]?.retry()
         previewed.value = item
     }
 
@@ -220,6 +224,7 @@ class HomeViewModel @Inject constructor(
         val onHome = layout.value?.items.orEmpty().map { LoaderKey(it) }.toSet()
         // shortcut: a read in flight finishes into the dropped loader; add a cancel to WidgetLoader if previews ever load something heavy
         loaders.keys.removeAll { it.kind == kind && it !in onHome }
+        previewKeys.removeAll { it.kind == kind }
         // Cleared after the drop, so the re-read it triggers makes again any loader dropped by mistake.
         previewed.update { if (it?.kind == kind) null else it }
     }
