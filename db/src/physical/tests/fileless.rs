@@ -3,7 +3,7 @@
 //! visibility, and the cover-write failure path.
 
 use crate::covers::cover_path_for;
-use crate::test_support::CoversTempDir;
+use crate::test_support::{accent_of, book_accent, solid_color_png, CoversTempDir};
 
 use super::super::*;
 use super::{count, pool};
@@ -78,6 +78,53 @@ async fn create_fileless_book_makes_a_uuid_row_with_identifier_and_no_files() {
         .await,
         1
     );
+}
+
+fn titled_with_cover(png: &[u8]) -> FilelessBook {
+    FilelessBook {
+        title: "Colored".into(),
+        authors: vec!["Jane Doe".into()],
+        isbn: None,
+        pubdate: None,
+        description: None,
+        cover: Some(FilelessCover {
+            mime: "image/png".into(),
+            bytes: png.to_vec(),
+        }),
+    }
+}
+
+#[tokio::test]
+async fn create_fileless_book_takes_the_color_of_its_cover() {
+    let _covers = CoversTempDir::new("fileless_accent");
+    let pool = pool().await;
+    let red = solid_color_png(200, 60, 50, 64, 96);
+
+    let uuid = create_fileless_book(&pool, titled_with_cover(&red))
+        .await
+        .unwrap();
+
+    let id = crate::books::resolve_book_id_by_uuid_exec(&pool, &uuid)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(book_accent(&pool, id).await, Some(accent_of(&red)));
+}
+
+#[tokio::test]
+async fn settle_cover_gives_a_fileless_book_the_color_of_its_cover() {
+    let _covers = CoversTempDir::new("fileless_settle_accent");
+    let pool = pool().await;
+    let red = solid_color_png(200, 60, 50, 64, 96);
+    let mut tx = pool.begin().await.unwrap();
+    let created = create_fileless_book_in_tx(&mut tx, titled_with_cover(&red))
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+
+    created.settle_cover(&pool).await;
+
+    assert_eq!(book_accent(&pool, created.id).await, Some(accent_of(&red)));
 }
 
 #[tokio::test]

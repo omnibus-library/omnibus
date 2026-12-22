@@ -8,7 +8,12 @@ use omnibus_shared::MetadataOverrides;
 
 use super::super::*;
 use super::{count_rows, insert_book, new_pool, seed_root, seed_user, tally_race_outcomes, undo};
-use crate::metadata_overrides::{get_metadata_overrides, upsert_metadata_overrides};
+use crate::metadata_overrides::{
+    get_metadata_overrides, upsert_metadata_overrides, write_override_cover,
+};
+use crate::test_support::{
+    accent_of, book_accent, seed_book_with_cover, solid_color_png, CoversTempDir,
+};
 
 #[tokio::test]
 async fn apply_book_title_override_sets_override_without_touching_books_title_and_undo_deletes_it()
@@ -179,4 +184,61 @@ async fn undo_concurrent_calls_on_a_rename_race_to_exactly_one_success() {
         .await
         .unwrap()
         .is_none());
+}
+
+/// A cover uploaded after a rename keeps the rename's title override and adds the
+/// cover flag; undoing the rename then drops or resets that flag, so the book shows
+/// its scanned cover again.
+async fn upload_cover_after_rename(pool: &SqlitePool, uuid: &str, png: &[u8], user: i64) {
+    let (overrides, _) = get_metadata_overrides(pool, uuid).await.unwrap().unwrap();
+    write_override_cover(uuid, "image/png", png).unwrap();
+    upsert_metadata_overrides(pool, uuid, &overrides, true, user)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn undo_of_a_rename_restores_the_scanned_covers_color_when_the_rename_made_the_override_row()
+{
+    let _covers = CoversTempDir::new("undo_rename_accent_delete");
+    let pool = new_pool().await;
+    let red = solid_color_png(200, 60, 50, 64, 96);
+    let blue = solid_color_png(40, 80, 200, 64, 96);
+    let (id, uuid) = seed_book_with_cover(&pool, &red).await;
+    let user = seed_user(&pool).await;
+    let log_id = apply_book_title_override(&pool, &uuid, "Retitled", None, user)
+        .await
+        .unwrap();
+    upload_cover_after_rename(&pool, &uuid, &blue, user).await;
+    assert_eq!(book_accent(&pool, id).await, Some(accent_of(&blue)));
+
+    undo(&pool, log_id).await.unwrap();
+
+    assert_eq!(book_accent(&pool, id).await, Some(accent_of(&red)));
+}
+
+#[tokio::test]
+async fn undo_of_a_rename_restores_the_scanned_covers_color_when_the_prior_override_had_no_cover() {
+    let _covers = CoversTempDir::new("undo_rename_accent_restore");
+    let pool = new_pool().await;
+    let red = solid_color_png(200, 60, 50, 64, 96);
+    let blue = solid_color_png(40, 80, 200, 64, 96);
+    let (id, uuid) = seed_book_with_cover(&pool, &red).await;
+    let user = seed_user(&pool).await;
+    let described = MetadataOverrides {
+        description: Some("A description.".to_string()),
+        ..Default::default()
+    };
+    upsert_metadata_overrides(&pool, &uuid, &described, false, user)
+        .await
+        .unwrap();
+    let log_id = apply_book_title_override(&pool, &uuid, "Retitled", None, user)
+        .await
+        .unwrap();
+    upload_cover_after_rename(&pool, &uuid, &blue, user).await;
+    assert_eq!(book_accent(&pool, id).await, Some(accent_of(&blue)));
+
+    undo(&pool, log_id).await.unwrap();
+
+    assert_eq!(book_accent(&pool, id).await, Some(accent_of(&red)));
 }

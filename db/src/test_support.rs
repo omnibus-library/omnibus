@@ -1020,6 +1020,39 @@ pub async fn seed_indexed_ebook(pool: &SqlitePool, book: IndexedBook) -> String 
     uuid_by_scan_key(pool, &scan_key).await
 }
 
+/// Index an ebook under `/ebooks` whose cover is `png`, leaving its accent unset: its `(id, uuid)`.
+/// The caller holds a [`CoversTempDir`].
+pub async fn seed_book_with_cover(pool: &SqlitePool, png: &[u8]) -> (i64, String) {
+    let book = indexed(
+        "covered.epub",
+        Some("Covered"),
+        &["A"],
+        &[],
+        None,
+        Some(("image/png", png)),
+    );
+    let uuid = seed_indexed_ebook(pool, book).await;
+    let id = crate::books::resolve_book_id_by_uuid_exec(pool, &uuid)
+        .await
+        .unwrap()
+        .expect("seeded book resolves");
+    (id, uuid)
+}
+
+/// The accent color a book showing cover `png` is expected to get; panics on a cover with none.
+pub fn accent_of(png: &[u8]) -> String {
+    crate::ebook::extract_accent(png).expect("fixture cover has a color")
+}
+
+/// The accent color a client reads for book `id`.
+pub async fn book_accent(pool: &SqlitePool, id: i64) -> Option<String> {
+    crate::books::get_book(pool, id)
+        .await
+        .unwrap()
+        .expect("book exists")
+        .accent
+}
+
 /// Index one audiobook under `/audio` through the real `sync_audiobooks`
 /// write path and return its **minted** `books.uuid` (read back by scan_key).
 pub async fn seed_synced_audiobook(

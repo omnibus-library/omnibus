@@ -6,7 +6,7 @@
 
 web
 
-The web app is the React client in `frontend-js/`. The native iOS app keeps its own product record in [omnibus-ios/PRODUCT.md](omnibus-ios/PRODUCT.md). The Android app lives in its own repo, `omnibus-android`.
+The web app is the React client in `frontend-js/`. The native iOS app keeps its own product record in [omnibus-ios/PRODUCT.md](omnibus-ios/PRODUCT.md). The Android app lives in `clients/android/`.
 
 ## Users
 
