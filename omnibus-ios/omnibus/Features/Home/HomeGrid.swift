@@ -33,9 +33,16 @@ struct HomeGrid: View {
 
     var body: some View {
         let cells = arrangement.cells()
+        // Edit mode shows every run of empty cells as a dashed slot; outside it a gap is plain background.
+        let gaps = model.isEditing ? arrangement.gapFrames(lifted: lifted, target: target) : []
         ZStack(alignment: .topLeading) {
-            if let target, let slot = arrangement.frame(of: target) {
-                dropSlot(for: target.item, frame: slot)
+            ForEach(Array(gaps.enumerated()), id: \.offset) { entry in
+                slot(radius: Radius.xl, lineWidth: 1.5, opacity: 0.35)
+                    .frame(width: entry.element.width, height: entry.element.height)
+                    .offset(x: entry.element.minX, y: entry.element.minY)
+            }
+            if let target, let box = arrangement.frame(of: target) {
+                dropSlot(for: target.item, frame: box)
             }
             ForEach(cells, id: \.item.kind) { cell in
                 if cell.item.kind == ghost {
@@ -165,19 +172,25 @@ struct HomeGrid: View {
 
     // MARK: The empty slots
 
-    /// Where the lifted widget lands: the dashed Drop Slot, behind the widgets, no touch and nothing for VoiceOver.
-    private func dropSlot(for item: HomeItem, frame: CGRect) -> some View {
-        let radius = item.isHero ? Radius.lg : Radius.xl
-        return RoundedRectangle(cornerRadius: radius, style: .continuous)
+    /// A dashed slot, the Drop Slot look: a faint fill under a dashed outline. Decoration, so no touch and
+    /// nothing for VoiceOver.
+    private func slot(radius: CGFloat, lineWidth: CGFloat, opacity: Double) -> some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
             .fill(palette.ink0Color.opacity(0.04))
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(palette.ink0Color.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                    .strokeBorder(
+                        palette.ink0Color.opacity(opacity), style: StrokeStyle(lineWidth: lineWidth, dash: [6, 5]))
             )
-            .frame(width: frame.width, height: item.isHero ? ContinueHeroLayout.cardHeight : frame.height)
-            .offset(x: frame.minX, y: frame.minY)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+
+    /// Where the lifted widget lands: the stronger dashed slot, behind the widgets.
+    private func dropSlot(for item: HomeItem, frame: CGRect) -> some View {
+        slot(radius: item.isHero ? Radius.lg : Radius.xl, lineWidth: 2, opacity: 0.8)
+            .frame(width: frame.width, height: item.isHero ? ContinueHeroLayout.cardHeight : frame.height)
+            .offset(x: frame.minX, y: frame.minY)
     }
 
     private func outline(_ cell: GridCell) -> some View {

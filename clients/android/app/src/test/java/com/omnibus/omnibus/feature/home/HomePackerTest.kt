@@ -1,6 +1,8 @@
 package com.omnibus.omnibus.feature.home
 
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import com.omnibus.omnibus.data.home.GapsBeforePlacements
 import com.omnibus.omnibus.data.home.GapsPlacements
 import com.omnibus.omnibus.data.home.HOME_COLUMNS
 import com.omnibus.omnibus.data.home.HomeItem
@@ -143,6 +145,18 @@ private val LongLayout = listOf(
 )
 
 private fun kindsOf(page: HomePage) = page.placements.map { it.item.kind }
+
+/** Whether this box is [other] to within a hundredth of a dp, since a box is summed from its cells in a different order. */
+private fun DpRect.isNear(other: DpRect): Boolean =
+    listOf(left to other.left, top to other.top, right to other.right, bottom to other.bottom).all { (a, b) -> kotlin.math.abs(a.value - b.value) < 0.01f }
+
+/** The box from the slot at ([firstColumn], [row]) to the one at ([lastColumn], [row]). */
+private fun HomeArrangement.slotsBox(firstColumn: Int, lastColumn: Int, row: Int): DpRect {
+    val slots = slots().filter { it.row == row }
+    val first = slots.first { it.column == firstColumn }.box
+    val last = slots.first { it.column == lastColumn }.box
+    return DpRect(first.left, first.top, last.right, last.bottom)
+}
 
 class HomePackerTest : DescribeSpec({
 
@@ -487,6 +501,72 @@ class HomePackerTest : DescribeSpec({
 
         it("is the first cell on an empty Home") {
             placeAfter(outline, emptyList()) shouldBe Placement(outline, column = 0, row = 0)
+        }
+    }
+
+    describe("the empty cells edit mode draws") {
+        val phone = { placements: List<Placement>, rows: Int -> homeArrangement(width = 412.dp, height = 800.dp, placements = placements, rows = rows) }
+
+        // Scenario: home-layout-editing › Gaps in edit mode
+        it("each run of empty cells in a row is one slot") {
+            val scroll = phone(GapsPlacements, 6)
+
+            val gaps = scroll.gapBoxes()
+
+            gaps.size shouldBe 3
+            gaps[0].isNear(scroll.slotsBox(2, 2, 1)) shouldBe true
+            gaps[1].isNear(scroll.slotsBox(1, 1, 2)) shouldBe true
+            gaps[2].isNear(scroll.slotsBox(0, 2, 3)) shouldBe true
+        }
+
+        // Scenario: home-layout-editing › Gaps in edit mode
+        it("while a widget is lifted, its cells are slots and the drop target's are not") {
+            val scroll = phone(GapsBeforePlacements, 6)
+            val library = item(WidgetKind.Library, OneByOne)
+
+            val gaps = scroll.gapBoxes(lifted = library, target = Placement(library, column = 0, row = 2))
+
+            gaps.size shouldBe 3
+            gaps[0].isNear(scroll.slotsBox(2, 2, 1)) shouldBe true
+            gaps[1].isNear(scroll.slotsBox(1, 1, 2)) shouldBe true
+            gaps[2].isNear(scroll.slotsBox(0, 2, 3)) shouldBe true
+        }
+
+        // Scenario: home-layout-editing › Room below the last widget
+        it("the + outline's cell is not a slot") {
+            val outline = item(WidgetKind.Scanner, OneByOne)
+            val scroll = phone(GapsPlacements + placeAfter(outline, GapsPlacements), 8)
+
+            val inTheOutlinesRow = scroll.gapBoxes().filter { box -> box.top == scroll.slotsBox(0, 0, 6).top }
+
+            inTheOutlinesRow.size shouldBe 1
+            inTheOutlinesRow.single().isNear(scroll.slotsBox(1, 2, 6)) shouldBe true
+        }
+
+        // Scenario: home-layout-editing › Room below the last widget
+        it("the rows edit mode adds are slots") {
+            val scroll = phone(GapsPlacements, 8)
+
+            val gaps = scroll.gapBoxes()
+
+            gaps.takeLast(2).forEachIndexed { index, box -> box.isNear(scroll.slotsBox(0, 2, 6 + index)) shouldBe true }
+        }
+
+        it("a page's room left by a pushed widget is not a slot") {
+            val pushed = pack(
+                listOf(
+                    item(WidgetKind.CurrentRead, ThreeByTwo),
+                    item(WidgetKind.Clubs, ThreeByOne),
+                    item(WidgetKind.Library, ThreeByTwo),
+                    item(WidgetKind.Wishlist, OneByOne),
+                ),
+            )
+            val spreads = homeArrangement(width = 851.dp, height = 560.dp, placements = pushed)
+
+            val gaps = spreads.gapBoxes()
+
+            gaps.size shouldBe 1
+            gaps.single().isNear(spreads.slotsBox(1, 2, 5)) shouldBe true
         }
     }
 

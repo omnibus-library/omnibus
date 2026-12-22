@@ -25,7 +25,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -55,6 +57,7 @@ import com.omnibus.omnibus.feature.home.HeroCardHeight
 import com.omnibus.omnibus.feature.home.boxOf
 import com.omnibus.omnibus.feature.home.cells
 import com.omnibus.omnibus.feature.home.contentHeight
+import com.omnibus.omnibus.feature.home.gapBoxes
 import com.omnibus.omnibus.feature.home.isHero
 import com.omnibus.omnibus.feature.home.widgets.WidgetCardRadius
 import com.omnibus.omnibus.feature.home.widgets.title
@@ -117,6 +120,11 @@ internal fun HomeGrid(
     val landing = remember(arrangement, editing?.target) {
         editing?.target?.let { target -> arrangement.boxOf(target)?.let { box -> target to box } }
     }
+    // Edit mode shows every run of empty cells as a dashed slot, and the cells the lifted widget would take as a stronger one.
+    val gaps = remember(arrangement, lifted?.item, editing?.target) {
+        if (editing == null) emptyList() else arrangement.gapBoxes(lifted?.item, editing.target)
+    }
+    val targetDashes = palette.ink0.copy(alpha = 0.8f)
     Layout(
         content = {
             cells.forEach { cell ->
@@ -136,20 +144,16 @@ internal fun HomeGrid(
             }
         },
         modifier = modifier.drawBehind {
+            // Decoration only: no semantics node, and nothing here takes a touch.
+            gaps.forEach { box ->
+                drawSlot(Offset(box.left.toPx(), box.top.toPx()), Size(box.width.toPx(), box.height.toPx()), CornerRadius(WidgetCardRadius.toPx()), slotFill, slotDashes, 1.5.dp.toPx())
+            }
             // Where the lifted widget will land if it is let go.
             val (target, box) = landing ?: return@drawBehind
             val hero = target.item.isHero() && editing?.heroCardShown?.invoke(target.item) == true
             val radius = CornerRadius((if (hero) Radius.lg else WidgetCardRadius).toPx())
-            val topLeft = Offset(box.left.toPx(), box.top.toPx())
             val slotSize = Size(box.width.toPx(), (if (hero) HeroCardHeight else box.height).toPx())
-            drawRoundRect(color = slotFill, topLeft = topLeft, size = slotSize, cornerRadius = radius)
-            drawRoundRect(
-                color = slotDashes,
-                topLeft = topLeft,
-                size = slotSize,
-                cornerRadius = radius,
-                style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
-            )
+            drawSlot(Offset(box.left.toPx(), box.top.toPx()), slotSize, radius, slotFill, targetDashes, 2.dp.toPx())
         },
     ) { measurables, constraints ->
         val placeables = measurables.mapIndexed { index, measurable ->
@@ -167,6 +171,18 @@ internal fun HomeGrid(
             }
         }
     }
+}
+
+/** A dashed slot: a faint fill under a dashed outline [strokeWidth] wide, which is the Drop Slot look the gaps and the target share. */
+private fun DrawScope.drawSlot(topLeft: Offset, size: Size, radius: CornerRadius, fill: Color, dashes: Color, strokeWidth: Float) {
+    drawRoundRect(color = fill, topLeft = topLeft, size = size, cornerRadius = radius)
+    drawRoundRect(
+        color = dashes,
+        topLeft = topLeft,
+        size = size,
+        cornerRadius = radius,
+        style = Stroke(strokeWidth, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
+    )
 }
 
 /**

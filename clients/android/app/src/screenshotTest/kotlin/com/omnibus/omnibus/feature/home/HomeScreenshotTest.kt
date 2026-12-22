@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import com.omnibus.omnibus.data.home.HomeItem
+import com.omnibus.omnibus.data.home.Placement
 import com.omnibus.omnibus.data.home.StatsFigure
 import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
@@ -140,6 +141,33 @@ fun HomeEditMode() {
             hasNewKinds = false,
         ),
     )
+}
+
+/** The Gaps comps' layout: cells left empty beside Stats and between Library and Requests, a whole empty row, then Current Read. */
+private val gapsLayout = listOf(
+    Placement(HomeItem(WidgetKind.Shelves, WidgetSize.ThreeByOne), column = 0, row = 0),
+    Placement(HomeItem(WidgetKind.Stats, WidgetSize.TwoByOne), column = 0, row = 1),
+    Placement(HomeItem(WidgetKind.Library, WidgetSize.OneByOne), column = 0, row = 2),
+    Placement(HomeItem(WidgetKind.Requests, WidgetSize.OneByOne), column = 2, row = 2),
+    Placement(HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo), column = 0, row = 4),
+)
+
+/** Edit mode on the Gaps layout: each run of empty cells is a dashed slot, and two empty rows sit under Current Read. */
+@PreviewTest
+@Preview(name = "Light", widthDp = 412, heightDp = 1100)
+@Preview(name = "Dark", widthDp = 412, heightDp = 1100, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun HomeGapsEditing() {
+    HomeShot(HomeUiState(placements = gapsLayout, states = mapOf(WidgetKind.CurrentRead to currentRead), editing = true))
+}
+
+/** The same layout outside edit mode, where a gap is plain background. */
+@PreviewTest
+@Preview(name = "Light", widthDp = 412, heightDp = 892)
+@Preview(name = "Dark", widthDp = 412, heightDp = 892, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun HomeGaps() {
+    HomeShot(HomeUiState(placements = gapsLayout, states = mapOf(WidgetKind.CurrentRead to currentRead)))
 }
 
 /** The pencil with its dot, which says widgets are waiting. */

@@ -202,6 +202,47 @@ internal fun HomeArrangement.slots(): List<GridSlot> {
     }
 }
 
+/**
+ * The boxes edit mode draws as dashed slots, one for each run of empty cells within a row. A cell is empty when no widget,
+ * no + outline and no [target] covers it, and the cells of [lifted] count as empty. The room left at a closed page's foot
+ * is not a cell, so it never shows.
+ */
+internal fun HomeArrangement.gapBoxes(lifted: HomeItem? = null, target: Placement? = null): List<DpRect> {
+    val cell = cellDp()
+    return frames().flatMap { frame ->
+        val rowTop = rowTops(frame.placements, cell)
+        val taken = frame.placements.filter { it.item != lifted }.flatMap { it.coveredCells() }.toMutableSet()
+        val landing = target?.takeIf { it.row >= frame.firstRow && it.row + it.item.size.rows <= frame.firstRow + frame.rows }
+        if (landing != null) taken += landing.copy(row = landing.row - frame.firstRow).coveredCells()
+        (0 until frame.rows).flatMap { row ->
+            emptyRuns(row, taken).map { (first, count) ->
+                val left = frame.left + (cell + HomeGutter) * first
+                val top = frame.top + rowTop(row)
+                DpRect(left, top, left + cell * count + HomeGutter * (count - 1), top + cell)
+            }
+        }
+    }
+}
+
+private fun Placement.coveredCells(): List<Pair<Int, Int>> =
+    (0 until item.size.rows).flatMap { dr -> (0 until item.size.columns).map { dc -> (row + dr) to (column + dc) } }
+
+/** The runs of columns in [row] that [taken] leaves empty, each as its first column and how many columns it spans. */
+private fun emptyRuns(row: Int, taken: Set<Pair<Int, Int>>): List<Pair<Int, Int>> {
+    val runs = mutableListOf<Pair<Int, Int>>()
+    var column = 0
+    while (column < HOME_COLUMNS) {
+        if ((row to column) in taken) {
+            column += 1
+        } else {
+            val first = column
+            while (column < HOME_COLUMNS && (row to column) !in taken) column += 1
+            runs += first to (column - first)
+        }
+    }
+    return runs
+}
+
 /** The box [target] would take, or null when its rows aren't all on one page of this arrangement. */
 internal fun HomeArrangement.boxOf(target: Placement): DpRect? {
     val cell = cellDp()

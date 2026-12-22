@@ -72,12 +72,12 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
 
 Groups 2 and 3 shipped Home with first-fit packing. This group lets a reader leave cells empty, on both clients, with the same rules and the same test cases.
 
-- [ ] 6.1 Save each widget's cell on iOS and Android: the layout becomes version 2, with a column and a row on each item, and an ordered (version 1) layout is placed once, in its order, and saved back on load. Tests (`HomeLayoutTests` and `HomeLayoutTest`, twin cases):
+- [x] 6.1 Save each widget's cell on iOS and Android: the layout becomes version 2, with a column and a row on each item, and an ordered (version 1) layout is placed once, in its order, and saved back on load. Tests (`HomeLayoutTests` and `HomeLayoutTest`, twin cases):
   - a version 1 layout is read first-fit in its order and marked upgraded;
   - a version 2 layout's cells are read as saved;
   - an item with a missing, string or fractional column or row is dropped;
   - an item whose cells overlap another's or run past the 3 columns is kept;
   - the Starting Set's cells, and the layout surviving the store.
-- [ ] 6.2 Android: widgets stay where they're put. `visiblePlacements`, first gap, paging by layout rows (`firstRow`), edits by cell (add, remove, resize, move, `nearestFit`), the drop target, and the screen and view model wired to them. Unit tests in `HomeLayoutTest`, `HomePackerTest`, `HomeEditorTest` and `HomeViewModelTest`, and device tests in `HomeEditModeTest`.
-- [ ] 6.3 iOS: the twin of 6.2, with the same cases under the same names in `HomeLayoutTests`, `HomePackerTests`, `HomeEditingTests` and `HomeModelTests`, and `HomeEditUITests` rewritten where it encoded the old drag and resize.
-- [ ] 6.4 Edit mode draws each run of empty cells as one dashed slot and the drop target in a stronger look, on both clients. Unit tests for the slots (`HomePackerTest` and `HomePackerTests`), and Android screenshot tests for Home with gaps, editing and not.
+- [x] 6.2 Android: widgets stay where they're put. `visiblePlacements`, first gap, paging by layout rows (`firstRow`), edits by cell (add, remove, resize, move, `nearestFit`), the drop target, and the screen and view model wired to them. Unit tests in `HomeLayoutTest`, `HomePackerTest`, `HomeEditorTest` and `HomeViewModelTest`, and device tests in `HomeEditModeTest`.
+- [x] 6.3 iOS: the twin of 6.2, with the same cases under the same names in `HomeLayoutTests`, `HomePackerTests`, `HomeEditingTests` and `HomeModelTests`, and `HomeEditUITests` rewritten where it encoded the old drag and resize.
+- [x] 6.4 Edit mode draws each run of empty cells as one dashed slot and the drop target in a stronger look, on both clients. Unit tests for the slots (`HomePackerTest` and `HomePackerTests`), and Android screenshot tests for Home with gaps, editing and not.

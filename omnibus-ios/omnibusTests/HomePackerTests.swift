@@ -466,6 +466,87 @@ struct HomeSlotTests {
     }
 }
 
+@Suite("The empty cells edit mode draws")
+struct HomeGapTests {
+    private let phone = CGSize(width: 402, height: 800)
+
+    /// The box from the slot at (`first`, `row`) to the one at (`last`, `row`).
+    private func box(_ arrangement: HomeArrangement, _ first: Int, _ last: Int, row: Int) throws -> CGRect {
+        let slots = arrangement.slots().filter { $0.row == row }
+        let start = try #require(slots.first { $0.column == first })
+        let end = try #require(slots.first { $0.column == last })
+        return start.frame.union(end.frame)
+    }
+
+    private func isNear(_ actual: CGRect, _ expected: CGRect) -> Bool {
+        near(actual.minX, expected.minX) && near(actual.minY, expected.minY)
+            && near(actual.maxX, expected.maxX) && near(actual.maxY, expected.maxY)
+    }
+
+    @Test("each run of empty cells in a row is one slot")
+    func eachRunOfEmptyCellsInARowIsOneSlot() throws {
+        let scroll = HomeArrangement.resolve(size: phone, hinge: nil, placements: gapsPlacements)
+        let gaps = scroll.gapFrames()
+        let beside = try box(scroll, 2, 2, row: 1)
+        let between = try box(scroll, 1, 1, row: 2)
+        let emptyRow = try box(scroll, 0, 2, row: 3)
+        #expect(gaps.count == 3)
+        #expect(isNear(gaps[0], beside))
+        #expect(isNear(gaps[1], between))
+        #expect(isNear(gaps[2], emptyRow))
+    }
+
+    @Test("while a widget is lifted, its cells are slots and the drop target's are not")
+    func whileAWidgetIsLiftedItsCellsAreSlotsAndTheTargetsAreNot() throws {
+        let scroll = HomeArrangement.resolve(size: phone, hinge: nil, placements: gapsBeforePlacements)
+        let target = Placement(item: item(.library, .oneByOne), column: 0, row: 2)
+        let gaps = scroll.gapFrames(lifted: .library, target: target)
+        let beside = try box(scroll, 2, 2, row: 1)
+        let liftedCell = try box(scroll, 1, 1, row: 2)
+        let emptyRow = try box(scroll, 0, 2, row: 3)
+        #expect(gaps.count == 3)
+        #expect(isNear(gaps[0], beside))
+        #expect(isNear(gaps[1], liftedCell))
+        #expect(isNear(gaps[2], emptyRow))
+    }
+
+    @Test("the + outline's cell is not a slot")
+    func theOutlinesCellIsNotASlot() throws {
+        let outline = item(.scanner, .oneByOne)
+        let placements = gapsPlacements + [placeAfter(outline, in: gapsPlacements)]
+        let scroll = HomeArrangement.resolve(size: phone, hinge: nil, placements: placements, rows: 8)
+        let outlineRowTop = try box(scroll, 0, 0, row: 6).minY
+        let inTheOutlinesRow = scroll.gapFrames().filter { near($0.minY, outlineRowTop) }
+        let besideTheOutline = try box(scroll, 1, 2, row: 6)
+        #expect(inTheOutlinesRow.count == 1)
+        #expect(isNear(try #require(inTheOutlinesRow.first), besideTheOutline))
+    }
+
+    @Test("the rows edit mode adds are slots")
+    func theRowsEditModeAddsAreSlots() throws {
+        let scroll = HomeArrangement.resolve(size: phone, hinge: nil, placements: gapsPlacements, rows: 8)
+        let gaps = scroll.gapFrames()
+        let firstAdded = try box(scroll, 0, 2, row: 6)
+        let secondAdded = try box(scroll, 0, 2, row: 7)
+        #expect(isNear(gaps[gaps.count - 2], firstAdded))
+        #expect(isNear(gaps[gaps.count - 1], secondAdded))
+    }
+
+    @Test("a page's room left by a pushed widget is not a slot")
+    func aPagesRoomLeftByAPushedWidgetIsNotASlot() throws {
+        let pushed = pack([
+            item(.currentRead, .threeByTwo), item(.clubs, .threeByOne),
+            item(.library, .threeByTwo), item(.wishlist, .oneByOne),
+        ])
+        let spreads = HomeArrangement.resolve(
+            size: CGSize(width: 851, height: 560), hinge: nil, placements: pushed)
+        let gaps = spreads.gapFrames()
+        let besideWishlist = try box(spreads, 1, 2, row: 5)
+        #expect(gaps.count == 1)
+        #expect(isNear(try #require(gaps.first), besideWishlist))
+    }
+}
+
 @Suite("Where the + outline sits")
 struct HomeOutlineTests {
     private let outline = item(.scanner, .oneByOne)

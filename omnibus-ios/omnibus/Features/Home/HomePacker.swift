@@ -294,6 +294,43 @@ extension HomeArrangement {
         return slots
     }
 
+    /// The boxes edit mode draws as dashed slots, one for each run of empty cells within a row. A cell is
+    /// empty when no widget, no + outline and no `target` covers it, and the cells of the widget `lifted`
+    /// count as empty. The room left at a closed page's foot is not a cell, so it never shows.
+    func gapFrames(lifted: HomeWidgetKind? = nil, target: Placement? = nil) -> [CGRect] {
+        var boxes: [CGRect] = []
+        for page in frames() {
+            var taken = Set<GridCellKey>()
+            for placement in page.placements where placement.item.kind != lifted {
+                taken.formUnion(cellKeys(of: placement, page: page.page, firstRow: 0))
+            }
+            if let target, target.row >= page.firstRow, target.row + target.item.size.rows <= page.firstRow + page.rows {
+                let inPage = Placement(item: target.item, column: target.column, row: target.row - page.firstRow)
+                taken.formUnion(cellKeys(of: inPage, page: page.page, firstRow: 0))
+            }
+            for row in 0..<page.rows {
+                let top = page.top + rowTop(row, among: page.placements, cell: cell)
+                var column = 0
+                while column < homeColumns {
+                    if taken.contains(GridCellKey(page: page.page, row: row, column: column)) {
+                        column += 1
+                        continue
+                    }
+                    let first = column
+                    while column < homeColumns, !taken.contains(GridCellKey(page: page.page, row: row, column: column)) {
+                        column += 1
+                    }
+                    let count = column - first
+                    boxes.append(
+                        CGRect(
+                            x: page.left + (cell + homeGutter) * CGFloat(first), y: top,
+                            width: cell * CGFloat(count) + homeGutter * CGFloat(count - 1), height: cell))
+                }
+            }
+        }
+        return boxes
+    }
+
     /// The box `target` would take, or nil when its rows aren't all on one page of this arrangement.
     func frame(of target: Placement) -> CGRect? {
         let rows = target.item.size.rows
@@ -308,14 +345,7 @@ extension HomeArrangement {
         var keys = Set<GridCellKey>()
         for frame in frames() {
             for placement in frame.placements where !kinds.contains(placement.item.kind) {
-                for dr in 0..<placement.item.size.rows {
-                    for dc in 0..<placement.item.size.columns {
-                        keys.insert(
-                            GridCellKey(
-                                page: frame.page, row: frame.firstRow + placement.row + dr,
-                                column: placement.column + dc))
-                    }
-                }
+                keys.formUnion(cellKeys(of: placement, page: frame.page, firstRow: frame.firstRow))
             }
         }
         return keys
@@ -331,6 +361,17 @@ extension HomeArrangement {
              columnsStart(1, pageWidth: pageWidth, hinge: hinge) + pageWidth - homeMargin * 2)
         }
     }
+}
+
+/// The cells `placement` covers, its rows counted from the page's own top and shifted down by `firstRow`.
+private func cellKeys(of placement: Placement, page: Int, firstRow: Int) -> [GridCellKey] {
+    var keys: [GridCellKey] = []
+    for dr in 0..<placement.item.size.rows {
+        for dc in 0..<placement.item.size.columns {
+            keys.append(GridCellKey(page: page, row: firstRow + placement.row + dr, column: placement.column + dc))
+        }
+    }
+    return keys
 }
 
 /// A page as it sits on screen: its rows from `firstRow`, its widgets in the page's own rows, and where its top leading corner is.
