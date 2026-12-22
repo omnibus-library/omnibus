@@ -45,7 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -509,7 +511,7 @@ private fun SizePage(
     }
 }
 
-/** The widget as it will sit on Home at [size], drawn from [state], in an area up to 360 wide and 236 tall, shrunk only as far as it takes to fit. It does nothing when tapped. */
+/** The widget as it will sit on Home at [size], drawn from [state], in an area up to 360 wide and 236 tall, shrunk only as far as it takes to fit. It takes no touch or focus. */
 @Composable
 private fun LivePreview(kind: WidgetKind, size: WidgetSize, state: WidgetState<WidgetData>, viewer: RequestViewer) {
     val item = HomeItem(kind, size)
@@ -519,9 +521,11 @@ private fun LivePreview(kind: WidgetKind, size: WidgetSize, state: WidgetState<W
     val height = if (item.isHero()) minOf(HeroSlotHeight, rowsHeight) else rowsHeight
     BoxWithConstraints(Modifier.fillMaxWidth().height(PreviewArea.height).testTag(HomeSheetTags.PREVIEW), contentAlignment = Alignment.Center) {
         val scale = minOf(1f, minOf(maxWidth, PreviewArea.width) / width, PreviewArea.height / height)
-        Box(Modifier.requiredSize(width, height).scale(scale).clearAndSetSemantics {}) {
+        Box(Modifier.requiredSize(width, height).scale(scale).focusProperties { canFocus = false }.clearAndSetSemantics {}) {
             HomeWidget(item, state, viewer, HomeIntents())
         }
+        // On top, so no touch reaches the widget; it consumes nothing, so a drag from here still scrolls the sheet.
+        Box(Modifier.matchParentSize().pointerInput(Unit) {})
     }
 }
 

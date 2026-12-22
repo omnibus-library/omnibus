@@ -556,6 +556,27 @@ class HomeEditModeTest {
         assertTrue("the preview runs from ${widget.positionInRoot.x} to $right, outside its area $area", widget.positionInRoot.x >= area.left - 1f && right <= area.right + 1f)
     }
 
+    @Test
+    fun theSizePagesPreviewDoesNotSwipeLikeTheWidgetOnHome() {
+        val points = listOf(resumePoint(book("dune", "Dune")), resumePoint(book("emma", "Emma")))
+        setHome(
+            editing = true,
+            addable = listOf(AddableWidget(WidgetKind.CurrentRead, WidgetSize.TwoByOne)),
+            states = mapOf(WidgetKind.CurrentRead to WidgetState.Loaded(WidgetData.CurrentRead(points))),
+        )
+        rule.onNodeWithTag(HomeTestTags.ADD).performClick()
+        rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.CurrentRead)).performClick()
+        fun shown(title: String) =
+            rule.onAllNodes(hasText(title) and hasAnyAncestor(hasTestTag(HomeSheetTags.PREVIEW)), useUnmergedTree = true).fetchSemanticsNodes().size
+        val before = shown("Dune") to shown("Emma")
+
+        rule.onNodeWithTag(HomeSheetTags.PREVIEW).performTouchInput { swipe(start = center + Offset(70.dp.toPx(), 0f), end = center - Offset(70.dp.toPx(), 0f), durationMillis = SWIPE_MILLIS) }
+        rule.waitForIdle()
+
+        assertTrue("the preview shows a card", before.first + before.second > 0)
+        assertEquals(before, shown("Dune") to shown("Emma"))
+    }
+
     private fun boundsOf(kind: WidgetKind) = rule.onNodeWithTag(widgetTag(kind)).fetchSemanticsNode().boundsInRoot
 
     /** A point in the widget's lower right, clear of its − badge, whose 48dp target covers the middle of a 1×1 on a 320dp window. */
