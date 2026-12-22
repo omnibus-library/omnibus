@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Home is the screen a signed-in reader lands on in the iOS and Android apps: a grid of widgets for the parts of the library they use, in the order and sizes they chose.
+Home is the screen a signed-in reader lands on in the iOS and Android apps: a grid of widgets for the parts of the library they use, where and at the sizes they chose.
 
 ## ADDED Requirements
 
@@ -61,7 +61,7 @@ Home SHALL lay widgets on a grid of square cells, 3 columns wide, and SHALL scro
 
 #### Scenario: Closing the phone
 - **WHEN** a reader closes the phone
-- **THEN** Home is one scroll again, with the same widgets in the same order
+- **THEN** Home is one scroll again, with every widget at the same cells
 
 ### Requirement: Home is at most two pages wide, and scrolls freely
 Home SHALL never be more than two pages, six cells, wide. On one continuous screen, the cells SHALL grow to fill each page's width. The scroll SHALL run free, without snapping to page breaks.
@@ -75,7 +75,7 @@ Home SHALL never be more than two pages, six cells, wide. On one continuous scre
 - **THEN** Home stops where they let go, not at a page break
 
 ### Requirement: Pages break between rows, and the last page is shared out
-When Home shows pages, a widget that doesn't fit in the rows left on a page SHALL start the next page, and a later, smaller widget SHALL still fill the gap it left. When the last page would sit alone on the leading side, its rows SHALL be split between the two sides at the row boundary nearest its middle that no widget crosses, with the extra row going to the leading side, so the trailing screen isn't left blank. A last page of a single row SHALL stay whole on the leading side.
+When Home shows pages, it SHALL cut the layout's rows into pages in order, giving each page its next row, and every row SHALL count toward its page, empty or not. A row where a two-row widget starts SHALL start the next page when it would otherwise take the last row of the page it is on, so no widget is cut. The closed page SHALL then hold one row fewer, and the room left at its foot SHALL stay empty and is not a cell. When the last page would sit alone on the leading side, its rows SHALL be split between the two sides at the row boundary nearest its middle that no widget crosses, with the extra row going to the leading side, so the trailing screen isn't left blank. A last page of a single row SHALL stay whole on the leading side.
 
 #### Scenario: A short Home
 - **WHEN** the Starting Set (five rows) is shown on an open iPhone Duo
@@ -86,22 +86,34 @@ When Home shows pages, a widget that doesn't fit in the rows left on a page SHAL
 - **THEN** Series takes the leading page and Scanner the trailing page
 
 #### Scenario: Pushed past a page break
-- **WHEN** a 3×2 widget comes next and one row is left on the page
-- **THEN** it starts the next page, and a later 1×1 may fill the row it left
+- **WHEN** a 3×2 widget starts on the last row of a page, and a 1×1 sits under it
+- **THEN** the 3×2 starts the next page with its row, the row it leaves stays empty, and the 1×1 stays under it
 
-### Requirement: Widgets pack densely in layout order
-Home SHALL place widgets in the order of the reader's layout, each at the first free position that fits it, scanning rows top to bottom and columns from the leading edge. A later, smaller widget SHALL fill a gap an earlier, wider widget left. The same layout SHALL reflow to every grid width without being edited.
+#### Scenario: An empty row counts toward its page
+- **WHEN** a row of the layout has no widget in it
+- **THEN** it takes a row of its page like any other, and a 3×2 under it that would take the page's last row starts the next page
 
-#### Scenario: A gap is backfilled
-- **WHEN** a 3-column layout is Clubs 2×1, Shelves 3×1, Wishlist 1×1
-- **THEN** Wishlist sits beside Clubs on the first row and Shelves takes the second row
+### Requirement: Widgets stay where the reader puts them
+Home SHALL place each widget at the cell its layout gives it: a column (0 to 2) and a row (0 and down), counted from the top leading cell. A cell no widget covers SHALL stay empty, and no widget SHALL move to fill it. Home SHALL show only the widgets whose feature is available, so a hidden widget's cells are empty on screen. A widget whose saved cells another shown widget covers, or that run past the 3 columns, SHALL be shown at the first cell where it fits, and the widget that holds the cells SHALL not move. The same layout SHALL show every widget at the same cells on every grid width without being edited.
+
+#### Scenario: Blank spaces
+- **WHEN** a reader's layout is Shelves 3×1 on the first row, Stats 2×1 on the second with the cell beside it empty, Library 1×1 and Requests 1×1 on the third with the cell between them empty, a whole empty row, then Current Read 3×2, and the reader quits and reopens the app
+- **THEN** Home shows exactly that, with the same cells empty, before and after
+
+#### Scenario: A gap stays empty
+- **WHEN** a 3-column layout has Clubs 2×1 on the first row and Wishlist 1×1 on the second
+- **THEN** the cell beside Clubs is empty, and Wishlist stays on the second row
 
 #### Scenario: Same layout, wider screen
 - **WHEN** a layout made on a closed phone is shown with the phone open
-- **THEN** the widgets keep their order and sizes and pack into pages
+- **THEN** the widgets keep their cells and sizes, cut into pages
+
+#### Scenario: A widget comes back to a filled cell
+- **WHEN** a hidden widget's feature comes back and another widget now covers the cells it was saved at
+- **THEN** it is shown at the first cell where it fits, and the widget that covers its old cells stays put
 
 ### Requirement: The top of Home takes the leading book's tone
-When the first widget on Home is about one book, the top of the page SHALL take that book's CoverIdentity tone, at the lightness the theme uses for tone washes on dark or light grounds. Current Read leads with its current book, and Clubs with the club's current book. When no single book leads, there SHALL be no wash.
+When the first widget on Home, in reading order (row first, then column), is about one book, the top of the page SHALL take that book's CoverIdentity tone, at the lightness the theme uses for tone washes on dark or light grounds. Current Read leads with its current book, and Clubs with the club's current book. When no single book leads, there SHALL be no wash.
 
 #### Scenario: Hero first
 - **WHEN** Current Read is first and showing The Way of Kings

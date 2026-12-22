@@ -81,7 +81,7 @@ private struct HomeContent: View {
     var body: some View {
         PaneGeometryReader { pane, proxy in
             let arrangement = HomeArrangement.resolve(
-                size: pane.size, hinge: hinge(in: proxy, size: pane.size), items: arranged)
+                size: pane.size, hinge: hinge(in: proxy, size: pane.size), placements: arranged, rows: rows)
             let edges = arrangement.contentEdges(width: pane.size.width)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -134,8 +134,16 @@ private struct HomeContent: View {
         return HomeWidgetKind.allCases.first { !shown.contains($0) }
     }
 
-    private var arranged: [HomeItem] {
-        model.shownItems + (ghost.map { [HomeItem(kind: $0, size: .oneByOne)] } ?? [])
+    /// The shown widgets, each at its cell, and in edit mode the empty + outline after the last of them.
+    private var arranged: [Placement] {
+        let shown = model.shownPlacements
+        guard let ghost else { return shown }
+        return shown + [placeAfter(HomeItem(kind: ghost, size: .oneByOne), in: shown)]
+    }
+
+    /// The rows to draw: those the widgets use, and in edit mode the empty rows under them to drop a widget into.
+    private var rows: Int {
+        usedRows(model.shownPlacements) + (model.isEditing ? homeEditRows : 0)
     }
 
     #if DEBUG

@@ -25,7 +25,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -44,12 +46,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.home.HomeItem
+import com.omnibus.omnibus.data.home.Placement
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.feature.home.HomeArrangement
 import com.omnibus.omnibus.feature.home.HeroCardHeight
+import com.omnibus.omnibus.feature.home.boxOf
 import com.omnibus.omnibus.feature.home.cells
+import com.omnibus.omnibus.feature.home.contentHeight
+import com.omnibus.omnibus.feature.home.gapBoxes
 import com.omnibus.omnibus.feature.home.isHero
 import com.omnibus.omnibus.feature.home.widgets.WidgetCardRadius
 import com.omnibus.omnibus.feature.home.widgets.title
@@ -63,17 +71,24 @@ internal data class Lifted(val item: HomeItem, val topLeft: Offset)
 
 /**
  * What edit mode adds to the grid: an outline and a − badge on each widget, a tap that opens its size sheet and a long
- * press that lifts it. Nothing moves or rotates, as on the Pixel launcher.
+ * press that lifts it. Nothing moves or rotates, as on the Pixel launcher, and nothing reflows while a widget is held.
  */
 internal class GridEditing(
     val onTap: (HomeItem) -> Unit,
     val onRemove: (HomeItem) -> Unit,
     val lifted: Lifted?,
+    /** Where the lifted widget lands if it is let go, or null when it lands nowhere. */
+    val target: Placement?,
     val onLift: (HomeItem, topLeft: Offset) -> Unit,
     val onLiftMove: (delta: Offset) -> Unit,
+    /** Lets go of the lifted widget, which moves it onto [target] when there is one. */
     val onDrop: () -> Unit,
-    /** Moves a widget one place earlier or later, for a reader who can't drag. */
-    val onMoveBy: (HomeItem, places: Int) -> Unit,
+    /** Puts the lifted widget back, as when the system takes the gesture away. Nothing moves. */
+    val onCancelLift: () -> Unit,
+    /** The cell a widget moves to when a reader who can't drag asks for it earlier or [later], or null when there is none. */
+    val moveTarget: (HomeItem, later: Boolean) -> Placement?,
+    /** Moves a widget onto [Placement]'s cells. */
+    val onMoveTo: (Placement) -> Unit,
     /** The widget whose size sheet is open, which keeps an accent outline while the sheet covers the rest. */
     val sized: WidgetKind? = null,
     /** Whether the hero is showing its card, which its outline wraps; a hero still loading or empty fills its whole cell. */
@@ -100,23 +115,28 @@ internal fun HomeGrid(
     content: @Composable (HomeItem) -> Unit,
 ) {
     val cells = remember(arrangement) { arrangement.cells() }
-    val height = remember(cells) { cells.maxOfOrNull { it.top + it.height } ?: 0.dp }
-    val editable = cells.map { it.item }.filter(isEditable)
+    val height = remember(arrangement) { arrangement.contentHeight() }
     val palette = OmnibusTheme.palette
     val slotFill = palette.ink0.copy(alpha = 0.04f)
     val slotDashes = palette.ink0.copy(alpha = 0.35f)
     val lifted = editing?.lifted
+    val landing = remember(arrangement, editing?.target) {
+        editing?.target?.let { target -> arrangement.boxOf(target)?.let { box -> target to box } }
+    }
+    val gaps = remember(arrangement, lifted?.item, editing?.target) {
+        if (editing == null) emptyList() else arrangement.gapBoxes(lifted?.item, editing.target)
+    }
+    val targetDashes = palette.ink0.copy(alpha = 0.8f)
     Layout(
         content = {
             cells.forEach { cell ->
                 key(cell.item) {
                     // The widget is drawn from one place whether or not it is being edited, so toggling edit mode keeps its state.
                     val chrome = editing?.takeIf { isEditable(cell.item) }
-                    val place = editable.indexOf(cell.item)
                     // In edit mode a screen reader meets one node per widget, which changes its size, not the widget's own.
                     val semantics = when (chrome) {
                         null -> Modifier
-                        else -> Modifier.editSemantics(cell.item, chrome, canMoveEarlier = place > 0, canMoveLater = place < editable.lastIndex)
+                        else -> Modifier.editSemantics(cell.item, chrome)
                     }
                     Box {
                         Box(semantics.fillMaxSize()) { content(cell.item) }
@@ -126,20 +146,16 @@ internal fun HomeGrid(
             }
         },
         modifier = modifier.drawBehind {
+            // Decoration only: no semantics node, and nothing here takes a touch.
+            gaps.forEach { box ->
+                drawSlot(Offset(box.left.toPx(), box.top.toPx()), Size(box.width.toPx(), box.height.toPx()), CornerRadius(WidgetCardRadius.toPx()), slotFill, slotDashes, 1.5.dp.toPx())
+            }
             // Where the lifted widget will land if it is let go.
-            val slot = lifted?.let { l -> cells.firstOrNull { it.item == l.item } } ?: return@drawBehind
-            val hero = slot.item.isHero() && editing?.heroCardShown?.invoke(slot.item) == true
+            val (target, box) = landing ?: return@drawBehind
+            val hero = target.item.isHero() && editing?.heroCardShown?.invoke(target.item) == true
             val radius = CornerRadius((if (hero) Radius.lg else WidgetCardRadius).toPx())
-            val topLeft = Offset(slot.left.toPx(), slot.top.toPx())
-            val slotSize = Size(slot.width.toPx(), (if (hero) HeroCardHeight else slot.height).toPx())
-            drawRoundRect(color = slotFill, topLeft = topLeft, size = slotSize, cornerRadius = radius)
-            drawRoundRect(
-                color = slotDashes,
-                topLeft = topLeft,
-                size = slotSize,
-                cornerRadius = radius,
-                style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
-            )
+            val slotSize = Size(box.width.toPx(), (if (hero) HeroCardHeight else box.height).toPx())
+            drawSlot(Offset(box.left.toPx(), box.top.toPx()), slotSize, radius, slotFill, targetDashes, 2.dp.toPx())
         },
     ) { measurables, constraints ->
         val placeables = measurables.mapIndexed { index, measurable ->
@@ -159,16 +175,30 @@ internal fun HomeGrid(
     }
 }
 
+/** A dashed slot: a faint fill under a dashed outline [strokeWidth] wide, which is the Drop Slot look the gaps and the target share. */
+private fun DrawScope.drawSlot(topLeft: Offset, size: Size, radius: CornerRadius, fill: Color, dashes: Color, strokeWidth: Float) {
+    drawRoundRect(color = fill, topLeft = topLeft, size = size, cornerRadius = radius)
+    drawRoundRect(
+        color = dashes,
+        topLeft = topLeft,
+        size = size,
+        cornerRadius = radius,
+        style = Stroke(strokeWidth, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
+    )
+}
+
 /**
  * Replaces what a screen reader finds in a widget with one node: the widget's name, a click that opens its size sheet and,
- * where the widget has somewhere to go, actions that move it a place earlier or later. It keeps the widget's test tag.
+ * where an empty cell before or after the widget fits it, an action that moves it there. It keeps the widget's test tag.
  */
 @Composable
-private fun Modifier.editSemantics(item: HomeItem, editing: GridEditing, canMoveEarlier: Boolean, canMoveLater: Boolean): Modifier {
+private fun Modifier.editSemantics(item: HomeItem, editing: GridEditing): Modifier {
     val name = stringResource(item.kind.title())
     val change = stringResource(R.string.home_edit_change_size)
     val earlier = stringResource(R.string.home_edit_move_earlier)
     val later = stringResource(R.string.home_edit_move_later)
+    val cellBefore = editing.moveTarget(item, false)
+    val cellAfter = editing.moveTarget(item, true)
     return clearAndSetSemantics {
         testTag = widgetTag(item.kind)
         contentDescription = name
@@ -177,14 +207,18 @@ private fun Modifier.editSemantics(item: HomeItem, editing: GridEditing, canMove
             true
         }
         customActions = listOfNotNull(
-            CustomAccessibilityAction(earlier) {
-                editing.onMoveBy(item, -1)
-                true
-            }.takeIf { canMoveEarlier },
-            CustomAccessibilityAction(later) {
-                editing.onMoveBy(item, 1)
-                true
-            }.takeIf { canMoveLater },
+            cellBefore?.let { to ->
+                CustomAccessibilityAction(earlier) {
+                    editing.onMoveTo(to)
+                    true
+                }
+            },
+            cellAfter?.let { to ->
+                CustomAccessibilityAction(later) {
+                    editing.onMoveTo(to)
+                    true
+                }
+            },
         )
     }
 }
@@ -229,7 +263,7 @@ private fun EditChrome(item: HomeItem, topLeft: Offset, grid: GridEditing) {
                             editing.onLiftMove(amount)
                         },
                         onDragEnd = editing.onDrop,
-                        onDragCancel = editing.onDrop,
+                        onDragCancel = editing.onCancelLift,
                     )
                 },
         )

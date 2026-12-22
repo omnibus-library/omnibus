@@ -12,6 +12,7 @@ import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.data.home.pack
 import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.data.library.Creator
 import com.omnibus.omnibus.data.library.PositionConfidence
@@ -156,7 +157,7 @@ private fun SizesShot(kind: WidgetKind, options: Map<String, String> = emptyMap(
     Shot {
         HomeScreenContent(
             uiState = HomeUiState(
-                items = kind.sizes.map { HomeItem(kind, it, options) },
+                placements = pack(kind.sizes.map { HomeItem(kind, it, options) }),
                 states = Data,
                 viewer = Viewer,
             ),
@@ -232,7 +233,7 @@ fun HomeShortcutsSizes() {
     Shot {
         HomeScreenContent(
             uiState = HomeUiState(
-                items = WidgetSize.Strip.map { HomeItem(WidgetKind.Search, it) } + WidgetSize.Strip.map { HomeItem(WidgetKind.Scanner, it) },
+                placements = pack(WidgetSize.Strip.map { HomeItem(WidgetKind.Search, it) } + WidgetSize.Strip.map { HomeItem(WidgetKind.Scanner, it) }),
             ),
             snackbarHostState = remember { SnackbarHostState() },
             intents = HomeIntents(),
@@ -253,7 +254,7 @@ private val StartingSet = listOf(
 private fun StartingSetShot() {
     Shot {
         HomeScreenContent(
-            uiState = HomeUiState(items = StartingSet, states = Data, viewer = Viewer, wash = Kings),
+            uiState = HomeUiState(placements = pack(StartingSet), states = Data, viewer = Viewer, wash = Kings),
             snackbarHostState = remember { SnackbarHostState() },
             intents = HomeIntents(),
         )

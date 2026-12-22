@@ -6,7 +6,13 @@ import com.omnibus.omnibus.data.library.SortDirection
 import com.omnibus.omnibus.data.requests.RequestScope
 
 /** The version stored with a layout. A stored layout with a newer version can't be read and resets. */
-const val HOME_LAYOUT_VERSION = 1
+const val HOME_LAYOUT_VERSION = 2
+
+/** Home's grid is always this many cells wide. */
+const val HOME_COLUMNS = 3
+
+/** The lowest row a stored widget may sit at, so a damaged layout can't ask for a grid too tall to draw. */
+const val HOME_MAX_ROW = 1000
 
 /**
  * A widget's footprint on Home's grid.
@@ -109,24 +115,35 @@ data class HomeItem(val kind: WidgetKind, val size: WidgetSize, val options: Map
 fun HomeItem.optionValue(): String? =
     kind.option?.let { option -> options[option.key]?.takeIf { it in option.values } ?: option.default }
 
+/** A widget at a cell of the grid: [column] (0 to 2) and [row] (0 and down) of its top leading cell. */
+data class Placement(val item: HomeItem, val column: Int, val row: Int)
+
 /**
  * A reader's Home, kept on the device.
  *
- * @property items The widgets in layout order, each kind at most once. Unavailable kinds stay in the list.
+ * @property placements The widgets with their cells, each kind at most once, in the order they were saved. Unavailable kinds stay in the list.
  * @property seen Every kind this layout has met, so a kind added by an update is told apart from a removed one.
  * @property lastSizes The size a removed widget had, so Add a Widget starts on it.
  */
 data class HomeLayout(
-    val items: List<HomeItem>,
+    val placements: List<Placement>,
     val seen: Set<WidgetKind>,
     val lastSizes: Map<WidgetKind, WidgetSize>,
-)
+) {
+
+    /** The widgets in saved order, without their cells. */
+    val items: List<HomeItem> get() = placements.map { it.item }
+}
 
 /** The outcome of reading a stored layout. */
 sealed interface DecodedLayout {
 
-    /** The layout read, and the kinds the app offers that it has never met, which wait in Add a Widget. */
-    data class Loaded(val layout: HomeLayout, val newKinds: Set<WidgetKind>) : DecodedLayout
+    /**
+     * The layout read, and the kinds the app offers that it has never met, which wait in Add a Widget.
+     *
+     * @property upgraded Whether the stored text had no cells, so the layout was placed on reading and wants saving back.
+     */
+    data class Loaded(val layout: HomeLayout, val newKinds: Set<WidgetKind>, val upgraded: Boolean) : DecodedLayout
 
     /** The stored text can't be read as a layout of a version this app knows. */
     data object Reset : DecodedLayout
@@ -149,9 +166,52 @@ fun available(kind: WidgetKind, context: AvailabilityContext): Boolean = when (k
     else -> true
 }
 
-/** The items Home shows: [layout]'s items whose feature is available, in layout order. */
-fun visibleItems(layout: HomeLayout, context: AvailabilityContext): List<HomeItem> =
-    layout.items.filter { available(it.kind, context) }
+/**
+ * What Home shows: [layout]'s widgets whose feature is available, in reading order. Each keeps its saved cell when it fits
+ * among those already kept, taken in saved order, so a hidden widget's cells stay empty. The rest, a widget whose cells
+ * another took or that was saved outside the grid, go in the same order to their first gap.
+ */
+fun visiblePlacements(layout: HomeLayout, context: AvailabilityContext): List<Placement> {
+    val kept = mutableListOf<Placement>()
+    val displaced = mutableListOf<HomeItem>()
+    for (placement in layout.placements.filter { available(it.item.kind, context) }) {
+        if (fits(kept, placement)) kept += placement else displaced += placement.item
+    }
+    for (item in displaced) kept += firstGap(kept, item)
+    return kept.inReadingOrder()
+}
+
+/** These placements row first, then column. */
+fun List<Placement>.inReadingOrder(): List<Placement> = sortedWith(compareBy({ it.row }, { it.column }))
+
+/** The rows [placements] cover, counted from row 0. */
+fun usedRows(placements: List<Placement>): Int = placements.maxOfOrNull { it.row + it.item.size.rows } ?: 0
+
+private fun Placement.overlaps(other: Placement): Boolean =
+    column < other.column + other.item.size.columns && other.column < column + item.size.columns &&
+        row < other.row + other.item.size.rows && other.row < row + item.size.rows
+
+private fun Placement.isClearOf(others: List<Placement>): Boolean =
+    column >= 0 && row >= 0 && column + item.size.columns <= HOME_COLUMNS && others.none { overlaps(it) }
+
+/** Whether [candidate] fits among [placements]: inside the 3 columns, at row 0 or below, and clear of every other kind. Its own kind's placement doesn't count. */
+fun fits(placements: List<Placement>, candidate: Placement): Boolean =
+    candidate.isClearOf(placements.filter { it.item.kind != candidate.item.kind })
+
+/** The first cell in reading order where [item] fits among [placements], else column 0 of the row under the last row. */
+fun firstGap(placements: List<Placement>, item: HomeItem): Placement {
+    val rows = usedRows(placements)
+    for (row in 0 until rows) {
+        for (column in 0..HOME_COLUMNS - item.size.columns) {
+            val candidate = Placement(item, column, row)
+            if (candidate.isClearOf(placements)) return candidate
+        }
+    }
+    return Placement(item, column = 0, row = rows)
+}
+
+/** Places each of [items], in order, at its first gap among those before it. */
+fun pack(items: List<HomeItem>): List<Placement> = items.fold(emptyList()) { placed, item -> placed + firstGap(placed, item) }
 
 /** The kinds Add a Widget lists: every available kind not on [layout], in the order of [WidgetKind]. */
 fun addable(layout: HomeLayout, context: AvailabilityContext): List<WidgetKind> {
@@ -175,7 +235,7 @@ private val StartingItems = listOf(
 fun startingSet(context: AvailabilityContext): HomeLayout {
     val offered = WidgetKind.entries.filter { available(it, context) }.toSet()
     return HomeLayout(
-        items = StartingItems.filter { it.kind in offered },
+        placements = pack(StartingItems.filter { it.kind in offered }),
         seen = offered,
         lastSizes = emptyMap(),
     )

@@ -1,51 +1,73 @@
 package com.omnibus.omnibus.feature.home
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.DpRect
+import com.omnibus.omnibus.data.home.AvailabilityContext
+import com.omnibus.omnibus.data.home.HOME_COLUMNS
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.HomeLayout
+import com.omnibus.omnibus.data.home.Placement
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.data.home.firstGap
+import com.omnibus.omnibus.data.home.fits
+import com.omnibus.omnibus.data.home.inReadingOrder
 import com.omnibus.omnibus.data.home.option
+import com.omnibus.omnibus.data.home.usedRows
+import com.omnibus.omnibus.data.home.visiblePlacements
 import kotlin.math.hypot
-import kotlin.math.max
 
 // The edits Home's edit mode makes. Each is pure and returns a new layout, and one that can't apply returns the layout as it was.
 
-/** Takes [kind] off Home and remembers the size it had, so Add a Widget starts on it. */
-fun HomeLayout.remove(kind: WidgetKind): HomeLayout {
-    val item = items.firstOrNull { it.kind == kind } ?: return this
-    return copy(items = items - item, lastSizes = lastSizes + (kind to item.size))
+/** Takes [kind] off Home and remembers the size it had, so Add a Widget starts on it. Its cells stay empty and nothing else moves. */
+fun HomeLayout.remove(kind: WidgetKind, context: AvailabilityContext): HomeLayout {
+    val gone = placements.firstOrNull { it.item.kind == kind } ?: return this
+    val shown = visiblePlacements(this, context).filter { it.item.kind != kind }
+    return copy(placements = placements - gone, lastSizes = lastSizes + (kind to gone.item.size)).storing(shown)
 }
 
-/** Gives [kind] the size [size], which its kind must allow. */
-fun HomeLayout.resize(kind: WidgetKind, size: WidgetSize): HomeLayout =
-    if (size !in kind.sizes || items.none { it.kind == kind }) this else copy(items = items.map { if (it.kind == kind) it.copy(size = size) else it })
+/** Gives [kind] the size [size], where it sits, when its kind allows [size] and every cell it would cover is empty or its own. */
+fun HomeLayout.resize(kind: WidgetKind, size: WidgetSize, context: AvailabilityContext): HomeLayout {
+    val shown = visiblePlacements(this, context)
+    val current = shown.firstOrNull { it.item.kind == kind } ?: return this
+    val resized = current.copy(item = current.item.copy(size = size))
+    if (size !in kind.sizes || !fits(shown, resized)) return this
+    return storing(shown.map { if (it == current) resized else it })
+}
 
 /** Stores [value] under [key] for [kind], when that is a setting its kind offers and a value it takes. */
 fun HomeLayout.setOption(kind: WidgetKind, key: String, value: String): HomeLayout {
     val option = kind.option?.takeIf { it.key == key && value in it.values } ?: return this
-    return copy(items = items.map { if (it.kind == kind) it.copy(options = it.options + (option.key to value)) else it })
+    val withOption = { item: HomeItem -> item.copy(options = item.options + (option.key to value)) }
+    return copy(placements = placements.map { if (it.item.kind == kind) it.copy(item = withOption(it.item)) else it })
 }
 
-/** Adds [kind] last at [size], marking it seen. Does nothing when it is already on Home or its kind doesn't allow [size]. */
-fun HomeLayout.add(kind: WidgetKind, size: WidgetSize): HomeLayout =
-    if (items.any { it.kind == kind } || size !in kind.sizes) {
-        this
-    } else {
-        copy(items = items + HomeItem(kind, size), seen = seen + kind, lastSizes = lastSizes - kind)
-    }
-
-/** Puts [kind] at [toIndex] of the stored order, which counts hidden widgets too, so one keeps its slot through a reorder. */
-fun HomeLayout.move(kind: WidgetKind, toIndex: Int): HomeLayout {
-    val item = items.firstOrNull { it.kind == kind } ?: return this
-    return copy(items = items.movedTo(item, toIndex))
+/**
+ * Adds [kind] at [size] in the first gap it fits among the widgets shown, or below the last row, marking it seen. Does nothing
+ * when it is already on Home or its kind doesn't allow [size].
+ */
+fun HomeLayout.add(kind: WidgetKind, size: WidgetSize, context: AvailabilityContext): HomeLayout {
+    if (placements.any { it.item.kind == kind } || size !in kind.sizes) return this
+    val shown = visiblePlacements(this, context)
+    return copy(seen = seen + kind, lastSizes = lastSizes - kind).storing(shown + firstGap(shown, HomeItem(kind, size)))
 }
 
-/** This list with [item] at [position] among the others, which keep their order. A position past either end is clamped. */
-internal fun List<HomeItem>.movedTo(item: HomeItem, position: Int): List<HomeItem> {
-    val rest = this - item
-    return rest.toMutableList().apply { add(position.coerceIn(0, rest.size), item) }
+/** Puts [kind], and no other widget, on the cells at [column] and [row], when every one is on the grid and empty or its own. */
+fun HomeLayout.move(kind: WidgetKind, column: Int, row: Int, context: AvailabilityContext): HomeLayout {
+    val shown = visiblePlacements(this, context)
+    val current = shown.firstOrNull { it.item.kind == kind } ?: return this
+    val moved = current.copy(column = column, row = row)
+    if (!fits(shown, moved)) return this
+    return storing(shown.map { if (it == current) moved else it })
+}
+
+/**
+ * This layout with [shown] first, in reading order at the cells they show at, then every other widget as it was saved. The
+ * saved layout is then what the screen shows, and a widget that comes back from hidden never displaces one the reader placed.
+ */
+private fun HomeLayout.storing(shown: List<Placement>): HomeLayout {
+    val kinds = shown.map { it.item.kind }.toSet()
+    return copy(placements = shown.inReadingOrder() + placements.filter { it.item.kind !in kinds })
 }
 
 /** The size Add a Widget starts [kind] on: the one it was removed at, else its smallest. */
@@ -55,38 +77,41 @@ fun HomeLayout.addSizeStart(kind: WidgetKind): WidgetSize = lastSizes[kind] ?: k
 fun HomeLayout.markSeen(kinds: Set<WidgetKind>): HomeLayout = copy(seen = seen + kinds)
 
 /**
- * Where a widget dropped at [point] lands: the index of the widget under it, or of the nearest one when it is in a gap.
- * [rects] are the shown widgets' boxes in layout order, so the answer is a place in the order.
+ * The nearest cell before (or, with [later], after) [kind]'s own, in reading order, where it fits among [placements], its
+ * own cells counting as empty, or null when there is none. Rows run from 0 to the last row plus the empty rows edit mode adds.
  */
-fun dropIndex(rects: List<Rect>, point: Offset): Int =
-    rects.indices.minByOrNull { distance(rects[it], point) } ?: 0
-
-/**
- * The place in [shown] to move [lifted] to with the finger at [point], or null to leave it: the widget under the finger's if
- * re-packing with that move puts [lifted] nearer the finger, else the place whose re-pack puts it nearest, since first-fit can
- * leave it where it was. A move that doesn't bring it nearer is refused, or a wider neighbour slides back under the finger and
- * the two swap on every touch update. [here] is the boxes of [shown] as laid out, and [rectsFor] those of another order.
- */
-internal fun dropTarget(
-    lifted: HomeItem,
-    shown: List<HomeItem>,
-    point: Offset,
-    here: List<Rect>,
-    rectsFor: (List<HomeItem>) -> List<Rect>,
-): Int? {
-    val current = shown.indexOf(lifted).takeIf { it >= 0 } ?: return null
-    val under = dropIndex(here, point)
-    if (under == current) return null
-    val reach = distance(here[current], point)
-    fun distanceAfter(target: Int) = distance(rectsFor(shown.movedTo(lifted, target))[target], point)
-    if (distanceAfter(under) < reach) return under
-    return shown.indices
-        .filter { it != current && it != under }
-        .map { it to distanceAfter(it) }
-        .filter { (_, after) -> after < reach }
-        .minByOrNull { (_, after) -> after }
-        ?.first
+fun nearestFit(placements: List<Placement>, kind: WidgetKind, later: Boolean): Placement? {
+    val own = placements.firstOrNull { it.item.kind == kind } ?: return null
+    val rows = usedRows(placements) + HOME_EDIT_ROWS
+    val cells = (0..rows - own.item.size.rows).flatMap { row ->
+        (0..HOME_COLUMNS - own.item.size.columns).map { column -> Placement(own.item, column, row) }
+    }
+    return if (later) {
+        cells.filter { it.row > own.row || (it.row == own.row && it.column > own.column) }.firstOrNull { fits(placements, it) }
+    } else {
+        cells.filter { it.row < own.row || (it.row == own.row && it.column < own.column) }.lastOrNull { fits(placements, it) }
+    }
 }
 
-private fun distance(rect: Rect, point: Offset): Float =
-    hypot(max(max(rect.left - point.x, point.x - rect.right), 0f), max(max(rect.top - point.y, point.y - rect.bottom), 0f))
+/**
+ * Where [lifted] lands if it is let go with its top left at [topLeft], in pixels from the grid's corner, or null when it
+ * would land nowhere. The target is the cell whose top left is nearest, among the cells where the widget's columns fit, and it
+ * is taken only when every cell the widget would cover is on that cell's page and is empty or the widget's own.
+ *
+ * @param density Turns dp into pixels, and is 1 for dp.
+ * @param ignoring An item that takes no cells, such as the + outline.
+ */
+internal fun HomeArrangement.dropTarget(lifted: HomeItem, topLeft: Offset, density: Float = 1f, ignoring: HomeItem? = null): Placement? {
+    val slots = slots()
+    val nearest = slots
+        .filter { it.column <= HOME_COLUMNS - lifted.size.columns }
+        .minByOrNull { distance(it.box, topLeft, density) } ?: return null
+    val taken = covered(ignoring = listOf(lifted, ignoring))
+    val exists = slots.map { Triple(it.page, it.row, it.column) }.toSet()
+    val landing = Placement(lifted, nearest.column, nearest.row)
+    val cells = landing.coveredCells().map { (row, column) -> Triple(nearest.page, row, column) }
+    return landing.takeIf { cells.all { it in exists && it !in taken } }
+}
+
+private fun distance(box: DpRect, point: Offset, density: Float): Float =
+    hypot(box.left.value * density - point.x, box.top.value * density - point.y)

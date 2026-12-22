@@ -8,9 +8,7 @@ import Testing
 
 @testable import omnibus
 
-private let allAvailable = AvailabilityContext(clubsDisabled: false, bookRequests: true, hasCamera: true)
 private let requestsOff = AvailabilityContext(clubsDisabled: false, bookRequests: false, hasCamera: true)
-private let clubsOff = AvailabilityContext(clubsDisabled: true, bookRequests: true, hasCamera: true)
 
 private func scratchDefaults() -> UserDefaults {
     let name = "omnibus.tests.homeModel.\(UUID().uuidString)"
@@ -26,7 +24,7 @@ private func save(
     in defaults: UserDefaults
 ) -> HomeLayout {
     let layout = HomeLayout(
-        items: kinds.map { HomeItem(kind: $0, size: size) }, seen: seen, lastSizes: [:])
+        placements: pack(kinds.map { HomeItem(kind: $0, size: size) }), seen: seen, lastSizes: [:])
     HomeLayoutStore(defaults: defaults).save(layout)
     return layout
 }
@@ -202,8 +200,8 @@ struct HomeModelEditingTests {
         save([.clubs, .stats], in: defaults)
         let home = model(defaults)
         home.startEditing()
-        home.resize(.clubs, to: .threeByOne)
         home.remove(.stats)
+        home.resize(.clubs, to: .threeByOne)
         home.add(.library, size: .twoByOne)
         home.done()
 
@@ -247,14 +245,25 @@ struct HomeModelEditingTests {
         #expect(home.addableWidgets.contains(AddableWidget(kind: .stats, startSize: .twoByOne)))
     }
 
-    @Test("a widget never placed starts on its smallest size and goes last at the size picked")
-    func aNeverPlacedWidgetStartsSmallestAndGoesLast() {
+    @Test("a widget never placed starts on its smallest size and goes in the first gap it fits")
+    func aNeverPlacedWidgetStartsSmallestAndGoesInTheFirstGapItFits() {
         let defaults = scratchDefaults()
         save([.clubs], in: defaults)
         let home = model(defaults)
         #expect(home.addableWidgets.contains(AddableWidget(kind: .library, startSize: .oneByOne)))
-        home.add(.library, size: .threeByOne)
-        #expect(home.shownItems.last == HomeItem(kind: .library, size: .threeByOne))
+        home.add(.library, size: .twoByOne)
+        #expect(home.shownPlacements.last == Placement(item: HomeItem(kind: .library, size: .twoByOne), column: 1, row: 0))
+    }
+
+    @Test("adding fills the first gap it fits")
+    func addingFillsTheFirstGapItFits() {
+        let defaults = scratchDefaults()
+        HomeLayoutStore(defaults: defaults).save(homeLayout(of: gapsPlacements))
+        let home = model(defaults)
+        home.startEditing()
+        home.add(.clubs, size: .oneByOne)
+        let added = home.shownPlacements.first { $0.item.kind == .clubs }
+        #expect(added == Placement(item: HomeItem(kind: .clubs, size: .oneByOne), column: 2, row: 1))
     }
 
     @Test("requests off doesn't offer Requests in Add a Widget")
@@ -263,27 +272,78 @@ struct HomeModelEditingTests {
         #expect(!home.addableWidgets.map(\.kind).contains(.requests))
     }
 
-    @Test("a move puts the widget where it was dropped")
-    func aMoveFollowsTheDrop() {
+    @Test("a move puts the widget on the cells given, and the wash follows the new first widget")
+    func aMovePutsTheWidgetOnTheCellsGivenAndTheWashFollowsTheNewFirstWidget() async {
         let defaults = scratchDefaults()
         save([.currentRead, .requests], in: defaults)
-        let home = model(defaults)
+        let points = [point("a")]
+        let home = model(defaults, feeds: feeds(currentRead: points))
+        await home.refresh()
         home.startEditing()
-        home.move(.currentRead, toVisiblePosition: 1)
+        let before = home.washBook
+
+        home.move(.currentRead, toColumn: 2, row: 0)
+
         #expect(kinds(home.shownItems) == [.requests, .currentRead])
+        #expect(home.shownPlacements.map { [$0.column, $0.row] } == [[1, 0], [2, 0]])
+        #expect(before == points[0].book)
+        #expect(home.washBook == nil)
     }
 
-    @Test("a hidden widget keeps its slot through a move")
-    func aHiddenWidgetKeepsItsSlotThroughAMove() {
+    @Test("a move it can't make leaves the layout")
+    func aMoveItCannotMakeLeavesTheLayout() {
+        let defaults = scratchDefaults()
+        save([.stats, .library], in: defaults)
+        let home = model(defaults)
+        home.startEditing()
+
+        home.move(.stats, toColumn: 1, row: 0)
+        home.done()
+
+        #expect(kinds(home.shownItems) == [.stats, .library])
+        #expect(home.shownPlacements.map { [$0.column, $0.row] } == [[0, 0], [1, 0]])
+    }
+
+    @Test("a hidden widget keeps its saved cell through a move")
+    func aHiddenWidgetKeepsItsSavedCellThroughAMove() {
         let defaults = scratchDefaults()
         save([.currentRead, .clubs, .requests, .stats], in: defaults)
         let home = model(defaults, context: clubsOff)
         home.startEditing()
-        home.move(.currentRead, toVisiblePosition: 1)
+        home.move(.currentRead, toColumn: 1, row: 0)
         home.done()
 
-        #expect(kinds(home.shownItems) == [.requests, .currentRead, .stats])
-        #expect(kinds(stored(defaults).items) == [.clubs, .requests, .currentRead, .stats])
+        #expect(kinds(home.shownItems) == [.currentRead, .requests, .stats])
+        let clubs = stored(defaults).placements.first { $0.item.kind == .clubs }
+        #expect(clubs == Placement(item: HomeItem(kind: .clubs, size: .oneByOne), column: 1, row: 0))
+    }
+
+    @Test("a widget that comes back over cells another took shows at its first gap")
+    func aWidgetThatComesBackOverCellsAnotherTookShowsAtItsFirstGap() {
+        let defaults = scratchDefaults()
+        save([.clubs, .requests], in: defaults)
+        let home = model(defaults, context: clubsOff)
+        home.startEditing()
+        home.move(.requests, toColumn: 0, row: 0)
+        home.done()
+
+        home.update(context: allAvailable)
+
+        #expect(home.shownPlacements.map { "\($0.item.kind.rawValue) \($0.column),\($0.row)" } == [
+            "requests 0,0", "clubs 1,0",
+        ])
+    }
+
+    @Test("a layout with blank spaces is what a second model over the store shows")
+    func aLayoutWithBlankSpacesIsWhatASecondModelShows() {
+        let defaults = scratchDefaults()
+        HomeLayoutStore(defaults: defaults).save(homeLayout(of: gapsPlacements))
+        let first = model(defaults)
+        first.startEditing()
+        first.move(.library, toColumn: 1, row: 2)
+        first.done()
+
+        #expect(model(defaults).shownPlacements == gapsBeforePlacements)
     }
 
     @Test("the dot shows until edit mode opens, then the kind is seen")

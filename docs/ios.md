@@ -425,14 +425,20 @@ pieces, and why they are shaped this way:
   UserDefaults and never queued: under rule 08 it is configuration, not content,
   so it does not touch the outbox and is not synced between devices. It reads
   back in three steps (parse, clean, reconcile), so one bad item drops itself
-  and a layout from a newer app resets to the Starting Set with a toast.
+  and a layout from a newer app resets to the Starting Set with a toast. Each item
+  stores its cell, a column and a row, so a reader can leave a cell or a row empty;
+  an old ordered layout is placed once, in its order, and saved back with its cells.
 - **Availability is a render filter, never an edit.** A kind whose feature is off
   (clubs, book requests, a camera) is left out of what is drawn and offered, but
   stays in the saved layout, so it returns at its place when the feature does.
   Unknown is not off: clubs count as off only after the server says so.
-- **One packer, two arrangements.** `HomePacker` fits widgets first-fit onto
-  three columns, then `HomeArrangement.resolve` chooses one scroll or two pages
-  from the room a window has (pages at least a 375pt phone wide, and four rows). On the
+- **Widgets sit at their saved cells, in two arrangements.** `visiblePlacements` keeps
+  each widget at its cell and puts one whose cells another took, or that was saved off
+  the grid, at its first gap; nothing backfills. `pack` only places an old ordered layout
+  and the Starting Set. `HomeArrangement.resolve` then chooses one scroll or two pages
+  from the room a window has (pages at least a 375pt phone wide, and four rows), and
+  `paginate` cuts the layout's rows into pages, empty rows included, a two-row widget
+  that would take a page's last row starting the next page whole. On the
   Duo each page keeps to its own screen, both as wide as the narrower one, the hinge
   standing in for their inner margins; Home reads the hinge even opened flat
   (`GeometryProxy.hinge`, which counts the inactive region), so the pages don't move
@@ -451,9 +457,9 @@ pieces, and why they are shaped this way:
 - **Edit mode's gestures share the touch.** A widget is lifted by UIKit's long press
   (`LiftGesture`), which claims a touch only once the finger is held still, so a swipe that starts
   on a widget scrolls and a quick tap opens its sizes; SwiftUI's long press sequenced before a drag
-  held every touch. A lifted widget moves only to a place that puts it nearer the finger
-  (`dropTarget`); otherwise a repack that slides its neighbour back under the finger swaps the two
-  back and forth.
+  held every touch. A lifted widget lands only on empty cells, the ones whose top left is nearest its own
+  (`dropTarget`), and nothing reflows while it is held, so there is nothing to swap back and forth.
+  Edit mode adds two empty rows under the last widget to drop into.
 - **Where a tap goes** is a table on `HomeWidgetView`: a header opens the screen
   its widget summarises, and Library and Search hand the tab a sort or a focus
   request through `Presentation`. The sort lasts for that visit: leaving the

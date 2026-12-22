@@ -1,6 +1,6 @@
 //  HomeEditUITests.swift
 //  Arranging Home: the pencil and what it turns on, the size picker, Add a
-//  Widget, dragging a widget to a new place, and an edit that outlives a
+//  Widget, dragging a widget onto empty cells, and an edit that outlives a
 //  relaunch. Hermetic: launched into the signed-in shell with Home reading
 //  fixed fixtures, and the server never answers.
 
@@ -49,18 +49,18 @@ final class HomeEditUITests: XCTestCase {
         XCTAssertFalse(app.buttons["home-remove-clubs"].firstMatch.exists, "the badges should go with editing")
     }
 
-    func testResizeClubsToThreeByOne() throws {
+    func testResizeShelvesToThreeByTwo() throws {
         let app = launch()
         startEditing(app)
 
-        element("home-widget-clubs", in: app).tap()
-        let size = app.buttons["home-size-3x1"].firstMatch
+        element("home-widget-shelves", in: app).tap()
+        let size = app.buttons["home-size-3x2"].firstMatch
         XCTAssertTrue(size.waitForExistence(timeout: 5), "tapping a widget should open its sizes")
         size.tap()
 
-        let clubs = element("home-widget-clubs", in: app)
-        let resized = NSPredicate(format: "value == %@", "3x1")
-        expectation(for: resized, evaluatedWith: clubs)
+        let shelves = element("home-widget-shelves", in: app)
+        let resized = NSPredicate(format: "value == %@", "3x2")
+        expectation(for: resized, evaluatedWith: shelves)
         waitForExpectations(timeout: 5)
     }
 
@@ -113,18 +113,25 @@ final class HomeEditUITests: XCTestCase {
         XCTAssertEqual(series.value as? String, "2x1")
     }
 
-    func testDragCurrentReadBelowClubs() throws {
+    func testDraggingShelvesDownARowLeavesItsRowEmpty() throws {
         let app = launch()
         startEditing(app)
 
-        let currentRead = element("home-widget-current_read", in: app)
-        let clubs = element("home-widget-clubs", in: app)
-        XCTAssertLessThan(currentRead.frame.minY, clubs.frame.minY, "Current Read should start above Clubs")
-        currentRead.press(forDuration: 0.8, thenDragTo: clubs)
+        let shelves = element("home-widget-shelves", in: app)
+        let stats = element("home-widget-stats", in: app)
+        let statsBefore = stats.frame
+        let before = shelves.frame.minY
+        let pitch = shelves.frame.minY - stats.frame.minY
+        XCTAssertGreaterThan(pitch, 0, "Shelves should sit a row under Stats")
+        let start = shelves.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.8, thenDragTo: start.withOffset(CGVector(dx: 0, dy: pitch)))
 
-        let moved = NSPredicate { _, _ in clubs.frame.minY < currentRead.frame.minY }
+        // Widgets jiggle in edit mode, so frames are compared to within a few points, not exactly.
+        let moved = NSPredicate { _, _ in abs(shelves.frame.minY - (before + pitch)) < 6 }
         expectation(for: moved, evaluatedWith: app)
         waitForExpectations(timeout: 5)
+        XCTAssertEqual(stats.frame.minX, statsBefore.minX, accuracy: 6, "no other widget should move to fill the row Shelves left")
+        XCTAssertEqual(stats.frame.minY, statsBefore.minY, accuracy: 6, "no other widget should move to fill the row Shelves left")
     }
 
     func testHoldingAWidgetStillLiftsItWithoutOpeningItsSizes() throws {

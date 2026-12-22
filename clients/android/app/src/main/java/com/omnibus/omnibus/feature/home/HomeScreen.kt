@@ -6,11 +6,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
@@ -62,9 +60,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.home.HomeItem
+import com.omnibus.omnibus.data.home.Placement
 import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
+import com.omnibus.omnibus.data.home.pack
+import com.omnibus.omnibus.data.home.usedRows
 import com.omnibus.omnibus.feature.home.ui.HomeGrid
 import com.omnibus.omnibus.feature.library.ResumeTarget
 import com.omnibus.omnibus.feature.requests.add.AddRequestSheet
@@ -232,15 +233,8 @@ internal fun HomeScreenContent(
     var sizeSheet by rememberSaveable { mutableStateOf<WidgetKind?>(null) }
     var showsAddSheet by rememberSaveable { mutableStateOf(false) }
     var lifted by remember { mutableStateOf<Lifted?>(null) }
-    var target by remember { mutableIntStateOf(-1) }
-    // While a widget is lifted the others repack around where it would land, and the wash follows the new first one.
-    val shown = remember(uiState.items, lifted?.item, target) {
-        lifted?.let { uiState.items.movedTo(it.item, target) } ?: uiState.items
-    }
-    // The wash follows the live order only once a drag changes which widget leads; otherwise it keeps the page the leader is on.
-    val leaderChanged = shown.firstOrNull() != uiState.items.firstOrNull()
-    val washBook = if (lifted != null && leaderChanged) leadingWashBook(shown, uiState.states, 0) else uiState.wash
-    val wash = washBook?.let { book ->
+    var target by remember { mutableStateOf<Placement?>(null) }
+    val wash = uiState.wash?.let { book ->
         remember(book, palette.bg0) { homeWashColors(book.coverIdentity().tone, isLightGround(palette.bg0)) }
     }
     val washPx = with(LocalDensity.current) { WashHeight.toPx() }
@@ -248,6 +242,7 @@ internal fun HomeScreenContent(
     LaunchedEffect(uiState.editing) {
         if (!uiState.editing) {
             lifted = null
+            target = null
             sizeSheet = null
             showsAddSheet = false
         }
@@ -268,37 +263,40 @@ internal fun HomeScreenContent(
                 modifier = Modifier.height(TopBarHeight),
             )
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val laidOut = if (uiState.editing) shown + AddSlot else shown
-                val arrangement = remember(maxWidth, maxHeight, laidOut) { homeArrangement(maxWidth, maxHeight, laidOut) }
+                val placements = uiState.placements
+                val laidOut = if (uiState.editing) placements + placeAfter(AddSlot, placements) else placements
+                val rows = usedRows(placements) + if (uiState.editing) HOME_EDIT_ROWS else 0
+                val arrangement = remember(maxWidth, maxHeight, laidOut, rows) { homeArrangement(maxWidth, maxHeight, laidOut, rows) }
                 val editing = if (uiState.editing) {
                     GridEditing(
                         onTap = { sizeSheet = it.kind },
                         onRemove = { intents.onRemove(it.kind) },
                         lifted = lifted,
+                        target = target,
                         onLift = { item, topLeft ->
                             lifted = Lifted(item, topLeft)
-                            target = uiState.items.indexOf(item)
+                            target = arrangement.dropTarget(item, topLeft, density, ignoring = AddSlot)
                         },
                         onLiftMove = { delta ->
                             lifted?.let { l ->
                                 val moved = l.copy(topLeft = l.topLeft + delta)
                                 lifted = moved
-                                val here = arrangement.itemRects(shown, density)
-                                val rect = here.getOrNull(shown.indexOf(l.item))
-                                val centre = rect?.let { Offset(moved.topLeft.x + it.width / 2, moved.topLeft.y + it.height / 2) } ?: moved.topLeft
-                                val rectsFor = { order: List<HomeItem> -> homeArrangement(maxWidth, maxHeight, order + AddSlot).itemRects(order, density) }
-                                target = dropTarget(l.item, shown, centre, here, rectsFor) ?: target
+                                target = arrangement.dropTarget(l.item, moved.topLeft, density, ignoring = AddSlot)
                             }
                         },
                         onDrop = {
-                            lifted?.let { intents.onMove(it.item.kind, target) }
+                            val held = lifted
+                            val landing = target
+                            if (held != null && landing != null) intents.onMove(held.item.kind, landing.column, landing.row)
                             lifted = null
-                            target = -1
+                            target = null
                         },
-                        onMoveBy = { item, places ->
-                            val to = uiState.items.indexOf(item) + places
-                            if (to in uiState.items.indices) intents.onMove(item.kind, to)
+                        onCancelLift = {
+                            lifted = null
+                            target = null
                         },
+                        moveTarget = { item, later -> nearestFit(placements, item.kind, later) },
+                        onMoveTo = { to -> intents.onMove(to.item.kind, to.column, to.row) },
                         sized = sizeSheet,
                         heroCardShown = { item -> (uiState.states[item.kind] as? WidgetState.Loaded)?.value.let { it is WidgetData.CurrentRead && it.points.isNotEmpty() } },
                     )
@@ -443,10 +441,12 @@ private fun HomeScreenPreview() {
     OmnibusTheme {
         HomeScreenContent(
             uiState = HomeUiState(
-                items = listOf(
-                    HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo),
-                    HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne),
-                    HomeItem(WidgetKind.Requests, WidgetSize.OneByOne),
+                placements = pack(
+                    listOf(
+                        HomeItem(WidgetKind.CurrentRead, WidgetSize.ThreeByTwo),
+                        HomeItem(WidgetKind.Clubs, WidgetSize.TwoByOne),
+                        HomeItem(WidgetKind.Requests, WidgetSize.OneByOne),
+                    ),
                 ),
             ),
             snackbarHostState = remember { SnackbarHostState() },

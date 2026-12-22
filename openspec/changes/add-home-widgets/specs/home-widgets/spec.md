@@ -18,15 +18,15 @@ Home SHALL offer Current Read, Clubs, Requests, Wishlist, Stats, Library, Shelve
 - **THEN** Add a Widget does not offer a second Clubs
 
 ### Requirement: A widget is offered only when its feature is available
-A widget whose feature is unavailable SHALL be offered nowhere: not on Home, in Add a Widget or in the Starting Set. That covers Clubs while an admin has turned clubs off, Requests while the server has book requests off, and Scanner on a device without a camera. A saved layout SHALL keep the entry, so the widget returns to its saved place once the feature is back.
+A widget whose feature is unavailable SHALL be offered nowhere: not on Home, in Add a Widget or in the Starting Set. That covers Clubs while an admin has turned clubs off, Requests while the server has book requests off, and Scanner on a device without a camera. A saved layout SHALL keep the entry, and its cells SHALL stay empty meanwhile, so the widget returns to its saved place once the feature is back, or to the first gap it fits when another widget took its cells.
 
 #### Scenario: Clubs turned off
 - **WHEN** an admin turns clubs off and a reader with Clubs on Home opens the app
-- **THEN** Clubs is gone from Home and Add a Widget, and the other widgets close the gap
+- **THEN** Clubs is gone from Home and Add a Widget, and its cells stay empty
 
 #### Scenario: Clubs turned back on
 - **WHEN** the admin turns clubs back on
-- **THEN** Clubs returns at its saved size and place
+- **THEN** Clubs returns at its saved size and place, or at the first gap it fits when another widget took its cells
 
 #### Scenario: Unknown is not off
 - **WHEN** the clubs request fails for a reason other than clubs being off

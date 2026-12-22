@@ -16,11 +16,28 @@ private func item(
 private func layout(
     _ items: HomeItem..., seen: Set<HomeWidgetKind> = [], lastSizes: [HomeWidgetKind: WidgetSize] = [:]
 ) -> HomeLayout {
-    HomeLayout(items: items, seen: seen, lastSizes: lastSizes)
+    HomeLayout(placements: pack(items), seen: seen, lastSizes: lastSizes)
 }
 
 private func kinds(_ layout: HomeLayout) -> [HomeWidgetKind] {
     layout.items.map(\.kind)
+}
+
+private func without(_ kind: HomeWidgetKind, in layout: HomeLayout) -> [Placement] {
+    layout.placements.filter { $0.item.kind != kind }
+}
+
+/// `placements` on a phone with the rows edit mode adds, which is what a drag runs over.
+private func phone(_ placements: [Placement], plus extra: [Placement] = []) -> HomeArrangement {
+    HomeArrangement.resolve(
+        size: CGSize(width: 402, height: 800), hinge: nil, placements: placements + extra,
+        rows: usedRows(placements) + homeEditRows)
+}
+
+/// Where the cell at `column` and `row` starts, in the points a drag reports, so a test names a cell instead of a point.
+private func topLeft(of column: Int, _ row: Int, in arrangement: HomeArrangement) throws -> CGPoint {
+    let slot = try #require(arrangement.slots().first { $0.column == column && $0.row == row })
+    return slot.frame.origin
 }
 
 @Suite("Removing a widget")
@@ -28,34 +45,80 @@ struct HomeRemoveTests {
     @Test("takes it off Home and remembers the size it had")
     func removeTakesItOffAndRemembersItsSize() {
         let before = layout(item(.clubs, .twoByOne), item(.stats, .twoByOne), item(.shelves))
-        let after = before.remove(.stats)
+        let after = before.remove(.stats, context: allAvailable)
         #expect(kinds(after) == [.clubs, .shelves])
         #expect(after.lastSizes == [.stats: .twoByOne])
+    }
+
+    @Test("leaves its cells empty and moves nothing else")
+    func removeLeavesItsCellsEmptyAndMovesNothingElse() {
+        let before = homeLayout(of: gapsPlacements)
+        #expect(before.remove(.stats, context: allAvailable).placements == without(.stats, in: before))
+    }
+
+    @Test("doesn't move a widget shown at its first gap into the cells that were freed")
+    func removeDoesNotMoveAWidgetShownAtItsFirstGapIntoTheFreedCells() {
+        let before = homeLayout(of: [
+            at(.requests, .oneByOne, 0, 0), at(.shelves, .threeByOne, 0, 1), at(.clubs, .twoByOne, 0, 0),
+        ])
+        let after = before.remove(.requests, context: allAvailable)
+        #expect(visiblePlacements(after, context: allAvailable) == [
+            at(.clubs, .twoByOne, 1, 0), at(.shelves, .threeByOne, 0, 1),
+        ])
+    }
+
+    @Test("takes a hidden widget off Home too, leaving the others as they were saved")
+    func removeTakesAHiddenWidgetOffToo() {
+        let before = homeLayout(of: gapsPlacements + [at(.clubs, .twoByOne, 0, 3)])
+        #expect(before.remove(.clubs, context: clubsOff).items == gapsPlacements.map(\.item))
     }
 
     @Test("leaves the layout alone for a widget that isn't on it")
     func removeLeavesTheLayoutForAWidgetNotOnIt() {
         let before = layout(item(.clubs))
-        #expect(before.remove(.stats) == before)
+        #expect(before.remove(.stats, context: allAvailable) == before)
     }
 }
 
 @Suite("Resizing a widget")
 struct HomeResizeTests {
-    @Test("changes its size and keeps its place and options")
-    func resizeKeepsPlaceAndOptions() {
+    @Test("keeps its cell when the new size fits")
+    func resizeKeepsItsCellWhenTheNewSizeFits() {
+        let before = startingSet(context: allAvailable)
+        let after = before.resize(.shelves, to: .threeByTwo, context: allAvailable)
+        let expected = before.placements.map { placement -> Placement in
+            guard placement.item.kind == .shelves else { return placement }
+            return Placement(item: item(.shelves, .threeByTwo), column: placement.column, row: placement.row)
+        }
+        #expect(after.placements == expected)
+    }
+
+    @Test("keeps its options")
+    func resizeKeepsItsOptions() {
         let before = layout(
             item(.currentRead, .threeByTwo), item(.library, .twoByOne, options: ["sort": "title"]))
-        let after = before.resize(.library, to: .threeByOne)
+        let after = before.resize(.library, to: .threeByOne, context: allAvailable)
         #expect(after.items == [
             item(.currentRead, .threeByTwo), item(.library, .threeByOne, options: ["sort": "title"]),
         ])
     }
 
+    @Test("is refused when it would cover another widget")
+    func resizeIsRefusedWhenItWouldCoverAnotherWidget() {
+        let before = startingSet(context: allAvailable)
+        #expect(before.resize(.clubs, to: .threeByOne, context: allAvailable) == before)
+    }
+
+    @Test("is refused when it would run past the 3 columns")
+    func resizeIsRefusedWhenItWouldRunPastTheThreeColumns() {
+        let before = startingSet(context: allAvailable)
+        #expect(before.resize(.requests, to: .twoByOne, context: allAvailable) == before)
+    }
+
     @Test("ignores a size the widget doesn't allow")
     func resizeIgnoresADisallowedSize() {
         let before = layout(item(.scanner, .oneByOne))
-        #expect(before.resize(.scanner, to: .twoByTwo) == before)
+        #expect(before.resize(.scanner, to: .twoByTwo, context: allAvailable) == before)
     }
 }
 
@@ -78,25 +141,58 @@ struct HomeOptionTests {
 
 @Suite("Adding a widget")
 struct HomeAddTests {
-    @Test("puts it last at the size picked, marks it seen and forgets its last size")
-    func addPutsItLastMarksItSeenAndForgetsItsLastSize() {
-        let before = layout(item(.clubs), seen: [.clubs], lastSizes: [.series: .threeByOne])
-        let after = before.add(.series, size: .twoByOne)
-        #expect(after.items == [item(.clubs), item(.series, .twoByOne)])
+    @Test("puts it in the first gap it fits, marks it seen and forgets its last size")
+    func addPutsItInTheFirstGapMarksItSeenAndForgetsItsLastSize() {
+        let before = homeLayout(
+            of: [at(.clubs, .oneByOne, 0, 0)], seen: [.clubs], lastSizes: [.series: .threeByOne])
+        let after = before.add(.series, size: .twoByOne, context: allAvailable)
+        #expect(after.placements == [at(.clubs, .oneByOne, 0, 0), at(.series, .twoByOne, 1, 0)])
         #expect(after.seen == [.clubs, .series])
         #expect(after.lastSizes.isEmpty)
+    }
+
+    @Test("puts it in the first empty cell it fits, in reading order")
+    func addPutsItInTheFirstEmptyCellItFits() throws {
+        let after = homeLayout(of: gapsPlacements).add(.clubs, size: .oneByOne, context: allAvailable)
+        let added = try #require(after.placements.first { $0.item.kind == .clubs })
+        #expect(added == at(.clubs, .oneByOne, 2, 1))
+    }
+
+    @Test("puts it below the last row when no gap fits")
+    func addPutsItBelowTheLastRowWhenNoGapFits() throws {
+        let after = homeLayout(of: gapsPlacements).add(.series, size: .threeByTwo, context: allAvailable)
+        let added = try #require(after.placements.first { $0.item.kind == .series })
+        #expect(added == at(.series, .threeByTwo, 0, 6))
+    }
+
+    @Test("counts a hidden widget's saved cells as empty")
+    func addCountsAHiddenWidgetsSavedCellsAsEmpty() throws {
+        let before = homeLayout(of: [at(.stats, .oneByOne, 0, 0), at(.clubs, .twoByOne, 1, 0)])
+        let after = before.add(.library, size: .oneByOne, context: clubsOff)
+        let library = try #require(after.placements.first { $0.item.kind == .library })
+        let clubs = try #require(after.placements.first { $0.item.kind == .clubs })
+        #expect(library == at(.library, .oneByOne, 1, 0))
+        #expect(clubs == at(.clubs, .twoByOne, 1, 0))
+    }
+
+    @Test("puts a removed widget back in its old cells while nothing else covers them")
+    func addPutsARemovedWidgetBackInItsOldCells() throws {
+        let removed = homeLayout(of: gapsPlacements).remove(.stats, context: allAvailable)
+        let restored = removed.add(.stats, size: .twoByOne, context: allAvailable)
+        let stats = try #require(restored.placements.first { $0.item.kind == .stats })
+        #expect(stats == at(.stats, .twoByOne, 0, 1))
     }
 
     @Test("ignores a widget that is already on Home")
     func addIgnoresAWidgetAlreadyOnHome() {
         let before = layout(item(.clubs))
-        #expect(before.add(.clubs, size: .twoByOne) == before)
+        #expect(before.add(.clubs, size: .twoByOne, context: allAvailable) == before)
     }
 
     @Test("ignores a size the widget doesn't allow")
     func addIgnoresADisallowedSize() {
         let before = layout(item(.clubs))
-        #expect(before.add(.search, size: .threeByTwo) == before)
+        #expect(before.add(.search, size: .threeByTwo, context: allAvailable) == before)
     }
 
     @Test("starts on the size it was removed at")
@@ -112,24 +208,49 @@ struct HomeAddTests {
 
 @Suite("Moving a widget")
 struct HomeMoveTests {
-    private let clubs = item(.clubs)
-    private let stats = item(.stats)
-    private let hero = item(.currentRead, .threeByTwo)
-
-    @Test("puts it at the index, the widgets around it keeping their order")
-    func moveKeepsTheOthersInOrder() {
-        #expect(layout(hero, clubs, stats).move(.currentRead, to: 1).items == [clubs, hero, stats])
+    @Test("puts only that widget on the cells given")
+    func moveSetsOnlyThatWidgetOnTheCellsGiven() {
+        let before = homeLayout(of: gapsPlacements)
+        #expect(before.move(.library, toColumn: 1, row: 2, context: allAvailable).placements == gapsBeforePlacements)
     }
 
-    @Test("moves a widget up as well as down")
-    func moveGoesUpAsWellAsDown() {
-        #expect(layout(hero, clubs, stats).move(.stats, to: 0).items == [stats, hero, clubs])
+    @Test("onto another widget is refused")
+    func moveOntoAnotherWidgetIsRefused() {
+        let before = homeLayout(of: gapsPlacements)
+        #expect(before.move(.library, toColumn: 2, row: 2, context: allAvailable) == before)
     }
 
-    @Test("clamps an index past either end")
-    func moveClampsPastEitherEnd() {
-        #expect(layout(hero, clubs, stats).move(.currentRead, to: 99).items == [clubs, stats, hero])
-        #expect(layout(hero, clubs, stats).move(.stats, to: -4).items == [stats, hero, clubs])
+    @Test("may take cells the widget already covers")
+    func moveMayTakeCellsTheWidgetAlreadyCovers() throws {
+        let after = homeLayout(of: gapsPlacements).move(.stats, toColumn: 1, row: 1, context: allAvailable)
+        let stats = try #require(after.placements.first { $0.item.kind == .stats })
+        #expect(stats == at(.stats, .twoByOne, 1, 1))
+    }
+
+    @Test("puts a widget on the empty rows below the last one, leaving the rows it left empty")
+    func moveToTheEmptyRowsBelowLeavesTheRowsItLeftEmpty() {
+        let after = homeLayout(of: gapsPlacements).move(.currentRead, toColumn: 0, row: 6, context: allAvailable)
+        let expected = gapsPlacements.map { placement -> Placement in
+            guard placement.item.kind == .currentRead else { return placement }
+            return Placement(item: placement.item, column: 0, row: 6)
+        }
+        #expect(after.placements == expected)
+    }
+
+    @Test("keeps a hidden widget at its saved cell")
+    func moveKeepsAHiddenWidgetAtItsSavedCell() throws {
+        let before = homeLayout(of: [
+            at(.stats, .oneByOne, 0, 0), at(.clubs, .twoByOne, 1, 0), at(.requests, .oneByOne, 0, 1),
+        ])
+        let after = before.move(.requests, toColumn: 2, row: 1, context: clubsOff)
+        let clubs = try #require(after.placements.first { $0.item.kind == .clubs })
+        #expect(clubs == at(.clubs, .twoByOne, 1, 0))
+    }
+
+    @Test("ignores a widget that isn't on Home")
+    func moveIgnoresAWidgetThatIsNotOnHome() {
+        let before = homeLayout(of: gapsPlacements)
+        #expect(before.move(.series, toColumn: 0, row: 3, context: allAvailable) == before)
     }
 
     @Test("marking kinds seen adds them to the kinds the layout has met")
@@ -138,100 +259,136 @@ struct HomeMoveTests {
     }
 }
 
-@Suite("Where a drag lands")
+@Suite("Saving an edit")
+struct HomeSavingAnEditTests {
+    @Test("stores each shown widget at the cell it is shown at, shown widgets first")
+    func anEditStoresEachShownWidgetAtTheCellItIsShownAt() {
+        let before = homeLayout(of: [at(.stats, .oneByOne, 0, 0), at(.library, .oneByOne, 0, 0)])
+        let after = before.add(.series, size: .oneByOne, context: allAvailable)
+        #expect(after.placements == [
+            at(.stats, .oneByOne, 0, 0), at(.library, .oneByOne, 1, 0), at(.series, .oneByOne, 2, 0),
+        ])
+    }
+
+    @Test("puts a widget that comes back from hidden behind the ones the reader arranged")
+    func aWidgetComingBackFromHiddenEndsUpBehind() {
+        let before = homeLayout(of: [at(.stats, .oneByOne, 0, 0), at(.clubs, .oneByOne, 1, 0)])
+        let after = before.move(.stats, toColumn: 1, row: 0, context: clubsOff)
+        #expect(after.placements == [at(.stats, .oneByOne, 1, 0), at(.clubs, .oneByOne, 1, 0)])
+        #expect(visiblePlacements(after, context: allAvailable) == [
+            at(.clubs, .oneByOne, 0, 0), at(.stats, .oneByOne, 1, 0),
+        ])
+    }
+}
+
+@Suite("The cell a widget moves to without dragging")
+struct HomeNearestFitTests {
+    @Test("is the next cell it fits for Move later, its own cells counting as empty")
+    func moveLaterIsTheNextCellItFits() {
+        #expect(nearestFit(stepsPlacements, kind: .clubs, later: true) == at(.clubs, .twoByOne, 1, 0))
+    }
+
+    @Test("is the nearest cell before it that it fits for Move earlier")
+    func moveEarlierIsTheNearestCellBeforeItThatItFits() {
+        #expect(nearestFit(stepsPlacements, kind: .requests, later: false) == at(.requests, .oneByOne, 0, 1))
+    }
+
+    @Test("is none for Move earlier when nothing fits before it")
+    func thereIsNoMoveEarlierWhenNothingFitsBeforeIt() {
+        #expect(nearestFit(stepsPlacements, kind: .clubs, later: false) == nil)
+        #expect(nearestFit(stepsPlacements, kind: .shelves, later: false) == nil)
+    }
+
+    @Test("reaches the empty rows under the last widget for Move later")
+    func moveLaterReachesTheEmptyRowsUnderTheLastWidget() {
+        #expect(nearestFit(stepsPlacements, kind: .shelves, later: true) == at(.shelves, .threeByOne, 0, 3))
+    }
+
+    @Test("is none for a widget that isn't on Home")
+    func thereIsNoMoveForAWidgetNotOnHome() {
+        #expect(nearestFit(stepsPlacements, kind: .series, later: true) == nil)
+    }
+}
+
+@Suite("Where a lifted widget lands")
 struct HomeDropTests {
-    private let frames = [
-        CGRect(x: 0, y: 0, width: 100, height: 100),
-        CGRect(x: 112, y: 0, width: 100, height: 100),
-        CGRect(x: 0, y: 112, width: 212, height: 100),
-    ]
+    private let library = item(.library)
 
-    @Test("is the widget under the finger")
-    func aDragLandsOnTheWidgetUnderTheFinger() {
-        #expect(dropIndex(frames: frames, point: CGPoint(x: 150, y: 50)) == 1)
-        #expect(dropIndex(frames: frames, point: CGPoint(x: 10, y: 150)) == 2)
-    }
-
-    @Test("is the nearest widget when the finger is in a gap")
-    func aDragInAGapLandsOnTheNearest() {
-        #expect(dropIndex(frames: frames, point: CGPoint(x: 106, y: 50)) == 0)
-        #expect(dropIndex(frames: frames, point: CGPoint(x: 108, y: 50)) == 1)
-    }
-
-    @Test("is the first slot when there are no widgets")
-    func aDragWithNoWidgetsLandsFirst() {
-        #expect(dropIndex(frames: [], point: CGPoint(x: 5, y: 5)) == 0)
-    }
-
-    @Test("a 1x1 held over the 2x1 it slid past stays put")
-    func aOneByOneHeldOverTheTwoByOneItSlidPastStaysPut() {
-        let items = [item(.requests), item(.clubs, .twoByOne)]
-        let phone = onPhone(items)
-        // The middle column: Clubs' leading half now, and Clubs' trailing half once Requests moved past it.
-        let middle = phone.frames(for: items)[1].minX + 56
-
-        #expect(dropTarget(of: .requests, in: items, at: CGPoint(x: middle, y: 50), arrangement: phone) == nil)
-    }
-
-    @Test("a widget moves to the place that puts it under the finger")
-    func aWidgetMovesToThePlaceThatPutsItUnderTheFinger() {
-        let items = [item(.requests), item(.clubs, .twoByOne)]
-        let phone = onPhone(items)
-        let trailing = phone.frames(for: items)[1].maxX - 20
-
-        #expect(dropTarget(of: .requests, in: items, at: CGPoint(x: trailing, y: 50), arrangement: phone) == 1)
-    }
-
-    @Test("a widget dropped on the other page moves later in the order")
-    func aDropOnTheOtherPageMovesTheWidgetLater() {
-        let items = [
-            item(.currentRead, .threeByTwo), item(.clubs, .twoByOne), item(.requests), item(.wishlist),
-            item(.stats, .twoByOne), item(.shelves, .threeByTwo), item(.library, .threeByOne),
-        ]
-        let spreads = HomeArrangement.resolve(size: CGSize(width: 851, height: 560), hinge: nil, items: items)
-        let shelves = spreads.frames(for: items)[5]
-
-        let target = dropIndex(frames: spreads.frames(for: items), point: CGPoint(x: shelves.midX, y: shelves.midY))
-        let moved = HomeLayout(items: items, seen: [], lastSizes: [:]).move(.currentRead, to: target)
-
-        #expect(target == 5)
-        #expect(kinds(moved).firstIndex(of: .currentRead) == 5)
-    }
-
-    @Test("a 3x1 after three 1x1s moves to the first place when the finger is over the second")
-    func aThreeByOneMovesToTheFirstPlaceThoughTheSecondsWouldLeaveItOnItsOwnRow() {
-        let items = [item(.requests), item(.wishlist), item(.stats), item(.shelves, .threeByOne)]
-        let phone = onPhone(items)
-        let second = phone.frames(for: items)[1]
-
+    @Test("is the empty cell nearest the widget's top left")
+    func aDropIsTheEmptyCellNearestTheWidgetsTopLeft() throws {
+        let grid = phone(gapsBeforePlacements)
+        let corner = try topLeft(of: 0, 2, in: grid)
+        let near = CGPoint(x: corner.x + 6, y: corner.y + 6)
         #expect(
-            dropTarget(of: .shelves, in: items, at: CGPoint(x: second.midX, y: second.midY), arrangement: phone) == 0)
+            dropTarget(of: .library, topLeft: near, arrangement: grid, ignoring: nil)
+                == Placement(item: library, column: 0, row: 2))
     }
 
-    @Test("a 2x1 dropped on the centre of the 3x1 after it stays put")
-    func aTwoByOneDroppedOnAThreeByOneItWouldFillTheSameCellsBesideStaysPut() {
-        let items = [item(.clubs, .twoByOne), item(.requests), item(.shelves, .threeByOne)]
-        let phone = onPhone(items)
-        let shelves = phone.frames(for: items)[2]
+    @Test("is none over another widget")
+    func aDropIsNoneOverAnotherWidget() throws {
+        let grid = phone(gapsPlacements)
+        let corner = try topLeft(of: 2, 2, in: grid)
+        #expect(dropTarget(of: .library, topLeft: corner, arrangement: grid, ignoring: nil) == nil)
+    }
 
+    @Test("may cover the widget's own cells")
+    func aDropMayCoverTheWidgetsOwnCells() throws {
+        let grid = phone(gapsPlacements)
+        let corner = try topLeft(of: 1, 1, in: grid)
         #expect(
-            dropTarget(of: .clubs, in: items, at: CGPoint(x: shelves.midX, y: shelves.midY), arrangement: phone) == nil)
+            dropTarget(of: .stats, topLeft: corner, arrangement: grid, ignoring: nil)
+                == Placement(item: item(.stats, .twoByOne), column: 1, row: 1))
     }
 
-    @Test("a widget that has taken the first place is not moved again by the same drag")
-    func aWidgetMovedToTheFirstPlaceIsNotMovedAgainAtTheSamePoint() throws {
-        let items = [item(.requests), item(.wishlist), item(.stats), item(.shelves, .threeByOne)]
-        let phone = onPhone(items)
-        let second = phone.frames(for: items)[1]
-        let point = CGPoint(x: second.midX, y: second.midY)
-        let target = try #require(dropTarget(of: .shelves, in: items, at: point, arrangement: phone))
-
-        let moved = HomeLayout(items: items, seen: [], lastSizes: [:]).move(.shelves, to: target).items
-
-        #expect(dropTarget(of: .shelves, in: moved, at: point, arrangement: phone.rearranged(moved)) == nil)
+    @Test("keeps a wide widget inside the 3 columns")
+    func aWideWidgetStaysInsideTheThreeColumns() throws {
+        let grid = phone(gapsPlacements)
+        let corner = try topLeft(of: 2, 3, in: grid)
+        #expect(
+            dropTarget(of: .stats, topLeft: corner, arrangement: grid, ignoring: nil)
+                == Placement(item: item(.stats, .twoByOne), column: 1, row: 3))
     }
 
-    private func onPhone(_ items: [HomeItem]) -> HomeArrangement {
-        HomeArrangement.resolve(size: CGSize(width: 402, height: 800), hinge: nil, items: items)
+    @Test("is none when the widget would run past the last row")
+    func aDropIsNoneWhenTheWidgetWouldRunPastTheLastRow() throws {
+        let grid = phone(gapsPlacements)
+        let corner = try topLeft(of: 0, 7, in: grid)
+        #expect(dropTarget(of: .currentRead, topLeft: corner, arrangement: grid, ignoring: nil) == nil)
+    }
+
+    @Test("takes the + outline's cell")
+    func aDropTakesTheOutlinesCell() throws {
+        let ghost = item(.series)
+        let grid = phone(gapsPlacements, plus: [placeAfter(ghost, in: gapsPlacements)])
+        let corner = try topLeft(of: 0, 6, in: grid)
+        #expect(
+            dropTarget(of: .library, topLeft: corner, arrangement: grid, ignoring: .series)
+                == Placement(item: library, column: 0, row: 6))
+    }
+
+    @Test("is none across a page cut")
+    func aDropIsNoneAcrossAPageCut() throws {
+        let grid = pages()
+        let corner = try topLeft(of: 0, 3, in: grid)
+        #expect(dropTarget(of: .clubs, topLeft: corner, arrangement: grid, ignoring: nil) == nil)
+    }
+
+    @Test("on the other page is that page's cells, counted in layout rows")
+    func aDropOnTheOtherPageIsThatPagesCellsInLayoutRows() throws {
+        let grid = pages()
+        let spreads = try #require(grid.spreads)
+        let corner = try topLeft(of: 0, 6, in: grid)
+        #expect(
+            dropTarget(of: .clubs, topLeft: corner, arrangement: grid, ignoring: nil)
+                == Placement(item: item(.clubs, .twoByTwo), column: 0, row: spreads.pages[1].firstRow + 2))
+    }
+
+    /// Two pages of four rows: three full rows, a gap row, then a 2x2 that starts the second page.
+    private func pages() -> HomeArrangement {
+        let full = pack([item(.shelves, .threeByOne), item(.stats, .threeByOne), item(.wishlist, .threeByOne)])
+        let placements = full + [at(.clubs, .twoByTwo, 0, 4)]
+        return HomeArrangement.resolve(
+            size: CGSize(width: 851, height: 560), hinge: nil, placements: placements,
+            rows: usedRows(placements) + homeEditRows)
     }
 }

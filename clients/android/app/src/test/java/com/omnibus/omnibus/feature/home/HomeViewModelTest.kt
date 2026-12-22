@@ -5,10 +5,13 @@ import com.omnibus.omnibus.data.auth.randomCurrentUser
 import com.omnibus.omnibus.data.clubs.ClubsError
 import com.omnibus.omnibus.data.clubs.ClubsResult
 import com.omnibus.omnibus.data.clubs.TestClubsRepository
-import com.omnibus.omnibus.data.home.AvailabilityContext
+import com.omnibus.omnibus.data.home.AllAvailable
 import com.omnibus.omnibus.data.home.DecodedLayout
+import com.omnibus.omnibus.data.home.GapsBeforePlacements
+import com.omnibus.omnibus.data.home.GapsPlacements
 import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.HomeLayout
+import com.omnibus.omnibus.data.home.Placement
 import com.omnibus.omnibus.data.home.TestDeviceCamera
 import com.omnibus.omnibus.data.home.TestHomeWidgetsRepository
 import com.omnibus.omnibus.data.home.WidgetData
@@ -29,12 +32,15 @@ import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize
 import com.omnibus.omnibus.data.home.decodeHomeLayout
 import com.omnibus.omnibus.data.home.encodeHomeLayout
+import com.omnibus.omnibus.data.home.homeLayoutOf
 import com.omnibus.omnibus.data.home.local.TestHomePreferencesStore
+import com.omnibus.omnibus.data.home.pack
 import com.omnibus.omnibus.data.home.startingSet
 import com.omnibus.omnibus.testing.randomString
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -48,15 +54,13 @@ private fun authAs(bookRequests: Boolean) = TestAuthRepository().apply {
     currentUserState.value = randomCurrentUser().copy(bookRequests = bookRequests)
 }
 
-private val ReadyForEverything = AvailabilityContext(clubsDisabled = false, bookRequests = true, hasCamera = true)
-
 private fun HomeViewModel.kinds(): List<WidgetKind> = uiState.value.items.map { it.kind }
 
 private fun savedLayout(store: TestHomePreferencesStore): HomeLayout =
     decodeHomeLayout(store.saves.single(), WidgetKind.entries.toSet()).shouldBeInstanceOf<DecodedLayout.Loaded>().layout
 
 private fun layoutWith(vararg kinds: WidgetKind) = HomeLayout(
-    items = kinds.map { HomeItem(it, WidgetSize.OneByOne) },
+    placements = pack(kinds.map { HomeItem(it, WidgetSize.OneByOne) }),
     seen = WidgetKind.entries.toSet(),
     lastSizes = emptyMap(),
 )
@@ -90,8 +94,8 @@ class HomeViewModelTest : DescribeSpec({
 
                 val vm = sut(store, authAs(bookRequests = true), clubs = clubsKnown())
 
-                vm.uiState.value.items shouldBe startingSet(ReadyForEverything).items
-                savedLayout(store) shouldBe startingSet(ReadyForEverything)
+                vm.uiState.value.items shouldBe startingSet(AllAvailable).items
+                savedLayout(store) shouldBe startingSet(AllAvailable)
             }
 
             it("shows no reset notice") {
@@ -118,7 +122,7 @@ class HomeViewModelTest : DescribeSpec({
 
                     auth.currentUserState.value = randomCurrentUser().copy(bookRequests = true)
 
-                    vm.kinds() shouldBe startingSet(ReadyForEverything).items.map { it.kind }
+                    vm.kinds() shouldBe startingSet(AllAvailable).items.map { it.kind }
                 }
 
                 it("gives up after a few seconds and starts without Requests") {
@@ -142,12 +146,47 @@ class HomeViewModelTest : DescribeSpec({
                 sut(store, authAs(bookRequests = true)).uiState.value.items shouldBe saved.items
             }
 
+            // Scenario: home-screen › Blank spaces
+            it("is each widget at its saved cell, in reading order, and its items in that order") {
+                val store = TestHomePreferencesStore(encodeHomeLayout(homeLayoutOf(GapsPlacements.reversed())))
+
+                val state = sut(store, authAs(bookRequests = true)).uiState.value
+
+                state.placements shouldBe GapsPlacements
+                state.items shouldBe GapsPlacements.map { it.item }
+            }
+
             it("saves nothing") {
                 val store = TestHomePreferencesStore(encodeHomeLayout(layoutWith(WidgetKind.Stats)))
 
                 sut(store, authAs(bookRequests = true))
 
                 store.saves shouldBe emptyList()
+            }
+        }
+
+        context("when the saved layout is an ordered list with no cells") {
+            // Scenario: home-layout-editing › An ordered layout from before
+            it("a version 1 layout shows as before and is saved back with its cells") {
+                val before = """{"version":1,"items":[{"kind":"clubs","size":"2x1"},{"kind":"shelves","size":"3x1"},{"kind":"wishlist","size":"1x1"}],"seen":[],"last_sizes":{}}"""
+                val store = TestHomePreferencesStore(before)
+
+                val vm = sut(store, authAs(bookRequests = true), clubs = clubsKnown())
+
+                vm.kinds() shouldBe listOf(WidgetKind.Clubs, WidgetKind.Wishlist, WidgetKind.Shelves)
+                savedLayout(store).placements.map { Triple(it.item.kind, it.column, it.row) } shouldBe
+                    listOf(Triple(WidgetKind.Clubs, 0, 0), Triple(WidgetKind.Shelves, 0, 1), Triple(WidgetKind.Wishlist, 2, 0))
+                store.saves.single() shouldContain """"version":2"""
+            }
+
+            it("is not saved again by a second view model over what it saved") {
+                val before = """{"version":1,"items":[{"kind":"clubs","size":"2x1"}],"seen":[],"last_sizes":{}}"""
+                val store = TestHomePreferencesStore(before)
+                sut(store, authAs(bookRequests = true), clubs = clubsKnown())
+
+                sut(store, authAs(bookRequests = true), clubs = clubsKnown())
+
+                store.saves.size shouldBe 1
             }
         }
 
@@ -242,13 +281,13 @@ class HomeViewModelTest : DescribeSpec({
                 val (vm, store) = editing(WidgetKind.CurrentRead, WidgetKind.Stats, WidgetKind.Library)
                 vm.startEditing()
 
-                vm.resize(WidgetKind.Stats, WidgetSize.ThreeByOne)
                 vm.remove(WidgetKind.Library)
+                vm.resize(WidgetKind.Stats, WidgetSize.TwoByOne)
                 vm.done()
 
                 store.saves.size shouldBe 1
                 store.lastSaved().items.map { it.kind to it.size } shouldBe
-                    listOf(WidgetKind.CurrentRead to WidgetSize.OneByOne, WidgetKind.Stats to WidgetSize.ThreeByOne)
+                    listOf(WidgetKind.CurrentRead to WidgetSize.OneByOne, WidgetKind.Stats to WidgetSize.TwoByOne)
                 vm.uiState.value.editing shouldBe false
             }
 
@@ -278,7 +317,7 @@ class HomeViewModelTest : DescribeSpec({
         context("when a reader removes a widget") {
             // Scenario: home-layout-editing › Remove and restore
             it("lists it in Add a Widget, starting on the size it had") {
-                val twoWide = HomeLayout(listOf(HomeItem(WidgetKind.Stats, WidgetSize.TwoByOne)), WidgetKind.entries.toSet(), emptyMap())
+                val twoWide = HomeLayout(pack(listOf(HomeItem(WidgetKind.Stats, WidgetSize.TwoByOne))), WidgetKind.entries.toSet(), emptyMap())
                 val vm = sut(TestHomePreferencesStore(encodeHomeLayout(twoWide)), authAs(true), clubs = clubsKnown())
                 vm.startEditing()
 
@@ -292,15 +331,27 @@ class HomeViewModelTest : DescribeSpec({
 
         context("when a reader adds a widget that was never placed") {
             // Scenario: home-layout-editing › Add from +
-            it("starts on its smallest size and goes last at the size picked") {
+            it("starts on its smallest size and goes in the first gap it fits at the size picked") {
                 val (vm, _) = editing(WidgetKind.Stats)
                 vm.startEditing()
 
                 vm.uiState.value.addable.first { it.kind == WidgetKind.Series }.startSize shouldBe WidgetSize.OneByOne
                 vm.add(WidgetKind.Series, WidgetSize.TwoByOne)
 
-                vm.uiState.value.items.last() shouldBe HomeItem(WidgetKind.Series, WidgetSize.TwoByOne)
+                vm.uiState.value.placements.last() shouldBe Placement(HomeItem(WidgetKind.Series, WidgetSize.TwoByOne), column = 1, row = 0)
                 vm.uiState.value.addable.map { it.kind } shouldNotContain WidgetKind.Series
+            }
+
+            // Scenario: home-layout-editing › Add from +
+            it("adding fills the first gap it fits") {
+                val store = TestHomePreferencesStore(encodeHomeLayout(homeLayoutOf(GapsPlacements)))
+                val vm = sut(store, authAs(true), clubs = clubsKnown())
+                vm.startEditing()
+
+                vm.add(WidgetKind.Clubs, WidgetSize.OneByOne)
+
+                vm.uiState.value.placements.first { it.item.kind == WidgetKind.Clubs } shouldBe
+                    Placement(HomeItem(WidgetKind.Clubs, WidgetSize.OneByOne), column = 2, row = 1)
             }
         }
 
@@ -316,7 +367,7 @@ class HomeViewModelTest : DescribeSpec({
 
         context("when a reader moves a widget") {
             // Scenario: home-layout-editing › Move the hero down
-            it("puts it where it was dropped, and the wash follows the new first widget") {
+            it("a move puts the widget on the cells given, and the wash follows the new first widget") {
                 val points = listOf(randomResumePoint())
                 val widgets = TestHomeWidgetsRepository().apply {
                     results[WidgetKind.CurrentRead] = WidgetResult.Success(WidgetData.CurrentRead(points))
@@ -326,26 +377,66 @@ class HomeViewModelTest : DescribeSpec({
                 vm.startEditing()
                 val before = vm.uiState.value.wash
 
-                vm.move(WidgetKind.CurrentRead, toVisiblePosition = 1)
+                vm.move(WidgetKind.CurrentRead, column = 2, row = 0)
 
                 vm.kinds() shouldBe listOf(WidgetKind.Requests, WidgetKind.CurrentRead)
+                vm.uiState.value.placements.map { it.column to it.row } shouldBe listOf(1 to 0, 2 to 0)
                 listOf(before, vm.uiState.value.wash) shouldBe listOf(points[0].book, null)
             }
 
-            it("keeps a hidden widget in its own slot among the others") {
+            // Scenario: home-layout-editing › A drop over another widget
+            it("a move it can't make leaves the layout") {
+                val store = TestHomePreferencesStore(encodeHomeLayout(layoutWith(WidgetKind.Stats, WidgetKind.Library)))
+                val vm = sut(store, authAs(true), clubs = clubsKnown())
+                vm.startEditing()
+
+                vm.move(WidgetKind.Stats, column = 1, row = 0)
+                vm.done()
+
+                vm.kinds() shouldBe listOf(WidgetKind.Stats, WidgetKind.Library)
+                store.saves shouldBe emptyList()
+            }
+
+            it("a hidden widget keeps its saved cell through a move") {
                 val store = TestHomePreferencesStore(
                     encodeHomeLayout(layoutWith(WidgetKind.CurrentRead, WidgetKind.Clubs, WidgetKind.Requests, WidgetKind.Stats)),
                 )
                 val vm = sut(store, authAs(true), clubs = TestClubsRepository(ClubsResult.Disabled))
                 vm.startEditing()
 
-                vm.move(WidgetKind.CurrentRead, toVisiblePosition = 1)
+                vm.move(WidgetKind.CurrentRead, column = 1, row = 0)
                 vm.done()
 
-                vm.kinds() shouldBe listOf(WidgetKind.Requests, WidgetKind.CurrentRead, WidgetKind.Stats)
-                decodeHomeLayout(store.saves.single(), WidgetKind.entries.toSet()).shouldBeInstanceOf<DecodedLayout.Loaded>()
-                    .layout.items.map { it.kind } shouldBe
-                    listOf(WidgetKind.Clubs, WidgetKind.Requests, WidgetKind.CurrentRead, WidgetKind.Stats)
+                vm.kinds() shouldBe listOf(WidgetKind.CurrentRead, WidgetKind.Requests, WidgetKind.Stats)
+                savedLayout(store).placements.first { it.item.kind == WidgetKind.Clubs } shouldBe
+                    Placement(HomeItem(WidgetKind.Clubs, WidgetSize.OneByOne), column = 1, row = 0)
+            }
+
+            // Scenario: home-screen › A widget comes back to a filled cell
+            it("a widget that comes back over cells another took shows at its first gap") {
+                val store = TestHomePreferencesStore(encodeHomeLayout(layoutWith(WidgetKind.Clubs, WidgetKind.Requests)))
+                val clubs = TestClubsRepository(ClubsResult.Disabled)
+                val vm = sut(store, authAs(true), clubs = clubs)
+                vm.startEditing()
+                vm.move(WidgetKind.Requests, column = 0, row = 0)
+                vm.done()
+
+                clubs.result = ClubsResult.Success(emptyList())
+                vm.shown()
+
+                vm.uiState.value.placements.map { it.item.kind to (it.column to it.row) } shouldBe
+                    listOf(WidgetKind.Requests to (0 to 0), WidgetKind.Clubs to (1 to 0))
+            }
+
+            // Scenario: home-screen › Blank spaces
+            it("a layout with blank spaces is what a second view model over the store shows") {
+                val store = TestHomePreferencesStore(encodeHomeLayout(homeLayoutOf(GapsPlacements)))
+                val vm = sut(store, authAs(true), clubs = clubsKnown())
+                vm.startEditing()
+                vm.move(WidgetKind.Library, column = 1, row = 2)
+                vm.done()
+
+                sut(store, authAs(true), clubs = clubsKnown()).uiState.value.placements shouldBe GapsBeforePlacements
             }
         }
 
@@ -399,7 +490,7 @@ class HomeViewModelTest : DescribeSpec({
             val widgets = TestHomeWidgetsRepository().apply {
                 results[WidgetKind.Library] = WidgetResult.Success(WidgetData.Library(total = 1, audiobooks = null, books = emptyList()))
             }
-            val layout = HomeLayout(listOf(HomeItem(WidgetKind.Library, WidgetSize.TwoByOne)), WidgetKind.entries.toSet(), emptyMap())
+            val layout = HomeLayout(pack(listOf(HomeItem(WidgetKind.Library, WidgetSize.TwoByOne))), WidgetKind.entries.toSet(), emptyMap())
             val vm = sut(TestHomePreferencesStore(encodeHomeLayout(layout)), authAs(true), widgets = widgets, clubs = clubsKnown())
             vm.startEditing()
             vm.resize(WidgetKind.Library, WidgetSize.ThreeByOne)
@@ -598,8 +689,8 @@ class HomeViewModelTest : DescribeSpec({
 
             val vm = sut(store, authAs(bookRequests = true), clubs = clubsKnown())
 
-            vm.uiState.value.items shouldBe startingSet(ReadyForEverything).items
-            savedLayout(store) shouldBe startingSet(ReadyForEverything)
+            vm.uiState.value.items shouldBe startingSet(AllAvailable).items
+            savedLayout(store) shouldBe startingSet(AllAvailable)
         }
 
         // Scenario: home-layout-editing › Corrupt layout
