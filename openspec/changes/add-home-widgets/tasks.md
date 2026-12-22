@@ -4,14 +4,14 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
 
 ## 1. Request summary (shared, db, server)
 
-- [ ] 1.1 Add `RequestScope` (`mine`, `everyone`, default `mine`) and `RequestSummary` (one `i64` per `RequestState`) to `shared/src/book_requests.rs`. Serde tests in its `tests` module: the default scope, a bad scope failing to decode, and the summary's field names.
-- [ ] 1.2 Add a grouped count to `db/src/requests/store`: counts by state for one user or for all, with `cancelled` limited to the last 30 days. Check first whether `updated_at` moves on cancel, and use `cancel_at` if it doesn't. Tests:
+- [x] 1.1 Add `RequestScope` (`mine`, `everyone`, default `mine`) and `RequestSummary` (one `i64` per `RequestState`) to `shared/src/book_requests.rs`. Serde tests in its `tests` module: the default scope, a bad scope failing to decode, and the summary's field names.
+- [x] 1.2 Add a grouped count to `db/src/requests/store`: counts by state for one user or for all, with `cancelled` limited to the last 30 days. Check first whether `updated_at` moves on cancel, and use `cancel_at` if it doesn't. Tests:
   - `summary_counts_each_state_for_one_reader`;
   - `summary_counts_every_reader_for_everyone`;
   - `summary_drops_cancellations_older_than_30_days`;
   - `summary_reports_zero_for_empty_states`.
-- [ ] 1.3 Add `GET /api/requests/summary` to `server/src/backend/requests.rs` behind `RequestsViewer`, with `#[utoipa::path]` and registered with `routes!`. Integration tests in `server/src/backend/requests/tests/`: 200 with counts, `scope=everyone`, 400 for a bad scope, 401 signed out, 404 with requests off, and 5xx on a closed pool.
-- [ ] 1.4 Run `just openapi-gen` and commit `openapi/openapi.json`. Regenerate the web client so its check passes, with no web UI change.
+- [x] 1.3 Add `GET /api/requests/summary` to `server/src/backend/requests.rs` behind `RequestsViewer`, with `#[utoipa::path]` and registered with `routes!`. Integration tests in `server/src/backend/requests/tests/`: 200 with counts, `scope=everyone`, 400 for a bad scope, 401 signed out, 404 with requests off, and 5xx on a closed pool.
+- [x] 1.4 Run `just openapi-gen` and commit `openapi/openapi.json`. Regenerate the web client so its check passes, with no web UI change.
 
 ## 2. iOS
 

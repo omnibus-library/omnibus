@@ -1,9 +1,10 @@
 //! Reader REST handlers for book requests: starting one for a book, listing every reader's
-//! requests or one book's, answering the search it runs, and taking or keeping the cover a
-//! finished download brought. Every route answers 404 while the book-requests flag is off,
-//! before the sign-in check. Requests are visible to every signed-in reader; starting one needs
-//! the permission to ask, acting on any reader's needs the permission to pick versions (the
-//! maker may always cancel their own). A stuck request's detail goes to everyone who can see it.
+//! requests or one book's, counting them by state, answering the search it runs, and taking or
+//! keeping the cover a finished download brought. Every route answers 404 while the
+//! book-requests flag is off, before the sign-in check. Requests are visible to every signed-in
+//! reader; starting one needs the permission to ask, acting on any reader's needs the
+//! permission to pick versions (the maker may always cancel their own). A stuck request's
+//! detail goes to everyone who can see it.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
@@ -26,7 +27,8 @@ use omnibus_db::{
 };
 use omnibus_shared::{
     BookRequest, ChooseVersion, FileBytes, RequestKind, RequestListQuery, RequestListing,
-    RequestState, StartRequest, StartRequestFromMeta, StuckReason,
+    RequestScope, RequestState, RequestSummary, RequestSummaryQuery, StartRequest,
+    StartRequestFromMeta, StuckReason,
 };
 
 use crate::auth::AuthUser;
@@ -372,6 +374,38 @@ pub(super) async fn get_requests(
         ..ListFilter::default()
     };
     list_answer(&state, filter).await
+}
+
+/// Count requests by state
+///
+/// How many requests are in each state: the signed-in reader's own, or every reader's with
+/// `scope=everyone`. Requests are public on the server, so any signed-in reader may ask for
+/// either. `cancelled` counts only requests cancelled in the last 30 days.
+#[utoipa::path(
+    get,
+    path = "/api/requests/summary",
+    tag = "Requests",
+    operation_id = "request_summary",
+    params(RequestSummaryQuery),
+    responses(
+        (status = 200, description = "The counts.", body = RequestSummary),
+        (status = 400, description = "`scope` isn't `mine` or `everyone`."),
+        (status = 404, description = "Book requests are off on this server."),
+    ),
+)]
+pub(super) async fn get_request_summary(
+    RequestsViewer(user): RequestsViewer,
+    State(state): State<AppState>,
+    Query(query): Query<RequestSummaryQuery>,
+) -> Response {
+    let user_id = match query.scope {
+        RequestScope::Mine => Some(user.id),
+        RequestScope::Everyone => None,
+    };
+    match store::summary(state.pool(), user_id, store::unix_now()).await {
+        Ok(counts) => Json(counts).into_response(),
+        Err(e) => internal("count requests", e),
+    }
 }
 
 /// Get a request

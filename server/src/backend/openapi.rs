@@ -7,7 +7,7 @@
 //! `just openapi-gen` writes the result, and a test fails while the committed file is
 //! stale. Kobo and OPDS are left out: their clients fix those formats.
 
-use omnibus_shared::{SortDir, SortKey, SpoilerFilter};
+use omnibus_shared::{RequestScope, SortDir, SortKey, SpoilerFilter};
 use utoipa::{
     openapi::{
         security::{ApiKey, ApiKeyValue, HttpAuthScheme, HttpBuilder, SecurityScheme},
@@ -29,7 +29,7 @@ use utoipa::{
     )),
     modifiers(&SecuritySchemes),
     // Types that only query parameters reference, which utoipa doesn't collect itself.
-    components(schemas(SortDir, SortKey, SpoilerFilter)),
+    components(schemas(RequestScope, SortDir, SortKey, SpoilerFilter)),
     security(("bearer" = []), ("session_cookie" = [])),
     tags(
         (name = "Auth", description = "Sign in and out, sessions, and API tokens."),

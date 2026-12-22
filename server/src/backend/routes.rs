@@ -417,6 +417,7 @@ fn request_routes() -> OpenApiRouter<AppState> {
             requests::get_requests,
             requests::post_start_request_from_meta
         ))
+        .routes(routes!(requests::get_request_summary))
         .routes(routes!(requests::get_request))
         .routes(routes!(requests::get_request_cover))
         .routes(routes!(
