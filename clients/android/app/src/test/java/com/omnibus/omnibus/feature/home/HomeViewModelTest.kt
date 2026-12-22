@@ -618,13 +618,29 @@ class HomeViewModelTest : DescribeSpec({
                     listOf(WidgetState.Loaded(library), WidgetState.Loaded(stats))
             }
 
-            it("loads it again when a widget removed earlier this session is previewed") {
+        }
+
+        context("when a widget removed earlier this session is previewed") {
+            it("loads it again") {
                 val (vm, widgets) = previewing(layoutWith(WidgetKind.Library))
                 vm.remove(WidgetKind.Library)
 
                 vm.preview(WidgetKind.Library, WidgetSize.OneByOne)
 
                 widgets.loads.count { it.kind == WidgetKind.Library } shouldBe 2
+            }
+        }
+
+        context("when what it loads can't be read") {
+            it("shows it as failed beside Home's widgets") {
+                val (vm, widgets) = previewing()
+                widgets.results[WidgetKind.Library] = WidgetResult.Failure
+
+                vm.preview(WidgetKind.Library, WidgetSize.OneByOne)
+
+                val states = vm.uiState.value.states
+                listOf(states[WidgetKind.Library], states[WidgetKind.Stats]) shouldBe
+                    listOf(WidgetState.Failed, WidgetState.Loaded(stats))
             }
         }
 
@@ -682,16 +698,18 @@ class HomeViewModelTest : DescribeSpec({
             }
         }
 
-        context("when the reader adds it and the page closes") {
-            it("keeps the loaded widget without loading it again") {
-                val (vm, widgets) = previewing()
-                vm.preview(WidgetKind.Library, WidgetSize.TwoByOne)
-                vm.add(WidgetKind.Library, WidgetSize.TwoByOne)
+        context("when the reader adds it") {
+            context("when the page closes") {
+                it("keeps the loaded widget without loading it again") {
+                    val (vm, widgets) = previewing()
+                    vm.preview(WidgetKind.Library, WidgetSize.TwoByOne)
+                    vm.add(WidgetKind.Library, WidgetSize.TwoByOne)
 
-                vm.endPreview(WidgetKind.Library)
+                    vm.endPreview(WidgetKind.Library)
 
-                vm.uiState.value.states[WidgetKind.Library] shouldBe WidgetState.Loaded(library)
-                widgets.loads.count { it.kind == WidgetKind.Library } shouldBe 1
+                    vm.uiState.value.states[WidgetKind.Library] shouldBe WidgetState.Loaded(library)
+                    widgets.loads.count { it.kind == WidgetKind.Library } shouldBe 1
+                }
             }
         }
     }

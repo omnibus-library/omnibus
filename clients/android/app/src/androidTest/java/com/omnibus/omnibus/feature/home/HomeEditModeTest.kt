@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -44,6 +45,7 @@ import com.omnibus.omnibus.data.home.pack
 import com.omnibus.omnibus.data.requests.RequestSummary
 import com.omnibus.omnibus.feature.home.ui.HomeSheetTags
 import com.omnibus.omnibus.feature.home.ui.badgeTag
+import com.omnibus.omnibus.feature.home.widgets.title
 import com.omnibus.omnibus.feature.home.widgets.widgetTag
 import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
@@ -508,6 +510,18 @@ class HomeEditModeTest {
 
     // Scenario: home-layout-editing › Preview on the size page
     @Test
+    fun theSizePageShowsTheSkeletonUntilTheDataHasLoaded() {
+        setHome(editing = true, addable = listOf(AddableWidget(WidgetKind.Series, WidgetSize.OneByOne)))
+
+        rule.onNodeWithTag(HomeTestTags.ADD).performClick()
+        rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).performClick()
+        rule.onNodeWithTag(HomeSheetTags.size(WidgetSize.TwoByOne)).performClick()
+
+        val loading = string(R.string.home_widget_loading, string(WidgetKind.Series.title()))
+        rule.onNode(hasContentDescription(loading) and hasAnyAncestor(hasTestTag(HomeSheetTags.PREVIEW)), useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
     fun theSizePageAsksToPreviewEachSizeItShows() {
         val previewed = mutableListOf<Pair<WidgetKind, WidgetSize>>()
         setHome(
@@ -539,6 +553,23 @@ class HomeEditModeTest {
         rule.waitForIdle()
 
         assertEquals(listOf(WidgetKind.Series), ended)
+    }
+
+    @Test
+    fun addToHomeAddsTheWidgetBeforeThePreviewEnds() {
+        val calls = mutableListOf<String>()
+        setHome(
+            editing = true,
+            addable = listOf(AddableWidget(WidgetKind.Series, WidgetSize.OneByOne)),
+            intents = HomeIntents(onAdd = { kind, _ -> calls += "add ${kind.key}" }, onEndPreview = { calls += "end ${it.key}" }),
+        )
+        rule.onNodeWithTag(HomeTestTags.ADD).performClick()
+        rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).performClick()
+
+        rule.onNodeWithTag(HomeSheetTags.ADD_TO_HOME).performClick()
+        rule.waitUntil { calls.size == 2 }
+
+        assertEquals(listOf("add series", "end series"), calls)
     }
 
     @Test
