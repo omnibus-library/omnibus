@@ -146,7 +146,7 @@ too:
 - `/api/ebooks/{uuid}/images/signed` — exempted from the gate and authenticated
   by a per-image HMAC link (`backend::ebooks::images`).
 - `/share/reviews/{token}` (with its `/cover` and `/images/{name}`, and the
-  ungated brand mark at `/share/stoat.png`) — a
+  ungated brand mark at `/share/stoat.svg`) — a
   reader's public link to their own review, authenticated by nothing but the
   random token, and only while an admin has review links on (off by default)
   and the public server URL is set. It shows the review's stars and text and

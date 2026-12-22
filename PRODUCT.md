@@ -42,7 +42,7 @@ Omnibus indexes the ebooks and audiobooks already on the owner's disk and gives 
 
 ## Brand Commitments
 
-- The name is **Omnibus**. The brand mark is the stoat (`frontend-js/src/assets/omnibus-stoat.png`), shown in the top bar and on the sign-in pages.
+- The name is **Omnibus**. The brand mark is the stoat (`frontend-js/src/assets/omnibus-stoat.svg`), shown in the top bar and on the sign-in pages.
 - Tagline: "A library that belongs entirely to you."
 - The voice is plain and warm, writing to a reader rather than an operator, and it never oversells.
 
