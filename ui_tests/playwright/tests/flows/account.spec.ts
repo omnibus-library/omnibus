@@ -867,9 +867,10 @@ test.describe("profile", () => {
       await settingsPage.forceServerError(account.profile());
     });
 
+    // A name the parallel save test never stores, or Save would be disabled under it.
     await test.step("save a name", async () => {
       await expectMutation(failing(account.profile()), () =>
-        section.saveDisplayName("Seamus"),
+        section.saveDisplayName("Error Path"),
       );
     });
 
