@@ -2,7 +2,9 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { request as apiRequest, type FullConfig } from "@playwright/test";
 
+import { FIXTURE_BOOKS } from "./tests/fixtures/epubs";
 import { ensureLoggedIn, loginBearer } from "./tests/utils/auth";
+import { fixturesDir, seedLibraryUnlocked } from "./tests/utils/seed";
 
 export const STORAGE_STATE_PATH = resolve(__dirname, ".auth", "storage.json");
 export const BEARER_TOKEN_PATH = resolve(__dirname, ".auth", "bearer.txt");
@@ -53,6 +55,18 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     const token = await loginBearer(ctx);
     mkdirSync(dirname(BEARER_TOKEN_PATH), { recursive: true });
     writeFileSync(BEARER_TOKEN_PATH, token, { mode: 0o600 });
+
+    // Seed the ebook library here, once per server, so the specs' own
+    // `seedLibrary` calls find it in place and return without a rescan.
+    const api = await apiRequest.newContext({
+      baseURL,
+      extraHTTPHeaders: { ...extraHTTPHeaders, Authorization: `Bearer ${token}` },
+    });
+    try {
+      await seedLibraryUnlocked(api, fixturesDir(), FIXTURE_BOOKS.length);
+    } finally {
+      await api.dispose();
+    }
   } finally {
     await ctx.dispose();
   }
