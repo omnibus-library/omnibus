@@ -14,10 +14,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onParent
@@ -483,6 +487,57 @@ class HomeEditModeTest {
         rule.pressBack()
 
         rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).assertIsDisplayed()
+    }
+
+    // Scenario: home-layout-editing › Preview on the size page
+    @Test
+    fun theSizePageShowsThePickedWidgetWithItsData() {
+        val dune = WidgetState.Loaded(WidgetData.CurrentRead(listOf(resumePoint(book("dune", "Dune")))))
+        setHome(
+            editing = true,
+            addable = listOf(AddableWidget(WidgetKind.CurrentRead, WidgetSize.TwoByOne)),
+            states = mapOf(WidgetKind.CurrentRead to dune),
+        )
+
+        rule.onNodeWithTag(HomeTestTags.ADD).performClick()
+        rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.CurrentRead)).performClick()
+
+        rule.onAllNodes(hasText("Dune") and hasAnyAncestor(hasTestTag(HomeSheetTags.PREVIEW)), useUnmergedTree = true).onFirst().assertIsDisplayed()
+    }
+
+    // Scenario: home-layout-editing › Preview on the size page
+    @Test
+    fun theSizePageAsksToPreviewEachSizeItShows() {
+        val previewed = mutableListOf<Pair<WidgetKind, WidgetSize>>()
+        setHome(
+            editing = true,
+            addable = listOf(AddableWidget(WidgetKind.Series, WidgetSize.OneByOne)),
+            intents = HomeIntents(onPreview = { kind, size -> previewed += kind to size }),
+        )
+
+        rule.onNodeWithTag(HomeTestTags.ADD).performClick()
+        rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).performClick()
+        rule.onNodeWithTag(HomeSheetTags.size(WidgetSize.TwoByOne)).performClick()
+        rule.waitForIdle()
+
+        assertEquals(listOf(WidgetKind.Series to WidgetSize.OneByOne, WidgetKind.Series to WidgetSize.TwoByOne), previewed)
+    }
+
+    @Test
+    fun leavingTheSizePageEndsItsPreview() {
+        val ended = mutableListOf<WidgetKind>()
+        setHome(
+            editing = true,
+            addable = listOf(AddableWidget(WidgetKind.Series, WidgetSize.OneByOne)),
+            intents = HomeIntents(onEndPreview = { ended += it }),
+        )
+        rule.onNodeWithTag(HomeTestTags.ADD).performClick()
+        rule.onNodeWithTag(HomeSheetTags.addable(WidgetKind.Series)).performClick()
+
+        rule.onNodeWithText(string(R.string.home_edit_add_back)).performClick()
+        rule.waitForIdle()
+
+        assertEquals(listOf(WidgetKind.Series), ended)
     }
 
     private fun boundsOf(kind: WidgetKind) = rule.onNodeWithTag(widgetTag(kind)).fetchSemanticsNode().boundsInRoot
