@@ -9,21 +9,16 @@
 
 import SwiftUI
 
+/// The bar's tabs, in order; the first is where the app opens. Stats isn't one:
+/// it opens pushed from Home and from You.
 enum AppTab: Int, CaseIterable, Hashable {
-    case home, library, search, stats, you
-
-    /// The tabs the bar holds, in order. The "Start on Library" toggle, which is temporary,
-    /// swaps Home for Stats and puts the app back as it was.
-    static func bar(startOnLibrary: Bool) -> [AppTab] {
-        startOnLibrary ? [.library, .search, .stats, .you] : [.home, .library, .search, .you]
-    }
+    case home, library, search, you
 
     var label: String {
         switch self {
         case .home: "Home"
         case .library: "Library"
         case .search: "Search"
-        case .stats: "Stats"
         case .you: "You"
         }
     }
@@ -34,7 +29,6 @@ enum AppTab: Int, CaseIterable, Hashable {
         case .home: "house"
         case .library: "books.vertical"
         case .search: "magnifyingglass"
-        case .stats: "chart.bar"
         case .you: "person.crop.circle"
         }
     }

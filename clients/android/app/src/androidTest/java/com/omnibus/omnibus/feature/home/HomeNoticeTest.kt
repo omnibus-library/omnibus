@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
-/** A notice the shell hands to the tab it opens on, which is Home unless Start on Library is on. */
+/** A notice the shell hands to the tab it opens on, which is Home. */
 class HomeNoticeTest {
 
     @get:Rule

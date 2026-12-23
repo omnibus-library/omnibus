@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.omnibus.omnibus.data.auth.AuthRepository
 import com.omnibus.omnibus.data.auth.CurrentUser
-import com.omnibus.omnibus.data.home.local.HomePreferencesStore
 import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
 import com.omnibus.omnibus.data.requests.RequestsRepository
@@ -22,28 +21,25 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * What the You root shows: the account card, the Requests row and the Start on Library setting.
+ * What the You root shows: the account card and the Requests row.
  *
  * @property showsRequests Whether the Requests row is shown: the server has book requests on for the reader. Null while
  * the session isn't known yet, so the screen shows no row.
  * @property needsYou How many books wait on the reader to pick a version. Zero shows no pill.
  * @property library The active library for the account card, or null when there is none or it can't be read.
- * @property startOnLibrary Whether the shell starts on Library, with the old tabs.
  */
 data class YouUIState(
     val showsRequests: Boolean? = null,
     val needsYou: Int = 0,
     val library: Library? = null,
-    val startOnLibrary: Boolean = false,
 )
 
-/** Owns the You root's account card, Requests row, its "N needs you" pill and the Start on Library setting. */
+/** Owns the You root's account card, Requests row and its "N needs you" pill. */
 @HiltViewModel
 class YouViewModel @Inject constructor(
     private val requests: RequestsRepository,
     authRepository: AuthRepository,
     libraries: LibrariesRepository,
-    private val home: HomePreferencesStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(YouUIState())
@@ -66,9 +62,6 @@ class YouViewModel @Inject constructor(
                 if (isShown) recount()
             }
         }
-        viewModelScope.launch {
-            home.startOnLibrary.collect { on -> _uiState.update { it.copy(startOnLibrary = on) } }
-        }
         // Separate from the session, so a library that can't be read leaves the Requests row alone.
         viewModelScope.launch {
             libraries.getActiveLibraryFlow().catch { emit(null) }.collect { library ->
@@ -85,11 +78,6 @@ class YouViewModel @Inject constructor(
     fun shown() {
         isShown = true
         recount()
-    }
-
-    /** Turns Start on Library on or off, on this device only. */
-    fun setStartOnLibrary(on: Boolean) {
-        viewModelScope.launch { home.saveStartOnLibrary(on) }
     }
 
     private fun recount() {

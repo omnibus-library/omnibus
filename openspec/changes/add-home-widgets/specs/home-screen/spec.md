@@ -21,17 +21,6 @@ On iOS and Android, the signed-in shell SHALL open on Home. The tabs SHALL read 
 - **WHEN** a reader opens the web client at any width
 - **THEN** it lands on Library as it does today
 
-### Requirement: Start on Library puts the old first tab back
-iOS and Android Settings SHALL have a "Start on Library" toggle, stored only on the device and off by default. It SHALL sit among the settings on You. While it is on, the tabs SHALL be exactly as they were before this change (Library, Search, Stats, You), and Home SHALL not be shown. This toggle is temporary and is removed by a later change.
-
-#### Scenario: Toggle on
-- **WHEN** a reader turns on Start on Library and returns to the tabs
-- **THEN** the tabs read Library, Search, Stats, You, and Home is not reachable
-
-#### Scenario: Toggle is per device
-- **WHEN** a reader turns the toggle on on their iPhone
-- **THEN** their Android phone still opens on Home
-
 ### Requirement: Home scrolls, and wide screens show two pages side by side
 Home SHALL lay widgets on a grid of square cells, 3 columns wide, and SHALL scroll vertically. Home SHALL be a single scroll when a page would be narrower than the narrowest phone (375 points, 360dp), or when a page would hold fewer than four rows. Otherwise Home SHALL be cut into pages one screen tall, shown two side by side: odd pages leading, even pages trailing, scrolling together. Where a hinge divides the screen, opened flat or partly, each page SHALL keep to the screen on its side. No widget SHALL span the hinge or the gap between the two pages.
 
@@ -150,7 +139,7 @@ Each widget SHALL load its own data. While a widget loads it SHALL show a skelet
 - **THEN** the Clubs widget shows a nudge to join or start a club, and tapping it opens clubs
 
 ### Requirement: Stats stays reachable from You
-On iOS and Android, You SHALL have a Stats row that opens Stats, since Stats leaves the tab bar. Everything else on You, its settings included, SHALL stay as it was before this change, apart from the Start on Library toggle.
+On iOS and Android, You SHALL have a Stats row that opens Stats, since Stats leaves the tab bar. Everything else on You, its settings included, SHALL stay as it was before this change.
 
 #### Scenario: Stats widget removed
 - **WHEN** a reader removes the Stats widget from Home

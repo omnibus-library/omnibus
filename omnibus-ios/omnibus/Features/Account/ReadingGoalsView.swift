@@ -220,7 +220,7 @@ struct ReadingGoalsView: View {
     private func load() async {
         do {
             // Any range carries the same goals — both are unwindowed — and
-            // Month is the range the Stats tab opens on, so this is usually
+            // Month is the range the Stats page opens on, so this is usually
             // already in the replica.
             for try await read in UserDataService.stats(range: .month) {
                 summary = read.value

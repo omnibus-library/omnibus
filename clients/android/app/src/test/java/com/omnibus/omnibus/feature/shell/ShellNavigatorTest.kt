@@ -10,7 +10,6 @@ import com.omnibus.omnibus.testing.randomLong
 import com.omnibus.omnibus.testing.randomOf
 import com.omnibus.omnibus.testing.randomString
 import io.kotest.core.spec.style.DescribeSpec
-import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 
@@ -29,8 +28,7 @@ class ShellNavigatorTest : DescribeSpec({
     fun sut(
         stacks: Map<ShellTab, MutableList<NavKey>> = rootStacks(),
         selected: ShellTab = barTab(),
-        bar: List<ShellTab> = ShellTab.Bar,
-    ) = ShellNavigator(stacks, mutableStateOf(selected), bar)
+    ) = ShellNavigator(stacks, mutableStateOf(selected))
 
     describe("selecting a tab") {
         it("switches to the tapped tab") {
@@ -259,7 +257,7 @@ class ShellNavigatorTest : DescribeSpec({
             navigator.ownerOf(pushed) shouldBe other
         }
 
-        it("is a tab in the bar, never a tab that only keeps its stack off the bar") {
+        it("is the tab Stats was pushed onto, not the selected one") {
             val stacks = rootStacks()
             val navigator = sut(stacks, selected = ShellTab.Library)
             navigator.navigateTo(StatsRoot, ShellTab.You)
@@ -295,29 +293,12 @@ class ShellNavigatorTest : DescribeSpec({
             navigator.backStack.toSet() shouldBe ShellTab.Bar.map { it.root }.toSet() + pushed
         }
 
-        context("when a tab is off the bar") {
-            it("holds nothing of that tab's own stack") {
-                sut().backStack shouldNotContain StatsRoot
-            }
+        it("holds Stats once when it is pushed onto Home's stack") {
+            val navigator = sut(selected = ShellTab.Home)
+            navigator.navigateTo(StatsRoot)
 
-            it("holds Stats once when it is pushed onto Home's stack") {
-                val navigator = sut(selected = ShellTab.Home)
-                navigator.navigateTo(StatsRoot)
-
-                navigator.backStack.count { it == StatsRoot } shouldBe 1
-                navigator.backStack.last() shouldBe StatsRoot
-            }
-        }
-
-        context("when the bar changes so the tab that holds Stats leaves it") {
-            it("still holds Stats once, from its own stack") {
-                val stacks = rootStacks()
-                sut(stacks, selected = ShellTab.Home).navigateTo(StatsRoot)
-
-                val navigator = sut(stacks, selected = ShellTab.You, bar = ShellTab.LibraryFirstBar)
-
-                navigator.backStack.count { it == StatsRoot } shouldBe 1
-            }
+            navigator.backStack.count { it == StatsRoot } shouldBe 1
+            navigator.backStack.last() shouldBe StatsRoot
         }
     }
 
@@ -355,14 +336,6 @@ class ShellNavigatorTest : DescribeSpec({
                 navigator.back() shouldBe true
 
                 navigator.selected shouldBe ShellTab.Home
-            }
-
-            it("returns to Library when Library comes first in the bar") {
-                val navigator = sut(selected = ShellTab.You, bar = ShellTab.LibraryFirstBar)
-
-                navigator.back() shouldBe true
-
-                navigator.selected shouldBe ShellTab.Library
             }
         }
 

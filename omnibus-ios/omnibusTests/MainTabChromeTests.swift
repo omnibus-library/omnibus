@@ -39,7 +39,6 @@ import Testing
     paths.home = [.stats]
     paths.library = [.book(uuid: "library")]
     paths.search = [.author(id: 1)]
-    paths.stats = [.readingGoals]
     paths.you = [.settings]
 
     // A transposed case in the subscript type checks perfectly and would
@@ -47,7 +46,6 @@ import Testing
     #expect(paths[.home] == [.stats])
     #expect(paths[.library] == [.book(uuid: "library")])
     #expect(paths[.search] == [.author(id: 1)])
-    #expect(paths[.stats] == [.readingGoals])
     #expect(paths[.you] == [.settings])
 }
 
@@ -56,13 +54,11 @@ import Testing
     paths[.home] = [.stats]
     paths[.library] = [.book(uuid: "library")]
     paths[.search] = [.author(id: 1)]
-    paths[.stats] = [.readingGoals]
     paths[.you] = [.settings]
 
     #expect(paths.home == [.stats])
     #expect(paths.library == [.book(uuid: "library")])
     #expect(paths.search == [.author(id: 1)])
-    #expect(paths.stats == [.readingGoals])
     #expect(paths.you == [.settings])
 }
 
@@ -70,16 +66,7 @@ import Testing
 
 struct AppTabTests {
     @Test func theBarIsHomeLibrarySearchYou() {
-        #expect(AppTab.bar(startOnLibrary: false) == [.home, .library, .search, .you])
-    }
-
-    @Test func theBarKeepsLibraryWhateverHomeHolds() {
-        #expect(AppTab.bar(startOnLibrary: false).contains(.library))
-        #expect(AppTab.bar(startOnLibrary: true).contains(.library))
-    }
-
-    @Test func startOnLibraryIsLibrarySearchStatsYou() {
-        #expect(AppTab.bar(startOnLibrary: true) == [.library, .search, .stats, .you])
+        #expect(AppTab.allCases == [.home, .library, .search, .you])
     }
 
     @Test func theHomeTabIsLabelledHomeWithAHouseIcon() {
@@ -88,25 +75,6 @@ struct AppTabTests {
         #expect(AppTab.home.selectedIcon == "house.fill")
     }
 
-    #if DEBUG
-    @Test func aStatsRouteOpensOnHomeWhenStatsIsOffTheBar() {
-        let route = ScreenRoute(tab: .stats, path: [.book(uuid: "u")])
-        #expect(
-            route.placed(onBar: AppTab.bar(startOnLibrary: false))
-                == ScreenRoute(tab: .home, path: [.stats, .book(uuid: "u")])
-        )
-    }
-
-    @Test func aStatsRouteStaysOnStatsWhenItIsOnTheBar() {
-        let route = ScreenRoute(tab: .stats, path: [])
-        #expect(route.placed(onBar: AppTab.bar(startOnLibrary: true)) == route)
-    }
-
-    @Test func aHomeRouteOpensOnTheFirstTabWhenHomeIsOffTheBar() {
-        let route = ScreenRoute(tab: .home, path: [])
-        #expect(route.placed(onBar: AppTab.bar(startOnLibrary: true)).tab == .library)
-    }
-    #endif
 }
 
 // MARK: - What closes when clubs are turned off

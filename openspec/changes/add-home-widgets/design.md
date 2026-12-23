@@ -104,10 +104,6 @@ Rendering, Add a Widget and the Starting Set all pass through this filter. The s
 - The db side is one grouped `COUNT(*) … GROUP BY state` in `db/src/requests/store`, with `cancelled` limited to rows cancelled in the last 30 days. Check whether `updated_at` moves on cancel; if it doesn't, use `cancel_at`.
 - The client folds `chosen` into On its way and leaves `cancelled` out of the pie and the total. The slices use the Requests page's own groups and dot tones (`RequestTone` on iOS and Android: Needs you is the accent, On its way and Looking are ink, Ready is ok, Stuck is bad), so the widget and the page agree in every theme. Folding on the client keeps the API honest about the states it really has.
 
-### Start on Library
-- One boolean, iOS `UserDefaults` `omnibus.startOnLibrary` and Android DataStore `shell.startOnLibrary`. It's read when the shell builds its tabs: on, the tabs are the old Library, Search, Stats, You. Home's code stays in place, just unreachable.
-- It lives among You's settings under a "Testing" heading, so its temporary status is visible. Not in iOS `SettingsView`, which is admin-only server settings.
-
 ## Risks / Trade-offs
 
 - **Two implementations of the packer and the decoder** could drift apart → both platforms test against the same table of cases, written into tasks 2.1 and 3.1, and the A2 comps are the reference.
@@ -120,7 +116,7 @@ Rendering, Add a Widget and the Starting Set all pass through this filter. The s
 - No data migration on the server: Home starts from the Starting Set on each device.
 - A version 1 layout already on a device is upgraded in place: it is placed once, in its order, and saved back as version 2 on load. An app that only knows version 1 reads a version 2 layout as newer and resets it, which is the existing rule for a newer version.
 - Ship order: the server summary first (group 1), then iOS and Android in either order. A client that ships before the server change has no counts and shows Requests' error state.
-- Rollback: the Start on Library toggle restores the old tab bar on a device. A bad build is fixed by the next build. Nothing server-side needs undoing.
+- Rollback: a bad build is fixed by the next build. Nothing server-side needs undoing.
 
 ## Assumptions
 

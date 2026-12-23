@@ -69,7 +69,6 @@ import com.omnibus.omnibus.feature.shell.SearchRoot
 import com.omnibus.omnibus.feature.shell.ShellNavigationLayout
 import com.omnibus.omnibus.feature.shell.ShellNavigator
 import com.omnibus.omnibus.feature.shell.ShellTab
-import com.omnibus.omnibus.feature.shell.ShellViewModel
 import com.omnibus.omnibus.feature.shell.StatsRoot
 import com.omnibus.omnibus.feature.shell.YouRoot
 import com.omnibus.omnibus.feature.stats.ui.StatsScreen
@@ -94,7 +93,7 @@ data object SignedInShellRoute : NavKey
  *   (or the saved ones when they are null). Book Detail reaches it through `BookDetailDestination.Player`; the Continue
  *   card through the Library.
  * @param notice a finished sentence the tab the shell opens on tells the reader once, such as that an account was deleted.
- *   That is Home, or the Library tab while Start on Library is on.
+ *   That is Home.
  * @param onNoticeShown called once that tab has shown [notice], so the caller clears it.
  */
 @Composable
@@ -112,44 +111,7 @@ fun SignedInShellScreen(
     notice: String? = null,
     onNoticeShown: () -> Unit = {},
 ) {
-    // Nothing shows until the device says which tabs to open with, so the shell never opens on the wrong one.
-    val bar by hiltViewModel<ShellViewModel>().bar.collectAsState()
-    bar?.let { tabs ->
-        SignedInShell(
-            tabs = tabs,
-            onOpenReader = onOpenReader,
-            onOpenPlayer = onOpenPlayer,
-            onOpenScanner = onOpenScanner,
-            pendingScannedBook = pendingScannedBook,
-            onPendingScannedBookOpened = onPendingScannedBookOpened,
-            onSwitchLibrary = onSwitchLibrary,
-            onAddLibrary = onAddLibrary,
-            onRemoveActiveLibrary = onRemoveActiveLibrary,
-            onDeleteActiveAccount = onDeleteActiveAccount,
-            notice = notice,
-            onNoticeShown = onNoticeShown,
-            modifier = modifier,
-        )
-    }
-}
-
-@Composable
-private fun SignedInShell(
-    tabs: List<ShellTab>,
-    onOpenReader: (bookUuid: String, startCfi: String?) -> Unit,
-    onOpenPlayer: (bookUuid: String, bookFileId: Long?, positionSeconds: Double?) -> Unit,
-    onOpenScanner: () -> Unit,
-    pendingScannedBook: String?,
-    onPendingScannedBookOpened: () -> Unit,
-    onSwitchLibrary: (libraryId: String) -> Unit,
-    onAddLibrary: () -> Unit,
-    onRemoveActiveLibrary: (libraryId: String) -> Unit, // #374
-    onDeleteActiveAccount: (libraryId: String) -> Unit,
-    notice: String?,
-    onNoticeShown: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val navigator = rememberShellNavigator(tabs)
+    val navigator = rememberShellNavigator()
     val activity = LocalActivity.current
 
     SignedInShellContent(
@@ -171,12 +133,12 @@ private fun SignedInShell(
     )
 }
 
-/** Creates a [ShellNavigator] for [bar] whose stacks and selection survive rotation and process death. */
+/** Creates a [ShellNavigator] whose stacks and selection survive rotation and process death. */
 @Composable
-internal fun rememberShellNavigator(bar: List<ShellTab> = ShellTab.Bar): ShellNavigator {
+internal fun rememberShellNavigator(): ShellNavigator {
     val stacks = ShellTab.entries.associateWith { rememberNavBackStack(it.root) }
-    val selectedTab = rememberSaveable { mutableStateOf(bar.first()) }
-    return remember(stacks, bar) { ShellNavigator(stacks, selectedTab, bar) }
+    val selectedTab = rememberSaveable { mutableStateOf(ShellTab.Bar.first()) }
+    return remember(stacks) { ShellNavigator(stacks, selectedTab) }
 }
 
 @Composable
@@ -196,7 +158,7 @@ private fun SignedInShellContent(
     onNoticeShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tabBarItems = navigator.bar.map {
+    val tabBarItems = ShellTab.Bar.map {
         OmnibusTabBarItem(stringResource(it.label), it.icon, it.selectedIcon)
     }
     val uriHandler = LocalUriHandler.current
@@ -232,8 +194,8 @@ private fun SignedInShellContent(
     }
 
     val navigationLayout = rememberShellNavigationLayout()
-    val selectedIndex = navigator.bar.indexOf(navigator.selected)
-    val onSelect: (Int) -> Unit = { navigator.select(navigator.bar[it]) }
+    val selectedIndex = ShellTab.Bar.indexOf(navigator.selected)
+    val onSelect: (Int) -> Unit = { navigator.select(ShellTab.Bar[it]) }
     // The mini player is hidden on Book Detail (P-MINI-1).
     val showsMiniPlayer = !shellHidesMiniPlayer(navigator.backStack.lastOrNull())
     // The shell owns the mini player's state above the layout switch, so the bar and the rail share one instance (#286 R17).

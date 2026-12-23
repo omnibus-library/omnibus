@@ -66,7 +66,7 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
 
 ## 5. Follow-up
 
-- [ ] 5.1 File a GitHub issue to remove the "Start on Library" toggle once the test period ends. Link it from this change's PR.
+- [x] 5.1 Remove the "Start on Library" toggle, and the Stats tab only it put on the bar, from iOS and Android: Home is the first tab for good.
 
 ## 6. Blank spaces on the grid
 

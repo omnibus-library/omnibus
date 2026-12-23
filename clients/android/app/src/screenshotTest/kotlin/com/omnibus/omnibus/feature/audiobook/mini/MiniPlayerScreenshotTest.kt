@@ -50,7 +50,7 @@ fun MiniPlayerSubtitles() {
 @Composable
 fun DockedMiniPlayer() {
     Shot {
-        val tabs = ShellTab.LibraryFirstBar.map { OmnibusTabBarItem(stringResource(it.label), it.icon, it.selectedIcon) }
+        val tabs = ShellTab.Bar.map { OmnibusTabBarItem(stringResource(it.label), it.icon, it.selectedIcon) }
         Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
             listOf(false, true).forEach { collapsed ->
                 Column {
@@ -83,7 +83,7 @@ fun RailMiniPlayer() {
 
 @Composable
 private fun RailWithBlock() {
-    val tabs = ShellTab.LibraryFirstBar.map { OmnibusTabBarItem(stringResource(it.label), it.icon, it.selectedIcon) }
+    val tabs = ShellTab.Bar.map { OmnibusTabBarItem(stringResource(it.label), it.icon, it.selectedIcon) }
     OmnibusNavigationRail(
         items = tabs,
         selectedIndex = 0,

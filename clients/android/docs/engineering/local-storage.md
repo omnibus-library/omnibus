@@ -2,7 +2,7 @@
 
 | Version | Status | Last updated |
 |---|---|---|
-| 2.1.0 | Accepted | 2026-12-19 |
+| 2.2.0 | Accepted | 2026-12-23 |
 
 ## Summary
 
@@ -70,7 +70,6 @@ libraries 1 ──< books 1 ──┬── reading_positions        0..1
 | Reader appearance settings | Device-wide | DataStore `reader_preferences.preferences_pb` |
 | Library sort and grouping | Device-wide | DataStore `library_preferences.preferences_pb` |
 | Home layout | Device-wide | DataStore `home_preferences.preferences_pb` |
-| Start on Library | Device-wide | DataStore `home_preferences.preferences_pb` |
 | Export files | Device-wide, temporary | `cache/` |
 
 ## Requirements
@@ -170,6 +169,10 @@ The data layer follows `docs/engineering/feature-layers.md`.
 ---
 
 ## Changelog
+
+**2.2.0** (2026-12-23)
+
+- Removes the Start on Library setting. Why: Home is the first tab for good, so nothing reads it; a value an older build saved stays in the file unread.
 
 **2.1.0** (2026-12-19)
 

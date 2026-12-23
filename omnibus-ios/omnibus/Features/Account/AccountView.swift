@@ -21,7 +21,6 @@ struct AccountView: View {
     @Environment(\.palette) private var palette
     private var clubs = ClubsAvailability.shared
 
-    @AppStorage(HomeLayoutStore.startOnLibraryKey) private var startOnLibrary = false
     @State private var showSignOutConfirm = false
     @State private var showDeleteAccount = false
     @State private var showAddBooks = false
@@ -114,7 +113,6 @@ struct AccountView: View {
         AnyView(appearance(app))
         AnyView(reading)
         AnyView(UserSettingsSection())
-        AnyView(testing)
     }
 
     /// The library, the device and the session: what a spread puts on its trailing page.
@@ -185,25 +183,6 @@ struct AccountView: View {
     }
 
     // MARK: - Sections
-
-    /// A temporary switch while Home is tested: the old four tabs, Stats on the bar, Library first.
-    private var testing: some View {
-        group("Testing") {
-            VStack(alignment: .leading, spacing: Spacing.sm) {
-                Toggle(isOn: $startOnLibrary) {
-                    Text("Start on Library")
-                        .font(.ui(15))
-                        .foregroundStyle(palette.ink0Color)
-                }
-                .tint(palette.accentColor)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("you-start-on-library")
-                Text("Temporary: opens the app on Library and puts Stats back on the tab bar in place of Home.")
-                    .font(.ui(12))
-                    .foregroundStyle(palette.ink2Color)
-            }
-        }
-    }
 
     private func appearance(_ app: Bindable<AppState>) -> some View {
         group("Appearance") {
