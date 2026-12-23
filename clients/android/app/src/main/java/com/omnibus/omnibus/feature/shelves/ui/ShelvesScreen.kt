@@ -66,11 +66,13 @@ import com.omnibus.omnibus.data.library.ShelfPreview
 import com.omnibus.omnibus.data.library.ShelfVisibility
 import com.omnibus.omnibus.feature.library.LibraryScreenState
 import com.omnibus.omnibus.feature.library.ui.libraryErrorText
+import com.omnibus.omnibus.feature.shelves.CensusPart
 import com.omnibus.omnibus.feature.shelves.ShelfOwnerGroup
 import com.omnibus.omnibus.feature.shelves.ShelvesCensus
 import com.omnibus.omnibus.feature.shelves.ShelvesGridMetrics
 import com.omnibus.omnibus.feature.shelves.ShelvesUIState
 import com.omnibus.omnibus.feature.shelves.ShelvesViewModel
+import com.omnibus.omnibus.feature.shelves.censusParts
 import com.omnibus.omnibus.ui.components.EmptyStateView
 import com.omnibus.omnibus.ui.components.ErrorStateView
 import com.omnibus.omnibus.ui.components.LoadingStateView
@@ -307,28 +309,17 @@ private fun ShelvesHeader(census: ShelvesCensus?, showsNotice: Boolean, modifier
     }
 }
 
-/**
- * The census line: "N shelves", then "N yours" and "N from N other readers" when they are not zero. The parts are
- * joined with a middle dot.
- */
+/** The census line: its [censusParts] in words, joined with a middle dot. */
 @Composable
-internal fun shelvesCensusText(census: ShelvesCensus): String {
-    val parts = buildList {
-        add(pluralStringResource(R.plurals.shelves_census_total, census.total, census.total))
-        if (census.yours > 0) add(stringResource(R.string.shelves_census_yours, census.yours))
-        if (census.fromOthers > 0) {
-            add(
-                pluralStringResource(
-                    R.plurals.shelves_census_from_others,
-                    census.otherReaders,
-                    census.fromOthers,
-                    census.otherReaders,
-                ),
-            )
+internal fun shelvesCensusText(census: ShelvesCensus): String =
+    census.censusParts().map { part ->
+        when (part) {
+            is CensusPart.Total -> pluralStringResource(R.plurals.shelves_census_total, part.shelves, part.shelves)
+            is CensusPart.Yours -> stringResource(R.string.shelves_census_yours, part.shelves)
+            is CensusPart.FromOthers ->
+                pluralStringResource(R.plurals.shelves_census_from_others, part.readers, part.shelves, part.readers)
         }
-    }
-    return parts.joinToString(CENSUS_SEPARATOR)
-}
+    }.joinToString(CENSUS_SEPARATOR)
 
 /**
  * The grid of tiles, one group per owner. The header, the notice and each group's heading span the whole row, and the

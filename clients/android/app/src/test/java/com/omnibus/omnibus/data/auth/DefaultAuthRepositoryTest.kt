@@ -1,10 +1,12 @@
 package com.omnibus.omnibus.data.auth
 
+import android.util.Log
 import app.cash.turbine.test
 import com.omnibus.omnibus.data.auth.local.StoredAuthTokenProvider
 import com.omnibus.omnibus.data.auth.local.TestAuthTokenStore
 import com.omnibus.omnibus.data.auth.remote.AuthClientMetadataInterceptor
 import com.omnibus.omnibus.data.auth.remote.TestClientInfo
+import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.data.libraries.TestActiveLibrary
 import com.omnibus.omnibus.data.libraries.TestLibrariesRepository
 import com.omnibus.omnibus.data.libraries.local.LibraryTokenStore
@@ -30,6 +32,7 @@ import io.kotest.property.Exhaustive
 import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.collection
 import io.kotest.property.exhaustive.of
+import io.mockk.every
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -141,6 +144,17 @@ class DefaultAuthRepositoryTest : DescribeSpec({
         server.enqueue(response)
         sut(tokenStore = tokenStore, libraries = libraries, libraryTokens = libraryTokens)
             .signInToNewLibrary(server.url("/").toString(), randomString(), randomString(), createAccount)
+    }
+
+    // #3296
+    /** Deletes the account of a saved library whose server answers [response]. */
+    suspend fun deleteAnswering(response: MockResponse): AuthDeleteAccountResult = withMockServer { server ->
+        server.enqueue(response)
+        val library = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'))
+        sut(
+            libraries = TestLibrariesRepository(listOf(library)),
+            libraryTokens = TestLibraryTokenStore(mapOf(library.id to randomString())),
+        ).deleteAccount(library.id, randomString())
     }
 
     beforeSpec { mockAndroidLog() }
@@ -1229,6 +1243,293 @@ class DefaultAuthRepositoryTest : DescribeSpec({
 
                 server.requestCount shouldBe 0
             }
+        }
+    }
+
+    // #3296
+    describe("deleting an account") {
+
+        /** What reached the server of an inactive library, and how many requests reached the active library's. */
+        class Sent(val request: RecordedRequest, val activeServerRequests: Int)
+
+        /** Deletes the account of an inactive library whose server answers 204, while another server is the active one. */
+        suspend fun sendingDelete(token: String = randomString(), password: String = randomString()): Sent =
+            withMockServer(reply(204)) { server ->
+                withMockServer { activeServer ->
+                    val library = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'), isActive = false)
+
+                    sut(
+                        baseUrl = activeServer.url("/"),
+                        tokenStore = storeHolding(),
+                        libraries = TestLibrariesRepository(listOf(library)),
+                        libraryTokens = TestLibraryTokenStore(mapOf(library.id to token)),
+                    ).deleteAccount(library.id, password)
+
+                    Sent(server.takeRequest(), activeServer.requestCount)
+                }
+            }
+
+        /** Two libraries with a token each, and the first deleted from a server that answers [response]. */
+        class Answered(val library: Library, val other: Library, val otherToken: String, val tokens: TestLibraryTokenStore)
+
+        suspend fun deletingWithTokens(response: MockResponse): Answered =
+            withMockServer(response) { server ->
+                val library = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'), isActive = false)
+                val other = randomLibrary()
+                val otherToken = randomString()
+                val store = TestLibraryTokenStore(mapOf(library.id to randomString(), other.id to otherToken))
+
+                sut(libraries = TestLibrariesRepository(listOf(library, other)), libraryTokens = store)
+                    .deleteAccount(library.id, randomString())
+
+                Answered(library, other, otherToken, store)
+            }
+
+        context("when the library is saved with a token") {
+            it("sends a DELETE to api/auth/account on that library's address") {
+                val request = sendingDelete().request
+
+                request.method shouldBe "DELETE"
+                request.url.encodedPath shouldBe "/api/auth/account"
+            }
+
+            it("sends that library's own token as the bearer token") {
+                val token = randomString()
+
+                sendingDelete(token = token).request.headers["Authorization"] shouldBe "Bearer $token"
+            }
+
+            it("sends the password as JSON") {
+                val password = randomString()
+
+                sendingDelete(password = password).request.jsonField("password") shouldBe password
+            }
+
+            it("sends nothing to the active library's server") {
+                sendingDelete().activeServerRequests shouldBe 0
+            }
+        }
+
+        context("when the server answers 204") {
+            it("returns Deleted") {
+                deleteAnswering(reply(204)) shouldBe AuthDeleteAccountResult.Deleted
+            }
+
+            it("clears that library's token") {
+                val answered = deletingWithTokens(reply(204))
+
+                answered.tokens.getTokenFlow(answered.library.id).first().shouldBeNull()
+            }
+
+            it("leaves every other library's token alone") {
+                val answered = deletingWithTokens(reply(204))
+
+                answered.tokens.getTokenFlow(answered.other.id).first() shouldBe answered.otherToken
+            }
+
+            context("when clearing the token fails") {
+                it("still returns Deleted") {
+                    withMockServer(reply(204)) { server ->
+                        val library = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'))
+                        val tokens = TestLibraryTokenStore(mapOf(library.id to randomString())).also {
+                            it.clearFailure = IOException("disk full")
+                        }
+
+                        sut(libraries = TestLibrariesRepository(listOf(library)), libraryTokens = tokens)
+                            .deleteAccount(library.id, randomString()) shouldBe AuthDeleteAccountResult.Deleted
+                    }
+                }
+            }
+        }
+
+        context("when the server answers a 2xx other than 204") {
+            it("returns ServerError, so a proxy's login page can't pass as a deletion") {
+                checkAll(Exhaustive.of(200, 201, 299)) { code ->
+                    deleteAnswering(reply(code)) shouldBe AuthDeleteAccountResult.ServerError
+                }
+            }
+        }
+
+        context("when the server redirects the delete") {
+            it("returns ServerError, though the redirect ends in 204") {
+                val redirect = MockResponse.Builder().code(302).addHeader("Location", "/login").build()
+                withMockServer(redirect, reply(204)) { server ->
+                    val library = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'))
+
+                    sut(
+                        libraries = TestLibrariesRepository(listOf(library)),
+                        libraryTokens = TestLibraryTokenStore(mapOf(library.id to randomString())),
+                    ).deleteAccount(library.id, randomString()) shouldBe AuthDeleteAccountResult.ServerError
+                }
+            }
+        }
+
+        it("maps each refusal and failure status to its result") {
+            val statuses = listOf(
+                403 to AuthDeleteAccountResult.IncorrectPassword,
+                409 to AuthDeleteAccountResult.LastAdmin,
+                401 to AuthDeleteAccountResult.SessionEnded,
+                400 to AuthDeleteAccountResult.ServerError,
+                404 to AuthDeleteAccountResult.ServerError,
+                500 to AuthDeleteAccountResult.ServerError,
+            )
+            checkAll(Exhaustive.collection(statuses)) { (code, expected) ->
+                deleteAnswering(reply(code, randomString())) shouldBe expected
+            }
+        }
+
+        context("when the server answers 429") {
+            fun tooMany(retryAfter: String?): MockResponse =
+                MockResponse.Builder().code(429).apply { retryAfter?.let { addHeader("Retry-After", it) } }.build()
+
+            it("returns Locked with the seconds a numeric Retry-After names") {
+                checkAll(Exhaustive.of(0L, 1L, 600L, 86_400L)) { seconds ->
+                    deleteAnswering(tooMany(seconds.toString())) shouldBe AuthDeleteAccountResult.Locked(seconds)
+                }
+            }
+
+            context("when Retry-After is absent, not a number or negative") {
+                it("returns TooManyAttempts") {
+                    checkAll(Exhaustive.of(null, "", "soon", "-5", "Wed, 21 Oct 2026 07:28:00 GMT")) { retryAfter ->
+                        deleteAnswering(tooMany(retryAfter)) shouldBe AuthDeleteAccountResult.TooManyAttempts
+                    }
+                }
+            }
+        }
+
+        context("when the server answers 401") {
+            it("clears that library's token") {
+                val answered = deletingWithTokens(reply(401))
+
+                answered.tokens.getTokenFlow(answered.library.id).first().shouldBeNull()
+            }
+
+            it("leaves every other library's token alone") {
+                val answered = deletingWithTokens(reply(401))
+
+                answered.tokens.getTokenFlow(answered.other.id).first() shouldBe answered.otherToken
+            }
+
+            it("leaves the active library's token alone, whose library is another one") {
+                withMockServer(reply(401)) { server ->
+                    val library = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'), isActive = false)
+                    val activeToken = randomString()
+                    val tokenStore = storeHolding(activeToken)
+
+                    sut(
+                        tokenStore = tokenStore,
+                        libraries = TestLibrariesRepository(listOf(library)),
+                        libraryTokens = TestLibraryTokenStore(mapOf(library.id to randomString())),
+                    ).deleteAccount(library.id, randomString())
+
+                    tokenStore.token.first() shouldBe activeToken
+                }
+            }
+        }
+
+        context("when the server can't be reached") {
+            it("returns Unreachable") {
+                val library = randomLibrary().copy(address = unreachableUrl().toString().trimEnd('/'))
+
+                sut(
+                    libraries = TestLibrariesRepository(listOf(library)),
+                    libraryTokens = TestLibraryTokenStore(mapOf(library.id to randomString())),
+                ).deleteAccount(library.id, randomString()) shouldBe AuthDeleteAccountResult.Unreachable
+            }
+        }
+
+        context("when the library id isn't saved") {
+            it("returns ServerError") {
+                withMockServer { server ->
+                    val library = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'))
+
+                    sut(
+                        libraries = TestLibrariesRepository(listOf(library)),
+                        libraryTokens = TestLibraryTokenStore(mapOf(library.id to randomString())),
+                    ).deleteAccount(randomString(), randomString()) shouldBe AuthDeleteAccountResult.ServerError
+                }
+            }
+
+            it("sends nothing") {
+                withMockServer { server ->
+                    val library = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'))
+
+                    sut(
+                        libraries = TestLibrariesRepository(listOf(library)),
+                        libraryTokens = TestLibraryTokenStore(mapOf(library.id to randomString())),
+                    ).deleteAccount(randomString(), randomString())
+
+                    server.requestCount shouldBe 0
+                }
+            }
+        }
+
+        context("when the library has no token") {
+            it("returns SessionEnded, since there is no session to delete from") {
+                withMockServer { server ->
+                    val library = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'))
+
+                    sut(libraries = TestLibrariesRepository(listOf(library)))
+                        .deleteAccount(library.id, randomString()) shouldBe AuthDeleteAccountResult.SessionEnded
+                }
+            }
+
+            it("sends nothing") {
+                withMockServer { server ->
+                    val library = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'))
+
+                    sut(libraries = TestLibrariesRepository(listOf(library))).deleteAccount(library.id, randomString())
+
+                    server.requestCount shouldBe 0
+                }
+            }
+        }
+
+        context("when the address doesn't parse") {
+            it("returns ServerError") {
+                val library = randomLibrary().copy(address = "http://")
+
+                sut(
+                    libraries = TestLibrariesRepository(listOf(library)),
+                    libraryTokens = TestLibraryTokenStore(mapOf(library.id to randomString())),
+                ).deleteAccount(library.id, randomString()) shouldBe AuthDeleteAccountResult.ServerError
+            }
+        }
+
+        context("when the token can't be sent as a header") {
+            it("returns ServerError instead of throwing") {
+                val library = randomLibrary().copy(address = "https://${randomString().lowercase()}.example")
+
+                sut(
+                    libraries = TestLibrariesRepository(listOf(library)),
+                    libraryTokens = TestLibraryTokenStore(mapOf(library.id to "bad\ntoken")),
+                ).deleteAccount(library.id, randomString()) shouldBe AuthDeleteAccountResult.ServerError
+            }
+        }
+
+        it("never writes the password to a log line, for a refusal or a lost connection") {
+            val lines = mutableListOf<String>()
+            every { Log.d(any(), any()) } answers { lines += secondArg<String>(); 0 }
+            every { Log.e(any(), any()) } answers { lines += secondArg<String>(); 0 }
+            every { Log.e(any(), any(), any()) } answers { lines += secondArg<String>(); 0 }
+            val password = randomString(24..32)
+            try {
+                withMockServer(reply(403)) { server ->
+                    val refused = randomLibrary().copy(address = server.url("/").toString().trimEnd('/'))
+                    val lost = randomLibrary().copy(address = unreachableUrl().toString().trimEnd('/'))
+                    val repository = sut(
+                        libraries = TestLibrariesRepository(listOf(refused, lost)),
+                        libraryTokens = TestLibraryTokenStore(mapOf(refused.id to randomString(), lost.id to randomString())),
+                    )
+
+                    repository.deleteAccount(refused.id, password)
+                    repository.deleteAccount(lost.id, password)
+                }
+            } finally {
+                mockAndroidLog()
+            }
+
+            lines.filter { password in it }.shouldBeEmpty()
         }
     }
 })

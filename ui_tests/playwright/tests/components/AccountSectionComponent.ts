@@ -9,8 +9,9 @@ import type { PreferenceTheme } from "./TopNavComponent";
 export type GoalKind = "books" | "pages" | "minutes";
 
 /**
- * The reader's own controls across Settings: the profile, the preferences
- * (switches and hidden formats), the goals form and the password card.
+ * The reader's own controls across Settings: the profile and its delete-account
+ * card, the preferences (switches and hidden formats), the goals form and the
+ * password card.
  */
 export class AccountSectionComponent extends BaseComponent {
   readonly profileCard: Locator;
@@ -20,6 +21,12 @@ export class AccountSectionComponent extends BaseComponent {
   readonly profileStatus: Locator;
   readonly avatarFileInput: Locator;
   readonly avatarStatus: Locator;
+  readonly deleteCard: Locator;
+  readonly deleteAccountButton: Locator;
+  readonly deleteDialog: Locator;
+  readonly deletePasswordField: Locator;
+  readonly confirmDeleteButton: Locator;
+  readonly deleteError: Locator;
 
   readonly passwordHeading: Locator;
   readonly passwordCard: Locator;
@@ -61,6 +68,12 @@ export class AccountSectionComponent extends BaseComponent {
     this.profileStatus = page.getByTestId("profile-status");
     this.avatarFileInput = page.getByTestId("avatar-file-input");
     this.avatarStatus = page.getByTestId("avatar-status");
+    this.deleteCard = page.getByTestId("account-delete-card");
+    this.deleteAccountButton = page.getByTestId("delete-account-open");
+    this.deleteDialog = page.getByTestId("delete-account-dialog");
+    this.deletePasswordField = this.deleteDialog.getByLabel("Password");
+    this.confirmDeleteButton = page.getByTestId("delete-account-confirm");
+    this.deleteError = this.deleteDialog.getByRole("alert");
 
     this.passwordHeading = page.getByRole("heading", {
       level: 3,
@@ -180,6 +193,19 @@ export class AccountSectionComponent extends BaseComponent {
 
   async cancelSessionRevoke(): Promise<void> {
     await this.cancelSessionRevokeButton.click();
+  }
+
+  async openDeleteDialog(): Promise<void> {
+    await this.deleteAccountButton.click();
+  }
+
+  async fillDeletePassword(password: string): Promise<void> {
+    await this.deletePasswordField.fill(password);
+  }
+
+  /** A click, for a test that wraps it in `expectMutation`. */
+  async confirmDelete(): Promise<void> {
+    await this.confirmDeleteButton.click();
   }
 
   /** The methods of every session revoke sent from now on. */

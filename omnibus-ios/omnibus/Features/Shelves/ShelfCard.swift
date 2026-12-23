@@ -8,20 +8,25 @@
 
 import SwiftUI
 
+extension ShelfSummary {
+    /// The colour a shelf is drawn in where no cover stands for it: its own accent, else a hue from its name.
+    var tone: OKLCH {
+        if let accent, let parsed = OKLCH.parse(cssValue: accent) {
+            return parsed
+        }
+        var hash: UInt64 = 5381
+        for byte in name.utf8 { hash = (hash &* 33) &+ UInt64(byte) }
+        return OKLCH(0.55, 0.07, Double(hash % 360))
+    }
+}
+
 struct ShelfMosaic: View {
     let preview: ShelfPreview
     var cornerRadius: CGFloat = 6
 
     @Environment(\.palette) private var palette
 
-    private var tone: OKLCH {
-        if let accent = preview.shelf.accent, let parsed = OKLCH.parse(cssValue: accent) {
-            return parsed
-        }
-        var hash: UInt64 = 5381
-        for byte in preview.shelf.name.utf8 { hash = (hash &* 33) &+ UInt64(byte) }
-        return OKLCH(0.55, 0.07, Double(hash % 360))
-    }
+    private var tone: OKLCH { preview.shelf.tone }
 
     var body: some View {
         Color.clear

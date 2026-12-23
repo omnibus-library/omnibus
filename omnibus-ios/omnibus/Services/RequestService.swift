@@ -27,6 +27,11 @@ enum RequestService {
         try await APIClient.shared.get(listPath)
     }
 
+    /// How many requests are in each state, for the reader or for everyone.
+    static func summary(scope: RequestScope) async throws -> RequestSummary {
+        try await APIClient.shared.get("/api/requests/summary", query: ["scope": scope.rawValue])
+    }
+
     /// One book's requests, newest first.
     static func list(bookUUID: String) async throws -> [RequestListing] {
         try await APIClient.shared.get(bookListPath(uuid: bookUUID))

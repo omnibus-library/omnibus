@@ -243,10 +243,15 @@ async fn update_book_row(
     let has_cover = i64::from(b.cover.is_some());
 
     // `last_modified` moves past its old value even within one second, as override edits do.
+    // An uploaded cover's color stays: the file's own cover isn't the one shown.
     sqlx::query(
         "UPDATE books SET
             scan_key = ?, path = ?, title = ?, sort = ?, author_sort = ?, series_sort = ?,
-            series_index = ?, pubdate = ?, has_cover = ?, description = ?, accent_color = ?,
+            series_index = ?, pubdate = ?, has_cover = ?, description = ?,
+            accent_color = CASE WHEN EXISTS (SELECT 1 FROM metadata_overrides mo
+                                              WHERE mo.book_uuid = books.uuid
+                                                AND mo.has_cover_override = 1)
+                                THEN accent_color ELSE ? END,
             title_norm = ?, author_norm = ?, word_count = ?, page_count = ?,
             last_modified = MAX(CAST(strftime('%s','now') AS INTEGER),
                                 COALESCE(last_modified, 0) + 1)

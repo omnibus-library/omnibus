@@ -108,6 +108,11 @@ const SETTINGS_INDEX: readonly SettingsEntry[] = [
     PROFILE,
   ),
   entry(
+    "Delete account",
+    ["delete account", "remove account", "close account"],
+    PROFILE,
+  ),
+  entry(
     "Theme",
     ["dark mode", "light mode", "sepia", "black", "appearance"],
     PREFERENCES,

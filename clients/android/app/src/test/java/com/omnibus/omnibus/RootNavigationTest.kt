@@ -8,7 +8,9 @@ import com.omnibus.omnibus.feature.libraries.add.AddLibraryConnectRoute
 import com.omnibus.omnibus.feature.configuration.ui.ServerConfigurationScreenRoute
 import com.omnibus.omnibus.feature.libraries.add.closeAddLibrary
 import com.omnibus.omnibus.feature.libraries.add.openAddLibrary
+import com.omnibus.omnibus.data.libraries.SwitchKind
 import com.omnibus.omnibus.feature.libraries.switching.SwitchingRoute
+import com.omnibus.omnibus.feature.libraries.switching.openRemoveActive
 import com.omnibus.omnibus.feature.reader.ui.ReaderRoute
 import com.omnibus.omnibus.feature.scan.ScanRoute
 import com.omnibus.omnibus.feature.shell.ui.SignedInShellRoute
@@ -142,6 +144,20 @@ class RootNavigationTest : DescribeSpec({
             shouldLeaveForLogin(listOf(ServerConfigurationScreenRoute), isSignedIn = false) shouldBe false
         }
 
+        // #3296
+        context("when the sign-out is held back for a deleted account") {
+            it("doesn't leave, though the user is signed out with the shell on the stack") {
+                shouldLeaveForLogin(listOf(SignedInShellRoute), isSignedIn = false, signOutHeld = true) shouldBe false
+            }
+        }
+
+        // #3296
+        context("when the hold is released") {
+            it("leaves for a signed-out user with the shell on the stack") {
+                shouldLeaveForLogin(listOf(SignedInShellRoute), isSignedIn = false, signOutHeld = false) shouldBe true
+            }
+        }
+
         it("TC-83: leaveForLogin replaces a stack with the reader on top with Login") {
             val stack = mutableListOf<NavKey>(SignedInShellRoute, ReaderRoute("a"))
 
@@ -259,6 +275,54 @@ class RootNavigationTest : DescribeSpec({
             stack.finishOpening()
 
             stack shouldContainExactly listOf(SignedInShellRoute)
+        }
+    }
+
+    // #3296
+    describe("removing the active library") {
+
+        context("when the account was not deleted") {
+            it("pushes a removal route over the shell") {
+                val stack = mutableListOf<NavKey>(SignedInShellRoute)
+
+                stack.openRemoveActive("a")
+
+                stack shouldContainExactly listOf(SignedInShellRoute, SwitchingRoute("a", SwitchKind.RemoveActive))
+            }
+        }
+
+        context("when the account was deleted") {
+            it("pushes a removal route that carries the flag") {
+                val stack = mutableListOf<NavKey>(SignedInShellRoute)
+
+                stack.openRemoveActive("a", accountDeleted = true)
+
+                stack shouldContainExactly listOf(
+                    SignedInShellRoute,
+                    SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = true),
+                )
+            }
+        }
+
+        context("when a switching route is on top") {
+            it("ignores a second open") {
+                val stack = mutableListOf<NavKey>(SignedInShellRoute)
+
+                stack.openRemoveActive("a", accountDeleted = true)
+                stack.openRemoveActive("a")
+
+                stack shouldContainExactly listOf(
+                    SignedInShellRoute,
+                    SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = true),
+                )
+            }
+        }
+
+        context("when a switching route was saved before the flag existed") {
+            it("decodes with the account not deleted") {
+                Json.decodeFromString<SwitchingRoute>("{\"toLibraryId\":\"a\",\"kind\":\"RemoveActive\"}") shouldBe
+                    SwitchingRoute("a", SwitchKind.RemoveActive, accountDeleted = false)
+            }
         }
     }
 

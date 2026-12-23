@@ -3,6 +3,7 @@ package com.omnibus.omnibus.feature.you
 import app.cash.turbine.test
 import com.omnibus.omnibus.data.auth.TestAuthRepository
 import com.omnibus.omnibus.data.auth.randomCurrentUser
+import com.omnibus.omnibus.data.home.local.TestHomePreferencesStore
 import com.omnibus.omnibus.data.library.randomBook
 import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
@@ -50,7 +51,24 @@ class YouViewModelTest : DescribeSpec({
         requests: TestRequestsRepository = TestRequestsRepository(),
         auth: TestAuthRepository = authAs(),
         libraries: LibrariesRepository = TestLibrariesRepository(),
-    ) = YouViewModel(requests, auth, libraries)
+        home: TestHomePreferencesStore = TestHomePreferencesStore(),
+    ) = YouViewModel(requests, auth, libraries, home)
+
+    describe("the Start on Library setting") {
+        it("is off until the reader turns it on, and saves each change on the device") {
+            val home = TestHomePreferencesStore()
+            val vm = sut(home = home)
+            val before = vm.uiState.value.startOnLibrary
+
+            vm.setStartOnLibrary(true)
+
+            listOf(before, vm.uiState.value.startOnLibrary, home.startOnLibrarySaves) shouldBe listOf(false, true, listOf(true))
+        }
+
+        it("reads the setting the device already holds") {
+            sut(home = TestHomePreferencesStore(initialStartOnLibrary = true)).uiState.value.startOnLibrary shouldBe true
+        }
+    }
 
     describe("the account card's library") {
         context("when the active library gains a username") {

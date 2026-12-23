@@ -396,6 +396,32 @@ async fn post_stats_exclusions_rejects_filter_over_clause_limit() {
 }
 
 #[tokio::test]
+async fn post_stats_exclusions_rejects_a_status_clause() {
+    let (app, state, pool) = fixture().await;
+    let user = auth_test_support::create_user(&pool, "reader").await;
+    let token = auth_test_support::bearer_token(&pool, user.id).await;
+
+    let response = app
+        .clone()
+        .oneshot(post_json(
+            "/api/account/stats-exclusions",
+            &token,
+            serde_json::json!({ "clauses": [
+                { "field": "status", "mode": "include", "values": ["dnf"] }
+            ] }),
+        ))
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        body_text(response).await,
+        "stats exclusions cannot filter by reading status"
+    );
+    assert!(me(&state, &token).await.stats_exclusions.is_empty());
+}
+
+#[tokio::test]
 async fn post_stats_exclusions_refreshes_cached_stats_after_save() {
     let (app, _state, pool) = fixture().await;
     let (book_id, uuid) = seed_book_with_uuid(&pool, "/lib", "Book A").await;

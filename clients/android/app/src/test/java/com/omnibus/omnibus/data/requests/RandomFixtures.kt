@@ -92,3 +92,13 @@ fun randomMatchedBook(): MatchedBook = MatchedBook(randomString(), randomString(
 
 fun randomScanMatch(): ScanMatch =
     ScanMatch(List(randomInt(0..3)) { randomMatchedBook() }, randomEnum<ScanOutcomeKind>())
+
+fun randomRequestSummary(): RequestSummary = RequestSummary(
+    looking = randomLong(0L..1000L),
+    choose = randomLong(0L..1000L),
+    chosen = randomLong(0L..1000L),
+    onItsWay = randomLong(0L..1000L),
+    ready = randomLong(0L..1000L),
+    stuck = randomLong(0L..1000L),
+    cancelled = randomLong(0L..1000L),
+)

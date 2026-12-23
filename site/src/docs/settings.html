@@ -9,7 +9,7 @@
 <meta property="og:type" content="article">
 <meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
-<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="icon" href="../assets/omnibus-stoat.svg">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
@@ -21,7 +21,7 @@
 <!-- docs:header -->
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
-  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.svg" alt="" width="26" height="26"><span>Omnibus</span></a>
   <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
@@ -204,6 +204,27 @@
 
 <h2 id="sign-in-and-security">Sign-in &amp; security</h2>
 <p>Three cards: <strong>Password</strong>, to change the password you sign in with; <strong>Sessions</strong>, every device and browser signed in to your account, each of which you can sign out; and <strong>API tokens</strong>, for scripts and AI assistants that act as you. <a href="sessions-and-tokens.html">Sessions and API tokens</a> covers all three.</p>
+
+<h2 id="delete-your-account">Delete your account</h2>
+<p>You can delete your own account without asking an admin. It happens right away and can't be undone: there is no grace period and no way to get the account back.</p>
+<p>On the web:</p>
+<ol class="steps">
+  <li><p>Open <strong>Settings › Profile</strong> and choose <strong>Delete account…</strong> in the red card below your profile.</p></li>
+  <li><p>Read what goes and what stays, then type your password.</p></li>
+  <li><p>Choose <strong>Delete account</strong>. You're signed out everywhere and land on the sign-in page, which says <strong>Your account was deleted.</strong></p></li>
+</ol>
+<p>On iPhone, open the <strong>You</strong> tab and choose <strong>Delete account…</strong> below <strong>Sign out</strong>. On Android, open <strong>You</strong> › <strong>Libraries</strong>, tap the library and choose <strong>Delete account…</strong> below <strong>Remove library</strong>; it deletes your account on that library's server only, and your other libraries keep theirs.</p>
+<dl>
+  <div>
+    <dt><strong>Removed</strong></dt>
+    <dd>Your reading progress, stats and goals. Your highlights and notes, including ones shared with clubs. Your journal and reviews, and their share links. Your shelves and wishlist. Your book requests. Your club memberships: a club you own passes to its longest-standing member. Your picture, preferences, sessions, API tokens, Kobo devices and KOReader sign-in, so those stop syncing.</dd>
+  </div>
+  <div>
+    <dt><strong>Stays</strong></dt>
+    <dd>The books in the library. The metadata edits and merges you made, and books you suggested to clubs, remain without your name on them.</dd>
+  </div>
+</dl>
+<p>Deleting needs your password. A wrong password deletes nothing and counts toward the same lockout as signing in; while your account is locked, the dialog says how long to wait. If you're the only admin, Omnibus won't delete your account: make another reader an admin first, from <strong>Administration › People</strong>. An admin can also delete any account from there; see <a href="admin-people.html#deleting-a-user">Deleting an account</a>.</p>
 
 <h2 id="on-iphone-and-android">On iPhone and Android</h2>
 <p>On iPhone, your settings are on the <strong>You</strong> tab:</p>

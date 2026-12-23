@@ -22,9 +22,9 @@ A shelf with two small EPUBs and its sync toggle on (`POST /api/shelves`, then `
 
 ## 3. Check from the web side
 
-Never trust KOReader's own screen alone. As the QA user (`POST /api/auth/login` with `"client_kind":"bearer"`), read `GET /api/progress/<uuid>`, `GET /api/read-status/<uuid>` and the book's highlights. To script a device write without the UI, call the plugin's own routes with the device token as `Authorization: Bearer`:
+Never trust KOReader's own screen alone. As the QA user (`POST /api/auth/login` with `"client_kind":"bearer"`), read `GET /api/progress/<uuid>`, `GET /api/read-status/<uuid>` (its six-valued `reading_status`), `GET /api/read-status/<uuid>/reads` and the book's highlights. Set a web status with `PUT /api/read-status` `{"book_uuid","reading_status"}`. To script a device write without the UI, call the plugin's own routes with the device token as `Authorization: Bearer`:
 
-- `PUT /koreader/v1/books/<uuid>/state` `{"percent", "event_at", "xpointer"?, "status"?}` (`status` is KOReader's `reading` / `complete`);
+- `PUT /koreader/v1/books/<uuid>/state` `{"percent", "event_at", "xpointer"?, "status"?}` (`status` is KOReader's `reading` / `complete` / `abandoned`, which Omnibus calls Reading / Finished / DNF);
 - `POST /koreader/v1/books/<uuid>/annotations` `{"upserts":[…]}`.
 
 ## 4. Scenarios
@@ -32,13 +32,17 @@ Never trust KOReader's own screen alone. As the QA user (`POST /api/auth/login` 
 1. **Delivery:** Sync now puts both shelf books in KOReader's `Omnibus` folder. Turning the shelf's sync off removes them on the next sync.
 2. **Position, device → web:** read into a chapter and close the book. The web shows that percent, and a CFI when the XPointer maps.
 3. **Position, web → device:** move the position on the web, then open the book in KOReader. It lands on the web's place with no prompt.
-4. **Read status:** finish in KOReader → the web shows `finished`.
+4. **Read status:** finish in KOReader → the web shows `finished`. Then, each from the web side:
+   - **DNF:** set the book *On hold* in KOReader and close it → the web shows `dnf` and the open read closed as DNF. Mark another book `dnf` on the web, open it in KOReader → it shows on hold.
+   - **Want to read:** mark a book `want_to_read` on the web and open it in KOReader → no status arrives. Read a few pages and close it → the web shows `reading` with one open read.
+   - **Finishing a reread:** with a book `rereading` on the web, finish it in KOReader → `finished`, with two finished reads.
+   - **Reread from the beginning:** on a finished book, choose `reading` on the web and `POST /api/progress` `{"book_uuid","format":"epub","progress_percent":0}`, then open it in KOReader → it lands at the start.
 5. **Highlights both ways:** a KOReader highlight and note reach the web, a web highlight reaches KOReader, and a delete on either side disappears from the other.
 6. **Progress sync (kosync), if touched:** stock **Progress sync** pointed at `<origin>/kosync` with a password from Settings › Devices pushes and pulls the position.
 
 Then the **cross-client interleavings**, where one client changes one field and the other client then acts on a different one:
 
-- web marks **Unread**, then KOReader reads further → the web shows `reading` again;
+- web marks **Unread** (or **Want to read**), then KOReader reads further → the web shows `reading` again;
 - web moves the position while KOReader changes the status (and the reverse): neither erases the other;
 - an offline change made in KOReader (Wi-Fi off) followed by a newer web change: the newer one wins once KOReader reconnects;
 - a second device reading the same book: a second KOReader device's zip in another `just koreader --plugin` (omnibus-test only: the launcher refuses a loopback zip, and two `--local` launches are the same **Dev KOReader**).

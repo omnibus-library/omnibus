@@ -179,9 +179,9 @@ class ReaderContextStageTest {
         assertEquals(listOf("page"), events)
     }
 
-    // TC-18
+    // TC-18, TC-17, TC-19. The layout's arithmetic is ReaderContextLayoutTest's; this proves the stage applies it.
     @Test
-    fun cs02_theCardIsNarrowerThanTheRootAndCentred() {
+    fun cs02_theStagePlacesTheCardItsLabelsAndPeeks() {
         setStage(mutableStateOf(StageInputs(contextMode = true)), mutableListOf(), mutableListOf())
         rule.waitForIdle()
 
@@ -189,29 +189,21 @@ class ReaderContextStageTest {
         val card = cardBounds()
         assertTrue("the card is narrower than the root", card.width < root.width)
         assertTrue("the card is centred horizontally", abs(card.center.x - root.center.x) <= SLACK)
-    }
-
-    // TC-18
-    @Test
-    fun cs02_theCardKeepsTheAreaAspectRatio() {
-        setStage(mutableStateOf(StageInputs(contextMode = true)), mutableListOf(), mutableListOf())
-        rule.waitForIdle()
-
-        val root = rootBounds()
-        val card = cardBounds()
-        assertEquals(root.width / root.height, card.width / card.height, 0.02f)
-    }
-
-    // TC-18
-    @Test
-    fun cs02_theCardSitsBelowTheTopAndAboveTheBottomEdge() {
-        setStage(mutableStateOf(StageInputs(contextMode = true)), mutableListOf(), mutableListOf())
-        rule.waitForIdle()
-
-        val root = rootBounds()
-        val card = cardBounds()
+        assertEquals("the card keeps the area's aspect ratio", root.width / root.height, card.width / card.height, 0.02f)
         assertTrue("the card starts below the top of the area", card.top > root.top)
         assertTrue("the card ends above the bottom of the area", card.bottom < root.bottom)
+        listOf(TOP_LABEL_TAG, BOTTOM_LABEL_TAG).forEach { tag ->
+            val label = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue("$tag is inside the card", label.left >= card.left && label.right <= card.right)
+            assertTrue("$tag is inside the card", label.top >= card.top && label.bottom <= card.bottom)
+        }
+        val previous = rule.onNodeWithTag(ReaderContextStageTags.PEEK_PREVIOUS).fetchSemanticsNode().boundsInRoot
+        val next = rule.onNodeWithTag(ReaderContextStageTags.PEEK_NEXT).fetchSemanticsNode().boundsInRoot
+        val gap = with(rule.density) { 12.dp.toPx() }
+        assertTrue("the previous peek is left of the card", abs(previous.right + gap - card.left) <= SLACK)
+        assertTrue("the next peek is right of the card", abs(next.left - gap - card.right) <= SLACK)
+        assertTrue("the peek has the card's width", abs(next.width - card.width) <= SLACK)
+        assertTrue("the peek has the card's height", abs(next.height - card.height) <= SLACK)
     }
 
     // TC-18
@@ -228,20 +220,6 @@ class ReaderContextStageTest {
         assertTrue("the page was laid out", sizes.isNotEmpty())
         assertEquals(1, sizes.distinct().size)
         assertTrue("the page is laid out at the area's size", abs(sizes.last().width - rootBounds().width) <= SLACK)
-    }
-
-    // TC-18, TC-17
-    @Test
-    fun cs02_theLabelsStayInsideTheCard() {
-        setStage(mutableStateOf(StageInputs(contextMode = true)), mutableListOf(), mutableListOf())
-        rule.waitForIdle()
-
-        val card = cardBounds()
-        listOf(TOP_LABEL_TAG, BOTTOM_LABEL_TAG).forEach { tag ->
-            val label = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-            assertTrue("$tag is inside the card", label.left >= card.left && label.right <= card.right)
-            assertTrue("$tag is inside the card", label.top >= card.top && label.bottom <= card.bottom)
-        }
     }
 
     // TC-18
@@ -264,32 +242,6 @@ class ReaderContextStageTest {
         assertTrue("the card is narrower than the root", card.width < root.width)
         assertTrue("the card is centred horizontally", abs(card.center.x - root.center.x) <= SLACK)
         assertEquals(root.width / root.height, card.width / card.height, 0.02f)
-    }
-
-    // TC-19
-    @Test
-    fun cs03_eachPeekSitsBesideTheCardAtThePageGap() {
-        setStage(mutableStateOf(StageInputs(contextMode = true)), mutableListOf(), mutableListOf())
-        rule.waitForIdle()
-
-        val card = cardBounds()
-        val previous = rule.onNodeWithTag(ReaderContextStageTags.PEEK_PREVIOUS).fetchSemanticsNode().boundsInRoot
-        val next = rule.onNodeWithTag(ReaderContextStageTags.PEEK_NEXT).fetchSemanticsNode().boundsInRoot
-        val gap = with(rule.density) { 12.dp.toPx() }
-        assertTrue("the previous peek is left of the card", abs(previous.right + gap - card.left) <= SLACK)
-        assertTrue("the next peek is right of the card", abs(next.left - gap - card.right) <= SLACK)
-    }
-
-    // TC-19
-    @Test
-    fun cs03_aPeekIsTheSizeOfTheCard() {
-        setStage(mutableStateOf(StageInputs(contextMode = true)), mutableListOf(), mutableListOf())
-        rule.waitForIdle()
-
-        val card = cardBounds()
-        val peek = rule.onNodeWithTag(ReaderContextStageTags.PEEK_NEXT).fetchSemanticsNode().boundsInRoot
-        assertTrue("the peek has the card's width", abs(peek.width - card.width) <= SLACK)
-        assertTrue("the peek has the card's height", abs(peek.height - card.height) <= SLACK)
     }
 
     // TC-19

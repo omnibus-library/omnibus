@@ -71,7 +71,7 @@ def render_head(title: str, root: str = "../", docs: str = "") -> str:
         '<meta property="og:type" content="article">',
         '<meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">',
         '<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">',
-        f'<link rel="icon" href="{root}assets/omnibus-stoat.png">',
+        f'<link rel="icon" href="{root}assets/omnibus-stoat.svg">',
         f'<link rel="preload" as="font" type="font/woff2" href="{root}assets/fonts/InstrumentSans-Regular.woff2" crossorigin>',
         f'<link rel="stylesheet" href="{docs}docs.css">',
         "<script>document.documentElement.classList.add('js')</script>",
@@ -89,7 +89,7 @@ def render_header(root: str = "../", docs: str = "", section: tuple[str, str] = 
     return "\n".join([
         '<header class="top">',
         f'  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents">{MENU_ICON}<span class="menu-label">Contents</span></button>',
-        f'  <a class="brand" href="{root}index.html" aria-label="Omnibus home"><img src="{root}assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>',
+        f'  <a class="brand" href="{root}index.html" aria-label="Omnibus home"><img src="{root}assets/omnibus-stoat.svg" alt="" width="26" height="26"><span>Omnibus</span></a>',
         f'  <a class="brand-docs" href="{section[1]}">{esc(section[0])}</a>',
         '  <nav class="top-nav" aria-label="Site">',
         f'    <a class="wide" href="{root}index.html#journey">Features</a>',

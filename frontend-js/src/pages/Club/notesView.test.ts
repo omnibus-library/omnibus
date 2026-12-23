@@ -11,6 +11,7 @@ const highlight = (over: Partial<Highlight>): Highlight => ({
   note: null,
   noteHtml: null,
   anchor: "epubcfi(/6/8!/4/2,/1:0,/1:9)",
+  sortAnchor: "epubcfi(/6/8!/4/2,/1:0,/1:9)",
   createdAt: 300,
   audience: { audience: "club", clubIds: [1] },
   byAssistant: false,

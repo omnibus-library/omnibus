@@ -20,7 +20,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -49,45 +48,28 @@ class AddBooksSheetContentTest {
 
     private fun text(id: Int): String = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    // TC-10
+    // TC-10, TC-11, TC-12, TC-16
     @Test
-    fun issue319_tc10_titleIsAHeading() {
+    fun issue319_tc10_aHeadingOverUploadScanAndWishlistEachOne48dpButtonReadAsTitleThenDescription() {
         setContent(allEnabled())
 
         rule.onNodeWithTag(AddBooksTestTags.TITLE)
             .assertTextEquals(text(R.string.add_books_title))
             .assert(isHeading())
-    }
-
-    // TC-11
-    @Test
-    fun issue319_tc11_listsUploadThenScanThenWishlist() {
-        setContent(allEnabled())
-
-        val upload = rule.onNodeWithTag(AddBooksTestTags.option(AddBooksOptionKind.Upload)).getUnclippedBoundsInRoot().top
-        val scan = rule.onNodeWithTag(AddBooksTestTags.option(AddBooksOptionKind.Scan)).getUnclippedBoundsInRoot().top
-        val wishlist = rule.onNodeWithTag(AddBooksTestTags.option(AddBooksOptionKind.Wishlist)).getUnclippedBoundsInRoot().top
-
-        assertTrue("Upload should sit above Scan, was $upload and $scan", upload < scan)
-        assertTrue("Scan should sit above Wishlist, was $scan and $wishlist", scan < wishlist)
-    }
-
-    // TC-12
-    @Test
-    fun issue319_tc12_eachRowIsOneButtonReadAsTitleThenDescription() {
-        setContent(allEnabled())
         val rows = listOf(
             Triple(AddBooksOptionKind.Upload, R.string.add_books_upload_title, R.string.add_books_upload_description),
             Triple(AddBooksOptionKind.Scan, R.string.add_books_scan_title, R.string.add_books_scan_description),
             Triple(AddBooksOptionKind.Wishlist, R.string.add_books_wishlist_title, R.string.add_books_wishlist_description),
         )
-
         rows.forEach { (kind, title, description) ->
             rule.onNodeWithTag(AddBooksTestTags.option(kind))
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
                 .assertTextEquals(text(title), text(description))
                 .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+                .assertHeightIsAtLeast(48.dp)
         }
+        val tops = rows.map { (kind) -> rule.onNodeWithTag(AddBooksTestTags.option(kind)).getUnclippedBoundsInRoot().top }
+        assertEquals("the rows should run Upload, Scan, Wishlist from the top", tops.sorted(), tops)
     }
 
     // TC-13
@@ -134,15 +116,5 @@ class AddBooksSheetContentTest {
         rule.waitForIdle()
 
         assertEquals(listOf(AddBooksOptionKind.Upload, AddBooksOptionKind.Scan, AddBooksOptionKind.Wishlist), selected)
-    }
-
-    // TC-16
-    @Test
-    fun issue319_tc16_rowsAreAtLeast48dpTall() {
-        setContent(allEnabled())
-
-        AddBooksOptionKind.entries.forEach { kind ->
-            rule.onNodeWithTag(AddBooksTestTags.option(kind)).assertHeightIsAtLeast(48.dp)
-        }
     }
 }

@@ -5,12 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavKey
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailRoute
 import com.omnibus.omnibus.feature.series.SeriesDetailsRoute
-import com.omnibus.omnibus.testing.randomEnum
 import com.omnibus.omnibus.testing.randomInt
 import com.omnibus.omnibus.testing.randomLong
 import com.omnibus.omnibus.testing.randomOf
 import com.omnibus.omnibus.testing.randomString
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 
@@ -20,18 +20,21 @@ private fun randomPushed() = Pushed(randomInt())
 
 private fun rootStacks(): Map<ShellTab, MutableList<NavKey>> = ShellTab.entries.associateWith { mutableStateListOf(it.root) }
 
-private fun tabOtherThan(tab: ShellTab): ShellTab = randomOf(ShellTab.entries - tab)
+private fun barTab(): ShellTab = randomOf(ShellTab.Bar)
+
+private fun tabOtherThan(tab: ShellTab): ShellTab = randomOf(ShellTab.Bar - tab)
 
 class ShellNavigatorTest : DescribeSpec({
 
     fun sut(
         stacks: Map<ShellTab, MutableList<NavKey>> = rootStacks(),
-        selected: ShellTab = randomEnum(),
-    ) = ShellNavigator(stacks, mutableStateOf(selected))
+        selected: ShellTab = barTab(),
+        bar: List<ShellTab> = ShellTab.Bar,
+    ) = ShellNavigator(stacks, mutableStateOf(selected), bar)
 
     describe("selecting a tab") {
         it("switches to the tapped tab") {
-            val tab = randomEnum<ShellTab>()
+            val tab = barTab()
             val navigator = sut(selected = tabOtherThan(tab))
 
             navigator.select(tab)
@@ -41,7 +44,7 @@ class ShellNavigatorTest : DescribeSpec({
 
         it("keeps each tab's own history across a switch") {
             val stacks = rootStacks()
-            val first = randomEnum<ShellTab>()
+            val first = barTab()
             val second = tabOtherThan(first)
             val pushed = randomPushed()
             val navigator = sut(stacks, first)
@@ -55,7 +58,7 @@ class ShellNavigatorTest : DescribeSpec({
         }
 
         it("#351 TC-17: switching tabs counts no re-selection") {
-            val tab = randomEnum<ShellTab>()
+            val tab = barTab()
             val navigator = sut(selected = tab)
 
             navigator.select(tabOtherThan(tab))
@@ -66,7 +69,7 @@ class ShellNavigatorTest : DescribeSpec({
         context("when the tab is already selected") {
             it("pops it to its root") {
                 val stacks = rootStacks()
-                val tab = randomEnum<ShellTab>()
+                val tab = barTab()
                 val navigator = sut(stacks, tab)
                 navigator.navigateTo(randomPushed())
                 navigator.navigateTo(randomPushed())
@@ -77,7 +80,7 @@ class ShellNavigatorTest : DescribeSpec({
             }
 
             it("#351 TC-17: counts each re-selection") {
-                val tab = randomEnum<ShellTab>()
+                val tab = barTab()
                 val navigator = sut(selected = tab)
                 val before = navigator.reselections(tab)
 
@@ -90,10 +93,31 @@ class ShellNavigatorTest : DescribeSpec({
         }
     }
 
+    describe("opening a tab at its root") {
+        it("selects it with nothing pushed on it, so a hand-off from Home lands on its root") {
+            val stacks = rootStacks()
+            val navigator = sut(stacks, ShellTab.Home)
+            navigator.navigateTo(randomPushed(), ShellTab.Library)
+            navigator.navigateTo(randomPushed(), ShellTab.Library)
+
+            navigator.openAtRoot(ShellTab.Library)
+
+            listOf(navigator.selected, stacks.getValue(ShellTab.Library).toList()) shouldBe listOf(ShellTab.Library, listOf(ShellTab.Library.root))
+        }
+
+        it("counts no re-selection, which would clear the tab's query") {
+            val navigator = sut(selected = ShellTab.Search)
+
+            navigator.openAtRoot(ShellTab.Search)
+
+            navigator.reselections(ShellTab.Search) shouldBe 0
+        }
+    }
+
     describe("pushing a destination") {
         it("ignores a destination already on top, so a double tap stacks nothing") {
             val stacks = rootStacks()
-            val tab = randomEnum<ShellTab>()
+            val tab = barTab()
             val pushed = randomPushed()
             val navigator = sut(stacks, tab)
 
@@ -105,7 +129,7 @@ class ShellNavigatorTest : DescribeSpec({
 
         it("lands on the tab that asked, whichever tab is selected by then") {
             val stacks = rootStacks()
-            val asking = randomEnum<ShellTab>()
+            val asking = barTab()
             val selected = tabOtherThan(asking)
             val pushed = randomPushed()
             val navigator = sut(stacks, selected)
@@ -173,7 +197,7 @@ class ShellNavigatorTest : DescribeSpec({
     describe("opening a destination that may already be underneath") {
         it("goes back to it when it is just below the top") {
             val stacks = rootStacks()
-            val tab = randomEnum<ShellTab>()
+            val tab = barTab()
             val below = randomPushed()
             val navigator = sut(stacks, tab)
             navigator.navigateTo(below)
@@ -186,7 +210,7 @@ class ShellNavigatorTest : DescribeSpec({
 
         it("goes back on the tab that asked, whichever tab is selected by then") {
             val stacks = rootStacks()
-            val asking = randomEnum<ShellTab>()
+            val asking = barTab()
             val below = randomPushed()
             val navigator = sut(stacks, tabOtherThan(asking))
             navigator.navigateTo(below, asking)
@@ -199,7 +223,7 @@ class ShellNavigatorTest : DescribeSpec({
 
         it("pushes it when it is not just below the top") {
             val stacks = rootStacks()
-            val tab = randomEnum<ShellTab>()
+            val tab = barTab()
             val top = randomPushed()
             val wanted = Pushed(top.id + 1)
             val navigator = sut(stacks, tab)
@@ -214,7 +238,7 @@ class ShellNavigatorTest : DescribeSpec({
     describe("finding the tab a destination belongs to") {
         it("is the selected tab when both tabs have it on top") {
             val stacks = rootStacks()
-            val selected = randomEnum<ShellTab>()
+            val selected = barTab()
             val other = tabOtherThan(selected)
             val shared = randomPushed()
             val navigator = sut(stacks, selected)
@@ -226,7 +250,7 @@ class ShellNavigatorTest : DescribeSpec({
 
         it("is the other tab when only it has the destination on top, as it fades out") {
             val stacks = rootStacks()
-            val selected = randomEnum<ShellTab>()
+            val selected = barTab()
             val other = tabOtherThan(selected)
             val pushed = randomPushed()
             val navigator = sut(stacks, selected)
@@ -235,8 +259,16 @@ class ShellNavigatorTest : DescribeSpec({
             navigator.ownerOf(pushed) shouldBe other
         }
 
+        it("is a tab in the bar, never a tab that only keeps its stack off the bar") {
+            val stacks = rootStacks()
+            val navigator = sut(stacks, selected = ShellTab.Library)
+            navigator.navigateTo(StatsRoot, ShellTab.You)
+
+            navigator.ownerOf(StatsRoot) shouldBe ShellTab.You
+        }
+
         it("is the selected tab when no tab has the destination on top") {
-            val selected = randomEnum<ShellTab>()
+            val selected = barTab()
 
             sut(selected = selected).ownerOf(randomPushed()) shouldBe selected
         }
@@ -244,7 +276,7 @@ class ShellNavigatorTest : DescribeSpec({
 
     describe("the flattened back stack") {
         it("ends with the selected tab's stack") {
-            val tab = randomEnum<ShellTab>()
+            val tab = barTab()
             val pushed = randomPushed()
             val navigator = sut(selected = tab)
 
@@ -253,14 +285,39 @@ class ShellNavigatorTest : DescribeSpec({
             navigator.backStack.takeLast(2) shouldBe listOf(tab.root, pushed)
         }
 
-        it("contains every tab's entries so their state is kept") {
+        it("contains every bar tab's entries so their state is kept") {
             val pushed = randomPushed()
             val navigator = sut()
             navigator.navigateTo(pushed)
 
             navigator.select(tabOtherThan(navigator.selected))
 
-            navigator.backStack.toSet() shouldBe ShellTab.entries.map { it.root }.toSet() + pushed
+            navigator.backStack.toSet() shouldBe ShellTab.Bar.map { it.root }.toSet() + pushed
+        }
+
+        context("when a tab is off the bar") {
+            it("holds nothing of that tab's own stack") {
+                sut().backStack shouldNotContain StatsRoot
+            }
+
+            it("holds Stats once when it is pushed onto Home's stack") {
+                val navigator = sut(selected = ShellTab.Home)
+                navigator.navigateTo(StatsRoot)
+
+                navigator.backStack.count { it == StatsRoot } shouldBe 1
+                navigator.backStack.last() shouldBe StatsRoot
+            }
+        }
+
+        context("when the bar changes so the tab that holds Stats leaves it") {
+            it("still holds Stats once, from its own stack") {
+                val stacks = rootStacks()
+                sut(stacks, selected = ShellTab.Home).navigateTo(StatsRoot)
+
+                val navigator = sut(stacks, selected = ShellTab.You, bar = ShellTab.LibraryFirstBar)
+
+                navigator.backStack.count { it == StatsRoot } shouldBe 1
+            }
         }
     }
 
@@ -268,7 +325,7 @@ class ShellNavigatorTest : DescribeSpec({
         context("when the selected tab has history") {
             it("pops the top destination") {
                 val stacks = rootStacks()
-                val tab = randomEnum<ShellTab>()
+                val tab = barTab()
                 val navigator = sut(stacks, tab)
                 navigator.navigateTo(randomPushed())
 
@@ -281,7 +338,7 @@ class ShellNavigatorTest : DescribeSpec({
         context("when the asking tab is not the selected one") {
             it("pops that tab's top destination") {
                 val stacks = rootStacks()
-                val asking = randomEnum<ShellTab>()
+                val asking = barTab()
                 val navigator = sut(stacks, tabOtherThan(asking))
                 navigator.navigateTo(randomPushed(), asking)
 
@@ -292,18 +349,26 @@ class ShellNavigatorTest : DescribeSpec({
         }
 
         context("when at the root of another tab") {
-            it("returns to the start tab") {
-                val navigator = sut(selected = tabOtherThan(ShellTab.Start))
+            it("returns to Home") {
+                val navigator = sut(selected = tabOtherThan(ShellTab.Home))
 
                 navigator.back() shouldBe true
 
-                navigator.selected shouldBe ShellTab.Start
+                navigator.selected shouldBe ShellTab.Home
+            }
+
+            it("returns to Library when Library comes first in the bar") {
+                val navigator = sut(selected = ShellTab.You, bar = ShellTab.LibraryFirstBar)
+
+                navigator.back() shouldBe true
+
+                navigator.selected shouldBe ShellTab.Library
             }
         }
 
         context("when at the start tab's root") {
             it("reports nowhere to go") {
-                sut(selected = ShellTab.Start).back() shouldBe false
+                sut(selected = ShellTab.Home).back() shouldBe false
             }
         }
     }
@@ -312,7 +377,7 @@ class ShellNavigatorTest : DescribeSpec({
 
         it("#349 TC-2: lands on the tab that opened it") {
             val stacks = rootStacks()
-            val asking = randomEnum<ShellTab>()
+            val asking = barTab()
             val route = SeriesDetailsRoute(randomLong(), randomString())
             val navigator = sut(stacks, tabOtherThan(asking))
 
@@ -323,7 +388,7 @@ class ShellNavigatorTest : DescribeSpec({
 
         it("#349 TC-2: leaves the other tabs' stacks alone") {
             val stacks = rootStacks()
-            val asking = randomEnum<ShellTab>()
+            val asking = barTab()
             val navigator = sut(stacks, tabOtherThan(asking))
 
             navigator.navigateTo(SeriesDetailsRoute(randomLong(), randomString()), asking)
@@ -334,7 +399,7 @@ class ShellNavigatorTest : DescribeSpec({
 
         it("#349 TC-2: a double tap pushes nothing") {
             val stacks = rootStacks()
-            val tab = randomEnum<ShellTab>()
+            val tab = barTab()
             val id = randomLong()
             val name = randomString()
             val navigator = sut(stacks, tab)
@@ -350,7 +415,7 @@ class ShellNavigatorTest : DescribeSpec({
 
             it("#349 TC-2: pushes another series page for the same series") {
                 val stacks = rootStacks()
-                val tab = randomEnum<ShellTab>()
+                val tab = barTab()
                 val id = randomLong()
                 val name = randomString()
                 val navigator = sut(stacks, tab)
@@ -365,7 +430,7 @@ class ShellNavigatorTest : DescribeSpec({
 
             it("#349 TC-2: gives the repeated page its own instance") {
                 val stacks = rootStacks()
-                val tab = randomEnum<ShellTab>()
+                val tab = barTab()
                 val id = randomLong()
                 val name = randomString()
                 val navigator = sut(stacks, tab)
@@ -381,7 +446,7 @@ class ShellNavigatorTest : DescribeSpec({
 
             it("#349 TC-2: one back returns to Book Details") {
                 val stacks = rootStacks()
-                val tab = randomEnum<ShellTab>()
+                val tab = barTab()
                 val id = randomLong()
                 val name = randomString()
                 val book = BookDetailRoute(randomString())

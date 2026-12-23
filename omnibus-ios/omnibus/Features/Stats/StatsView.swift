@@ -22,9 +22,16 @@ struct StatsView: View {
     /// summary the write has already invalidated.
     @Binding var path: [Destination]
 
-    init(path: Binding<[Destination]>) {
+    /// Whether this screen is a tab's root and owns its navigation stack. Pushed from Home it
+    /// is not, and a nested stack would draw a second navigation layer.
+    private let stacked: Bool
+
+    init(path: Binding<[Destination]>, stacked: Bool = true) {
         _path = path
+        self.stacked = stacked
     }
+
+    @Environment(\.openDestination) private var openDestination
 
     @Environment(\.palette) private var palette
 
@@ -68,31 +75,7 @@ struct StatsView: View {
     @State private var hasAppeared = false
 
     var body: some View {
-        NavigationStack(path: $path) {
-            // A spread wherever there is room for one: the glance on the
-            // leading page, the period bands on the trailing one, each
-            // scrolling alone so a band header still pins inside the page it
-            // governs. Kept while a reader switch reloads, so the masthead and
-            // its picker aren't rebuilt and neither page loses its place.
-            SpreadPages(spreads: failure != .notSharing) {
-                page {
-                    masthead
-                    if let summary { glance(summary) } else { pending }
-                }
-            } trailing: { headerHeight in
-                page {
-                    // Level with the streak beside it, below the masthead.
-                    Color.clear.frame(height: headerHeight)
-                    if let summary { bands(summary) }
-                }
-            } column: {
-                page { column }
-            }
-            .background(ScreenBackground())
-            .toolbar(.hidden, for: .navigationBar)
-            .topEdgeScrim()
-            .withDestinations()
-        }
+        container
         .task {
             await load()
             await loadReaders()
@@ -119,7 +102,7 @@ struct StatsView: View {
         .sheet(item: $drill) { metric in
             if let summary {
                 StatsDrillInSheet(metric: metric, summary: summary) { uuid in
-                    path.append(.book(uuid: uuid))
+                    openDestination(.book(uuid: uuid))
                 }
             }
         }
@@ -146,6 +129,43 @@ struct StatsView: View {
     }
 
     // MARK: - The screen
+
+    /// The screen in its own stack as a tab's root, or bare where Home has pushed it.
+    @ViewBuilder
+    private var container: some View {
+        if stacked {
+            NavigationStack(path: $path) { screen.withDestinations() }
+        } else {
+            screen
+        }
+    }
+
+    private var screen: some View {
+        // A spread wherever there is room for one: the glance on the
+        // leading page, the period bands on the trailing one, each
+        // scrolling alone so a band header still pins inside the page it
+        // governs. Kept while a reader switch reloads, so the masthead and
+        // its picker aren't rebuilt and neither page loses its place.
+        SpreadPages(spreads: failure != .notSharing) {
+            page {
+                masthead
+                if let summary { glance(summary) } else { pending }
+            }
+        } trailing: { headerHeight in
+            page {
+                // Level with the streak beside it, below the masthead.
+                Color.clear.frame(height: headerHeight)
+                if let summary { bands(summary) }
+            }
+        } column: {
+            page { column }
+        }
+        .background(ScreenBackground())
+        // Pushed, it keeps the system bar for the way back.
+        .toolbar(stacked ? .hidden : .automatic, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .topEdgeScrim()
+    }
 
     /// The whole page as one column: the masthead, then whichever state it is in.
     /// The masthead is outside every state branch, so a refusal or an error for

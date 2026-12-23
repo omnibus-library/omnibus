@@ -13,8 +13,8 @@ use axum::{
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
 use omnibus_db::auth::{self as auth_db, AuthError, NewSession, SessionKind};
 use omnibus_shared::{
-    ChangePasswordRequest, LoginRequest, LoginResponse, RegisterRequest, RegistrationStatus,
-    SessionView, UserSummary,
+    ChangePasswordRequest, DeleteAccountRequest, LoginRequest, LoginResponse, RegisterRequest,
+    RegistrationStatus, SessionView, UserSummary,
 };
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -39,6 +39,7 @@ pub fn auth_routes() -> OpenApiRouter<AppState> {
         .routes(routes!(get_sessions_handler))
         .routes(routes!(delete_session_handler))
         .routes(routes!(change_password_handler))
+        .routes(routes!(delete_account_handler))
         .routes(routes!(
             super::api_tokens::get_api_tokens_handler,
             super::api_tokens::post_api_token_handler
@@ -94,6 +95,25 @@ fn user_summary(u: &auth_db::User, book_requests: bool) -> UserSummary {
     }
 }
 
+/// `429` carrying `body` and a `Retry-After` of the seconds left until `until_unix`.
+fn locked_response(until_unix: i64, body: &'static str) -> Response {
+    // Fall open at `until_unix` if SystemTime is unreadable or
+    // doesn't fit i64 — that makes `retry_after = 0` rather than
+    // an enormous header that prolongs the lockout for a clock
+    // glitch the client didn't cause.
+    let now_unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .and_then(|d| i64::try_from(d.as_secs()).ok())
+        .unwrap_or(until_unix);
+    let retry_after = until_unix.saturating_sub(now_unix).max(0);
+    let mut headers = HeaderMap::new();
+    if let Ok(v) = retry_after.to_string().parse() {
+        headers.insert(header::RETRY_AFTER, v);
+    }
+    (StatusCode::TOO_MANY_REQUESTS, headers, body).into_response()
+}
+
 fn auth_error_to_response(e: AuthError) -> Response {
     match e {
         AuthError::InvalidCredentials => {
@@ -104,26 +124,7 @@ fn auth_error_to_response(e: AuthError) -> Response {
         // locked row, so this 429 confirms nothing about whether a username
         // exists. The generic body is kept anyway.
         AuthError::AccountLocked { until_unix } => {
-            // Fall open at `until_unix` if SystemTime is unreadable or
-            // doesn't fit i64 — that makes `retry_after = 0` rather than
-            // an enormous header that prolongs the lockout for a clock
-            // glitch the client didn't cause.
-            let now_unix = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .ok()
-                .and_then(|d| i64::try_from(d.as_secs()).ok())
-                .unwrap_or(until_unix);
-            let retry_after = until_unix.saturating_sub(now_unix).max(0);
-            let mut headers = HeaderMap::new();
-            if let Ok(v) = retry_after.to_string().parse() {
-                headers.insert(header::RETRY_AFTER, v);
-            }
-            (
-                StatusCode::TOO_MANY_REQUESTS,
-                headers,
-                "invalid credentials",
-            )
-                .into_response()
+            locked_response(until_unix, "invalid credentials")
         }
         // The one credential oracle left standing, deliberately: a sign-up
         // form cannot work without telling the caller the name is taken.
@@ -133,7 +134,7 @@ fn auth_error_to_response(e: AuthError) -> Response {
         // admin user-management surface (`backend::users`) owns these.
         AuthError::UserNotFound => (StatusCode::NOT_FOUND, "user not found").into_response(),
         AuthError::LastAdmin => {
-            (StatusCode::CONFLICT, "cannot remove the last administrator").into_response()
+            (StatusCode::CONFLICT, "Cannot remove the last administrator").into_response()
         }
         AuthError::Validation(msg) => (StatusCode::BAD_REQUEST, msg).into_response(),
         AuthError::RegistrationDisabled => {
@@ -592,6 +593,80 @@ async fn change_password_handler(
         Err(AuthError::InvalidCredentials) => {
             (StatusCode::FORBIDDEN, "current password is incorrect").into_response()
         }
+        Err(e) => auth_error_to_response(e),
+    }
+}
+
+/// Delete your account
+///
+/// Deletes your account on this library right away and for good. It can't be undone, and the
+/// response signs you out. Send your password to confirm: a wrong one deletes nothing and
+/// counts toward the same lockout as signing in.
+///
+/// Removed with it: your reading progress, stats and goals, bookmarks, highlights and notes
+/// (including ones shared with clubs), journal, reviews and their share links, shelves and
+/// wishlist, book requests, club memberships (a club you own passes to its earliest member),
+/// avatar, preferences, sessions, API tokens, Kobo devices and KOReader sync key. Metadata
+/// edits and merges you made, books you added to other readers' shelves, physical copies and
+/// books you suggested to clubs stay, with your name taken off.
+///
+/// Sign in with your password to call it: an API token, HTTP Basic or an admin signed in as
+/// you can't. It works whether or not registration is open.
+#[utoipa::path(
+    delete,
+    path = "/api/auth/account",
+    tag = "Auth",
+    operation_id = "delete_account",
+    request_body = DeleteAccountRequest,
+    responses(
+        (status = 204, description = "The account is deleted and the session cookie is cleared."),
+        (status = 403, description = "`password` is wrong, an admin is signed in as you, or the request is authenticated by an API token or HTTP Basic rather than a session. The body says which."),
+        (status = 409, description = "You are the only administrator. Make another reader an admin first."),
+        (status = 429, description = "Too many wrong passwords: the account is locked for the number of seconds in `Retry-After`, and nothing is checked until then.",
+            headers(("Retry-After" = i64, description = "Seconds until the account unlocks."))),
+    ),
+)]
+async fn delete_account_handler(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Json(body): Json<DeleteAccountRequest>,
+) -> Response {
+    // Both guards run before the password, so neither can count toward the reader's lockout.
+    if user.impersonator_id.is_some() {
+        return (
+            StatusCode::FORBIDDEN,
+            "End the impersonation before deleting this account.",
+        )
+            .into_response();
+    }
+    if !matches!(user.session_kind, SessionKind::Cookie | SessionKind::Bearer) {
+        return (
+            StatusCode::FORBIDDEN,
+            "Sign in with your password to delete your account.",
+        )
+            .into_response();
+    }
+    match auth_db::confirm_password(state.pool(), user.id, &body.password).await {
+        Ok(()) => {}
+        // Not 401: the caller is signed in, and a client reads 401 as a dead session.
+        Err(AuthError::InvalidCredentials) => {
+            return (StatusCode::FORBIDDEN, "Password is incorrect.").into_response();
+        }
+        // The caller is signed in as this account, so its lock is no secret.
+        Err(AuthError::AccountLocked { until_unix }) => {
+            return locked_response(
+                until_unix,
+                "Account locked after too many failed password attempts",
+            );
+        }
+        Err(e) => return auth_error_to_response(e),
+    }
+    match auth_db::delete_user(state.pool(), user.id).await {
+        Ok(()) => (
+            StatusCode::NO_CONTENT,
+            CookieJar::new().add(cleared_cookie()),
+        )
+            .into_response(),
         Err(e) => auth_error_to_response(e),
     }
 }

@@ -22,6 +22,7 @@ internal data class ShelfDetailDto(
     val ownerUsername: String = "",
     @SerialName("owner_has_avatar")
     val ownerHasAvatar: Boolean = false,
+    val favorite: Boolean = false,
     val kind: String = "",
     val name: String = "",
     val description: String? = null,
@@ -62,6 +63,7 @@ internal data class ShelfDetailDto(
                 accent = accent,
                 bookCount = bookCount,
                 ownerHasAvatar = ownerHasAvatar,
+                favorite = favorite,
             ),
             description = description?.takeIf { it.isNotBlank() },
             rules = toDomain(),

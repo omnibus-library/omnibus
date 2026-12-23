@@ -313,4 +313,55 @@ class DefaultSeriesRepositoryTest : DescribeSpec({
             }
         }
     }
+
+    describe("the series in progress") {
+        val body = """
+            [{"id":4,"name":"The Expanse","sort":null,"book_count":2,
+              "books":[{"id":1,"unique_identifier":"b-1","filename":"1.epub","title":"Leviathan Wakes","series_index":"1","formats":null},
+                       {"id":2,"unique_identifier":"b-2","filename":"2.epub","title":"Caliban's War","series_index":"2"}],
+              "reading":[{"book_uuid":"b-1","status":"finished","reading_status":"finished","percent":100},
+                         {"book_uuid":"b-2","status":"reading","reading_status":"reading","percent":12}],
+              "hidden_from_home":false,"next_book_uuid":"b-2","last_read_at":99}]
+        """
+
+        it("GETs api/series/in-progress, with each book's status and the book to open next") {
+            withMockServer(reply(200, body)) { server ->
+                val result = sut(server.url("/")).inProgress()
+
+                val series = (result as SeriesInProgressResult.Success).series.single()
+                series.id shouldBe 4
+                series.name shouldBe "The Expanse"
+                series.books.map { it.uuid } shouldBe listOf("b-1", "b-2")
+                series.read shouldBe setOf("b-1")
+                series.started shouldBe setOf("b-1", "b-2")
+                series.nextBookUuid shouldBe "b-2"
+                server.takeRequest().url.encodedPath shouldBe "/api/series/in-progress"
+            }
+        }
+
+        it("counts a book with no reading entry as neither read nor started") {
+            val bare = """[{"id":4,"name":"S","books":[{"id":1,"unique_identifier":"b-1","filename":"1"}],"next_book_uuid":"b-1"}]"""
+
+            withMockServer(reply(200, bare)) { server ->
+                val series = (sut(server.url("/")).inProgress() as SeriesInProgressResult.Success).series.single()
+
+                listOf(series.read, series.started) shouldBe listOf(emptySet<String>(), emptySet<String>())
+            }
+        }
+
+        it("fails for a 401, and for a body that isn't a list of series") {
+            withMockServer(reply(401), reply(200, """{"series":[]}""")) { server ->
+                val repository = sut(server.url("/"))
+
+                listOf(repository.inProgress(), repository.inProgress()) shouldBe listOf(
+                    SeriesInProgressResult.Failure(SeriesError.SessionExpired),
+                    SeriesInProgressResult.Failure(SeriesError.UnexpectedResponse),
+                )
+            }
+        }
+
+        it("answers NoServer when no server is saved") {
+            sut(baseUrl = null).inProgress() shouldBe SeriesInProgressResult.NoServer
+        }
+    }
 })

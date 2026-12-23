@@ -58,6 +58,7 @@ import com.omnibus.omnibus.data.library.Creator
 import com.omnibus.omnibus.data.library.LibraryCategory
 import com.omnibus.omnibus.data.library.LibraryError
 import com.omnibus.omnibus.data.library.LibrarySort
+import com.omnibus.omnibus.data.library.LibrarySortPreference
 import com.omnibus.omnibus.data.library.ProgressFormat
 import com.omnibus.omnibus.data.library.SortDirection
 import com.omnibus.omnibus.feature.bookdetail.transition.BookCoverOrigin
@@ -143,6 +144,8 @@ private val GRID_BOTTOM_GAP = 40.dp
  * @param onOpenPlayer Called with the book's uuid and saved file id when a Continue card resumes listening.
  * @param onOpenSeries Called with the series id and name when an unfolded series' "Series page" is tapped.
  * @param onOpenShelves Called when the Shelves rail's All link is tapped.
+ * @param requestedSort The sort a Library widget on Home asked the Library to open in, or null when none did.
+ * @param onRequestedSortApplied Called once [requestedSort] has been handed to the Library, so the caller clears it.
  */
 @Composable
 fun LibraryScreen(
@@ -154,9 +157,21 @@ fun LibraryScreen(
     onOpenShelves: () -> Unit = {},
     onOpenShelf: (Long) -> Unit = {},
     onOpenScanner: () -> Unit = {},
+    notice: String? = null,
+    onNoticeShown: () -> Unit = {},
+    requestedSort: LibrarySortPreference? = null,
+    onRequestedSortApplied: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    // A Library widget on Home asked for a sort: apply it once, then say so, so it isn't applied again.
+    LaunchedEffect(requestedSort) {
+        requestedSort?.let {
+            viewModel.applyRequestedSort(it)
+            onRequestedSortApplied()
+        }
+    }
     val gridState = rememberLazyGridState()
     val continueState = rememberContinueCarouselState(cardCount = { uiState.continueCards.size })
 
@@ -192,6 +207,8 @@ fun LibraryScreen(
         onOpenPlayer = onOpenPlayer,
         onResumeHandled = viewModel::resumeHandled,
         onUnavailableDismissed = viewModel::unavailableDismissed,
+        notice = notice,
+        onNoticeShown = onNoticeShown,
     )
 }
 
@@ -226,6 +243,8 @@ fun LibraryScreen(
  * @param onAddBooksClosed Called when the Add books sheet closes, by Done, an option, Back, the scrim or a swipe.
  * @param onOpenScanner Called when Scan a barcode is chosen on the Add books sheet, after the sheet has closed.
  * @param reducedMotion Whether the system asks for no animation. Tests pass it to force either path.
+ * @param notice A finished sentence to tell the reader once, in the snackbar. Null when there is none.
+ * @param onNoticeShown Called once [notice] has been handed to the snackbar, so the caller clears it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -261,6 +280,8 @@ internal fun LibraryScreenContent(
     onAddBooksClosed: () -> Unit = {},
     onOpenScanner: () -> Unit = {},
     reducedMotion: Boolean = rememberReducedMotion(),
+    notice: String? = null,
+    onNoticeShown: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
 
@@ -271,6 +292,13 @@ internal fun LibraryScreenContent(
     LaunchedEffect(uiState.transientError) {
         val message = transientMessage ?: return@LaunchedEffect
         onTransientErrorShown()
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
+    // Handed back as soon as it is shown, so a recomposition or a return to this tab can't show it twice.
+    LaunchedEffect(notice) {
+        val message = notice ?: return@LaunchedEffect
+        onNoticeShown()
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
 

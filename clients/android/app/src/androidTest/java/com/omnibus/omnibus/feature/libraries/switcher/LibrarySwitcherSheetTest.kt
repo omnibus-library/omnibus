@@ -51,7 +51,7 @@ class LibrarySwitcherSheetTest {
             OmnibusTheme(darkTheme = true) {
                 LibrarySwitcherLayout(
                     libraries = libraries,
-                    onLibraryClick = ::closeOnCurrent,
+                    onLibraryClick = { library, close -> switchOrClose(library, close) {} },
                     onDismiss = onDismiss,
                     centered = centered,
                 )
@@ -94,20 +94,6 @@ class LibrarySwitcherSheetTest {
             .performScrollToNode(hasTestTag(LibraryRowTestTags.row("lib40")))
         rule.onNodeWithTag(LibraryRowTestTags.row("lib40")).assertIsDisplayed()
         rule.onNodeWithTag(LibrarySwitcherTestTags.TITLE).assertIsDisplayed()
-    }
-
-    // TC-6 (AC3)
-    @Test
-    fun issue367_tc6_tappingTheOpenLibraryClosesTheSheet() {
-        var dismissals = 0
-        showSheet(three, centered = false, onDismiss = { dismissals++ })
-
-        rule.onNodeWithTag(LibraryRowTestTags.row("work")).performClick()
-        rule.waitForIdle()
-        assertEquals("Another library should not close the sheet before switching exists", 0, dismissals)
-
-        rule.onNodeWithTag(LibraryRowTestTags.row("home")).performClick()
-        rule.waitUntil(timeoutMillis = 5_000) { dismissals == 1 }
     }
 
     // TC-7 (AC4): at a density that makes any window 800dp wide, so the cap applies on a narrow device too

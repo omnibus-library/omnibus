@@ -36,9 +36,19 @@ turn up something cosmetic that no assertion would catch.
    - **Rate it.** Set a rating, confirm it takes, reload and confirm it stuck.
      Then clear it, confirm the clear sticks, and set it once more — leave a
      rating behind, because the audit reconciles against one.
-   - **Set a read status.** The three states are **Unread**, **Reading** and
-     **Finished** — there is no "want" here; the wishlist is a separate thing
-     reached through the nav's Add menu. Move between them and watch the home page.
+   - **Set a read status.** The menu lists **Unread**, **Want to read**,
+     **Reading**, **Rereading**, **Finished** and **DNF**, in that order;
+     Rereading appears only once the book has a finished read, and a screen
+     reader hears DNF as "Did not finish". Want to read is a status, not the
+     wishlist (that is reached through the nav's Add menu). Move between them
+     and watch the home page and the reads line under **Your reading**
+     ("2 reads · Finished May 17, 2026"). On a finished book, Reading,
+     Rereading and the hero's **Read again** ask "Start a reread?" first;
+     confirm it both ticked and unticked on "Start from the beginning".
+   - **Look through the reading log** under Your reading, once the book has a
+     read: pick an older read and check only its sessions show, and delete a
+     read you made in this run. The dialog mentions stats only for a finished
+     read; afterwards the status and the reads line follow the reads left.
    - **Follow every link the page offers**, and confirm each destination is
      about the thing you clicked. The page can carry all of these; say which
      it had, and journal `nav.follow` for each one you took:
@@ -102,6 +112,10 @@ held; the audit does not check it.
 - The page renders completely, with no missing sections or placeholder text.
 - Every field is plausible for the book it describes.
 - Rating and read status take effect immediately and survive a reload.
+- The status shown after a choice is the one the server worked out: Reading
+  on a finished book shows Rereading.
+- The reads line counts every read and dates the one the status calls for;
+  a deleted read leaves the log, the count and the status at once.
 - Links go where their label says — every one you found, not just the first.
 - Every tab opens and shows what its name says.
 
@@ -125,10 +139,15 @@ held; the audit does not check it.
   slow. An empty suggestions panel is not a finding; an error in it is.
 - **Another agent may have edited this book's metadata a moment ago.** Fields
   changing between two visits is expected in a shared library.
-- Read status changes move a book **off** the continue surface (Finished
-  removes it) but do not necessarily put one **on**: marking a never-opened book
-  as Reading adds nothing, because the surface is driven by reading progress.
-  Both directions are correct.
+- Read status changes move a book **off** the continue surface (Finished and
+  DNF remove it) but do not necessarily put one **on**: marking a never-opened
+  book as Reading adds nothing, because the surface is driven by reading
+  progress. Both directions are correct.
+- Switching straight back from a status you picked by mistake (Reading, then
+  Unread, with no reading between) leaves no read behind: the log stays empty
+  and the reads line absent. Correct.
+- Opening a finished book and reading a page does not start a reread; only
+  five minutes of reading after moving on, or a point of progress, does.
 - The open tab is not in the address: a reload, or coming back to the book,
   opens on Overview again. Correct.
 - On iOS the series name is plain text, not a link, and there is no control

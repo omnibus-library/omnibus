@@ -1,16 +1,20 @@
 use sqlx::SqlitePool;
 
+use crate::requests::test_support::update;
 use crate::test_support::seed_user;
+use crate::{create_fileless_book, FilelessBook};
 
 use super::super::prowlarr::ProwlarrRelease;
 use super::super::rank::Rejection;
 use super::*;
 
 mod change;
+mod given_up;
 mod handoff;
 mod list;
 mod new_book;
 mod notify;
+mod summary;
 
 const MAX_LIVE: i64 = 5;
 
@@ -23,6 +27,32 @@ async fn request_count(pool: &SqlitePool) -> i64 {
         .fetch_one(pool)
         .await
         .unwrap()
+}
+
+/// A fileless book titled `title`: its uuid.
+async fn seed_book(pool: &SqlitePool, title: &str) -> String {
+    create_fileless_book(
+        pool,
+        FilelessBook {
+            title: title.to_string(),
+            authors: vec!["Bram Stoker".to_string()],
+            isbn: None,
+            pubdate: None,
+            description: None,
+            cover: None,
+        },
+    )
+    .await
+    .unwrap()
+}
+
+/// An ebook request by `user` for `book_uuid`, still looking: its id.
+async fn seed_request(pool: &SqlitePool, user: i64, book_uuid: &str) -> i64 {
+    start(pool, user, book_uuid, RequestKind::Ebook, MAX_LIVE)
+        .await
+        .unwrap()
+        .request
+        .id
 }
 
 async fn seed_result(pool: &SqlitePool, request_id: i64, title: &str, score: f64, rejected: i64) {
@@ -638,6 +668,49 @@ mod restart {
     }
 
     #[tokio::test]
+    async fn refuses_a_not_found_request_once_the_reader_asked_for_the_same_book_again() {
+        let pool = pool().await;
+        let ada = seed_user(&pool, "ada").await;
+        let first = start(&pool, ada, "book-1", RequestKind::Ebook, 5)
+            .await
+            .unwrap()
+            .request
+            .id;
+        update(&pool, first, "state = 'stuck', stuck_reason = 'not_found'").await;
+        let second = start(&pool, ada, "book-1", RequestKind::Ebook, 5)
+            .await
+            .unwrap();
+
+        let result = restart(&pool, first, NOW, MAX_LIVE).await;
+
+        assert!(second.created);
+        assert!(matches!(result, Err(RequestError::WrongState)));
+        assert_eq!(state_of(&pool, first).await.state, RequestState::Stuck);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_stopped_download_once_the_reader_asked_for_the_same_book_again() {
+        let pool = pool().await;
+        let (first, _, _) = on_its_way_with_two_versions(&pool).await;
+        update(
+            &pool,
+            first,
+            "state = 'stuck', stuck_reason = 'stopped_moving'",
+        )
+        .await;
+        let ada = state_of(&pool, first).await.user_id;
+        let second = start(&pool, ada, "book-1", RequestKind::Ebook, 5)
+            .await
+            .unwrap();
+
+        let result = restart(&pool, first, NOW, MAX_LIVE).await;
+
+        assert!(second.created);
+        assert!(matches!(result, Err(RequestError::WrongState)));
+        assert_eq!(state_of(&pool, first).await.state, RequestState::Stuck);
+    }
+
+    #[tokio::test]
     async fn restarts_a_request_still_looking() {
         let pool = pool().await;
         let id = start_looking(&pool).await;
@@ -789,6 +862,16 @@ mod database_failure {
         pool.close().await;
 
         let result = list(&pool, ListFilter::default()).await;
+
+        assert!(matches!(result, Err(RequestError::Db(_))));
+    }
+
+    #[tokio::test]
+    async fn summary_propagates_a_db_error_when_the_pool_is_closed() {
+        let pool = pool().await;
+        pool.close().await;
+
+        let result = summary(&pool, None, NOW).await;
 
         assert!(matches!(result, Err(RequestError::Db(_))));
     }

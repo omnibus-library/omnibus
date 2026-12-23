@@ -109,7 +109,10 @@ export function RecentlyFinishedCard({ books }: { books: FinishedBook[] }) {
       ) : (
         <div className="st-finished-list">
           {books.slice(0, 4).map((book) => (
-            <FinishedRow key={book.book_uuid} book={book} />
+            <FinishedRow
+              key={`${book.book_uuid}-${book.finished_at}`}
+              book={book}
+            />
           ))}
         </div>
       )}

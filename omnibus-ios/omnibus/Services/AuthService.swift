@@ -92,6 +92,24 @@ enum AuthService {
         await OfflineStore.shared.cacheDelete(CacheKey.me)
     }
 
+    #if DEBUG
+    /// Launch argument that makes `deleteAccount` succeed without a request, so
+    /// omnibusUITests can drive the wipe and the sign-in notice with no server.
+    static let uiTestDeleteSucceedsArgument = "--uitest-delete-account-succeeds"
+    #endif
+
+    /// Delete the caller's account for good, confirmed by their password. A
+    /// command, never queued (rule 08): offline it throws `.offline`.
+    static func deleteAccount(password: String) async throws {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains(uiTestDeleteSucceedsArgument) { return }
+        #endif
+        struct Body: Encodable { let password: String }
+        _ = try await APIClient.shared.sendReturningData(
+            path: "/api/auth/account", method: "DELETE", body: Body(password: password)
+        )
+    }
+
     /// Probe a server URL before saving it, so the Connect screen can tell
     /// "wrong address" from "wrong password".
     static func probe(serverURL: String) async -> Result<String?, APIError> {

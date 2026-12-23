@@ -104,14 +104,14 @@ class ReSignInScreenTest {
         rule.runOnIdle { assertEquals(listOf("hoon" to "secret"), attempts) }
     }
 
-    // #372 TC-19 (R8)
+    // #372 TC-19 (R8): which failure shows which message is LoginErrorTest's; this proves re-sign-in shows them as
+    // the sign-in form, through the one message that differs from the register form's.
     @Test
-    fun issue372_tc19_failuresShowTheNormalSignInMessages() {
-        val uiState = mutableStateOf(LoginUIState(serverAddress = address))
+    fun issue372_tc19_aFailureShowsTheSignInFormsMessage() {
         rule.setContent {
             OmnibusTheme(darkTheme = true) {
                 ReSignInContent(
-                    uiState = uiState.value,
+                    uiState = LoginUIState(loginStatus = LoginStatus.TOO_MANY_ATTEMPTS, serverAddress = address),
                     library = mum,
                     onSignIn = { _, _ -> },
                     onSwitchLibrary = null,
@@ -119,17 +119,7 @@ class ReSignInScreenTest {
             }
         }
 
-        val failures = listOf(
-            LoginStatus.INVALID_CREDENTIALS to string(R.string.login_error_invalid_credentials),
-            LoginStatus.TOO_MANY_ATTEMPTS to string(R.string.login_error_too_many_attempts),
-            LoginStatus.SERVER_UNREACHABLE to string(R.string.login_error_unreachable, "10.0.0.12:3000"),
-            LoginStatus.SERVER_ERROR to string(R.string.login_error_server),
-        )
-        failures.forEach { (status, message) ->
-            rule.runOnIdle { uiState.value = LoginUIState(loginStatus = status, serverAddress = address) }
-
-            rule.onNodeWithText(message).assertIsDisplayed()
-        }
+        rule.onNodeWithText(string(R.string.login_error_too_many_attempts)).assertIsDisplayed()
     }
 
     // #372 TC-20 (AC5, AC8)

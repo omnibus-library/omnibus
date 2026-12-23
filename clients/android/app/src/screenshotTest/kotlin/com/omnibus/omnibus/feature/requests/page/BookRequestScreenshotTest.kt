@@ -236,6 +236,14 @@ fun RequestStuckNotFoundTwoPane() {
 @Preview(name = "Light", widthDp = 411, heightDp = 891)
 @Preview(name = "Dark", widthDp = 411, heightDp = 891, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
+fun RequestStuckNotFoundAskerPhone() {
+    PageShot(shotPage(listOf(shotRequest(RequestState.Stuck, stuckReason = StuckReason.NotFound)), viewer = ShotAsker))
+}
+
+@PreviewTest
+@Preview(name = "Light", widthDp = 411, heightDp = 891)
+@Preview(name = "Dark", widthDp = 411, heightDp = 891, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
 fun RequestStuckStoppedPhone() {
     PageShot(shotPage(listOf(shotRequest(RequestState.Stuck, stuckReason = StuckReason.StoppedMoving, stuckDetail = "qBittorrent made no progress for 12 hours", chosen = 1, progress = 0.4, versions = shotVersions().take(1)))))
 }

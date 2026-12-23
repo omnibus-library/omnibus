@@ -73,16 +73,7 @@ async fn finish_journal(pool: &SqlitePool, user: i64, uuid: &str, created_at: i6
 }
 
 async fn finish_read_status(pool: &SqlitePool, user: i64, uuid: &str, finished_at: i64) {
-    sqlx::query(
-        "INSERT INTO book_read_status (user_id, book_uuid, status, finished_at)
-         VALUES (?, ?, 'finished', ?)",
-    )
-    .bind(user)
-    .bind(uuid)
-    .bind(finished_at)
-    .execute(pool)
-    .await
-    .unwrap();
+    crate::test_support::seed_finished_read(pool, user, uuid, finished_at).await;
 }
 
 async fn listen_session(pool: &SqlitePool, user: i64, uuid: &str, started_at: i64, secs: i64) {

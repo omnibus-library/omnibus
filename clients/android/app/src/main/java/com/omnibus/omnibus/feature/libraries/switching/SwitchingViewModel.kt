@@ -268,8 +268,9 @@ class SwitchingViewModel @AssistedInject constructor(
 
     // #374
     /**
-     * The start of removing the active library: [switch]'s sync, with the most recently used other library as the
-     * target. With no other library, the target is the removed one, and [fadeOut] commits the removal itself.
+     * The start of removing the active library: [switch]'s sync (skipped when its account was deleted), with the most
+     * recently used other library as the target. With no other library, the target is the removed one, and [fadeOut]
+     * commits the removal itself.
      */
     private suspend fun removeActive() {
         val all = libraries.getLibrariesFlow().first()
@@ -290,7 +291,8 @@ class SwitchingViewModel @AssistedInject constructor(
             )
         }
 
-        if (!sync.hasUnsyncedChanges()) {
+        // The server deleted this account, so its queued writes could only be refused: they are dropped, not sent.
+        if (route.accountDeleted || !sync.hasUnsyncedChanges()) {
             lift()
             return
         }
@@ -326,7 +328,7 @@ class SwitchingViewModel @AssistedInject constructor(
             )
         }
         if (_uiState.value.target == null) {
-            persistScope.launch { librarySwitch.commit(removed.id, SwitchKind.RemoveActive) }
+            persistScope.launch { librarySwitch.commit(removed.id, SwitchKind.RemoveActive, route.accountDeleted) }
             return false
         }
         return true
@@ -357,7 +359,7 @@ class SwitchingViewModel @AssistedInject constructor(
                 bookcase = it.bookcase.copy(transition = BookcaseTransition.Still),
             )
         }
-        persistScope.launch { librarySwitch.commit(to, route.kind) }
+        persistScope.launch { librarySwitch.commit(to, route.kind, route.accountDeleted) }
     }
 
     /** After the restart: waits for the target library and the session, then clears the pending opening. */

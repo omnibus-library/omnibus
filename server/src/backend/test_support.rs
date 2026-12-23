@@ -291,10 +291,8 @@ pub(crate) async fn seed_finished_book(
         .fetch_one(pool)
         .await
         .expect("the seeded book's uuid");
-    let finished = omnibus_shared::SetReadStatus {
-        book_uuid: uuid,
-        status: omnibus_shared::ReadStatus::Finished,
-    };
+    let finished =
+        omnibus_shared::SetReadStatus::legacy(uuid, omnibus_shared::ReadStatus::Finished);
     db::read_status::set_read_status(pool, user, &finished)
         .await
         .expect("mark the book finished");

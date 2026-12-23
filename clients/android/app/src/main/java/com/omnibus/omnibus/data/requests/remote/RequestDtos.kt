@@ -11,6 +11,7 @@ import com.omnibus.omnibus.data.requests.ReleaseProtocol
 import com.omnibus.omnibus.data.requests.RequestKind
 import com.omnibus.omnibus.data.requests.RequestListing
 import com.omnibus.omnibus.data.requests.RequestState
+import com.omnibus.omnibus.data.requests.RequestSummary
 import com.omnibus.omnibus.data.requests.RequestVersion
 import com.omnibus.omnibus.data.requests.ScanMatch
 import com.omnibus.omnibus.data.requests.ScanOutcomeKind
@@ -34,6 +35,20 @@ private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
 /** [body] as a JSON request body. */
 internal fun jsonBody(body: String): RequestBody = body.toRequestBody(JSON_MEDIA_TYPE)
+
+/** The counts of `GET api/requests/summary`. Every count is required, since the server always sends all seven. */
+@Serializable
+internal data class RequestSummaryDto(
+    val looking: Long,
+    val choose: Long,
+    val chosen: Long,
+    @SerialName("on_its_way") val onItsWay: Long,
+    val ready: Long,
+    val stuck: Long,
+    val cancelled: Long,
+) {
+    fun toDomain(): RequestSummary = RequestSummary(looking, choose, chosen, onItsWay, ready, stuck, cancelled)
+}
 
 @Serializable
 internal data class RequestVersionDto(

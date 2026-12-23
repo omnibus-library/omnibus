@@ -40,6 +40,7 @@ class StatsGridRowsTest : DescribeSpec({
 
     describe("the grid's rows") {
 
+        // Scenario: stats-page › Recap at 600dp
         it("splits the recap at 600dp into rows of 3, 2, 2, 3, 2 and 2") {
             statsGridRows(RECAP, 560, GAP) shouldBe listOf(3, 2, 2, 3, 2, 2)
         }

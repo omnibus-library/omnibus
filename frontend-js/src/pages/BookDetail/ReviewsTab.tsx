@@ -16,7 +16,7 @@ import "./ReviewsTab.css";
 
 /** Whether you have finished the book; unknown reads as not finished, so spoilers stay shut. */
 function useFinished(uuid: BookUuid) {
-  return useQuery(readStatusQuery(uuid)).data?.status === "finished";
+  return useQuery(readStatusQuery(uuid)).data?.hasFinishedRead === true;
 }
 
 /** The reviews, with the journal beside them (after them on a phone). The tab keeps the composer so the reviews loading can't close it. */

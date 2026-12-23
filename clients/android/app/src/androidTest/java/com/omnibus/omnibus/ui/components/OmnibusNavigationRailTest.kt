@@ -26,7 +26,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
-import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
@@ -52,7 +51,7 @@ class OmnibusNavigationRailTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private fun items() = ShellTab.entries.map {
+    private fun items() = ShellTab.Bar.map {
         OmnibusTabBarItem(context.getString(it.label), it.icon, it.selectedIcon)
     }
 
@@ -74,11 +73,15 @@ class OmnibusNavigationRailTest {
         assertEquals(insets.railWidthPx + insets.startInsetPx, rail.width, 1f)
     }
 
-    // TC-11
+    // TC-11, TC-13
     @Test
-    fun tc11c_everyTabStaysInsideTheEightyDpColumn() {
+    fun tc11c_everyTabIsAtLeast48dpAndStaysInsideTheEightyDpColumn() {
         val insets = renderEdgeToEdgeRail()
 
+        rule.onAllNodes(TAB).assertCountEquals(ShellTab.Bar.size)
+        for (index in ShellTab.Bar.indices) {
+            rule.onAllNodes(TAB)[index].assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        }
         val rail = rule.onNodeWithTag(RAIL_TAG).bounds()
         val columnLeft = rail.left + insets.startInsetPx
         val columnRight = columnLeft + insets.railWidthPx
@@ -104,16 +107,16 @@ class OmnibusNavigationRailTest {
     // TC-12
     @Test
     fun tc12_exposesTabsInAGroup() {
-        val labels = ShellTab.entries.map { context.getString(it.label) }
-        val searchIndex = ShellTab.entries.indexOf(ShellTab.Search)
+        val labels = ShellTab.Bar.map { context.getString(it.label) }
+        val searchIndex = ShellTab.Bar.indexOf(ShellTab.Search)
         rule.setContent {
             OmnibusTheme(darkTheme = true) {
                 OmnibusNavigationRail(items = items(), selectedIndex = searchIndex, onSelect = {})
             }
         }
 
-        rule.onAllNodes(TAB).assertCountEquals(ShellTab.entries.size)
-        rule.onAllNodes(TAB and hasParent(SELECTABLE_GROUP)).assertCountEquals(ShellTab.entries.size)
+        rule.onAllNodes(TAB).assertCountEquals(ShellTab.Bar.size)
+        rule.onAllNodes(TAB and hasParent(SELECTABLE_GROUP)).assertCountEquals(ShellTab.Bar.size)
         rule.onAllNodes(TAB and isSelected()).assertCountEquals(1)
         rule.onNode(TAB and isSelected()).assertTextEquals(labels[searchIndex])
         val shownLabels = rule.onAllNodes(TAB).fetchSemanticsNodes()
@@ -124,30 +127,12 @@ class OmnibusNavigationRailTest {
             .assertCountEquals(0)
     }
 
-    // TC-13
-    @Test
-    fun tc13_targetsAreAtLeast48dp() {
-        rule.setContent {
-            OmnibusTheme(darkTheme = true) {
-                OmnibusNavigationRail(items = items(), selectedIndex = 0, onSelect = {})
-            }
-        }
-
-        rule.onAllNodes(TAB).assertCountEquals(ShellTab.entries.size)
-        for (index in ShellTab.entries.indices) {
-            rule.onAllNodes(TAB)[index]
-                .assertWidthIsEqualTo(80.dp)
-                .assertWidthIsAtLeast(48.dp)
-                .assertHeightIsAtLeast(48.dp)
-        }
-    }
-
     // TC-14
     @Test
     fun tc14a_reTapReportsSelectionWithoutHaptic() {
         val selections = mutableListOf<Int>()
         val haptics = RecordingHaptics()
-        val searchIndex = ShellTab.entries.indexOf(ShellTab.Search)
+        val searchIndex = ShellTab.Bar.indexOf(ShellTab.Search)
         rule.setContent {
             CompositionLocalProvider(LocalHapticFeedback provides haptics) {
                 OmnibusTheme(darkTheme = true) {
@@ -167,7 +152,7 @@ class OmnibusNavigationRailTest {
     fun tc14b_newSelectionTicksOnce() {
         val selections = mutableListOf<Int>()
         val haptics = RecordingHaptics()
-        val statsIndex = ShellTab.entries.indexOf(ShellTab.Stats)
+        val youIndex = ShellTab.Bar.indexOf(ShellTab.You)
         rule.setContent {
             CompositionLocalProvider(LocalHapticFeedback provides haptics) {
                 OmnibusTheme(darkTheme = true) {
@@ -176,9 +161,9 @@ class OmnibusNavigationRailTest {
             }
         }
 
-        rule.onNode(TAB and hasText(context.getString(ShellTab.Stats.label))).performClick()
+        rule.onNode(TAB and hasText(context.getString(ShellTab.You.label))).performClick()
 
-        assertEquals(listOf(statsIndex), selections)
+        assertEquals(listOf(youIndex), selections)
         assertEquals(1, haptics.count)
     }
 

@@ -33,9 +33,20 @@ type Story = StoryObj<typeof meta>;
 export const Empty: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("button", { name: "Log in" })).toBeDisabled();
+    await expect(canvas.queryByRole("status")).toBeNull();
     await expect(canvas.getByText(/^omnibus · /)).toHaveTextContent(
       "omnibus · dev",
     );
+  },
+};
+
+export const ShowsTheDeletedAccountNotice: Story = {
+  parameters: { path: "/login?deleted=1" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("status")).toHaveTextContent(
+      "Your account was deleted.",
+    );
+    await expect(canvas.getByRole("button", { name: "Log in" })).toBeDisabled();
   },
 };
 

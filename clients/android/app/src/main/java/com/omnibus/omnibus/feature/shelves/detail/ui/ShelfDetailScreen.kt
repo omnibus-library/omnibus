@@ -69,6 +69,7 @@ import com.omnibus.omnibus.feature.bookdetail.transition.BookCoverOrigin
 import com.omnibus.omnibus.feature.bookdetail.transition.rememberBookCoverOpener
 import com.omnibus.omnibus.feature.library.ui.BookGrid
 import com.omnibus.omnibus.data.shelves.FilterClause
+import com.omnibus.omnibus.feature.shelves.detail.DeleteShelfMessage
 import com.omnibus.omnibus.feature.shelves.detail.ShelfContentState
 import com.omnibus.omnibus.feature.shelves.detail.facets.FacetRow
 import com.omnibus.omnibus.feature.shelves.detail.edit.EDIT_DIALOG_CENTERED_MIN_WIDTH
@@ -77,6 +78,7 @@ import com.omnibus.omnibus.feature.shelves.detail.facets.FacetSheet
 import com.omnibus.omnibus.feature.shelves.detail.ShelfDetailScreenState
 import com.omnibus.omnibus.feature.shelves.detail.ShelfDetailUIState
 import com.omnibus.omnibus.feature.shelves.detail.ShelfDetailViewModel
+import com.omnibus.omnibus.feature.shelves.detail.deleteShelfMessage
 import com.omnibus.omnibus.ui.components.ErrorStateView
 import com.omnibus.omnibus.ui.components.LoadingStateView
 import com.omnibus.omnibus.ui.components.OmnibusBackButton
@@ -462,14 +464,10 @@ internal fun ShelfDetailContent(
         }
 
         if (confirmDelete && identity != null) {
-            val count = identity.bookCount
-            val message = when {
-                count == 0L -> stringResource(R.string.shelf_detail_delete_empty)
-                count == 1L -> stringResource(R.string.shelf_detail_delete_one)
-                else -> {
-                    val n = count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                    pluralStringResource(R.plurals.shelf_detail_delete_many, n, n)
-                }
+            val message = when (val choice = deleteShelfMessage(identity.bookCount)) {
+                DeleteShelfMessage.Empty -> stringResource(R.string.shelf_detail_delete_empty)
+                DeleteShelfMessage.One -> stringResource(R.string.shelf_detail_delete_one)
+                is DeleteShelfMessage.Many -> pluralStringResource(R.plurals.shelf_detail_delete_many, choice.count, choice.count)
             }
             AlertDialog(
                 onDismissRequest = { confirmDelete = false },

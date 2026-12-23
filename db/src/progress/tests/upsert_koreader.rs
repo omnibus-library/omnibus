@@ -1,7 +1,7 @@
 //! `upsert_koreader_progress_tx`: the device's XPointer is stored verbatim beside
 //! the position, loses with it to a newer row, and any other writer clears it.
 
-use omnibus_shared::ProgressUpdate;
+use omnibus_shared::{ProgressUpdate, ReadOrigin};
 use sqlx::SqlitePool;
 
 use crate::init_db;
@@ -22,6 +22,7 @@ fn percent_update(uuid: &str, percent: i64, at: i64) -> ProgressUpdate {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(at),
+        read_client_id: None,
     }
 }
 
@@ -32,7 +33,7 @@ async fn put_koreader(
     xpointer: Option<&str>,
 ) {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
-    upsert_koreader_progress_tx(&mut tx, user, update, xpointer, None)
+    upsert_koreader_progress_tx(&mut tx, user, update, xpointer, None, ReadOrigin::Koreader)
         .await
         .unwrap();
     tx.commit().await.unwrap();

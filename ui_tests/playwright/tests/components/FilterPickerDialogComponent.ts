@@ -15,6 +15,7 @@ export const FILTER_FIELD_NAMES: Record<FilterField, string> = {
   author: "Author",
   series: "Series",
   format: "Format",
+  status: "Status",
 };
 
 const MODE_NAMES: Record<FilterMode, string> = {
@@ -68,7 +69,10 @@ export class FilterPickerDialogComponent extends BaseComponent {
   }
 
   async pick({ label, search }: FilterPick): Promise<void> {
-    await this.searchField.fill(search ?? "");
+    // The Status menu's six values have no search box.
+    if (search !== undefined || (await this.searchField.count()) > 0) {
+      await this.searchField.fill(search ?? "");
+    }
     await this.option(label).check();
   }
 

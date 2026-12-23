@@ -200,6 +200,15 @@ pub struct ChangePasswordRequest {
     pub new_password: String,
 }
 
+// Deliberately not `Debug`: it holds a plaintext password (see `LoginRequest`).
+/// The password `DELETE /api/auth/account` takes.
+#[derive(Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct DeleteAccountRequest {
+    /// Your password now, to prove it is you.
+    pub password: String,
+}
+
 /// Stands in for a session whose holder can't be named — one minted before
 /// migration `0088`, or a caller that sent no `User-Agent`. Lives beside the
 /// wire type rather than beside the labelling logic in `server::auth` because

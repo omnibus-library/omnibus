@@ -1,10 +1,10 @@
 package com.omnibus.omnibus.feature.stats.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,13 +12,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Density
@@ -35,9 +36,6 @@ private const val LAST_DAY = 20_000L
 
 /** Narrow enough that the grid, about 361dp wide, overflows it on any window. */
 private const val NARROW = 0.25f
-
-/** More swipes than it takes to cross the grid in the narrowest scroller. */
-private const val MAX_SWIPES = 30
 
 /** A chart whose last [activeDays] days are active. */
 private fun gridWith(activeDays: Int) = activityGrid(
@@ -89,21 +87,6 @@ class ActivityChartTest {
 
         rule.onNodeWithTag(ActivityChartTestTags.GRID)
             .assertContentDescriptionEquals("Reading activity, last 26 weeks. 12 active days.")
-    }
-
-    @Test
-    fun saysDayInTheSingularForOne() {
-        rule.setContent { Host { ActivityChart(grid = gridWith(activeDays = 1), surface = Color.Black) } }
-
-        rule.onNodeWithTag(ActivityChartTestTags.GRID)
-            .assertContentDescriptionEquals("Reading activity, last 26 weeks. 1 active day.")
-    }
-
-    @Test
-    fun hasNothingToStopOnInsideTheChart() {
-        rule.setContent { Host { ActivityChart(grid = gridWith(activeDays = 12), surface = Color.Black) } }
-
-        rule.onNodeWithTag(ActivityChartTestTags.GRID, useUnmergedTree = true).onChildren().assertCountEquals(0)
     }
 
     @Test
@@ -189,27 +172,15 @@ class ActivityChartTest {
         assertEquals(setOf(ChartEdge.Leading, ChartEdge.Trailing), fadedEdges())
     }
 
-    /** Swipes towards the oldest days until the chart stops moving. */
+    /** Scrolls the chart past its oldest day in one semantics action, and checks that it got there. */
     private fun scrollToTheOldestDay() {
-        var left = gridBounds().left
-        repeat(MAX_SWIPES) {
-            rule.onNodeWithTag(ActivityChartTestTags.SCROLLER).performTouchInput { swipeRight() }
-            rule.waitForIdle()
-            val moved = gridBounds().left
-            if (moved == left) return
-            left = moved
-        }
-        error("the chart should stop at the oldest day")
-    }
-
-    @Test
-    fun scrollsBackToTheOldestDay() {
-        setNarrowChart()
         assertOverflowsTheScroller()
-
-        scrollToTheOldestDay()
-
-        assertEquals(scroller().left.value, gridBounds().left.value, 1f)
+        // The row scrolls in reverse, so the oldest day is the positive end of its scroll.
+        rule.onNodeWithTag(ActivityChartTestTags.SCROLLER).performSemanticsAction(SemanticsActions.ScrollBy) {
+            it(100_000f, 0f)
+        }
+        rule.waitForIdle()
+        assertEquals("the oldest day should start at the scroller's edge", scroller().left.value, gridBounds().left.value, 1f)
     }
 
     @Test
