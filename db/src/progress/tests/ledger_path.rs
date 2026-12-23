@@ -38,6 +38,7 @@ fn epub_update(uuid: &str, cfi: &str, percent: Option<i64>, at: i64) -> Progress
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(at),
+        read_client_id: None,
     }
 }
 

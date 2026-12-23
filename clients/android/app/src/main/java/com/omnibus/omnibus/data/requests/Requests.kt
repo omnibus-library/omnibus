@@ -133,6 +133,30 @@ fun CurrentUser?.toRequestViewer(): RequestViewer = this?.let {
     RequestViewer(it.id, canStart = it.bookRequests && it.canStartRequests, canChoose = it.bookRequests && it.canChooseRequestVersions)
 } ?: NobodyViewer
 
+/** Whose requests a count covers. [wire] is the `scope` query the server reads. */
+enum class RequestScope(val wire: String) {
+    Mine("mine"),
+    Everyone("everyone"),
+    ;
+
+    companion object {
+
+        /** The scope whose [wire] is [raw], or [Mine] when none matches. */
+        fun fromWire(raw: String?): RequestScope = entries.firstOrNull { it.wire == raw } ?: Mine
+    }
+}
+
+/** How many requests stand in each state. Cancelled counts only those cancelled in the last 30 days. */
+data class RequestSummary(
+    val looking: Long,
+    val choose: Long,
+    val chosen: Long,
+    val onItsWay: Long,
+    val ready: Long,
+    val stuck: Long,
+    val cancelled: Long,
+)
+
 /** A reader who has a book on their wishlist. */
 data class Wanter(val id: Long, val name: String)
 

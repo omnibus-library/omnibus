@@ -524,4 +524,43 @@ class DefaultWishlistRepositoryTest : DescribeSpec({
             }
         }
     }
+
+    describe("the books the reader wants") {
+        val wanted = """
+            [{"book":{"id":1,"unique_identifier":"u-1","filename":"a.epub","title":"Dune","formats":null},
+              "added_at":1,"wanted_by":[{"id":3,"name":"Jordan"}],"holdings":[]},
+             {"book":{"id":2,"unique_identifier":"u-2","filename":"b.epub","title":"Emma"},
+              "added_at":2,"wanted_by":[{"id":3,"name":"Jordan"}],"holdings":[{"format":"EPUB","count":1}]}]
+        """
+
+        it("GETs api/wishlists, marking a book the library holds as arrived") {
+            withScriptedServer {
+                script.answer(200, wanted)
+
+                val result = sut(url).wanted()
+
+                val books = (result as WishlistListResult.Success).books
+                books.map { it.book.uuid to it.arrived } shouldBe listOf("u-1" to false, "u-2" to true)
+                nextRequest().url.toString().substringAfter("/api/") shouldBe "wishlists"
+            }
+        }
+
+        it("fails for a 401 and for a body that isn't the wishlist") {
+            withScriptedServer {
+                script.answer(401, "")
+                val expired = sut(url).wanted()
+                script.answer(200, """{"books":[]}""")
+                val unexpected = sut(url).wanted()
+
+                listOf(expired, unexpected) shouldBe listOf(
+                    WishlistListResult.Failed(WishlistError.SessionExpired),
+                    WishlistListResult.Failed(WishlistError.UnexpectedResponse),
+                )
+            }
+        }
+
+        it("answers NoServer when no server is saved") {
+            sut(baseUrl = null).wanted() shouldBe WishlistListResult.NoServer
+        }
+    }
 })

@@ -160,9 +160,24 @@ force quit.
 
 ## Shell
 
-Four tabs, one job each — **Library · Search · Stats · You**.
+Four tabs, one job each — **Home · Library · Search · You**. Stats lives in
+Home's Stats widget and in You's Library list; a temporary **Start on
+Library** switch under You's Testing heading brings back the old bar, with
+Library first and Stats in place of Home.
 
-The landing screen answers one question: *what do I want to do right now?* For a
+**Home** is a page of widgets the reader arranges: Current Read, Clubs,
+Requests, Wishlist, Stats, Library, Shelves, Series, Search and Scanner, each at
+the sizes it allows on a three-column grid, never twice. The layout is kept on
+the device (`omnibus.home.layout`, the same JSON the Android client writes), is
+read back safely, and is never queued for the server. A phone shows one scroll;
+from 600pt wide, and with room for four rows, two pages sit side by side and
+scroll together, split at the hinge of a folded iPhone Duo. Each widget loads
+on its own, replica first, and fails alone. Edit mode (the pencil) offers a size
+picker per widget, a remove badge, Add a Widget, and a long press to drag a
+widget to a new place. `Features/Home/` has the files; `docs/ios.md` says how
+they fit.
+
+The Library screen's landing answers one question: *what do I want to do right now?* For a
 reading app that is almost always "carry on with what I'm reading", so it leads
 with a **Continue hero** — a full-width card with real artwork, progress, and a
 Play/Read button. More than one book in progress pages horizontally in the same

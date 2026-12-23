@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.1.22](https://github.com/omnibus-library/omnibus/compare/android-v0.1.21...android-v0.1.22) (2026-12-22)
+
+
+### Features
+
+* [OMNI-3376] leave blank spaces on the Home grid ([#3377](https://github.com/omnibus-library/omnibus/issues/3377)) ([41f2f52](https://github.com/omnibus-library/omnibus/commit/41f2f523a84f919b589f92f9f9caf2a0d13a6abf))
+* [OMNI-3378] show the real widget on the Add a Widget size page ([#3387](https://github.com/omnibus-library/omnibus/issues/3387)) ([6ce848d](https://github.com/omnibus-library/omnibus/commit/6ce848dd681f656a6e66a10352bebe1edc375a2f))
+* [OMNI-3379] draw the stoat mark from a vector on every client ([#3383](https://github.com/omnibus-library/omnibus/issues/3383)) ([4990b50](https://github.com/omnibus-library/omnibus/commit/4990b504e086ef1f48f21751e01f18a36f33cac6))
+
+## [0.1.21](https://github.com/omnibus-library/omnibus/compare/android-v0.1.20...android-v0.1.21) (2026-12-22)
+
+
+### Features
+
+* [OMNI-3222] Android journal below reviews with compact reviews ([#3232](https://github.com/omnibus-library/omnibus/issues/3232)) ([6d18b9e](https://github.com/omnibus-library/omnibus/commit/6d18b9e478fe76ee8d92673d3d4d26fb99946c5b))
+* [OMNI-3236] book map on the Android highlights tab ([#3249](https://github.com/omnibus-library/omnibus/issues/3249)) ([d9eb67c](https://github.com/omnibus-library/omnibus/commit/d9eb67c5c2fb0947e2ba21b8dd03f9a7994504d8))
+* [OMNI-3289] let readers delete their own account ([#3310](https://github.com/omnibus-library/omnibus/issues/3310)) ([40c8827](https://github.com/omnibus-library/omnibus/commit/40c8827b1861fb199c8f659fba7f76dc747a4349))
+* [OMNI-3319] cancel a stuck book request on every client ([#3340](https://github.com/omnibus-library/omnibus/issues/3340)) ([6c3fa4b](https://github.com/omnibus-library/omnibus/commit/6c3fa4bd9a1f38c270873b4d774c9b6e93477ce7))
+* add Home widgets to the Android app ([#3361](https://github.com/omnibus-library/omnibus/issues/3361)) ([3875e73](https://github.com/omnibus-library/omnibus/commit/3875e73724958b579e3ff10b963fbbd5f80406bf))
+* **android:** list every file in the book page's Details, collapsed past four ([#3216](https://github.com/omnibus-library/omnibus/issues/3216)) ([0fdbf99](https://github.com/omnibus-library/omnibus/commit/0fdbf9973594a2b3d7e75a04085fa69222350bcb))
+* tell readers who can't pick versions that an admin will ([#3338](https://github.com/omnibus-library/omnibus/issues/3338)) ([434f28e](https://github.com/omnibus-library/omnibus/commit/434f28e1255817c3bfd3946ce3054f04302b0538))
+
+
+### Bug Fixes
+
+* [OMNI-3255] Android highlight cards match the mobile comps ([#3258](https://github.com/omnibus-library/omnibus/issues/3258)) ([aa67082](https://github.com/omnibus-library/omnibus/commit/aa6708234a931799c9d99ede84f440a47196b3c3))
+* **android:** fix the unreliable instrumented tests ([#3270](https://github.com/omnibus-library/omnibus/issues/3270)) ([719a33f](https://github.com/omnibus-library/omnibus/commit/719a33f5e6da772467b4b196eb073fdf2fef1b98))
+* **android:** take the slowest instrumented tests off timeouts and retries ([#3272](https://github.com/omnibus-library/omnibus/issues/3272)) ([cfe33b8](https://github.com/omnibus-library/omnibus/commit/cfe33b856119ea8c1493bd286dd10cceffa1866a))
+* make Android Back-press tests wait for the window on top ([#3268](https://github.com/omnibus-library/omnibus/issues/3268)) ([a03cc8a](https://github.com/omnibus-library/omnibus/commit/a03cc8a17f94b23e688d1826a4c50643defca25f))
+
 ## [0.1.20](https://github.com/omnibus-library/omnibus-android/compare/v0.1.19...v0.1.20) (2026-12-08)
 
 

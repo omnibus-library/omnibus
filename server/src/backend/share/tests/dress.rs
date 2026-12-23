@@ -140,7 +140,7 @@ async fn share_page_carries_the_reviewers_initial_and_the_stoat() {
 
     assert!(html.contains("<span class=\"monogram\" aria-hidden=\"true\">A</span>"));
     for page in [&html, &gone] {
-        assert!(page.contains("<img class=\"stoat\" src=\"../stoat.png\" alt=\"\""));
+        assert!(page.contains("<img class=\"stoat\" src=\"../stoat.svg\" alt=\"\""));
     }
 }
 
@@ -151,16 +151,16 @@ async fn share_stoat_serves_the_mark_without_a_link() {
     let res = w
         .pages
         .clone()
-        .oneshot(get_anon("/share/stoat.png"))
+        .oneshot(get_anon("/share/stoat.svg"))
         .await
         .unwrap();
 
     assert_eq!(res.status(), StatusCode::OK);
-    assert_eq!(res.headers()[header::CONTENT_TYPE], "image/png");
+    assert_eq!(res.headers()[header::CONTENT_TYPE], "image/svg+xml");
     let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
         .await
         .unwrap();
-    assert!(bytes.starts_with(b"\x89PNG"), "the brand mark's own bytes");
+    assert!(bytes.starts_with(b"<svg "), "the brand mark's own bytes");
 }
 
 #[test]

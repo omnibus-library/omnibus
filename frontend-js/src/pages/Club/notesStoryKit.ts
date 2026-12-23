@@ -1,6 +1,7 @@
 import { expect, waitFor, within } from "storybook/test";
 import type { SharedNote } from "../../api/generated/schemas";
 import { aSharedNote, day, PEOPLE } from "../../testing/clubHandlers";
+import { panelSlidIn } from "../BookDetail/BookTabs";
 import { opened, story } from "./clubStoryMeta";
 
 // What the Notes stories share: viewports, the notes they seed, and the ways into the tab.
@@ -107,6 +108,7 @@ export const notesIn = (
 export async function openNotes(canvas: Canvas, userEvent: User) {
   await opened(canvas);
   await userEvent.click(canvas.getByRole("tab", { name: "Notes" }));
+  await panelSlidIn();
   return within(await canvas.findByRole("tabpanel", { name: "Notes" }));
 }
 

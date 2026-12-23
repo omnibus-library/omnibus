@@ -7,6 +7,7 @@ import type {
   ShelfRule,
   UpdateShelfRequest,
 } from "../../api/generated/schemas";
+import { STATUS_ORDER } from "../../readingStatuses";
 
 // The rule fields of shared/src/shelves.rs, in the order the builder lists them.
 export const FIELDS = [
@@ -35,8 +36,11 @@ export const OPS = [
   ["after", "after"],
 ] as const satisfies readonly [RuleOp, string][];
 
-/** The values a `status` condition can take; the first is what a newly picked Status field seeds. */
-export const STATUS_VALUES = ["finished", "reading", "unread"] as const;
+/** The values a `status` condition can take, in the order every list shows them. */
+export const STATUS_VALUES = STATUS_ORDER;
+
+/** What a newly picked Status field seeds. */
+export const STATUS_SEED = "finished";
 
 export const UNITS = [
   ["d", "days"],
@@ -54,7 +58,7 @@ const ACCEPTED: Record<RuleField, readonly RuleOp[]> = {
   author: TEXT_OPS,
   series: TEXT_OPS,
   rating: ["is", "gte"],
-  status: ["is"],
+  status: ["is", "is_not"],
   format: ["includes", "contains", "starts_with"],
   year: ["is", "gte"],
   date_added: ["in_last", "between", "before", "after"],
@@ -150,7 +154,7 @@ export function withField(draft: RuleDraft, field: RuleField): RuleDraft {
     ...draft,
     field,
     op,
-    value: seeded ? STATUS_VALUES[0] : value,
+    value: seeded ? STATUS_SEED : value,
     value2: keep ? draft.value2 : "",
   };
 }

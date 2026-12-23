@@ -103,6 +103,9 @@ class DefaultStatsRepository @Inject constructor(
             topSubjects = topTags.map { it.toRankedTime() },
             booksPerMonth = booksPerMonth.mapNotNull { it.toMonthBooks() },
             finishedBooks = finishedBooks.map { it.toFinishedBook() },
+            sessions = sessions.coerceAtLeast(0),
+            minutesToday = dailyGoals.minutesToday,
+            minutesGoal = dailyGoals.minutes?.target,
         )
     }
 

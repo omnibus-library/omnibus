@@ -12,12 +12,12 @@ use rmcp::{tool_handler, ErrorData, ServerHandler};
 
 use crate::client::{ClientError, OmnibusClient};
 
-/// The Omnibus stoat mark (a vendored copy of `frontend/assets/
-/// omnibus-stoat.png` — in-crate so `cargo package` works), embedded at
+/// The Omnibus stoat mark (a vendored copy of `frontend-js/src/assets/
+/// omnibus-stoat.svg` — in-crate so `cargo package` works), embedded at
 /// compile time. A `data:` URI is the one icon source that works on both
 /// transports: stdio has no origin to serve from, and `/mcp`'s bearer gate
 /// would block a client UI's anonymous fetch.
-const STOAT_PNG: &[u8] = include_bytes!("../assets/omnibus-stoat.png");
+const STOAT_SVG: &[u8] = include_bytes!("../assets/omnibus-stoat.svg");
 
 /// The server icon advertised in `initialize`'s `serverInfo.icons`, encoded
 /// once per process.
@@ -25,13 +25,13 @@ fn stoat_icon() -> Icon {
     static DATA_URI: OnceLock<String> = OnceLock::new();
     let src = DATA_URI.get_or_init(|| {
         format!(
-            "data:image/png;base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(STOAT_PNG)
+            "data:image/svg+xml;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(STOAT_SVG)
         )
     });
     Icon::new(src.clone())
-        .with_mime_type("image/png")
-        .with_sizes(vec!["128x128".to_string()])
+        .with_mime_type("image/svg+xml")
+        .with_sizes(vec!["any".to_string()])
 }
 
 /// The MCP server: a shared authenticated client plus the tool router.

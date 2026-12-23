@@ -92,7 +92,7 @@ export function matchSummary(matches: number, chapters: number | null): string {
   return chapters ? `${found} in ${count(chapters, "chapter")}` : found;
 }
 
-/** By `percentThroughBook`, which places another reader's note, unknown last. */
+/** By `percentThroughBook`, which places another reader's note that has no range, unknown last. */
 function byPercent(a: Highlight, b: Highlight): number {
   const [x, y] = [a.percentThroughBook, b.percentThroughBook];
   if (x === y) return 0;
@@ -107,8 +107,8 @@ function byPlace(a: Highlight, b: Highlight): number {
     if (b.spineIndex === null) return -1;
     return a.spineIndex - b.spineIndex;
   }
-  const at = a.anchor === null ? null : cfiDocSteps(a.anchor);
-  const bt = b.anchor === null ? null : cfiDocSteps(b.anchor);
+  const at = a.sortAnchor === null ? null : cfiDocSteps(a.sortAnchor);
+  const bt = b.sortAnchor === null ? null : cfiDocSteps(b.sortAnchor);
   // An unreadable position sorts after the readable ones, so the order stays total; among those, by percent.
   if (at === null && bt === null) return byPercent(a, b);
   if (at === null || bt === null) return at === null ? 1 : -1;

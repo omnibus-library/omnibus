@@ -1,7 +1,8 @@
-//! Finished books: a completion comes from a 100% journal entry or an
-//! explicit read status and counts once when both exist, the twelve-month
+//! Finished books: a completion comes from a 100% journal entry or a finished
+//! read and counts once when both exist, every finished read counts (a reread
+//! twice, a deleted or undated one never, a DNF one neither), the twelve-month
 //! `books_per_month` spine, the rail's cover and rating fields and its cap,
-//! and a completion that outlives its book.
+//! a completion that outlives its book, and the windowed list of DNF reads.
 
 use omnibus_shared::StatsRange;
 
@@ -124,6 +125,25 @@ async fn books_per_month_returns_twelve_months_with_zeroed_gaps_and_excludes_old
     let mut sorted = months.clone();
     sorted.sort_by(|a, b| a.month.cmp(&b.month));
     assert_eq!(months, sorted, "months come back oldest-first");
+}
+
+#[tokio::test]
+async fn books_per_month_counts_a_journal_finish_beside_a_years_old_finished_read() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let user = seed_user(&pool, "alice").await;
+    let now = this_month_secs(&pool).await;
+    finish_read_status(&pool, user, "uuid-1", months_ago_secs(&pool, 36).await).await;
+    finish_journal(&pool, user, "uuid-1", now).await;
+
+    let months = books_per_month(&pool, user, 0).await.unwrap();
+
+    let thirty_days = finished_count(&pool, user, now - 30 * 86_400)
+        .await
+        .unwrap();
+    assert_eq!(thirty_days, 1);
+    assert_eq!(months.iter().map(|m| m.books).sum::<i64>(), 1);
+    assert_eq!(months.last().unwrap().books, 1);
 }
 
 #[tokio::test]
@@ -283,4 +303,247 @@ async fn finished_books_name_a_cleared_title_untitled_rather_than_the_scanned_on
 
     let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
     assert_eq!(s.finished_books[0].title, "Untitled");
+}
+
+/// `choose_tx` at `at`, committed.
+async fn choose_at(
+    pool: &SqlitePool,
+    user: i64,
+    uuid: &str,
+    status: omnibus_shared::ReadingStatus,
+    at: i64,
+) {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    crate::read_status::choose_tx(
+        &mut tx,
+        user,
+        uuid,
+        status,
+        at,
+        None,
+        omnibus_shared::ReadOrigin::Manual,
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+}
+
+/// A read of `uuid` from `start` with a ten-minute session in it, finished at
+/// `start + 1_000`.
+async fn read_through(pool: &SqlitePool, user: i64, uuid: &str, start: i64) {
+    use omnibus_shared::ReadingStatus as S;
+    choose_at(pool, user, uuid, S::Reading, start).await;
+    let report = omnibus_shared::SessionReport {
+        book_uuid: uuid.to_owned(),
+        format: omnibus_shared::ProgressFormat::Epub,
+        started_at: start + 10,
+        ended_at: start + 610,
+        progress_units: 600,
+        device_id: None,
+        client_id: None,
+        utc_offset_minutes: None,
+        time_zone: None,
+        read_client_id: None,
+    };
+    crate::progress::record_session(pool, user, &report)
+        .await
+        .unwrap();
+    choose_at(pool, user, uuid, S::Finished, start + 1_000).await;
+}
+
+#[tokio::test]
+async fn reread_in_same_year_counts_twice() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let user = seed_user(&pool, "alice").await;
+
+    read_through(&pool, user, "uuid-1", T0).await;
+    read_through(&pool, user, "uuid-1", T0 + 100_000).await;
+
+    let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
+    assert_eq!(s.books_finished, 2);
+    let finishes: Vec<i64> = s.finished_books.iter().map(|b| b.finished_at).collect();
+    assert_eq!(finishes, vec![T0 + 101_000, T0 + 1_000]);
+}
+
+#[tokio::test]
+async fn unread_after_finish_still_counts() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let user = seed_user(&pool, "alice").await;
+    read_through(&pool, user, "uuid-1", T0).await;
+
+    choose_at(
+        &pool,
+        user,
+        "uuid-1",
+        omnibus_shared::ReadingStatus::Unread,
+        T0 + 5_000,
+    )
+    .await;
+
+    let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
+    assert_eq!(s.books_finished, 1);
+}
+
+#[tokio::test]
+async fn undated_finished_read_not_counted() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let user = seed_user(&pool, "alice").await;
+    sqlx::query(
+        "INSERT INTO reading_attempts (user_id, book_uuid, outcome, origin)
+         VALUES (?, 'uuid-1', 'finished', 'migration')",
+    )
+    .bind(user)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
+    assert_eq!(s.books_finished, 0);
+}
+
+#[tokio::test]
+async fn deleted_finished_read_leaves_stats_and_keeps_time() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let user = seed_user(&pool, "alice").await;
+    read_through(&pool, user, "uuid-1", T0).await;
+    let id: i64 = sqlx::query_scalar("SELECT id FROM reading_attempts")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    crate::read_status::delete_read(&pool, user, &crate::read_status::ReadRef::Id(id))
+        .await
+        .unwrap();
+
+    let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
+    assert_eq!(s.books_finished, 0);
+    assert_eq!(s.reading_seconds, 600);
+}
+
+#[tokio::test]
+async fn mistaken_reread_undone_leaves_books_finished_unchanged() {
+    use omnibus_shared::ReadingStatus as S;
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let user = seed_user(&pool, "alice").await;
+    read_through(&pool, user, "uuid-1", T0).await;
+
+    choose_at(&pool, user, "uuid-1", S::Reading, T0 + 5_000).await;
+    choose_at(&pool, user, "uuid-1", S::Finished, T0 + 5_060).await;
+
+    let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
+    assert_eq!(s.books_finished, 1);
+    assert_eq!(s.finished_books[0].finished_at, T0 + 1_000);
+}
+
+#[tokio::test]
+async fn dnf_read_is_not_a_completion_and_its_time_counts() {
+    use omnibus_shared::ReadingStatus as S;
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let user = seed_user(&pool, "alice").await;
+    choose_at(&pool, user, "uuid-1", S::Reading, T0).await;
+    super::reading_session(&pool, user, "uuid-1", T0 + 10, 3_600).await;
+
+    choose_at(&pool, user, "uuid-1", S::Dnf, T0 + 4_000).await;
+
+    let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
+    assert_eq!((s.books_finished, s.reading_seconds), (0, 3_600));
+    assert_eq!(s.dnf_reads.len(), 1);
+    assert_eq!(s.dnf_reads[0].ended_at, T0 + 4_000);
+}
+
+#[tokio::test]
+async fn dnf_reads_carry_furthest_percent() {
+    use omnibus_shared::ReadingStatus as S;
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let user = seed_user(&pool, "alice").await;
+    choose_at(&pool, user, "uuid-1", S::Reading, T0).await;
+    crate::test_support::place_position(&pool, user, "uuid-1", 34, T0 + 100).await;
+
+    choose_at(&pool, user, "uuid-1", S::Dnf, T0 + 200).await;
+
+    let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
+    let read = &s.dnf_reads[0];
+    assert_eq!(
+        (read.book_uuid.as_str(), read.furthest_percent),
+        ("uuid-1", Some(34))
+    );
+    assert_eq!(read.ended_at_iso.as_deref(), Some("2023-11-14T22:16:40Z"));
+}
+
+#[tokio::test]
+async fn dnf_read_with_no_position_has_no_percent() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 1).await;
+    let user = seed_user(&pool, "alice").await;
+
+    choose_at(
+        &pool,
+        user,
+        "uuid-1",
+        omnibus_shared::ReadingStatus::Dnf,
+        T0,
+    )
+    .await;
+
+    let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
+    assert_eq!(s.dnf_reads.len(), 1);
+    assert_eq!(s.dnf_reads[0].furthest_percent, None);
+}
+
+/// A DNF read of `uuid` ending at `ended_at`, deleted when `deleted`.
+async fn seed_dnf_read(
+    pool: &SqlitePool,
+    user: i64,
+    uuid: &str,
+    ended_at: Option<i64>,
+    deleted: bool,
+) {
+    sqlx::query(
+        "INSERT INTO reading_attempts (user_id, book_uuid, ended_at, outcome, origin, deleted_at)
+         VALUES (?, ?, ?, 'dnf', 'manual', CASE WHEN ? THEN ? END)",
+    )
+    .bind(user)
+    .bind(uuid)
+    .bind(ended_at)
+    .bind(deleted)
+    .bind(ended_at)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn dnf_reads_respect_the_window_on_the_readers_calendar() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 2).await;
+    let user = seed_user(&pool, "alice").await;
+    // Ten hours east of UTC: the month opens at the reader's midnight, not UTC's.
+    let start = window_start(&pool, StatsRange::Month, 600).await.unwrap();
+    seed_dnf_read(&pool, user, "uuid-1", Some(start), false).await;
+    seed_dnf_read(&pool, user, "uuid-2", Some(start - 1), false).await;
+
+    let s = compute(&pool, user, StatsRange::Month, 600).await.unwrap();
+    let listed: Vec<&str> = s.dnf_reads.iter().map(|r| r.book_uuid.as_str()).collect();
+    assert_eq!(listed, ["uuid-1"]);
+}
+
+#[tokio::test]
+async fn dnf_reads_leave_out_deleted_and_undated_reads() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    seed_minimal_books(&pool, 3).await;
+    let user = seed_user(&pool, "alice").await;
+    seed_dnf_read(&pool, user, "uuid-1", Some(T0), true).await;
+    seed_dnf_read(&pool, user, "uuid-2", None, false).await;
+    seed_dnf_read(&pool, user, "uuid-3", Some(T0 + 10), false).await;
+
+    let s = compute(&pool, user, StatsRange::AllTime, 0).await.unwrap();
+    let listed: Vec<&str> = s.dnf_reads.iter().map(|r| r.book_uuid.as_str()).collect();
+    assert_eq!(listed, ["uuid-3"]);
 }

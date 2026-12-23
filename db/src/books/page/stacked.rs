@@ -359,8 +359,9 @@ async fn member_states(
                 uuid,
                 ..Default::default()
             });
+            // A reread has been finished; a DNF book is neither, like an unread one.
             match r.try_get::<String, _>("status")?.as_str() {
-                "finished" => {
+                "finished" | "rereading" => {
                     state.started = true;
                     state.finished = true;
                 }

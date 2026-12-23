@@ -114,6 +114,28 @@ mod post_retry_request {
     }
 
     #[tokio::test]
+    async fn names_the_requests_reader_when_they_hold_the_live_limit() {
+        let (app, _, pool) = fixture_book_requests(true).await;
+        let (ada, _) = requester(&pool, "ada").await;
+        let (_, picker) = chooser(&pool, "picker").await;
+        let uuid = seed_book(&pool, "Dracula").await;
+        let id = seed_request(&pool, ada, &uuid).await;
+        set_state(&pool, id, "stuck").await;
+        for n in 0..MAX_LIVE {
+            let uuid = seed_book(&pool, &format!("Live {n}")).await;
+            seed_request(&pool, ada, &uuid).await;
+        }
+
+        let res = send(&app, "POST", &retry_uri(id), Some(&picker), None).await;
+
+        assert_eq!(res.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(
+            body_text(res).await,
+            "its reader has too many requests in progress"
+        );
+    }
+
+    #[tokio::test]
     async fn answers_404_for_an_unknown_request() {
         let (app, _, pool) = fixture_book_requests(true).await;
         let (_, token) = requester(&pool, "ada").await;

@@ -25,6 +25,7 @@
     <!-- The stepper and the search. -->
     <string name="requests_step_ready">Ready</string>
     <string name="requests_step_chose">Chose a version</string>
+    <string name="requests_step_admin_review">Admin review</string>
     <string name="requests_step_looking_found">Looking · %1$d found</string>
     <string name="requests_looking_label">Looking for versions…</string>
     <string name="requests_looking_slow_label">Still searching for versions…</string>
@@ -93,7 +94,7 @@
     <string name="requests_group_ready">Ready</string>
     <string name="requests_group_cancelled">Cancelled</string>
     <string name="requests_where_choose">choose a version</string>
-    <string name="requests_where_choosing">choosing a version</string>
+    <string name="requests_where_waiting_for_admin">waiting for an admin</string>
     <string name="requests_where_looking">looking for a version</string>
     <string name="requests_where_on_its_way">on its way</string>
     <string name="requests_where_ready_read">ready to read</string>
@@ -133,7 +134,8 @@
     <string name="requests_retry">Try again</string>
     <string name="requests_retrying">Trying…</string>
     <string name="requests_still_looking">Still looking…</string>
-    <string name="requests_waiting_for_chooser">Waiting for someone who can pick versions.</string>
+    <string name="requests_admin_wait_title">An admin will pick a version</string>
+    <string name="requests_admin_wait_note">You’ll see it download here once they do.</string>
     <string name="requests_waiting_for_chooser_retry">Waiting for someone who can pick versions to try again.</string>
     <string name="requests_cancel_request">Cancel request</string>
     <string name="requests_cancel">Cancel</string>

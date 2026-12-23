@@ -83,6 +83,9 @@ Code loads them automatically through symlinks in `.claude/rules/` (and `android
 | [Unit tests](docs/conventions/engineering/testing/unit.md) | `app/src/test/**` | Kotest DescribeSpec structure, scenario mapping, neutral `sut()` defaults, `checkAll`, Turbine, random fixtures |
 | [Instrumented tests](docs/conventions/engineering/testing/instrumented.md) | `app/src/androidTest/**` | When the runtime is needed, JUnit4 + Compose rule, scenario tags, independence from screen size |
 | [Screenshot tests](docs/conventions/engineering/testing/screenshot.md) | `app/src/screenshotTest/**` | Regression guarding only, recording and reviewing references |
+| [Shared UI principles](docs/conventions/engineering/architecture/shared-ui/principles.md) | `**/feature/**/*.kt`, `**/ui/components/**` | One-off, feature-shared and app-shared composables, when to promote, spotting near-duplicates, wrapping Material 3 components |
+| [Shared component APIs](docs/conventions/engineering/architecture/shared-ui/component-api.md) | `**/ui/components/**`, `**/feature/**/ui/**` | Parameter order, slots, state hoisting, no domain types, `XxxDefaults`, stability annotations, what ships with a shared component |
+| [Theming](docs/conventions/engineering/architecture/shared-ui/theming.md) | `**/ui/theme/**`, `**/feature/**/*.kt`, `**/ui/components/**` | `OmnibusTheme` as the only theme API, complete Material backfill, the type scale, raw values, where tokens come from |
 
 ## Design System
 
@@ -93,5 +96,5 @@ Follow the documents in `docs/design-system/` when building or changing UI:
 ## General
 
 - Add new dependencies through the version catalog (`libs.versions.toml`) rather than hard-coding coordinates in `build.gradle.kts`.
-- Build UI with Compose; put theme-related code in `ui/theme/`.
+- Build UI with Compose, following the shared UI conventions above; theme code lives in `ui/theme/` ([Theming](docs/conventions/engineering/architecture/shared-ui/theming.md)).
 - Add or update tests alongside behavior changes, following the testing conventions above, and make sure `./gradlew test` passes before finishing.

@@ -68,7 +68,12 @@ enum RequestsFlow {
     static let defaultFolds: [RequestGroupKey: Bool] = [.cancelled: true]
 
     static func groupKey(of request: BookRequest, viewer: RequestViewer) -> RequestGroupKey {
-        switch request.state {
+        groupKey(of: request.state, viewer: viewer)
+    }
+
+    /// The group a request in `state` files under, which a count of requests has no request to ask.
+    static func groupKey(of state: RequestState, viewer: RequestViewer) -> RequestGroupKey {
+        switch state {
         case .choose: viewer.canChoose ? .needsYou : .looking
         case .looking: .looking
         case .chosen, .onItsWay: .onItsWay
@@ -107,7 +112,7 @@ enum RequestsFlow {
 
     private static func whereItStands(_ request: BookRequest, group: RequestGroupKey) -> String {
         switch request.state {
-        case .choose: group == .needsYou ? "choose a version" : "choosing a version"
+        case .choose: group == .needsYou ? "choose a version" : "waiting for an admin"
         case .looking: "looking for a version"
         case .chosen: "on its way"
         case .onItsWay: BookRequestFlow.downloadPercent(request).map { "\($0)%" } ?? "on its way"
@@ -142,6 +147,11 @@ enum RequestsFlow {
     }
 
     // MARK: - The Request a book sheet
+
+    /// Whether Request a book may open now: a reader who can start requests, online, once the list has loaded.
+    static func canAdd(viewer: RequestViewer?, isOnline: Bool, listings: [RequestListing]?) -> Bool {
+        viewer?.canStart == true && isOnline && listings != nil
+    }
 
     /// What a library book calls for on the Add sheet.
     enum AddAction: Equatable {

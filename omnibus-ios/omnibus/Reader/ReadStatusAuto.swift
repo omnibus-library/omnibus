@@ -1,7 +1,7 @@
 //  ReadStatusAuto.swift
 //  Automatic read-status transitions driven by the readers and the audio
-//  player: starting an unread book marks it reading, and reaching its end
-//  marks it finished. The native port of the web `read_status_auto`.
+//  player: starting an unread book marks it reading, and turning onto its end
+//  marks it finished. The native port of the web `autoTransition`.
 
 import Foundation
 
@@ -18,24 +18,28 @@ import Foundation
 final class ReadStatusAuto {
     /// `nil` until a fetch lands — the tracker knows nothing, and every
     /// transition stays inert until it does.
-    private var status: ReadStatus?
+    private var status: ReadingStatus?
     private var atEnd = false
-    private let fetch: () async -> ReadStatus?
-    private let write: (ReadStatus) async -> Void
+    /// Whether the book opened at its end and has stayed there: `nil` until the
+    /// first observation. Only turning onto the end finishes a book, so an
+    /// unticked Reread can't record a finish without any reading.
+    private var openedAtEnd: Bool?
+    private let fetch: () async -> ReadingStatus?
+    private let write: (ReadingStatus) async -> Void
     private let isOnline: () -> Bool
 
     /// The production wiring for one book, over `UserDataService`.
     convenience init(uuid: String) {
         self.init(
             fetch: { await UserDataService.storedReadStatus(uuid: uuid) },
-            write: { await UserDataService.setReadStatus(uuid: uuid, status: $0) },
+            write: { _ = await UserDataService.setReadStatus(uuid: uuid, status: $0) },
             isOnline: { Connectivity.shared.isOnline }
         )
     }
 
     init(
-        fetch: @escaping () async -> ReadStatus?,
-        write: @escaping (ReadStatus) async -> Void,
+        fetch: @escaping () async -> ReadingStatus?,
+        write: @escaping (ReadingStatus) async -> Void,
         isOnline: @escaping () -> Bool = { true }
     ) {
         self.fetch = fetch
@@ -45,11 +49,16 @@ final class ReadStatusAuto {
 
     /// The status to write for a book whose stored state is `current`,
     /// observed either at the reader's end position (`atEnd`) or merely open.
-    /// `nil` means no write: opening never downgrades a finished book back to
-    /// reading, and re-reaching the end of a finished book is a no-op.
-    nonisolated static func transition(current: ReadStatus, atEnd: Bool) -> ReadStatus? {
+    /// `nil` means no write. The end finishes any book not already finished,
+    /// but only once the reader turned onto it — never when the book opened
+    /// there (`openedAtEnd`). Away from the end only Unread moves, to Reading;
+    /// Want to read and DNF are left to the server, which opens a read once the
+    /// position moves.
+    nonisolated static func transition(
+        current: ReadingStatus, atEnd: Bool, openedAtEnd: Bool
+    ) -> ReadingStatus? {
         if atEnd {
-            return current == .finished ? nil : .finished
+            return current == .finished || openedAtEnd ? nil : .finished
         }
         return current == .unread ? .reading : nil
     }
@@ -70,7 +79,16 @@ final class ReadStatusAuto {
     /// on it there is what left a book read cover to cover on a plane with no
     /// status at all (#2289).
     func positionChanged(atEnd: Bool) async {
+        await observe(atEnd: atEnd, turnedOntoEnd: atEnd && !self.atEnd)
+    }
+
+    private func observe(atEnd: Bool, turnedOntoEnd: Bool) async {
         self.atEnd = atEnd
+        if openedAtEnd == nil {
+            openedAtEnd = atEnd
+        } else if !atEnd {
+            openedAtEnd = false
+        }
         // Reaching the end retries whatever the connection is doing: unlike
         // the open transition it cannot downgrade anything, and dropping it
         // loses the strongest completion signal the app gets. The audio player
@@ -80,7 +98,25 @@ final class ReadStatusAuto {
         if atEnd || isOnline() {
             await fetchIfUnknown()
         }
+        if turnedOntoEnd, openedAtEnd == false {
+            await refetchIfFinished()
+        }
         await applyIfNeeded()
+    }
+
+    /// The audiobook played out after playback started: always a turn onto
+    /// the end, whatever position it loaded at.
+    func playedToEnd() async {
+        openedAtEnd = false
+        await observe(atEnd: true, turnedOntoEnd: true)
+    }
+
+    /// Forget the status and where the reader was, after a Reread from the
+    /// beginning moved a book this tracker already holds back to its start.
+    func restart() {
+        status = nil
+        atEnd = false
+        openedAtEnd = nil
     }
 
     /// Learn the stored status, unless this tracker already knows it.
@@ -105,9 +141,22 @@ final class ReadStatusAuto {
         status = fetched
     }
 
+    /// Ask again on turning onto the end of a book held as finished: a reread
+    /// can open behind this tracker — the server opens one once the listening
+    /// moves past the finish — and a held finish would leave it open for good.
+    private func refetchIfFinished() async {
+        guard status == .finished else { return }
+        let fetched = await fetch()
+        // Kept if something settled the status while the request was out.
+        guard status == .finished, let fetched else { return }
+        status = fetched
+    }
+
     private func applyIfNeeded() async {
         guard let current = status,
-              let next = Self.transition(current: current, atEnd: atEnd)
+              let next = Self.transition(
+                  current: current, atEnd: atEnd, openedAtEnd: openedAtEnd ?? false
+              )
         else { return }
         // Optimistic: move the tracked status before the write, so the next
         // observation settles on no-transition instead of repeating a write

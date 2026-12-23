@@ -21,7 +21,9 @@ struct AccountView: View {
     @Environment(\.palette) private var palette
     private var clubs = ClubsAvailability.shared
 
+    @AppStorage(HomeLayoutStore.startOnLibraryKey) private var startOnLibrary = false
     @State private var showSignOutConfirm = false
+    @State private var showDeleteAccount = false
     @State private var showAddBooks = false
     @State private var showRejected = false
     @State private var showProfileEdit = false
@@ -67,6 +69,7 @@ struct AccountView: View {
             .withDestinations()
             .sheet(isPresented: $showAddBooks) { AddBooksSheet() }
             .sheet(isPresented: $showRejected) { RejectedWritesSheet() }
+            .sheet(isPresented: $showDeleteAccount) { DeleteAccountSheet() }
             .sheet(isPresented: $showProfileEdit) {
                 if let user = app.user {
                     ProfileEditSheet(user: user) { await app.refreshUser() }
@@ -103,27 +106,28 @@ struct AccountView: View {
     }
 
     /// The account and how it reads: what a spread puts on its leading page.
+    /// Each section is erased: held as one type, the page outgrew a debug build's main-thread stack on a device.
     @ViewBuilder
     private func personal(_ app: Bindable<AppState>) -> some View {
-        Masthead(title: "You")
-            .spreadHeader()
-
-        identityCard
-
-        appearance(app)
-        reading
-        UserSettingsSection()
+        AnyView(Masthead(title: "You").spreadHeader())
+        AnyView(identityCard)
+        AnyView(appearance(app))
+        AnyView(reading)
+        AnyView(UserSettingsSection())
+        AnyView(testing)
     }
 
     /// The library, the device and the session: what a spread puts on its trailing page.
+    /// Erased section by section, as `personal` is.
     @ViewBuilder
     private var housekeeping: some View {
-        library
-        offline
-        sendToKindle
-        hiddenFormatsSection
-        session
-        colophon
+        AnyView(library)
+        AnyView(offline)
+        AnyView(sendToKindle)
+        AnyView(hiddenFormatsSection)
+        AnyView(session)
+        AnyView(deleteAccount)
+        AnyView(colophon)
     }
 
     /// One scrolling page of the screen.
@@ -182,6 +186,25 @@ struct AccountView: View {
 
     // MARK: - Sections
 
+    /// A temporary switch while Home is tested: the old four tabs, Stats on the bar, Library first.
+    private var testing: some View {
+        group("Testing") {
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                Toggle(isOn: $startOnLibrary) {
+                    Text("Start on Library")
+                        .font(.ui(15))
+                        .foregroundStyle(palette.ink0Color)
+                }
+                .tint(palette.accentColor)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("you-start-on-library")
+                Text("Temporary: opens the app on Library and puts Stats back on the tab bar in place of Home.")
+                    .font(.ui(12))
+                    .foregroundStyle(palette.ink2Color)
+            }
+        }
+    }
+
     private func appearance(_ app: Bindable<AppState>) -> some View {
         group("Appearance") {
             // Themes are the one setting whose whole point is how it looks, so
@@ -223,6 +246,7 @@ struct AccountView: View {
                 }
                 linkRow("Shelves", icon: "square.stack", to: .shelves)
                 linkRow("Wishlists", icon: "heart", to: .wishlists)
+                linkRow("Stats", icon: "chart.bar", to: .stats).accessibilityIdentifier("you-stats")
                 // In You rather than on the tab bar while clubs are in beta; gone while an admin has them off.
                 if clubs.isAvailable {
                     linkRow("Clubs", icon: "quote.bubble", to: .clubs).accessibilityIdentifier("you-clubs")
@@ -468,10 +492,43 @@ struct AccountView: View {
             actionRow("Change server", icon: "server.rack", tint: palette.ink1Color, isFirst: true) {
                 Task { await app.changeServer() }
             }
+            .accessibilityIdentifier("you-change-server")
             actionRow("Sign out", icon: "rectangle.portrait.and.arrow.right", tint: palette.badColor) {
                 showSignOutConfirm = true
             }
             RecordRule()
+        }
+        .screenPadding()
+    }
+
+    /// Its own card, apart from the session rows: this one can't be undone.
+    private var deleteAccount: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            Button {
+                showDeleteAccount = true
+            } label: {
+                Plate {
+                    HStack(spacing: Spacing.md) {
+                        rowTitle("Delete account\u{2026}", tint: palette.badColor)
+                        Spacer(minLength: 0)
+                        chevron
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 14)
+                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+                        .strokeBorder(palette.badColor.opacity(0.5), lineWidth: 1)
+                )
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityIdentifier("you-delete-account")
+
+            Text(
+                "Deletes your account on this library, with your reading history, notes and shelves. This cannot be undone."
+            )
+            .font(.ui(12.5))
+            .foregroundStyle(palette.ink3Color)
         }
         .screenPadding()
     }

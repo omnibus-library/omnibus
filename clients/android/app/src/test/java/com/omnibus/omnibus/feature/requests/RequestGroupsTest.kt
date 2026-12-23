@@ -175,7 +175,7 @@ class RequestGroupsTest : DescribeSpec({
             checkAll(
                 Exhaustive.of(
                     Triple(RequestGroupKey.NeedsYou, listing("b", RequestState.Choose), "Ebook · choose a version"),
-                    Triple(RequestGroupKey.Looking, listing("b", RequestState.Choose), "Ebook · choosing a version"),
+                    Triple(RequestGroupKey.Looking, listing("b", RequestState.Choose), "Ebook · waiting for an admin"),
                     Triple(RequestGroupKey.Looking, listing("b", RequestState.Looking, kind = RequestKind.Audiobook), "Audiobook · looking for a version"),
                     Triple(RequestGroupKey.OnItsWay, listing("b", RequestState.Chosen), "Ebook · on its way"),
                     Triple(RequestGroupKey.OnItsWay, listing("b", RequestState.OnItsWay, progress = 0.62), "Ebook · 62%"),

@@ -4,6 +4,7 @@ import android.util.Log
 import com.omnibus.omnibus.data.auth.local.AuthTokenStore
 import com.omnibus.omnibus.data.auth.remote.AuthSignInRequestDto
 import com.omnibus.omnibus.data.auth.remote.AuthSignInResponseDto
+import com.omnibus.omnibus.data.auth.remote.DeleteAccountRequestDto
 import com.omnibus.omnibus.data.auth.remote.UserInfoDto
 import com.omnibus.omnibus.data.configuration.ServerAddress
 import com.omnibus.omnibus.data.libraries.ActiveLibrary
@@ -23,7 +24,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Response
 import java.io.IOException
 import javax.inject.Inject
@@ -295,6 +298,76 @@ class DefaultAuthRepository @Inject constructor(
         }
     }
 
+    override suspend fun deleteAccount(libraryId: String, password: String): AuthDeleteAccountResult =
+        withContext(ioDispatcher) {
+            try {
+                sendDelete(libraryId, password)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                // Only the type is logged: the message of a bad header or address can carry the token.
+                Log.e(TAG, "Unable to delete the account: ${ex.javaClass.simpleName}")
+                AuthDeleteAccountResult.ServerError
+            }
+        }
+
+    private suspend fun sendDelete(libraryId: String, password: String): AuthDeleteAccountResult {
+        val library = libraries.getLibrariesFlow().first().firstOrNull { it.id == libraryId }
+        val baseUrl = library?.let { ServerAddress.normalize(it.address)?.toHttpUrlOrNull() }
+            ?: return AuthDeleteAccountResult.ServerError
+        // No token is no session: the library is signed out, as a 401 would have left it.
+        val token = libraryTokens.getTokenFlow(libraryId).first()?.takeIf { it.isNotBlank() }
+            ?: return AuthDeleteAccountResult.SessionEnded
+        // newCall, not execute: a 401 about another library must not clear the active library's token.
+        val request = omnibusHttpClient.request(baseUrl, ACCOUNT_PATH, token)
+            .delete(DeleteAccountRequestDto(password).toJsonRequest())
+            .build()
+        val httpResponse = try {
+            omnibusHttpClient.newCall(request).execute()
+        } catch (ex: IOException) {
+            Log.e(TAG, "Unable to reach the server to delete the account", ex)
+            return AuthDeleteAccountResult.Unreachable
+        }
+
+        return httpResponse.use { result ->
+            // Only the status is logged: the request carries the password.
+            Log.d(TAG, "Delete account status: ${result.code}")
+            when {
+                // Only a plain 204: OkHttp follows a redirect of a DELETE as a GET, and a login page's 200 deletes nothing.
+                result.code == 204 && result.priorResponse == null -> {
+                    // The account is gone, so its token is too. The active library's sign-out is held back until it is switched away from.
+                    clearToken(libraryId)
+                    AuthDeleteAccountResult.Deleted
+                }
+                result.code == 403 -> AuthDeleteAccountResult.IncorrectPassword
+                result.code == 409 -> AuthDeleteAccountResult.LastAdmin
+                result.code == 429 -> retryAfterSeconds(result)
+                    ?.let { AuthDeleteAccountResult.Locked(it) }
+                    ?: AuthDeleteAccountResult.TooManyAttempts
+                result.code == 401 -> {
+                    clearToken(libraryId)
+                    AuthDeleteAccountResult.SessionEnded
+                }
+                else -> AuthDeleteAccountResult.ServerError
+            }
+        }
+    }
+
+    /** The wait a numeric `Retry-After` names, or null for no header, a date or a negative number. */
+    private fun retryAfterSeconds(result: Response): Long? =
+        result.header("Retry-After")?.trim()?.toLongOrNull()?.takeIf { it >= 0 }
+
+    /** Clears [libraryId]'s token after its server ended the session or deleted the account. A storage failure is logged, not thrown. */
+    private suspend fun clearToken(libraryId: String) {
+        try {
+            libraryTokens.clear(libraryId)
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            Log.e(TAG, "Unable to clear the token of a library whose session or account ended", ex)
+        }
+    }
+
     /** Adds [address] as an inactive library and stores its [token] under it. Removes the row if the save fails. */
     private suspend fun saveNewLibrary(address: String, token: String, username: String): AuthNewLibraryResult {
         val library = libraries.add(address, activate = false) ?: return AuthNewLibraryResult.ServerError
@@ -339,6 +412,7 @@ class DefaultAuthRepository @Inject constructor(
         const val LOGIN_PATH = "api/auth/login"
         const val REGISTER_PATH = "api/auth/register"
         const val ME_PATH = "api/auth/me"
+        const val ACCOUNT_PATH = "api/auth/account"
 
         private val MeJson = Json { ignoreUnknownKeys = true }
     }

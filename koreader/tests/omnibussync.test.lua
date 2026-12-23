@@ -753,10 +753,22 @@ test("capture does nothing for a book that was never baselined", function()
     eq(books[ALPHA.uuid], nil)
 end)
 
-test("capture dates a status the server does not sync but queues nothing for it", function()
+test("capture queues an abandoned status", function()
     local books = { [ALPHA.uuid] = entry() }
 
     sync.capture(books, ALPHA.uuid, { percent = 40, status = "abandoned" }, 500)
+
+    local e = books[ALPHA.uuid]
+    eq(e.status, "abandoned")
+    eq(e.status_at, 500)
+    eq(e.dirty_status, true)
+    eq(e.dirty_percent, false)
+end)
+
+test("capture dates a status the server does not sync but queues nothing for it", function()
+    local books = { [ALPHA.uuid] = entry() }
+
+    sync.capture(books, ALPHA.uuid, { percent = 40, status = "new" }, 500)
 
     local e = books[ALPHA.uuid]
     eq(e.status, nil)
@@ -1028,6 +1040,14 @@ test("pull_plan applies a newer remote complete status", function()
     eq(plan.status_at, 350)
     eq(plan.percent, 100)
     eq(plan.percent_at, 300)
+end)
+
+test("pull_plan applies an abandoned status from the server", function()
+    local plan = sync.pull_plan(entry(), { status = { status = "abandoned", event_at = 350 } }, READING40)
+
+    eq(plan.status, "abandoned")
+    eq(plan.status_at, 350)
+    eq(plan.percent, nil)
 end)
 
 test("E6: settling a status pull leaves the percent clock, so a later web position still applies", function()

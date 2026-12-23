@@ -367,17 +367,7 @@ async fn seed_reader_record(
     body: &str,
     ts: i64,
 ) {
-    sqlx::query(
-        "INSERT INTO book_read_status (user_id, book_uuid, status, updated_at, finished_at)
-         VALUES (?, ?, 'finished', ?, ?)",
-    )
-    .bind(user)
-    .bind(book_uuid)
-    .bind(ts)
-    .bind(ts)
-    .execute(pool)
-    .await
-    .unwrap();
+    crate::test_support::seed_finished_read(pool, user, book_uuid, ts).await;
     sqlx::query(
         "INSERT INTO reviews (user_id, book_uuid, half_stars, rated_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?4)",

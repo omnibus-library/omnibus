@@ -3,7 +3,7 @@
 //! `library/sync` plus the request/response for the `state` PUT.
 
 use omnibus_db::kobo::{KoboBookRow, KoboBookState, KoboSeries};
-use omnibus_shared::ReadStatus;
+use omnibus_shared::ReadingStatus;
 use serde::{Deserialize, Serialize};
 
 /// Format an epoch-seconds instant as the RFC 3339 string Kobo expects.
@@ -202,6 +202,38 @@ pub struct StatusInfo {
     /// arbitrates it against its own status clock.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_modified: Option<String>,
+    /// How many times the device has started the book; inbound only. A rise past the
+    /// count the same device sent before, on a finished book, is a reread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub times_started_reading: Option<i64>,
+    /// When the device last started the book; inbound only, and not every firmware
+    /// is known to send it. Later than the latest finish, it is a reread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_time_started_reading: Option<String>,
+    /// Every other key the device sent, kept by name only so the received set can
+    /// be logged; never sent back.
+    #[serde(flatten, skip_serializing)]
+    pub other: std::collections::BTreeMap<String, serde::de::IgnoredAny>,
+}
+
+impl StatusInfo {
+    /// The keys this block arrived with, names only.
+    pub fn received_keys(&self) -> Vec<&str> {
+        let known = [
+            ("Status", true),
+            ("LastModified", self.last_modified.is_some()),
+            ("TimesStartedReading", self.times_started_reading.is_some()),
+            (
+                "LastTimeStartedReading",
+                self.last_time_started_reading.is_some(),
+            ),
+        ];
+        known
+            .into_iter()
+            .filter_map(|(key, present)| present.then_some(key))
+            .chain(self.other.keys().map(String::as_str))
+            .collect()
+    }
 }
 
 /// The device's position in a book: percentages, the `KoboSpan` anchor, and
@@ -276,6 +308,9 @@ pub fn reading_state(uuid: &str, book_ts: &str, state: Option<&KoboBookState>) -
         status_info: StatusInfo {
             status: kobo_status(state).to_owned(),
             last_modified: state.and_then(|s| stamp(s.status_updated_at)),
+            times_started_reading: None,
+            last_time_started_reading: None,
+            other: Default::default(),
         },
         current_bookmark: state
             .map(|s| CurrentBookmark {
@@ -308,13 +343,13 @@ fn stamp(epoch: i64) -> Option<String> {
     (epoch > 0).then(|| rfc3339(epoch))
 }
 
-/// Map the internal read status onto the device's vocabulary. `Unread` is
-/// `ReadyToRead` on the wire — Kobo has no "unread" token.
+/// Map the reader's status onto the device's three tokens. DNF goes out as
+/// `Reading` so the device keeps its bookmark; Kobo has no unread or wishlist token.
 fn kobo_status(state: Option<&KoboBookState>) -> &'static str {
     match state.map(|s| s.status) {
-        Some(ReadStatus::Finished) => "Finished",
-        Some(ReadStatus::Reading) => "Reading",
-        Some(ReadStatus::Unread) | None => "ReadyToRead",
+        Some(ReadingStatus::Finished) => "Finished",
+        Some(ReadingStatus::Reading | ReadingStatus::Rereading | ReadingStatus::Dnf) => "Reading",
+        Some(ReadingStatus::Unread | ReadingStatus::WantToRead) | None => "ReadyToRead",
     }
 }
 
@@ -395,6 +430,9 @@ fn removed_entitlement(book_uuid: &str) -> SyncItem {
                 // The archive carries no state to arbitrate — `IsRemoved`
                 // is the whole message.
                 last_modified: None,
+                times_started_reading: None,
+                last_time_started_reading: None,
+                other: Default::default(),
             },
             current_bookmark: CurrentBookmark::default(),
             statistics: None,

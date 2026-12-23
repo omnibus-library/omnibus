@@ -25,23 +25,23 @@ class OmnibusTabBarTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private fun items() = ShellTab.entries.map {
+    private fun items() = ShellTab.Bar.map {
         OmnibusTabBarItem(context.getString(it.label), it.icon, it.selectedIcon)
     }
 
     // TC-12
     @Test
     fun tc12_exposesTabsInAGroup() {
-        val labels = ShellTab.entries.map { context.getString(it.label) }
-        val searchIndex = ShellTab.entries.indexOf(ShellTab.Search)
+        val labels = ShellTab.Bar.map { context.getString(it.label) }
+        val searchIndex = ShellTab.Bar.indexOf(ShellTab.Search)
         rule.setContent {
             OmnibusTheme(darkTheme = true) {
                 OmnibusTabBar(items = items(), selectedIndex = searchIndex, onSelect = {})
             }
         }
 
-        rule.onAllNodes(TAB).assertCountEquals(ShellTab.entries.size)
-        rule.onAllNodes(TAB and hasParent(SELECTABLE_GROUP)).assertCountEquals(ShellTab.entries.size)
+        rule.onAllNodes(TAB).assertCountEquals(ShellTab.Bar.size)
+        rule.onAllNodes(TAB and hasParent(SELECTABLE_GROUP)).assertCountEquals(ShellTab.Bar.size)
         rule.onAllNodes(TAB and isSelected()).assertCountEquals(1)
         rule.onNode(TAB and isSelected()).assertTextEquals(labels[searchIndex])
         val shownLabels = rule.onAllNodes(TAB).fetchSemanticsNodes()
@@ -61,8 +61,8 @@ class OmnibusTabBarTest {
             }
         }
 
-        rule.onAllNodes(TAB).assertCountEquals(ShellTab.entries.size)
-        for (index in ShellTab.entries.indices) {
+        rule.onAllNodes(TAB).assertCountEquals(ShellTab.Bar.size)
+        for (index in ShellTab.Bar.indices) {
             rule.onAllNodes(TAB)[index]
                 .assertWidthIsAtLeast(48.dp)
                 .assertHeightIsAtLeast(48.dp)

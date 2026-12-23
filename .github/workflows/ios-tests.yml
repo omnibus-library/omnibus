@@ -154,6 +154,25 @@ jobs:
           path: ios-test-results/ui.xcresult
           retention-days: 7
 
+      # What the UI suite attached (screenshots a test chose to keep) lives only
+      # inside the .xcresult, which is uploaded on failure alone; this exports
+      # the attachments so a passing run's can be looked at. Never gates.
+      - name: Export UI test screenshots
+        if: ${{ !cancelled() && hashFiles('ios-test-results/ui.xcresult/**') != '' }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          xcrun xcresulttool export attachments \
+            --path ios-test-results/ui.xcresult --output-path ios-test-results/ui-attachments
+
+      - name: Upload UI test screenshots
+        if: ${{ !cancelled() && hashFiles('ios-test-results/ui-attachments/**') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: home-screenshots
+          path: ios-test-results/ui-attachments
+          retention-days: 7
+
       # Unit coverage only — UI-test line coverage isn't meaningful, matching
       # the Playwright suite.
       - name: Convert coverage to lcov

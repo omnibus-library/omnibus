@@ -1,7 +1,7 @@
-//! Prowlarr, the indexer manager, through its v1 API: checking the connection, reading
-//! which indexers are failing, and searching for a book. The API key travels in the
-//! `X-Api-Key` header, never the URL, so no error or log line can carry it. A 429 from
-//! Prowlarr starts a cooldown in which no call is made.
+//! Prowlarr, the indexer manager, through its v1 API: checking the connection, reading its
+//! indexers and which of them are failing, and searching for a book. The API key travels in
+//! the `X-Api-Key` header, never the URL, so no error or log line can carry it. A 429 from
+//! Prowlarr starts a cooldown in which no call is made, bar the connection test.
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
@@ -53,6 +53,14 @@ pub struct IndexerStatus {
     /// When Prowlarr will try the indexer again, as the ISO 8601 text it sent.
     #[serde(rename = "disabledTill", default)]
     pub disabled_till: Option<String>,
+}
+
+/// One indexer Prowlarr knows, and whether it is switched on.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Indexer {
+    pub id: i64,
+    pub name: String,
+    pub enable: bool,
 }
 
 /// One search result as Prowlarr reported it. Its `Debug` hides `link`, which can carry
@@ -199,7 +207,7 @@ impl Prowlarr {
     /// Check the address and API key work, changing nothing.
     pub async fn test(&self) -> Result<(), ConnectionError> {
         // Readarr and Lidarr answer the same path with the same header, so name the app.
-        let status: SystemStatus = self.get("system/status").await?;
+        let status: SystemStatus = self.fetch("system/status", &[], REQUEST_TIMEOUT).await?;
         if status.app_name != SERVICE {
             return Err(ConnectionError::BadUrl(SERVICE.to_string()));
         }
@@ -211,7 +219,12 @@ impl Prowlarr {
         self.get("indexerstatus").await
     }
 
-    /// Search the ebook or audiobook category for `query`, such as `Dracula Bram Stoker`.
+    /// Every indexer Prowlarr knows.
+    pub async fn indexers(&self) -> Result<Vec<Indexer>, ConnectionError> {
+        self.get("indexer").await
+    }
+
+    /// Search the ebook or audiobook category for `query`, such as `Dracula Stoker`.
     /// Results with no title or no link to fetch them by are left out.
     pub async fn search(
         &self,
@@ -227,9 +240,6 @@ impl Prowlarr {
         kind: RequestKind,
         timeout: Duration,
     ) -> Result<Vec<ProwlarrRelease>, ConnectionError> {
-        if self.cooling_down() {
-            return Err(ConnectionError::RateLimited);
-        }
         let category = super::rank::search_category(kind);
         let params = [
             ("query", query),
@@ -274,6 +284,20 @@ impl Prowlarr {
     }
 
     async fn get_with<T: serde::de::DeserializeOwned>(
+        &self,
+        endpoint: &str,
+        query: &[(&str, &str)],
+        timeout: Duration,
+    ) -> Result<T, ConnectionError> {
+        if self.cooling_down() {
+            return Err(ConnectionError::RateLimited);
+        }
+        self.fetch(endpoint, query, timeout).await
+    }
+
+    /// One GET with no cooldown check, for the connection test, which asks whether Prowlarr
+    /// answers now.
+    async fn fetch<T: serde::de::DeserializeOwned>(
         &self,
         endpoint: &str,
         query: &[(&str, &str)],

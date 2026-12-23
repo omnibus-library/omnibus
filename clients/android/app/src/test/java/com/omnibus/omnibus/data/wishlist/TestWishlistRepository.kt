@@ -2,6 +2,7 @@ package com.omnibus.omnibus.data.wishlist
 
 import com.omnibus.omnibus.testing.unscripted
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -39,6 +40,9 @@ class TestWishlistRepository : WishlistRepository {
     /** When non-empty, the next removal waits on the head before taking its result. */
     val removalGates = ArrayDeque<CompletableDeferred<Unit>>()
 
+    /** What [wanted] answers. A list nothing scripted never answers. */
+    var wantedResult: WishlistListResult? = null
+
     /** Sets [bookUuid]'s state as if the server had answered it. */
     fun seed(bookUuid: String, state: WishlistState) {
         stateFor(bookUuid).value = state
@@ -48,6 +52,8 @@ class TestWishlistRepository : WishlistRepository {
         flowCalls += bookUuid
         return stateFor(bookUuid)
     }
+
+    override suspend fun wanted(): WishlistListResult = wantedResult ?: awaitCancellation()
 
     override fun cachedState(bookUuid: String): WishlistState = stateFor(bookUuid).value
 

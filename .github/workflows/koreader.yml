@@ -92,6 +92,9 @@ jobs:
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
+        # Pinned: v3.25.0 breaks cache-nix-action's store-DB merge (#3307).
+        with:
+          source-tag: v3.24.5
 
       # Distinct cache from rust.yml/e2e.yml (`nix-rust-`/`nix-e2e-`) so the
       # workflows don't clobber each other; shared across runs via the prefix.
@@ -106,8 +109,8 @@ jobs:
           purge-primary-key: never
           gc-max-store-size-linux: 5G
 
-      # Same `shared-key` as rust.yml/e2e.yml so a warm `cargo` target dir
-      # primes this lane's debug `cargo build`.
+      # Same `shared-key` as rust.yml: its registry and build-script outputs
+      # carry over to this lane's debug `cargo build`.
       - name: Cache cargo registry and target
         uses: Swatinem/rust-cache@v2
         with:

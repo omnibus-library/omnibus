@@ -28,6 +28,11 @@ class TestSeriesRepository : SeriesRepository {
     /** The series id of every [getSeriesDetails] call, in call order. */
     val detailsCalls = mutableListOf<Long>()
 
+    /** What [inProgress] answers. A call with nothing scripted never answers. */
+    var inProgressResult: SeriesInProgressResult? = null
+
+    override suspend fun inProgress(): SeriesInProgressResult = inProgressResult ?: awaitCancellation()
+
     override suspend fun getSeries(seriesId: Long): SeriesResult {
         calls += seriesId
         val result = results.removeFirstOrNull() ?: awaitCancellation()

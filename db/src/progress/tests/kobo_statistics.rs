@@ -241,6 +241,7 @@ async fn upsert_progress_preserves_a_stored_statistics_block() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: None,
+            read_client_id: None,
         },
     )
     .await

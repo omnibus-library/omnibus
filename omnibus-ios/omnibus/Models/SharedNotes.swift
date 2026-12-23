@@ -133,6 +133,8 @@ struct SharedNote: Codable, Hashable, Sendable, Identifiable {
     /// The author's note, as Markdown.
     var note: String?
     var noteHtml: String?
+    /// The passage's range, which orders it among your own highlights in its chapter; never opened.
+    var epubCFIRange: String? = nil
     var spineIndex: Int64?
     var chapterTitle: String?
     /// Where the passage ends, in hundredths of a percent, rounded up; notes arrive in this order.
@@ -144,6 +146,7 @@ struct SharedNote: Codable, Hashable, Sendable, Identifiable {
         case bookUUID = "book_uuid"
         case byAssistant = "by_assistant"
         case noteHtml = "note_html"
+        case epubCFIRange = "epub_cfi_range"
         case spineIndex = "spine_index"
         case chapterTitle = "chapter_title"
         case bookPositionBp = "book_position_bp"
@@ -166,6 +169,7 @@ extension SharedNote {
         text = try c.decodeIfPresent(String.self, forKey: .text)
         note = try c.decodeIfPresent(String.self, forKey: .note)
         noteHtml = try c.decodeIfPresent(String.self, forKey: .noteHtml)
+        epubCFIRange = try c.decodeIfPresent(String.self, forKey: .epubCFIRange)
         spineIndex = try c.decodeIfPresent(Int64.self, forKey: .spineIndex)
         chapterTitle = try c.decodeIfPresent(String.self, forKey: .chapterTitle)
         bookPositionBp = try c.decode(Int64.self, forKey: .bookPositionBp)

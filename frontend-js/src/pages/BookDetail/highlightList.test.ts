@@ -20,6 +20,7 @@ function aHighlight(overrides: Partial<Highlight> = {}): Highlight {
     note: null,
     noteHtml: null,
     anchor: null,
+    sortAnchor: overrides.anchor ?? null,
     createdAt: 0,
     spineIndex: null,
     chapterTitle: null,
@@ -268,7 +269,30 @@ describe("sortHighlights", () => {
     expect(ids(sortHighlights([a, pdf, c], "book"))).toEqual([3, 1, 2]);
   });
 
-  it("orders other readers' notes in one document by their percent, after the ones with a range", () => {
+  it("orders other readers' notes among your own in one document by where each passage starts", () => {
+    const list = [
+      aHighlight({ id: 1, spineIndex: 2, anchor: cfi("/4/2"), createdAt: 1 }),
+      aHighlight({
+        id: 2,
+        spineIndex: 2,
+        sortAnchor: cfi("/4/10"),
+        percentThroughBook: 31,
+        createdAt: 2,
+      }),
+      aHighlight({ id: 3, spineIndex: 2, anchor: cfi("/4/12"), createdAt: 3 }),
+      aHighlight({
+        id: 4,
+        spineIndex: 2,
+        sortAnchor: cfi("/4/4"),
+        percentThroughBook: 24,
+        createdAt: 4,
+      }),
+    ];
+
+    expect(ids(sortHighlights(list, "book"))).toEqual([1, 4, 2, 3]);
+  });
+
+  it("orders other readers' notes with no range in one document by their percent, after the ones with a range", () => {
     const list = [
       aHighlight({
         id: 1,

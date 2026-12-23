@@ -868,3 +868,59 @@ export const PagesSheetWarnsWhenTheWindowPredatesTracking: Story = {
     ).toBeNull();
   },
 };
+
+export const DrillInListsDnfReads: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...inWindow({
+        dnf_reads: [
+          {
+            book_uuid: "ec8495e8-0ce8-4cb1-8c1d-b646b0a717e0",
+            title: "Red Rising",
+            author: "Pierce Brown",
+            cover_url: null,
+            ended_at: 1_765_000_000,
+            furthest_percent: 34,
+          },
+          {
+            book_uuid: "1e8495e8-0ce8-4cb1-8c1d-b646b0a717e0",
+            title: "Golden Son",
+            author: null,
+            cover_url: null,
+            ended_at: 1_764_000_000,
+            furthest_percent: null,
+          },
+        ],
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const sheet = await openSheet(
+      canvas,
+      userEvent,
+      "Finished",
+      "Finished detail",
+    );
+    const dnf = within(sheet).getByTestId("stats-drill-dnf-list");
+
+    await expect(sheet).toHaveTextContent("Didn’t finish");
+    await expect(
+      within(dnf)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual([
+      expect.stringMatching(
+        /Red RisingPierce BrownDNF at 34%Did not finish at 34%$/,
+      ),
+      expect.stringMatching(/Golden SonDNFDid not finish$/),
+    ]);
+    // Shown short, said in words.
+    await expect(within(dnf).getByText("Did not finish at 34%")).toHaveClass(
+      "sr-only",
+    );
+    await expect(within(dnf).getByText("DNF at 34%")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+  },
+};

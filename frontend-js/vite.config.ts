@@ -64,6 +64,9 @@ export default defineConfig({
             configDir: fileURLToPath(new URL(".storybook", import.meta.url)),
           }),
         ],
+        // Named so a node_modules cache from before a story imported it can't make Vite
+        // optimize it mid-run and reload the page under the stories.
+        optimizeDeps: { include: ["react-router/dom"] },
         test: {
           name: "storybook",
           // Chromium under load drops the odd play function.

@@ -23,7 +23,15 @@ import { SortDir, SortKey } from "./generated/schemas";
 export { SortDir, SortKey };
 
 export const FilterClauseSchema = z.object({
-  field: z.enum(["tag", "genre", "author", "series", "format", "shelf"]),
+  field: z.enum([
+    "tag",
+    "genre",
+    "author",
+    "series",
+    "format",
+    "shelf",
+    "status",
+  ]),
   mode: z.enum(["include", "exclude"]),
   values: z.array(z.string()),
 });

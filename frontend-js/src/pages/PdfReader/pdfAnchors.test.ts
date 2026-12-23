@@ -117,6 +117,7 @@ const highlight = (
   note: null,
   noteHtml: null,
   anchor,
+  sortAnchor: anchor,
   createdAt: 0,
   audience: { audience: "private", clubIds: [] },
   byAssistant: false,

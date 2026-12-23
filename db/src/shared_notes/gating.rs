@@ -201,7 +201,8 @@ async fn viewer_clubs_by_note(
 }
 
 /// How far the viewer has reached, in basis points: 10000 once they marked the
-/// book read, else their furthest floored percent × 100; `None` when unknown.
+/// book read (a reread keeps it), else their furthest floored percent × 100;
+/// `None` when unknown.
 async fn viewer_reach_bp(
     pool: &SqlitePool,
     viewer_id: i64,
@@ -209,7 +210,8 @@ async fn viewer_reach_bp(
 ) -> Result<Option<i64>, SharedNoteError> {
     let finished: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM book_read_status
-                       WHERE user_id = ? AND book_uuid = ? AND status = 'finished')",
+                       WHERE user_id = ? AND book_uuid = ?
+                         AND status IN ('finished', 'rereading'))",
     )
     .bind(viewer_id)
     .bind(canonical)
@@ -232,9 +234,10 @@ fn note_from_row(
     index: &AnchorIndex,
 ) -> Result<SharedNote, SharedNoteError> {
     let audience = NoteAudience::from_db(&r.try_get::<String, _>("audience")?);
-    let placed = r
-        .try_get::<Option<String>, _>("epub_cfi_range")?
-        .map(|cfi| index.locate(&cfi))
+    let cfi: Option<String> = r.try_get("epub_cfi_range")?;
+    let placed = cfi
+        .as_deref()
+        .map(|cfi| index.locate(cfi))
         .unwrap_or_default();
     let note: Option<String> = r.try_get("note")?;
     Ok(SharedNote {
@@ -254,6 +257,7 @@ fn note_from_row(
         text: r.try_get("text")?,
         note_html: note.as_deref().map(markdown::render),
         note,
+        epub_cfi_range: cfi,
         spine_index: placed.spine_index,
         chapter_title: placed.chapter_title,
         book_position_bp: bp,

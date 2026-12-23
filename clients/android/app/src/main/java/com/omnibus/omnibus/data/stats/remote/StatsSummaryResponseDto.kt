@@ -44,7 +44,20 @@ internal data class StatsSummaryResponseDto(
     @SerialName("top_tags") val topTags: List<RankedEntityDto> = emptyList(),
     @SerialName("books_per_month") val booksPerMonth: List<MonthCountDto> = emptyList(),
     @SerialName("finished_books") val finishedBooks: List<FinishedBookDto> = emptyList(),
+    val sessions: Long = 0,
+    @SerialName("daily_goals") val dailyGoals: DailyGoalsDto = DailyGoalsDto(),
 )
+
+/** The reader's daily goals and today's minutes, none of which depend on the range. */
+@Serializable
+internal data class DailyGoalsDto(
+    val minutes: DailyGoalDto? = null,
+    @SerialName("minutes_today") val minutesToday: Long? = null,
+)
+
+/** A daily goal's target. Its progress is [DailyGoalsDto.minutesToday], which is set with or without a goal. */
+@Serializable
+internal data class DailyGoalDto(val target: Long)
 
 /** The seconds read and listened on one `YYYY-MM-DD` day. The server sends active days only. */
 @Serializable
