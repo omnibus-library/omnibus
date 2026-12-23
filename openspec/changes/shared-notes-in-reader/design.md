@@ -39,33 +39,49 @@
 - The EPUB reader keeps fetched notes for the session, so flipping back costs no request.
 - Requests are best-effort and online-only. A failure or offline state leaves the marks as they are, with no error.
 - On iOS the fetch goes straight through `APIClient`, as `ClubsAPI` does, never through the outbox (rule 08, since none of this is the reader's own content state). The app stores nothing offline.
-- With the switch off, the EPUB reader makes no request.
+- When the reader chose "None", the EPUB reader makes no request.
 
 ### A separate mark layer in each glue
 
-Both glues gain `setSharedNotes(notes)` and `clearSharedNotes()`. They take `{id, cfi, color, createdAt, text}` and never touch the reader's own highlight store. For the rendered section, the glue:
+Both glues gain `setSharedNotes(notes)` and `clearSharedNotes()`. They take `{id, cfi, createdAt, text, hasComment}` and never touch the reader's own highlight store. For the rendered section, the glue:
 1. Resolves each note's range and drops any whose normalised text, with whitespace collapsed, doesn't match `text`.
-2. Cuts the ranges at every start and end point into stretches, and gives each stretch the colour of the newest note covering it.
-3. On iOS, subtracts the words of the reader's own commented highlights.
-4. Draws each stretch as an epub.js `"underline"` with a dotted class (`omn-shared`) and a key in its own namespace (`shared:<n>`), so it never collides with `hl-*`, `omn-note` or another mark on the same range.
+2. Joins ranges that overlap, or that have no word between them, into lines.
+3. Draws each line as one epub.js `"underline"` with a dotted class (`omn-shared`) and a key in its own namespace (`shared:<n>`), so it never collides with `hl-*`, `omn-note` or another mark on the same range.
 
-The glue redraws the marks on each section render and each `setSharedNotes` call. Each mark is a single underline, as "Overlapping notes draw as one mark" requires, so overlapping notes never stack.
+- **Colour.** The dots take the reading theme's text colour at reduced strength, set in the glue's mark stylesheet next to `markStyleCss`, so a theme change needs no redraw.
+- **Position.** The dotted line sits about 3 px below where `omn-note` draws the comment line, on every line of text and not only under comments. Both lines then stay readable on iOS, and the dots never shift partway along a line.
+- **Redraw.** The glue redraws the marks on each section render and each `setSharedNotes` call.
+
+*Alternatives:*
+- Colour each stretch by its newest note. Rejected because the Note action always makes an amber highlight, so most comments look alike, and with several readers the line changes colour mid-sentence.
+- Draw denser dots where several readers noted the words. Rejected because heavier marks distract from the page.
+- Hide marks under the reader's commented highlight. Rejected because the passages with the most comments would then show the least.
 
 ### Taps
 
-The glue gains a hit test, `sharedNotesAt(point)`, which returns the ids of the held notes whose ranges contain the caret position under the point. It counts words hidden under a commented highlight too.
-- **iOS:** `annotationAtHostPoint` returns both the shared note ids and the reader's own highlight, and `AnnotationMenu` lists the notes above its existing colours and actions.
-- **Web:** the glue reports a tap through a new `__omnibusOnSharedNoteTap`, and a new `SharedNotesPopover` lists the notes. It sits beside `SelectionPopover.tsx`, uses its material, and docks at the foot below 720 px.
-- **Both:** while the list is open, the glue tints the listed notes' words with a temporary `"highlight"` (`omn-shared-tint`), each stretch in its newest note's colour. A card quotes its passage only when the listed notes' ranges differ.
+The glue gains a hit test, `sharedNotesAt(point)`. It returns null off a line. On a line it returns:
+- the ids of every note on that line
+- `passages`, in list order, each with its words and the ids of its comments
+- the reader's own highlight under the point, when there is one
 
-### The switch
+The glue does the grouping because it holds the page's text. A passage starts with the oldest ungrouped comment. A later comment joins the oldest passage whose first highlight starts within three words of its own, ends within three words of its own, and shares at least half the words of the longer of the two. `Intl.Segmenter` counts the words, so the rule also works for books in languages written without spaces. The three words and the half are named constants, since they are first guesses.
 
-- **Storage:** migration `NNNN_users_show_others_notes.sql` adds `show_others_notes INTEGER NOT NULL DEFAULT 1`, with the next free number after `exact-shared-note-unlock`'s.
-- **Route:** `POST /api/account/show-others-notes`, returned as `UserSummary.show_others_notes`.
+- **iOS:** `annotationAtHostPoint` returns this result along with the reader's own highlight. `AnnotationMenu` lists the notes in a scroll view above the reader's comment, colours and actions, which stay outside it.
+- **Web:** the glue reports a tap through a new `__omnibusOnSharedNoteTap`, and a new `SharedNotesPopover` lists the notes, then the reader's own comment. It sits beside `SelectionPopover.tsx`, uses its material, and docks at the foot below 720 px.
+- **Both:** while the list is open, the glue tints the whole line with a temporary `"highlight"` (`omn-shared-tint`) in the same neutral colour.
+
+*Alternative:* list only the notes covering the tapped word. Rejected because every mark is one colour, so two taps on the same line would give different lists with nothing on the page to say why.
+
+### Whose notes show
+
+- **Storage:** migration `NNNN_users_others_notes.sql` adds `others_notes TEXT NOT NULL DEFAULT 'everyone'`, checked against `none`, `clubs` and `everyone`, with the next free number after `exact-shared-note-unlock`'s.
+- **Route:** `POST /api/account/others-notes`, returned as `UserSummary.others_notes`.
+- **Filtering:** the client filters by each note's `audience` before it calls `setSharedNotes`. "Book clubs" keeps notes whose audience is `club`. Moving between "Book clubs" and "Everyone" then needs no request, and the endpoint still returns every note for the book page. With "None", the EPUB reader makes no request.
+- **A clubmate's note shared with everyone** doesn't show under "Book clubs", because a note's audience is clubs or everyone, never both. The club page treats it the same way.
 - **Where readers set it:**
   - In the EPUB reader, an "Others' notes" row under Justify text, in the web `AaPanel.tsx` and the iOS `ReaderSettingsSheet.swift`.
   - In account settings, a Reader card in web `PreferencesSection.tsx`, and a row in iOS `UserSettingsSection.swift`.
-- **Offline:** the switch is configuration, so the outbox never queues it (rule 08). Changing it offline fails with the client's usual offline message.
+- **Offline:** the choice is configuration, so the outbox never queues it (rule 08). Changing it offline fails with the client's usual offline message.
 
 ### Open in book on other readers' notes
 
@@ -76,11 +92,12 @@ The glue gains a hit test, `sharedNotesAt(point)`, which returns the ids of the 
 ## Risks / Trade-offs
 
 - **[Risk]** Each `through` request costs one spine walk. The EPUB reader fetches only when the screen passes the furthest fetched end, so a chapter costs a handful of walks. Every position save already pays the same walk.
-- **[Risk]** Cutting overlaps could be slow on a dense page. Few notes fit on one screen, and the cut is O(n log n) in boundary points over the rendered section only.
+- **[Risk]** Joining and grouping could be slow in a chapter with many notes. Joining is one sort over the rendered section, and grouping runs only on a tap, for one line.
 - **[Trade-off]** A reader who opens another EPUB file of the book sees marks only at or before their saved position, because the server ignores `through` for a file that isn't the text source. Those notes still have to pass the text-match check.
-- **[Trade-off]** On the web, a reader's commented highlight looks the same as a plain one, so the web glue draws marks over both. Only iOS hides marks under comments (spec: "The reader's commented highlight hides a mark beneath it").
+- **[Trade-off]** One very long highlight joins every note inside it into one line, so a tap there opens a long list. The passage under the tap comes first, and the list scrolls.
+- **[Trade-off]** The page never shows how many readers noted a line, or where one note ends inside it. The list shows both.
 - **[Risk]** The two glues drift further apart. Both get the same function names, and Playwright tests each one, the iOS glue in `ui_tests/playwright/tests/ios_glue/` (rule 04b) and the web glue in the reader flow.
 
 ## Migration Plan
 
-The migration is additive, and the switch starts on. Clients without the feature ignore the new field and parameter. Rolling back leaves an unused column, and old clients never pass `through`.
+The migration is additive, and "Others' notes" starts on "Everyone". Clients without the feature ignore the new field and parameter. Rolling back leaves an unused column, and old clients never pass `through`.
