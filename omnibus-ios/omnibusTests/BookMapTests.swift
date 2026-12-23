@@ -546,6 +546,150 @@ struct ReadingCFITests {
     }
 }
 
+@Suite("Club marker position")
+struct ClubMarkerPositionTests {
+    private func epub(cfi: String? = nil, percent: Int64?, derived: String? = nil) -> ProgressRecord {
+        ProgressRecord(
+            bookUUID: "book", format: .epub, epubCFI: cfi, progressPercent: percent, updatedAt: 1,
+            derivedEpubCFI: derived
+        )
+    }
+
+    private func progress(_ records: [ProgressRecord], furthest: ProgressFormat?) -> BookProgress {
+        BookProgress(bookUUID: "book", records: records, furthest: furthest)
+    }
+
+    @Test("is the EPUB percent and position while reading is the format furthest through")
+    func isTheEPUBPercentAndPositionWhileReadingIsTheFormatFurthestThrough() {
+        let position = BookMapRules.clubMarkerPosition(
+            clubPercent: 10, finished: false,
+            progress: progress([epub(cfi: "epubcfi(/6/58!/4/2)", percent: 20)], furthest: .epub)
+        )
+
+        #expect(position.percent == 20)
+        #expect(position.readingCFI == "epubcfi(/6/58!/4/2)")
+    }
+
+    @Test("is the server's derived CFI for a percent-only save")
+    func isTheServersDerivedCFIForAPercentOnlySave() {
+        let position = BookMapRules.clubMarkerPosition(
+            clubPercent: 20, finished: false,
+            progress: progress([epub(percent: 20, derived: "epubcfi(/6/58!/4/2)")], furthest: .epub)
+        )
+
+        #expect(position.readingCFI == "epubcfi(/6/58!/4/2)")
+    }
+
+    @Test("is the resolved whole-book percent for a CFI-only save")
+    func isTheResolvedWholeBookPercentForACFIOnlySave() {
+        var record = epub(cfi: "epubcfi(/6/58!/4/2)", percent: nil)
+        record.resolved = ResolvedPosition(percentThroughBook: 22, confidence: .high)
+        let position = BookMapRules.clubMarkerPosition(
+            clubPercent: 60, finished: false, progress: progress([record], furthest: .epub)
+        )
+
+        #expect(position.percent == 22)
+        #expect(position.readingCFI == "epubcfi(/6/58!/4/2)")
+    }
+
+    @Test("takes the percent from the same answer as the position when the club's percent is stale")
+    func takesThePercentFromTheSameAnswerAsThePositionWhenTheClubsPercentIsStale() throws {
+        // The club summary still says 20 while the notes reload already sees the reader at 25.
+        let structure = try #require(
+            BookMapRules.structure(toc: [], list: chapterList(spineCount: 101), hasEpub: true)
+        )
+        let position = BookMapRules.clubMarkerPosition(
+            clubPercent: 20, finished: false,
+            progress: progress([epub(cfi: "epubcfi(/6/70!/4/2/1:0)", percent: 25)], furthest: .epub)
+        )
+
+        let mark = BookMapRules.readerMark(structure, percent: position.percent, readingCFI: position.readingCFI)
+
+        #expect(position.percent == 25)
+        #expect(mark?.column == 34)
+        #expect(mark?.percent == 25)
+        #expect(mark == BookMapRules.readerMark(structure, percent: 25, readingCFI: "epubcfi(/6/70!/4/2/1:0)"))
+    }
+
+    @Test("is the listening percent with no position while listening is further than reading")
+    func isTheListeningPercentWithNoPositionWhileListeningIsFurtherThanReading() {
+        let audio = ProgressRecord(bookUUID: "book", format: .audio, progressPercent: 60, updatedAt: 1)
+        let position = BookMapRules.clubMarkerPosition(
+            clubPercent: 55, finished: false,
+            progress: progress([audio, epub(cfi: "epubcfi(/6/58!/4/2)", percent: 20)], furthest: .audio)
+        )
+
+        #expect(position.percent == 60)
+        #expect(position.readingCFI == nil)
+    }
+
+    @Test("is the club's percent with no position when the furthest record has no percent")
+    func isTheClubsPercentWithNoPositionWhenTheFurthestRecordHasNoPercent() {
+        // Listened to 60, then a CFI-only save at 20 the server could not place became furthest by recency.
+        let audio = ProgressRecord(bookUUID: "book", format: .audio, progressPercent: 60, updatedAt: 1)
+        let position = BookMapRules.clubMarkerPosition(
+            clubPercent: 60, finished: false,
+            progress: progress([audio, epub(cfi: "epubcfi(/6/58!/4/2)", percent: nil)], furthest: .epub)
+        )
+
+        #expect(position.percent == 60)
+        #expect(position.readingCFI == nil)
+    }
+
+    @Test("is the club's percent with no position when there is no progress answer")
+    func isTheClubsPercentWithNoPositionWhenThereIsNoProgressAnswer() {
+        let position = BookMapRules.clubMarkerPosition(clubPercent: 40, finished: false, progress: nil)
+
+        #expect(position.percent == 40)
+        #expect(position.readingCFI == nil)
+    }
+
+    @Test("is no percent and no position while the club doesn't track your place")
+    func isNoPercentAndNoPositionWhileTheClubDoesntTrackYourPlace() {
+        // An EPUB write landed without a percent; the server resolved one the club summary hasn't caught.
+        var record = epub(cfi: "epubcfi(/6/58!/4/2)", percent: nil)
+        record.resolved = ResolvedPosition(percentThroughBook: 22, confidence: .high)
+        let position = BookMapRules.clubMarkerPosition(
+            clubPercent: nil, finished: false, progress: progress([record], furthest: .epub)
+        )
+
+        #expect(position.percent == nil)
+        #expect(position.readingCFI == nil)
+    }
+
+    @Test("is the end of the book with no position once finished")
+    func isTheEndOfTheBookWithNoPositionOnceFinished() {
+        let position = BookMapRules.clubMarkerPosition(
+            clubPercent: 90, finished: true,
+            progress: progress([epub(cfi: "epubcfi(/6/200!/4/2)", percent: 90)], furthest: .epub)
+        )
+
+        #expect(position.percent == 100)
+        #expect(position.readingCFI == nil)
+    }
+
+    @Test("puts the marker in the column of a passage highlighted at the reading position")
+    func putsTheMarkerInTheColumnOfAPassageHighlightedAtTheReadingPosition() throws {
+        // An illustrated book with no table of contents: its early documents are short, so 20% of the
+        // text lies well past 20% of its 101 sections.
+        let structure = try #require(
+            BookMapRules.structure(toc: [], list: chapterList(spineCount: 101), hasEpub: true)
+        )
+        let passage = aHighlight(anchor: "epubcfi(/6/58!/4/2/98,/1:440,/1:674)", spine: 28)
+        let map = BookMapRules.build([passage], structure: structure)
+        let position = BookMapRules.clubMarkerPosition(
+            clubPercent: 20, finished: false,
+            progress: progress([epub(cfi: "epubcfi(/6/58!/4/2/96/1:0)", percent: 20)], furthest: .epub)
+        )
+
+        let mark = BookMapRules.readerMark(structure, percent: position.percent, readingCFI: position.readingCFI)
+
+        #expect(map.columns[28].highlights.map(\.id) == [passage.id])
+        #expect(mark?.column == 28)
+        #expect(mark?.percent == 20)
+    }
+}
+
 @Suite("Dot sizing")
 struct DotLayoutTests {
     private let plate = 64.0

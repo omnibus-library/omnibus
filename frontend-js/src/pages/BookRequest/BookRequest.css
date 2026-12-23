@@ -333,6 +333,7 @@
 .rq-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
 }
 /* A download: the pick and its bar, with Choose another and Cancel beside them. */
@@ -401,6 +402,18 @@
 .rq-picked {
   display: grid;
   gap: 4px;
+}
+/* Stands where the versions found would, for a reader who can't pick them. */
+.rq-wait {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--bg-2);
+}
+.rq-wait-title {
+  font: 500 14px / 1.35 var(--sans);
+  color: var(--ink-0);
 }
 /* A release name has no spaces to break at. */
 .rq-picked .rq-version-meta {

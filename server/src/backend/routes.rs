@@ -238,6 +238,10 @@ fn engagement_routes() -> OpenApiRouter<AppState> {
         .routes(routes!(share::delete_shared_review))
         .routes(routes!(read_status::put_read_status))
         .routes(routes!(read_status::get_read_status))
+        .routes(routes!(read_status::get_reads))
+        .routes(routes!(read_status::get_read_sessions))
+        .routes(routes!(read_status::delete_read))
+        .routes(routes!(read_status::delete_read_by_client_id))
 }
 
 /// Physical Check-In scan flow.
@@ -425,6 +429,7 @@ fn request_routes() -> OpenApiRouter<AppState> {
             requests::get_requests,
             requests::post_start_request_from_meta
         ))
+        .routes(routes!(requests::get_request_summary))
         .routes(routes!(requests::get_request))
         .routes(routes!(requests::get_request_cover))
         .routes(routes!(

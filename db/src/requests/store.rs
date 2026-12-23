@@ -414,6 +414,22 @@ async fn requested_book(pool: &SqlitePool, id: i64) -> Option<EbookMetadata> {
     })
 }
 
+/// The guids of the versions request `id` tried and gave up, which are never offered again.
+pub async fn given_up_guids(pool: &SqlitePool, id: i64) -> Result<Vec<String>, RequestError> {
+    let mut conn = pool.acquire().await?;
+    Ok(read_given_up(&mut conn, id).await?)
+}
+
+async fn read_given_up(
+    conn: &mut sqlx::SqliteConnection,
+    id: i64,
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT guid FROM book_request_results WHERE request_id = ? AND tried = 1")
+        .bind(id)
+        .fetch_all(conn)
+        .await
+}
+
 /// `ranked` without the releases this request already tried and gave up; `not_found` when none that
 /// was worth showing is left.
 async fn without_given_up(
@@ -421,12 +437,7 @@ async fn without_given_up(
     id: i64,
     mut ranked: Vec<Ranked>,
 ) -> Result<SearchOutcome, sqlx::Error> {
-    let given_up: Vec<String> = sqlx::query_scalar(
-        "SELECT guid FROM book_request_results WHERE request_id = ? AND tried = 1",
-    )
-    .bind(id)
-    .fetch_all(tx)
-    .await?;
+    let given_up = read_given_up(tx, id).await?;
     ranked.retain(|r| !given_up.contains(&r.release.guid));
     if ranked.iter().all(|r| r.rejected) {
         return Ok(SearchOutcome::Stuck {
@@ -466,13 +477,11 @@ async fn insert_result(
     Ok(())
 }
 
-/// Send a `looking` or `stuck` request back to `looking` and forget what it found, and say
-/// what it is now in. A request stuck on a stopped download keeps what was found: it goes
-/// back to choosing, as [`swap`] does. One stuck on `couldnt_add` goes back to the import,
-/// keeping its download and where it was filed, so nothing is fetched or searched again; like
-/// [`undo_cancel`] it is refused when the reader has meanwhile asked for the same book
-/// ([`RequestError::WrongState`]) or holds `max_live` requests ([`RequestError::TooManyLive`]).
-/// [`RequestError::WrongState`] for one already waiting on a pick or picked.
+/// Send a `looking` or `stuck` request back to `looking` and forget what it found, and say what
+/// it is now in: `choose` after a stopped download, `on_its_way` after `couldnt_add`. A stuck one
+/// is refused when its reader has asked for the same book since ([`RequestError::WrongState`])
+/// or holds `max_live` requests ([`RequestError::TooManyLive`]); so is one waiting on a pick or
+/// picked ([`RequestError::WrongState`]).
 pub async fn restart(
     pool: &SqlitePool,
     id: i64,
@@ -490,13 +499,18 @@ pub async fn restart(
             state == "stuck" && stuck.as_deref() == Some(reason.as_str())
         })
     };
+    // A stuck request is not live, so every way out of stuck makes it live and needs room.
+    if current.as_ref().is_some_and(|(state, _)| state == "stuck") {
+        change::ensure_room(&mut tx, id, max_live).await?;
+    }
     if stuck_on(StuckReason::StoppedMoving) {
+        // Keeps what was found and goes back to choosing, as `swap` does.
         let row = change::swap_in(&mut tx, id, now, None).await?;
         tx.commit().await?;
         return Ok(row.state);
     }
     if stuck_on(StuckReason::CouldntAdd) {
-        change::ensure_room(&mut tx, id, max_live).await?;
+        // Back to the import, keeping its download and filing: nothing is fetched or searched again.
         sqlx::query(&format!(
             "UPDATE book_requests
              SET state = 'on_its_way', progress = 1, stuck_reason = NULL, stuck_detail = NULL,
@@ -557,6 +571,7 @@ pub async fn choose(pool: &SqlitePool, id: i64, result_id: i64) -> Result<(), Re
 mod change;
 mod download;
 mod list;
+mod summary;
 
 pub use change::{cancel, swap, undo_cancel, CANCEL_GRACE_SECS};
 pub use download::{
@@ -566,6 +581,7 @@ pub use download::{
     resolve_legacy_tag, set_import_key, unix_now, with_legacy_tag,
 };
 pub use list::{list, ListFilter, Listed};
+pub use summary::summary;
 
 #[cfg(test)]
 mod tests;

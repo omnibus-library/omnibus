@@ -96,7 +96,7 @@ struct RequestsFlowTests {
     struct ItemLine {
         @Test(arguments: [
             (RequestGroupKey.needsYou, RequestState.choose, nil, nil, "Ebook · choose a version"),
-            (.looking, .choose, nil, nil, "Ebook · choosing a version"),
+            (.looking, .choose, nil, nil, "Ebook · waiting for an admin"),
             (.looking, .looking, nil, nil, "Ebook · looking for a version"),
             (.onItsWay, .chosen, nil, nil, "Ebook · on its way"),
             (.onItsWay, .onItsWay, nil, nil, "Ebook · on its way"),
@@ -167,6 +167,23 @@ struct RequestsFlowTests {
             #expect(RequestsFlow.listPollInterval([listing("a", state: .choose), listing("b", id: 2, state: .stuck)]) == nil)
             #expect(RequestsFlow.listPollInterval([]) == nil)
             #expect(RequestsFlow.listPollInterval(nil) == nil)
+        }
+    }
+
+    struct AddGate {
+        @Test func opensForAStarterWhoIsOnlineOnceTheListHasLoaded() {
+            #expect(RequestsFlow.canAdd(viewer: adaViewer, isOnline: true, listings: []))
+        }
+
+        @Test(arguments: [
+            (RequestViewer.nobody, true, [RequestListing]()),
+            (adaViewer, false, [RequestListing]()),
+            (adaViewer, true, nil),
+        ] as [(RequestViewer?, Bool, [RequestListing]?)])
+        func staysShutForANonStarterOfflineOrBeforeTheListLoads(
+            viewer: RequestViewer?, isOnline: Bool, listings: [RequestListing]?
+        ) {
+            #expect(!RequestsFlow.canAdd(viewer: viewer, isOnline: isOnline, listings: listings))
         }
     }
 

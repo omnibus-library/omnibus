@@ -39,6 +39,7 @@ import com.omnibus.omnibus.feature.library.ui.coverIdentity
 import com.omnibus.omnibus.feature.search.rows.FormatBadges
 import com.omnibus.omnibus.feature.search.rows.formatBadges
 import com.omnibus.omnibus.feature.series.SeriesEntry
+import com.omnibus.omnibus.feature.series.shownSeriesNumber
 import com.omnibus.omnibus.ui.components.BookCover
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.monoTextStyle
@@ -52,7 +53,7 @@ import java.util.Locale
 @Composable
 internal fun BookRow(book: Book, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val palette = OmnibusTheme.palette
-    val number = book.seriesIndex?.trim()?.takeIf { it.isNotEmpty() }
+    val number = shownSeriesNumber(book.seriesIndex)
     val badges = formatBadges(book.formats, book.hasPhysical)
     val description = buildList {
         if (number != null) add(stringResource(R.string.series_details_a11y_book_number, number))

@@ -23,6 +23,8 @@ final class AppState {
         }
     }
     private(set) var user: UserSummary?
+    /// Set once this device deleted its account, so the sign-in screen says why it is there.
+    private(set) var accountDeleted = false
     var serverURL: String?
     var theme: ThemeName {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: Self.themeKey) }
@@ -69,6 +71,8 @@ final class AppState {
                 UserDefaults.standard.removePersistentDomain(forName: domain)
             }
         }
+        // After the reset above, so the unreadable layout is what Home finds.
+        UITestHome.corruptLayoutIfAsked()
         // Second hermetic hook: seed a server and token so the suite reaches
         // the signed-in shell without one. The address is a closed port, so
         // the confirm-behind request fails fast and `confirmIdentity` leaves
@@ -124,7 +128,7 @@ final class AppState {
         // the store to open. `bootstrap` paints from `localMe()`, so this is
         // what carries the launch to `.ready`.
         if ProcessInfo.processInfo.arguments.contains(Self.uiTestShellArgument) {
-            await Cache.write(CacheKey.me, Self.uiTestShellUser)
+            await Cache.write(CacheKey.me, UITestHome.shellUser(Self.uiTestShellUser))
         }
         // A fixture book to assert a book page against, which needs the store open too.
         if ProcessInfo.processInfo.arguments.contains(UITestBook.argument) {
@@ -223,6 +227,7 @@ final class AppState {
     // MARK: - Transitions
 
     func setServer(_ url: String) async {
+        accountDeleted = false
         serverURL = url
         ServerURLStore.save(url)
         await APIClient.shared.configure(baseURL: url)
@@ -245,29 +250,17 @@ final class AppState {
     }
 
     func changeServer() async {
+        accountDeleted = false
         await AuthService.logout()
-        user = nil
-        // A different server is a different library. Nothing this device holds
-        // describes the new one: not the mirror, not the cached pages, not the
-        // downloads — whose files came from somewhere else entirely. The
-        // account-switch wipe can't cover this, since it keys on the username
-        // and a username says nothing about which server issued it.
-        await OfflineStore.shared.resetForServerChange()
-        // Its shelf ids would name the new server's shelves.
-        LibraryFilterStore.shared.clear()
-        // `forgetAll`, not `hydrate`: the registry merges what it reads onto
-        // what it already holds, so re-reading an emptied table would leave
-        // the previous server's downloads sitting in memory.
-        DownloadManager.shared.forgetAll()
-        await Connectivity.shared.refreshPendingCount()
+        await wipeLocalData()
         ServerURLStore.clear()
         serverURL = nil
         publicURL = nil
         // Whether clubs are on belonged to the server being left.
         ClubsAvailability.shared.reset()
-        MyClubs.shared.reset()
         await APIClient.shared.configure(baseURL: nil)
         phase = .needsServer
+        await ImageCache.shared.clearDisk()
         // The Home Screen is outside the app's sandbox, so a snapshot left
         // behind here keeps showing the previous server's books — titles and
         // cover art — to whoever picks the phone up next. Spotlight likewise.
@@ -275,8 +268,55 @@ final class AppState {
         await LibrarySpotlight.shared.refresh()
     }
 
+    /// Delete the signed-in account, then clear what this device held for it.
+    ///
+    /// The request goes first, so a refusal throws before anything is wiped.
+    /// Neither `signOut` nor a drain: the session died with the account, so the
+    /// logout and every queued write would only get a 401.
+    func deleteAccount(password: String) async throws {
+        let server = serverURL
+        try await AuthService.deleteAccount(password: password)
+        // A reader who moved to another server meanwhile was wiped by `changeServer`.
+        guard serverURL == server, phase == .ready || phase == .needsLogin else { return }
+        // Before the wipe, so the notice is up however the phase turns over.
+        accountDeleted = true
+        await wipeLocalData()
+        phase = .needsLogin
+        // After the phase moves: clearing announces to every cover on screen,
+        // and each would re-ask for its art with no session to ask under.
+        await ImageCache.shared.clearDisk()
+        // The Home Screen and Spotlight outlive the account, as in `changeServer`.
+        await WidgetSnapshotWriter.shared.refresh()
+        await LibrarySpotlight.shared.refresh()
+    }
+
+    /// Everything this device holds for the account on the server it points at:
+    /// the session, the replica and the downloads. The server address stays with
+    /// the caller, as do the Home Screen, Spotlight and covers, which follow the phase.
+    private func wipeLocalData() async {
+        // Stops it queueing the next write for an account that no longer exists.
+        AudioPlayer.shared.close(flushing: false)
+        await APIClient.shared.setToken(nil)
+        user = nil
+        // The next sign-in may be another account or server, and nothing held
+        // here describes it. The account-switch wipe can't cover that: it keys
+        // on the username, and a deleted name can be taken by someone else.
+        await OfflineStore.shared.resetForServerChange()
+        // Its shelf ids would name the new server's shelves.
+        LibraryFilterStore.shared.clear()
+        // `forgetAll`, not `hydrate`: the registry merges what it reads onto
+        // what it already holds, so re-reading an emptied table would leave
+        // the previous server's downloads sitting in memory.
+        DownloadManager.shared.forgetAll()
+        try? FileManager.default.removeItem(at: PDFDocumentSource.cacheDirectory)
+        await Connectivity.shared.refreshPendingCount()
+        MyClubs.shared.reset()
+        await HomeFeeds.forgetSession()
+    }
+
     func signedIn(_ user: UserSummary) {
         self.user = user
+        accountDeleted = false
         phase = .ready
         Task { await SyncEngine.shared.drain() }
         // A fresh sign-in has no mirror yet, and every offline surface depends
@@ -313,6 +353,7 @@ final class AppState {
         // Whoever signs in next must not inherit this reader's filters or shelf ids.
         LibraryFilterStore.shared.clear()
         MyClubs.shared.reset()
+        await HomeFeeds.forgetSession()
         user = nil
         phase = .needsLogin
         // Same reason as `changeServer`: the widget survives the sign-out.
@@ -323,6 +364,7 @@ final class AppState {
     private func handleUnauthorized() {
         guard phase == .ready else { return }
         MyClubs.shared.reset()
+        Task { await HomeFeeds.forgetSession() }
         user = nil
         phase = .needsLogin
         // The token was already cleared by the 401 that got us here, so this

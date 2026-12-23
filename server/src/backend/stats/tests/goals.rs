@@ -61,17 +61,7 @@ async fn api_put_stats_goal_saves_and_the_next_summary_read_reflects_it() {
     let (_, uuid) = seed_book_with_uuid(&pool, "/lib", "Book A").await;
     let user = auth_test_support::create_user(&pool, "alice").await;
     let token = auth_test_support::bearer_token(&pool, user.id).await;
-    sqlx::query(
-        "INSERT INTO book_read_status (user_id, book_uuid, status, updated_at, finished_at)
-         VALUES (?, ?, 'finished', ?, ?)",
-    )
-    .bind(user.id)
-    .bind(&uuid)
-    .bind(now_secs())
-    .bind(now_secs())
-    .execute(&pool)
-    .await
-    .unwrap();
+    omnibus_db::test_support::seed_finished_read(&pool, user.id, &uuid, now_secs()).await;
 
     // Warm the cache with the goal-less answer first, so a stale read would
     // be visible below.

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -66,19 +67,18 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
-    fun tc235_22_pillIsOneSwitchNamedGroupBySeries() {
-        setLibrary(mutableStateOf(LibraryUIState(books = listOf(book(1L), book(2L)))))
+    fun tc235_22_pillIsOneSwitchNamedGroupBySeriesThatFollowsGrouping() {
+        val state = mutableStateOf(LibraryUIState(books = listOf(book(1L), book(2L))))
+        setLibrary(state)
 
         rule.onNodeWithTag(LibraryTestTags.GROUP_SWITCH)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
             .assertContentDescriptionEquals(GROUP_LABEL)
-    }
+            .assertIsOff()
 
-    @Test
-    fun tc235_22_pillIsOffWhenGroupingIsOff() {
-        setLibrary(mutableStateOf(LibraryUIState(books = listOf(book(1L), book(2L)))))
+        rule.runOnIdle { state.value = state.value.copy(groupBySeries = true) }
 
-        rule.onNodeWithTag(LibraryTestTags.GROUP_SWITCH).assertIsOff()
+        rule.onNodeWithTag(LibraryTestTags.GROUP_SWITCH).assertIsOn()
     }
 
     @Test

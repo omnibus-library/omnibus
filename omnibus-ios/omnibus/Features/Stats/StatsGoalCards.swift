@@ -250,6 +250,12 @@ struct YearGoalCard: View {
                 YearGoalChart(projection: p)
                     .padding(.top, 14)
                 footer(p)
+                if p.target != nil {
+                    Text(YearProjection.rereadsNote)
+                        .font(.ui(11))
+                        .foregroundStyle(palette.ink3Color)
+                        .padding(.top, 12)
+                }
             }
         }
         .screenPadding()
@@ -333,6 +339,11 @@ struct YearStat: Identifiable, Hashable {
     let value: String
     let label: String
     var isAccent = false
+}
+
+extension YearProjection {
+    /// What the goal counts: every finished read, so a book read twice counts twice.
+    static let rereadsNote = "Rereads count toward it."
 }
 
 /// Everything the year card draws, derived in one place from the summary.

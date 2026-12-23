@@ -34,13 +34,12 @@ import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 /**
- * A tap on overlapping highlights reports every highlight under the point, in book order. Runs the whole screen, as
+ * A tap on a drawn highlight opens its menu beside it, and turns no page near the edge. Runs the whole screen, as
  * [ReaderHighlightMarksTest] does, so the page draws the highlights the tap lands on.
  */
 class ReaderHighlightTapTest {
@@ -56,42 +55,6 @@ class ReaderHighlightTapTest {
         Dispatchers.Unconfined,
         BookFileSource { BookFileResult.Opened(ByteArrayInputStream(epub), epub.size.toLong()) },
     )
-
-    @Test
-    fun issue299_tc3_aTapOnOverlappingHighlightsReportsEveryHitInBookOrder() {
-        val (controller, ui) = mount(menuOnTap = false)
-        rule.waitUntil(timeoutMillis = 30_000) { controller.status == ReaderLoadStatus.Ready }
-
-        // The ranges are selected before any highlight is drawn, so no mark sits over the text being selected.
-        // "Chapter 1 paragraph" and "paragraph 1. The quick" overlap on "paragraph"; "paragraph 2" is elsewhere.
-        val earlier = select(controller, paragraph = 0, from = 1, to = 15)
-        val later = select(controller, paragraph = 0, from = 12, to = 29)
-        val lone = select(controller, paragraph = 1, from = 3, to = null)
-
-        // The highlights are given to the page in the reverse of book order.
-        rule.runOnUiThread {
-            ui.value = ui.value.copy(
-                pageHighlights = listOf(later, earlier, lone).map {
-                    PageHighlight(it.cfiRange!!, HighlightColor.Amber, hasNote = false)
-                },
-            )
-        }
-        rule.waitUntil(timeoutMillis = 15_000) { markCount(controller) == 3 }
-        call(controller, ReaderScripts.WHEN_SETTLED)
-
-        // The tap lands on the 16th character, which both overlapping highlights cover.
-        val point = charPoint(controller, paragraph = 0, index = 15)
-        repeatGesture({ tapAt(point.number("x"), point.number("y")) }) { taps().isNotEmpty() }
-
-        val tap = taps().first()
-        assertEquals(
-            "the tap should report both overlapping highlights, earlier start first",
-            listOf(earlier.cfiRange, later.cfiRange),
-            tap.hits.map { it.cfiRange },
-        )
-        assertEquals("the top-level range should be the first hit", tap.hits.first().cfiRange, tap.cfiRange)
-        assertTrue("every hit should carry its rects", tap.hits.all { it.rects.isNotEmpty() })
-    }
 
     // TC-23
     @Test

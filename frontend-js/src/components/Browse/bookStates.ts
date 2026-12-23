@@ -6,18 +6,43 @@ export type BookStates = ReadonlyMap<string, BookState>;
 
 const DAY = 86_400;
 
-export type Tally = { finished: number; reading: number; unread: number };
+export type Tally = {
+  finished: number;
+  reading: number;
+  unread: number;
+  dnf: number;
+};
 
-/** Finished, reading and unread counts over `books`; a book with no state is unread. */
+// A reread book has been read; a book meant to be read hasn't been yet.
+const TALLIED = {
+  unread: "unread",
+  want_to_read: "unread",
+  reading: "reading",
+  rereading: "finished",
+  finished: "finished",
+  dnf: "dnf",
+} as const satisfies Record<BookState["status"], keyof Tally>;
+
+/** Finished (rereads too), reading, unread (Want to read too) and DNF counts over `books`; a book with no state is unread. */
 export function tally(books: readonly Book[], states: BookStates): Tally {
-  const counts: Tally = { finished: 0, reading: 0, unread: 0 };
+  const counts: Tally = { finished: 0, reading: 0, unread: 0, dnf: 0 };
   for (const book of books) {
-    counts[states.get(book.uuid)?.status ?? "unread"]++;
+    counts[TALLIED[states.get(book.uuid)?.status ?? "unread"]]++;
   }
   return counts;
 }
 
-/** The book in progress the reader touched last. */
+/** Whether a book has a read open: Reading or Rereading. */
+export const isOpen = (
+  state: BookState | undefined | null,
+): state is BookState =>
+  state?.status === "reading" || state?.status === "rereading";
+
+/** Whether a book has not been started: Unread, Want to read, or no state at all. */
+export const notStarted = (state: BookState | undefined | null) =>
+  !state || state.status === "unread" || state.status === "want_to_read";
+
+/** The book with a read open that the reader touched last. */
 export function currentBook<B extends Book>(
   books: readonly B[],
   states: BookStates,
@@ -25,7 +50,7 @@ export function currentBook<B extends Book>(
   let best: { book: B; state: BookState } | null = null;
   for (const book of books) {
     const state = states.get(book.uuid);
-    if (state?.status !== "reading") continue;
+    if (!isOpen(state)) continue;
     // Later books win a tie.
     if (!best || (state.lastReadAt ?? -1) >= (best.state.lastReadAt ?? -1)) {
       best = { book, state };
@@ -53,11 +78,12 @@ export function shelfMeta(books: readonly Book[], states: BookStates): string {
   return finished === 0 ? count : `${count} · ${finished} finished`;
 }
 
-/** A tile's bar width in percent: full when finished, the percent (at least a sliver) in progress, none unread. */
+/** A tile's bar width in percent: full when finished, the percent (at least a sliver) in progress or where a DNF stopped, none unread. */
 export function tileBar(state: BookState | undefined): number | null {
   if (state?.status === "finished") return 100;
-  if (state?.status === "reading") {
-    return Math.min(Math.max(state.percent ?? 0, 3), 100);
+  const status = state?.status;
+  if (status === "reading" || status === "rereading" || status === "dnf") {
+    return Math.min(Math.max(state?.percent ?? 0, 3), 100);
   }
   return null;
 }

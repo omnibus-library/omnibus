@@ -276,6 +276,9 @@ async fn post_read(State(control): State<Arc<Control>>, body: Bytes) -> Reply<De
         percent: Percent,
         #[serde(default)]
         location: Option<LocationBody>,
+        /// Count a new start of the book even if it already shows `Reading`.
+        #[serde(default)]
+        restart: bool,
     }
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -291,7 +294,12 @@ async fn post_read(State(control): State<Arc<Control>>, body: Bytes) -> Reply<De
         source: l.source,
         value: l.value,
     });
-    state_reply(control.read(parsed.book, parsed.percent, location).await)
+    let acted = if parsed.restart {
+        control.restart(parsed.book, parsed.percent, location).await
+    } else {
+        control.read(parsed.book, parsed.percent, location).await
+    };
+    state_reply(acted)
 }
 
 async fn post_finish(State(control): State<Arc<Control>>, body: Bytes) -> Reply<Details> {

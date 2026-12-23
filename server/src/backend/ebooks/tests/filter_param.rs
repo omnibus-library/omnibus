@@ -4,8 +4,8 @@
 
 use axum::{body::to_bytes, http::StatusCode};
 use omnibus_shared::{
-    CreateShelfRequest, EbookLibrary, FilterClause, FilterField, FilterMode, Settings, ShelfKind,
-    Visibility,
+    CreateShelfRequest, EbookLibrary, FilterClause, FilterField, FilterMode, ReadingStatus,
+    Settings, ShelfKind, Visibility,
 };
 use tower::ServiceExt;
 
@@ -155,6 +155,34 @@ async fn api_get_ebooks_filter_param_alone_switches_to_the_keyset_form() {
     titles.sort();
     assert_eq!(titles, vec!["Alpha", "Bravo"]);
     assert_eq!(page.total.as_deref(), Some("2"));
+}
+
+#[tokio::test]
+async fn api_get_ebooks_filter_param_filters_by_the_callers_status() {
+    let (app, _state, pool) = fixture().await;
+    let user = auth_test_support::create_user(&pool, "alice").await;
+    let token = auth_test_support::bearer_token(&pool, user.id).await;
+    seed_tagged_library(&pool).await;
+    let alpha = db::test_support::uuid_by_title(&pool, "Alpha").await;
+    db::test_support::choose_status(&pool, user.id, &alpha, ReadingStatus::WantToRead).await;
+    let filter = |values: &[&str]| {
+        filter_param(&[FilterClause::new(
+            FilterField::Status,
+            FilterMode::Include,
+            values,
+        )])
+    };
+
+    let wanted = get_page(
+        &app,
+        &token,
+        &format!("filter={}", filter(&["want_to_read"])),
+    )
+    .await;
+    assert_eq!(wanted.titles, vec!["Alpha"]);
+    let (status, body) = get_status(&app, &token, &format!("filter={}", filter(&["paused"]))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body.contains("unknown reading status"), "{body}");
 }
 
 #[tokio::test]

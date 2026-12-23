@@ -106,3 +106,23 @@ sealed interface ShelfContentState {
     /** A filtered read failed with nothing cached. */
     data class FilterFailed(val unreachable: Boolean, val error: ShelvesError?) : ShelfContentState
 }
+
+/** What the delete confirmation says about the books on the shelf being deleted. */
+sealed interface DeleteShelfMessage {
+
+    /** The shelf holds no books. */
+    data object Empty : DeleteShelfMessage
+
+    /** The shelf holds one book, which stays in the library. */
+    data object One : DeleteShelfMessage
+
+    /** The shelf holds [count] books, which stay in the library. */
+    data class Many(val count: Int) : DeleteShelfMessage
+}
+
+/** The delete confirmation's message for a shelf of [bookCount] books. A count past [Int.MAX_VALUE] reads as that. */
+fun deleteShelfMessage(bookCount: Long): DeleteShelfMessage = when {
+    bookCount == 0L -> DeleteShelfMessage.Empty
+    bookCount == 1L -> DeleteShelfMessage.One
+    else -> DeleteShelfMessage.Many(bookCount.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+}

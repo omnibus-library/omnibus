@@ -1,15 +1,65 @@
 //  ClubLists.swift
 //  The club page's full lists, pushed from its "All" links: every member, all
 //  of up next — where a member swipes away their own suggestion and the owner
-//  taps Edit to reorder or remove any — and past books grouped by year.
+//  taps Edit to reorder or remove any — and past books grouped by year. A book
+//  in either book list opens its page.
 
 import SwiftUI
 
 /// Which full list is open.
-enum ClubList: Hashable, Identifiable {
+enum ClubList: Hashable {
     case members, upNext, pastBooks
+}
 
-    var id: Self { self }
+/// A full list on the tab's path, sharing the club page's model so its edits show there.
+struct ClubListRoute: Hashable {
+    let list: ClubList
+    let model: ClubDetailModel
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.list == rhs.list && lhs.model === rhs.model
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(list)
+        hasher.combine(ObjectIdentifier(model))
+    }
+}
+
+/// The screen a `ClubListRoute` pushes, in the club page's tone.
+struct ClubListScreen: View {
+    let route: ClubListRoute
+
+    @Environment(\.palette) private var palette
+    @Environment(\.openDestination) private var openDestination
+    @Environment(AppState.self) private var app
+
+    var body: some View {
+        let tone = route.model.palette(over: palette)
+        Group {
+            switch route.list {
+            case .members:
+                ClubMembersList(model: route.model)
+            case .upNext:
+                ClubUpNextList(
+                    model: route.model, viewerId: app.user?.id,
+                    onSuggest: { route.model.listPicker = .suggest },
+                    onOpenBook: open
+                )
+            case .pastBooks:
+                ClubPastBooksList(model: route.model, onOpenBook: open)
+            }
+        }
+        .sheet(item: Bindable(route.model).listPicker) { purpose in
+            ClubBookPickerSheet(model: route.model, purpose: purpose)
+        }
+        .environment(\.palette, tone)
+        .tint(tone.accentColor)
+    }
+
+    private func open(_ book: Book) {
+        openDestination(.book(uuid: book.uuid))
+    }
 }
 
 struct ClubMembersList: View {
@@ -39,6 +89,7 @@ struct ClubUpNextList: View {
     let model: ClubDetailModel
     let viewerId: Int64?
     var onSuggest: () -> Void
+    var onOpenBook: (Book) -> Void
 
     @Environment(\.palette) private var palette
     @State private var editMode: EditMode = .inactive
@@ -81,7 +132,10 @@ struct ClubUpNextList: View {
 
     private func suggestionRow(_ suggestion: ClubSuggestion) -> some View {
         let removable = model.canRemove(suggestion, viewerId: viewerId)
-        return SuggestionRow(suggestion: suggestion)
+        return SuggestionRow(
+            suggestion: suggestion,
+            onOpen: editMode.isEditing ? nil : { onOpenBook(suggestion.book) }
+        )
             .listRowBackground(Color.clear)
             .deleteDisabled(!removable)
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {

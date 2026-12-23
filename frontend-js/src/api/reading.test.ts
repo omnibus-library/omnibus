@@ -78,6 +78,7 @@ describe("toHighlight", () => {
     });
 
     expect(toHighlight(wire)).toMatchObject({
+      sortAnchor: wire.epub_cfi_range,
       spineIndex: 2,
       chapterTitle: "Chapter 1",
       percentThroughBook: 12.5,

@@ -247,6 +247,16 @@ back at a series read to the end. It says nothing while your review or the serie
 read states are still unknown, rather than point somewhere and move. The burst goes
 off only when the book becomes finished with the page up, and stays until you leave.
 
+The status pill's menu lists the six reading statuses (`ReadingStatus`), Rereading only
+once a read has finished, each with its glyph from `StatusGlyph`, drawn in code and
+rendered once to a template image because a menu row takes an image, not a view. On a
+finished book, Reading, Rereading and the stage's Read again / Listen again open the
+Reread prompt (`RereadSheet`) instead of writing. The Your reading card shows the reads
+line ("3 reads · Started Dec 1, 2026", `DetailStats.readsLine`) in place of its status
+line, and a Reading log row that opens `ReadingLogSheet`: the reads as ribbons on a rail,
+newest first and scrolling sideways past three, and the picked read's sittings
+(`GET /api/reads/{id}/sessions`) with Delete read behind a native alert.
+
 The metadata editor is one sheet, opened from the More menu or a book cell's long
 press. Nothing writes until Save: the fields wait in `MetadataDraft` and a replacement
 cover in `StagedCover` beside it, so "N unsaved changes" and Discard mean the same for
@@ -406,13 +416,71 @@ two page-death paths each clear only their own half of that — `prepareForReboo
 drops `isReady` and leaves the view, `teardown` drops the view and leaves
 `isReady` — so the gate is `hasLivePage`, which asks both, never one alone.
 
+## Home
+
+The first tab is a page of widgets the reader arranges (`Features/Home/`). The
+pieces, and why they are shaped this way:
+
+- **The layout is local configuration.** `HomeLayout` is saved as JSON in
+  UserDefaults and never queued: under rule 08 it is configuration, not content,
+  so it does not touch the outbox and is not synced between devices. It reads
+  back in three steps (parse, clean, reconcile), so one bad item drops itself
+  and a layout from a newer app resets to the Starting Set with a toast. Each item
+  stores its cell, a column and a row, so a reader can leave a cell or a row empty;
+  an old ordered layout is placed once, in its order, and saved back with its cells.
+- **Availability is a render filter, never an edit.** A kind whose feature is off
+  (clubs, book requests, a camera) is left out of what is drawn and offered, but
+  stays in the saved layout, so it returns at its place when the feature does.
+  Unknown is not off: clubs count as off only after the server says so.
+- **Widgets sit at their saved cells, in two arrangements.** `visiblePlacements` keeps
+  each widget at its cell and puts one whose cells another took, or that was saved off
+  the grid, at its first gap; nothing backfills. `pack` only places an old ordered layout
+  and the Starting Set. `HomeArrangement.resolve` then chooses one scroll or two pages
+  from the room a window has (pages at least a 375pt phone wide, and four rows), and
+  `paginate` cuts the layout's rows into pages, empty rows included, a two-row widget
+  that would take a page's last row starting the next page whole. On the
+  Duo each page keeps to its own screen, both as wide as the narrower one, the hinge
+  standing in for their inner margins; Home reads the hinge even opened flat
+  (`GeometryProxy.hinge`, which counts the inactive region), so the pages don't move
+  as the phone folds. Current Read at 3x2 is the Library's Continue hero, drawn as
+  tall as its card and dots, and the rows under it move up by what that saves.
+- **Each widget loads alone.** `WidgetLoader` shows the replica's value at once,
+  replaces it as the server answers, and keeps it if the answer fails; the reads
+  the replica doesn't hold keep their last answer in memory for the session,
+  which sign-out clears, and a fetch still in flight at sign-out doesn't write its
+  answer back. `HomeModel` holds the working copy edits change and
+  writes it once, on Done.
+- **A widget fits its card.** Covers, fans, pies and bars take their size from what the card
+  leaves, and a line that is only a nicety goes when the card runs short (`ViewThatFits`): a card
+  taller than its cell spills over the cells around it. `HomeWidgetsFitTests` lays every widget
+  out at every size in the cells of the narrowest page Home draws (`homeMinPageWidth`, 375pt).
+- **Edit mode's gestures share the touch.** A widget is lifted by UIKit's long press
+  (`LiftGesture`), which claims a touch only once the finger is held still, so a swipe that starts
+  on a widget scrolls and a quick tap opens its sizes; SwiftUI's long press sequenced before a drag
+  held every touch. A lifted widget lands only on empty cells, the ones whose top left is nearest its own
+  (`dropTarget`), and nothing reflows while it is held, so there is nothing to swap back and forth.
+  Edit mode adds two empty rows under the last widget to drop into.
+- **Where a tap goes** is a table on `HomeWidgetView`: a header opens the screen
+  its widget summarises, and Library and Search hand the tab a sort or a focus
+  request through `Presentation`. The sort lasts for that visit: leaving the
+  Library brings back the reader's own, and a sort they change meanwhile saves
+  only that field. A tab asked for this way opens on its root, not on whatever it
+  had pushed. The Requests widget's + Request a book button, and its empty state
+  for a reader who can start requests, push Requests the same way, with the
+  Request a book sheet up once the list has loaded.
+
+DEBUG builds add `omnibus://debug/screen/home`, `home/edit` and `home/add`, and
+the `--uitest-home-fixtures`, `--uitest-home-corrupt`, `--uitest-book-requests` and
+`--uitest-home-camera` (offers Scanner on a simulator, which has no camera) launch arguments `omnibusUITests/HomeUITests` runs against.
+
 ## iPhone Duo
 
 The foldable has a compact outer display, a large inner one with a hinge down its
 middle, and a system that runs bars down the side of the screen in most poses. What
 the app needs to know of that is behind one seam, `Design/DuoLayout.swift`:
 `EnvironmentValues.sideBarEdge` (the edge the system runs its bars down, or nil) and
-`GeometryProxy.activeFold` (where a partly open hinge divides a view). Both wrap iOS
+`GeometryProxy.activeFold` (where a partly open hinge divides a view; `hinge` also
+finds it opened flat). Both wrap iOS
 27.1 SDK APIs behind `#if canImport(UIKit, _version: 9127.0.85)`, so an older SDK
 builds the app unchanged and every answer is "none".
 
@@ -548,6 +616,21 @@ Other readers' notes are read online-only (`ClubNotesModel` for the club,
 Both tabs lay them out on the Book Map (see The book page above); the
 club's Notes reads its columns from `ClubDetailModel`'s chapters and table of
 contents, and waits on them as the book page does.
+
+**Read status is predicted, then corrected.** A status comes from the book's reads,
+which the server keeps, so a choice or a delete made here is run through `ReadRules`
+(the server's `derive` and choice table, ported to Swift and tested against the same
+cases) to show its result at once, offline included, and the server's status and reads
+replace the prediction once the write lands. A prediction can be wrong: whether
+switching away from a read removes it or closes it as DNF depends on reading other
+devices may have added. Every status, position and session write carries the book's
+read handle (`ReadHandleStore`), so a read opened offline can be deleted offline by
+handle. A new handle is minted whenever the current read closes or is deleted, and
+before any write that may record a read while a listed read already carries the handle
+(another device finished the read it named), so every read the replica shows can be
+named by id or handle. Once a status or delete lands, the sweep refetches the book's
+status and reads, background drains included, and an open book page re-reads them. A
+status filter, like a shelf filter, needs the server: the mirror holds no statuses.
 
 **Offline writes** follow [rule 08](../.claude/rules/08-offline-writes.md): the
 `OpKind` outbox in `Offline/SyncEngine.swift` carries per-user content state

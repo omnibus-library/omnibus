@@ -20,7 +20,7 @@ pub async fn member_progress(
         "SELECT m.user_id,
                 EXISTS(SELECT 1 FROM book_read_status rs
                        WHERE rs.user_id = m.user_id AND rs.book_uuid = ?2
-                         AND rs.status = 'finished'),
+                         AND rs.status IN ('finished', 'rereading')),
                 (SELECT MAX(rp.updated_at) FROM reading_progress rp
                  WHERE rp.user_id = m.user_id AND rp.book_uuid = ?2)
          FROM club_members m

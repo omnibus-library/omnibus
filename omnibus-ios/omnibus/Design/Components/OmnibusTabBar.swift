@@ -10,10 +10,17 @@
 import SwiftUI
 
 enum AppTab: Int, CaseIterable, Hashable {
-    case library, search, stats, you
+    case home, library, search, stats, you
+
+    /// The tabs the bar holds, in order. The "Start on Library" toggle, which is temporary,
+    /// swaps Home for Stats and puts the app back as it was.
+    static func bar(startOnLibrary: Bool) -> [AppTab] {
+        startOnLibrary ? [.library, .search, .stats, .you] : [.home, .library, .search, .you]
+    }
 
     var label: String {
         switch self {
+        case .home: "Home"
         case .library: "Library"
         case .search: "Search"
         case .stats: "Stats"
@@ -24,6 +31,7 @@ enum AppTab: Int, CaseIterable, Hashable {
     /// Outline for the resting state, filled for the selected one.
     var icon: String {
         switch self {
+        case .home: "house"
         case .library: "books.vertical"
         case .search: "magnifyingglass"
         case .stats: "chart.bar"
@@ -42,6 +50,8 @@ enum AppTab: Int, CaseIterable, Hashable {
 }
 
 struct OmnibusTabBar: View {
+    /// The tabs to draw, in order.
+    let tabs: [AppTab]
     @Binding var selection: AppTab
     /// Called when the already-selected tab is tapped again.
     var onReselect: (AppTab) -> Void = { _ in }
@@ -50,7 +60,7 @@ struct OmnibusTabBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(AppTab.allCases, id: \.self) { tab in
+            ForEach(tabs, id: \.self) { tab in
                 item(tab)
             }
         }

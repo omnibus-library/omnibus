@@ -36,6 +36,7 @@ function aHighlight(overrides: Partial<Highlight> = {}): Highlight {
     note: null,
     noteHtml: null,
     anchor: null,
+    sortAnchor: overrides.anchor ?? null,
     createdAt: 0,
     spineIndex: null,
     chapterTitle: null,

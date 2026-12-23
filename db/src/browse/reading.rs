@@ -4,10 +4,12 @@
 //! parent module, which every reader shares and other surfaces reuse.
 //!
 //! A book's status is the stored one; with none stored, a saved position
-//! counts as reading, the rule the Continue rail already applies.
+//! counts as reading, the rule the Continue rail already applies. Rereading
+//! counts as finished, Want to read as unread, and DNF on its own.
 
 use omnibus_shared::{
-    AuthorReading, BookReading, EbookMetadata, ProgressFormat, ReadStatus, SeriesReading,
+    AuthorReading, BookReading, EbookMetadata, ProgressFormat, ReadStatus, ReadingStatus,
+    SeriesReading,
 };
 use sqlx::{Row, SqlitePool};
 
@@ -32,7 +34,7 @@ const LATEST_POSITION_CTE: &str = "pos AS (
      GROUP BY rp.book_uuid
 )";
 
-/// Finished/reading counts and the latest read time for every author with a
+/// Finished/reading/DNF counts and the latest read time for every author with a
 /// book the reader `user_id` has opened or marked, over the same visible,
 /// override-aware membership [`super::list_authors`] counts.
 pub async fn author_reading(
@@ -48,6 +50,7 @@ pub async fn author_reading(
             author_id: r.get("group_id"),
             finished: count(r.get("finished")),
             reading: count(r.get("reading")),
+            dnf: count(r.get("dnf")),
             last_read_at: r.get("last_read_at"),
         })
         .collect())
@@ -60,15 +63,30 @@ pub async fn series_reading(
     user_id: i64,
     library_paths: &[&str],
 ) -> Result<Vec<SeriesReading>, BrowseError> {
+    let rows = series_reading_counts(pool, user_id, library_paths).await?;
+    Ok(rows.into_iter().map(|(counts, _)| counts).collect())
+}
+
+/// [`series_reading`] with how many of each series' books are being reread, which its
+/// `finished` already counts and the series list needs apart.
+pub async fn series_reading_counts(
+    pool: &SqlitePool,
+    user_id: i64,
+    library_paths: &[&str],
+) -> Result<Vec<(SeriesReading, usize)>, BrowseError> {
     let sql = reading_sql(library_paths.len(), effective_series_sql!(), "series_id");
     let rows = fetch_reading(pool, &sql, user_id, library_paths).await?;
     Ok(rows
         .iter()
-        .map(|r| SeriesReading {
-            series_id: r.get("group_id"),
-            finished: count(r.get("finished")),
-            reading: count(r.get("reading")),
-            last_read_at: r.get("last_read_at"),
+        .map(|r| {
+            let counts = SeriesReading {
+                series_id: r.get("group_id"),
+                finished: count(r.get("finished")),
+                reading: count(r.get("reading")),
+                dnf: count(r.get("dnf")),
+                last_read_at: r.get("last_read_at"),
+            };
+            (counts, count(r.get("rereading")))
         })
         .collect())
 }
@@ -107,7 +125,7 @@ fn reading_sql(n: usize, effective: &str, group: &str) -> String {
             SELECT b.id AS book_id,
                    COALESCE(rs.status, 'reading') AS status,
                    COALESCE(pos.at,
-                            CASE WHEN rs.status IN ('reading', 'finished')
+                            CASE WHEN rs.status NOT IN ('unread', 'want_to_read')
                                  THEN rs.updated_at END) AS at
               FROM books b
               LEFT JOIN book_read_status rs
@@ -116,9 +134,12 @@ fn reading_sql(n: usize, effective: &str, group: &str) -> String {
              WHERE rs.book_uuid IS NOT NULL OR pos.book_uuid IS NOT NULL
         )
         SELECT e.group_id,
-               SUM(s.status = 'finished') AS finished,
+               SUM(s.status IN ('finished', 'rereading')) AS finished,
                SUM(s.status = 'reading') AS reading,
-               MAX(CASE WHEN s.status != 'unread' THEN s.at END) AS last_read_at
+               SUM(s.status = 'dnf') AS dnf,
+               SUM(s.status = 'rereading') AS rereading,
+               MAX(CASE WHEN s.status NOT IN ('unread', 'want_to_read') THEN s.at END)
+                   AS last_read_at
           FROM effective e
           JOIN state s ON s.book_id = e.book_id
          GROUP BY e.group_id
@@ -200,9 +221,10 @@ pub fn book_uuids(books: &[EbookMetadata]) -> Vec<String> {
 
 /// One [`book_reading`] row to the wire type.
 fn map_book_reading(r: &sqlx::sqlite::SqliteRow) -> BookReading {
-    let status = r
+    let reading_status = r
         .get::<Option<String>, _>("status")
-        .map_or(ReadStatus::Reading, |s| ReadStatus::from_db(&s));
+        .map_or(ReadingStatus::Reading, |s| ReadingStatus::from_db(&s));
+    let status = ReadStatus::from(reading_status);
     // The position's client time, as the Continue rail orders by: a status
     // stamps server receipt, so a replayed offline write would read as today.
     // A book marked unread hasn't been read lately, whatever it kept.
@@ -214,6 +236,7 @@ fn map_book_reading(r: &sqlx::sqlite::SqliteRow) -> BookReading {
     BookReading {
         book_uuid: r.get("book_uuid"),
         status,
+        reading_status,
         percent: r.get("percent"),
         format: r
             .get::<Option<String>, _>("format")

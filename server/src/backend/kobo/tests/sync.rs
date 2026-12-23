@@ -482,6 +482,7 @@ async fn library_sync_derives_a_kobospan_from_a_web_written_cfi() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(100),
+            read_client_id: None,
         },
     )
     .await
@@ -548,6 +549,7 @@ async fn library_sync_emits_percent_only_when_the_kepub_is_absent() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(100),
+            read_client_id: None,
         },
     )
     .await
@@ -588,10 +590,7 @@ async fn library_sync_reports_real_read_status_and_position() {
     db::read_status::set_read_status(
         &pool,
         uid,
-        &omnibus_shared::SetReadStatus {
-            book_uuid: uuid.clone(),
-            status: omnibus_shared::ReadStatus::Finished,
-        },
+        &omnibus_shared::SetReadStatus::legacy(uuid.clone(), omnibus_shared::ReadStatus::Finished),
     )
     .await
     .unwrap();
@@ -607,6 +606,7 @@ async fn library_sync_reports_real_read_status_and_position() {
             kobo_location: Some(r#"{"Value":"kobo.12.4"}"#.into()),
             client_updated_at: None,
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -667,10 +667,7 @@ async fn library_sync_re_announces_a_status_change_to_a_device_that_holds_the_bo
     db::read_status::set_read_status_at_tx(
         &mut tx,
         uid,
-        &omnibus_shared::SetReadStatus {
-            book_uuid: uuid.clone(),
-            status: omnibus_shared::ReadStatus::Finished,
-        },
+        &omnibus_shared::SetReadStatus::legacy(uuid.clone(), omnibus_shared::ReadStatus::Finished),
         earlier,
     )
     .await

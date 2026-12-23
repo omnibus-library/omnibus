@@ -20,7 +20,7 @@ internal const val SHELL_OVERLAY_TAG = "shell-test-overlay"
  */
 @Composable
 internal fun ShellTestOverlay(grown: Boolean = false) {
-    val items = ShellTab.entries.map { OmnibusTabBarItem(stringResource(it.label), it.icon, it.selectedIcon) }
+    val items = ShellTab.Bar.map { OmnibusTabBarItem(stringResource(it.label), it.icon, it.selectedIcon) }
     Box(Modifier.testTag(SHELL_OVERLAY_TAG)) {
         Column {
             if (grown) Text("Mini player")

@@ -193,6 +193,7 @@ pub(in crate::backend) async fn position_at(
         kobo_location: None,
         book_file_id,
         client_updated_at: Some(at),
+        read_client_id: None,
     };
     db::progress::upsert_progress(pool, uid, &update)
         .await

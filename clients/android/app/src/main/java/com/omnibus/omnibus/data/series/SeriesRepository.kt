@@ -8,11 +8,43 @@ import com.omnibus.omnibus.data.library.Book
  */
 interface SeriesRepository {
 
+    /** The series the reader is partway through, most recently read first, each with the book to open next. */
+    suspend fun inProgress(): SeriesInProgressResult
+
     /** The books in series [seriesId], in series order. */
     suspend fun getSeries(seriesId: Long): SeriesResult
 
     /** Series [seriesId]'s name and its books, in the server's order (not re-sorted). */
     suspend fun getSeriesDetails(seriesId: Long): SeriesDetailsResult
+}
+
+/**
+ * A series the reader is partway through.
+ *
+ * @property books The series' books in reading order.
+ * @property read The uuids of the books the reader has finished.
+ * @property started The uuids of the books the reader has a position in.
+ * @property nextBookUuid The book to open next.
+ */
+data class SeriesProgress(
+    val id: Long,
+    val name: String,
+    val books: List<Book>,
+    val read: Set<String>,
+    val started: Set<String>,
+    val nextBookUuid: String,
+)
+
+/** The outcome of [SeriesRepository.inProgress]. */
+sealed interface SeriesInProgressResult {
+
+    data class Success(val series: List<SeriesProgress>) : SeriesInProgressResult
+
+    /** No server is saved, so no request was made. */
+    data object NoServer : SeriesInProgressResult
+
+    /** [error] is why the read failed. The UI layer decides what to show for it. */
+    data class Failure(val error: SeriesError) : SeriesInProgressResult
 }
 
 /** A series' name and its books as the library holds them, for the Series Details page. */

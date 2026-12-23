@@ -14,7 +14,7 @@ export function FinishedCover({
   book,
   sizes,
 }: {
-  book: FinishedBook;
+  book: Pick<FinishedBook, "book_uuid" | "cover_url" | "title" | "author">;
   sizes: string;
 }) {
   const uuid = book.cover_url ? parseBookUuid(book.book_uuid) : null;

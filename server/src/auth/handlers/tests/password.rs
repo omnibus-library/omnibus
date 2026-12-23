@@ -15,7 +15,7 @@ use tower::ServiceExt;
 use crate::auth::test_support::{bearer_token, create_user_with_password, fake_auth_user};
 
 use super::super::*;
-use super::{app, bearer_req, json_req};
+use super::{app, bearer_req, login_status};
 
 const OLD: &str = "correct horse battery 1";
 const NEW: &str = "a brand new passphrase 2";
@@ -34,18 +34,6 @@ fn change_req(token: Option<&str>, current: &str, new: &str) -> Request<Body> {
             json!({ "current_password": current, "new_password": new }).to_string(),
         ))
         .unwrap()
-}
-
-async fn login_status(app: &Router, password: &str) -> StatusCode {
-    app.clone()
-        .oneshot(json_req(
-            "/api/auth/login",
-            "POST",
-            json!({ "username": "alice", "password": password }),
-        ))
-        .await
-        .unwrap()
-        .status()
 }
 
 #[tokio::test]

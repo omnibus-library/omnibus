@@ -505,7 +505,8 @@
   margin-top: 8px;
 }
 .del-btn-ghost,
-.del-btn-danger {
+.del-btn-danger,
+.del-btn-primary {
   height: 36px;
   padding: 0 18px;
   border-radius: 10px;
@@ -535,8 +536,20 @@
     filter: brightness(1.08);
   }
 }
+.del-btn-primary {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .del-btn-primary:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--accent) 88%, white);
+  }
+}
 .del-btn-ghost:disabled,
-.del-btn-danger:disabled {
+.del-btn-danger:disabled,
+.del-btn-primary:disabled {
   opacity: 0.5;
   cursor: default;
 }

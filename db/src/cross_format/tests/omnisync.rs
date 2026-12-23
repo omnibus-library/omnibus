@@ -275,6 +275,7 @@ async fn read_at_file(f: &Fixture, spine: usize, offset: u64, clock: i64, file: 
         kobo_location: None,
         book_file_id: file,
         client_updated_at: Some(clock),
+        read_client_id: None,
     };
     progress::upsert_progress(&f.pool, f.user, &update)
         .await

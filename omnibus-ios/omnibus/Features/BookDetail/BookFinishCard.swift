@@ -19,15 +19,17 @@ enum FinishCopy {
     /// corrected in view.
     static func target(
         reviewKnown: Bool, rated: Bool, bookID: Int64, members: [Book],
-        statuses: [String: ReadStatus]
+        statuses: [String: ReadingStatus]
     ) -> FinishTarget? {
         guard reviewKnown else { return nil }
         guard rated else { return .review }
         guard let at = members.firstIndex(where: { $0.id == bookID }) else { return nil }
 
         // A status that hasn't answered counts as unfinished, so the card never
-        // waits on the rest of the series.
-        let unfinished = { (book: Book) in book.id != bookID && statuses[book.uuid] != .finished }
+        // waits on the rest of the series. A reread book was finished once.
+        let unfinished = { (book: Book) in
+            book.id != bookID && statuses[book.uuid] != .finished && statuses[book.uuid] != .rereading
+        }
         // The next unread after this one, else the earliest one skipped.
         return (members.dropFirst(at + 1).first(where: unfinished) ?? members.first(where: unfinished))
             .map(FinishTarget.next)
@@ -35,7 +37,7 @@ enum FinishCopy {
 
     /// Whether a status read is the book becoming finished with the page up. On
     /// the first read it's the page catching up to a finish made somewhere else.
-    static func celebrates(settled: Bool, was: ReadStatus, now: ReadStatus) -> Bool {
+    static func celebrates(settled: Bool, was: ReadingStatus, now: ReadingStatus) -> Bool {
         settled && was != .finished && now == .finished
     }
 
