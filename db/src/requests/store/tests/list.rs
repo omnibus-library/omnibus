@@ -2,34 +2,8 @@
 
 use sqlx::{QueryBuilder, Row};
 
-use crate::{create_fileless_book, FilelessBook};
-
 use super::super::list::{push_select, LIST_LIMIT};
 use super::*;
-
-async fn seed_book(pool: &SqlitePool, title: &str) -> String {
-    create_fileless_book(
-        pool,
-        FilelessBook {
-            title: title.to_string(),
-            authors: vec!["Bram Stoker".to_string()],
-            isbn: None,
-            pubdate: None,
-            description: None,
-            cover: None,
-        },
-    )
-    .await
-    .unwrap()
-}
-
-async fn seed_request(pool: &SqlitePool, user: i64, book_uuid: &str) -> i64 {
-    start(pool, user, book_uuid, RequestKind::Ebook, MAX_LIVE)
-        .await
-        .unwrap()
-        .request
-        .id
-}
 
 fn ids(listed: &[Listed]) -> Vec<i64> {
     listed.iter().map(|l| l.request.id).collect()

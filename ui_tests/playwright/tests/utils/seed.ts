@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { type APIRequestContext, expect, test } from "@playwright/test";
+import type { ServerLibrary } from "../data/settings";
 import { withLock } from "./lock";
 
 /** The lock every save of the server-wide library paths holds, a test that moves them for its whole length included. */
@@ -37,10 +38,12 @@ export function audiobookFixturesDir(): string {
 }
 
 /**
- * Seed the running server: POST the fixtures path(s) to `/api/settings`,
- * then poll `GET /api/ebooks` until the indexer has surfaced
- * `expectedCount` books. Indexing runs in a `tokio::spawn` after the
- * settings write returns, so we cannot rely on the POST response alone.
+ * Seed the running server when it does not already serve these paths with
+ * `expectedCount` books, and otherwise wait for its worker to drain. Seeding
+ * POSTs the fixtures path(s) to `/api/settings`, then polls `GET /api/ebooks`
+ * until the indexer has surfaced `expectedCount` books. Indexing runs in a
+ * `tokio::spawn` after the settings write returns, so we cannot rely on the
+ * POST response alone.
  *
  * `expectedCount` is the *total* number of books `/api/ebooks` should
  * return — both ebooks and audiobooks ride on the unified landing-page
@@ -56,24 +59,74 @@ export async function seedLibrary(
   // The library paths are server-wide, so the read-modify-write and the wait for the
   // rescans hold the lock a test that moves the libraries holds for its whole length.
   // Never call this from inside such a test: the lock is not re-entrant.
-  await withLibraryLock(async () => {
-    // When no explicit audiobook path is passed, preserve whatever the
-    // server already has so parallel specs don't wipe each other's data.
-    if (audiobookLibraryPath === null) {
-      const current = await request.get("/api/settings");
-      if (current.status() === 200) {
-        const body = (await current.json()) as {
-          audiobook_library_path?: string | null;
-        };
-        audiobookLibraryPath = body.audiobook_library_path ?? null;
-      }
-    }
+  await withLibraryLock(() =>
+    seedLibraryUnlocked(
+      request,
+      ebookLibraryPath,
+      expectedCount,
+      audiobookLibraryPath,
+    ),
+  );
+}
 
+/**
+ * `seedLibrary` without the test-bound lock, for `globalSetup`, which takes it itself.
+ * A server already on these paths with the expected count costs two reads and the
+ * wait for an idle worker.
+ */
+export async function seedLibraryUnlocked(
+  request: APIRequestContext,
+  ebookLibraryPath: string,
+  expectedCount: number,
+  audiobookLibraryPath: string | null = null,
+): Promise<void> {
+  const current = await currentLibrary(request);
+  // When no explicit audiobook path is passed, preserve whatever the
+  // server already has so parallel specs don't wipe each other's data.
+  audiobookLibraryPath ??= current.audiobook_library_path ?? null;
+  const seeded =
+    current.ebook_library_path === ebookLibraryPath &&
+    (current.audiobook_library_path ?? null) === audiobookLibraryPath &&
+    (await bookCount(request)) >= expectedCount;
+  if (!seeded) {
     await saveLibraryPaths(request, ebookLibraryPath, audiobookLibraryPath);
+    await pollForBookCount(request, expectedCount);
+  }
+  await waitForWorkerIdle(request);
+}
 
+/**
+ * Rescan both libraries and wait for the books and the worker to settle: the one way
+ * a spec forces a scan, since `seedLibrary` returns at once on a server already seeded.
+ */
+export async function rescanLibrary(
+  request: APIRequestContext,
+  expectedCount: number,
+): Promise<void> {
+  // Locked as `seedLibrary` is, and for the same reason.
+  await withLibraryLock(async () => {
+    const scanned = await request.post("/api/scan-library");
+    expect(scanned.status(), "POST /api/scan-library failed").toBe(200);
     await pollForBookCount(request, expectedCount);
     await waitForWorkerIdle(request);
   });
+}
+
+async function currentLibrary(
+  request: APIRequestContext,
+): Promise<Partial<ServerLibrary>> {
+  const current = await request.get("/api/settings");
+  if (current.status() !== 200) return {};
+  const body: Partial<ServerLibrary> = await current.json();
+  return body;
+}
+
+/** How many books `/api/ebooks` lists, or -1 when it does not answer with a list. */
+async function bookCount(request: APIRequestContext): Promise<number> {
+  const resp = await request.get("/api/ebooks");
+  if (resp.status() !== 200) return -1;
+  const body: { books?: unknown[] } = await resp.json();
+  return Array.isArray(body.books) ? body.books.length : -1;
 }
 
 /**
@@ -115,15 +168,11 @@ export async function seedAudiobookLibrary(
 ): Promise<void> {
   // Locked as `seedLibrary` is, and for the same reason.
   await withLibraryLock(async () => {
-    const current = await request.get("/api/settings");
-    const currentSettings =
-      current.status() === 200
-        ? ((await current.json()) as { ebook_library_path?: string | null })
-        : {};
+    const current = await currentLibrary(request);
 
     await saveLibraryPaths(
       request,
-      currentSettings.ebook_library_path ?? null,
+      current.ebook_library_path ?? null,
       audiobookLibraryPath,
     );
 
@@ -159,18 +208,10 @@ async function pollForBookCount(
   // indexing the full public-domain set (including an 84 MB Count of Monte
   // Cristo) measured 27–36s in practice. Healthy local runs settle in <1s.
   await expect
-    .poll(
-      async () => {
-        const resp = await request.get("/api/ebooks");
-        if (resp.status() !== 200) return -1;
-        const body = (await resp.json()) as { books?: unknown[] };
-        return Array.isArray(body.books) ? body.books.length : -1;
-      },
-      {
-        message: `expected at least ${expectedCount} books from /api/ebooks after seeding`,
-        timeout: 45_000,
-        intervals: [100, 200, 500, 1_000, 2_000],
-      },
-    )
+    .poll(() => bookCount(request), {
+      message: `expected at least ${expectedCount} books from /api/ebooks after seeding`,
+      timeout: 45_000,
+      intervals: [100, 200, 500, 1_000, 2_000],
+    })
     .toBeGreaterThanOrEqual(expectedCount);
 }

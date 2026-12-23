@@ -76,6 +76,9 @@ export function AnnualGoalRing({
               {remainderCaption(goal.current, goal.target, "book")}
               {pace && <span className="st-year-pace"> · {pace}</span>}
             </p>
+            <p className="st-year-note" data-testid="stats-goal-rereads">
+              Rereads count toward it.
+            </p>
           </>
         ) : finished !== null ? (
           <div className="st-year-bare">

@@ -23,6 +23,22 @@ async fn book_shared_notes_unlocks_at_the_boundary_and_counts_the_rest() {
 }
 
 #[tokio::test]
+async fn book_shared_notes_gives_each_note_its_range_for_book_order() {
+    let f = fixture().await;
+    let author = reader(&f.pool, "author").await;
+    let viewer = reader(&f.pool, "viewer").await;
+    note_at(&f, author, "everyone", &[], 4500).await;
+    mark_status(&f.pool, viewer.user_id, &f.uuid, ReadStatus::Finished).await;
+    let seen = book_shared_notes(&f.pool, viewer.user_id, &f.uuid)
+        .await
+        .unwrap();
+    assert_eq!(
+        seen.notes[0].epub_cfi_range.as_deref(),
+        Some("epubcfi(/6/2!/4/2,/1:0,/1:4)")
+    );
+}
+
+#[tokio::test]
 async fn book_shared_notes_shows_nothing_without_a_known_place() {
     let f = fixture().await;
     let author = reader(&f.pool, "author").await;
@@ -233,6 +249,31 @@ async fn an_unplaced_note_shows_to_a_reader_who_finished_the_book() {
         .await
         .unwrap();
     mark_status(&f.pool, viewer.user_id, &f.uuid, ReadStatus::Finished).await;
+    let seen = book_shared_notes(&f.pool, viewer.user_id, &f.uuid)
+        .await
+        .unwrap();
+    assert_eq!(seen.notes.len(), 1);
+}
+
+#[tokio::test]
+async fn viewer_reach_stays_whole_book_while_rereading() {
+    let f = fixture().await;
+    let author = reader(&f.pool, "author").await;
+    let viewer = reader(&f.pool, "viewer").await;
+    let id = highlight(&f, author, &mark_cfi(&f, 2).await).await;
+    take_spine_stats(&f).await;
+    let everyone = omnibus_shared::SetAudience {
+        audience: omnibus_shared::NoteAudience::Everyone,
+        club_ids: vec![],
+    };
+    set_audience(&f.pool, author.user_id, id, everyone)
+        .await
+        .unwrap();
+    mark_status(&f.pool, viewer.user_id, &f.uuid, ReadStatus::Finished).await;
+
+    // Picking Reading on a finished book starts a reread; notes stay unlocked.
+    mark_status(&f.pool, viewer.user_id, &f.uuid, ReadStatus::Reading).await;
+
     let seen = book_shared_notes(&f.pool, viewer.user_id, &f.uuid)
         .await
         .unwrap();

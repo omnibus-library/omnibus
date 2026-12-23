@@ -186,6 +186,24 @@ async fn api_create_smart_without_rules_returns_422() {
 }
 
 #[tokio::test]
+async fn api_create_smart_with_an_unknown_status_value_returns_422() {
+    let (app, _s, pool) = fixture().await;
+    let user = auth_test_support::create_user(&pool, "alice").await;
+    let token = auth_test_support::bearer_token(&pool, user.id).await;
+
+    let body = serde_json::json!({
+        "kind": "smart", "name": "Paused", "visibility": "private",
+        "match_mode": "any",
+        "rules": [{ "field": "status", "op": "is", "value": "paused" }],
+    });
+    let res = app
+        .oneshot(req("POST", "/api/shelves", Some(&token), Some(body)))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
 async fn api_private_shelf_hidden_from_non_owner_visible_to_admin() {
     let (app, _s, pool) = fixture().await;
     let alice = auth_test_support::create_user(&pool, "alice").await;

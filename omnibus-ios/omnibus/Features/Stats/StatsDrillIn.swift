@@ -405,6 +405,7 @@ struct StatsDrillInSheet: View {
                     case .finished:
                         lengths
                         finishedList
+                        dnfList
                     case .listening:
                         EmptyView()
                     }
@@ -574,6 +575,29 @@ struct StatsDrillInSheet: View {
         }
     }
 
+    /// The window's reads that ended DNF, which none of the figures above count.
+    @ViewBuilder
+    private var dnfList: some View {
+        if !summary.dnfReads.isEmpty {
+            section("Didn\u{2019}t finish") {
+                VStack(spacing: 0) {
+                    ForEach(Array(summary.dnfReads.enumerated()), id: \.element.id) { index, read in
+                        Button {
+                            dismiss()
+                            openBook(read.bookUUID)
+                        } label: {
+                            DrillBookRow(
+                                uuid: read.bookUUID, title: read.title, author: read.author,
+                                hasCover: read.coverURL != nil, trailing: read.label, isFirst: index == 0
+                            )
+                        }
+                        .buttonStyle(PressableStyle())
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: Chrome
 
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
@@ -599,6 +623,25 @@ private struct FinishedRow: View {
     let book: FinishedBook
     let isFirst: Bool
 
+    var body: some View {
+        DrillBookRow(
+            uuid: book.bookUUID, title: book.title, author: book.author, hasCover: book.coverURL != nil,
+            trailing: book.rating.map { String(format: "%.1f \u{2605}", $0) } ?? "\u{2014}",
+            isFirst: isFirst
+        )
+    }
+}
+
+/// A book in a drill-in list: cover, title and author, and one short figure at
+/// the trailing edge — a rating, or how far a DNF read got.
+private struct DrillBookRow: View {
+    let uuid: String
+    let title: String
+    let author: String?
+    let hasCover: Bool
+    let trailing: String
+    let isFirst: Bool
+
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -607,10 +650,10 @@ private struct FinishedRow: View {
             HStack(spacing: Spacing.md) {
                 BookCover(
                     identity: CoverIdentity(
-                        uuid: book.bookUUID,
-                        title: book.title,
-                        author: book.author,
-                        hasCover: book.coverURL != nil
+                        uuid: uuid,
+                        title: title,
+                        author: author,
+                        hasCover: hasCover
                     ),
                     size: .sm,
                     cornerRadius: 3
@@ -618,12 +661,12 @@ private struct FinishedRow: View {
                 .frame(width: 34)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(book.title)
+                    Text(title)
                         .font(.ui(13.5, weight: .medium))
                         .foregroundStyle(palette.ink0Color)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
-                    if let author = book.author {
+                    if let author {
                         Text(author)
                             .font(.monoUI(10.5))
                             .foregroundStyle(palette.ink3Color)
@@ -631,7 +674,7 @@ private struct FinishedRow: View {
                     }
                 }
                 Spacer(minLength: Spacing.sm)
-                Text(book.rating.map { String(format: "%.1f \u{2605}", $0) } ?? "\u{2014}")
+                Text(trailing)
                     .font(.monoUI(11))
                     .foregroundStyle(palette.ink2Color)
                     .layoutPriority(1)

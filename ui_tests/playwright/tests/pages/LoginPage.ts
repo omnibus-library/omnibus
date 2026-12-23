@@ -14,6 +14,7 @@ export class LoginPage extends AuthFormPage {
   readonly logInButton: Locator;
   readonly registerLink: Locator;
   readonly errorBanner: Locator;
+  readonly deletedNotice: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -25,6 +26,9 @@ export class LoginPage extends AuthFormPage {
     this.logInButton = page.getByRole("button", { name: "Log in" });
     this.registerLink = page.getByRole("link", { name: "Create an account" });
     this.errorBanner = page.getByRole("alert");
+    this.deletedNotice = page.getByRole("status").filter({
+      hasText: "Your account was deleted.",
+    });
   }
 
   protected get readyLocator(): Locator {

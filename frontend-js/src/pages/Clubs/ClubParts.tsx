@@ -18,12 +18,15 @@ import { NotFound } from "../NotFound/NotFound";
 export function ClubThumb({
   book,
   size = "sm",
+  sizes,
 }: {
   book: Pick<
     BookDetail,
     "uuid" | "title" | "authors" | "accent" | "hasCover"
   > | null;
   size?: "sm" | "md";
+  /** The rendered width for srcset, when it differs from the size's default. */
+  sizes?: string;
 }) {
   if (!book) {
     return (
@@ -38,7 +41,7 @@ export function ClubThumb({
         book={book}
         src={book.hasCover ? thumbUrl(book.uuid, size) : null}
         srcSet={book.hasCover ? thumbSrcSet(book.uuid) : undefined}
-        sizes={size === "sm" ? "80px" : "160px"}
+        sizes={sizes ?? (size === "sm" ? "80px" : "160px")}
       />
     </div>
   );

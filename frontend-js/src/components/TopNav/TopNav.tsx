@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type RefObject, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router";
 import { isClubsDisabled, myClubsQuery } from "../../api";
-import brandMark from "../../assets/omnibus-stoat.png";
+import brandMark from "../../assets/omnibus-stoat.svg";
 import { AddBookSheet } from "../../pages/AddBooks/AddBookSheet";
 import { useCurrentUser } from "../../session";
 import { Button } from "../Button/Button";

@@ -58,7 +58,7 @@ fun RemoveLibrarySyncFailed() {
 }
 
 // TC-26
-/** The detail of an inactive library, with Remove library under the address and username rows. */
+/** The detail of an inactive library, with Remove library and the line that says the account stays. */
 @PreviewTest
 @Preview(name = "Light", widthDp = 411, heightDp = 891)
 @Preview(name = "Dark", widthDp = 411, heightDp = 891, uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -70,7 +70,7 @@ fun LibraryDetailRemoveButton() {
             onNameChange = {},
             onLeave = {},
             onBack = {},
-            actions = { RemoveLibraryButton(onClick = {}) },
+            actions = { RemoveLibrarySection(onClick = {}) },
         )
     }
 }

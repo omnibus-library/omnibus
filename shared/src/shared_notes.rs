@@ -159,6 +159,10 @@ pub struct SharedNote {
     pub note: Option<String>,
     /// `note` rendered to HTML, with unsafe markup removed.
     pub note_html: Option<String>,
+    /// The passage's stored EPUB CFI, usually a range, for listing it among your own
+    /// highlights; use it for ordering only. Null when none was recorded.
+    #[serde(default)]
+    pub epub_cfi_range: Option<String>,
     /// The spine document it is in, as `GET /api/ebooks/{uuid}/chapters` numbers them.
     pub spine_index: Option<i64>,
     /// The chapter it is in, from the book's table of contents.

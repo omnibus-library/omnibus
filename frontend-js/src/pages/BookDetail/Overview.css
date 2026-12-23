@@ -9,9 +9,16 @@
 .bp-reading {
   min-width: 0;
 }
-.bp-reading-status {
+.bp-reads-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-top: 4px;
   color: var(--ink-1);
+}
+.bp-reads-line svg {
+  flex: none;
+  color: var(--ink-2);
 }
 .bp-reading-note {
   margin-top: 12px;
@@ -38,22 +45,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The sessions behind the totals, folded away until asked for. */
-.bp-sessions {
-  margin-top: 12px;
-}
-.bp-sessions summary {
-  list-style: none;
-}
-.bp-sessions summary::-webkit-details-marker {
-  display: none;
-}
-.bp-sessions summary svg {
-  transition: transform 300ms var(--ease-out);
-}
-.bp-sessions[open] summary svg {
-  transform: rotate(180deg);
-}
 .bp-spark-head,
 .bp-spark-axis {
   display: flex;
@@ -62,7 +53,7 @@
   font-variant-numeric: tabular-nums;
 }
 .bp-spark-head {
-  margin-top: 4px;
+  margin-top: 20px;
   color: var(--ink-1);
   font-size: 15px;
 }
@@ -90,31 +81,6 @@
   border-radius: 1px 1px 0 0;
   background: var(--bp-fill-hover);
 }
-.bp-sessions .st-log {
-  margin-top: 18px;
-  padding: 0;
-  border-top: 1px solid var(--line);
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-}
-.bp-sessions .st-log-row {
-  padding: 9px 0;
-  border-top: 0;
-  border-bottom: 1px solid var(--line);
-}
-.bp-sessions .st-log .st-log-when,
-.bp-sessions .st-log .st-log-dur {
-  font: inherit;
-  letter-spacing: 0;
-  color: var(--ink-0);
-}
-.bp-sessions .st-log-format {
-  font: inherit;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--ink-1);
-}
-
 /* Other readers' time in the book, shared by them. */
 .bp-household {
   margin-top: 28px;

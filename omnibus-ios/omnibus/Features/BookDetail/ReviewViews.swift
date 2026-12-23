@@ -133,10 +133,11 @@ enum DetailReviews {
     }
 
     /// Whether a review's text starts collapsed behind its spoiler warning.
-    /// Never for a reader who has finished the book — there is nothing left
-    /// to spoil — and never for the stars, which the warning doesn't cover.
-    static func hidesText(spoiler: Bool, viewerStatus: ReadStatus) -> Bool {
-        spoiler && viewerStatus != .finished
+    /// Never for a reader who has finished the book once — there is nothing
+    /// left to spoil, rereading or not — and never for the stars, which the
+    /// warning doesn't cover.
+    static func hidesText(spoiler: Bool, hasFinishedRead: Bool) -> Bool {
+        spoiler && !hasFinishedRead
     }
 
     /// A body as plain lines for a preview: every line run through the journal
@@ -263,7 +264,7 @@ struct BookReviewsTab: View {
             SideRail(outset: 16) {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(reviews.others) { review in
-                        OtherReviewRow(review: review, viewerStatus: model.readStatus, inRow: true)
+                        OtherReviewRow(review: review, hasFinishedRead: model.hasFinishedRead, inRow: true)
                             .frame(width: 280)
                     }
                     seeAll
@@ -718,7 +719,7 @@ struct ReadMoreButton: View {
 /// as a rating alone. In the household row it is a card of three lines.
 struct OtherReviewRow: View {
     let review: AttributedReview
-    let viewerStatus: ReadStatus
+    let hasFinishedRead: Bool
     var inRow = false
 
     @Environment(\.palette) private var palette
@@ -729,7 +730,7 @@ struct OtherReviewRow: View {
     @State private var fullHeight: CGFloat = 0
 
     private var hidden: Bool {
-        !revealed && DetailReviews.hidesText(spoiler: review.spoiler, viewerStatus: viewerStatus)
+        !revealed && DetailReviews.hidesText(spoiler: review.spoiler, hasFinishedRead: hasFinishedRead)
     }
 
     private var collapsedHeight: CGFloat {

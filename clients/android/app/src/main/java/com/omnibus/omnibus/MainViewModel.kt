@@ -4,16 +4,21 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.omnibus.omnibus.data.auth.AuthRepository
+import com.omnibus.omnibus.data.auth.SignOutHold
 import com.omnibus.omnibus.data.configuration.ServerConfigurationRepository
 import com.omnibus.omnibus.data.libraries.LibrariesRepository
 import com.omnibus.omnibus.data.libraries.LibraryRemoval
 import com.omnibus.omnibus.data.libraries.LibrarySessions
 import com.omnibus.omnibus.data.libraries.LibrarySwitch
 import com.omnibus.omnibus.data.libraries.PendingOpening
+import com.omnibus.omnibus.di.AppRestarter
+import com.omnibus.omnibus.feature.libraries.displayName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
@@ -34,32 +39,43 @@ import javax.inject.Inject
  * observed only so a session that ends returns to login, or to re-sign-in when the active library
  * has a username (#372; see [reSignInLibraryId]).
  *
- * A pending opening that names a removed library (#374) removes it before the start destination is decided.
+ * A pending opening that names a removed library (#374) removes it before the start destination is decided. When that
+ * library's account was deleted, it also sets [deletedAccountNotice], and with no library left it saves the library's
+ * address again, so the app opens on sign-in for that server rather than on Connect.
  */
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    serverConfigRepo: ServerConfigurationRepository,
+    private val serverConfigRepo: ServerConfigurationRepository,
     authRepository: AuthRepository,
     librarySwitch: LibrarySwitch,
-    libraries: LibrariesRepository,
+    private val libraries: LibrariesRepository,
     sessions: LibrarySessions, // #372
-    libraryRemoval: LibraryRemoval, // #374
+    private val libraryRemoval: LibraryRemoval, // #374
+    signOutHold: SignOutHold,
+    private val restarter: AppRestarter,
 ) : ViewModel() {
+
+    /** Whether a session end is held back from sign-in, while the active library's account is deleted. */
+    val signOutHeld: StateFlow<Boolean> = signOutHold.held
+
+    private val _deletedAccountNotice = MutableStateFlow<String?>(null)
+
+    /**
+     * The display name of the library whose account was deleted before this launch, until the notice for it has been
+     * shown. Null when there is nothing to tell the reader.
+     */
+    val deletedAccountNotice: StateFlow<String?> = _deletedAccountNotice.asStateFlow()
+
+    /** Called once the notice has been shown, so it isn't shown again. */
+    fun deletedAccountNoticeShown() {
+        _deletedAccountNotice.value = null
+    }
 
     /** [StartDestination.Loading] until the saved server, the session and the pending opening have all been read. */
     val startDestination: StateFlow<StartDestination> = flow {
         // #374: a removal of the library that was active finishes here, in the new process, before any screen or cover
         // cache opens. Only once the removed library is no longer active, so it never runs on the library in use.
-        val removedId = librarySwitch.getPendingOpeningFlow().first()?.removedLibraryId
-        if (removedId != null && libraries.getActiveLibraryFlow().first()?.id != removedId) {
-            try {
-                libraryRemoval.remove(removedId)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                Log.e(TAG, "Unable to remove the library left by a removal", error)
-            }
-        }
+        librarySwitch.getPendingOpeningFlow().first()?.let { removeLeftBehind(it) }
         emitAll(
             combine(
                 serverConfigRepo.getSavedServerConfigFlow(),
@@ -96,6 +112,44 @@ class MainViewModel @Inject constructor(
             started = SharingStarted.Eagerly,
             initialValue = StartDestination.Loading,
         )
+
+    /**
+     * Removes the library [pending] says a removal left behind. For a deleted account it then sets
+     * [deletedAccountNotice], and when no library is left it saves the library's address again, so the app opens on
+     * sign-in for that server. A library that is still active is only removed by a later launch, since the active library
+     * is cached for the process; see [finishInterruptedSwitch]. A failure is logged and leaves everything as it was.
+     */
+    private suspend fun removeLeftBehind(pending: PendingOpening) {
+        val removedId = pending.removedLibraryId ?: return
+        try {
+            if (libraries.getActiveLibraryFlow().first()?.id == removedId) {
+                if (pending.accountDeleted) finishInterruptedSwitch(pending, removedId)
+                return
+            }
+            // Read before the removal, which deletes the row.
+            val removed = if (pending.accountDeleted) libraries.getLibrariesFlow().first().firstOrNull { it.id == removedId } else null
+            libraryRemoval.remove(removedId)
+            // A removal that returns without throwing can still have left the row, which then isn't a deleted library to announce.
+            if (removed != null && libraries.getLibrariesFlow().first().none { it.id == removedId }) {
+                _deletedAccountNotice.value = removed.displayName()
+                if (libraries.getActiveLibraryFlow().first() == null) serverConfigRepo.saveServerConfig(removed.address)
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to remove the library left by a removal", error)
+        }
+    }
+
+    /**
+     * A deleted account's switch died before it left the library, and its token is already gone, so leaving things would
+     * strand the reader on re-sign-in for an account that no longer exists. This moves off the library and restarts, so the
+     * next launch removes it the normal way. It restarts only if the move worked, so a move that failed can't loop.
+     */
+    private suspend fun finishInterruptedSwitch(pending: PendingOpening, removedId: String) {
+        if (pending.libraryId == removedId) libraries.deactivateAll() else libraries.setActive(pending.libraryId)
+        if (libraries.getActiveLibraryFlow().first()?.id != removedId) restarter.restart()
+    }
 
     /**
      * Whether a session is stored, or null until that has been read.

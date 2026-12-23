@@ -59,13 +59,20 @@ export function useCurrentUser(): User {
   return data;
 }
 
-/** Leaves the session: to /login, with every cached answer and typed write dropped. */
+type Navigate = (
+  to: string,
+  options: { replace: true; flushSync?: boolean },
+) => void;
+
+/** Leaves the session: to `to` (the sign-in page by default), with every cached answer and typed write dropped. */
 export function endSession(
   client: QueryClient,
-  navigate: (to: string, options: { replace: true }) => void,
+  navigate: Navigate,
+  to = "/login",
 ) {
   generation += 1;
-  navigate("/login", { replace: true });
+  // Committed before the session reads as gone, or the gate's redirect to `/login?next=…` replaces `to`.
+  navigate(to, { replace: true, flushSync: true });
   // A read still in flight would sign you back in.
   void client.cancelQueries({ queryKey: meQuery.queryKey });
   // Null, not cleared: the gate unmounts the signed-in screens before
@@ -91,7 +98,7 @@ const readSession = () => fetchMe().catch(() => null);
 /** Becomes `user` at `landing`, or leaves the session when the server no longer names one. */
 function enterSession(
   client: QueryClient,
-  navigate: (to: string, options: { replace: true }) => void,
+  navigate: Navigate,
   user: User | null,
   landing: string,
 ) {

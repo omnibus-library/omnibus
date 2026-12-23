@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { type Blocker, type Location, useBlocker } from "react-router";
+import { isSignedOutPath } from "../../safeNext";
 import { ConfirmBody, ConfirmModal } from "../ConfirmModal/ConfirmModal";
 
 const samePathname = (a: Location, b: Location) => a.pathname === b.pathname;
@@ -18,7 +19,7 @@ export function useUnloadGuard(dirty: boolean) {
   }, [dirty]);
 }
 
-/** Holds in-app navigation and arms the browser's leave prompt while `dirty`; `samePlace` says which moves stay on the page. */
+/** Holds in-app navigation and arms the browser's leave prompt while `dirty`; `samePlace` says which moves stay on the page. A move to a signed-out screen is never held: the session is over and nothing could be saved. */
 export function useLeaveGuard(
   dirty: boolean,
   samePlace: (a: Location, b: Location) => boolean = samePathname,
@@ -26,7 +27,10 @@ export function useLeaveGuard(
   const allowed = useRef(false);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      dirty && !allowed.current && !samePlace(currentLocation, nextLocation),
+      dirty &&
+      !allowed.current &&
+      !isSignedOutPath(nextLocation.pathname) &&
+      !samePlace(currentLocation, nextLocation),
   );
   useUnloadGuard(dirty);
   // The page calls this just before it navigates on purpose (a save, a revert).

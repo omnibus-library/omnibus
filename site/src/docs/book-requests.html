@@ -9,7 +9,7 @@
 <meta property="og:type" content="article">
 <meta name="theme-color" content="#0d0a08" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
-<link rel="icon" href="../assets/omnibus-stoat.png">
+<link rel="icon" href="../assets/omnibus-stoat.svg">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/InstrumentSans-Regular.woff2" crossorigin>
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.classList.add('js')</script>
@@ -21,7 +21,7 @@
 <!-- docs:header -->
 <header class="top">
   <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="menu-label">Contents</span></button>
-  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.png" alt="" width="26" height="26"><span>Omnibus</span></a>
+  <a class="brand" href="../index.html" aria-label="Omnibus home"><img src="../assets/omnibus-stoat.svg" alt="" width="26" height="26"><span>Omnibus</span></a>
   <a class="brand-docs" href="./">Docs</a>
   <nav class="top-nav" aria-label="Site">
     <a class="wide" href="../index.html#journey">Features</a>
@@ -126,7 +126,7 @@
 <h2 id="how-it-works">How a request works</h2>
 <p>A request fetches one digital format, ebook or audiobook, of one book. It isn't a wish: a <a href="wishlists.html">wishlist</a> entry is a lasting note that you'd like a print copy, while a request is a job that finishes. A request goes through four steps:</p>
 <ol class="steps">
-  <li><p><strong>Looking.</strong> Omnibus searches for versions of the book.</p></li>
+  <li><p><strong>Looking.</strong> Omnibus searches for versions of the book. It tries the title a few ways, such as the title without its subtitle, and that shorter title with the author's last name.</p></li>
   <li><p><strong>Choose a version.</strong> Someone who can pick versions chooses one of those found.</p></li>
   <li><p><strong>On its way.</strong> The download client fetches it, and Omnibus adds it to the library.</p></li>
   <li><p><strong>Ready.</strong> The new format is part of the book: <strong>Ready to read</strong> or <strong>Ready to listen</strong>.</p></li>
@@ -173,7 +173,7 @@
     <tr><td>Admins</td><td>Everything above.</td></tr>
   </tbody>
 </table></div>
-<p>Someone who can ask but not pick sees the versions found, with <strong>Waiting for someone who can pick versions.</strong> Each reader can start 10 requests in 10 minutes and have 5 under way at once; past that, Omnibus asks them to try again in a few minutes.</p>
+<p>Someone who can ask but not pick doesn't see the versions found: their request says <strong>An admin will pick a version</strong>, and its steps read <strong>Admin review</strong> until one does. Each reader can start 10 requests in 10 minutes and have 5 under way at once; past that, Omnibus asks them to try again in a few minutes.</p>
 
 <h2 id="making-a-request">Making a request</h2>
 <dl>
@@ -200,7 +200,7 @@
   <div><dt><strong>Version chosen</strong></dt><dd>Waiting for the download to start.</dd></div>
   <div><dt><strong>On its way</strong></dt><dd>Downloading, with a progress bar, then being added to the library.</dd></div>
   <div><dt><strong>Ready to read</strong> / <strong>Ready to listen</strong></dt><dd>The file is in the library, as a format of the book.</dd></div>
-  <div><dt><strong>Stuck</strong></dt><dd>With the reason: <strong>Couldn't find it</strong>, <strong>Stopped moving</strong> or <strong>Couldn't add it</strong>. Someone who can pick versions sees <strong>Try again</strong>: it searches again, goes back to the other versions after a stalled download, or retries only the adding when the download itself finished.</dd></div>
+  <div><dt><strong>Stuck</strong></dt><dd>With the reason: <strong>Couldn't find it</strong>, <strong>Stopped moving</strong> or <strong>Couldn't add it</strong>. <strong>Couldn't find it</strong> usually lists what was searched for, and any indexers Prowlarr had switched off. Someone who can pick versions sees <strong>Try again</strong>: it searches again, goes back to the other versions after a stalled download, or retries only the adding when the download itself finished. The person who asked, or anyone who can pick versions, can also cancel a stuck request with <strong>Cancel request</strong>, beside <strong>Try again</strong>.</dd></div>
   <div><dt><strong>Cancelled</strong></dt><dd>Someone cancelled it. The book's history keeps it, with <strong>Request again</strong>.</dd></div>
 </dl>
 
@@ -209,7 +209,7 @@
 
 <h2 id="cancelling">Cancelling, or choosing another version</h2>
 <ul>
-  <li><strong>Cancel</strong> (or <strong>Cancel request</strong> while versions are on offer) marks the request cancelled straight away and shows <strong>Undo</strong> for a few seconds. Only after that is the download client told to stop. The person who asked, anyone who can pick versions, and admins can cancel. Once the download has completed, cancelling is no longer offered.</li>
+  <li><strong>Cancel</strong> (or <strong>Cancel request</strong> while versions are on offer or the request is stuck) marks the request cancelled straight away and shows <strong>Undo</strong> for a few seconds. Only after that is the download client told to stop. The person who asked, anyone who can pick versions, and admins can cancel. Once the download has completed, cancelling is no longer offered.</li>
   <li><strong>Choose another</strong>, while a version is downloading, gives that version up and goes back to the others found. It's for people who can pick versions.</li>
 </ul>
 

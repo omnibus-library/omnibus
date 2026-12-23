@@ -19,43 +19,16 @@ class DefaultLibrariesRepositoryFindByAddressTest {
         files.delete()
     }
 
+    // Which addresses match is SameServerAddressTest's; this proves the lookup reads the stored libraries through it.
     @Test
-    fun issue371_tc23_matchesTheNormalizedAddressIgnoringHostCase() = runBlocking {
+    fun issue371_tc23_findsTheLibraryWhoseAddressMatches() = runBlocking {
         val repository = files.librariesRepository(db, files.upgrade(db))
         val home = checkNotNull(repository.add("https://books.home.lan", activate = false))
-        val cabin = checkNotNull(repository.add("http://10.0.0.12:3000", activate = true))
+        repository.add("http://10.0.0.12:3000", activate = true)
         val before = repository.getLibrariesFlow().first()
 
-        assertEquals(home.id, repository.findByAddress("https://books.home.lan")?.id)
         assertEquals(home.id, repository.findByAddress("HTTPS://Books.Home.LAN/")?.id)
-        assertEquals(home.id, repository.findByAddress("https://books.home.lan:443")?.id)
-        assertEquals(cabin.id, repository.findByAddress("10.0.0.12:3000")?.id)
-        assertEquals(before, repository.getLibrariesFlow().first())
-    }
-
-    @Test
-    fun issue371_tc24_returnsNullWhenNothingMatches() = runBlocking {
-        val repository = files.librariesRepository(db, files.upgrade(db))
-        repository.add("https://books.home.lan/lib", activate = false)
-        val before = repository.getLibrariesFlow().first()
-
-        val misses = listOf(
-            "https://other.lan",
-            "https://books.home.lan:8443",
-            "http://books.home.lan",
-            "https://books.home.lan/Lib",
-            "http://",
-        )
-        misses.forEach { address ->
-            assertNull(address, repository.findByAddress(address))
-        }
-        assertEquals(before, repository.getLibrariesFlow().first())
-    }
-
-    @Test
-    fun issue371_tc24_returnsNullOnAnEmptyTable() = runBlocking {
-        val repository = files.librariesRepository(db, files.upgrade(db))
-
-        assertNull(repository.findByAddress("https://books.home.lan"))
+        assertNull(repository.findByAddress("https://other.lan"))
+        assertEquals("finding should change nothing", before, repository.getLibrariesFlow().first())
     }
 }

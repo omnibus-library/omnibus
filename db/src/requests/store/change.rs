@@ -10,15 +10,15 @@ use super::{row_to_request, RequestError, RequestRow, COLUMNS, DOWNLOADING, LIVE
 pub const CANCEL_GRACE_SECS: i64 = 10;
 
 /// Cancel request `id` for user `by` at `now`: it reads `cancelled` at once, and the
-/// download is removed once [`CANCEL_GRACE_SECS`] pass. [`RequestError::WrongState`] unless the
-/// request is still going: not stuck, cancelled or fully downloaded. One statement, so a
-/// double click cancels once.
+/// download is removed once [`CANCEL_GRACE_SECS`] pass. A stuck request qualifies, whatever its
+/// reason. [`RequestError::WrongState`] unless the request is still open: not cancelled or
+/// fully downloaded. One statement, so a double click cancels once.
 pub async fn cancel(pool: &SqlitePool, id: i64, by: i64, now: i64) -> Result<(), RequestError> {
     let moved = sqlx::query(&format!(
         "UPDATE book_requests
          SET prior_state = state, state = 'cancelled', cancelled_by = ?, cancel_at = ?,
              updated_at = {NOW}
-         WHERE id = ? AND (state IN ('looking', 'choose', 'chosen') OR {DOWNLOADING})"
+         WHERE id = ? AND (state IN ('looking', 'choose', 'chosen', 'stuck') OR {DOWNLOADING})"
     ))
     .bind(by)
     .bind(now + CANCEL_GRACE_SECS)
@@ -36,7 +36,7 @@ pub async fn cancel(pool: &SqlitePool, id: i64, by: i64, now: i64) -> Result<(),
 /// [`RequestError::WrongState`] once the grace has ended (the poller claims the download at
 /// that moment), for a request not cancelled, or when the reader has since started another
 /// request for the same book and format; with [`RequestError::TooManyLive`] when they now hold
-/// `max_live` requests.
+/// `max_live` requests. A request cancelled from stuck skips both room checks: it is not live.
 pub async fn undo_cancel(
     pool: &SqlitePool,
     id: i64,
@@ -44,18 +44,20 @@ pub async fn undo_cancel(
     max_live: i64,
 ) -> Result<RequestRow, RequestError> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let cancelled: Option<i64> = sqlx::query_scalar(
-        "SELECT 1 FROM book_requests
+    let prior: Option<String> = sqlx::query_scalar(
+        "SELECT prior_state FROM book_requests
          WHERE id = ? AND state = 'cancelled' AND cancel_at > ? AND prior_state IS NOT NULL",
     )
     .bind(id)
     .bind(now)
     .fetch_optional(&mut *tx)
     .await?;
-    if cancelled.is_none() {
+    let Some(prior) = prior else {
         return Err(RequestError::WrongState);
+    };
+    if prior != "stuck" {
+        ensure_room(&mut tx, id, max_live).await?;
     }
-    ensure_room(&mut tx, id, max_live).await?;
     let row = sqlx::query(&format!(
         "UPDATE book_requests
          SET state = prior_state, prior_state = NULL, cancelled_by = NULL, cancel_at = NULL,

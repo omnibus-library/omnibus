@@ -66,6 +66,9 @@ fun randomStatsSummary(): StatsSummary {
         topSubjects = List(randomInt(0..8)) { randomRankedTime() },
         booksPerMonth = randomBooksPerMonth(),
         finishedBooks = List(randomInt(0..10)) { randomFinishedBook() },
+        sessions = randomLong(0L..500L),
+        minutesToday = if (randomBoolean()) randomLong(0L..600L) else null,
+        minutesGoal = if (randomBoolean()) randomLong(1L..600L) else null,
     )
 }
 

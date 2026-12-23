@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.omnibus.omnibus.R
 
@@ -86,6 +87,12 @@ fun monoTextStyle(size: TextUnit, color: Color) = TextStyle(
 
 /** Whole-sp overload of [monoTextStyle]. */
 fun monoTextStyle(size: Int, color: Color) = monoTextStyle(size.sp, color)
+
+/**
+ * A small [monoTextStyle] with the 6% tracking of an eyebrow or a trailing label. Callers set the text in capitals.
+ * Space Mono Bold isn't bundled, so a bold label draws in Regular.
+ */
+fun monoLabelStyle(size: TextUnit, color: Color) = monoTextStyle(size, color).copy(letterSpacing = 0.06.em)
 
 // Set of Material typography styles to start with
 val Typography = Typography(

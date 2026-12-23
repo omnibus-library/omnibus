@@ -115,14 +115,6 @@ fun LibrarySwitcherSheet(
 }
 
 /**
- * What a row tap does for the open library: it only closes the sheet. The sheet itself uses [switchOrClose]; this stays
- * for tests of the open row alone.
- */
-internal fun closeOnCurrent(library: Library, close: () -> Unit) {
-    if (library.isActive) close()
-}
-
-/**
  * What a row tap does (#369): closes the sheet, then, for any library but the open one, switches to it. The open
  * library only closes the sheet.
  */

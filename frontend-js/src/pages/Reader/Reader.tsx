@@ -140,7 +140,7 @@ function EpubPage({
   const [attempt, setAttempt] = useState(0);
 
   useReadingSession(uuid);
-  useAutoReadStatus(uuid, loc.atEnd);
+  useAutoReadStatus(uuid, loc.cfi === null ? null : loc.atEnd);
 
   // The glue is opened after async fetches, so it reads what the reader holds then, not at mount.
   const latest = useRef({ prefs, theme });

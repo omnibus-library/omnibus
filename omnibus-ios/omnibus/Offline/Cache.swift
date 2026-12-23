@@ -56,6 +56,12 @@ enum CacheKey {
     /// How many reviews that list holds: its `?limit=`, and where a local write trims it.
     static let myReviewsLimit = 20
     static func readStatus(_ uuid: String) -> String { "read_status:\(uuid)" }
+    /// `GET /api/read-status/{uuid}/reads`: your reads of the book, newest first.
+    static func reads(_ uuid: String) -> String { "reads:\(uuid)" }
+    /// `GET /api/reads/{id}/sessions`: one read's sittings, newest first.
+    static func readSessions(_ readID: Int64) -> String { "read_sessions:\(readID)" }
+    /// What a page key filtered by a status clause holds, in the clause JSON it is keyed on.
+    static let statusClauseMarker = #""field":"status""#
     static func stats(_ range: StatsRange) -> String { "stats:\(range.rawValue)" }
     /// `GET /api/library-size`. Unkeyed: the answer is library-wide, so there
     /// is nothing to scope it by.
@@ -107,7 +113,8 @@ enum OutboxScope {
         case OpKind.bookmark: return key.hasPrefix("bookmarks:")
         // Journal entries feed the completion side of the stats summary.
         case OpKind.journal: return key.hasPrefix("journals:") || key.hasPrefix("stats:")
-        case OpKind.session: return key.hasPrefix("stats:")
+        // A session can open or fill a read, and carries no uuid to narrow which.
+        case OpKind.session: return key.hasPrefix("stats:") || key.hasPrefix("reads:")
         case OpKind.shelfMembership:
             return key == CacheKey.shelves
                 || key == CacheKey.shelfPreviews
@@ -152,23 +159,47 @@ enum OutboxScope {
             // status write changes which cards it returns. A revalidation
             // against a server that has not seen the write would put a
             // finished book back on the rail.
+            //
+            // A status is worked out from the book's reads, which the write
+            // opens, closes or records, and a status-filtered page answers it.
             return key == CacheKey.readStatus(uuid)
+                || key == CacheKey.reads(uuid)
                 || key == CacheKey.recentProgress
                 || key == CacheKey.recentAudio
                 || key.hasPrefix("stats:")
+                || isStatusFiltered(key)
+        }
+        if let uuid = suffix(of: kind, after: "read:") {
+            // Deleting a read re-derives the status, takes a finish out of the
+            // stats and can move the book on or off the Continue rail.
+            return key == CacheKey.readStatus(uuid)
+                || key == CacheKey.reads(uuid)
+                || key == CacheKey.recentProgress
+                || key == CacheKey.recentAudio
+                || key.hasPrefix("stats:")
+                || isStatusFiltered(key)
         }
         if kind.hasPrefix("progress:") {
             // The kind is the progress key verbatim, and any position write
             // also changes what the Continue rail shows — a listening one, the
-            // audiobook list too.
+            // audiobook list too. A move can open a read, which the replica
+            // predicts, so the book's status and reads wait on it too.
+            let uuid = kind.dropFirst("progress:".count).split(separator: ":").first.map(String.init)
             return key == kind || key == CacheKey.recentProgress
                 || (key == CacheKey.recentAudio && kind.hasSuffix(":\(ProgressFormat.audio.rawValue)"))
+                || uuid.map { key == CacheKey.readStatus($0) || key == CacheKey.reads($0) } ?? false
         }
 
         // An unrecognised kind blocks everything. A write path that grows a new
         // kind without declaring its scope here should be over-cautious rather
         // than quietly let a stale answer overwrite what it queued.
         return true
+    }
+
+    /// A library or shelf page narrowed by a status clause, which answers the reader's statuses.
+    static func isStatusFiltered(_ key: String) -> Bool {
+        (key.hasPrefix(CacheKey.libraryPagePrefix) || key.hasPrefix("shelf_page:"))
+            && key.contains(CacheKey.statusClauseMarker)
     }
 
     private static func suffix(of kind: String, after prefix: String) -> String? {

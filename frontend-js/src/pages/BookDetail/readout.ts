@@ -301,8 +301,11 @@ export function continueLabel(o: {
 }): string {
   switch (o.status) {
     case "unread":
+    case "want_to_read":
       return o.audioOnly ? "Start listening" : "Start reading";
     case "reading":
+    case "rereading":
+    case "dnf":
       if (o.audioOnly) return "Continue listening";
       return o.chapter ? `Continue · Chapter ${o.chapter}` : "Continue reading";
     case "finished":

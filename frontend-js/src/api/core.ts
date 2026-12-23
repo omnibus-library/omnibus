@@ -57,19 +57,36 @@ export const utcOffsetMinutes = () => -new Date().getTimezoneOffset();
 /** A non-2xx answer, carrying the status and the server's plain-text body. */
 export class ApiError extends Error {
   readonly status: number;
+  /** Seconds from the answer's `Retry-After`, when it sent a number. */
+  readonly retryAfterSecs: number | null;
 
-  constructor(status: number, message: string) {
+  constructor(
+    status: number,
+    message: string,
+    retryAfterSecs: number | null = null,
+  ) {
     super(message);
     this.status = status;
+    this.retryAfterSecs = retryAfterSecs;
   }
 }
 
-export function failure(res: { status: number; data: unknown }): ApiError {
+export function failure(res: {
+  status: number;
+  data: unknown;
+  retryAfter?: string | null;
+}): ApiError {
   const message =
     typeof res.data === "string" && res.data
       ? res.data
       : `Request failed with status ${res.status}.`;
-  return new ApiError(res.status, message);
+  // The server sends seconds; an HTTP date reads as no wait given.
+  const secs = res.retryAfter?.trim();
+  return new ApiError(
+    res.status,
+    message,
+    secs && /^\d+$/.test(secs) ? Number(secs) : null,
+  );
 }
 
 // orval types each answer with its literal status, so narrowing on 200 types the data.
@@ -122,7 +139,12 @@ export async function send(
           body: JSON.stringify(body),
         }),
   });
-  if (!res.ok) throw failure({ status: res.status, data: await res.text() });
+  if (!res.ok)
+    throw failure({
+      status: res.status,
+      data: await res.text(),
+      retryAfter: res.headers.get("Retry-After"),
+    });
   return res;
 }
 

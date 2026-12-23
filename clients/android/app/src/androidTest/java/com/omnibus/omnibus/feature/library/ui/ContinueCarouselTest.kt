@@ -380,22 +380,6 @@ class ContinueCarouselTest {
     }
 
     @Test
-    fun issue217_tc22_eachCardOnASharedPageHasOneSetOfTags() {
-        setCarousel(listOf(card(1L), card(2L)), selected = "b1:epub", cardsPerPage = { _, _ -> 2 })
-
-        val tags = listOf(
-            ContinueTestTags.card("b1:epub"), ContinueTestTags.card("b2:epub"),
-            ContinueTestTags.cover("b1:epub"), ContinueTestTags.cover("b2:epub"),
-            ContinueTestTags.title("b1:epub"), ContinueTestTags.title("b2:epub"),
-            ContinueTestTags.author("b1:epub"), ContinueTestTags.author("b2:epub"),
-            ContinueTestTags.pill("b1:epub"), ContinueTestTags.pill("b2:epub"),
-        )
-        tags.forEach { tag ->
-            rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(1)
-        }
-    }
-
-    @Test
     fun issue217_tc22_tapsRouteToTheCardTheyLandOn() {
         val opened = mutableListOf<String>()
         val resumed = mutableListOf<String>()

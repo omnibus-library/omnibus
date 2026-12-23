@@ -314,6 +314,7 @@ async fn api_get_ebook_chapter_text_stops_at_the_pdf_page_the_reader_reached() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(100),
+            read_client_id: None,
         },
     )
     .await

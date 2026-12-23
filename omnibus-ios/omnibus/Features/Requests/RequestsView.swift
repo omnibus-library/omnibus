@@ -1,5 +1,6 @@
 //  RequestsView.swift
-//  Every reader's book requests, grouped by where each book stands. Pushed from You.
+//  Every reader's book requests, grouped by where each book stands. Pushed from You
+//  and from Home's Requests widget, whose button asks for the Request a book sheet.
 
 import SwiftUI
 
@@ -40,14 +41,18 @@ struct RequestsView: View {
             if viewer?.canStart == true {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { adding = true } label: { Image(systemName: "plus") }
-                        .disabled(!Connectivity.shared.isOnline || model.listings == nil)
+                        .disabled(!canAdd)
                         .accessibilityLabel("Request a book")
                         .accessibilityIdentifier("requests-add")
                 }
             }
         }
         .sheet(isPresented: $adding) { AddRequestSheet(model: model) }
-        .task { await model.load() }
+        .task {
+            await model.load()
+            // Taken even when it can't be met, so Home's ask never waits for a later visit.
+            if Bindable(Presentation.shared).requestSheetRequested.take(), canAdd { adding = true }
+        }
         // Keyed on whether anything is moving, so a list that starts moving after a retry or refresh restarts the loop.
         .task(id: RequestsFlow.listPollInterval(model.listings) != nil) {
             while let interval = RequestsFlow.listPollInterval(model.listings) {
@@ -56,6 +61,10 @@ struct RequestsView: View {
                 await model.poll()
             }
         }
+    }
+
+    private var canAdd: Bool {
+        RequestsFlow.canAdd(viewer: viewer, isOnline: Connectivity.shared.isOnline, listings: model.listings)
     }
 
     private var list: some View {

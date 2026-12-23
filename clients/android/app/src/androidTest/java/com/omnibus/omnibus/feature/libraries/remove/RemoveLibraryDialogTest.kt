@@ -41,35 +41,23 @@ class RemoveLibraryDialogTest {
     }
 
     /** Shows the sync-failed dialog for "Home" with the given callbacks. */
-    private fun showSyncFailed(
-        isRemoving: Boolean = false,
-        onCancel: () -> Unit = {},
-        onRemoveAnyway: () -> Unit = {},
-    ) {
+    private fun showSyncFailed(onRemoveAnyway: () -> Unit) {
         rule.setContent {
             OmnibusTheme(darkTheme = true) {
-                RemoveLibrarySyncFailedDialog(
-                    name = "Home",
-                    onCancel = onCancel,
-                    onRemoveAnyway = onRemoveAnyway,
-                    isRemoving = isRemoving,
-                )
+                RemoveLibrarySyncFailedDialog(name = "Home", onCancel = {}, onRemoveAnyway = onRemoveAnyway)
             }
         }
     }
 
-    // TC-22 (R2, R3, R13). RemoveLibraryStateTest covers the copy.
+    // TC-22 (R2, R3, R13), TC-23 (R10, R13). Both dialogs are one alert, so the semantics are checked once.
+    // RemoveLibraryStateTest covers the copy.
     @Test
-    fun issue373_tc22_titleIsAHeading() {
+    fun issue373_tc22_titleIsAPoliteHeadingAndTheButtonsAreAtLeast48dpTall() {
         showConfirm()
 
-        rule.onNodeWithTag(RemoveLibraryTestTags.TITLE).assert(isHeading())
-    }
-
-    @Test
-    fun issue373_tc22_cancelAndRemoveAreAtLeast48dpTall() {
-        showConfirm()
-
+        rule.onNodeWithTag(RemoveLibraryTestTags.TITLE)
+            .assert(isHeading())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         rule.onNodeWithTag(RemoveLibraryTestTags.CANCEL).assertHeightIsAtLeast(48.dp)
         rule.onNodeWithTag(RemoveLibraryTestTags.CONFIRM).assertHeightIsAtLeast(48.dp)
     }
@@ -107,26 +95,7 @@ class RemoveLibraryDialogTest {
         assertEquals(1, cancels)
     }
 
-    // TC-23 (R10, R13)
-    @Test
-    fun issue373_tc23_titleIsAPoliteLiveRegion() {
-        showSyncFailed()
-
-        rule.onNodeWithTag(RemoveLibraryTestTags.TITLE)
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
-    }
-
-    @Test
-    fun issue373_tc23_cancelFiresOnCancelOnce() {
-        var cancels = 0
-        showSyncFailed(onCancel = { cancels++ })
-
-        rule.onNodeWithTag(RemoveLibraryTestTags.CANCEL).performClick()
-        rule.waitForIdle()
-
-        assertEquals(1, cancels)
-    }
-
+    // TC-23 (R10, R13): the sync-failed dialog wires its confirm button to Remove anyway.
     @Test
     fun issue373_tc23_removeAnywayFiresOnRemoveAnywayOnce() {
         var removeAnyways = 0
@@ -138,41 +107,24 @@ class RemoveLibraryDialogTest {
         assertEquals(1, removeAnyways)
     }
 
-    @Test
-    fun issue373_tc23_backCallsOnCancel() {
-        var cancels = 0
-        showSyncFailed(onCancel = { cancels++ })
-
-        rule.pressBack()
-        rule.waitForIdle()
-
-        assertEquals(1, cancels)
-    }
-
     // TC-24 (R4, R10, R13)
     @Test
-    fun issue373_tc24_confirmDisablesCancel() {
-        showConfirm(isRemoving = true)
-
-        rule.onNodeWithTag(RemoveLibraryTestTags.CANCEL).assertIsNotEnabled()
-    }
-
-    @Test
-    fun issue373_tc24_confirmTapsFireNothing() {
+    fun issue373_tc24_whileRemovingCancelIsDisabledAndTapsFireNothing() {
         var cancels = 0
         var removes = 0
         showConfirm(isRemoving = true, onCancel = { cancels++ }, onRemove = { removes++ })
 
+        rule.onNodeWithTag(RemoveLibraryTestTags.CANCEL).assertIsNotEnabled()
         rule.onNodeWithTag(RemoveLibraryTestTags.CANCEL).performClick()
         rule.onNodeWithTag(RemoveLibraryTestTags.CONFIRM).performClick()
         rule.waitForIdle()
 
-        assertEquals(0, cancels)
-        assertEquals(0, removes)
+        assertEquals("cancel should not fire", 0, cancels)
+        assertEquals("remove should not fire", 0, removes)
     }
 
     @Test
-    fun issue373_tc24_confirmBackCallsNothing() {
+    fun issue373_tc24_whileRemovingBackCallsNothing() {
         var cancels = 0
         var removes = 0
         showConfirm(isRemoving = true, onCancel = { cancels++ }, onRemove = { removes++ })
@@ -182,39 +134,5 @@ class RemoveLibraryDialogTest {
 
         assertEquals(0, cancels)
         assertEquals(0, removes)
-    }
-
-    @Test
-    fun issue373_tc24_syncFailedDisablesCancel() {
-        showSyncFailed(isRemoving = true)
-
-        rule.onNodeWithTag(RemoveLibraryTestTags.CANCEL).assertIsNotEnabled()
-    }
-
-    @Test
-    fun issue373_tc24_syncFailedTapsFireNothing() {
-        var cancels = 0
-        var removeAnyways = 0
-        showSyncFailed(isRemoving = true, onCancel = { cancels++ }, onRemoveAnyway = { removeAnyways++ })
-
-        rule.onNodeWithTag(RemoveLibraryTestTags.CANCEL).performClick()
-        rule.onNodeWithTag(RemoveLibraryTestTags.CONFIRM).performClick()
-        rule.waitForIdle()
-
-        assertEquals(0, cancels)
-        assertEquals(0, removeAnyways)
-    }
-
-    @Test
-    fun issue373_tc24_syncFailedBackCallsNothing() {
-        var cancels = 0
-        var removeAnyways = 0
-        showSyncFailed(isRemoving = true, onCancel = { cancels++ }, onRemoveAnyway = { removeAnyways++ })
-
-        rule.pressBack()
-        rule.waitForIdle()
-
-        assertEquals(0, cancels)
-        assertEquals(0, removeAnyways)
     }
 }

@@ -63,7 +63,7 @@ private val playing = MiniPlayerUIState(
     isPlaying = true,
 )
 
-private fun items() = ShellTab.entries.map {
+private fun items() = ShellTab.Bar.map {
     OmnibusTabBarItem(InstrumentationRegistry.getInstrumentation().targetContext.getString(it.label), it.icon, it.selectedIcon)
 }
 
@@ -195,7 +195,7 @@ class ShellMiniPlayerTest {
         setShell(mutableStateOf(ShellNavigationLayout.Rail), shows = mutableStateOf(false))
 
         rule.onAllNodesWithTag(MiniPlayerTestTags.BAR).assertCountEquals(0)
-        rule.onAllNodes(tabMatcher).assertCountEquals(ShellTab.entries.size)
+        rule.onAllNodes(tabMatcher).assertCountEquals(ShellTab.Bar.size)
     }
 
     // #286 TC-26 (R8, R16)

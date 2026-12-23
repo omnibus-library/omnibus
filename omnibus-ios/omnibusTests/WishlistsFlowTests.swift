@@ -99,10 +99,10 @@ struct WishlistsFlowTests {
     }
 
     private func items(
-        _ formats: [String], canStart: Bool = true, live: [RequestKind: RequestState] = [:]
+        _ formats: [String], canStart: Bool = true, canChoose: Bool = true, live: [RequestKind: RequestState] = [:]
     ) -> [WishlistRequestItem] {
         let holdings = formats.map { WishlistHolding(format: $0, count: 1) }
-        return WishlistsFlow.requestItems(holdings: holdings, canStart: canStart, live: live)
+        return WishlistsFlow.requestItems(holdings: holdings, canStart: canStart, canChoose: canChoose, live: live)
     }
 
     @Test func offersARequestForEachKindTheLibraryLacksToAReaderWhoCanStart() {
@@ -123,6 +123,11 @@ struct WishlistsFlowTests {
         let shown = items(["EPUB"], canStart: false, live: [.ebook: .onItsWay])
         #expect(
             shown == [WishlistRequestItem(kind: .ebook, action: .view, title: "View ebook request", detail: "On its way")])
+    }
+
+    @Test func namesAPickStillToMakeAnAdminsToAReaderWhoCantChoose() {
+        #expect(items(["EPUB", "M4B"], canChoose: false, live: [.ebook: .choose]).map(\.detail) == ["Waiting for an admin"])
+        #expect(items(["EPUB", "M4B"], live: [.ebook: .choose]).map(\.detail) == ["Choose a version"])
     }
 
     @Test func putsTheViewBesideTheRequestOfTheOtherKind() {

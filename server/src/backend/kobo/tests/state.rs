@@ -169,10 +169,7 @@ async fn put_state_batch_transaction_rolls_back_a_read_status_write_when_a_later
     db::read_status::set_read_status_tx(
         &mut tx,
         uid,
-        &omnibus_shared::SetReadStatus {
-            book_uuid: uuid.clone(),
-            status: ReadStatus::Finished,
-        },
+        &omnibus_shared::SetReadStatus::legacy(uuid.clone(), ReadStatus::Finished),
     )
     .await
     .unwrap();
@@ -186,6 +183,7 @@ async fn put_state_batch_transaction_rolls_back_a_read_status_write_when_a_later
         kobo_location: None,
         book_file_id: None,
         client_updated_at: None,
+        read_client_id: None,
     };
     let err = db::progress::upsert_progress_tx(&mut tx, uid, &bad_update)
         .await
@@ -282,6 +280,7 @@ async fn get_state_derives_a_kobospan_from_a_web_cfi_when_the_kepub_is_cached() 
         kobo_location: None,
         book_file_id: None,
         client_updated_at: None,
+        read_client_id: None,
     };
     db::progress::upsert_progress(&pool, uid, &update)
         .await
@@ -417,6 +416,7 @@ async fn put_state_rejects_a_bookmark_older_than_the_stored_position() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(1_900_000_000),
+            read_client_id: None,
         },
     )
     .await

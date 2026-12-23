@@ -47,6 +47,7 @@ import {
   WIRE_ADA,
 } from "../../testing/wire";
 import { BookDetail } from "./BookDetail";
+import { panelSlidIn } from "./BookTabs";
 
 const BOOK = aWireBook({
   series_id: 4,
@@ -142,6 +143,7 @@ export const ClickingATabShowsItsPanel: Story = {
     await waitFor(() =>
       expect(reviews).toHaveAttribute("aria-selected", "true"),
     );
+    await panelSlidIn();
     await expect(canvas.getByRole("tab", { name: "Overview" })).toHaveAttribute(
       "aria-selected",
       "false",
@@ -313,7 +315,6 @@ export const HouseholdRatingOpensTheReviewsTab: Story = {
         canvas.getByRole("tab", { name: "Reviews & Journal" }),
       ).toHaveAttribute("aria-selected", "true"),
     );
-    // Focus follows the turn, which has to be drawn first.
     await waitFor(() =>
       expect(
         canvas.getByRole("tab", { name: "Reviews & Journal" }),
@@ -328,14 +329,6 @@ export const HouseholdRatingOpensTheReviewsTab: Story = {
   },
 };
 
-/** The pseudo-element each running animation targets, such as `::view-transition-new(bp-tab-page)`. */
-function transitionPseudos(): string[] {
-  return document
-    .getAnimations()
-    .map((animation) => (animation.effect as KeyframeEffect).pseudoElement)
-    .filter((pseudo): pseudo is string => pseudo !== null);
-}
-
 /** Resolves once the window has stopped scrolling. */
 async function scrollSettled(): Promise<void> {
   let last = Number.NaN;
@@ -345,8 +338,8 @@ async function scrollSettled(): Promise<void> {
   }
 }
 
-export const ManyReviewsLinkTurnsWithoutMorphingThePanel: Story = {
-  // The app's frame, so the sticky top bar is there for the turn and the scroll to meet.
+export const ManyReviewsLinkBringsTheReviewsTabIntoView: Story = {
+  // The app's frame, so the sticky top bar is there for the scroll to meet.
   render: () => (
     <div className="app-shell">
       <TopNav />
@@ -375,18 +368,9 @@ export const ManyReviewsLinkTurnsWithoutMorphingThePanel: Story = {
     const scrolledFrom = window.scrollY;
     await userEvent.click(link);
 
-    // The old and new pages still turn, but the group is never animated: a morph from the
-    // Overview's height to the tall Reviews panel is the stretch this guards against. The
-    // scroll waits for the turn, so no snapshot paints over the top bar while it moves.
-    await waitFor(() => {
-      const pseudos = transitionPseudos();
-      expect(pseudos).toContain("::view-transition-new(bp-tab-page)");
-      expect(pseudos).not.toContain("::view-transition-group(bp-tab-page)");
-      expect(window.scrollY).toBe(scrolledFrom);
-    });
     const tab = canvas.getByRole("tab", { name: "Reviews & Journal" });
-    await waitFor(() => expect(tab).toHaveAttribute("aria-selected", "true"));
-    // Focus follows the turn, which has to be drawn first.
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    // Focus waits for the panel to slide in.
     await waitFor(() => expect(tab).toHaveFocus());
     // The focused tab ends in view once the scroll has come to rest, just below the top bar
     // rather than under it.
@@ -400,7 +384,34 @@ export const ManyReviewsLinkTurnsWithoutMorphingThePanel: Story = {
   },
 };
 
-export const AnotherTabPickedDuringTheTurnKeepsFocus: Story = {
+export const TheOtherTabsStayClickableWhileAPanelSlidesIn: Story = {
+  beforeEach({ msw }) {
+    msw.use(...reviewHandlers({}), ...bookDetailHandlers(BOOK));
+  },
+  play: async ({ canvas, userEvent }) => {
+    const files = await canvas.findByRole("tab", { name: "Files & Details" });
+    files.scrollIntoView({ block: "center" });
+    await userEvent.click(
+      canvas.getByRole("tab", { name: "Reviews & Journal" }),
+    );
+    const panel = await canvas.findByRole("tabpanel", {
+      name: "Reviews & Journal",
+    });
+
+    // Mid-slide, a pointer over another tab reaches that tab, not a snapshot laid over the page.
+    await waitFor(() => {
+      expect(panel.getAnimations()).not.toHaveLength(0);
+      const box = files.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      );
+      expect(files.contains(hit)).toBe(true);
+    });
+  },
+};
+
+export const AnotherTabPickedDuringTheSlideKeepsFocus: Story = {
   beforeEach({ msw }) {
     msw.use(
       ...reviewHandlers({
@@ -416,13 +427,13 @@ export const AnotherTabPickedDuringTheTurnKeepsFocus: Story = {
     await userEvent.click(
       await canvas.findByRole("button", { name: "23 reviews" }),
     );
-    // The reader changes their mind while the first turn is still being drawn.
+    // The reader changes their mind while the Reviews panel is still sliding in.
     await userEvent.click(canvas.getByRole("tab", { name: "Files & Details" }));
     const files = canvas.getByRole("tab", { name: "Files & Details" });
     await waitFor(() => expect(files).toHaveAttribute("aria-selected", "true"));
     await scrollSettled();
 
-    // Neither the first turn's focus nor its scroll follows them to the Reviews tab.
+    // Neither the first click's focus nor its scroll follows them to the Reviews tab.
     await expect(files).toHaveFocus();
     await expect(
       canvas.getByRole("tab", { name: "Reviews & Journal" }),
@@ -975,6 +986,7 @@ const openTab = async (
       "true",
     ),
   );
+  await panelSlidIn();
   return within(canvas.getByRole("tabpanel", { name }));
 };
 

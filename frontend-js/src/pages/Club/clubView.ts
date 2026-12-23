@@ -176,3 +176,11 @@ export const canCancel = (
   me: UserId,
   manages: boolean,
 ) => manages || invitation.invitedBy === me;
+
+/** The club page's tabs, in strip order. */
+export const CLUB_TABS = ["overview", "notes", "books"] as const;
+export type ClubTab = (typeof CLUB_TABS)[number];
+
+/** The tab a club link's `?tab=` names: Overview for none, or for one the page doesn't have. */
+export const clubTabOf = (value: string | null): ClubTab =>
+  CLUB_TABS.find((tab) => tab === value) ?? "overview";

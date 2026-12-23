@@ -14,6 +14,7 @@ import { MergeDialogComponent } from "../components/MergeDialogComponent";
 import { MiniDockComponent } from "../components/MiniDockComponent";
 import { PhysicalCopyCardComponent } from "../components/PhysicalCopyCardComponent";
 import { QuoteCardModalComponent } from "../components/QuoteCardModalComponent";
+import { ReadingLogComponent } from "../components/ReadingLogComponent";
 import { ReadStatusControlComponent } from "../components/ReadStatusControlComponent";
 import { ReviewsComponent } from "../components/ReviewsComponent";
 import { SavedPassageCardComponent } from "../components/SavedPassageCardComponent";
@@ -47,6 +48,7 @@ export class BookDetailPage extends BasePage {
   readonly exportMenu: ExportMenuComponent;
   readonly reviews: ReviewsComponent;
   readonly readStatus: ReadStatusControlComponent;
+  readonly readingLog: ReadingLogComponent;
   readonly quoteCardModal: QuoteCardModalComponent;
   readonly listenFilePicker: ListenFilePickerComponent;
   readonly genreChips: ChipListEditorComponent;
@@ -109,6 +111,7 @@ export class BookDetailPage extends BasePage {
     this.exportMenu = new ExportMenuComponent(page);
     this.reviews = new ReviewsComponent(page);
     this.readStatus = new ReadStatusControlComponent(page);
+    this.readingLog = new ReadingLogComponent(page);
     this.quoteCardModal = new QuoteCardModalComponent(page);
     this.listenFilePicker = new ListenFilePickerComponent(page);
     this.genreChips = new ChipListEditorComponent(page, "genres");

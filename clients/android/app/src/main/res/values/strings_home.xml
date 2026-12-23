@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_reset_notice">Home was reset to its starting layout</string>
+    <string name="home_widget_loading">Loading %1$s</string>
+
+    <string name="home_widget_retry_named">Couldn\'t load %1$s · Retry</string>
+    <string name="home_current_read_empty">Pick something to read</string>
+
+    <string name="home_requests_empty">Request a book</string>
+    <string name="home_requests_scope_mine">Mine</string>
+    <string name="home_requests_scope_everyone">Everyone</string>
+
+    <string name="home_clubs_empty">Join or start a club</string>
+    <string name="home_clubs_you">You</string>
+    <plurals name="home_clubs_members">
+        <item quantity="one">%d member</item>
+        <item quantity="other">%d members</item>
+    </plurals>
+
+    <string name="home_stats_streak">day streak</string>
+    <string name="home_stats_sessions">sessions this week</string>
+    <string name="home_stats_minutes_today">today</string>
+    <string name="home_stats_minutes_today_goal">today · goal %1$dm</string>
+
+    <plurals name="home_library_books">
+        <item quantity="one">%1$s book</item>
+        <item quantity="other">%1$s books</item>
+    </plurals>
+    <plurals name="home_library_audiobooks">
+        <item quantity="one">%1$s audiobook</item>
+        <item quantity="other">%1$s audiobooks</item>
+    </plurals>
+    <string name="home_library_counts">%1$s · %2$s</string>
+    <plurals name="home_library_unit">
+        <item quantity="one">book</item>
+        <item quantity="other">books</item>
+    </plurals>
+    <string name="home_wishlist_empty">Nothing wanted yet</string>
+    <string name="home_wishlist_arrived">Now in your library</string>
+    <string name="home_series_empty">No series in progress</string>
+    <string name="home_series_up_next">Up next · Book %1$s · %2$s</string>
+    <string name="home_series_start">Start</string>
+    <string name="home_series_resume">Resume</string>
+    <string name="home_scanner_line">Check in a copy, look a book up, or add it to your wishlist</string>
+    <string name="home_scanner_button">Scan a barcode</string>
+    <string name="home_shelves_empty">Make your first shelf</string>
+
+    <string name="home_edit">Edit Home</string>
+    <string name="home_edit_new_widgets">Edit Home, new widgets are waiting</string>
+    <string name="home_edit_add">Add a widget</string>
+    <string name="home_edit_done">Done</string>
+    <string name="home_edit_remove">Remove %1$s</string>
+    <string name="home_edit_size_label">%1$d×%2$d</string>
+    <string name="home_edit_size_description">%1$d by %2$d</string>
+    <string name="home_edit_change_size">Change size</string>
+    <string name="home_edit_move_earlier">Move earlier</string>
+    <string name="home_edit_move_later">Move later</string>
+    <string name="home_option_sort">Sort</string>
+    <string name="home_edit_add_title">Add a Widget</string>
+    <string name="home_edit_add_back">Widgets</string>
+    <string name="home_edit_add_to_home">Add to Home</string>
+    <string name="home_stats_figure_streak">Day streak</string>
+    <string name="home_stats_figure_books_this_year">Books this year</string>
+    <string name="home_stats_figure_minutes_today">Minutes today</string>
+    <string name="home_stats_figure_hours_this_month">Hours this month</string>
+    <string name="home_stats_figure_sessions_this_week">Sessions this week</string>
+
+    <string name="you_stats_row">Stats</string>
+    <string name="you_testing_heading">Testing</string>
+    <string name="you_start_on_library">Start on Library</string>
+
+    <string name="home_widget_current_read">Current Read</string>
+    <string name="home_widget_clubs">Clubs</string>
+    <string name="home_widget_requests">Requests</string>
+    <string name="home_widget_wishlist">Wishlist</string>
+    <string name="home_widget_stats">Stats</string>
+    <string name="home_widget_library">Library</string>
+    <string name="home_widget_shelves">Shelves</string>
+    <string name="home_widget_series">Series</string>
+    <string name="home_widget_search">Search</string>
+    <string name="home_widget_scanner">Scanner</string>
+    <string name="home_title">Home</string>
+    <string name="home_widget_couldnt_load">Couldn\'t load</string>
+    <string name="home_widget_retry_action">Retry</string>
+    <string name="home_stats_books_in_year">books in %1$d</string>
+    <string name="home_stats_hours_whole">%1$dh</string>
+    <string name="home_stats_hours_fraction">%1$.1fh</string>
+    <string name="home_stats_read_in">read in %1$s</string>
+    <string name="home_stats_read_this_month">read this month</string>
+    <string name="home_stats_minutes_of_goal">of %1$d min today</string>
+    <string name="home_stats_minutes_today_plain">min today</string>
+    <string name="home_stats_minutes_value">%1$dm</string>
+    <string name="home_stats_streak_line">%1$d-day streak</string>
+    <string name="home_stats_empty">Read something to start your stats</string>
+    <string name="home_current_read_chapter">Ch. %1$d of %2$d</string>
+    <string name="home_current_read_reading">Reading</string>
+    <string name="home_current_read_listening">Listening</string>
+    <string name="home_library_empty">No books yet</string>
+    <string name="home_clubs_you_percent">You · %1$d%%</string>
+    <string name="home_series_place">%1$s · %2$d of %3$d</string>
+    <string name="home_series_read">%1$d of %2$d read</string>
+    <string name="home_search_placeholder">Books, authors, notes…</string>
+    <string name="home_option_shows">Shows</string>
+    <string name="home_option_eyebrow">%1$s · %2$s</string>
+    <string name="home_edit_size_eyebrow">%1$s · size</string>
+    <string name="home_widget_description_current_read">The books you\'re partway through</string>
+    <string name="home_widget_description_clubs">Your clubs, their book and your progress</string>
+    <string name="home_widget_description_requests">Your book requests, by state</string>
+    <string name="home_widget_description_wishlist">Books you want, marked when they arrive</string>
+    <string name="home_widget_description_stats">Your reading, at a glance</string>
+    <string name="home_widget_description_library">Counts and covers, in your sort</string>
+    <string name="home_widget_description_shelves">Your favorite shelves first</string>
+    <string name="home_widget_description_series">Series in progress, next book first</string>
+    <string name="home_widget_description_search">Opens Search, ready to type</string>
+    <string name="home_widget_description_scanner">Opens the scanner, camera ready</string>
+    <string-array name="home_size_captions_current_read">
+        <item>The cover</item>
+        <item>+ title, progress</item>
+        <item>+ the chapter</item>
+        <item>+ Resume</item>
+        <item>The Continue hero</item>
+    </string-array>
+    <string-array name="home_size_captions_clubs">
+        <item>Your progress</item>
+        <item>+ the book</item>
+        <item>+ who\'s in</item>
+        <item>+ progress</item>
+        <item>+ everyone\'s progress</item>
+    </string-array>
+    <string-array name="home_size_captions_requests">
+        <item>The pie</item>
+        <item>+ each state</item>
+        <item>+ the newest</item>
+        <item>+ newest two</item>
+        <item>+ newest two</item>
+    </string-array>
+    <string-array name="home_size_captions_wishlist">
+        <item>The count</item>
+        <item>+ wanted covers</item>
+        <item>+ more covers</item>
+        <item>+ bigger covers</item>
+        <item>+ more covers</item>
+    </string-array>
+    <string-array name="home_size_captions_stats">
+        <item>The figure</item>
+        <item>+ today, the week</item>
+        <item>+ today, the week</item>
+        <item>+ goal ring</item>
+        <item>+ year, month</item>
+    </string-array>
+    <string-array name="home_size_captions_library">
+        <item>The count</item>
+        <item>+ a row of covers</item>
+        <item>+ a row of covers</item>
+        <item>+ a second row</item>
+        <item>+ a second row</item>
+    </string-array>
+    <string-array name="home_size_captions_shelves">
+        <item>The count</item>
+        <item>+ a shelf</item>
+        <item>+ three shelves</item>
+        <item>+ two, bigger</item>
+        <item>+ four shelves</item>
+    </string-array>
+    <string-array name="home_size_captions_series">
+        <item>How far in</item>
+        <item>+ up next</item>
+        <item>+ Resume</item>
+        <item>Two series</item>
+        <item>+ Resume</item>
+    </string-array>
+    <string-array name="home_size_captions_search">
+        <item>The icon</item>
+        <item>+ a search field</item>
+        <item>+ more room</item>
+    </string-array>
+    <string-array name="home_size_captions_scanner">
+        <item>The icon</item>
+        <item>+ what it does</item>
+        <item>+ more room</item>
+    </string-array>
+    <string name="home_requests_empty_neutral">No requests yet</string>
+    <plurals name="home_shelves_count">
+        <item quantity="one">%1$d shelf</item>
+        <item quantity="other">%1$d shelves</item>
+    </plurals>
+</resources>

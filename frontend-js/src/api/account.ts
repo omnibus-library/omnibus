@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { failure, ok, send } from "./core";
 import {
   getChangePasswordUrl,
+  getDeleteAccountUrl,
   getDeleteAvatarUrl,
   getKindleDelivery,
   getPostAvatarUrl,
@@ -85,4 +86,9 @@ export async function changePassword(
     current_password: currentPassword,
     new_password: newPassword,
   });
+}
+
+/** Deletes the signed-in account for good; refusals are `ApiError`s (403 wrong password, 409 only admin, 429 locked). */
+export async function deleteAccount(password: string): Promise<void> {
+  await send(getDeleteAccountUrl(), "DELETE", { password });
 }

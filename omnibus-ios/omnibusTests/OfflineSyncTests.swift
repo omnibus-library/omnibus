@@ -1254,6 +1254,11 @@ struct ClosePositionFlushTests {
     func settledCloseWithProgressWrites() {
         #expect(AudioPlayer.shouldPersistOnClose(settled: true, finalPosition: 42))
     }
+
+    @Test("a close that must not flush writes nothing, settled and with progress")
+    func nonFlushingCloseWritesNothing() {
+        #expect(!AudioPlayer.shouldPersistOnClose(settled: true, finalPosition: 42, flushing: false))
+    }
 }
 
 // MARK: - Audiobook file selection
@@ -1531,6 +1536,11 @@ struct UserScopedPrefixTests {
             CacheKey.reviews(uuid),
             CacheKey.myReviews,
             CacheKey.readStatus(uuid),
+            CacheKey.reads(uuid),
+            CacheKey.readSessions(7),
+            ReadHandleStore.key(uuid),
+            // The server answers a status clause for the viewer, so this page is theirs too.
+            libraryPage(filteredBy: [FilterClause(field: .status, mode: .include, values: ["dnf"])]),
             CacheKey.playbackRate(uuid),
             CacheKey.stats(.week),
         ]

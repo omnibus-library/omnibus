@@ -194,7 +194,13 @@ async fn get_device_returns_each_book_with_its_series() {
             "cover_image_id": "book-1",
             "cover": null,
             "download_problem": null,
-            "reading": { "status": "ReadyToRead", "status_modified": null, "bookmark": null },
+            "reading": {
+                "status": "ReadyToRead",
+                "status_modified": null,
+                "bookmark": null,
+                "times_started": 0,
+                "last_started": null
+            },
             "annotations": [],
             "dropped_annotations": 0,
         })

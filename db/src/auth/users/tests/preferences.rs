@@ -232,3 +232,21 @@ async fn set_stats_exclusions_rejects_filter_that_fails_validation() {
     let err = set_stats_exclusions(&p, u.id, &blank).await.unwrap_err();
     assert!(matches!(err, AuthError::Validation(_)));
 }
+
+#[tokio::test]
+async fn set_stats_exclusions_rejects_a_status_clause() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+    let dnf = ViewFilters {
+        clauses: vec![FilterClause::new(
+            FilterField::Status,
+            FilterMode::Include,
+            &["dnf"],
+        )],
+    };
+
+    let err = set_stats_exclusions(&p, u.id, &dnf).await.unwrap_err();
+    assert!(matches!(err, AuthError::Validation(ref m) if m.contains("reading status")));
+    let reloaded = get_user_by_id(&p, u.id).await.unwrap().unwrap();
+    assert!(reloaded.stats_exclusions.is_empty());
+}

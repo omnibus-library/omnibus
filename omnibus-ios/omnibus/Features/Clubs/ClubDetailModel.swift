@@ -107,6 +107,8 @@ final class ClubDetailModel {
     var writeError: String?
     /// A short note for the toast, such as "Joined."
     var toast: String?
+    /// The picker a pushed full list has up, so the page's alerts hold off under it.
+    var listPicker: ClubBookPurpose?
 
     private let api: ClubsAPI
     private let availability: ClubsAvailability
@@ -118,6 +120,12 @@ final class ClubDetailModel {
         self.id = id
         self.api = api
         self.availability = availability ?? .shared
+    }
+
+    /// The page runs on its book's tone; between books, on the theme's own.
+    func palette(over base: Palette) -> Palette {
+        guard let book = currentBook?.book ?? club?.upNext.first?.book else { return base }
+        return base.accented(byCoverOf: book)
     }
 
     // MARK: - Reading

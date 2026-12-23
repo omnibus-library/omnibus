@@ -63,6 +63,8 @@ export function toSharedNote(wire: SharedNoteWire) {
     text: wire.text ?? null,
     note: wire.note ?? null,
     noteHtml: wire.note_html ?? null,
+    /** Where the passage sits in the text, for book order only: another reader's note never opens there. */
+    range: wire.epub_cfi_range ?? null,
     spineIndex: wire.spine_index ?? null,
     chapterTitle: wire.chapter_title ?? null,
     positionBp: wire.book_position_bp,
@@ -73,8 +75,9 @@ export function toSharedNote(wire: SharedNoteWire) {
 export type SharedNote = ReturnType<typeof toSharedNote>;
 
 /**
- * Another reader's note in a highlight's shape, for the lists and the book map: no range to open, and its
- * own place in the book as `percentThroughBook`, finer than a highlight's, which is its document's start.
+ * Another reader's note in a highlight's shape, for the lists and the book map: no range to open, its range
+ * kept for book order, and its own place in the book as `percentThroughBook`, finer than a highlight's,
+ * which is its document's start.
  */
 export const sharedNoteAsHighlight = (note: SharedNote): Highlight => ({
   id: note.id,
@@ -84,6 +87,7 @@ export const sharedNoteAsHighlight = (note: SharedNote): Highlight => ({
   note: note.note,
   noteHtml: note.noteHtml,
   anchor: null,
+  sortAnchor: note.range,
   createdAt: note.createdAt,
   audience: { audience: note.audience, clubIds: note.clubs.map((c) => c.id) },
   byAssistant: note.byAssistant,

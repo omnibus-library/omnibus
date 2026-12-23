@@ -1,16 +1,20 @@
 import { authors } from "../contracts/authors";
 import { ebooks, filterClauses } from "../contracts/ebooks";
+import { shelves } from "../contracts/shelves";
 import {
   authoredBy,
+  bookBySlug,
   clauses,
   FILTERED_AUTHORS,
   hasFormat,
   slugsWhere,
 } from "../data/libraryFilters";
+import { buildShelf, statusRule } from "../data/shelves";
 import { AUDIOBOOK_BOOKS } from "../fixtures/audiobooks";
 import { type ExpectedBook, FIXTURE_BOOKS } from "../fixtures/epubs";
 import { expect, test } from "../fixtures/pageFixtures";
 import { failing } from "../utils/api";
+import { fetchBookUuidByTitle } from "../utils/ebooks";
 import { fixturesDir, seedLibrary } from "../utils/seed";
 
 // The filter is saved per library path in the browser's localStorage, so every
@@ -56,6 +60,7 @@ test.describe("library filters", () => {
         "Author",
         "Series",
         "Format",
+        "Status",
       ]);
       await expect(filterBar.facet("author")).toHaveAttribute(
         "aria-expanded",
@@ -333,6 +338,117 @@ test.describe("library filters", () => {
       await libraryPage.assertShowsBooks(
         slugsWhere((b) => inCompendium(b) && !authoredBy(b, "Jeffrey Ullman")),
       );
+    });
+  });
+
+  test("include books by the reader's status and save it as a shelf", async ({
+    libraryPage,
+    request,
+    presetReadStatus,
+    createdShelfIds,
+    expectMutation,
+  }) => {
+    const { filterBar } = libraryPage;
+    const wanted = bookBySlug("compiler-compendium-1");
+
+    await test.step("mark one book Want to read", async () => {
+      await presetReadStatus(
+        await fetchBookUuidByTitle(request, wanted.title),
+        "want_to_read",
+      );
+    });
+
+    await test.step("open the library", async () => {
+      await libraryPage.goto();
+    });
+
+    const { request: read } = await test.step("include Want to read", () =>
+      expectMutation(ebooks.page(), () =>
+        filterBar.addClause(clauses.includeWantToRead),
+      ));
+
+    await test.step("check only that book is listed", async () => {
+      expect(filterClauses(read)).toEqual([
+        { field: "status", mode: "include", values: ["want_to_read"] },
+      ]);
+      await expect(filterBar.facet("status")).toHaveAccessibleName(
+        "Status Want to read",
+      );
+      await libraryPage.assertShowsBooks([wanted.slug]);
+    });
+
+    const { name } = buildShelf("E2E Status Filter");
+    const modal = libraryPage.createShelfModal;
+
+    await test.step("save the filter as a shelf", async () => {
+      await filterBar.saveAsShelf();
+      await expect(modal.root).toBeVisible();
+      await modal.nameShelf(name);
+      await modal.leaveOffLibraryRow();
+    });
+
+    await test.step("check the shelf keeps the status rule", async () => {
+      const { response } = await expectMutation(
+        shelves.create({
+          kind: "smart",
+          name,
+          visibility: "private",
+          favorite: false,
+          match_mode: "all",
+          rules: [statusRule("is", "want_to_read")],
+          book_uuids: [],
+        }),
+        () => modal.create(),
+      );
+      const { id }: { id: number } = await response.json();
+      createdShelfIds.add(id);
+    });
+  });
+
+  test("exclude books the reader did not finish or finished", async ({
+    libraryPage,
+    request,
+    presetReadStatus,
+    expectMutation,
+  }) => {
+    const { filterBar } = libraryPage;
+    const [kept, dnf, finished] = [1, 2, 3].map((n) =>
+      bookBySlug(`compiler-compendium-${n}`),
+    ) as [ExpectedBook, ExpectedBook, ExpectedBook];
+
+    await test.step("mark one book DNF and one Finished", async () => {
+      await presetReadStatus(
+        await fetchBookUuidByTitle(request, dnf.title),
+        "dnf",
+      );
+      await presetReadStatus(
+        await fetchBookUuidByTitle(request, finished.title),
+        "finished",
+      );
+    });
+
+    await test.step("open the library on the Compendium series", async () => {
+      await libraryPage.goto();
+      await expectMutation(ebooks.page(), () =>
+        filterBar.addClause(clauses.includeCompendium),
+      );
+    });
+
+    const { request: read } = await test.step("exclude DNF and Finished", () =>
+      expectMutation(ebooks.page(), () =>
+        filterBar.addClause(clauses.excludeDnfAndFinished),
+      ));
+
+    await test.step("check both are hidden and the rest listed", async () => {
+      expect(filterClauses(read)).toContainEqual({
+        field: "status",
+        mode: "exclude",
+        values: ["dnf", "finished"],
+      });
+      await expect(filterBar.facet("status")).toHaveAccessibleName(
+        "Status not Did not finish +1",
+      );
+      await libraryPage.assertShowsBooks([kept.slug]);
     });
   });
 

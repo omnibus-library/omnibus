@@ -144,4 +144,18 @@ class SeriesEntriesTest : DescribeSpec({
             )
         }
     }
+
+    describe("the number a book row shows") {
+        it("#349 TC-24: is the series index without the spaces around it") {
+            shownSeriesNumber(" 2.5 ") shouldBe "2.5"
+        }
+
+        context("when the book has no series index") {
+            it("#349 TC-24: is none, for a missing or blank index") {
+                checkAll(Exhaustive.of(null, "", "   ")) { index ->
+                    shownSeriesNumber(index) shouldBe null
+                }
+            }
+        }
+    }
 })

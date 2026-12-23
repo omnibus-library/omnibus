@@ -10,15 +10,17 @@ import Testing
 
 @testable import omnibus
 
-/// Another reader's note, as the server sends it: no anchor, a spine document and a passage position.
+/// Another reader's note, as the server sends it: a spine document, a passage position and, when the
+/// server could place it in the text, its range.
 private func shared(
     _ id: Int64, spine: Int64?, title: String? = nil, at bp: Int64 = 0, author: Int64 = 2,
-    color: HighlightColor = .amber, text: String = "passage", note: String? = nil
+    color: HighlightColor = .amber, text: String = "passage", note: String? = nil, range: String? = nil
 ) -> SharedNote {
     SharedNote(
         id: id, bookUUID: "book", author: person(author, "Reader \(author)"), byAssistant: false,
         audience: .club, clubs: [NoteClub(id: 1, name: "Sunday Readers")], color: color, text: text, note: note,
-        noteHtml: nil, spineIndex: spine, chapterTitle: title, bookPositionBp: bp, createdAt: id
+        noteHtml: nil, epubCFIRange: range, spineIndex: spine, chapterTitle: title, bookPositionBp: bp,
+        createdAt: id
     )
 }
 
@@ -119,7 +121,19 @@ struct BookMapSharedCountingTests {
 
 @Suite("Shared note index")
 struct SharedNoteIndexTests {
-    @Test("keeps other readers' notes in one document in passage order, after the reader's own")
+    @Test("sorts other readers' notes among the reader's own in one document by where each passage starts")
+    func sortsOthersNotesAmongTheReadersOwnByRange() {
+        let notes = SharedNoteIndex([
+            shared(1, spine: 2, at: 900, range: "epubcfi(/6/6!/4/10,/1:0,/1:5)"),
+            shared(2, spine: 2, at: 300, range: "epubcfi(/6/6!/4/4,/1:0,/1:5)"),
+        ])
+        let mine = [onSpine(3, 2, at: 2), onSpine(4, 2, at: 6), onSpine(5, 2, at: 12)]
+        let index = HighlightIndex(mine).merging(notes.index)
+
+        #expect(ids(HighlightList.sorted(mine + notes.items, by: .book, index: index)) == [3, 2, 4, 1, 5])
+    }
+
+    @Test("keeps other readers' notes with no range in passage order, after the reader's own")
     func keepsOthersNotesInPassageOrder() {
         let notes = SharedNoteIndex([shared(1, spine: 2, at: 900), shared(2, spine: 2, at: 300)])
         let mine = onSpine(3, 2)
@@ -139,7 +153,8 @@ struct SharedNoteIndexTests {
 
     @Test("turns a shared note into a highlight with no anchor, keeping its place and audience")
     func turnsASharedNoteIntoAnUnanchoredHighlight() {
-        let item = shared(4, spine: 3, title: "Three", color: .rose).asHighlight
+        let item = shared(4, spine: 3, title: "Three", color: .rose, range: "epubcfi(/6/8!/4/2,/1:0,/1:5)")
+            .asHighlight
 
         #expect(item.epubCFIRange == nil)
         #expect(item.spineIndex == 3)

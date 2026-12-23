@@ -212,6 +212,7 @@ struct ReaderView: View {
         // For the passage menu's Seen by: which of your clubs are reading this book.
         .task { await myClubs.refresh() }
         .onChange(of: passage?.id) { _, _ in audiencePick = nil }
+        .task(id: passage?.id) { await adoptLandedHighlight() }
         .alert(
             "Couldn\u{2019}t change who can see it",
             isPresented: Binding(get: { audienceError != nil }, set: { if !$0 { audienceError = nil } })
@@ -342,9 +343,11 @@ struct ReaderView: View {
         var id: String {
             switch self {
             case .selection(let selection): "sel:\(selection.cfiRange ?? selection.text)"
-            // Row id, not the anchor: a Kobo-origin highlight has no CFI, and
-            // two of them would otherwise share one identity.
-            case .highlight(let highlight, _): "hl:\(highlight.id)"
+            // Handle or row id, not the anchor: a Kobo-origin highlight has no
+            // CFI, and two of them would otherwise share one identity. The
+            // handle outlives the swap from a stand-in id to the server's, so
+            // an open menu isn't torn down and brought back for it.
+            case .highlight(let highlight, _): "hl:\(highlight.pathID)"
             }
         }
     }
@@ -471,6 +474,17 @@ struct ReaderView: View {
             clubs: clubs,
             onPick: { audiencePick = $0 }
         )
+    }
+
+    /// A highlight made offline keeps its stand-in id after the outbox lands it, and Seen by
+    /// stays off for a stand-in; take the server's copy as the menu opens on it.
+    private func adoptLandedHighlight() async {
+        guard let passage, let stored = storedHighlight(passage), AnnotationID.isPending(stored.id),
+              Connectivity.shared.isOnline
+        else { return }
+        for await items in UserDataService.highlights(uuid: book.uuid).values() {
+            highlights = highlights.adoptingLanded(from: items)
+        }
     }
 
     private var defaultAudience: SetAudience {
