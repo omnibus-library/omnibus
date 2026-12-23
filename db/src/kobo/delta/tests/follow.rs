@@ -28,6 +28,7 @@ async fn listen(pool: &SqlitePool, user: i64, uuid: &str, at: i64) {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(at),
+        read_client_id: None,
     };
     crate::progress::upsert_progress(pool, user, &update)
         .await

@@ -128,6 +128,7 @@ async fn read_at(pool: &SqlitePool, uid: i64, uuid: &str, cfi: &str, clock: i64)
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(clock),
+        read_client_id: None,
     };
     db::progress::upsert_progress(pool, uid, &update)
         .await
@@ -147,6 +148,7 @@ async fn listen_at(pool: &SqlitePool, uid: i64, uuid: &str, audio: i64, seconds:
         kobo_location: None,
         book_file_id: Some(audio),
         client_updated_at: Some(clock),
+        read_client_id: None,
     };
     db::progress::upsert_progress(pool, uid, &update)
         .await
