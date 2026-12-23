@@ -5,6 +5,7 @@ import androidx.navigation3.runtime.NavKey
 import com.omnibus.omnibus.feature.bookdetail.stub.BookDetailPlaceholderRoute
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailRoute
 import com.omnibus.omnibus.feature.shell.ShellTab
+import com.omnibus.omnibus.feature.shell.StatsRoot
 import com.omnibus.omnibus.testing.randomString
 import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
@@ -27,8 +28,8 @@ class MiniPlayerPlacementTest : DescribeSpec({
         }
 
         // P-MINI-1
-        it("#172 TC-14: shows it over every tab root, the Book Detail placeholder or an empty stack") {
-            val tops: List<NavKey?> = ShellTab.entries.map { it.root } + BookDetailPlaceholderRoute(randomString()) + null
+        it("#172 TC-14: shows it over every tab root, Stats, the Book Detail placeholder or an empty stack") {
+            val tops: List<NavKey?> = ShellTab.entries.map { it.root } + StatsRoot + BookDetailPlaceholderRoute(randomString()) + null
 
             checkAll(Exhaustive.collection(tops)) { top ->
                 shellHidesMiniPlayer(top) shouldBe false

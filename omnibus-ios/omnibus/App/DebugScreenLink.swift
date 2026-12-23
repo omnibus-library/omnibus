@@ -5,6 +5,7 @@
 //  `…/screen/you`, `…/screen/library/shelves/shelf/3`, `…/screen/search/author/12`.
 //  A club may name the tab its page opens on: `…/screen/you/clubs/club/3/notes`,
 //  and Home may open editing or its Add a Widget sheet: `…/screen/home/edit`, `…/home/add`.
+//  Stats isn't a tab, so `…/screen/stats` opens it pushed on Home.
 //  Consumed in `RootView` before the deep-link router, like `DebugOffline`,
 //  and applied by `MainTabView` once it is on screen.
 
@@ -25,20 +26,6 @@ struct ScreenRoute: Equatable {
     var clubTab: ClubTab? = nil
     /// Whether Home opens editing, or its Add a Widget sheet.
     var homeMode: HomeDebugMode? = nil
-
-    /// This route placed on a bar that may not hold its tab: Stats off the bar opens as Home's
-    /// stack with Stats pushed first, and any other tab the bar lacks opens on its first.
-    func placed(onBar bar: [AppTab]) -> ScreenRoute {
-        guard !bar.contains(tab) else { return self }
-        var placed = self
-        if tab == .stats, bar.contains(.home) {
-            placed.tab = .home
-            placed.path = [.stats] + path
-        } else {
-            placed.tab = bar.first ?? .library
-        }
-        return placed
-    }
 }
 
 @Observable
@@ -89,12 +76,14 @@ final class DebugScreenLink {
 
     /// A tab name, then one destination per word, each with its argument.
     nonisolated static func route(from segments: [String]) -> ScreenRoute? {
-        guard let first = segments.first, let tab = tab(named: first) else { return nil }
-        var path: [Destination] = []
+        guard let first = segments.first else { return nil }
+        let isStats = first.lowercased() == "stats"
+        guard let tab = isStats ? AppTab.home : tab(named: first) else { return nil }
+        var path: [Destination] = isStats ? [.stats] : []
         var clubTab: ClubTab? = nil
         var homeMode: HomeDebugMode? = nil
         var rest = segments.dropFirst()[...]
-        if tab == .home, let named = rest.first.flatMap(homeModeNamed) {
+        if tab == .home, !isStats, let named = rest.first.flatMap(homeModeNamed) {
             homeMode = named
             rest.removeFirst()
         }

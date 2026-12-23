@@ -78,6 +78,12 @@ struct DebugScreenLinkTests {
         #expect(route("omnibus://debug/screen/home/add") == ScreenRoute(tab: .home, path: [], homeMode: .add))
     }
 
+    @Test func statsOpensPushedOnHomeSinceItIsNotATab() {
+        #expect(route("omnibus://debug/screen/stats") == ScreenRoute(tab: .home, path: [.stats]))
+        #expect(route("omnibus://debug/screen/stats/book/u") == ScreenRoute(tab: .home, path: [.stats, .book(uuid: "u")]))
+        #expect(route("omnibus://debug/screen/stats/edit") == nil)
+    }
+
     @Test func anUnknownHomeModeNamesNoRoute() {
         #expect(route("omnibus://debug/screen/home/nowhere") == nil)
     }

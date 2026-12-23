@@ -1701,7 +1701,7 @@ struct LengthBucket: Codable, Hashable, Sendable, Identifiable {
 struct MeasuredTotal: Codable, Hashable, Sendable {
     var total: Int64 = 0
     /// Books that contributed. `0` means nothing has been measured for this
-    /// figure, which the Stats tab renders as an absent row, not a zero.
+    /// figure, which the Stats page renders as an absent row, not a zero.
     var books: Int64 = 0
 
     var isEmpty: Bool { books == 0 }
@@ -1803,7 +1803,7 @@ struct CompositionDimension: Codable, Hashable, Sendable {
         coverage = try c.decodeIfPresent(MeasuredTotal.self, forKey: .coverage) ?? MeasuredTotal()
     }
 
-    /// True when no live book carries this dimension at all — the Stats tab's
+    /// True when no live book carries this dimension at all — the Stats page's
     /// signal to render a sentence rather than an axis with no bars on it.
     var isEmpty: Bool { coverage.books == 0 || slices.isEmpty }
 
@@ -1859,7 +1859,7 @@ struct LibraryComposition: Codable, Sendable {
         genres = try dim(.genres)
     }
 
-    /// True when the library has nothing to describe — the Stats tab's signal
+    /// True when the library has nothing to describe — the Stats page's signal
     /// to render no section at all rather than five empty ones.
     var isEmpty: Bool {
         books == 0
@@ -1990,7 +1990,7 @@ struct Superlatives: Codable, Sendable {
 
     /// Recorded time a book needs before the server will crown it the fastest
     /// read — `omnibus_shared::FASTEST_READ_MIN_SECS`. Mirrored here so the
-    /// caveat on the Stats tab states the real floor rather than a sentence
+    /// caveat on the Stats page states the real floor rather than a sentence
     /// that quietly stops being true when the server's changes.
     static let fastestReadMinSeconds: Int64 = 1800
 }

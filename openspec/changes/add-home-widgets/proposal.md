@@ -24,7 +24,6 @@ The iOS and Android apps open on Library, and everything else a reader cares abo
 - **Clubs** shows the club, its current book, the member count and progress. It has no new-notes count.
 - **Requests** counts states through a new `GET /api/requests/summary?scope=mine|everyone`. Its Options row switches between Mine and Everyone, and Mine is the default.
 - **You gains a Stats row**: Stats leaves the tab bar, so You opens it, and removing the Stats widget never strands it. The rest of You, its settings included, doesn't change.
-- **A temporary "Start on Library" toggle** in Settings, stored on the device and off by default, brings back the old tab bar (Library, Search, Stats, You). It is a test-period escape hatch, and a later change removes it.
 - **Out of scope**:
   - the web client, at every width;
   - the iOS system widgets (WidgetKit's `ContinueWidget`);
@@ -38,7 +37,7 @@ The iOS and Android apps open on Library, and everything else a reader cares abo
 ## Capabilities
 
 ### New Capabilities
-- `home-screen`: Home as the first tab on iOS and Android, the grid and how it reflows by width and screen count, the page wash, what tapping a widget opens, each widget's loading, error and empty states, the Stats row on You, and the temporary Start on Library toggle.
+- `home-screen`: Home as the first tab on iOS and Android, the grid and how it reflows by width and screen count, the page wash, what tapping a widget opens, each widget's loading, error and empty states, and the Stats row on You.
 - `home-widgets`: the ten widgets, their sizes, what each shows at each size, their options, the Starting Set, and when a widget is available.
 - `home-layout-editing`: edit mode, resizing, removing, adding from Add a Widget, moving, saving the layout on the device, and how a saved layout survives app updates and corruption.
 - `request-summary`: the REST endpoint that counts book requests by state for one reader or for everyone.

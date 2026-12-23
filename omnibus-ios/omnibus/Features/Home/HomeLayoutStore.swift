@@ -6,8 +6,6 @@ import Foundation
 
 struct HomeLayoutStore {
     static let layoutKey = "omnibus.home.layout"
-    /// The temporary toggle that puts the app back on Library, with Stats on the bar.
-    static let startOnLibraryKey = "omnibus.startOnLibrary"
 
     var defaults: UserDefaults = .standard
 

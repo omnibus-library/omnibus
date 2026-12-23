@@ -1,7 +1,5 @@
 package com.omnibus.omnibus.feature.you
 
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -12,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
-/** The You root's Stats row and its Start on Library row. */
+/** The You root's Stats row. */
 class YouScreenTest {
 
     @get:Rule
@@ -21,10 +19,9 @@ class YouScreenTest {
     private fun setYou(
         state: YouUIState,
         onOpenStats: () -> Unit = {},
-        onStartOnLibraryChange: (Boolean) -> Unit = {},
     ) = rule.setContent {
         OmnibusTheme {
-            YouScreenContent(state, RequestWording(), onOpenRequests = {}, onOpenStats = onOpenStats, onStartOnLibraryChange = onStartOnLibraryChange)
+            YouScreenContent(state, RequestWording(), onOpenRequests = {}, onOpenStats = onOpenStats)
         }
     }
 
@@ -40,20 +37,4 @@ class YouScreenTest {
         assertEquals(1, opened)
     }
 
-    @Test
-    fun startOnLibraryShowsItsSettingAndReportsAChange() {
-        val changes = mutableListOf<Boolean>()
-        setYou(YouUIState(startOnLibrary = false), onStartOnLibraryChange = { changes += it })
-
-        rule.onNodeWithTag(YouScreenTestTags.START_ON_LIBRARY).performScrollTo().assertIsOff().performClick()
-
-        assertEquals(listOf(true), changes)
-    }
-
-    @Test
-    fun startOnLibraryReadsOnWhenItIsOn() {
-        setYou(YouUIState(startOnLibrary = true))
-
-        rule.onNodeWithTag(YouScreenTestTags.START_ON_LIBRARY).performScrollTo().assertIsOn()
-    }
 }

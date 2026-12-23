@@ -14,7 +14,7 @@ enum Destination: Hashable {
     case author(id: Int64)
     case series(id: Int64)
     case seriesIndex
-    /// Stats as a pushed page, for when it is off the tab bar.
+    /// Stats, pushed from Home or You.
     case stats
     case shelves
     case shelf(id: Int64)
@@ -93,7 +93,6 @@ struct TabPaths: Equatable {
     var home: [Destination] = []
     var library: [Destination] = []
     var search: [Destination] = []
-    var stats: [Destination] = []
     var you: [Destination] = []
 
     subscript(tab: AppTab) -> [Destination] {
@@ -102,7 +101,6 @@ struct TabPaths: Equatable {
             case .home: home
             case .library: library
             case .search: search
-            case .stats: stats
             case .you: you
             }
         }
@@ -111,7 +109,6 @@ struct TabPaths: Equatable {
             case .home: home = newValue
             case .library: library = newValue
             case .search: search = newValue
-            case .stats: stats = newValue
             case .you: you = newValue
             }
         }
@@ -123,9 +120,7 @@ struct MainTabView: View {
     @Environment(AudioPlayer.self) private var player
     @Environment(\.palette) private var palette
 
-    @AppStorage(HomeLayoutStore.startOnLibraryKey) private var startOnLibrary = false
-    @State private var selection: AppTab =
-        UserDefaults.standard.bool(forKey: HomeLayoutStore.startOnLibraryKey) ? .library : .home
+    @State private var selection: AppTab = .home
     private var clubs = ClubsAvailability.shared
     private var connectivity = Connectivity.shared
     @State private var addSheetPresented = false
@@ -146,9 +141,6 @@ struct MainTabView: View {
     private var isImmersiveDetail: Bool {
         paths[selection].hidesTabBar
     }
-
-    /// The tabs the bar holds, which the temporary "Start on Library" toggle changes.
-    private var bar: [AppTab] { AppTab.bar(startOnLibrary: startOnLibrary) }
 
     @Environment(\.sideBarEdge) private var sideBarEdge
     /// Where the system puts its tab bar, as a tab's content reports it.
@@ -180,8 +172,6 @@ struct MainTabView: View {
             tabRoot(.library, LibraryView(addSheetPresented: $addSheetPresented, path: $paths.library, isSelected: selection == .library))
         case .search:
             tabRoot(.search, SearchTab(path: $paths.search))
-        case .stats:
-            tabRoot(.stats, StatsView(path: $paths.stats))
         case .you:
             tabRoot(.you, AccountView(path: $paths.you))
         }
@@ -200,7 +190,7 @@ struct MainTabView: View {
     var body: some View {
         // Titled and iconed for the system's own bar, for where it takes over.
         TabView(selection: tabSelection) {
-            ForEach(bar, id: \.self) { tab in
+            ForEach(AppTab.allCases, id: \.self) { tab in
                 Tab(tab.label, systemImage: tab.icon, value: tab) {
                     content(of: tab)
                 }
@@ -229,7 +219,7 @@ struct MainTabView: View {
                         MiniPlayerBar()
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    OmnibusTabBar(tabs: bar, selection: $selection) { tab in
+                    OmnibusTabBar(tabs: AppTab.allCases, selection: $selection) { tab in
                         reselect.fire(tab)
                     }
                 }
@@ -284,9 +274,6 @@ struct MainTabView: View {
                 if let first = paths[tab].firstIndex(where: \.isClubScreen) { paths[tab].removeSubrange(first...) }
             }
         }
-        .onChange(of: startOnLibrary) { _, _ in
-            if !bar.contains(selection) { selection = bar.first ?? .library }
-        }
         .onChange(of: Presentation.shared.requestedTab) { _, tab in
             guard let tab else { return }
             Presentation.shared.requestedTab = nil
@@ -298,9 +285,8 @@ struct MainTabView: View {
         .onChange(of: DebugScreenLink.shared.pending, initial: true) { _, route in
             guard let route else { return }
             DebugScreenLink.shared.pending = nil
-            let placed = route.placed(onBar: bar)
-            selection = placed.tab
-            paths[placed.tab] = placed.path
+            selection = route.tab
+            paths[route.tab] = route.path
         }
         #endif
     }
@@ -476,7 +462,7 @@ struct DestinationRouter: ViewModifier {
             case .seriesIndex:
                 SeriesIndexView()
             case .stats:
-                StatsView(path: .constant([]), stacked: false)
+                StatsView()
             case .shelves:
                 ShelvesView()
             case let .shelf(id):

@@ -1,7 +1,6 @@
 package com.omnibus.omnibus.feature.you
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +31,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,13 +53,12 @@ internal object YouScreenTestTags {
     const val REQUESTS_PILL = "you-requests-pill"
     const val STATS_ROW = "you-stats-row"
     const val LIBRARIES_ROW = "you-libraries-row"
-    const val START_ON_LIBRARY = "you-start-on-library"
 }
 
 /**
  * The You tab's root: the masthead, the account card for the active library, then the Requests row with its
- * "N needs you" pill when the server has book requests on for the reader, then the Stats row, the Libraries row and
- * the Start on Library setting. Tapping the card opens the library switcher.
+ * "N needs you" pill when the server has book requests on for the reader, then the Stats row and the Libraries row.
+ * Tapping the card opens the library switcher.
  *
  * Stateful wrapper that feeds [YouScreenContent] from [YouViewModel] and hosts the switcher sheet.
  *
@@ -97,7 +93,6 @@ fun YouScreen(
         onOpenSwitcher = { showsSwitcher = true },
         onOpenStats = onOpenStats,
         onOpenManageLibraries = onOpenManageLibraries,
-        onStartOnLibraryChange = viewModel::setStartOnLibrary,
     )
 
     if (showsSwitcher) {
@@ -121,7 +116,6 @@ fun YouScreen(
  * @param onOpenSwitcher Called when the account card is tapped.
  * @param onOpenStats Called when the Stats row is tapped.
  * @param onOpenManageLibraries Called when the Libraries row is tapped.
- * @param onStartOnLibraryChange Called with the new value when the Start on Library switch is flipped.
  */
 @Composable
 internal fun YouScreenContent(
@@ -132,7 +126,6 @@ internal fun YouScreenContent(
     onOpenSwitcher: () -> Unit = {},
     onOpenStats: () -> Unit = {},
     onOpenManageLibraries: () -> Unit = {},
-    onStartOnLibraryChange: (Boolean) -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Masthead(title = stringResource(R.string.shell_tab_you))
@@ -159,35 +152,7 @@ internal fun YouScreenContent(
                 testTag = YouScreenTestTags.LIBRARIES_ROW,
                 onClick = onOpenManageLibraries,
             )
-            Text(
-                text = stringResource(R.string.you_testing_heading),
-                style = uiTextStyle(13, FontWeight.SemiBold, OmnibusTheme.palette.ink2),
-                modifier = Modifier.padding(top = Spacing.sm).semantics { heading() },
-            )
-            StartOnLibraryRow(uiState.startOnLibrary, onStartOnLibraryChange)
         }
-    }
-}
-
-/** The temporary setting that brings the old tabs back. It is stored on this device only. */
-@Composable
-private fun StartOnLibraryRow(on: Boolean, onChange: (Boolean) -> Unit) {
-    val palette = OmnibusTheme.palette
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
-            .testTag(YouScreenTestTags.START_ON_LIBRARY),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.you_start_on_library),
-            style = uiTextStyle(16, FontWeight.Medium, palette.ink0),
-            modifier = Modifier.weight(1f),
-        )
-        Switch(checked = on, onCheckedChange = null)
     }
 }
 

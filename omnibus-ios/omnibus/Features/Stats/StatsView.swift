@@ -15,22 +15,8 @@ import SwiftUI
 
 /// No session log, unlike the web's `/stats`, on purpose: a keyset-paged list
 /// of every sitting is a different kind of surface from a page of aggregates.
+/// Always pushed, from Home or You, so it lives in the stack that opened it.
 struct StatsView: View {
-    /// Owned by `MainTabView` (see `isImmersiveDetail` there) and read here so
-    /// the tab can tell a pop apart from a tab switch: the goals are edited on
-    /// a screen pushed onto this stack, and returning from it has to re-read a
-    /// summary the write has already invalidated.
-    @Binding var path: [Destination]
-
-    /// Whether this screen is a tab's root and owns its navigation stack. Pushed from Home it
-    /// is not, and a nested stack would draw a second navigation layer.
-    private let stacked: Bool
-
-    init(path: Binding<[Destination]>, stacked: Bool = true) {
-        _path = path
-        self.stacked = stacked
-    }
-
     @Environment(\.openDestination) private var openDestination
 
     @Environment(\.palette) private var palette
@@ -69,13 +55,13 @@ struct StatsView: View {
     @State private var failure: StatsReadFailure?
     /// Which tile's drill-in is open, if any.
     @State private var drill: DrillMetric?
-    /// Whether the tab has been on screen once. `onAppear` and `task` both
+    /// Whether the page has been on screen once. `onAppear` and `task` both
     /// fire on the first appearance, so without this the reload below doubles
     /// the opening fetch on every launch.
     @State private var hasAppeared = false
 
     var body: some View {
-        container
+        screen
         .task {
             await load()
             await loadReaders()
@@ -106,19 +92,11 @@ struct StatsView: View {
                 }
             }
         }
-        // Popping back from the goals screen. The write already dropped every
-        // cached summary, so a plain read is a fetch — and without this the
-        // rings would keep drawing the target the reader just changed.
-        .onChange(of: path.isEmpty) { _, isRoot in
-            if isRoot { Task { await load() } }
-        }
-        // And the same thing reached the other way. The goals screen is also
-        // pushed from You › Reading, which is a *different* stack — popping
-        // there never touches `path`, and returning to this tab does not
-        // re-fire `.task`, so the rings kept the target the reader had just
-        // changed until a pull-to-refresh. Cheap to repeat: a cached read
-        // unless a write invalidated the entry, which is exactly the case
-        // this exists for. The first appearance is `task`'s, not this one's.
+        // Popping back from the goals screen, here or from You › Reading, doesn't
+        // re-fire `.task`, so without this the rings keep the target the reader
+        // just changed. Cheap to repeat: a cached read unless a write invalidated
+        // the entry, which is exactly the case this exists for. The first
+        // appearance is `task`'s, not this one's.
         .onAppear {
             guard hasAppeared else {
                 hasAppeared = true
@@ -129,16 +107,6 @@ struct StatsView: View {
     }
 
     // MARK: - The screen
-
-    /// The screen in its own stack as a tab's root, or bare where Home has pushed it.
-    @ViewBuilder
-    private var container: some View {
-        if stacked {
-            NavigationStack(path: $path) { screen.withDestinations() }
-        } else {
-            screen
-        }
-    }
 
     private var screen: some View {
         // A spread wherever there is room for one: the glance on the
@@ -161,8 +129,6 @@ struct StatsView: View {
             page { column }
         }
         .background(ScreenBackground())
-        // Pushed, it keeps the system bar for the way back.
-        .toolbar(stacked ? .hidden : .automatic, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .topEdgeScrim()
     }
