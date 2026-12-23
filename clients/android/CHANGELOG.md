@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.22](https://github.com/omnibus-library/omnibus/compare/android-v0.1.21...android-v0.1.22) (2026-12-22)
+
+
+### Features
+
+* [OMNI-3376] leave blank spaces on the Home grid ([#3377](https://github.com/omnibus-library/omnibus/issues/3377)) ([41f2f52](https://github.com/omnibus-library/omnibus/commit/41f2f523a84f919b589f92f9f9caf2a0d13a6abf))
+* [OMNI-3378] show the real widget on the Add a Widget size page ([#3387](https://github.com/omnibus-library/omnibus/issues/3387)) ([6ce848d](https://github.com/omnibus-library/omnibus/commit/6ce848dd681f656a6e66a10352bebe1edc375a2f))
+* [OMNI-3379] draw the stoat mark from a vector on every client ([#3383](https://github.com/omnibus-library/omnibus/issues/3383)) ([4990b50](https://github.com/omnibus-library/omnibus/commit/4990b504e086ef1f48f21751e01f18a36f33cac6))
+
 ## [0.1.21](https://github.com/omnibus-library/omnibus/compare/android-v0.1.20...android-v0.1.21) (2026-12-22)
 
 
