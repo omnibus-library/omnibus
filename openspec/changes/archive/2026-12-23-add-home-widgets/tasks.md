@@ -61,8 +61,8 @@ Groups 2 and 3 build against the Direction A2 comps and the Widget Catalog on Fi
 
 ## 4. Design system and Figma
 
-- [ ] 4.1 Fold the shipped A2 frames into Core: Home (Mobile) gets its own page pair, with `Home (Web)` holding only its `Header`. Set the Feature Proposals page to `Shipped`, with the Decision naming the PRs (omnibus-figma: Folding shipped work in).
-- [ ] 4.2 Move the new parts into DS · Components: the widget shells at each size, the size picker with its Options row, the Add a Widget sheet and its size page, the empty + outline, the − badge, the reset toast, the pencil dot, the local Book Fan, and `Icon/Home` (into DS · Foundations). Then republish and swap instances in Core and Feature Proposals (omnibus-figma: Components on approval).
+- [x] 4.1 Fold the shipped A2 frames into Core: Home (Mobile) gets its own page pair, with `Home (Web)` holding only its `Header`. Set the Feature Proposals page to `Shipped`, with the Decision naming the PRs (omnibus-figma: Folding shipped work in).
+- [x] 4.2 Move the new parts into DS · Components: the widget shells at each size, the size picker with its Options row, the Add a Widget sheet and its size page, the empty + outline, the − badge, the reset toast, the pencil dot, the local Book Fan, and `Icon/Home` (into DS · Foundations). Then republish and swap instances in Core and Feature Proposals (omnibus-figma: Components on approval).
 
 ## 5. Follow-up
 
@@ -81,10 +81,10 @@ Groups 2 and 3 shipped Home with first-fit packing. This group lets a reader lea
 - [x] 6.2 Android: widgets stay where they're put. `visiblePlacements`, first gap, paging by layout rows (`firstRow`), edits by cell (add, remove, resize, move, `nearestFit`), the drop target, and the screen and view model wired to them. Unit tests in `HomeLayoutTest`, `HomePackerTest`, `HomeEditorTest` and `HomeViewModelTest`, and device tests in `HomeEditModeTest`.
 - [x] 6.3 iOS: the twin of 6.2, with the same cases under the same names in `HomeLayoutTests`, `HomePackerTests`, `HomeEditingTests` and `HomeModelTests`, and `HomeEditUITests` rewritten where it encoded the old drag and resize.
 - [x] 6.4 Edit mode draws each run of empty cells as one dashed slot and the drop target in a stronger look, on both clients. Unit tests for the slots (`HomePackerTest` and `HomePackerTests`), and Android screenshot tests for Home with gaps, editing and not.
-- [ ] 6.5 Fold Gaps · iOS and Gaps · Android into Core, and add the Gap and Drop Slot parts to DS · Components, once this ships (omnibus-figma: Folding shipped work in).
+- [x] 6.5 Fold Gaps · iOS and Gaps · Android into Core, and add the Gap and Drop Slot parts to DS · Components, once this ships (omnibus-figma: Folding shipped work in).
 
 ## 7. Live preview on Add a Widget
 
 - [x] 7.1 The size page draws the real widget with the reader's data at the size picked, on both clients. The kind it shows loads while the page is open (`HomeModel.preview` and `endPreview`, `HomeViewModel.preview` and `endPreview`) and is let go when the page closes, unless it was added. Tests: `HomeModelTests` and `HomeViewModelTest` for the load, following the size (Android), letting go, and keeping it once added; `HomeEditModeTest` for the preview's data and the page's preview calls.
-- [ ] 7.2 Redraw the Add · Size frames on the Home Widgets A2 page from the shipped build (omnibus-figma).
-- [ ] 7.3 Fold the redrawn Add · Size frames into Core and update the size-page part in DS · Components (omnibus-figma: Folding shipped work in).
+- [x] 7.2 Redraw the Add · Size frames on the Home Widgets A2 page from the shipped build (omnibus-figma).
+- [x] 7.3 Fold the redrawn Add · Size frames into Core and update the size-page part in DS · Components (omnibus-figma: Folding shipped work in).
