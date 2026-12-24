@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.23](https://github.com/omnibus-library/omnibus/compare/android-v0.1.22...android-v0.1.23) (2026-12-23)
+
+
+### Features
+
+* make Home the only first tab on iOS and Android ([#3392](https://github.com/omnibus-library/omnibus/issues/3392)) ([2568f7b](https://github.com/omnibus-library/omnibus/commit/2568f7bb050fc216c40d5a8d12e03149c09139ba))
+
 ## [0.1.22](https://github.com/omnibus-library/omnibus/compare/android-v0.1.21...android-v0.1.22) (2026-12-22)
 
 
