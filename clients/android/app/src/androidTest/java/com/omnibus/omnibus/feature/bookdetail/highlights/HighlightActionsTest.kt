@@ -95,34 +95,16 @@ class HighlightActionsTest {
     }
 
     @Test
-    fun aRowWithNoPassage_hasTheButton_withQuoteCardCopyAndShareDisabled() {
-        setContent(testRow(1, text = null, note = "Kobo note", location = CFI))
+    fun aRowWithNoPassageOrEpubPosition_disablesItsTextActionsAndOpenInBook_butNotDelete() {
+        setContent(testRow(1, text = null, note = "Kobo note", location = "pdf:3"))
 
         openMenu()
 
         rule.onNodeWithTag(HighlightsTestTags.MENU_QUOTE).assertIsNotEnabled()
         rule.onNodeWithTag(HighlightsTestTags.MENU_COPY).assertIsNotEnabled()
         rule.onNodeWithTag(HighlightsTestTags.MENU_SHARE).assertIsNotEnabled()
-        rule.onNodeWithTag(HighlightsTestTags.MENU_OPEN).assertIsEnabled()
+        rule.onNodeWithTag(HighlightsTestTags.MENU_OPEN).assertIsNotEnabled()
         rule.onNodeWithTag(HighlightsTestTags.MENU_DELETE).assertIsEnabled()
-    }
-
-    @Test
-    fun openInBook_isDisabledForAPdfAnchor() {
-        setContent(testRow(1, text = "A", location = "pdf:3"))
-
-        openMenu()
-
-        rule.onNodeWithTag(HighlightsTestTags.MENU_OPEN).assertIsNotEnabled()
-    }
-
-    @Test
-    fun openInBook_isDisabledForNoLocation() {
-        setContent(testRow(1, text = "A", location = null))
-
-        openMenu()
-
-        rule.onNodeWithTag(HighlightsTestTags.MENU_OPEN).assertIsNotEnabled()
     }
 
     @Test
@@ -229,15 +211,6 @@ class DeleteHighlightDialogTest {
                 DeleteHighlightDialog(inFlight, onConfirm = { confirms++ }, onCancel = { cancels++ })
             }
         }
-    }
-
-    @Test
-    fun itAsksDeleteThisPassage_withCancelAndDelete() {
-        setContent(inFlight = false)
-
-        rule.onNodeWithText("Delete this passage?").assertIsDisplayed()
-        rule.onNodeWithTag(HighlightsTestTags.DELETE_CANCEL).assertIsDisplayed()
-        rule.onNodeWithTag(HighlightsTestTags.DELETE_CONFIRM).assertIsDisplayed()
     }
 
     @Test

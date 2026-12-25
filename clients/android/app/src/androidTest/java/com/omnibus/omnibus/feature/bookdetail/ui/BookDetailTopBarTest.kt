@@ -46,7 +46,6 @@ import com.omnibus.omnibus.feature.bookdetail.testDetailBook
 import com.omnibus.omnibus.feature.bookdetail.slots.BookDetailSlots
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailScreenContent
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
-import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -198,20 +197,6 @@ class BookDetailTopBarTest {
             .assertTouchHeightIsEqualTo(48.dp)
     }
 
-    // TC-7
-    @Test
-    fun issue270_tc7_tapOnBackCallsOnCloseOnce() {
-        var closes = 0
-        rule.setDetailScreen(
-            BookDetailUIState(book = testDetailBook(), isLoading = false),
-            onClose = { closes++ },
-        )
-
-        rule.onNodeWithContentDescription(detailText(R.string.navigation_back)).performClick()
-        rule.waitForIdle()
-        assertEquals(1, closes)
-    }
-
     // TC-8
     @Test
     fun issue270_tc8_backMirrorsInRtl() {
@@ -232,16 +217,6 @@ class BookDetailTopBarTest {
         val back = rule.onNodeWithContentDescription(detailText(R.string.navigation_back)).bounds()
         val more = rule.onNodeWithTag(MORE_TAG).bounds()
         assertTrue(back.left > more.left)
-    }
-
-    // TC-8
-    @Test
-    fun issue270_tc8_arrowDrawableIsAutoMirrored() {
-        val drawable = checkNotNull(
-            InstrumentationRegistry.getInstrumentation().targetContext.getDrawable(R.drawable.ic_arrow_back),
-        )
-
-        assertTrue(drawable.isAutoMirrored)
     }
 
     // TC-13

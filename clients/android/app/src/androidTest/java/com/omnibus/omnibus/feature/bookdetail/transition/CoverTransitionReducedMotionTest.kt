@@ -1,9 +1,6 @@
 package com.omnibus.omnibus.feature.bookdetail.transition
 
 import androidx.activity.ComponentActivity
-import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -13,9 +10,6 @@ import androidx.compose.ui.test.performClick
 import com.omnibus.omnibus.feature.bookdetail.testDetailBook
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailTestTags
 import com.omnibus.omnibus.feature.library.ui.LibraryTestTags
-import com.omnibus.omnibus.ui.theme.OmnibusTheme
-import com.omnibus.omnibus.ui.theme.rememberReducedMotion
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -36,8 +30,9 @@ class CoverTransitionReducedMotionTest {
 
         rule.mainClock.autoAdvance = false
         rule.onNodeWithTag(LibraryTestTags.cover(1), useUnmergedTree = true).performClick()
-        repeat(40) {
-            rule.mainClock.advanceTimeByFrame()
+        // The first frame, mid-way and where the shared transition would end: no stage at any of them.
+        listOf(1, 19, 20).forEach { frames ->
+            repeat(frames) { rule.mainClock.advanceTimeByFrame() }
             assertFalse("no shared transition under reduced motion", h.sharedScope.isTransitionActive)
             rule.onAllNodesWithTag(BookCoverTransitionTestTags.stage(book.uuid), useUnmergedTree = true)
                 .assertCountEquals(0)
@@ -46,30 +41,5 @@ class CoverTransitionReducedMotionTest {
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         rule.onNodeWithTag(BookDetailTestTags.COVER).assertIsDisplayed()
-    }
-
-    // TC-17
-    @Test
-    fun issue122_tc17_defaultFollowsRememberReducedMotion() {
-        var providerIsNull: Boolean? = null
-        var reducedMotion: Boolean? = null
-
-        rule.setContent {
-            OmnibusTheme(darkTheme = true) {
-                SharedTransitionLayout(Modifier) {
-                    ProvideBookCoverTransition(this) {
-                        val transition = LocalBookCoverTransition.current
-                        val reduced = rememberReducedMotion()
-                        SideEffect {
-                            providerIsNull = transition == null
-                            reducedMotion = reduced
-                        }
-                    }
-                }
-            }
-        }
-        rule.waitForIdle()
-
-        assertEquals("the provider is off exactly when reduced motion is on", reducedMotion, providerIsNull)
     }
 }

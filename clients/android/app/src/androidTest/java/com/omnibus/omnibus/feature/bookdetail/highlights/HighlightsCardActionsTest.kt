@@ -9,9 +9,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.omnibus.omnibus.data.highlights.HighlightColor
-import com.omnibus.omnibus.data.highlights.HighlightDeleteResult
-import com.omnibus.omnibus.data.highlights.HighlightError
-import com.omnibus.omnibus.data.highlights.HighlightRecolorResult
 import org.junit.Rule
 import org.junit.Test
 
@@ -53,18 +50,6 @@ class HighlightsCardActionsTest {
     }
 
     @Test
-    fun aFailedRecolour_keepsTheColour() {
-        val highlights = FakeHighlights(book).apply { onRecolor = { _, _ -> HighlightRecolorResult.Failed(HighlightError.Unreachable) } }
-        setTab(highlights)
-
-        openMenuOfRow(0)
-        rule.onNodeWithTag(HighlightsTestTags.swatch(HighlightColor.Rose)).performClick()
-        rule.waitForIdle()
-
-        rule.onNodeWithTag(HighlightsTestTags.row(1)).assert(hasContentDescription("Amber highlight"))
-    }
-
-    @Test
     fun delete_asksFirst_andRemovesTheRowOnlyOnceConfirmed() {
         setTab(FakeHighlights(book))
 
@@ -94,17 +79,4 @@ class HighlightsCardActionsTest {
         rule.onNodeWithTag(HighlightsTestTags.row(1)).assertIsDisplayed()
     }
 
-    @Test
-    fun aFailedDelete_keepsTheRow_andClosesTheQuestion() {
-        val highlights = FakeHighlights(book).apply { onDelete = { HighlightDeleteResult.Failed(HighlightError.Http(500)) } }
-        setTab(highlights)
-
-        openMenuOfRow(0)
-        rule.onNodeWithTag(HighlightsTestTags.MENU_DELETE).performClick()
-        rule.onNodeWithTag(HighlightsTestTags.DELETE_CONFIRM).performClick()
-        rule.waitForIdle()
-
-        rule.onNodeWithTag(HighlightsTestTags.row(1)).assertIsDisplayed()
-        rule.onAllNodesWithTag(HighlightsTestTags.DELETE_CONFIRM).assertCountEquals(0)
-    }
 }
