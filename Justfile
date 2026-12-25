@@ -91,12 +91,32 @@ mock-requests *args: fixtures
 koreader *args:
     "{{justfile_directory()}}/scripts/with-dev-env.sh" default "{{justfile_directory()}}/scripts/koreader-dev.sh" "$@"
 
-# Ensure the public-domain test fixtures are present (one-time ~156 MB
+# Ensure the public-domain test fixtures are present (one-time ~171 MB
 # download from the fixtures-vN release asset, then an instant no-op).
 # Runs outside the nix shell on purpose — curl + tar only. Auto-run by
 # `just test`; Playwright's globalSetup fails loudly if they're missing.
 fixtures:
     scripts/fetch-fixtures.sh
+
+# The optional full Omnisync fixture (all 10 Jekyll & Hyde files plus Whisper
+# references, ~77 MB) into test_data/omnisync/full/. Not part of `fixtures`;
+# prints the set's directory.
+fixtures-omnisync-full:
+    scripts/fetch-omnisync-full.sh
+
+# The Omnisync speech model bundle (omnisync-model-v1) into
+# .omnisync-model/omnisync-model-v1, or the directory given, each file checked
+# against the bundle's manifest. A no-op once it is there; prints the directory.
+omnisync-model *dest:
+    scripts/fetch-omnisync-model.sh {{dest}}
+
+# Prove the Omnisync aligner against the real speech model: the real-model
+# tests on the short fixture, the whole Jekyll & Hyde book scored against
+# Whisper's word times (the accuracy floors and the prototype's numbers), and
+# a wrong pair that must fail on coverage. Fetches the model and fixtures.
+# The #[ignore]d real-model tests run only here. THREADS overrides 4.
+omnisync-eval:
+    "{{justfile_directory()}}/scripts/with-dev-env.sh" default "{{justfile_directory()}}/scripts/omnisync-eval.sh"
 
 # Unit tests for the agentic-exploration tooling (scripts/explore): the audit,
 # the report, the sampler and the journal readers. Stdlib unittest on the
@@ -220,7 +240,8 @@ test-rust: fixtures
         cargo nextest run -p omnibus-shared && \
         cargo nextest run -p omnibus-mcp && \
         cargo nextest run -p omnibus-mock-kobo && \
-        cargo nextest run -p omnibus-mock-requests'
+        cargo nextest run -p omnibus-mock-requests && \
+        cargo nextest run -p omnisync'
 
 # Line/region coverage over the same crates as `just test`, via
 # cargo-llvm-cov driving cargo-nextest (matches the CI `test` job). Each crate
@@ -237,6 +258,7 @@ coverage: fixtures
         cargo llvm-cov nextest --no-report -p omnibus-mcp && \
         cargo llvm-cov nextest --no-report -p omnibus-mock-kobo && \
         cargo llvm-cov nextest --no-report -p omnibus-mock-requests && \
+        cargo llvm-cov nextest --no-report -p omnisync && \
         cargo llvm-cov report --lcov --output-path lcov.info && \
         cargo llvm-cov report'
 
@@ -252,6 +274,7 @@ coverage-html: fixtures
         cargo llvm-cov nextest --no-report -p omnibus-mcp && \
         cargo llvm-cov nextest --no-report -p omnibus-mock-kobo && \
         cargo llvm-cov nextest --no-report -p omnibus-mock-requests && \
+        cargo llvm-cov nextest --no-report -p omnisync && \
         cargo llvm-cov report --html --open'
 
 # Structural CSS lint — stylelint over the React client's stylesheets, scoped to
@@ -318,7 +341,8 @@ lint: lint-css migration-numbers
         cargo clippy --all-targets -- -D warnings && \
         cargo clippy -p omnibus-mcp --all-targets -- -D warnings && \
         cargo clippy -p omnibus-mock-kobo --all-targets -- -D warnings && \
-        cargo clippy -p omnibus-mock-requests --all-targets -- -D warnings'
+        cargo clippy -p omnibus-mock-requests --all-targets -- -D warnings && \
+        cargo clippy -p omnisync --all-targets -- -D warnings'
 
 # Lint then test — the pre-push gate referenced by rule 99.
 check: lint test

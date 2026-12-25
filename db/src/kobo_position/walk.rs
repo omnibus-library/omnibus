@@ -355,6 +355,11 @@ impl FileIndex {
         &self.clusters
     }
 
+    /// The normalized visible text: the stream every offset counts into.
+    pub(crate) fn text(&self) -> &str {
+        &self.norm
+    }
+
     /// Total visible characters (normalized stream length).
     pub(super) fn visible_char_count(&self) -> u64 {
         self.norm.chars().count() as u64
